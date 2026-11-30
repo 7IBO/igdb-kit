@@ -2,6 +2,7 @@
  {
   "name": "Age Rating",
   "path": "age_ratings",
+  "anchor": "age-rating",
   "fields": [
    {
     "name": "category",
@@ -53,6 +54,7 @@
  {
   "name": "Age Rating Category",
   "path": "age_rating_categories",
+  "anchor": "age-rating-category",
   "fields": [
    {
     "name": "checksum",
@@ -84,6 +86,7 @@
  {
   "name": "Age Rating Content Description",
   "path": "age_rating_content_descriptions",
+  "anchor": "age-rating-content-description",
   "fields": [
    {
     "name": "category",
@@ -105,6 +108,7 @@
  {
   "name": "Age Rating Content Description Type",
   "path": "age_rating_content_description_types",
+  "anchor": "age-rating-content-description-type",
   "fields": [
    {
     "name": "checksum",
@@ -136,6 +140,7 @@
  {
   "name": "Age Rating Content Description V2",
   "path": "age_rating_content_descriptions_v2",
+  "anchor": "age-rating-content-description-v2",
   "fields": [
    {
     "name": "checksum",
@@ -172,6 +177,7 @@
  {
   "name": "Age Rating Organization",
   "path": "age_rating_organizations",
+  "anchor": "age-rating-organization",
   "fields": [
    {
     "name": "checksum",
@@ -198,6 +204,7 @@
  {
   "name": "Alternative Name",
   "path": "alternative_names",
+  "anchor": "alternative-name",
   "fields": [
    {
     "name": "checksum",
@@ -224,6 +231,7 @@
  {
   "name": "Artwork",
   "path": "artworks",
+  "anchor": "artwork",
   "fields": [
    {
     "name": "alpha_channel",
@@ -280,6 +288,7 @@
  {
   "name": "Artwork Type",
   "path": "artwork_types",
+  "anchor": "artwork-type",
   "fields": [
    {
     "name": "checksum",
@@ -311,6 +320,7 @@
  {
   "name": "Character",
   "path": "characters",
+  "anchor": "character",
   "fields": [
    {
     "name": "akas",
@@ -392,6 +402,7 @@
  {
   "name": "Character Gender",
   "path": "character_genders",
+  "anchor": "character-gender",
   "fields": [
    {
     "name": "checksum",
@@ -418,6 +429,7 @@
  {
   "name": "Character Mug Shot",
   "path": "character_mug_shots",
+  "anchor": "character-mug-shot",
   "fields": [
    {
     "name": "alpha_channel",
@@ -459,6 +471,7 @@
  {
   "name": "Character Specie",
   "path": "character_species",
+  "anchor": "character-specie",
   "fields": [
    {
     "name": "checksum",
@@ -485,6 +498,7 @@
  {
   "name": "Collection",
   "path": "collections",
+  "anchor": "collection",
   "fields": [
    {
     "name": "as_child_relations",
@@ -541,6 +555,7 @@
  {
   "name": "Collection Membership",
   "path": "collection_memberships",
+  "anchor": "collection-membership",
   "fields": [
    {
     "name": "checksum",
@@ -577,6 +592,7 @@
  {
   "name": "Collection Membership Type",
   "path": "collection_membership_types",
+  "anchor": "collection-membership-type",
   "fields": [
    {
     "name": "allowed_collection_type",
@@ -613,6 +629,7 @@
  {
   "name": "Collection Relation",
   "path": "collection_relations",
+  "anchor": "collection-relation",
   "fields": [
    {
     "name": "checksum",
@@ -649,6 +666,7 @@
  {
   "name": "Collection Relation Type",
   "path": "collection_relation_types",
+  "anchor": "collection-relation-type",
   "fields": [
    {
     "name": "allowed_child_type",
@@ -690,6 +708,7 @@
  {
   "name": "Collection Type",
   "path": "collection_types",
+  "anchor": "collection-type",
   "fields": [
    {
     "name": "checksum",
@@ -721,6 +740,7 @@
  {
   "name": "Company",
   "path": "companies",
+  "anchor": "company",
   "fields": [
    {
     "name": "change_date",
@@ -780,7 +800,7 @@
    {
     "name": "logo",
     "type": "Reference ID for Company Logo",
-    "desc": "The company\u2019s logo"
+    "desc": "The company’s logo"
    },
    {
     "name": "name",
@@ -842,6 +862,7 @@
  {
   "name": "Company Logo",
   "path": "company_logos",
+  "anchor": "company-logo",
   "fields": [
    {
     "name": "alpha_channel",
@@ -883,6 +904,7 @@
  {
   "name": "Company Size",
   "path": "company_sizes",
+  "anchor": "company-size",
   "fields": [
    {
     "name": "checksum",
@@ -909,6 +931,7 @@
  {
   "name": "Company Status",
   "path": "company_statuses",
+  "anchor": "company-status",
   "fields": [
    {
     "name": "checksum",
@@ -935,6 +958,7 @@
  {
   "name": "Company Type",
   "path": "company_types",
+  "anchor": "company-type",
   "fields": [
    {
     "name": "checksum",
@@ -961,6 +985,7 @@
  {
   "name": "Company Type History",
   "path": "company_type_histories",
+  "anchor": "company-type-history",
   "fields": [
    {
     "name": "checksum",
@@ -997,6 +1022,7 @@
  {
   "name": "Company Website",
   "path": "company_websites",
+  "anchor": "company-website",
   "fields": [
    {
     "name": "category",
@@ -1028,6 +1054,7 @@
  {
   "name": "Cover",
   "path": "covers",
+  "anchor": "cover",
   "fields": [
    {
     "name": "alpha_channel",
@@ -1084,6 +1111,7 @@
  {
   "name": "Date Format",
   "path": "date_formats",
+  "anchor": "date-format",
   "fields": [
    {
     "name": "checksum",
@@ -1110,6 +1138,7 @@
  {
   "name": "Entity Type",
   "path": "entity_types",
+  "anchor": "entity-type",
   "fields": [
    {
     "name": "checksum",
@@ -1141,6 +1170,7 @@
  {
   "name": "Event",
   "path": "events",
+  "anchor": "event",
   "fields": [
    {
     "name": "checksum",
@@ -1217,6 +1247,7 @@
  {
   "name": "Event Logo",
   "path": "event_logos",
+  "anchor": "event-logo",
   "fields": [
    {
     "name": "alpha_channel",
@@ -1273,6 +1304,7 @@
  {
   "name": "Event Network",
   "path": "event_networks",
+  "anchor": "event-network",
   "fields": [
    {
     "name": "checksum",
@@ -1309,6 +1341,7 @@
  {
   "name": "Executable",
   "path": "executables",
+  "anchor": "executable",
   "fields": [
    {
     "name": "checksum",
@@ -1345,6 +1378,7 @@
  {
   "name": "External Game",
   "path": "external_games",
+  "anchor": "external-game",
   "fields": [
    {
     "name": "category",
@@ -1421,6 +1455,7 @@
  {
   "name": "External Game Source",
   "path": "external_game_sources",
+  "anchor": "external-game-source",
   "fields": [
    {
     "name": "checksum",
@@ -1447,6 +1482,7 @@
  {
   "name": "Franchise",
   "path": "franchises",
+  "anchor": "franchise",
   "fields": [
    {
     "name": "checksum",
@@ -1488,6 +1524,7 @@
  {
   "name": "Game",
   "path": "games",
+  "anchor": "game",
   "fields": [
    {
     "name": "age_ratings",
@@ -1794,6 +1831,7 @@
  {
   "name": "Game Engine",
   "path": "game_engines",
+  "anchor": "game-engine",
   "fields": [
    {
     "name": "checksum",
@@ -1850,6 +1888,7 @@
  {
   "name": "Game Engine Logo",
   "path": "game_engine_logos",
+  "anchor": "game-engine-logo",
   "fields": [
    {
     "name": "alpha_channel",
@@ -1891,6 +1930,7 @@
  {
   "name": "Game Localization",
   "path": "game_localizations",
+  "anchor": "game-localization",
   "fields": [
    {
     "name": "checksum",
@@ -1932,6 +1972,7 @@
  {
   "name": "Game Mode",
   "path": "game_modes",
+  "anchor": "game-mode",
   "fields": [
    {
     "name": "checksum",
@@ -1968,6 +2009,7 @@
  {
   "name": "Game Release Format",
   "path": "game_release_formats",
+  "anchor": "game-release-format",
   "fields": [
    {
     "name": "checksum",
@@ -1994,6 +2036,7 @@
  {
   "name": "Game Status",
   "path": "game_statuses",
+  "anchor": "game-status",
   "fields": [
    {
     "name": "checksum",
@@ -2020,6 +2063,7 @@
  {
   "name": "Game Time To Beat",
   "path": "game_time_to_beats",
+  "anchor": "game-time-to-beat",
   "fields": [
    {
     "name": "checksum",
@@ -2066,6 +2110,7 @@
  {
   "name": "Game Type",
   "path": "game_types",
+  "anchor": "game-type",
   "fields": [
    {
     "name": "checksum",
@@ -2092,6 +2137,7 @@
  {
   "name": "Game Version",
   "path": "game_versions",
+  "anchor": "game-version",
   "fields": [
    {
     "name": "checksum",
@@ -2133,6 +2179,7 @@
  {
   "name": "Game Version Feature",
   "path": "game_version_features",
+  "anchor": "game-version-feature",
   "fields": [
    {
     "name": "category",
@@ -2169,6 +2216,7 @@
  {
   "name": "Game Version Feature Value",
   "path": "game_version_feature_values",
+  "anchor": "game-version-feature-value",
   "fields": [
    {
     "name": "checksum",
@@ -2200,6 +2248,7 @@
  {
   "name": "Game Video",
   "path": "game_videos",
+  "anchor": "game-video",
   "fields": [
    {
     "name": "checksum",
@@ -2226,6 +2275,7 @@
  {
   "name": "Genre",
   "path": "genres",
+  "anchor": "genre",
   "fields": [
    {
     "name": "checksum",
@@ -2262,6 +2312,7 @@
  {
   "name": "Image Type",
   "path": "image_types",
+  "anchor": "image-type",
   "fields": [
    {
     "name": "checksum",
@@ -2288,6 +2339,7 @@
  {
   "name": "Keyword",
   "path": "keywords",
+  "anchor": "keyword",
   "fields": [
    {
     "name": "checksum",
@@ -2324,6 +2376,7 @@
  {
   "name": "Involved Company",
   "path": "involved_companies",
+  "anchor": "involved-company",
   "fields": [
    {
     "name": "checksum",
@@ -2375,6 +2428,7 @@
  {
   "name": "Language",
   "path": "languages",
+  "anchor": "language",
   "fields": [
    {
     "name": "checksum",
@@ -2411,6 +2465,7 @@
  {
   "name": "Language Support",
   "path": "language_supports",
+  "anchor": "language-support",
   "fields": [
    {
     "name": "checksum",
@@ -2447,6 +2502,7 @@
  {
   "name": "Language Support Type",
   "path": "language_support_types",
+  "anchor": "language-support-type",
   "fields": [
    {
     "name": "checksum",
@@ -2473,6 +2529,7 @@
  {
   "name": "Logo",
   "path": "logos",
+  "anchor": "logo",
   "fields": [
    {
     "name": "alpha_channel",
@@ -2524,6 +2581,7 @@
  {
   "name": "Multiplayer Mode",
   "path": "multiplayer_modes",
+  "anchor": "multiplayer-mode",
   "fields": [
    {
     "name": "campaigncoop",
@@ -2600,6 +2658,7 @@
  {
   "name": "Network Type",
   "path": "network_types",
+  "anchor": "network-type",
   "fields": [
    {
     "name": "checksum",
@@ -2631,6 +2690,7 @@
  {
   "name": "Platform",
   "path": "platforms",
+  "anchor": "platform",
   "fields": [
    {
     "name": "abbreviation",
@@ -2717,6 +2777,7 @@
  {
   "name": "Platform Family",
   "path": "platform_families",
+  "anchor": "platform-family",
   "fields": [
    {
     "name": "checksum",
@@ -2738,6 +2799,7 @@
  {
   "name": "Platform Logo",
   "path": "platform_logos",
+  "anchor": "platform-logo",
   "fields": [
    {
     "name": "alpha_channel",
@@ -2779,6 +2841,7 @@
  {
   "name": "Platform Type",
   "path": "platform_types",
+  "anchor": "platform-type",
   "fields": [
    {
     "name": "checksum",
@@ -2805,6 +2868,7 @@
  {
   "name": "Platform Version",
   "path": "platform_versions",
+  "anchor": "platform-version",
   "fields": [
    {
     "name": "checksum",
@@ -2906,6 +2970,7 @@
  {
   "name": "Platform Version Company",
   "path": "platform_version_companies",
+  "anchor": "platform-version-company",
   "fields": [
    {
     "name": "checksum",
@@ -2937,6 +3002,7 @@
  {
   "name": "Platform Version Release Date",
   "path": "platform_version_release_dates",
+  "anchor": "platform-version-release-date",
   "fields": [
    {
     "name": "category",
@@ -3003,6 +3069,7 @@
  {
   "name": "Platform Website",
   "path": "platform_websites",
+  "anchor": "platform-website",
   "fields": [
    {
     "name": "category",
@@ -3034,6 +3101,7 @@
  {
   "name": "Player Perspective",
   "path": "player_perspectives",
+  "anchor": "player-perspective",
   "fields": [
    {
     "name": "checksum",
@@ -3070,6 +3138,7 @@
  {
   "name": "Popularity Primitive",
   "path": "popularity_primitives",
+  "anchor": "popularity-primitive",
   "fields": [
    {
     "name": "calculated_at",
@@ -3121,6 +3190,7 @@
  {
   "name": "Popularity Type",
   "path": "popularity_types",
+  "anchor": "popularity-type",
   "fields": [
    {
     "name": "checksum",
@@ -3157,11 +3227,12 @@
  {
   "name": "Region",
   "path": "regions",
+  "anchor": "region",
   "fields": [
    {
     "name": "category",
     "type": "String",
-    "desc": "This can be either \u2019locale\u2019 or \u2018continent\u2019"
+    "desc": "This can be either ’locale’ or ‘continent’"
    },
    {
     "name": "checksum",
@@ -3193,6 +3264,7 @@
  {
   "name": "Release Date",
   "path": "release_dates",
+  "anchor": "release-date",
   "fields": [
    {
     "name": "category",
@@ -3274,6 +3346,7 @@
  {
   "name": "Release Date Region",
   "path": "release_date_regions",
+  "anchor": "release-date-region",
   "fields": [
    {
     "name": "checksum",
@@ -3300,6 +3373,7 @@
  {
   "name": "Release Date Status",
   "path": "release_date_statuses",
+  "anchor": "release-date-status",
   "fields": [
    {
     "name": "checksum",
@@ -3331,6 +3405,7 @@
  {
   "name": "Report",
   "path": "reports",
+  "anchor": "report",
   "fields": [
    {
     "name": "checksum",
@@ -3372,6 +3447,7 @@
  {
   "name": "Report Type",
   "path": "report_types",
+  "anchor": "report-type",
   "fields": [
    {
     "name": "checksum",
@@ -3398,6 +3474,7 @@
  {
   "name": "Screenshot",
   "path": "screenshots",
+  "anchor": "screenshot",
   "fields": [
    {
     "name": "alpha_channel",
@@ -3444,6 +3521,7 @@
  {
   "name": "Search",
   "path": "search",
+  "anchor": "search",
   "fields": [
    {
     "name": "alternative_name",
@@ -3510,6 +3588,7 @@
  {
   "name": "Theme",
   "path": "themes",
+  "anchor": "theme",
   "fields": [
    {
     "name": "checksum",
@@ -3546,6 +3625,7 @@
  {
   "name": "Website",
   "path": "websites",
+  "anchor": "website",
   "fields": [
    {
     "name": "category",
@@ -3582,6 +3662,7 @@
  {
   "name": "Website Type",
   "path": "website_types",
+  "anchor": "website-type",
   "fields": [
    {
     "name": "checksum",
