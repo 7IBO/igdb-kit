@@ -1227,6 +1227,9 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   "checksum": {
    "type": "string",
    "description": "Hash of the object"
+  },
+  "award_ceremony": {
+   "type": "relation"
   }
  },
  "executables": {
@@ -2079,6 +2082,10 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
    "endpoint": "executables",
    "array": true,
    "description": "The executables (e.g. game.exe) associated with this game"
+  },
+  "award_entries": {
+   "type": "relation",
+   "array": true
   }
  },
  "genres": {
