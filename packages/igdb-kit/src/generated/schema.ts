@@ -378,7 +378,7 @@ export interface AwardCategory {
   updated_at: number;
   /** Hash of the object */
   checksum: string;
-  /** The games nominated for this award */
+  /** The nominations for this award, one per game */
   award_entries: AwardEntry[];
 }
 
@@ -1531,7 +1531,7 @@ export interface Game {
   game_type: GameType;
   /** The executables (e.g. game.exe) associated with this game */
   executables: Executable[];
-  /** The awards the game is nominated for, won or not */
+  /** The game's nominations for an award, won or not */
   award_entries: AwardEntry[];
 }
 

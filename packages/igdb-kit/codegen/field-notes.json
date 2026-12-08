@@ -92,7 +92,7 @@
     "award_category_type": "The kind of award, shared by the ceremonies of every year (such as Game of the Year)",
     "award_category_icon": "The icon of this award",
     "voting_type": "Who votes: a jury, the public or both",
-    "award_entries": "The games nominated for this award"
+    "award_entries": "The nominations for this award, one per game"
   },
   "AwardCategoryIcon": {
     "height": "The height of the image in pixels",
@@ -132,6 +132,6 @@
     "award_ceremony": "The award ceremony held at this event"
   },
   "Game": {
-    "award_entries": "The awards the game is nominated for, won or not"
+    "award_entries": "The game's nominations for an award, won or not"
   }
 }

@@ -203,10 +203,18 @@ for (const d of docs) {
   docsByMessage.set(message, d);
   if (messages.has(message)) endpointOf.set(message, d.path);
 }
-for (const [message, path] of Object.entries({ ...TIER_RESTRICTED, ...UNDOCUMENTED })) {
+for (const [message, path] of Object.entries(TIER_RESTRICTED)) {
+  if (messages.has(message)) endpointOf.set(message, path);
+}
+for (const [message, path] of Object.entries(UNDOCUMENTED)) {
   if (!messages.has(message)) continue;
-  if (endpointOf.has(message)) warnings.push(`${message} is documented now: remove it from UNDOCUMENTED`);
-  else endpointOf.set(message, path);
+  const documented = endpointOf.get(message);
+  if (!documented) endpointOf.set(message, path);
+  else if (documented === path) warnings.push(`${message} is documented now: remove it from UNDOCUMENTED`);
+  else
+    warnings.push(
+      `${message} is documented as ${documented}, not ${path}: a breaking rename of igdb.${path}; remove it from UNDOCUMENTED`,
+    );
 }
 
 // Our descriptions for the fields the docs leave empty (codegen/field-notes.json): by entity, then by
@@ -392,7 +400,7 @@ for (const [name, fields] of messages) {
       endpoint ? `Entity of the \`${endpoint}\` endpoint.` : "",
       name in TIER_RESTRICTED
         ? "Not in the public docs: IGDB answers 403 unless your access tier includes it."
-        : name in UNDOCUMENTED
+        : name in UNDOCUMENTED && !doc?.path
           ? "Not in the public docs yet, but IGDB serves it to every client."
           : "",
       doc?.path ? `@see https://api-docs.igdb.com/#${doc.anchor ?? docAnchor(doc.name)}` : "",

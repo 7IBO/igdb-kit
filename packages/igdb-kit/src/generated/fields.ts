@@ -390,7 +390,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
    "type": "relation",
    "endpoint": "award_entries",
    "array": true,
-   "description": "The games nominated for this award"
+   "description": "The nominations for this award, one per game"
   }
  },
  "award_category_icons": {
@@ -2372,7 +2372,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
    "type": "relation",
    "endpoint": "award_entries",
    "array": true,
-   "description": "The awards the game is nominated for, won or not"
+   "description": "The game's nominations for an award, won or not"
   }
  },
  "genres": {
