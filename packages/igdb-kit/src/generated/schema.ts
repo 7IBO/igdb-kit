@@ -93,6 +93,15 @@ export const AgeRatingContentDescriptionCategoryEnum = {
 } as const;
 export type AgeRatingContentDescriptionCategoryEnum = (typeof AgeRatingContentDescriptionCategoryEnum)[keyof typeof AgeRatingContentDescriptionCategoryEnum];
 
+/** Values of `award_categories.voting_type`. */
+export const AwardCategoryVotingTypeEnum = {
+  AWARDCATEGORY_VOTING_TYPE_NULL: 0,
+  JURY: 1,
+  PUBLIC: 2,
+  JURY_AND_PUBLIC: 3,
+} as const;
+export type AwardCategoryVotingTypeEnum = (typeof AwardCategoryVotingTypeEnum)[keyof typeof AwardCategoryVotingTypeEnum];
+
 /** Values of `game_version_features.category`. */
 export const GameVersionFeatureCategoryEnum = {
   BOOLEAN: 0,
@@ -337,6 +346,230 @@ export interface ArtworkType {
   updated_at: number;
   /** Hash of the object */
   checksum: string;
+}
+
+/**
+ * Entity of the `award_categories` endpoint.
+ * Not in the public docs yet, but IGDB serves it to every client.
+ */
+export interface AwardCategory {
+  /** @internal Fields holding a Unix timestamp in seconds. */
+  readonly [timestampKey]?: "created_at" | "updated_at";
+  id: number;
+  /** The ceremony that gives this award */
+  award_ceremony: AwardCeremony;
+  /** The kind of award, shared by the ceremonies of every year (such as Game of the Year) */
+  award_category_type: AwardCategoryType;
+  /** The icon of this award */
+  award_category_icon: AwardCategoryIcon;
+  /** The name of the item */
+  name: string;
+  /** Who votes: a jury, the public or both */
+  voting_type: AwardCategoryVotingTypeEnum;
+  /**
+   * Date this was initially added to the IGDB database
+   * Unix timestamp in seconds.
+   */
+  created_at: number;
+  /**
+   * The last date this entry was updated in the IGDB database
+   * Unix timestamp in seconds.
+   */
+  updated_at: number;
+  /** Hash of the object */
+  checksum: string;
+  /** The nominations for this award, one per game */
+  award_entries: AwardEntry[];
+}
+
+/**
+ * Entity of the `award_category_icons` endpoint.
+ * Not in the public docs yet, but IGDB serves it to every client.
+ */
+export interface AwardCategoryIcon {
+  /** @internal Fields holding a Unix timestamp in seconds. */
+  readonly [timestampKey]?: "created_at" | "updated_at";
+  id: number;
+  /** The award this icon belongs to */
+  award_category: AwardCategory;
+  /** True when the image has an alpha channel (transparency) */
+  alpha_channel: boolean;
+  /** True when the image is animated */
+  animated: boolean;
+  /** The height of the image in pixels */
+  height: number;
+  /** The ID of the image used to construct an IGDB image link */
+  image_id: string;
+  /** The website address (URL) of the item */
+  url: string;
+  /** The width of the image in pixels */
+  width: number;
+  /**
+   * Date this was initially added to the IGDB database
+   * Unix timestamp in seconds.
+   */
+  created_at: number;
+  /**
+   * The last date this entry was updated in the IGDB database
+   * Unix timestamp in seconds.
+   */
+  updated_at: number;
+  /** Hash of the object */
+  checksum: string;
+}
+
+/**
+ * Entity of the `award_category_types` endpoint.
+ * Not in the public docs yet, but IGDB serves it to every client.
+ */
+export interface AwardCategoryType {
+  /** @internal Fields holding a Unix timestamp in seconds. */
+  readonly [timestampKey]?: "created_at" | "updated_at";
+  id: number;
+  /** The name of the item */
+  name: string;
+  /** What the award rewards */
+  description: string;
+  /** A url-safe, unique, lower-case version of the name */
+  slug: string;
+  /** The icon of this kind of award */
+  award_category_type_icon: AwardCategoryTypeIcon;
+  /**
+   * Date this was initially added to the IGDB database
+   * Unix timestamp in seconds.
+   */
+  created_at: number;
+  /**
+   * The last date this entry was updated in the IGDB database
+   * Unix timestamp in seconds.
+   */
+  updated_at: number;
+  /** Hash of the object */
+  checksum: string;
+  /** The awards of this kind, one per ceremony */
+  award_categories: AwardCategory[];
+}
+
+/**
+ * Entity of the `award_category_type_icons` endpoint.
+ * Not in the public docs yet, but IGDB serves it to every client.
+ */
+export interface AwardCategoryTypeIcon {
+  /** @internal Fields holding a Unix timestamp in seconds. */
+  readonly [timestampKey]?: "created_at" | "updated_at";
+  id: number;
+  /** The kind of award this icon belongs to */
+  award_category_type: AwardCategoryType;
+  /** True when the image has an alpha channel (transparency) */
+  alpha_channel: boolean;
+  /** True when the image is animated */
+  animated: boolean;
+  /** The height of the image in pixels */
+  height: number;
+  /** The ID of the image used to construct an IGDB image link */
+  image_id: string;
+  /** The website address (URL) of the item */
+  url: string;
+  /** The width of the image in pixels */
+  width: number;
+  /**
+   * Date this was initially added to the IGDB database
+   * Unix timestamp in seconds.
+   */
+  created_at: number;
+  /**
+   * The last date this entry was updated in the IGDB database
+   * Unix timestamp in seconds.
+   */
+  updated_at: number;
+  /** Hash of the object */
+  checksum: string;
+}
+
+/**
+ * Entity of the `award_ceremonies` endpoint.
+ * Not in the public docs yet, but IGDB serves it to every client.
+ */
+export interface AwardCeremony {
+  /** @internal Fields holding a Unix timestamp in seconds. */
+  readonly [timestampKey]?: "created_at" | "updated_at";
+  id: number;
+  /** The event where the awards are given, with its name and dates */
+  event: Event;
+  /** The awards this ceremony is an edition of */
+  award_series: AwardSeries;
+  /**
+   * Date this was initially added to the IGDB database
+   * Unix timestamp in seconds.
+   */
+  created_at: number;
+  /**
+   * The last date this entry was updated in the IGDB database
+   * Unix timestamp in seconds.
+   */
+  updated_at: number;
+  /** Hash of the object */
+  checksum: string;
+  /** The awards given at this ceremony */
+  award_categories: AwardCategory[];
+}
+
+/**
+ * Entity of the `award_entries` endpoint.
+ * Not in the public docs yet, but IGDB serves it to every client.
+ */
+export interface AwardEntry {
+  /** @internal Fields holding a Unix timestamp in seconds. */
+  readonly [timestampKey]?: "created_at" | "updated_at";
+  id: number;
+  /** The award the game is nominated for */
+  award_category: AwardCategory;
+  /** The game this row belongs to */
+  game: Game;
+  /** True when the game won the award */
+  winner: boolean;
+  /**
+   * Date this was initially added to the IGDB database
+   * Unix timestamp in seconds.
+   */
+  created_at: number;
+  /**
+   * The last date this entry was updated in the IGDB database
+   * Unix timestamp in seconds.
+   */
+  updated_at: number;
+  /** Hash of the object */
+  checksum: string;
+}
+
+/**
+ * Entity of the `award_series` endpoint.
+ * Not in the public docs yet, but IGDB serves it to every client.
+ */
+export interface AwardSeries {
+  /** @internal Fields holding a Unix timestamp in seconds. */
+  readonly [timestampKey]?: "created_at" | "updated_at";
+  id: number;
+  /** The name of the item */
+  name: string;
+  /** What the awards are */
+  description: string;
+  /** A url-safe, unique, lower-case version of the name */
+  slug: string;
+  /**
+   * Date this was initially added to the IGDB database
+   * Unix timestamp in seconds.
+   */
+  created_at: number;
+  /**
+   * The last date this entry was updated in the IGDB database
+   * Unix timestamp in seconds.
+   */
+  updated_at: number;
+  /** Hash of the object */
+  checksum: string;
+  /** The ceremonies of these awards, one per edition */
+  award_ceremonies: AwardCeremony[];
 }
 
 /**
@@ -1007,6 +1240,8 @@ export interface Event {
   updated_at: number;
   /** Hash of the object */
   checksum: string;
+  /** The award ceremony held at this event */
+  award_ceremony: AwardCeremony;
 }
 
 /**
@@ -1296,6 +1531,8 @@ export interface Game {
   game_type: GameType;
   /** The executables (e.g. game.exe) associated with this game */
   executables: Executable[];
+  /** The game's nominations for an award, won or not */
+  award_entries: AwardEntry[];
 }
 
 /**
@@ -4076,6 +4313,13 @@ export interface Endpoints {
   alternative_names: AlternativeName;
   artwork_types: ArtworkType;
   artworks: Artwork;
+  award_categories: AwardCategory;
+  award_category_icons: AwardCategoryIcon;
+  award_category_type_icons: AwardCategoryTypeIcon;
+  award_category_types: AwardCategoryType;
+  award_ceremonies: AwardCeremony;
+  award_entries: AwardEntry;
+  award_series: AwardSeries;
   character_genders: CharacterGender;
   character_mug_shots: CharacterMugShot;
   character_species: CharacterSpecie;
@@ -4173,6 +4417,13 @@ export const entities: Record<string, Record<string, 0 | string>> = {
   Executable: {id:0,game:"Game",name:0,store:0,platform:"Platform",file_path:0,checksum:0},
   Artwork: {id:0,alpha_channel:0,animated:0,game:"Game",height:0,image_id:0,url:0,width:0,checksum:0,artwork_type:"ArtworkType",image_type:"ImageType"},
   ArtworkType: {id:0,slug:0,name:0,created_at:0,updated_at:0,checksum:0},
+  AwardCategory: {id:0,award_ceremony:"AwardCeremony",award_category_type:"AwardCategoryType",award_category_icon:"AwardCategoryIcon",name:0,voting_type:0,created_at:0,updated_at:0,checksum:0,award_entries:"AwardEntry"},
+  AwardCategoryIcon: {id:0,award_category:"AwardCategory",alpha_channel:0,animated:0,height:0,image_id:0,url:0,width:0,created_at:0,updated_at:0,checksum:0},
+  AwardCategoryType: {id:0,name:0,description:0,slug:0,award_category_type_icon:"AwardCategoryTypeIcon",created_at:0,updated_at:0,checksum:0,award_categories:"AwardCategory"},
+  AwardCategoryTypeIcon: {id:0,award_category_type:"AwardCategoryType",alpha_channel:0,animated:0,height:0,image_id:0,url:0,width:0,created_at:0,updated_at:0,checksum:0},
+  AwardCeremony: {id:0,event:"Event",award_series:"AwardSeries",created_at:0,updated_at:0,checksum:0,award_categories:"AwardCategory"},
+  AwardEntry: {id:0,award_category:"AwardCategory",game:"Game",winner:0,created_at:0,updated_at:0,checksum:0},
+  AwardSeries: {id:0,name:0,description:0,slug:0,created_at:0,updated_at:0,checksum:0,award_ceremonies:"AwardCeremony"},
   Character: {id:0,akas:0,country_name:0,created_at:0,description:0,games:"Game",mug_shot:"CharacterMugShot",name:0,slug:0,updated_at:0,url:0,checksum:0,character_gender:"CharacterGender",character_species:"CharacterSpecie"},
   CharacterGender: {id:0,name:0,created_at:0,updated_at:0,checksum:0},
   CharacterMugShot: {id:0,alpha_channel:0,animated:0,height:0,image_id:0,url:0,width:0,checksum:0},
@@ -4195,13 +4446,13 @@ export const entities: Record<string, Record<string, 0 | string>> = {
   Cover: {id:0,alpha_channel:0,animated:0,game:"Game",height:0,image_id:0,url:0,width:0,checksum:0,game_localization:"GameLocalization",image_type:"ImageType"},
   DateFormat: {id:0,format:0,created_at:0,updated_at:0,checksum:0},
   EntityType: {id:0,name:0,description:0,created_at:0,updated_at:0,checksum:0},
-  Event: {id:0,name:0,description:0,slug:0,event_logo:"EventLogo",start_time:0,time_zone:0,end_time:0,live_stream_url:0,games:"Game",videos:"GameVideo",event_networks:"EventNetwork",created_at:0,updated_at:0,checksum:0},
+  Event: {id:0,name:0,description:0,slug:0,event_logo:"EventLogo",start_time:0,time_zone:0,end_time:0,live_stream_url:0,games:"Game",videos:"GameVideo",event_networks:"EventNetwork",created_at:0,updated_at:0,checksum:0,award_ceremony:"AwardCeremony"},
   EventLogo: {id:0,event:"Event",alpha_channel:0,animated:0,height:0,image_id:0,url:0,width:0,created_at:0,updated_at:0,checksum:0},
   EventNetwork: {id:0,event:"Event",url:0,network_type:"NetworkType",created_at:0,updated_at:0,checksum:0},
   ExternalGame: {id:0,created_at:0,game:"Game",name:0,uid:0,updated_at:0,url:0,year:0,platform:"Platform",countries:0,checksum:0,external_game_source:"ExternalGameSource",game_release_format:"GameReleaseFormat"},
   ExternalGameSource: {id:0,name:0,created_at:0,updated_at:0,checksum:0},
   Franchise: {id:0,created_at:0,games:"Game",name:0,slug:0,updated_at:0,url:0,checksum:0},
-  Game: {id:0,age_ratings:"AgeRating",aggregated_rating:0,aggregated_rating_count:0,alternative_names:"AlternativeName",artworks:"Artwork",bundles:"Game",cover:"Cover",created_at:0,dlcs:"Game",expansions:"Game",external_games:"ExternalGame",first_release_date:0,franchise:"Franchise",franchises:"Franchise",game_engines:"GameEngine",game_modes:"GameMode",genres:"Genre",hypes:0,involved_companies:"InvolvedCompany",keywords:"Keyword",multiplayer_modes:"MultiplayerMode",name:0,parent_game:"Game",platforms:"Platform",player_perspectives:"PlayerPerspective",rating:0,rating_count:0,release_dates:"ReleaseDate",screenshots:"Screenshot",similar_games:"Game",slug:0,standalone_expansions:"Game",storyline:0,summary:0,tags:0,themes:"Theme",total_rating:0,total_rating_count:0,updated_at:0,url:0,version_parent:"Game",version_title:0,videos:"GameVideo",websites:"Website",checksum:0,remakes:"Game",remasters:"Game",expanded_games:"Game",ports:"Game",forks:"Game",language_supports:"LanguageSupport",game_localizations:"GameLocalization",collections:"Collection",game_status:"GameStatus",game_type:"GameType",executables:"Executable"},
+  Game: {id:0,age_ratings:"AgeRating",aggregated_rating:0,aggregated_rating_count:0,alternative_names:"AlternativeName",artworks:"Artwork",bundles:"Game",cover:"Cover",created_at:0,dlcs:"Game",expansions:"Game",external_games:"ExternalGame",first_release_date:0,franchise:"Franchise",franchises:"Franchise",game_engines:"GameEngine",game_modes:"GameMode",genres:"Genre",hypes:0,involved_companies:"InvolvedCompany",keywords:"Keyword",multiplayer_modes:"MultiplayerMode",name:0,parent_game:"Game",platforms:"Platform",player_perspectives:"PlayerPerspective",rating:0,rating_count:0,release_dates:"ReleaseDate",screenshots:"Screenshot",similar_games:"Game",slug:0,standalone_expansions:"Game",storyline:0,summary:0,tags:0,themes:"Theme",total_rating:0,total_rating_count:0,updated_at:0,url:0,version_parent:"Game",version_title:0,videos:"GameVideo",websites:"Website",checksum:0,remakes:"Game",remasters:"Game",expanded_games:"Game",ports:"Game",forks:"Game",language_supports:"LanguageSupport",game_localizations:"GameLocalization",collections:"Collection",game_status:"GameStatus",game_type:"GameType",executables:"Executable",award_entries:"AwardEntry"},
   GameContentSafetyRating: {id:0,game:"Game",content_safety_rating_dimension:"ContentSafetyRatingDimension",content_safety_rating:"ContentSafetyRating",created_at:0,updated_at:0,checksum:0},
   GameEngine: {id:0,companies:"Company",created_at:0,description:0,logo:"GameEngineLogo",name:0,platforms:"Platform",slug:0,updated_at:0,url:0,checksum:0},
   GameEngineLogo: {id:0,alpha_channel:0,animated:0,height:0,image_id:0,url:0,width:0,checksum:0},
@@ -4256,6 +4507,13 @@ export const timestampFields: Record<string, readonly string[]> = {
   AgeRatingContentDescriptionV2: ["created_at","updated_at"],
   AgeRatingOrganization: ["created_at","updated_at"],
   ArtworkType: ["created_at","updated_at"],
+  AwardCategory: ["created_at","updated_at"],
+  AwardCategoryIcon: ["created_at","updated_at"],
+  AwardCategoryType: ["created_at","updated_at"],
+  AwardCategoryTypeIcon: ["created_at","updated_at"],
+  AwardCeremony: ["created_at","updated_at"],
+  AwardEntry: ["created_at","updated_at"],
+  AwardSeries: ["created_at","updated_at"],
   Character: ["created_at","updated_at"],
   CharacterGender: ["created_at","updated_at"],
   CharacterSpecie: ["created_at","updated_at"],
@@ -4350,6 +4608,13 @@ export const endpoints: Record<EndpointName, { entity: string; searchable: boole
   alternative_names: { entity: "AlternativeName", searchable: false },
   artwork_types: { entity: "ArtworkType", searchable: false },
   artworks: { entity: "Artwork", searchable: false },
+  award_categories: { entity: "AwardCategory", searchable: false },
+  award_category_icons: { entity: "AwardCategoryIcon", searchable: false },
+  award_category_type_icons: { entity: "AwardCategoryTypeIcon", searchable: false },
+  award_category_types: { entity: "AwardCategoryType", searchable: false },
+  award_ceremonies: { entity: "AwardCeremony", searchable: false },
+  award_entries: { entity: "AwardEntry", searchable: false },
+  award_series: { entity: "AwardSeries", searchable: false },
   character_genders: { entity: "CharacterGender", searchable: false },
   character_mug_shots: { entity: "CharacterMugShot", searchable: false },
   character_species: { entity: "CharacterSpecie", searchable: false },

@@ -78,6 +78,21 @@ Wildcards such as `release_dates.*` work too, but `age_ratings.*` selects the co
 
 To rank games by rating, filter on the count in the query, before the sort: `.where((g) => g.total_rating_count.gte(50)).sort("total_rating", "desc")`.
 
+## Awards
+
+IGDB lists the nominations of a few award shows (the Golden Joystick Awards and The Game Awards, about 3,500 rows in December 2026). `game.award_entries` holds a game's nominations, each with `winner`; its `award_category` is the award (`name`, such as "Best Indie Game"), which belongs to one `award_ceremony`, an edition of an `award_series`. A ceremony has no name of its own: its `event` gives it ("Golden Joystick Awards 2025") and its date. There is no helper yet; select the fields:
+
+```ts
+igdb.games
+  .select(
+    "name",
+    "award_entries.winner",
+    "award_entries.award_category.name",
+    "award_entries.award_category.award_ceremony.event.name",
+  )
+  .findById(24054); // each field is optional: IGDB leaves out what is empty
+```
+
 ## Multiplayer and playtime
 
 - **`multiplayer(game, platform?)`** returns player counts and co-op flags per platform. IGDB's 0 means unknown, so counts are `null` then. With a platform, it returns that platform's row, else the row that applies to every platform, else null.

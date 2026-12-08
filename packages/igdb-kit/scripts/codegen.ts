@@ -134,6 +134,19 @@ const TIER_RESTRICTED: Record<string, string> = {
   ContentSafetyRatingDimension: "content_safety_rating_dimensions",
   GameContentSafetyRating: "game_content_safety_ratings",
 };
+/**
+ * Endpoints in the proto and served to every client, but not in the docs yet. Each was queried live
+ * before it was added here; drop it once the docs list it (codegen then warns it is listed twice).
+ */
+const UNDOCUMENTED: Record<string, string> = {
+  AwardCategory: "award_categories",
+  AwardCategoryIcon: "award_category_icons",
+  AwardCategoryType: "award_category_types",
+  AwardCategoryTypeIcon: "award_category_type_icons",
+  AwardCeremony: "award_ceremonies",
+  AwardEntry: "award_entries",
+  AwardSeries: "award_series",
+};
 
 interface ProtoField {
   name: string;
@@ -192,6 +205,16 @@ for (const d of docs) {
 }
 for (const [message, path] of Object.entries(TIER_RESTRICTED)) {
   if (messages.has(message)) endpointOf.set(message, path);
+}
+for (const [message, path] of Object.entries(UNDOCUMENTED)) {
+  if (!messages.has(message)) continue;
+  const documented = endpointOf.get(message);
+  if (!documented) endpointOf.set(message, path);
+  else if (documented === path) warnings.push(`${message} is documented now: remove it from UNDOCUMENTED`);
+  else
+    warnings.push(
+      `${message} is documented as ${documented}, not ${path}: a breaking rename of igdb.${path}; remove it from UNDOCUMENTED`,
+    );
 }
 
 // Our descriptions for the fields the docs leave empty (codegen/field-notes.json): by entity, then by
@@ -377,7 +400,9 @@ for (const [name, fields] of messages) {
       endpoint ? `Entity of the \`${endpoint}\` endpoint.` : "",
       name in TIER_RESTRICTED
         ? "Not in the public docs: IGDB answers 403 unless your access tier includes it."
-        : "",
+        : name in UNDOCUMENTED && !doc?.path
+          ? "Not in the public docs yet, but IGDB serves it to every client."
+          : "",
       doc?.path ? `@see https://api-docs.igdb.com/#${doc.anchor ?? docAnchor(doc.name)}` : "",
     ],
     "",

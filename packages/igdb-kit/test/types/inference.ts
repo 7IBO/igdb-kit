@@ -1402,3 +1402,30 @@ new NetworkError("IGDB server error 502", { status: 502 });
 ({ halvable: 500 }) satisfies Partial<QueryRequest>;
 // @ts-expect-error a number
 ({ halvable: true }) satisfies Partial<QueryRequest>;
+
+// Awards: a nomination expands to its award, ceremony and event, as docs/display.md shows.
+{
+  const game = await igdb.games
+    .select(
+      "name",
+      "award_entries.winner",
+      "award_entries.award_category.name",
+      "award_entries.award_category.award_ceremony.event.name",
+    )
+    .findById(24054);
+  type Entry = NonNullable<NonNullable<typeof game>["award_entries"]>[number];
+  expectType<
+    Equal<
+      Entry,
+      {
+        id: number;
+        award_category?: {
+          id: number;
+          award_ceremony?: { id: number; event?: { id: number; name?: string } };
+          name?: string;
+        };
+        winner?: boolean;
+      }
+    >
+  >();
+}

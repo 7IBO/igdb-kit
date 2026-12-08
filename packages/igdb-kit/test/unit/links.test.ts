@@ -77,6 +77,7 @@ describe("gameLink()", () => {
     expect(linked).toEqual({
       alternative_names: "game",
       artworks: "game",
+      award_entries: "game",
       characters: "games",
       collection_memberships: "game",
       collections: "games",

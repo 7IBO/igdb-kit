@@ -7,7 +7,7 @@
 A fully typed [IGDB](https://api-docs.igdb.com/) API client for Node.js and Bun, and for the browser through your own proxy.
 
 - **Exact result types.** The type of every response is inferred from the fields you select, and field paths are checked at compile time and again before the request leaves.
-- **Generated from the official schema.** All 84 endpoints, with descriptions, named ids for reference tables (`Platform.PlayStation5`) and none of the fields IGDB stopped filling.
+- **Generated from the official schema.** All 91 endpoints, with descriptions, named ids for reference tables (`Platform.PlayStation5`) and none of the fields IGDB stopped filling.
 - **Requests handled for you.** A shared rate limit that backs off after a 429, tokens renewed before they expire, and concurrent queries grouped into multiqueries automatically.
 - **Helpers for real pages.** Search in every language, match store titles, family and series of a game, popularity, release calendar, and display helpers that follow the user's locale.
 
