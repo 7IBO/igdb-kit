@@ -341,6 +341,289 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
    "description": "The image type categorizing this artwork"
   }
  },
+ "award_categories": {
+  "id": {
+   "type": "integer"
+  },
+  "award_ceremony": {
+   "type": "relation",
+   "endpoint": "award_ceremonies",
+   "description": "The ceremony that gives this award"
+  },
+  "award_category_type": {
+   "type": "relation",
+   "endpoint": "award_category_types",
+   "description": "The kind of award, shared by the ceremonies of every year (such as Game of the Year)"
+  },
+  "award_category_icon": {
+   "type": "relation",
+   "endpoint": "award_category_icons",
+   "description": "The icon of this award"
+  },
+  "name": {
+   "type": "string",
+   "description": "The name of the item"
+  },
+  "voting_type": {
+   "type": "integer",
+   "values": {
+    "AWARDCATEGORY_VOTING_TYPE_NULL": 0,
+    "JURY": 1,
+    "PUBLIC": 2,
+    "JURY_AND_PUBLIC": 3
+   },
+   "description": "Who votes: a jury, the public or both"
+  },
+  "created_at": {
+   "type": "timestamp",
+   "description": "Date this was initially added to the IGDB database"
+  },
+  "updated_at": {
+   "type": "timestamp",
+   "description": "The last date this entry was updated in the IGDB database"
+  },
+  "checksum": {
+   "type": "string",
+   "description": "Hash of the object"
+  },
+  "award_entries": {
+   "type": "relation",
+   "endpoint": "award_entries",
+   "array": true,
+   "description": "The games nominated for this award"
+  }
+ },
+ "award_category_icons": {
+  "id": {
+   "type": "integer"
+  },
+  "award_category": {
+   "type": "relation",
+   "endpoint": "award_categories",
+   "description": "The award this icon belongs to"
+  },
+  "alpha_channel": {
+   "type": "boolean",
+   "description": "True when the image has an alpha channel (transparency)"
+  },
+  "animated": {
+   "type": "boolean",
+   "description": "True when the image is animated"
+  },
+  "height": {
+   "type": "integer",
+   "description": "The height of the image in pixels"
+  },
+  "image_id": {
+   "type": "string",
+   "description": "The ID of the image used to construct an IGDB image link"
+  },
+  "url": {
+   "type": "string",
+   "description": "The website address (URL) of the item"
+  },
+  "width": {
+   "type": "integer",
+   "description": "The width of the image in pixels"
+  },
+  "created_at": {
+   "type": "timestamp",
+   "description": "Date this was initially added to the IGDB database"
+  },
+  "updated_at": {
+   "type": "timestamp",
+   "description": "The last date this entry was updated in the IGDB database"
+  },
+  "checksum": {
+   "type": "string",
+   "description": "Hash of the object"
+  }
+ },
+ "award_category_type_icons": {
+  "id": {
+   "type": "integer"
+  },
+  "award_category_type": {
+   "type": "relation",
+   "endpoint": "award_category_types",
+   "description": "The kind of award this icon belongs to"
+  },
+  "alpha_channel": {
+   "type": "boolean",
+   "description": "True when the image has an alpha channel (transparency)"
+  },
+  "animated": {
+   "type": "boolean",
+   "description": "True when the image is animated"
+  },
+  "height": {
+   "type": "integer",
+   "description": "The height of the image in pixels"
+  },
+  "image_id": {
+   "type": "string",
+   "description": "The ID of the image used to construct an IGDB image link"
+  },
+  "url": {
+   "type": "string",
+   "description": "The website address (URL) of the item"
+  },
+  "width": {
+   "type": "integer",
+   "description": "The width of the image in pixels"
+  },
+  "created_at": {
+   "type": "timestamp",
+   "description": "Date this was initially added to the IGDB database"
+  },
+  "updated_at": {
+   "type": "timestamp",
+   "description": "The last date this entry was updated in the IGDB database"
+  },
+  "checksum": {
+   "type": "string",
+   "description": "Hash of the object"
+  }
+ },
+ "award_category_types": {
+  "id": {
+   "type": "integer"
+  },
+  "name": {
+   "type": "string",
+   "description": "The name of the item"
+  },
+  "description": {
+   "type": "string",
+   "description": "What the award rewards"
+  },
+  "slug": {
+   "type": "string",
+   "description": "A url-safe, unique, lower-case version of the name"
+  },
+  "award_category_type_icon": {
+   "type": "relation",
+   "endpoint": "award_category_type_icons",
+   "description": "The icon of this kind of award"
+  },
+  "created_at": {
+   "type": "timestamp",
+   "description": "Date this was initially added to the IGDB database"
+  },
+  "updated_at": {
+   "type": "timestamp",
+   "description": "The last date this entry was updated in the IGDB database"
+  },
+  "checksum": {
+   "type": "string",
+   "description": "Hash of the object"
+  },
+  "award_categories": {
+   "type": "relation",
+   "endpoint": "award_categories",
+   "array": true,
+   "description": "The awards of this kind, one per ceremony"
+  }
+ },
+ "award_ceremonies": {
+  "id": {
+   "type": "integer"
+  },
+  "event": {
+   "type": "relation",
+   "endpoint": "events",
+   "description": "The event where the awards are given, with its name and dates"
+  },
+  "award_series": {
+   "type": "relation",
+   "endpoint": "award_series",
+   "description": "The awards this ceremony is an edition of"
+  },
+  "created_at": {
+   "type": "timestamp",
+   "description": "Date this was initially added to the IGDB database"
+  },
+  "updated_at": {
+   "type": "timestamp",
+   "description": "The last date this entry was updated in the IGDB database"
+  },
+  "checksum": {
+   "type": "string",
+   "description": "Hash of the object"
+  },
+  "award_categories": {
+   "type": "relation",
+   "endpoint": "award_categories",
+   "array": true,
+   "description": "The awards given at this ceremony"
+  }
+ },
+ "award_entries": {
+  "id": {
+   "type": "integer"
+  },
+  "award_category": {
+   "type": "relation",
+   "endpoint": "award_categories",
+   "description": "The award the game is nominated for"
+  },
+  "game": {
+   "type": "relation",
+   "endpoint": "games",
+   "description": "The game this row belongs to"
+  },
+  "winner": {
+   "type": "boolean",
+   "description": "True when the game won the award"
+  },
+  "created_at": {
+   "type": "timestamp",
+   "description": "Date this was initially added to the IGDB database"
+  },
+  "updated_at": {
+   "type": "timestamp",
+   "description": "The last date this entry was updated in the IGDB database"
+  },
+  "checksum": {
+   "type": "string",
+   "description": "Hash of the object"
+  }
+ },
+ "award_series": {
+  "id": {
+   "type": "integer"
+  },
+  "name": {
+   "type": "string",
+   "description": "The name of the item"
+  },
+  "description": {
+   "type": "string",
+   "description": "What the awards are"
+  },
+  "slug": {
+   "type": "string",
+   "description": "A url-safe, unique, lower-case version of the name"
+  },
+  "created_at": {
+   "type": "timestamp",
+   "description": "Date this was initially added to the IGDB database"
+  },
+  "updated_at": {
+   "type": "timestamp",
+   "description": "The last date this entry was updated in the IGDB database"
+  },
+  "checksum": {
+   "type": "string",
+   "description": "Hash of the object"
+  },
+  "award_ceremonies": {
+   "type": "relation",
+   "endpoint": "award_ceremonies",
+   "array": true,
+   "description": "The ceremonies of these awards, one per edition"
+  }
+ },
  "character_genders": {
   "id": {
    "type": "integer"
@@ -1229,7 +1512,9 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
    "description": "Hash of the object"
   },
   "award_ceremony": {
-   "type": "relation"
+   "type": "relation",
+   "endpoint": "award_ceremonies",
+   "description": "The award ceremony held at this event"
   }
  },
  "executables": {
@@ -2085,7 +2370,9 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "award_entries": {
    "type": "relation",
-   "array": true
+   "endpoint": "award_entries",
+   "array": true,
+   "description": "The awards the game is nominated for, won or not"
   }
  },
  "genres": {

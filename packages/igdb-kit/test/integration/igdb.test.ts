@@ -415,9 +415,16 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
   });
 
   test("releases() in a future quarter: quarter labels, statuses and regions", async () => {
+    // Two quarters ahead: once a quarter is current, its dated releases pass maxRows.
+    const now = new Date();
+    const index = now.getUTCFullYear() * 4 + Math.floor(now.getUTCMonth() / 3) + 2;
+    const year = Math.floor(index / 4);
+    const quarterStart = (i: number) => new Date(Date.UTC(Math.floor(i / 4), (i % 4) * 3, 1));
     const calendar = await igdb.games.releases({
-      from: "2026-10-01",
-      to: "2027-01-01",
+      from: quarterStart(index).toISOString().slice(0, 10),
+      to: quarterStart(index + 1)
+        .toISOString()
+        .slice(0, 10),
       regions: [ReleaseDateRegion.Japan],
       precision: ["day", "quarter"],
     });
@@ -428,8 +435,8 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
     expect(releases.every((r) => r.status !== ReleaseDateStatus.Cancelled)).toBe(true);
     expect(releases.some((r) => r.status === null)).toBe(true);
     const quarter = releases.find((r) => r.precision === "quarter");
-    expect(quarter?.human).toBe("Q4 2026");
-    expect(quarter?.start?.toISOString()).toBe("2026-10-01T00:00:00.000Z");
+    expect(quarter?.human).toBe(`Q${(index % 4) + 1} ${year}`);
+    expect(quarter?.start?.toISOString()).toBe(quarterStart(index).toISOString());
   });
 
   test("releases() with TBD dates only", async () => {
@@ -1095,7 +1102,7 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
 
   test("findByGames() accepts the game link of every endpoint that has one", async () => {
     const linked = (Object.keys(endpoints) as EndpointName[]).filter((e) => gameLink(e) !== undefined);
-    expect(linked.length).toBe(24);
+    expect(linked.length).toBe(25);
     const maps = await Promise.all(
       linked.map((e) => (igdb[e] as unknown as GameLinkedQuery<"characters">).findByGames([1942])),
     );
@@ -1104,6 +1111,7 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
     expect(rows.game_time_to_beats).toBe(1);
     expect(rows.popularity_primitives).toBeGreaterThan(5); // one row per PopScore type
     expect(rows.characters).toBeGreaterThan(10);
+    expect(rows.award_entries).toBeGreaterThan(0); // The Game Awards 2015
     expect(rows.game_versions).toBe(0);
   });
 
