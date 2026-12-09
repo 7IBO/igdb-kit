@@ -1,0 +1,5 @@
+igdb-kit is under the MIT license (LICENSE), which covers its code and its own texts.
+
+The field descriptions taken from IGDB's API docs and the names of IGDB's reference tables that
+the package includes remain IGDB's, under the Twitch Developer Services Agreement, and are not
+licensed here. igdb-kit is not made or endorsed by IGDB or Twitch.

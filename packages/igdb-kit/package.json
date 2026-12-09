@@ -15,7 +15,8 @@
   },
   "files": [
     "dist",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "NOTICE"
   ],
   "bin": {
     "igdb-kit": "./dist/cli.mjs"

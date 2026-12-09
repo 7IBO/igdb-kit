@@ -141,7 +141,7 @@ igdb-kit is not made or endorsed by IGDB or Twitch. It calls the API with your o
 
 Within one process, the client stays inside the [rate limits](https://api-docs.igdb.com/#rate-limits) by default: 4 requests per second and 8 open at once, with at most 10 queries per multiquery. Across processes or serverless instances that share a client id, share the limiter through `igdb-kit/redis`.
 
-The types are generated from `igdbapi.proto`, which IGDB publishes for generating wrappers. The MIT license covers igdb-kit's code and its own texts (the descriptions IGDB's docs leave empty, the translations). The field descriptions taken from IGDB's docs and the names of its reference tables, which the package includes, remain IGDB's and are not under this license.
+The types are generated from `igdbapi.proto`, which IGDB publishes for generating wrappers. The MIT license covers igdb-kit's code and its own texts (the descriptions IGDB's docs leave empty, the translations). The field descriptions taken from IGDB's docs and the names of its reference tables, which the package includes, remain IGDB's and are not under this license ([NOTICE](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/NOTICE)).
 
 ## Changelog
 
