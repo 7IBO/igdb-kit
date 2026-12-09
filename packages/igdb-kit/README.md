@@ -135,6 +135,14 @@ game.genres?.map((genre) => label("genres", genre, "fr"));    // ["Jeu de rôle 
 
 Node.js 20 or later, and Bun; browsers through `igdb-kit/proxy`. ESM and CommonJS. Types are tested on TypeScript 5.9, 6.0 and 7.0.
 
+## IGDB's terms
+
+igdb-kit is not made by IGDB or Twitch, nor endorsed by them. It calls the API with your own Twitch credentials, so your use of it falls under the [Twitch Developer Services Agreement](https://legal.twitch.com/legal/developer-agreement/) and IGDB's rules in its [API docs](https://api-docs.igdb.com/#getting-started): the API is free for non-commercial use, a commercial project asks partner@igdb.com for a partnership, and IGDB allows storing the data and serving it to your users ([Business FAQ](https://api-docs.igdb.com/#business-related-faq)). The client stays within the [rate limits](https://api-docs.igdb.com/#rate-limits) by default (4 requests per second, 8 open at once, 10 queries per multiquery). The generated types are built from IGDB's `igdbapi.proto`, which IGDB publishes for generating wrappers; the field descriptions and reference table names in them come from IGDB's docs and API, and remain IGDB's.
+
+## IGDB's terms
+
+igdb-kit is not made by IGDB or Twitch, nor endorsed by them. It calls the API with your own Twitch credentials, so your use of it falls under the [Twitch Developer Services Agreement](https://legal.twitch.com/legal/developer-agreement/) and IGDB's rules in its [API docs](https://api-docs.igdb.com/#getting-started): the API is free for non-commercial use, a commercial project asks partner@igdb.com for a partnership, and IGDB allows storing the data and serving it to your users ([Business FAQ](https://api-docs.igdb.com/#business-related-faq)). The client stays within the [rate limits](https://api-docs.igdb.com/#rate-limits) by default (4 requests per second, 8 open at once, 10 queries per multiquery). The generated types are built from IGDB's `igdbapi.proto`, which IGDB publishes for generating wrappers; the field descriptions and reference table names in them come from IGDB's docs and API, and remain IGDB's.
+
 ## Changelog
 
 What changed in each version is in [CHANGELOG.md](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/CHANGELOG.md), also published as [GitHub releases](https://github.com/7IBO/igdb-kit/releases). To work on igdb-kit itself, see [CONTRIBUTING.md](https://github.com/7IBO/igdb-kit/blob/main/CONTRIBUTING.md).
