@@ -138,15 +138,7 @@ const TIER_RESTRICTED: Record<string, string> = {
  * Endpoints in the proto and served to every client, but not in the docs yet. Each was queried live
  * before it was added here; drop it once the docs list it (codegen then warns it is listed twice).
  */
-const UNDOCUMENTED: Record<string, string> = {
-  AwardCategory: "award_categories",
-  AwardCategoryIcon: "award_category_icons",
-  AwardCategoryType: "award_category_types",
-  AwardCategoryTypeIcon: "award_category_type_icons",
-  AwardCeremony: "award_ceremonies",
-  AwardEntry: "award_entries",
-  AwardSeries: "award_series",
-};
+const UNDOCUMENTED: Record<string, string> = {};
 
 interface ProtoField {
   name: string;
