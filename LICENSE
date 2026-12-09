@@ -19,3 +19,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+This license covers igdb-kit's code and its own texts. The field descriptions taken from
+IGDB's API docs and the names of IGDB's reference tables that the package includes remain
+IGDB's, under the Twitch Developer Services Agreement, and are not licensed here.
