@@ -348,21 +348,21 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   "award_ceremony": {
    "type": "relation",
    "endpoint": "award_ceremonies",
-   "description": "The ceremony that gives this award"
+   "description": "The ceremony this category belongs to"
   },
   "award_category_type": {
    "type": "relation",
    "endpoint": "award_category_types",
-   "description": "The kind of award, shared by the ceremonies of every year (such as Game of the Year)"
+   "description": "The reusable type of this award category"
   },
   "award_category_icon": {
    "type": "relation",
    "endpoint": "award_category_icons",
-   "description": "The icon of this award"
+   "description": "The category-specific icon, when it overrides the type icon"
   },
   "name": {
    "type": "string",
-   "description": "The name of the item"
+   "description": "The effective display name of the category"
   },
   "voting_type": {
    "type": "integer",
@@ -372,7 +372,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
     "PUBLIC": 2,
     "JURY_AND_PUBLIC": 3
    },
-   "description": "Who votes: a jury, the public or both"
+   "description": "How the category winner is selected"
   },
   "created_at": {
    "type": "timestamp",
@@ -390,7 +390,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
    "type": "relation",
    "endpoint": "award_entries",
    "array": true,
-   "description": "The nominations for this award, one per game"
+   "description": "Games nominated in this award category"
   }
  },
  "award_category_icons": {
@@ -400,7 +400,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   "award_category": {
    "type": "relation",
    "endpoint": "award_categories",
-   "description": "The award this icon belongs to"
+   "description": "The award category associated with this icon"
   },
   "alpha_channel": {
    "type": "boolean",
@@ -446,7 +446,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   "award_category_type": {
    "type": "relation",
    "endpoint": "award_category_types",
-   "description": "The kind of award this icon belongs to"
+   "description": "The award category type associated with this icon"
   },
   "alpha_channel": {
    "type": "boolean",
@@ -491,11 +491,11 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "name": {
    "type": "string",
-   "description": "The name of the item"
+   "description": "The name of the award category type"
   },
   "description": {
    "type": "string",
-   "description": "What the award rewards"
+   "description": "A description of the award category type"
   },
   "slug": {
    "type": "string",
@@ -504,7 +504,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   "award_category_type_icon": {
    "type": "relation",
    "endpoint": "award_category_type_icons",
-   "description": "The icon of this kind of award"
+   "description": "The default icon for this award category type"
   },
   "created_at": {
    "type": "timestamp",
@@ -522,7 +522,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
    "type": "relation",
    "endpoint": "award_categories",
    "array": true,
-   "description": "The awards of this kind, one per ceremony"
+   "description": "Award categories using this category type"
   }
  },
  "award_ceremonies": {
@@ -532,12 +532,12 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   "event": {
    "type": "relation",
    "endpoint": "events",
-   "description": "The event where the awards are given, with its name and dates"
+   "description": "The event that hosts this award ceremony"
   },
   "award_series": {
    "type": "relation",
    "endpoint": "award_series",
-   "description": "The awards this ceremony is an edition of"
+   "description": "The recurring award series this ceremony belongs to"
   },
   "created_at": {
    "type": "timestamp",
@@ -555,7 +555,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
    "type": "relation",
    "endpoint": "award_categories",
    "array": true,
-   "description": "The awards given at this ceremony"
+   "description": "Categories presented at this ceremony"
   }
  },
  "award_entries": {
@@ -565,16 +565,16 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   "award_category": {
    "type": "relation",
    "endpoint": "award_categories",
-   "description": "The award the game is nominated for"
+   "description": "The award category this entry belongs to"
   },
   "game": {
    "type": "relation",
    "endpoint": "games",
-   "description": "The game this row belongs to"
+   "description": "The nominated game"
   },
   "winner": {
    "type": "boolean",
-   "description": "True when the game won the award"
+   "description": "Whether this entry won the category"
   },
   "created_at": {
    "type": "timestamp",
@@ -595,11 +595,11 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "name": {
    "type": "string",
-   "description": "The name of the item"
+   "description": "The name of the award series"
   },
   "description": {
    "type": "string",
-   "description": "What the awards are"
+   "description": "A description of the award series"
   },
   "slug": {
    "type": "string",
@@ -621,7 +621,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
    "type": "relation",
    "endpoint": "award_ceremonies",
    "array": true,
-   "description": "The ceremonies of these awards, one per edition"
+   "description": "Ceremonies in this award series"
   }
  },
  "character_genders": {

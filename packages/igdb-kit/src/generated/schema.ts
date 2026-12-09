@@ -350,21 +350,21 @@ export interface ArtworkType {
 
 /**
  * Entity of the `award_categories` endpoint.
- * Not in the public docs yet, but IGDB serves it to every client.
+ * @see https://api-docs.igdb.com/#award-category
  */
 export interface AwardCategory {
   /** @internal Fields holding a Unix timestamp in seconds. */
   readonly [timestampKey]?: "created_at" | "updated_at";
   id: number;
-  /** The ceremony that gives this award */
+  /** The ceremony this category belongs to */
   award_ceremony: AwardCeremony;
-  /** The kind of award, shared by the ceremonies of every year (such as Game of the Year) */
+  /** The reusable type of this award category */
   award_category_type: AwardCategoryType;
-  /** The icon of this award */
+  /** The category-specific icon, when it overrides the type icon */
   award_category_icon: AwardCategoryIcon;
-  /** The name of the item */
+  /** The effective display name of the category */
   name: string;
-  /** Who votes: a jury, the public or both */
+  /** How the category winner is selected */
   voting_type: AwardCategoryVotingTypeEnum;
   /**
    * Date this was initially added to the IGDB database
@@ -378,19 +378,19 @@ export interface AwardCategory {
   updated_at: number;
   /** Hash of the object */
   checksum: string;
-  /** The nominations for this award, one per game */
+  /** Games nominated in this award category */
   award_entries: AwardEntry[];
 }
 
 /**
  * Entity of the `award_category_icons` endpoint.
- * Not in the public docs yet, but IGDB serves it to every client.
+ * @see https://api-docs.igdb.com/#award-category-icon
  */
 export interface AwardCategoryIcon {
   /** @internal Fields holding a Unix timestamp in seconds. */
   readonly [timestampKey]?: "created_at" | "updated_at";
   id: number;
-  /** The award this icon belongs to */
+  /** The award category associated with this icon */
   award_category: AwardCategory;
   /** True when the image has an alpha channel (transparency) */
   alpha_channel: boolean;
@@ -420,19 +420,19 @@ export interface AwardCategoryIcon {
 
 /**
  * Entity of the `award_category_types` endpoint.
- * Not in the public docs yet, but IGDB serves it to every client.
+ * @see https://api-docs.igdb.com/#award-category-type
  */
 export interface AwardCategoryType {
   /** @internal Fields holding a Unix timestamp in seconds. */
   readonly [timestampKey]?: "created_at" | "updated_at";
   id: number;
-  /** The name of the item */
+  /** The name of the award category type */
   name: string;
-  /** What the award rewards */
+  /** A description of the award category type */
   description: string;
   /** A url-safe, unique, lower-case version of the name */
   slug: string;
-  /** The icon of this kind of award */
+  /** The default icon for this award category type */
   award_category_type_icon: AwardCategoryTypeIcon;
   /**
    * Date this was initially added to the IGDB database
@@ -446,19 +446,19 @@ export interface AwardCategoryType {
   updated_at: number;
   /** Hash of the object */
   checksum: string;
-  /** The awards of this kind, one per ceremony */
+  /** Award categories using this category type */
   award_categories: AwardCategory[];
 }
 
 /**
  * Entity of the `award_category_type_icons` endpoint.
- * Not in the public docs yet, but IGDB serves it to every client.
+ * @see https://api-docs.igdb.com/#award-category-type-icon
  */
 export interface AwardCategoryTypeIcon {
   /** @internal Fields holding a Unix timestamp in seconds. */
   readonly [timestampKey]?: "created_at" | "updated_at";
   id: number;
-  /** The kind of award this icon belongs to */
+  /** The award category type associated with this icon */
   award_category_type: AwardCategoryType;
   /** True when the image has an alpha channel (transparency) */
   alpha_channel: boolean;
@@ -488,15 +488,15 @@ export interface AwardCategoryTypeIcon {
 
 /**
  * Entity of the `award_ceremonies` endpoint.
- * Not in the public docs yet, but IGDB serves it to every client.
+ * @see https://api-docs.igdb.com/#award-ceremony
  */
 export interface AwardCeremony {
   /** @internal Fields holding a Unix timestamp in seconds. */
   readonly [timestampKey]?: "created_at" | "updated_at";
   id: number;
-  /** The event where the awards are given, with its name and dates */
+  /** The event that hosts this award ceremony */
   event: Event;
-  /** The awards this ceremony is an edition of */
+  /** The recurring award series this ceremony belongs to */
   award_series: AwardSeries;
   /**
    * Date this was initially added to the IGDB database
@@ -510,23 +510,23 @@ export interface AwardCeremony {
   updated_at: number;
   /** Hash of the object */
   checksum: string;
-  /** The awards given at this ceremony */
+  /** Categories presented at this ceremony */
   award_categories: AwardCategory[];
 }
 
 /**
  * Entity of the `award_entries` endpoint.
- * Not in the public docs yet, but IGDB serves it to every client.
+ * @see https://api-docs.igdb.com/#award-entry
  */
 export interface AwardEntry {
   /** @internal Fields holding a Unix timestamp in seconds. */
   readonly [timestampKey]?: "created_at" | "updated_at";
   id: number;
-  /** The award the game is nominated for */
+  /** The award category this entry belongs to */
   award_category: AwardCategory;
-  /** The game this row belongs to */
+  /** The nominated game */
   game: Game;
-  /** True when the game won the award */
+  /** Whether this entry won the category */
   winner: boolean;
   /**
    * Date this was initially added to the IGDB database
@@ -544,15 +544,15 @@ export interface AwardEntry {
 
 /**
  * Entity of the `award_series` endpoint.
- * Not in the public docs yet, but IGDB serves it to every client.
+ * @see https://api-docs.igdb.com/#award-series
  */
 export interface AwardSeries {
   /** @internal Fields holding a Unix timestamp in seconds. */
   readonly [timestampKey]?: "created_at" | "updated_at";
   id: number;
-  /** The name of the item */
+  /** The name of the award series */
   name: string;
-  /** What the awards are */
+  /** A description of the award series */
   description: string;
   /** A url-safe, unique, lower-case version of the name */
   slug: string;
@@ -568,7 +568,7 @@ export interface AwardSeries {
   updated_at: number;
   /** Hash of the object */
   checksum: string;
-  /** The ceremonies of these awards, one per edition */
+  /** Ceremonies in this award series */
   award_ceremonies: AwardCeremony[];
 }
 

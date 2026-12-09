@@ -318,6 +318,335 @@
   ]
  },
  {
+  "name": "Award Category Icon",
+  "path": "award_category_icons",
+  "anchor": "award-category-icon",
+  "fields": [
+   {
+    "name": "alpha_channel",
+    "type": "boolean",
+    "desc": ""
+   },
+   {
+    "name": "animated",
+    "type": "boolean",
+    "desc": ""
+   },
+   {
+    "name": "award_category",
+    "type": "Reference ID for Award Category",
+    "desc": "The award category associated with this icon"
+   },
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "height",
+    "type": "Integer",
+    "desc": "The height of the image in pixels"
+   },
+   {
+    "name": "image_id",
+    "type": "String",
+    "desc": "The ID of the image used to construct an IGDB image link"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   },
+   {
+    "name": "url",
+    "type": "String",
+    "desc": "The website address (URL) of the item"
+   },
+   {
+    "name": "width",
+    "type": "Integer",
+    "desc": "The width of the image in pixels"
+   }
+  ]
+ },
+ {
+  "name": "Award Category",
+  "path": "award_categories",
+  "anchor": "award-category",
+  "fields": [
+   {
+    "name": "award_category_icon",
+    "type": "Reference ID for Award Category Icon",
+    "desc": "The category-specific icon, when it overrides the type icon"
+   },
+   {
+    "name": "award_category_type",
+    "type": "Reference ID for Award Category Type",
+    "desc": "The reusable type of this award category"
+   },
+   {
+    "name": "award_ceremony",
+    "type": "Reference ID for Award Ceremony",
+    "desc": "The ceremony this category belongs to"
+   },
+   {
+    "name": "award_entries",
+    "type": "Array of Award Entry IDs",
+    "desc": "Games nominated in this award category"
+   },
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "desc": "The effective display name of the category"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   },
+   {
+    "name": "voting_type",
+    "type": "Voting Type Enum",
+    "desc": "How the category winner is selected"
+   }
+  ]
+ },
+ {
+  "name": "Award Category Type",
+  "path": "award_category_types",
+  "anchor": "award-category-type",
+  "fields": [
+   {
+    "name": "award_categories",
+    "type": "Array of Award Category IDs",
+    "desc": "Award categories using this category type"
+   },
+   {
+    "name": "award_category_type_icon",
+    "type": "Reference ID for Award Category Type Icon",
+    "desc": "The default icon for this award category type"
+   },
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "description",
+    "type": "String",
+    "desc": "A description of the award category type"
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "desc": "The name of the award category type"
+   },
+   {
+    "name": "slug",
+    "type": "String",
+    "desc": "A url-safe, unique, lower-case version of the name"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   }
+  ]
+ },
+ {
+  "name": "Award Category Type Icon",
+  "path": "award_category_type_icons",
+  "anchor": "award-category-type-icon",
+  "fields": [
+   {
+    "name": "alpha_channel",
+    "type": "boolean",
+    "desc": ""
+   },
+   {
+    "name": "animated",
+    "type": "boolean",
+    "desc": ""
+   },
+   {
+    "name": "award_category_type",
+    "type": "Reference ID for Award Category Type",
+    "desc": "The award category type associated with this icon"
+   },
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "height",
+    "type": "Integer",
+    "desc": "The height of the image in pixels"
+   },
+   {
+    "name": "image_id",
+    "type": "String",
+    "desc": "The ID of the image used to construct an IGDB image link"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   },
+   {
+    "name": "url",
+    "type": "String",
+    "desc": "The website address (URL) of the item"
+   },
+   {
+    "name": "width",
+    "type": "Integer",
+    "desc": "The width of the image in pixels"
+   }
+  ]
+ },
+ {
+  "name": "Award Ceremony",
+  "path": "award_ceremonies",
+  "anchor": "award-ceremony",
+  "fields": [
+   {
+    "name": "award_categories",
+    "type": "Array of Award Category IDs",
+    "desc": "Categories presented at this ceremony"
+   },
+   {
+    "name": "award_series",
+    "type": "Reference ID for Award Series",
+    "desc": "The recurring award series this ceremony belongs to"
+   },
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "event",
+    "type": "Reference ID for Event",
+    "desc": "The event that hosts this award ceremony"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   }
+  ]
+ },
+ {
+  "name": "Award Entry",
+  "path": "award_entries",
+  "anchor": "award-entry",
+  "fields": [
+   {
+    "name": "award_category",
+    "type": "Reference ID for Award Category",
+    "desc": "The award category this entry belongs to"
+   },
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "game",
+    "type": "Reference ID for Game",
+    "desc": "The nominated game"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   },
+   {
+    "name": "winner",
+    "type": "boolean",
+    "desc": "Whether this entry won the category"
+   }
+  ]
+ },
+ {
+  "name": "Award Series",
+  "path": "award_series",
+  "anchor": "award-series",
+  "fields": [
+   {
+    "name": "award_ceremonies",
+    "type": "Array of Award Ceremony IDs",
+    "desc": "Ceremonies in this award series"
+   },
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "description",
+    "type": "String",
+    "desc": "A description of the award series"
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "desc": "The name of the award series"
+   },
+   {
+    "name": "slug",
+    "type": "String",
+    "desc": "A url-safe, unique, lower-case version of the name"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   }
+  ]
+ },
+ {
   "name": "Character",
   "path": "characters",
   "anchor": "character",

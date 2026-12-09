@@ -383,10 +383,12 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
       expect(rows[0]?.external_popularity_source).toBe(sources.get(rows[0]?.popularity_type ?? 0));
     for (const rows of pages) {
       expect(rows.map((r) => r.rank)[0]).toBe(1);
-      // Each type is recomputed in one batch, at most a few days ago.
+      // Each type is recomputed in one batch. IGDB's own metrics are daily (a week allowed); Steam's
+      // peak players and reviews had not been recomputed since 2026-11-25 on 2026-12-09: a month.
       const at = new Set(rows.map((r) => r.calculated_at));
       expect(at.size).toBe(1);
-      expect(Date.now() / 1000 - ([...at][0] ?? 0)).toBeLessThan(14 * 86_400);
+      const days = rows[0]?.external_popularity_source === 121 ? 7 : 31;
+      expect(Date.now() / 1000 - ([...at][0] ?? 0)).toBeLessThan(days * 86_400);
     }
     const rows = await igdb.popularity_primitives
       .select("popularity_type")
