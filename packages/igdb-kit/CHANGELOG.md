@@ -1,5 +1,11 @@
 # igdb-kit
 
+## 0.12.3
+
+### Patch Changes
+
+- 4e66709: `games.award_entries` now carries IGDB's own description ("Award nominations and wins for this game") in the types, `endpointSchema()` and `jsonSchema()`, since IGDB's API docs describe it.
+
 ## 0.12.2
 
 ### Patch Changes
