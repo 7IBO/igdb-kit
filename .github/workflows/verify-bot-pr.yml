@@ -16,10 +16,25 @@ on:
 permissions: {}
 
 jobs:
+  # The branch can move while CI runs: the commit is fixed first, then checked and reported.
+  head:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - id: sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.ref }}
+        run: echo "sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$REF" --jq .sha)" >> "$GITHUB_OUTPUT"
+
   checks:
+    needs: head
     uses: ./.github/workflows/ci.yml
     with:
-      ref: ${{ inputs.ref }}
+      ref: ${{ needs.head.outputs.sha }}
     permissions:
       contents: read
     # The integration tests read the Twitch credentials.
@@ -27,25 +42,21 @@ jobs:
 
   report:
     name: Report ci on ${{ inputs.ref }}
-    needs: checks
-    if: always()
+    needs: [head, checks]
+    if: always() && needs.head.result == 'success'
     runs-on: ubuntu-latest
     permissions:
-      contents: read
       checks: write
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          ref: ${{ inputs.ref }}
       - name: Report the `ci` check on the pull request's head
         env:
           GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.head.outputs.sha }}
           RESULT: ${{ needs.checks.result }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          sha=$(git rev-parse HEAD)
           conclusion=$([ "$RESULT" = success ] && echo success || echo failure)
-          gh api "repos/$GITHUB_REPOSITORY/check-runs" -f name=ci -f head_sha="$sha" \
+          gh api "repos/$GITHUB_REPOSITORY/check-runs" -f name=ci -f head_sha="$SHA" \
             -f status=completed -f conclusion="$conclusion" -f details_url="$RUN" \
             -f "output[title]=CI run by the workflow that opened this pull request" \
             -f "output[summary]=Every job of ci.yml (lint, types, Node 20/22/24, Redis, IGDB integration): $RESULT. Run: $RUN" >/dev/null

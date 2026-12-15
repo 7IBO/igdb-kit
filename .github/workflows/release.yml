@@ -1,8 +1,8 @@
 name: Release
 
-# On main: opens a "Version packages" PR from pending changesets. Merging that PR publishes to npm
-# with provenance, through npm trusted publishing (no token stored in the repository). Every push then
-# syncs the GitHub releases with the CHANGELOG.md sections: one release per published version.
+# On main, once the whole CI is green: opens a "Version packages" PR from pending changesets. Merging
+# that PR publishes to npm with provenance, through npm trusted publishing (no token stored in the
+# repository), then syncs the GitHub releases with the CHANGELOG.md sections: one per version.
 on:
   push:
     branches: [main]
@@ -10,44 +10,47 @@ on:
 concurrency: release
 
 # Each job gets only what it needs: the OIDC token that npm exchanges for a publish credential
-# stays in the release job.
+# stays in the publish job.
 permissions: {}
 
 jobs:
-  release:
+  # The whole CI on the pushed commit: nothing is versioned or published unless it is green.
+  ci:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+
+  # Opens or updates the Version packages PR while changesets are pending. Without them, the commit
+  # is a merged Version packages PR (or carries no release), and the publish jobs take over.
+  version:
+    needs: ci
     runs-on: ubuntu-latest
     outputs:
+      pending: ${{ steps.changesets.outputs.hasChangesets }}
       pr: ${{ steps.changesets.outputs.pullRequestNumber }}
     permissions:
       contents: write
       pull-requests: write
-      id-token: write
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.4.5
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 24
-          registry-url: https://registry.npmjs.org
       - run: bun install --frozen-lockfile
-      - run: bun run build
       - uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1
         id: changesets
         with:
           version: bunx changeset version
-          publish: bunx changeset publish
           title: Version packages
           commit: Version packages
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_CONFIG_PROVENANCE: "true"
 
   # The Version packages PR's own CI waits for an approval: check it here, as the `ci` check.
   verify-version-pr:
-    needs: release
-    if: needs.release.outputs.pr != ''
+    needs: version
+    if: needs.version.outputs.pr != ''
     permissions:
       contents: read
       checks: write
@@ -56,11 +59,69 @@ jobs:
       ref: changeset-release/main
     secrets: inherit
 
+  # Installs and builds without the npm credential: a dependency's install script never sees it.
+  pack:
+    needs: version
+    if: needs.version.outputs.pending == 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.pack.outputs.version }}
+      published: ${{ steps.pack.outputs.published }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - id: pack
+        working-directory: packages/igdb-kit
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if npm view "igdb-kit@$version" version >/dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/package"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: ${{ runner.temp }}/package/*.tgz
+          if-no-files-found: error
+
+  # Only this job holds the OIDC token npm exchanges for a publish credential (trusted publishing,
+  # with provenance), and it runs no code from the repository or its dependencies.
+  publish:
+    needs: pack
+    if: needs.pack.outputs.published == 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: package
+      - run: npm publish package/*.tgz --provenance --access public
+
   # changesets/action only creates releases from "New tag:" lines, which changeset 3 no longer prints.
-  # A job of its own reads the changelogs of the pushed commit, never the Version packages branch the
-  # action leaves checked out, so it runs on every push: missing releases appear without a new version.
+  # sync-releases.ts reads the changelogs of the pushed commit and creates the missing releases, so it
+  # runs after a publish and on any push where nothing failed: missing releases appear without a new
+  # version.
   github-releases:
-    needs: release
+    needs: [version, pack, publish]
+    if: always() && needs.version.result == 'success' && !contains(needs.*.result, 'failure')
     runs-on: ubuntu-latest
     permissions:
       contents: write

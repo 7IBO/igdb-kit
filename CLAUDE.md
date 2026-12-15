@@ -31,7 +31,13 @@ Commands are in [CONTRIBUTING.md](CONTRIBUTING.md). Before a pull request:
   writes the CHANGELOG line and the next version. Docs and CI alone do not.
 - **Publishing waits for Thibault.** Merging the « Version packages » pull
   request publishes to npm, which cannot be undone: it waits for his
-  written go. Merging anything else publishes nothing.
+  written go. Merging anything else publishes nothing. `release.yml`
+  runs the whole CI on main first and publishes only when it is green;
+  the npm credential lives in a job that runs no repository code.
+- **Versions are grouped**: the « Version packages » pull request
+  gathers every pending changeset, so it is merged when a set of changes
+  is worth a release, not after each pull request, except for an urgent
+  fix (settled on 15/12, Thibault can reopen it).
 - **A new guide** goes in `docs/`, in the README's table and in
   `llms.txt`.
 - **No secret in the repository**: the Twitch credentials are GitHub

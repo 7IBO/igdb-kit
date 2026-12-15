@@ -1,8 +1,7 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
+  # main's pushes run this file from release.yml, which publishes only once it is green.
   pull_request:
   schedule:
     # Weekly, for the integration tests alone, so a change on IGDB's side shows up even without
