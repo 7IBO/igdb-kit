@@ -54,6 +54,7 @@ jobs:
     uses: ./.github/workflows/verify-bot-pr.yml
     with:
       ref: changeset-release/main
+    secrets: inherit
 
   # changesets/action only creates releases from "New tag:" lines, which changeset 3 no longer prints.
   # A job of its own reads the changelogs of the pushed commit, never the Version packages branch the

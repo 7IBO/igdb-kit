@@ -96,3 +96,4 @@ jobs:
     uses: ./.github/workflows/verify-bot-pr.yml
     with:
       ref: chore/schema-update
+    secrets: inherit
