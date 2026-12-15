@@ -86,11 +86,5 @@
     "game": "The game found",
     "platform": "The platform found",
     "theme": "The theme found"
-  },
-  "Event": {
-    "award_ceremony": "The award ceremony held at this event"
-  },
-  "Game": {
-    "award_entries": "The game's nominations for an award, won or not"
   }
 }
