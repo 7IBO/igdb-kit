@@ -1,7 +1,7 @@
 # igdb-kit
 
 [![npm](https://img.shields.io/npm/v/igdb-kit)](https://www.npmjs.com/package/igdb-kit)
-[![CI](https://github.com/7IBO/igdb-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/7IBO/igdb-kit/actions/workflows/ci.yml)
+[![CI](https://github.com/7IBO/igdb-kit/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/7IBO/igdb-kit/actions/workflows/release.yml)
 [![license](https://img.shields.io/npm/l/igdb-kit)](https://github.com/7IBO/igdb-kit/blob/main/LICENSE)
 
 A fully typed [IGDB](https://api-docs.igdb.com/) API client for Node.js and Bun, and for the browser through your own proxy.

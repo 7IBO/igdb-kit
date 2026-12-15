@@ -7,7 +7,9 @@ on:
   push:
     branches: [main]
 
-concurrency: release
+# No workflow-wide concurrency: one pending run per group would let a later merge cancel the run of a
+# merged Version packages commit while CI runs. Only the jobs that write take turns, and each run
+# versions and publishes its own commit.
 
 # Each job gets only what it needs: the OIDC token that npm exchanges for a publish credential
 # stays in the publish job.
@@ -26,6 +28,7 @@ jobs:
   version:
     needs: ci
     runs-on: ubuntu-latest
+    concurrency: release-version
     outputs:
       pending: ${{ steps.changesets.outputs.hasChangesets }}
       pr: ${{ steps.changesets.outputs.pullRequestNumber }}
@@ -84,10 +87,14 @@ jobs:
         run: |
           version=$(node -p "require('./package.json').version")
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          if npm view "igdb-kit@$version" version >/dev/null 2>&1; then
+          # Only a 404 means unpublished: a registry error stops here instead of publishing twice.
+          if out=$(npm view "igdb-kit@$version" version 2>&1); then
             echo "published=true" >> "$GITHUB_OUTPUT"
-          else
+          elif grep -q E404 <<<"$out"; then
             echo "published=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "$out"
+            exit 1
           fi
           npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/package"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -102,6 +109,7 @@ jobs:
     needs: pack
     if: needs.pack.outputs.published == 'false'
     runs-on: ubuntu-latest
+    concurrency: release-publish
     permissions:
       id-token: write
     steps:
@@ -113,7 +121,8 @@ jobs:
         with:
           name: package
           path: package
-      - run: npm publish package/*.tgz --provenance --access public
+      # The ./ matters: without it npm reads package/x.tgz as a GitHub repository.
+      - run: npm publish ./package/*.tgz --provenance --access public
 
   # changesets/action only creates releases from "New tag:" lines, which changeset 3 no longer prints.
   # sync-releases.ts reads the changelogs of the pushed commit and creates the missing releases, so it
@@ -121,7 +130,9 @@ jobs:
   # version.
   github-releases:
     needs: [version, pack, publish]
-    if: always() && needs.version.result == 'success' && !contains(needs.*.result, 'failure')
+    if: >-
+      !cancelled() && needs.version.result == 'success' && needs.pack.result != 'failure'
+      && (needs.publish.result == 'success' || needs.publish.result == 'skipped')
     runs-on: ubuntu-latest
     permissions:
       contents: write
