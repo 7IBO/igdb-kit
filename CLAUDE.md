@@ -1,0 +1,51 @@
+# CLAUDE.md, igdb-kit
+
+A fully typed IGDB API client for Node.js and Bun, published on npm as
+`igdb-kit` (MIT, public repository). Koleko is its first user; its Linear
+issues live in the Koleko project (team THI). This file stands alone:
+nothing outside this repository is needed to work here.
+
+## Map
+
+| Path | What |
+|---|---|
+| `packages/igdb-kit/src` | The library: client, queries, batching, `game` helpers, `webhooks`, `redis`, `proxy`, `schema`, `mcp`, `i18n` |
+| `packages/igdb-kit/src/generated` | Written by `bun run codegen` from `codegen/`: never edited by hand |
+| `packages/igdb-kit/codegen` | IGDB's proto and reference tables, the docs' field descriptions (`docs-fields.json`, sorted by endpoint), our notes for undocumented fields, the blog articles already seen |
+| `packages/igdb-kit/docs` | The guides, shipped in the npm package and listed in `llms.txt` (a test checks both) |
+| `packages/igdb-kit/README.md` | What npm shows: links to the guides are absolute GitHub URLs |
+| `.github/schema-update.md` | How to finish the weekly « Update IGDB schema » pull request |
+| `scripts/` | Repository scripts: GitHub releases from the changelog, commit and PR checks |
+
+Commands are in [CONTRIBUTING.md](CONTRIBUTING.md). Before a pull request:
+`bun run lint`, `bun run typecheck`, `bun run test`, `bun test scripts/`,
+`bun run build`.
+
+## Rules
+
+- **Every field comes from IGDB.** The proto says which fields exist and
+  their types; IGDB's API docs give the descriptions. A field the docs
+  leave empty gets a note in `codegen/field-notes.json`, never a hand edit
+  of `src/generated`.
+- **A change users notice carries a changeset** (`bunx changeset`): it
+  writes the CHANGELOG line and the next version. Docs and CI alone do not.
+- **Publishing waits for Thibault.** Merging the « Version packages » pull
+  request publishes to npm, which cannot be undone: it waits for his
+  written go. Merging anything else publishes nothing.
+- **A new guide** goes in `docs/`, in the README's table and in
+  `llms.txt`.
+- **No secret in the repository**: the Twitch credentials are GitHub
+  secrets (`TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`), npm publishes
+  through trusted publishing with no token.
+
+## Commits and pull requests
+
+- No credit to an AI assistant anywhere: no `Co-Authored-By` or
+  `Claude-Session` trailer, no « Generated with » footer, no session link.
+  `.githooks/commit-msg` (installed by `bun install`) and CI refuse them.
+- Commits in English, `type(scope): summary`, 72 characters at most,
+  signed `Thibault <71017357+7IBO@users.noreply.github.com>`.
+- A branch is its Linear issue's `gitBranchName` (`<user>/thi-NN-…`),
+  never `claude/…`. A pull request's title ends with its issue, as in
+  `(THI-NN)`, and becomes the squash commit. The pull requests
+  github-actions opens keep their own branch and title.

@@ -1,57 +1,5 @@
 [
  {
-  "name": "Age Rating",
-  "path": "age_ratings",
-  "anchor": "age-rating",
-  "fields": [
-   {
-    "name": "category",
-    "type": "Category Enum",
-    "desc": "DEPRECATED! Use organization instead"
-   },
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "content_descriptions",
-    "type": "Array of Age Rating Content Description IDs",
-    "desc": "DEPRECATED! Use rating_content_descriptions instead"
-   },
-   {
-    "name": "organization",
-    "type": "Reference ID for Age Rating Organization",
-    "desc": "The organization that has issued a specific rating"
-   },
-   {
-    "name": "rating",
-    "type": "Rating Enum",
-    "desc": "DEPRECATED! Use rating_category instead"
-   },
-   {
-    "name": "rating_category",
-    "type": "Reference ID for Age Rating Category",
-    "desc": "The category of a rating"
-   },
-   {
-    "name": "rating_content_descriptions",
-    "type": "Array of Age Rating Content Description V2 IDs",
-    "desc": "The rating content descriptions"
-   },
-   {
-    "name": "rating_cover_url",
-    "type": "String",
-    "desc": "The url for the image of a age rating"
-   },
-   {
-    "name": "synopsis",
-    "type": "String",
-    "desc": "A free text motivating a rating"
-   }
-  ]
- },
- {
   "name": "Age Rating Category",
   "path": "age_rating_categories",
   "anchor": "age-rating-category",
@@ -84,28 +32,6 @@
   ]
  },
  {
-  "name": "Age Rating Content Description",
-  "path": "age_rating_content_descriptions",
-  "anchor": "age-rating-content-description",
-  "fields": [
-   {
-    "name": "category",
-    "type": "Category Enum",
-    "desc": "DEPRECATED!"
-   },
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "description",
-    "type": "String",
-    "desc": ""
-   }
-  ]
- },
- {
   "name": "Age Rating Content Description Type",
   "path": "age_rating_content_description_types",
   "anchor": "age-rating-content-description-type",
@@ -134,6 +60,28 @@
     "name": "updated_at",
     "type": "datetime",
     "desc": "The last date this entry was updated in the IGDB database"
+   }
+  ]
+ },
+ {
+  "name": "Age Rating Content Description",
+  "path": "age_rating_content_descriptions",
+  "anchor": "age-rating-content-description",
+  "fields": [
+   {
+    "name": "category",
+    "type": "Category Enum",
+    "desc": "DEPRECATED!"
+   },
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "description",
+    "type": "String",
+    "desc": ""
    }
   ]
  },
@@ -202,6 +150,58 @@
   ]
  },
  {
+  "name": "Age Rating",
+  "path": "age_ratings",
+  "anchor": "age-rating",
+  "fields": [
+   {
+    "name": "category",
+    "type": "Category Enum",
+    "desc": "DEPRECATED! Use organization instead"
+   },
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "content_descriptions",
+    "type": "Array of Age Rating Content Description IDs",
+    "desc": "DEPRECATED! Use rating_content_descriptions instead"
+   },
+   {
+    "name": "organization",
+    "type": "Reference ID for Age Rating Organization",
+    "desc": "The organization that has issued a specific rating"
+   },
+   {
+    "name": "rating",
+    "type": "Rating Enum",
+    "desc": "DEPRECATED! Use rating_category instead"
+   },
+   {
+    "name": "rating_category",
+    "type": "Reference ID for Age Rating Category",
+    "desc": "The category of a rating"
+   },
+   {
+    "name": "rating_content_descriptions",
+    "type": "Array of Age Rating Content Description V2 IDs",
+    "desc": "The rating content descriptions"
+   },
+   {
+    "name": "rating_cover_url",
+    "type": "String",
+    "desc": "The url for the image of a age rating"
+   },
+   {
+    "name": "synopsis",
+    "type": "String",
+    "desc": "A free text motivating a rating"
+   }
+  ]
+ },
+ {
   "name": "Alternative Name",
   "path": "alternative_names",
   "anchor": "alternative-name",
@@ -225,6 +225,38 @@
     "name": "name",
     "type": "String",
     "desc": "An alternative name"
+   }
+  ]
+ },
+ {
+  "name": "Artwork Type",
+  "path": "artwork_types",
+  "anchor": "artwork-type",
+  "fields": [
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "desc": ""
+   },
+   {
+    "name": "slug",
+    "type": "String",
+    "desc": "A url-safe, unique, lower-case version of the name"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
    }
   ]
  },
@@ -272,95 +304,6 @@
     "name": "image_type",
     "type": "Reference ID for Image Type",
     "desc": "The image type categorizing this artwork"
-   },
-   {
-    "name": "url",
-    "type": "String",
-    "desc": "The website address (URL) of the item"
-   },
-   {
-    "name": "width",
-    "type": "Integer",
-    "desc": "The width of the image in pixels"
-   }
-  ]
- },
- {
-  "name": "Artwork Type",
-  "path": "artwork_types",
-  "anchor": "artwork-type",
-  "fields": [
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "name",
-    "type": "String",
-    "desc": ""
-   },
-   {
-    "name": "slug",
-    "type": "String",
-    "desc": "A url-safe, unique, lower-case version of the name"
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   }
-  ]
- },
- {
-  "name": "Award Category Icon",
-  "path": "award_category_icons",
-  "anchor": "award-category-icon",
-  "fields": [
-   {
-    "name": "alpha_channel",
-    "type": "boolean",
-    "desc": ""
-   },
-   {
-    "name": "animated",
-    "type": "boolean",
-    "desc": ""
-   },
-   {
-    "name": "award_category",
-    "type": "Reference ID for Award Category",
-    "desc": "The award category associated with this icon"
-   },
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "height",
-    "type": "Integer",
-    "desc": "The height of the image in pixels"
-   },
-   {
-    "name": "image_id",
-    "type": "String",
-    "desc": "The ID of the image used to construct an IGDB image link"
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
    },
    {
     "name": "url",
@@ -427,19 +370,24 @@
   ]
  },
  {
-  "name": "Award Category Type",
-  "path": "award_category_types",
-  "anchor": "award-category-type",
+  "name": "Award Category Icon",
+  "path": "award_category_icons",
+  "anchor": "award-category-icon",
   "fields": [
    {
-    "name": "award_categories",
-    "type": "Array of Award Category IDs",
-    "desc": "Award categories using this category type"
+    "name": "alpha_channel",
+    "type": "boolean",
+    "desc": ""
    },
    {
-    "name": "award_category_type_icon",
-    "type": "Reference ID for Award Category Type Icon",
-    "desc": "The default icon for this award category type"
+    "name": "animated",
+    "type": "boolean",
+    "desc": ""
+   },
+   {
+    "name": "award_category",
+    "type": "Reference ID for Award Category",
+    "desc": "The award category associated with this icon"
    },
    {
     "name": "checksum",
@@ -452,24 +400,29 @@
     "desc": "Date this was initially added to the IGDB database"
    },
    {
-    "name": "description",
-    "type": "String",
-    "desc": "A description of the award category type"
+    "name": "height",
+    "type": "Integer",
+    "desc": "The height of the image in pixels"
    },
    {
-    "name": "name",
+    "name": "image_id",
     "type": "String",
-    "desc": "The name of the award category type"
-   },
-   {
-    "name": "slug",
-    "type": "String",
-    "desc": "A url-safe, unique, lower-case version of the name"
+    "desc": "The ID of the image used to construct an IGDB image link"
    },
    {
     "name": "updated_at",
     "type": "datetime",
     "desc": "The last date this entry was updated in the IGDB database"
+   },
+   {
+    "name": "url",
+    "type": "String",
+    "desc": "The website address (URL) of the item"
+   },
+   {
+    "name": "width",
+    "type": "Integer",
+    "desc": "The width of the image in pixels"
    }
   ]
  },
@@ -527,6 +480,53 @@
     "name": "width",
     "type": "Integer",
     "desc": "The width of the image in pixels"
+   }
+  ]
+ },
+ {
+  "name": "Award Category Type",
+  "path": "award_category_types",
+  "anchor": "award-category-type",
+  "fields": [
+   {
+    "name": "award_categories",
+    "type": "Array of Award Category IDs",
+    "desc": "Award categories using this category type"
+   },
+   {
+    "name": "award_category_type_icon",
+    "type": "Reference ID for Award Category Type Icon",
+    "desc": "The default icon for this award category type"
+   },
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "description",
+    "type": "String",
+    "desc": "A description of the award category type"
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "desc": "The name of the award category type"
+   },
+   {
+    "name": "slug",
+    "type": "String",
+    "desc": "A url-safe, unique, lower-case version of the name"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
    }
   ]
  },
@@ -647,88 +647,6 @@
   ]
  },
  {
-  "name": "Character",
-  "path": "characters",
-  "anchor": "character",
-  "fields": [
-   {
-    "name": "akas",
-    "type": "Array of Strings",
-    "desc": "Alternative names for a character"
-   },
-   {
-    "name": "character_gender",
-    "type": "Reference ID for Character Gender",
-    "desc": ""
-   },
-   {
-    "name": "character_species",
-    "type": "Reference ID for Character Specie",
-    "desc": ""
-   },
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "country_name",
-    "type": "String",
-    "desc": "A characters country of origin"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "description",
-    "type": "String",
-    "desc": "A text describing a character"
-   },
-   {
-    "name": "games",
-    "type": "Array of Game IDs",
-    "desc": ""
-   },
-   {
-    "name": "gender",
-    "type": "Gender Enum",
-    "desc": "DEPRECATED! Use character_gender instead"
-   },
-   {
-    "name": "mug_shot",
-    "type": "Reference ID for Character Mug Shot",
-    "desc": "An image depicting a character"
-   },
-   {
-    "name": "name",
-    "type": "String",
-    "desc": ""
-   },
-   {
-    "name": "slug",
-    "type": "String",
-    "desc": "A url-safe, unique, lower-case version of the name"
-   },
-   {
-    "name": "species",
-    "type": "Species Enum",
-    "desc": "DEPRECATED! Use character_species instead"
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   },
-   {
-    "name": "url",
-    "type": "String",
-    "desc": "The website address (URL) of the item"
-   }
-  ]
- },
- {
   "name": "Character Gender",
   "path": "character_genders",
   "anchor": "character-gender",
@@ -825,6 +743,273 @@
   ]
  },
  {
+  "name": "Character",
+  "path": "characters",
+  "anchor": "character",
+  "fields": [
+   {
+    "name": "akas",
+    "type": "Array of Strings",
+    "desc": "Alternative names for a character"
+   },
+   {
+    "name": "character_gender",
+    "type": "Reference ID for Character Gender",
+    "desc": ""
+   },
+   {
+    "name": "character_species",
+    "type": "Reference ID for Character Specie",
+    "desc": ""
+   },
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "country_name",
+    "type": "String",
+    "desc": "A characters country of origin"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "description",
+    "type": "String",
+    "desc": "A text describing a character"
+   },
+   {
+    "name": "games",
+    "type": "Array of Game IDs",
+    "desc": ""
+   },
+   {
+    "name": "gender",
+    "type": "Gender Enum",
+    "desc": "DEPRECATED! Use character_gender instead"
+   },
+   {
+    "name": "mug_shot",
+    "type": "Reference ID for Character Mug Shot",
+    "desc": "An image depicting a character"
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "desc": ""
+   },
+   {
+    "name": "slug",
+    "type": "String",
+    "desc": "A url-safe, unique, lower-case version of the name"
+   },
+   {
+    "name": "species",
+    "type": "Species Enum",
+    "desc": "DEPRECATED! Use character_species instead"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   },
+   {
+    "name": "url",
+    "type": "String",
+    "desc": "The website address (URL) of the item"
+   }
+  ]
+ },
+ {
+  "name": "Collection Membership Type",
+  "path": "collection_membership_types",
+  "anchor": "collection-membership-type",
+  "fields": [
+   {
+    "name": "allowed_collection_type",
+    "type": "Reference ID for Collection Type",
+    "desc": "The allowed collection type"
+   },
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "description",
+    "type": "String",
+    "desc": "Description of the membership type."
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "desc": "The membership type name"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   }
+  ]
+ },
+ {
+  "name": "Collection Membership",
+  "path": "collection_memberships",
+  "anchor": "collection-membership",
+  "fields": [
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "collection",
+    "type": "Reference ID for Collection",
+    "desc": "The collection that is associated with this membership"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "game",
+    "type": "Reference ID for Game",
+    "desc": "The game that is associated with this membership"
+   },
+   {
+    "name": "type",
+    "type": "Reference ID for Collection Membership Type",
+    "desc": "The Collection Membership Type"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   }
+  ]
+ },
+ {
+  "name": "Collection Relation Type",
+  "path": "collection_relation_types",
+  "anchor": "collection-relation-type",
+  "fields": [
+   {
+    "name": "allowed_child_type",
+    "type": "Reference ID for Collection Type",
+    "desc": "The allowed child collection type"
+   },
+   {
+    "name": "allowed_parent_type",
+    "type": "Reference ID for Collection Type",
+    "desc": "The allowed child collection type"
+   },
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "description",
+    "type": "String",
+    "desc": "The relationship type description"
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "desc": "The relationship type name"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   }
+  ]
+ },
+ {
+  "name": "Collection Relation",
+  "path": "collection_relations",
+  "anchor": "collection-relation",
+  "fields": [
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "child_collection",
+    "type": "Reference ID for Collection",
+    "desc": "The child collection of this collection."
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "parent_collection",
+    "type": "Reference ID for Collection",
+    "desc": "The parent collection of this collection."
+   },
+   {
+    "name": "type",
+    "type": "Reference ID for Collection Relation Type",
+    "desc": "The collection relationship type"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   }
+  ]
+ },
+ {
+  "name": "Collection Type",
+  "path": "collection_types",
+  "anchor": "collection-type",
+  "fields": [
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "description",
+    "type": "String",
+    "desc": "Description of the collection type."
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "desc": "The name of the collection type"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   }
+  ]
+ },
+ {
   "name": "Collection",
   "path": "collections",
   "anchor": "collection",
@@ -878,191 +1063,6 @@
     "name": "url",
     "type": "String",
     "desc": "The website address (URL) of the item"
-   }
-  ]
- },
- {
-  "name": "Collection Membership",
-  "path": "collection_memberships",
-  "anchor": "collection-membership",
-  "fields": [
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "collection",
-    "type": "Reference ID for Collection",
-    "desc": "The collection that is associated with this membership"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "game",
-    "type": "Reference ID for Game",
-    "desc": "The game that is associated with this membership"
-   },
-   {
-    "name": "type",
-    "type": "Reference ID for Collection Membership Type",
-    "desc": "The Collection Membership Type"
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   }
-  ]
- },
- {
-  "name": "Collection Membership Type",
-  "path": "collection_membership_types",
-  "anchor": "collection-membership-type",
-  "fields": [
-   {
-    "name": "allowed_collection_type",
-    "type": "Reference ID for Collection Type",
-    "desc": "The allowed collection type"
-   },
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "description",
-    "type": "String",
-    "desc": "Description of the membership type."
-   },
-   {
-    "name": "name",
-    "type": "String",
-    "desc": "The membership type name"
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   }
-  ]
- },
- {
-  "name": "Collection Relation",
-  "path": "collection_relations",
-  "anchor": "collection-relation",
-  "fields": [
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "child_collection",
-    "type": "Reference ID for Collection",
-    "desc": "The child collection of this collection."
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "parent_collection",
-    "type": "Reference ID for Collection",
-    "desc": "The parent collection of this collection."
-   },
-   {
-    "name": "type",
-    "type": "Reference ID for Collection Relation Type",
-    "desc": "The collection relationship type"
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   }
-  ]
- },
- {
-  "name": "Collection Relation Type",
-  "path": "collection_relation_types",
-  "anchor": "collection-relation-type",
-  "fields": [
-   {
-    "name": "allowed_child_type",
-    "type": "Reference ID for Collection Type",
-    "desc": "The allowed child collection type"
-   },
-   {
-    "name": "allowed_parent_type",
-    "type": "Reference ID for Collection Type",
-    "desc": "The allowed child collection type"
-   },
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "description",
-    "type": "String",
-    "desc": "The relationship type description"
-   },
-   {
-    "name": "name",
-    "type": "String",
-    "desc": "The relationship type name"
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   }
-  ]
- },
- {
-  "name": "Collection Type",
-  "path": "collection_types",
-  "anchor": "collection-type",
-  "fields": [
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "description",
-    "type": "String",
-    "desc": "Description of the collection type."
-   },
-   {
-    "name": "name",
-    "type": "String",
-    "desc": "The name of the collection type"
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
    }
   ]
  },
@@ -1285,33 +1285,6 @@
   ]
  },
  {
-  "name": "Company Type",
-  "path": "company_types",
-  "anchor": "company-type",
-  "fields": [
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "name",
-    "type": "String",
-    "desc": ""
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   }
-  ]
- },
- {
   "name": "Company Type History",
   "path": "company_type_histories",
   "anchor": "company-type-history",
@@ -1340,6 +1313,33 @@
     "name": "parent_company",
     "type": "Reference ID for Company",
     "desc": "The parent company"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   }
+  ]
+ },
+ {
+  "name": "Company Type",
+  "path": "company_types",
+  "anchor": "company-type",
+  "fields": [
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "desc": ""
    },
    {
     "name": "updated_at",
@@ -1497,88 +1497,6 @@
   ]
  },
  {
-  "name": "Event",
-  "path": "events",
-  "anchor": "event",
-  "fields": [
-   {
-    "name": "award_ceremony",
-    "type": "Reference ID for Award Ceremony",
-    "desc": "The award ceremony held at this event"
-   },
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "description",
-    "type": "String",
-    "desc": "The description of the event"
-   },
-   {
-    "name": "end_time",
-    "type": "datetime",
-    "desc": "End time of the event in UTC"
-   },
-   {
-    "name": "event_logo",
-    "type": "Reference ID for Event Logo",
-    "desc": "Logo of the event."
-   },
-   {
-    "name": "event_networks",
-    "type": "Array of Event Network IDs",
-    "desc": "Urls associated with the event"
-   },
-   {
-    "name": "games",
-    "type": "Array of Game IDs",
-    "desc": "Games featured in the event"
-   },
-   {
-    "name": "live_stream_url",
-    "type": "String",
-    "desc": "URL to the livestream of the event."
-   },
-   {
-    "name": "name",
-    "type": "String",
-    "desc": "The name of the event"
-   },
-   {
-    "name": "slug",
-    "type": "String",
-    "desc": "A url-safe, unique, lower-case version of the name"
-   },
-   {
-    "name": "start_time",
-    "type": "datetime",
-    "desc": "Start time of the event in UTC"
-   },
-   {
-    "name": "time_zone",
-    "type": "String",
-    "desc": "Timezone the event is in."
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   },
-   {
-    "name": "videos",
-    "type": "Array of Game Video IDs",
-    "desc": "Trailers featured in the event"
-   }
-  ]
- },
- {
   "name": "Event Logo",
   "path": "event_logos",
   "anchor": "event-logo",
@@ -1673,6 +1591,88 @@
   ]
  },
  {
+  "name": "Event",
+  "path": "events",
+  "anchor": "event",
+  "fields": [
+   {
+    "name": "award_ceremony",
+    "type": "Reference ID for Award Ceremony",
+    "desc": "The award ceremony held at this event"
+   },
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "description",
+    "type": "String",
+    "desc": "The description of the event"
+   },
+   {
+    "name": "end_time",
+    "type": "datetime",
+    "desc": "End time of the event in UTC"
+   },
+   {
+    "name": "event_logo",
+    "type": "Reference ID for Event Logo",
+    "desc": "Logo of the event."
+   },
+   {
+    "name": "event_networks",
+    "type": "Array of Event Network IDs",
+    "desc": "Urls associated with the event"
+   },
+   {
+    "name": "games",
+    "type": "Array of Game IDs",
+    "desc": "Games featured in the event"
+   },
+   {
+    "name": "live_stream_url",
+    "type": "String",
+    "desc": "URL to the livestream of the event."
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "desc": "The name of the event"
+   },
+   {
+    "name": "slug",
+    "type": "String",
+    "desc": "A url-safe, unique, lower-case version of the name"
+   },
+   {
+    "name": "start_time",
+    "type": "datetime",
+    "desc": "Start time of the event in UTC"
+   },
+   {
+    "name": "time_zone",
+    "type": "String",
+    "desc": "Timezone the event is in."
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   },
+   {
+    "name": "videos",
+    "type": "Array of Game Video IDs",
+    "desc": "Trailers featured in the event"
+   }
+  ]
+ },
+ {
   "name": "Executable",
   "path": "executables",
   "anchor": "executable",
@@ -1706,6 +1706,33 @@
     "name": "store",
     "type": "String",
     "desc": "The store this executable is distributed through"
+   }
+  ]
+ },
+ {
+  "name": "External Game Source",
+  "path": "external_game_sources",
+  "anchor": "external-game-source",
+  "fields": [
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "desc": ""
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
    }
   ]
  },
@@ -1787,33 +1814,6 @@
   ]
  },
  {
-  "name": "External Game Source",
-  "path": "external_game_sources",
-  "anchor": "external-game-source",
-  "fields": [
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "name",
-    "type": "String",
-    "desc": ""
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   }
-  ]
- },
- {
   "name": "Franchise",
   "path": "franchises",
   "anchor": "franchise",
@@ -1852,6 +1852,450 @@
     "name": "url",
     "type": "String",
     "desc": "The website address (URL) of the item"
+   }
+  ]
+ },
+ {
+  "name": "Game Engine Logo",
+  "path": "game_engine_logos",
+  "anchor": "game-engine-logo",
+  "fields": [
+   {
+    "name": "alpha_channel",
+    "type": "boolean",
+    "desc": ""
+   },
+   {
+    "name": "animated",
+    "type": "boolean",
+    "desc": ""
+   },
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "height",
+    "type": "Integer",
+    "desc": "The height of the image in pixels"
+   },
+   {
+    "name": "image_id",
+    "type": "String",
+    "desc": "The ID of the image used to construct an IGDB image link"
+   },
+   {
+    "name": "url",
+    "type": "String",
+    "desc": "The website address (URL) of the item"
+   },
+   {
+    "name": "width",
+    "type": "Integer",
+    "desc": "The width of the image in pixels"
+   }
+  ]
+ },
+ {
+  "name": "Game Engine",
+  "path": "game_engines",
+  "anchor": "game-engine",
+  "fields": [
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "companies",
+    "type": "Array of Company IDs",
+    "desc": "Companies who used this game engine"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "description",
+    "type": "String",
+    "desc": "Description of the game engine"
+   },
+   {
+    "name": "logo",
+    "type": "Reference ID for Game Engine Logo",
+    "desc": "Logo of the game engine"
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "desc": "Name of the game engine"
+   },
+   {
+    "name": "platforms",
+    "type": "Array of Platform IDs",
+    "desc": "Platforms this game engine was deployed on"
+   },
+   {
+    "name": "slug",
+    "type": "String",
+    "desc": "A url-safe, unique, lower-case version of the name"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   },
+   {
+    "name": "url",
+    "type": "String",
+    "desc": "The website address (URL) of the item"
+   }
+  ]
+ },
+ {
+  "name": "Game Localization",
+  "path": "game_localizations",
+  "anchor": "game-localization",
+  "fields": [
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "cover",
+    "type": "Reference ID for Cover",
+    "desc": "The cover of this game localization"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "game",
+    "type": "Reference ID for Game",
+    "desc": "The Game the localization belongs to"
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "desc": ""
+   },
+   {
+    "name": "region",
+    "type": "Reference ID for Region",
+    "desc": "The Region of the localization"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   }
+  ]
+ },
+ {
+  "name": "Game Mode",
+  "path": "game_modes",
+  "anchor": "game-mode",
+  "fields": [
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "desc": "The name of the game mode"
+   },
+   {
+    "name": "slug",
+    "type": "String",
+    "desc": "A url-safe, unique, lower-case version of the name"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   },
+   {
+    "name": "url",
+    "type": "String",
+    "desc": "The website address (URL) of the item"
+   }
+  ]
+ },
+ {
+  "name": "Game Release Format",
+  "path": "game_release_formats",
+  "anchor": "game-release-format",
+  "fields": [
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "format",
+    "type": "String",
+    "desc": ""
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   }
+  ]
+ },
+ {
+  "name": "Game Status",
+  "path": "game_statuses",
+  "anchor": "game-status",
+  "fields": [
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "status",
+    "type": "String",
+    "desc": ""
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   }
+  ]
+ },
+ {
+  "name": "Game Time To Beat",
+  "path": "game_time_to_beats",
+  "anchor": "game-time-to-beat",
+  "fields": [
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "completely",
+    "type": "Integer",
+    "desc": "Average time (in seconds) to finish the game to 100% completion."
+   },
+   {
+    "name": "count",
+    "type": "Integer",
+    "desc": "Total number of time to beat submissions for this game"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "game_id",
+    "type": "Integer",
+    "desc": "The ID of the game associated with the time to beat data"
+   },
+   {
+    "name": "hastily",
+    "type": "Integer",
+    "desc": "Average time (in seconds) to finish the game to its credits without spending notable time on extras such as side quests."
+   },
+   {
+    "name": "normally",
+    "type": "Integer",
+    "desc": "Average time (in seconds) to finish the game while mixing in some extras such as side quests without being overly thorough."
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   }
+  ]
+ },
+ {
+  "name": "Game Type",
+  "path": "game_types",
+  "anchor": "game-type",
+  "fields": [
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "type",
+    "type": "String",
+    "desc": ""
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   }
+  ]
+ },
+ {
+  "name": "Game Version Feature Value",
+  "path": "game_version_feature_values",
+  "anchor": "game-version-feature-value",
+  "fields": [
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "game",
+    "type": "Reference ID for Game",
+    "desc": "The version/edition this value refers to"
+   },
+   {
+    "name": "game_feature",
+    "type": "Reference ID for Game Version Feature",
+    "desc": "The id of the game feature"
+   },
+   {
+    "name": "included_feature",
+    "type": "Included Feature Enum",
+    "desc": "The boole value of this feature"
+   },
+   {
+    "name": "note",
+    "type": "String",
+    "desc": "The text value of this feature"
+   }
+  ]
+ },
+ {
+  "name": "Game Version Feature",
+  "path": "game_version_features",
+  "anchor": "game-version-feature",
+  "fields": [
+   {
+    "name": "category",
+    "type": "Category Enum",
+    "desc": "The category of the feature description"
+   },
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "description",
+    "type": "String",
+    "desc": "The description of the feature"
+   },
+   {
+    "name": "position",
+    "type": "Integer",
+    "desc": "Position of this feature in the list of features"
+   },
+   {
+    "name": "title",
+    "type": "String",
+    "desc": "The title of the feature"
+   },
+   {
+    "name": "values",
+    "type": "Array of Game Version Feature Value IDs",
+    "desc": "The bool/text value of the feature"
+   }
+  ]
+ },
+ {
+  "name": "Game Version",
+  "path": "game_versions",
+  "anchor": "game-version",
+  "fields": [
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "features",
+    "type": "Array of Game Version Feature IDs",
+    "desc": "Features and descriptions of what makes each version/edition different from the main game"
+   },
+   {
+    "name": "game",
+    "type": "Reference ID for Game",
+    "desc": "The game these versions/editions are of"
+   },
+   {
+    "name": "games",
+    "type": "Array of Game IDs",
+    "desc": "Game Versions and Editions"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   },
+   {
+    "name": "url",
+    "type": "String",
+    "desc": "The website address (URL) of the item"
+   }
+  ]
+ },
+ {
+  "name": "Game Video",
+  "path": "game_videos",
+  "anchor": "game-video",
+  "fields": [
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "game",
+    "type": "Reference ID for Game",
+    "desc": "The game this video is associated with"
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "desc": "The name of the video"
+   },
+   {
+    "name": "video_id",
+    "type": "String",
+    "desc": "The external ID of the video (YouTube Links)"
    }
   ]
  },
@@ -2168,450 +2612,6 @@
   ]
  },
  {
-  "name": "Game Engine",
-  "path": "game_engines",
-  "anchor": "game-engine",
-  "fields": [
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "companies",
-    "type": "Array of Company IDs",
-    "desc": "Companies who used this game engine"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "description",
-    "type": "String",
-    "desc": "Description of the game engine"
-   },
-   {
-    "name": "logo",
-    "type": "Reference ID for Game Engine Logo",
-    "desc": "Logo of the game engine"
-   },
-   {
-    "name": "name",
-    "type": "String",
-    "desc": "Name of the game engine"
-   },
-   {
-    "name": "platforms",
-    "type": "Array of Platform IDs",
-    "desc": "Platforms this game engine was deployed on"
-   },
-   {
-    "name": "slug",
-    "type": "String",
-    "desc": "A url-safe, unique, lower-case version of the name"
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   },
-   {
-    "name": "url",
-    "type": "String",
-    "desc": "The website address (URL) of the item"
-   }
-  ]
- },
- {
-  "name": "Game Engine Logo",
-  "path": "game_engine_logos",
-  "anchor": "game-engine-logo",
-  "fields": [
-   {
-    "name": "alpha_channel",
-    "type": "boolean",
-    "desc": ""
-   },
-   {
-    "name": "animated",
-    "type": "boolean",
-    "desc": ""
-   },
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "height",
-    "type": "Integer",
-    "desc": "The height of the image in pixels"
-   },
-   {
-    "name": "image_id",
-    "type": "String",
-    "desc": "The ID of the image used to construct an IGDB image link"
-   },
-   {
-    "name": "url",
-    "type": "String",
-    "desc": "The website address (URL) of the item"
-   },
-   {
-    "name": "width",
-    "type": "Integer",
-    "desc": "The width of the image in pixels"
-   }
-  ]
- },
- {
-  "name": "Game Mode",
-  "path": "game_modes",
-  "anchor": "game-mode",
-  "fields": [
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "name",
-    "type": "String",
-    "desc": "The name of the game mode"
-   },
-   {
-    "name": "slug",
-    "type": "String",
-    "desc": "A url-safe, unique, lower-case version of the name"
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   },
-   {
-    "name": "url",
-    "type": "String",
-    "desc": "The website address (URL) of the item"
-   }
-  ]
- },
- {
-  "name": "Game Release Format",
-  "path": "game_release_formats",
-  "anchor": "game-release-format",
-  "fields": [
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "format",
-    "type": "String",
-    "desc": ""
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   }
-  ]
- },
- {
-  "name": "Game Localization",
-  "path": "game_localizations",
-  "anchor": "game-localization",
-  "fields": [
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "cover",
-    "type": "Reference ID for Cover",
-    "desc": "The cover of this game localization"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "game",
-    "type": "Reference ID for Game",
-    "desc": "The Game the localization belongs to"
-   },
-   {
-    "name": "name",
-    "type": "String",
-    "desc": ""
-   },
-   {
-    "name": "region",
-    "type": "Reference ID for Region",
-    "desc": "The Region of the localization"
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   }
-  ]
- },
- {
-  "name": "Game Status",
-  "path": "game_statuses",
-  "anchor": "game-status",
-  "fields": [
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "status",
-    "type": "String",
-    "desc": ""
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   }
-  ]
- },
- {
-  "name": "Game Time To Beat",
-  "path": "game_time_to_beats",
-  "anchor": "game-time-to-beat",
-  "fields": [
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "completely",
-    "type": "Integer",
-    "desc": "Average time (in seconds) to finish the game to 100% completion."
-   },
-   {
-    "name": "count",
-    "type": "Integer",
-    "desc": "Total number of time to beat submissions for this game"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "game_id",
-    "type": "Integer",
-    "desc": "The ID of the game associated with the time to beat data"
-   },
-   {
-    "name": "hastily",
-    "type": "Integer",
-    "desc": "Average time (in seconds) to finish the game to its credits without spending notable time on extras such as side quests."
-   },
-   {
-    "name": "normally",
-    "type": "Integer",
-    "desc": "Average time (in seconds) to finish the game while mixing in some extras such as side quests without being overly thorough."
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   }
-  ]
- },
- {
-  "name": "Game Type",
-  "path": "game_types",
-  "anchor": "game-type",
-  "fields": [
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "type",
-    "type": "String",
-    "desc": ""
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   }
-  ]
- },
- {
-  "name": "Game Version",
-  "path": "game_versions",
-  "anchor": "game-version",
-  "fields": [
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "features",
-    "type": "Array of Game Version Feature IDs",
-    "desc": "Features and descriptions of what makes each version/edition different from the main game"
-   },
-   {
-    "name": "game",
-    "type": "Reference ID for Game",
-    "desc": "The game these versions/editions are of"
-   },
-   {
-    "name": "games",
-    "type": "Array of Game IDs",
-    "desc": "Game Versions and Editions"
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   },
-   {
-    "name": "url",
-    "type": "String",
-    "desc": "The website address (URL) of the item"
-   }
-  ]
- },
- {
-  "name": "Game Version Feature",
-  "path": "game_version_features",
-  "anchor": "game-version-feature",
-  "fields": [
-   {
-    "name": "category",
-    "type": "Category Enum",
-    "desc": "The category of the feature description"
-   },
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "description",
-    "type": "String",
-    "desc": "The description of the feature"
-   },
-   {
-    "name": "position",
-    "type": "Integer",
-    "desc": "Position of this feature in the list of features"
-   },
-   {
-    "name": "title",
-    "type": "String",
-    "desc": "The title of the feature"
-   },
-   {
-    "name": "values",
-    "type": "Array of Game Version Feature Value IDs",
-    "desc": "The bool/text value of the feature"
-   }
-  ]
- },
- {
-  "name": "Game Version Feature Value",
-  "path": "game_version_feature_values",
-  "anchor": "game-version-feature-value",
-  "fields": [
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "game",
-    "type": "Reference ID for Game",
-    "desc": "The version/edition this value refers to"
-   },
-   {
-    "name": "game_feature",
-    "type": "Reference ID for Game Version Feature",
-    "desc": "The id of the game feature"
-   },
-   {
-    "name": "included_feature",
-    "type": "Included Feature Enum",
-    "desc": "The boole value of this feature"
-   },
-   {
-    "name": "note",
-    "type": "String",
-    "desc": "The text value of this feature"
-   }
-  ]
- },
- {
-  "name": "Game Video",
-  "path": "game_videos",
-  "anchor": "game-video",
-  "fields": [
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "game",
-    "type": "Reference ID for Game",
-    "desc": "The game this video is associated with"
-   },
-   {
-    "name": "name",
-    "type": "String",
-    "desc": "The name of the video"
-   },
-   {
-    "name": "video_id",
-    "type": "String",
-    "desc": "The external ID of the video (YouTube Links)"
-   }
-  ]
- },
- {
   "name": "Genre",
   "path": "genres",
   "anchor": "genre",
@@ -2765,9 +2765,9 @@
   ]
  },
  {
-  "name": "Language",
-  "path": "languages",
-  "anchor": "language",
+  "name": "Language Support Type",
+  "path": "language_support_types",
+  "anchor": "language-support-type",
   "fields": [
    {
     "name": "checksum",
@@ -2780,19 +2780,9 @@
     "desc": "Date this was initially added to the IGDB database"
    },
    {
-    "name": "locale",
-    "type": "String",
-    "desc": "The combination of Language code and Country code"
-   },
-   {
     "name": "name",
     "type": "String",
-    "desc": "The English name of the Language"
-   },
-   {
-    "name": "native_name",
-    "type": "String",
-    "desc": "The Native Name of the Language"
+    "desc": ""
    },
    {
     "name": "updated_at",
@@ -2839,9 +2829,9 @@
   ]
  },
  {
-  "name": "Language Support Type",
-  "path": "language_support_types",
-  "anchor": "language-support-type",
+  "name": "Language",
+  "path": "languages",
+  "anchor": "language",
   "fields": [
    {
     "name": "checksum",
@@ -2854,9 +2844,19 @@
     "desc": "Date this was initially added to the IGDB database"
    },
    {
+    "name": "locale",
+    "type": "String",
+    "desc": "The combination of Language code and Country code"
+   },
+   {
     "name": "name",
     "type": "String",
-    "desc": ""
+    "desc": "The English name of the Language"
+   },
+   {
+    "name": "native_name",
+    "type": "String",
+    "desc": "The Native Name of the Language"
    },
    {
     "name": "updated_at",
@@ -3027,93 +3027,6 @@
   ]
  },
  {
-  "name": "Platform",
-  "path": "platforms",
-  "anchor": "platform",
-  "fields": [
-   {
-    "name": "abbreviation",
-    "type": "String",
-    "desc": "An abbreviation of the platform name"
-   },
-   {
-    "name": "alternative_name",
-    "type": "String",
-    "desc": "An alternative name for the platform"
-   },
-   {
-    "name": "category",
-    "type": "Category Enum",
-    "desc": "DEPRECATED! Use platform_type instead"
-   },
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "generation",
-    "type": "Integer",
-    "desc": "The generation of the platform"
-   },
-   {
-    "name": "name",
-    "type": "String",
-    "desc": "The name of the platform"
-   },
-   {
-    "name": "platform_family",
-    "type": "Reference ID for Platform Family",
-    "desc": "The family of platforms this one belongs to"
-   },
-   {
-    "name": "platform_logo",
-    "type": "Reference ID for Platform Logo",
-    "desc": "The logo of the first Version of this platform"
-   },
-   {
-    "name": "platform_type",
-    "type": "Reference ID for Platform Type",
-    "desc": "The type of the platform"
-   },
-   {
-    "name": "slug",
-    "type": "String",
-    "desc": "A url-safe, unique, lower-case version of the name"
-   },
-   {
-    "name": "summary",
-    "type": "String",
-    "desc": "The summary of the first Version of this platform"
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   },
-   {
-    "name": "url",
-    "type": "String",
-    "desc": "The website address (URL) of the item"
-   },
-   {
-    "name": "versions",
-    "type": "Array of Platform Version IDs",
-    "desc": "Associated versions of this platform"
-   },
-   {
-    "name": "websites",
-    "type": "Array of Platform Website IDs",
-    "desc": "The main website"
-   }
-  ]
- },
- {
   "name": "Platform Family",
   "path": "platform_families",
   "anchor": "platform-family",
@@ -3201,6 +3114,105 @@
     "name": "updated_at",
     "type": "datetime",
     "desc": "The last date this entry was updated in the IGDB database"
+   }
+  ]
+ },
+ {
+  "name": "Platform Version Company",
+  "path": "platform_version_companies",
+  "anchor": "platform-version-company",
+  "fields": [
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "comment",
+    "type": "String",
+    "desc": "Any notable comments about the developer"
+   },
+   {
+    "name": "company",
+    "type": "Reference ID for Company",
+    "desc": "The company responsible for developing this platform version"
+   },
+   {
+    "name": "developer",
+    "type": "boolean",
+    "desc": ""
+   },
+   {
+    "name": "manufacturer",
+    "type": "boolean",
+    "desc": ""
+   }
+  ]
+ },
+ {
+  "name": "Platform Version Release Date",
+  "path": "platform_version_release_dates",
+  "anchor": "platform-version-release-date",
+  "fields": [
+   {
+    "name": "category",
+    "type": "Category Enum",
+    "desc": "DEPRECATED! Use date_format instead"
+   },
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "date",
+    "type": "Unix Time Stamp",
+    "desc": "The release date"
+   },
+   {
+    "name": "date_format",
+    "type": "Reference ID for Date Format",
+    "desc": "The format of the change date"
+   },
+   {
+    "name": "human",
+    "type": "String",
+    "desc": "A human readable version of the release date"
+   },
+   {
+    "name": "m",
+    "type": "Integer",
+    "desc": "The month as an integer starting at 1 (January)"
+   },
+   {
+    "name": "platform_version",
+    "type": "Reference ID for Platform Version",
+    "desc": "The platform this release date is for"
+   },
+   {
+    "name": "region",
+    "type": "Region Enum",
+    "desc": "DEPRECATED! Use release_region instead"
+   },
+   {
+    "name": "release_region",
+    "type": "Reference ID for Release Date Region",
+    "desc": "The region of the release"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   },
+   {
+    "name": "y",
+    "type": "Integer",
+    "desc": "The year in full (2018)"
    }
   ]
  },
@@ -3307,38 +3319,6 @@
   ]
  },
  {
-  "name": "Platform Version Company",
-  "path": "platform_version_companies",
-  "anchor": "platform-version-company",
-  "fields": [
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "comment",
-    "type": "String",
-    "desc": "Any notable comments about the developer"
-   },
-   {
-    "name": "company",
-    "type": "Reference ID for Company",
-    "desc": "The company responsible for developing this platform version"
-   },
-   {
-    "name": "developer",
-    "type": "boolean",
-    "desc": ""
-   },
-   {
-    "name": "manufacturer",
-    "type": "boolean",
-    "desc": ""
-   }
-  ]
- },
- {
   "name": "Platform Website",
   "path": "platform_websites",
   "anchor": "platform-website",
@@ -3367,6 +3347,93 @@
     "name": "url",
     "type": "String",
     "desc": "The website address (URL) of the item"
+   }
+  ]
+ },
+ {
+  "name": "Platform",
+  "path": "platforms",
+  "anchor": "platform",
+  "fields": [
+   {
+    "name": "abbreviation",
+    "type": "String",
+    "desc": "An abbreviation of the platform name"
+   },
+   {
+    "name": "alternative_name",
+    "type": "String",
+    "desc": "An alternative name for the platform"
+   },
+   {
+    "name": "category",
+    "type": "Category Enum",
+    "desc": "DEPRECATED! Use platform_type instead"
+   },
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "generation",
+    "type": "Integer",
+    "desc": "The generation of the platform"
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "desc": "The name of the platform"
+   },
+   {
+    "name": "platform_family",
+    "type": "Reference ID for Platform Family",
+    "desc": "The family of platforms this one belongs to"
+   },
+   {
+    "name": "platform_logo",
+    "type": "Reference ID for Platform Logo",
+    "desc": "The logo of the first Version of this platform"
+   },
+   {
+    "name": "platform_type",
+    "type": "Reference ID for Platform Type",
+    "desc": "The type of the platform"
+   },
+   {
+    "name": "slug",
+    "type": "String",
+    "desc": "A url-safe, unique, lower-case version of the name"
+   },
+   {
+    "name": "summary",
+    "type": "String",
+    "desc": "The summary of the first Version of this platform"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   },
+   {
+    "name": "url",
+    "type": "String",
+    "desc": "The website address (URL) of the item"
+   },
+   {
+    "name": "versions",
+    "type": "Array of Platform Version IDs",
+    "desc": "Associated versions of this platform"
+   },
+   {
+    "name": "websites",
+    "type": "Array of Platform Website IDs",
+    "desc": "The main website"
    }
   ]
  },
@@ -3460,73 +3527,6 @@
   ]
  },
  {
-  "name": "Platform Version Release Date",
-  "path": "platform_version_release_dates",
-  "anchor": "platform-version-release-date",
-  "fields": [
-   {
-    "name": "category",
-    "type": "Category Enum",
-    "desc": "DEPRECATED! Use date_format instead"
-   },
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "date",
-    "type": "Unix Time Stamp",
-    "desc": "The release date"
-   },
-   {
-    "name": "date_format",
-    "type": "Reference ID for Date Format",
-    "desc": "The format of the change date"
-   },
-   {
-    "name": "human",
-    "type": "String",
-    "desc": "A human readable version of the release date"
-   },
-   {
-    "name": "m",
-    "type": "Integer",
-    "desc": "The month as an integer starting at 1 (January)"
-   },
-   {
-    "name": "platform_version",
-    "type": "Reference ID for Platform Version",
-    "desc": "The platform this release date is for"
-   },
-   {
-    "name": "region",
-    "type": "Region Enum",
-    "desc": "DEPRECATED! Use release_region instead"
-   },
-   {
-    "name": "release_region",
-    "type": "Reference ID for Release Date Region",
-    "desc": "The region of the release"
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   },
-   {
-    "name": "y",
-    "type": "Integer",
-    "desc": "The year in full (2018)"
-   }
-  ]
- },
- {
   "name": "Popularity Type",
   "path": "popularity_types",
   "anchor": "popularity-type",
@@ -3592,6 +3592,65 @@
     "name": "name",
     "type": "String",
     "desc": ""
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   }
+  ]
+ },
+ {
+  "name": "Release Date Region",
+  "path": "release_date_regions",
+  "anchor": "release-date-region",
+  "fields": [
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "region",
+    "type": "String",
+    "desc": ""
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   }
+  ]
+ },
+ {
+  "name": "Release Date Status",
+  "path": "release_date_statuses",
+  "anchor": "release-date-status",
+  "fields": [
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "description",
+    "type": "String",
+    "desc": "The description of the release date status."
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "desc": "The name of the release date status."
    },
    {
     "name": "updated_at",
@@ -3683,9 +3742,9 @@
   ]
  },
  {
-  "name": "Release Date Region",
-  "path": "release_date_regions",
-  "anchor": "release-date-region",
+  "name": "Report Type",
+  "path": "report_types",
+  "anchor": "report-type",
   "fields": [
    {
     "name": "checksum",
@@ -3696,43 +3755,11 @@
     "name": "created_at",
     "type": "datetime",
     "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "region",
-    "type": "String",
-    "desc": ""
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   }
-  ]
- },
- {
-  "name": "Release Date Status",
-  "path": "release_date_statuses",
-  "anchor": "release-date-status",
-  "fields": [
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "description",
-    "type": "String",
-    "desc": "The description of the release date status."
    },
    {
     "name": "name",
     "type": "String",
-    "desc": "The name of the release date status."
+    "desc": ""
    },
    {
     "name": "updated_at",
@@ -3775,33 +3802,6 @@
     "name": "target_item_id",
     "type": "Integer",
     "desc": "The entity that the report targets (if applicable), example: replacement game for a Duplicate violation"
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   }
-  ]
- },
- {
-  "name": "Report Type",
-  "path": "report_types",
-  "anchor": "report-type",
-  "fields": [
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "name",
-    "type": "String",
-    "desc": ""
    },
    {
     "name": "updated_at",
@@ -3962,6 +3962,33 @@
   ]
  },
  {
+  "name": "Website Type",
+  "path": "website_types",
+  "anchor": "website-type",
+  "fields": [
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "type",
+    "type": "String",
+    "desc": "The website type"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   }
+  ]
+ },
+ {
   "name": "Website",
   "path": "websites",
   "anchor": "website",
@@ -3995,33 +4022,6 @@
     "name": "url",
     "type": "String",
     "desc": "The website address (URL) of the item"
-   }
-  ]
- },
- {
-  "name": "Website Type",
-  "path": "website_types",
-  "anchor": "website-type",
-  "fields": [
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "type",
-    "type": "String",
-    "desc": "The website type"
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
    }
   ]
  }

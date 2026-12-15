@@ -24,6 +24,7 @@ export interface TokenStore {
   lock?(ttlMs: number): Promise<(() => Promise<void>) | null>;
 }
 
+/** The default token store: the token lives in this process only, and each process asks Twitch for its own. */
 export function memoryTokenStore(): TokenStore {
   let current: StoredToken | null = null;
   return {
