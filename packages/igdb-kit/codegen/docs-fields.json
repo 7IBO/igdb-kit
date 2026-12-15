@@ -1502,6 +1502,11 @@
   "anchor": "event",
   "fields": [
    {
+    "name": "award_ceremony",
+    "type": "Reference ID for Award Ceremony",
+    "desc": "The award ceremony held at this event"
+   },
+   {
     "name": "checksum",
     "type": "uuid",
     "desc": "Hash of the object"
@@ -1881,6 +1886,11 @@
     "desc": "Artworks of this game"
    },
    {
+    "name": "award_entries",
+    "type": "Array of Award Entry IDs",
+    "desc": "Award nominations and wins for this game"
+   },
+   {
     "name": "bundles",
     "type": "Array of Game IDs",
     "desc": "The bundles this game is a part of"
@@ -2257,48 +2267,6 @@
   ]
  },
  {
-  "name": "Game Localization",
-  "path": "game_localizations",
-  "anchor": "game-localization",
-  "fields": [
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "cover",
-    "type": "Reference ID for Cover",
-    "desc": "The cover of this game localization"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "game",
-    "type": "Reference ID for Game",
-    "desc": "The Game the localization belongs to"
-   },
-   {
-    "name": "name",
-    "type": "String",
-    "desc": ""
-   },
-   {
-    "name": "region",
-    "type": "Reference ID for Region",
-    "desc": "The Region of the localization"
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   }
-  ]
- },
- {
   "name": "Game Mode",
   "path": "game_modes",
   "anchor": "game-mode",
@@ -2354,6 +2322,48 @@
     "name": "format",
     "type": "String",
     "desc": ""
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   }
+  ]
+ },
+ {
+  "name": "Game Localization",
+  "path": "game_localizations",
+  "anchor": "game-localization",
+  "fields": [
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "cover",
+    "type": "Reference ID for Cover",
+    "desc": "The cover of this game localization"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "game",
+    "type": "Reference ID for Game",
+    "desc": "The Game the localization belongs to"
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "desc": ""
+   },
+   {
+    "name": "region",
+    "type": "Reference ID for Region",
+    "desc": "The Region of the localization"
    },
    {
     "name": "updated_at",
@@ -2666,43 +2676,6 @@
   ]
  },
  {
-  "name": "Keyword",
-  "path": "keywords",
-  "anchor": "keyword",
-  "fields": [
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "name",
-    "type": "String",
-    "desc": ""
-   },
-   {
-    "name": "slug",
-    "type": "String",
-    "desc": "A url-safe, unique, lower-case version of the name"
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   },
-   {
-    "name": "url",
-    "type": "String",
-    "desc": "The website address (URL) of the item"
-   }
-  ]
- },
- {
   "name": "Involved Company",
   "path": "involved_companies",
   "anchor": "involved-company",
@@ -2751,6 +2724,43 @@
     "name": "updated_at",
     "type": "datetime",
     "desc": "The last date this entry was updated in the IGDB database"
+   }
+  ]
+ },
+ {
+  "name": "Keyword",
+  "path": "keywords",
+  "anchor": "keyword",
+  "fields": [
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "desc": ""
+   },
+   {
+    "name": "slug",
+    "type": "String",
+    "desc": "A url-safe, unique, lower-case version of the name"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   },
+   {
+    "name": "url",
+    "type": "String",
+    "desc": "The website address (URL) of the item"
    }
   ]
  },
@@ -3329,73 +3339,6 @@
   ]
  },
  {
-  "name": "Platform Version Release Date",
-  "path": "platform_version_release_dates",
-  "anchor": "platform-version-release-date",
-  "fields": [
-   {
-    "name": "category",
-    "type": "Category Enum",
-    "desc": "DEPRECATED! Use date_format instead"
-   },
-   {
-    "name": "checksum",
-    "type": "uuid",
-    "desc": "Hash of the object"
-   },
-   {
-    "name": "created_at",
-    "type": "datetime",
-    "desc": "Date this was initially added to the IGDB database"
-   },
-   {
-    "name": "date",
-    "type": "Unix Time Stamp",
-    "desc": "The release date"
-   },
-   {
-    "name": "date_format",
-    "type": "Reference ID for Date Format",
-    "desc": "The format of the change date"
-   },
-   {
-    "name": "human",
-    "type": "String",
-    "desc": "A human readable version of the release date"
-   },
-   {
-    "name": "m",
-    "type": "Integer",
-    "desc": "The month as an integer starting at 1 (January)"
-   },
-   {
-    "name": "platform_version",
-    "type": "Reference ID for Platform Version",
-    "desc": "The platform this release date is for"
-   },
-   {
-    "name": "region",
-    "type": "Region Enum",
-    "desc": "DEPRECATED! Use release_region instead"
-   },
-   {
-    "name": "release_region",
-    "type": "Reference ID for Release Date Region",
-    "desc": "The region of the release"
-   },
-   {
-    "name": "updated_at",
-    "type": "datetime",
-    "desc": "The last date this entry was updated in the IGDB database"
-   },
-   {
-    "name": "y",
-    "type": "Integer",
-    "desc": "The year in full (2018)"
-   }
-  ]
- },
- {
   "name": "Platform Website",
   "path": "platform_websites",
   "anchor": "platform-website",
@@ -3513,6 +3456,73 @@
     "name": "value",
     "type": "bigdecimal",
     "desc": ""
+   }
+  ]
+ },
+ {
+  "name": "Platform Version Release Date",
+  "path": "platform_version_release_dates",
+  "anchor": "platform-version-release-date",
+  "fields": [
+   {
+    "name": "category",
+    "type": "Category Enum",
+    "desc": "DEPRECATED! Use date_format instead"
+   },
+   {
+    "name": "checksum",
+    "type": "uuid",
+    "desc": "Hash of the object"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "desc": "Date this was initially added to the IGDB database"
+   },
+   {
+    "name": "date",
+    "type": "Unix Time Stamp",
+    "desc": "The release date"
+   },
+   {
+    "name": "date_format",
+    "type": "Reference ID for Date Format",
+    "desc": "The format of the change date"
+   },
+   {
+    "name": "human",
+    "type": "String",
+    "desc": "A human readable version of the release date"
+   },
+   {
+    "name": "m",
+    "type": "Integer",
+    "desc": "The month as an integer starting at 1 (January)"
+   },
+   {
+    "name": "platform_version",
+    "type": "Reference ID for Platform Version",
+    "desc": "The platform this release date is for"
+   },
+   {
+    "name": "region",
+    "type": "Region Enum",
+    "desc": "DEPRECATED! Use release_region instead"
+   },
+   {
+    "name": "release_region",
+    "type": "Reference ID for Release Date Region",
+    "desc": "The region of the release"
+   },
+   {
+    "name": "updated_at",
+    "type": "datetime",
+    "desc": "The last date this entry was updated in the IGDB database"
+   },
+   {
+    "name": "y",
+    "type": "Integer",
+    "desc": "The year in full (2018)"
    }
   ]
  },
