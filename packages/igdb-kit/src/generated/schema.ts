@@ -1531,7 +1531,7 @@ export interface Game {
   game_type: GameType;
   /** The executables (e.g. game.exe) associated with this game */
   executables: Executable[];
-  /** The game's nominations for an award, won or not */
+  /** Award nominations and wins for this game */
   award_entries: AwardEntry[];
 }
 

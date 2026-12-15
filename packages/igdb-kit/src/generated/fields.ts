@@ -2372,7 +2372,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
    "type": "relation",
    "endpoint": "award_entries",
    "array": true,
-   "description": "The game's nominations for an award, won or not"
+   "description": "Award nominations and wins for this game"
   }
  },
  "genres": {
