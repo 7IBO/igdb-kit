@@ -1,0 +1,33 @@
+name: Pull request title
+
+# The squash commit takes the pull request's title: the commit-msg hook's rules, the title ending with
+# its Linear issue, and a Linear branch (scripts/commit-message.ts). Its own workflow so that a title
+# fixed in place runs it again. Left out: the pull requests github-actions opens (schema update,
+# Version packages), which keep their names, and contributors' forks, which have no Linear issue.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    name: Title and branch
+    if: >-
+      github.event.pull_request.user.login != 'github-actions[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.5
+      - env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BRANCH: ${{ github.head_ref }}
+        run: bun scripts/commit-message.ts --title "$TITLE" && bun scripts/commit-message.ts --branch "$BRANCH"

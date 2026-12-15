@@ -42,7 +42,8 @@ Commands are in [CONTRIBUTING.md](CONTRIBUTING.md). Before a pull request:
 
 - No credit to an AI assistant anywhere: no `Co-Authored-By` or
   `Claude-Session` trailer, no « Generated with » footer, no session link.
-  `.githooks/commit-msg` (installed by `bun install`) and CI refuse them.
+  `.githooks/commit-msg` (installed by `bun install`, outside CI) and the
+  « Pull request title » workflow refuse them.
 - Commits in English, `type(scope): summary`, 72 characters at most,
   signed `Thibault <71017357+7IBO@users.noreply.github.com>`.
 - A branch is its Linear issue's `gitBranchName` (`<user>/thi-NN-…`),

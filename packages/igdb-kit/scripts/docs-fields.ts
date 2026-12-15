@@ -131,7 +131,8 @@ export function changes(before: DocEndpoint[], after: DocEndpoint[]): string[] {
  *
  * Endpoints are sorted by path and fields by name, so that IGDB moving a section on its page
  * changes nothing here and the pull request shows only real changes. The page's entries still come
- * before the kept ones: codegen keeps the first entry of a name (codegen.ts), the page's own.
+ * before the kept ones: codegen keeps the first entry of a name (codegen.ts), the page's own. Two
+ * sections of the page with one name (none today) would now resolve by path, not by page order.
  */
 export function merged(before: DocEndpoint[], after: DocEndpoint[]): DocEndpoint[] {
   const old = new Map(before.map((e) => [e.path, e]));

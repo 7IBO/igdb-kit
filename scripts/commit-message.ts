@@ -58,17 +58,15 @@ export const ATTRIBUTION = [
   /_requested by \*\*/i,
 ];
 
-// Adapt to the repository: where its Git rules are written, the branch
-// names it accepts, and whether a pull request's title must end with its
-// Linear issue. Keep the flags an existing CI or hook already passes.
+// This repository's choices: where its Git rules are written, the branch
+// names it accepts, and a pull request's title ending with its Linear issue.
 
 /** The file a refusal points to. */
 const RULES = "CLAUDE.md, Commits and pull requests";
 
 /**
  * The branch Linear gives an issue (gitBranchName, `<user>/thi-NN-…`), or
- * GitHub's Revert button's. A repository without Linear issues (socle,
- * marketing) adds `^(feat|fix|docs|chore|refactor)\/[a-z0-9-]+$`.
+ * GitHub's Revert button's.
  */
 const BRANCH = /^(revert-\d+-)?[a-z0-9-]+\/thi-\d+-[a-z0-9_-]+$/;
 /** A squash title ends with its issue, as in `(THI-NN)`. */

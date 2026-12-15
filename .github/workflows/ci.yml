@@ -34,14 +34,6 @@ jobs:
       - run: bun run test
       - name: Repository scripts
         run: bun test scripts/
-      # The squash commit takes the pull request's title: same rules as the commit-msg hook, and a
-      # Linear branch. The PRs github-actions opens (schema update, Version packages) keep their names.
-      - name: Pull request title and branch
-        if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'github-actions[bot]'
-        env:
-          TITLE: ${{ github.event.pull_request.title }}
-          BRANCH: ${{ github.head_ref }}
-        run: bun scripts/commit-message.ts --title "$TITLE" && bun scripts/commit-message.ts --branch "$BRANCH"
       - run: bun run build
       - run: bun run --filter igdb-kit lint:package
 

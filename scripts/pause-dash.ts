@@ -1,6 +1,5 @@
-// The dash used as a pause, one rule for every check: check:copy (the
-// interface's texts), check:dashes (the docs) and the commit-msg hook
-// (a commit's message, a pull request's title and body).
+// The dash used as a pause, as the commit-msg hook and CI read it in a
+// commit's message and a pull request's title (copied from 7IBO/socle).
 
 /** A quote, a code span or a quoted name: its words are not ours. */
 export const QUOTED = /`[^`]*`|"[^"]*"|“[^”]*”|«[^»]*»/g;
