@@ -77,6 +77,7 @@ jobs:
           title: Update IGDB schema
           commit-message: Update IGDB schema from igdbapi.proto
           body-path: audit.md
+          author: Thibault <71017357+7IBO@users.noreply.github.com>
           add-paths: packages/igdb-kit
       - name: Fail when the unit tests failed or the docs or the blog feed could not be read
         if: steps.unit.outcome == 'failure' || steps.blog.outcome == 'failure' || steps.docs.outcome == 'failure'
