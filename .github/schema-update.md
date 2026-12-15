@@ -35,7 +35,7 @@ the session has no working credentials, rely on the report in the pull request's
 
 ## 3. Fix, test, review
 
-- Work on `chore/schema-update`, as `Thibault <thibaultfayard.pro@gmail.com>`, with no credit to an
+- Work on `chore/schema-update`, as `Thibault <71017357+7IBO@users.noreply.github.com>`, with no credit to an
   assistant anywhere (commits, branch, pull request body; the GitHub tool appends a footer to a body
   it writes: check the body after each edit and remove it).
 - Add a changeset by hand (`bunx changeset` waits for answers): a file `.changeset/<name>.md` with
