@@ -16,6 +16,8 @@ permissions: {}
 jobs:
   release:
     runs-on: ubuntu-latest
+    outputs:
+      pr: ${{ steps.changesets.outputs.pullRequestNumber }}
     permissions:
       contents: write
       pull-requests: write
@@ -41,6 +43,17 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_CONFIG_PROVENANCE: "true"
+
+  # The Version packages PR's own CI waits for an approval: check it here, as the `ci` check.
+  verify-version-pr:
+    needs: release
+    if: needs.release.outputs.pr != ''
+    permissions:
+      contents: read
+      checks: write
+    uses: ./.github/workflows/verify-bot-pr.yml
+    with:
+      ref: changeset-release/main
 
   # changesets/action only creates releases from "New tag:" lines, which changeset 3 no longer prints.
   # A job of its own reads the changelogs of the pushed commit, never the Version packages branch the

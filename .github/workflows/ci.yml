@@ -9,8 +9,9 @@ on:
     # commits. GitHub starts schedules hours late here, so this one is kept a day before schema.yml's
     # (the two share the Twitch quota).
     - cron: "0 5 * * 0"
-  # Manual runs. The "Version packages" PR, opened by github-actions, gets its required checks
-  # once a maintainer approves or re-runs its pull_request run: dispatched runs don't count.
+  # Manual runs. The PRs github-actions opens (Version packages, schema update) get the required `ci`
+  # check from verify-bot-pr.yml, called by the workflow that opens them: their own runs wait for an
+  # approval nobody needs to give.
   workflow_dispatch:
 
 permissions:
