@@ -3,8 +3,9 @@
 Each Monday at 06:00 UTC (GitHub often starts it hours later), `.github/workflows/schema.yml` downloads
 IGDB's `igdbapi.proto` and reference tables, refreshes the field descriptions from IGDB's API docs, regenerates `src/generated`, runs the field audit and
 the unit tests on the fresh tables, reads IGDB's blog feed, and opens or updates the pull request
-"Update IGDB schema" (branch `chore/schema-update`). That pull request gets no CI of its own and wakes
-nobody. A scheduled Claude Code session runs this procedure on Monday afternoon, Paris time, so a
+"Update IGDB schema" (branch `chore/schema-update`). Its `ci` check comes from the same workflow
+(`verify-bot-pr.yml`), which runs the main checks on it; its own CI runs wait for an approval that is
+not needed. It wakes nobody. A scheduled Claude Code session runs this procedure on Monday afternoon, Paris time, so a
 change on IGDB's side is handled the same day. A person can follow it too.
 
 ## 1. Is there anything to do?
