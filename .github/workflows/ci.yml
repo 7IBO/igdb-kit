@@ -131,3 +131,20 @@ jobs:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - run: bun run --filter igdb-kit test:integration
+
+  # The one required check of main's ruleset (7IBO/socle, tools/github/baseline.json): green when every
+  # job above passed or was skipped (integration on a fork), so the ruleset needs no update when a job
+  # or a matrix entry changes.
+  ci:
+    name: ci
+    if: always() && github.event_name != 'schedule'
+    needs: [check, redis, types, node, integration]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            case "$result" in success | skipped) ;; *) exit 1 ;; esac
+          done
