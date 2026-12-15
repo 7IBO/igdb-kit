@@ -1,0 +1,21 @@
+# igdb-kit
+
+> Fully typed IGDB API client for Node.js and Bun: result types inferred from selected fields, typed filters, automatic multiquery batching, shared rate limit and token renewal.
+
+The types in `dist/*.d.ts` describe every IGDB endpoint and field. The guides below are shipped in this package; their copy on GitHub is at https://github.com/7IBO/igdb-kit/tree/main/packages/igdb-kit/docs.
+
+## Docs
+
+- [Queries](docs/queries.md): Selecting fields, filters, relations by name, named filters on games, reference ids, dates, reading and paging results
+- [Finding games](docs/finding-games.md): `searchAll()`, titles in other languages, `findByExternalIds()`, `games.match()`, `duplicateCandidates()`
+- [Linked data](docs/linked-data.md): `findByGames()`, `findBy()`, `family()`, `series()`, `catalog()`, views, `expand()`, reusable selections
+- [Popularity](docs/popularity.md): `popular()`, `weightedPopular()`, `popularitySnapshot()`, `rankChanges()`
+- [Release calendar](docs/releases.md): `releases()`, date precision, regions and statuses
+- [Displaying a game](docs/display.md): Every helper of `igdb-kit/game`: dates, companies, stores, the hero image, the logo, image URLs
+- [Languages](docs/languages.md): Everything that follows a locale, `resolveLocale()`, translated labels in `igdb-kit/i18n`
+- [Keeping a local copy](docs/local-copy.md): `sync()`, webhooks, `removed()`, `igdb-kit/schema`
+- [Client, batching and servers](docs/client.md): Rate limit and tokens, options, hooks, `batch()`, caching, Redis, browser proxy, errors
+- [MCP server](docs/mcp.md): `npx igdb-kit mcp`: IGDB's data for Claude Code, Claude Desktop, Cursor and other assistants
+- [Conventions](docs/conventions.md): The naming, laziness, options, dates and missing values rules the whole API follows
+- [README](README.md): install, the first query, entry points
+- [CHANGELOG](CHANGELOG.md): what changed in each version

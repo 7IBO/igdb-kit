@@ -2,8 +2,8 @@
 // tagged `<name>@<version>` on the commit that set that version in package.json, and its notes are
 // the version's changelog section. Missing releases are created (oldest first, so the newest stays
 // "Latest") and edited notes are updated. Run by release.yml on each push to main, once the release
-// job is done; needs GH_TOKEN and the full git history. `--dry-run` prints what it would do without
-// calling GitHub. A release that fails does not stop the others.
+// job is done; needs GH_TOKEN and the full git history. `--dry-run` reads the releases and prints what it
+// would do, without changing any. A release that fails does not stop the others.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -49,9 +49,12 @@ interface Section {
   notes: string;
 }
 
+/** Line ends as GitHub stores them: a Windows checkout's CRLF would otherwise rewrite every release. */
+const lf = (text: string) => text.replace(/\r\n?/g, "\n");
+
 /** The `## <version>` sections of a changesets changelog, with their notes. */
 function sections(changelog: string): Section[] {
-  return changelog
+  return lf(changelog)
     .split(/^## /m)
     .slice(1)
     .flatMap((part) => {
@@ -84,8 +87,9 @@ function commitOf(dir: string, version: string): string | undefined {
   return log.split("\n")[0] || undefined;
 }
 
+// Read in a dry run too: it is a read, and without it every release looks missing.
 const existing = new Map<string, string>();
-if (!dryRun) {
+{
   const lines = run("gh", [
     "api",
     "--paginate",
@@ -95,7 +99,7 @@ if (!dryRun) {
   ]);
   for (const line of lines.split("\n").filter(Boolean)) {
     const [tag, body] = JSON.parse(line) as [string, string | null];
-    existing.set(tag, body ?? "");
+    existing.set(tag, lf(body ?? ""));
   }
 }
 

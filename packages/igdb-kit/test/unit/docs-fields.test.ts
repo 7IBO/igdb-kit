@@ -73,6 +73,14 @@ describe("API docs", () => {
     ]);
   });
 
+  test("writes the same file whatever the order of the page", () => {
+    const page = parseDocs(PAGE);
+    const shuffled = [...page].reverse().map((e) => ({ ...e, fields: [...e.fields].reverse() }));
+    expect(merged([], shuffled)).toEqual(merged([], page));
+    expect(merged([], page).map((e) => e.path)).toEqual(["age_ratings", "covers"]);
+    expect(merged([], page)[1]?.fields.map((f) => f.name)).toEqual(["image_type", "width"]);
+  });
+
   test("lists new, changed and removed endpoints and fields", () => {
     const before = parseDocs(PAGE);
     const after = structuredClone(before);

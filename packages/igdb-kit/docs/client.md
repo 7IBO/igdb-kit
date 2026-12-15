@@ -39,6 +39,8 @@ createIGDB({
 
 Requests can be marked `priority: "background"` so they wait behind `interactive` ones, for example during a sync.
 
+The defaults are exported for a client built by hand or a test: `memoryTokenStore()` is the token store a client gets without `tokenStore`, and `sharedLimiter(clientId, options?)` returns the `LocalLimiter` every client with that client id shares in the process (the class itself, `new LocalLimiter(options)`, gives a limiter of its own, outside that sharing).
+
 ### Hooks
 
 `hooks.onRequest` is called after every request, for logs and metrics: `{ path, method, status, durationMs, bytes, attempt, blocks, cached }`, where `status` is 0 when no answer came, `attempt` counts retries from 1, `blocks` is the number of queries in a multiquery and `cached` marks a response read from the cache. What it throws is ignored.
@@ -132,6 +134,8 @@ const igdb = createIGDB({
 ```
 
 `redis` can be an [ioredis](https://github.com/redis/ioredis) client, a [node-redis](https://github.com/redis/node-redis) client, Bun's `RedisClient`, or a function sending one raw command. igdb-kit depends on none of them.
+
+`redisLimiter()` returns a `RedisLimiter`, the class to extend or check with `instanceof`. `redisCommand(client)` turns any of these clients into the raw command function the three adapters use, for your own Redis keys next to igdb-kit's.
 
 ### Serverless
 
