@@ -766,6 +766,10 @@ pre.code {
   display: flex;
   white-space: pre;
 }
+/* A long value scrolls the answer sideways: shrunk, it ran over its key. */
+.json .ln > * {
+  flex: none;
+}
 .json .fold {
   width: 18px;
   flex: none;
@@ -1732,7 +1736,7 @@ h3,
 }
 @container (max-width: 560px) {
   .qf .where {
-    grid-template-columns: 160px 128px minmax(0, 1fr) 32px;
+    grid-template-columns: 160px 112px minmax(0, 1fr) 32px;
   }
   .qf .where .val {
     min-width: 0;
@@ -2060,7 +2064,7 @@ pre.code {
   container-type: inline-size;
 }
 .qf .where {
-  grid-template-columns: 160px 128px fit-content(360px) 32px;
+  grid-template-columns: 160px 112px fit-content(360px) 32px;
   justify-content: start;
   align-self: stretch;
   margin: 0;
@@ -2198,4 +2202,10 @@ html {
   .panel-head .fold-btn {
     display: none;
   }
+}
+.raw-note {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--tx3);
 }

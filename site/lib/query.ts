@@ -43,7 +43,57 @@ export type QueryState = {
   returns: Returns;
 };
 
-/** What each method of igdb-kit's filters keeps: the operator menu shows the method, this in its bubble. */
+/**
+ * The operator as the form shows it, the same whatever the code tab: a
+ * symbol where there is one, else words. Its bubble gives igdb-kit's
+ * method and the Apicalypse it writes.
+ */
+export const OP_LABEL: Record<Op, string> = {
+  eq: "=",
+  ne: "≠",
+  gt: ">",
+  gte: "≥",
+  lt: "<",
+  lte: "≤",
+  contains: "contains",
+  startsWith: "starts with",
+  endsWith: "ends with",
+  between: "between",
+  any: "any of",
+  all: "all of",
+  none: "none of",
+  exactly: "exactly",
+  named: "named",
+  in: "in",
+  notIn: "not in",
+  isNull: "is empty",
+  notNull: "is set",
+};
+
+/** The Apicalypse each operator writes, for its bubble. */
+export const OP_API: Record<Op, string> = {
+  eq: "=",
+  ne: "!=",
+  gt: ">",
+  gte: ">=",
+  lt: "<",
+  lte: "<=",
+  contains: '~ *"x"*',
+  startsWith: '~ "x"*',
+  endsWith: '~ *"x"',
+  between: ">= a & < b",
+  any: "= (a, b)",
+  all: "= [a, b]",
+  none: "!= (a, b)",
+  exactly: "= {a, b}",
+  named: "= (ids of the names)",
+  in: "= (a, b)",
+  notIn: "!= (a, b)",
+  isNull: "= null",
+  notNull: "!= null",
+};
+
+/** What each operator keeps, for its bubble. */
 export const OP_HELP: Record<Op, string> = {
   eq: "Equal to the value.",
   ne: "Not equal to the value.",

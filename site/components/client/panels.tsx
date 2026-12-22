@@ -4,7 +4,7 @@ import { RELAY, readCreds } from "@/lib/creds";
 import { BASE, type Result, rawOf, run } from "@/lib/engine";
 import { apicalypse, curlCode, fetchCode, highlight, kitCode, noValue } from "@/lib/query";
 import { runLive, type Shape } from "@/lib/relay";
-import { Check, Chevron, Copy, Find, Fold, Lines, Play } from "./icons";
+import { Braces, Check, Chevron, Copy, Find, Fold, Lines, Play } from "./icons";
 import { JsonView, TypeView } from "./json";
 import { Seg } from "./seg";
 import { useQ } from "./store";
@@ -102,11 +102,18 @@ export function CodePanel() {
   );
 }
 
+const RAW_NOTE: Partial<Record<string, string>> = {
+  count: "IGDB sends { count }; igdb-kit's count() returns the number.",
+  first: "IGDB sends a list of one; igdb-kit's first() returns the row, or null.",
+  total:
+    "IGDB sends the rows and the total in its x-count header; igdb-kit's withCount() returns { data, total, offset, limit, hasMore }.",
+};
+
 export function ResponsePanel() {
-  const { s, set, first, ran, run: again, busy, setBusy, tab } = useQ();
-  // The answer follows the code tab: igdb-kit's return on its tab, IGDB's
-  // raw body on Apicalypse, curl and fetch.
-  const shape: Shape = tab === "kit" ? "kit" : "raw";
+  const { s, set, first, ran, run: again, busy, setBusy, src, setSrc } = useQ();
+  // What igdb-kit returns first; what IGDB's API sends on demand, or when a
+  // code tab without igdb-kit is chosen.
+  const shape: Shape = src;
   const shapeRef = useRef(shape);
   shapeRef.current = shape;
   const [liveShape, setLiveShape] = useState<Shape>("kit");
@@ -197,15 +204,35 @@ export function ResponsePanel() {
   const at = JSON.parse(ranFor) as typeof s;
   const listed = res && !counted && at.returns !== "first" && res.count > 0;
   const fmt = (n: number) => n.toLocaleString("en-US");
-  const range = listed ? `${fmt(at.offset + 1)}–${fmt(at.offset + res.count)} of ${fmt(res.total)}` : "";
+  // igdb-kit's execute() and first() return rows without a total: only
+  // withCount(), and IGDB's x-count header on the raw answer, give one.
+  const knownTotal = at.returns === "total" || (live ? liveShape : shape) === "raw";
+  const range = listed
+    ? `${fmt(at.offset + 1)}–${fmt(at.offset + res.count)}${knownTotal ? ` of ${fmt(res.total)}` : ""}`
+    : "";
+  const lastPage = knownTotal
+    ? at.offset + (res?.count ?? 0) >= (res?.total ?? 0)
+    : (res?.count ?? 0) < at.limit;
+  const METHOD: Record<string, string> = {
+    list: "execute()",
+    first: "first()",
+    count: "count()",
+    total: "withCount()",
+  };
   const page = (d: 1 | -1) => {
     set((q) => ({ ...q, offset: Math.max(0, at.offset + d * at.limit) }));
     again();
   };
   const summary = res
     ? [
-        counted ? "count" : listed ? range : `${res.count} ${s.endpoint.replace(/_/g, " ")}`,
-        listed ? "" : `${(res.bytes / 1024).toFixed(1)} kB`,
+        // The raw answer's status is its dot; the call is in the bubble.
+        // A count or a first row is one small value: its size says nothing.
+        counted || at.returns === "first"
+          ? ""
+          : listed
+            ? range
+            : `${res.count} ${s.endpoint.replace(/_/g, " ")}`,
+        listed || counted || at.returns === "first" ? "" : `${(res.bytes / 1024).toFixed(1)} kB`,
         live && !listed ? `${ms} ms` : "",
         live && !listed && res.trace.some((t) => t.detail?.startsWith("Served from the docs cache"))
           ? "from cache"
@@ -217,6 +244,12 @@ export function ResponsePanel() {
     : "";
   const details = res ? (
     <>
+      {/* The call that gave this answer, kept out of the narrow bar. */}
+      {live && liveShape === "kit" && (
+        <span className="mb-1 block">
+          What <b className="mono">{METHOD[at.returns]}</b> returns, the shape your code gets.
+        </span>
+      )}
       {live ? (
         res.trace.map((t) => (
           <span key={t.name} className="block">
@@ -234,8 +267,8 @@ export function ResponsePanel() {
           {at.sort
             ? `, by ${at.sort.field} ${at.sort.dir === "asc" ? "ascending" : "descending"}`
             : ", in IGDB's order"}
-          . limit {at.limit}, offset {at.offset}: page {fmt(Math.floor(at.offset / at.limit) + 1)} of{" "}
-          {fmt(Math.ceil(res.total / at.limit))}.{" "}
+          . limit {at.limit}, offset {at.offset}: page {fmt(Math.floor(at.offset / at.limit) + 1)}
+          {knownTotal ? ` of ${fmt(Math.ceil(res.total / at.limit))}` : ""}.{" "}
           {live && liveShape === "raw"
             ? "IGDB sends the total in the x-count header, beside the rows."
             : "To read them all, igdb-kit's iterate() pages by id."}
@@ -254,6 +287,18 @@ export function ResponsePanel() {
       {/* One row: what answered, its size and time (details in a bubble),
           the tools of the answer, then the view. The rows stay for the JSON. */}
       <div className="panel-head">
+        <Seg
+          label="Answer"
+          options={[
+            ["kit", "igdb-kit"],
+            ["raw", "Raw API"],
+          ]}
+          value={shape}
+          onChange={(v) => {
+            setSrc(v);
+            if (v === "raw") setView("json");
+          }}
+        />
         {busy ? (
           <span className="note">Running</span>
         ) : failed ? (
@@ -267,8 +312,9 @@ export function ResponsePanel() {
         ) : (
           <span className="note">Not run yet</span>
         )}
-        {!busy && !failed && res && hasRows && (
-          <span className="note sum !flex-none" {...hov(details)}>
+        {/* An answer to an older query is not described: "Run again" says it. */}
+        {!busy && !failed && res && hasRows && !stale && (
+          <span className="note sum min-w-0 truncate" {...hov(details)}>
             {summary}
           </span>
         )}
@@ -304,9 +350,9 @@ export function ResponsePanel() {
               type="button"
               className="icon-btn"
               aria-label="Next page"
-              disabled={at.offset + res.count >= res.total}
+              disabled={lastPage}
               {...hov(
-                at.offset + res.count >= res.total
+                lastPage
                   ? "This is the last page"
                   : `Rows ${fmt(at.offset + at.limit + 1)} and on: offset ${at.offset + at.limit}`,
                 false,
@@ -371,16 +417,21 @@ export function ResponsePanel() {
             </button>
           </>
         )}
-        <Seg
-          label="View"
-          options={[
-            ["json", "JSON"],
-            ["type", "Type"],
-          ]}
-          value={view}
-          onChange={setView}
-        />
+        {shape === "kit" && (
+          <button
+            type="button"
+            className="icon-btn"
+            aria-pressed={view === "type"}
+            aria-label="The type igdb-kit returns"
+            {...hov(view === "type" ? "Back to the JSON" : "The TypeScript type igdb-kit returns", false)}
+            onClick={() => setView(view === "type" ? "json" : "type")}
+          >
+            <Braces />
+          </button>
+        )}
       </div>
+      {/* Where the two answers differ, said once above the raw one. */}
+      {shape === "raw" && RAW_NOTE[ranReturns] && <div className="raw-note">{RAW_NOTE[ranReturns]}</div>}
       {el}
       {busy && view === "json" && <Skeleton />}
       {!busy && failed && view === "json" && (

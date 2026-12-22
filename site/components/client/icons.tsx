@@ -102,3 +102,8 @@ export const KeyIcon = () => (
 export const Fold = ({ open = false }: { open?: boolean }) => (
   <svg {...P}>{open ? <path d="m7 15 5 5 5-5M7 9l5-5 5 5" /> : <path d="m7 20 5-5 5 5M7 4l5 5 5-5" />}</svg>
 );
+export const Braces = () => (
+  <svg {...P} width={14} height={14}>
+    <path d="M8 4c-2 0-2 1.5-2 3s0 3-2 5c2 2 2 3.5 2 5s0 3 2 3M16 4c2 0 2 1.5 2 3s0 3 2 5c-2 2-2 3.5-2 5s0 3-2 3" />
+  </svg>
+);

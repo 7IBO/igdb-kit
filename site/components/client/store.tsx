@@ -22,7 +22,11 @@ type Ctx = {
   /** The code tab: the answer follows it (igdb-kit's return, or IGDB's raw body). */
   tab: Tab;
   setTab: (t: Tab) => void;
+  /** The answer shown: what igdb-kit returns, or what IGDB's API sends. Choosing a code tab picks it too. */
+  src: Src;
+  setSrc: (s: Src) => void;
 };
+export type Src = "kit" | "raw";
 export type Tab = "kit" | "apicalypse" | "curl" | "fetch";
 const C = createContext<Ctx | null>(null);
 export const useQ = () => useContext(C)!;
@@ -52,7 +56,12 @@ export function Provider({
   const [ran, setRan] = useState(0);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<number, string | null>>({});
-  const [tab, setTab] = useState<Tab>("kit");
+  const [tab, setTabState] = useState<Tab>("kit");
+  const [src, setSrc] = useState<Src>("kit");
+  const setTab = useCallback((t: Tab) => {
+    setTabState(t);
+    setSrc(t === "kit" ? "kit" : "raw");
+  }, []);
   const setError = useCallback(
     (id: number, e: string | null) => setErrors((x) => (x[id] === e ? x : { ...x, [id]: e })),
     [],
@@ -88,7 +97,9 @@ export function Provider({
       setError,
       tab,
       setTab,
+      src,
+      setSrc,
     };
-  }, [s, first, consts, fields, refs, ran, busy, errors, setError, tab]);
+  }, [s, first, consts, fields, refs, ran, busy, errors, setError, tab, setTab, src]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }

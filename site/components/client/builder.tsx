@@ -2,7 +2,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { schema } from "@/lib/engine";
 import type { FieldInfo } from "@/lib/query";
-import { type Cond, isList, noValue, OP_HELP, type Op, oneValue, opsFor, singular } from "@/lib/query";
+import {
+  type Cond,
+  isList,
+  noValue,
+  OP_API,
+  OP_HELP,
+  OP_LABEL,
+  type Op,
+  oneValue,
+  opsFor,
+  singular,
+} from "@/lib/query";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { Close, Plus } from "./icons";
 import { FieldMenu, RefPicker } from "./picker";
@@ -162,9 +173,12 @@ function WhereRow({ c }: { c: Cond }) {
       />
       <Select
         label="Operator"
-        mono
         value={c.op}
-        options={ops.map((o) => ({ value: o, label: `${o}()`, desc: OP_HELP[o] }))}
+        options={ops.map((o) => ({
+          value: o,
+          label: OP_LABEL[o],
+          desc: `${OP_HELP[o]} igdb-kit: ${o}(). Apicalypse: ${OP_API[o]}.`,
+        }))}
         onChange={(v) => {
           const op = v as Op;
           update({ op, values: noValue(op) ? [] : oneValue(op) ? c.values.slice(0, 1) : c.values });
@@ -193,6 +207,39 @@ function WhereRow({ c }: { c: Cond }) {
     </div>
   );
 }
+
+// What each line of the form does, the same for every code tab, then how
+// igdb-kit and Apicalypse write it.
+const ROW_HELP: Record<string, string[]> = {
+  select: [
+    "The fields each row brings back. id always comes.",
+    '.select("name", "cover.image_id")',
+    "fields name,cover.image_id;",
+  ],
+  where: [
+    "Conditions every row must meet, all of them.",
+    ".where((g) => and(g.rating.gte(80), …))",
+    "where rating >= 80 & …;",
+  ],
+  sort: ["The order of the rows.", '.sort("rating", "desc")', "sort rating desc;"],
+  limit: ["How many rows, 500 at most.", ".limit(10)", "limit 10;"],
+  offset: ["How many rows to skip first.", ".offset(20)", "offset 20;"],
+  returns: [
+    "What comes back. List: the rows. First: one row or null. Count: the number of matches. List and total: the rows and the number of matches.",
+    "execute(), first(), count(), withCount()",
+    "the rows; limit 1; POST /count; the rows and the x-count header",
+  ],
+};
+const rowHelp = (k: string) => {
+  const [what, kit, api] = ROW_HELP[k] ?? ["", "", ""];
+  return (
+    <>
+      {what}
+      <span className="tip-k mt-1 block">igdb-kit: {kit}</span>
+      <span className="tip-k block">Apicalypse: {api}</span>
+    </>
+  );
+};
 
 export function QueryCard() {
   const { s, set, fields } = useQ();
@@ -260,7 +307,11 @@ export function QueryCard() {
         Query
       </h2>
       <div className="qf">
-        <div className="qf-l">select</div>
+        <div className="qf-l">
+          <span className="hv-k" {...hov(rowHelp("select"))}>
+            select
+          </span>
+        </div>
         <div className="qf-c">
           <div className="chips anchor">
             <span className="chip locked" title="Always returned">
@@ -323,7 +374,11 @@ export function QueryCard() {
           )}
         </div>
 
-        <div className="qf-l">where</div>
+        <div className="qf-l">
+          <span className="hv-k" {...hov(rowHelp("where"))}>
+            where
+          </span>
+        </div>
         <div className="qf-c">
           {s.where.map((c) => (
             <WhereRow key={c.id} c={c} />
@@ -333,7 +388,11 @@ export function QueryCard() {
           </button>
         </div>
 
-        <div className="qf-l">sort</div>
+        <div className="qf-l">
+          <span className="hv-k" {...hov(rowHelp("sort"))}>
+            sort
+          </span>
+        </div>
         <div className="qf-c qf-row">
           <Select
             label="Sort by"
@@ -365,7 +424,11 @@ export function QueryCard() {
           />
         </div>
 
-        <div className="qf-l">limit</div>
+        <div className="qf-l">
+          <span className="hv-k" {...hov(rowHelp("limit"))}>
+            limit
+          </span>
+        </div>
         <div className="qf-c qf-row">
           <Stepper
             label="limit"
@@ -389,7 +452,11 @@ export function QueryCard() {
 
         {more && (
           <>
-            <div className="qf-l">offset</div>
+            <div className="qf-l">
+              <span className="hv-k" {...hov(rowHelp("offset"))}>
+                offset
+              </span>
+            </div>
             <div className="qf-c">
               <Stepper
                 label="offset"
@@ -399,7 +466,11 @@ export function QueryCard() {
                 onChange={(n) => set((q) => ({ ...q, offset: n }))}
               />
             </div>
-            <div className="qf-l">returns</div>
+            <div className="qf-l">
+              <span className="hv-k" {...hov(rowHelp("returns"))}>
+                returns
+              </span>
+            </div>
             <div className="qf-c">
               <Seg
                 label="Returns"
