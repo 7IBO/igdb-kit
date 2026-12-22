@@ -1,6 +1,6 @@
 "use client";
 import { Select as S } from "@base-ui/react/select";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { control, menu } from "../ui/menu";
 import { surface } from "../ui/popover";
@@ -30,11 +30,12 @@ export function Select({
   mono?: boolean;
   className?: string;
 }) {
-  const [lit, setLit] = useState<string | undefined>();
+  const pop = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  // The highlighted option says what it is in a bubble beside its row.
+  const side = useTip("right");
   const current = options.find((o) => o.value === value);
   const long = options.length > 10;
-  const described = options.some((o) => o.desc);
-  const desc = options.find((o) => o.value === (lit ?? value))?.desc;
   // The chosen field says what it is when the pointer rests on the button.
   const { show, el, close } = useTip();
 
@@ -42,10 +43,23 @@ export function Select({
     <S.Root
       value={value}
       onValueChange={(v) => v != null && onChange(v as string)}
-      onItemHighlighted={(v) => setLit(v as string | undefined)}
+      onItemHighlighted={(v) => {
+        const o = options.find((x) => x.value === v);
+        const row = pop.current?.querySelector(`[data-v="${CSS.escape(String(v))}"]`);
+        if (!o?.desc || !row) return side.close();
+        side.show(
+          { currentTarget: row },
+          <>
+            {o.hint && <span className="tip-k">{o.hint}</span>}
+            {o.desc}
+          </>,
+        );
+      }}
+      open={open}
       onOpenChange={(o) => {
-        if (o) close();
-        else setLit(undefined);
+        close();
+        setOpen(o);
+        if (!o) side.close();
       }}
       items={options}
     >
@@ -83,9 +97,17 @@ export function Select({
           className="z-50"
         >
           <S.Popup
+            ref={pop}
+            onKeyDown={(e) => {
+              // Escape closes the list even while an option's bubble is open.
+              if (e.key === "Escape") {
+                side.close();
+                setOpen(false);
+              }
+            }}
             className={cn(
               surface,
-              "flex max-h-[var(--available-height)] w-[max(var(--anchor-width),260px)] max-w-[calc(100vw-16px)] flex-col overflow-hidden",
+              "flex max-h-[var(--available-height)] w-[max(var(--anchor-width),280px)] max-w-[calc(100vw-16px)] flex-col overflow-hidden",
             )}
           >
             {long && (
@@ -97,26 +119,26 @@ export function Select({
                 />
               </div>
             )}
-            <S.List className={cn(menu.list, "min-h-0 flex-1")}>
+            <S.List className={cn(menu.list, "min-h-0 flex-1")} data-keep-tip>
               {options.map((o) => (
                 <S.Item
                   key={o.value}
+                  data-v={o.value}
                   value={o.value}
                   label={`${o.label} ${o.hint ?? ""}`}
                   className={menu.row}
                 >
-                  <S.ItemIndicator keepMounted className={menu.mark}>
-                    {o.value === value && <Check />}
-                  </S.ItemIndicator>
                   <S.ItemText className={cn(menu.label, (o.mono ?? mono) && "font-mono")}>
                     {o.label}
                   </S.ItemText>
                   {o.hint && <small className={menu.hint}>{o.hint}</small>}
+                  <S.ItemIndicator className={menu.mark}>
+                    <Check />
+                  </S.ItemIndicator>
                 </S.Item>
               ))}
             </S.List>
             {long && <S.Empty className={menu.empty}>Nothing matches.</S.Empty>}
-            {described && <div className={menu.desc}>{desc || "No description in IGDB's docs."}</div>}
           </S.Popup>
         </S.Positioner>
       </S.Portal>
@@ -126,6 +148,7 @@ export function Select({
     <>
       {long ? <S.FilterProvider autoHighlight>{root}</S.FilterProvider> : root}
       {el}
+      {side.el}
     </>
   );
 }

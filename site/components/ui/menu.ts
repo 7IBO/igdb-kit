@@ -8,6 +8,7 @@ export const menu = {
   row:
     "flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-2 text-left text-sm text-foreground outline-none select-none " +
     "data-highlighted:bg-accent data-[active]:bg-accent",
+  // The chosen row: a check at the end of the row, no empty column before the names.
   mark: "inline-flex w-3.5 flex-none text-link [&_svg]:size-3.5",
   label: "min-w-0 flex-1 truncate",
   hint: "max-w-[45%] flex-none truncate text-xs text-muted-foreground",

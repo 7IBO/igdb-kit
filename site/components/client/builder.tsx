@@ -201,7 +201,7 @@ export function QueryCard() {
     const op = opsFor(f)[0];
     const values =
       (f.type === "number" || f.type === "integer") && !isList(op)
-        ? ["0"]
+        ? [/rating$/.test(f.name) ? "80" : "0"]
         : f.type === "boolean"
           ? ["true"]
           : [];
@@ -282,6 +282,7 @@ export function QueryCard() {
                   endpoint={s.endpoint}
                   fields={fields}
                   taken={s.select}
+                  onClose={() => setMenu(false)}
                   onPick={(p) => {
                     set((q) => ({ ...q, select: q.select.includes(p) ? q.select : [...q.select, p] }));
                   }}

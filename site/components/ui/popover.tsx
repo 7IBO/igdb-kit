@@ -17,8 +17,8 @@ export const createPopover = P.createHandle;
 /** The overlays' surface: one background, edge, shadow and radius. */
 export const surface =
   "rounded-xl bg-popover text-foreground shadow-pop outline-none text-sm " +
-  "origin-[var(--transform-origin)] transition-[opacity,scale] duration-100 ease-out " +
-  "data-starting-style:opacity-0 data-starting-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:scale-[0.98]";
+  // No fade: a list that shows the page through it while it appears reads as a glitch.
+  "origin-[var(--transform-origin)]";
 
 type ContentProps = P.Popup.Props &
   Pick<

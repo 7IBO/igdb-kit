@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { type Creds, RELAY, readCreds, writeCreds } from "@/lib/creds";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
-import { Eye } from "./icons";
+import { Eye, KeyIcon } from "./icons";
 
 /**
  * Which key answers Try it, kept in the top bar: it concerns every request
@@ -31,8 +31,16 @@ export function KeyButton() {
   };
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger className="key-btn">
-        <span className={`dot${creds ? " on" : ""}`} aria-hidden />
+      <PopoverTrigger
+        className="key-btn"
+        aria-label={creds ? "Key for Try it: your key" : "Key for Try it: the docs key"}
+      >
+        {/* On a phone the label hides: the key icon stays, with a green mark
+            once your own key answers. */}
+        <span className="key-ic">
+          <KeyIcon />
+          {creds && <span className="dot on" aria-hidden />}
+        </span>
         <span className="key-txt">{creds ? "Your key" : "Docs key"}</span>
       </PopoverTrigger>
       <PopoverContent align="end" className="key-pop" aria-labelledby="key-h">

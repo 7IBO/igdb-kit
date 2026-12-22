@@ -1676,6 +1676,14 @@ h3,
   top: -4px;
   box-shadow: -1px -1px 0 var(--pop-line);
 }
+.tip-arrow[data-side="right"] {
+  left: -4px;
+  box-shadow: -1px 1px 0 var(--pop-line);
+}
+.tip-arrow[data-side="left"] {
+  right: -4px;
+  box-shadow: 1px -1px 0 var(--pop-line);
+}
 .tip b {
   color: var(--tx);
   font-weight: 500;
@@ -1710,9 +1718,19 @@ h3,
   font-size: 12px;
   color: var(--tx3);
 }
+.qf .where .vcell {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.qf .where .val {
+  width: 100%;
+}
+/* A name with a definition says so: dotted, as the values of the answer. */
 .chip-name {
   cursor: help;
   border-radius: 4px;
+  text-decoration: underline dotted var(--tx3);
+  text-underline-offset: 4px;
 }
 .chip-name:focus-visible {
   outline: 2px solid var(--link);
@@ -1729,6 +1747,16 @@ h3,
 }
 .dot.on {
   background: var(--ok);
+}
+.key-ic {
+  position: relative;
+  display: inline-flex;
+}
+.key-ic .dot {
+  position: absolute;
+  right: -2px;
+  bottom: -1px;
+  box-shadow: 0 0 0 2px var(--bg);
 }
 .key-pop {
   width: min(340px, calc(100vw - 16px));
@@ -1966,8 +1994,10 @@ pre.code {
 .qf .shortcuts .btn:hover {
   color: var(--tx);
 }
+/* In the query form a condition takes two lines: field, operator and
+   remove, then its value across the whole width, so names stay readable. */
 .qf .where {
-  grid-template-columns: minmax(0, 160px) 72px minmax(0, 1fr) 32px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 112px) 32px;
   align-self: stretch;
   margin: 0;
 }

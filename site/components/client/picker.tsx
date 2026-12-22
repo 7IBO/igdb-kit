@@ -7,6 +7,7 @@ import { article, type FieldInfo } from "@/lib/query";
 import { menu } from "../ui/menu";
 import { surface } from "../ui/popover";
 import { Check, Chevron, Close, Find } from "./icons";
+import { useTip } from "./tip";
 
 const fold = (t: string) =>
   t
@@ -126,6 +127,8 @@ export function RefPicker({
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
           role="combobox"
+          spellCheck={false}
+          autoComplete="off"
           aria-expanded={open && matches.length > 0}
           aria-controls={`rp-${noun}`}
           aria-activedescendant={open && matches[active] ? `rp-${noun}-${matches[active].id}` : undefined}
@@ -219,38 +222,48 @@ export function RefPicker({
               finalFocus={false}
               className={cn(
                 surface,
-                menu.list,
-                "w-[max(var(--anchor-width),240px)] max-w-[calc(100vw-16px)]",
+                "flex max-h-[min(360px,var(--available-height))] w-[max(var(--anchor-width),260px)] max-w-[calc(100vw-16px)] flex-col overflow-hidden",
               )}
-              role="listbox"
-              id={`rp-${noun}`}
-              aria-label={`${noun} names`}
             >
-              {matches.map((r, i) => (
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  role="option"
-                  aria-selected={i === active}
-                  id={`rp-${noun}-${r.id}`}
-                  data-active={i === active ? "" : undefined}
-                  className={menu.row}
-                  key={r.id}
-                  onMouseEnter={() => setActive(i)}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    add(r.id);
-                  }}
-                >
-                  <span className={menu.label} title={rowLabel(r)}>
-                    {rowLabel(r)}
-                  </span>
-                  {typeof r.abbreviation === "string" && r.abbreviation !== rowLabel(r) ? (
-                    <small className={menu.hint}>{r.abbreviation}</small>
-                  ) : null}
-                  <small className={cn(menu.hint, "font-mono")}>id {r.id}</small>
-                </button>
-              ))}
+              <div
+                className={cn(menu.list, "min-h-0 flex-1")}
+                role="listbox"
+                id={`rp-${noun}`}
+                aria-label={`${noun} names`}
+              >
+                {matches.map((r, i) => (
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    role="option"
+                    aria-selected={i === active}
+                    id={`rp-${noun}-${r.id}`}
+                    data-active={i === active ? "" : undefined}
+                    className={menu.row}
+                    key={r.id}
+                    onMouseEnter={() => setActive(i)}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      add(r.id);
+                    }}
+                  >
+                    <span className={menu.label} title={rowLabel(r)}>
+                      {rowLabel(r)}
+                    </span>
+                    {typeof r.abbreviation === "string" && r.abbreviation !== rowLabel(r) ? (
+                      <small className={menu.hint}>{r.abbreviation}</small>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
+              {/* One line per name; the id, which the code uses, shows for the
+                  row under the pointer or the arrows. */}
+              {matches[active] && (
+                <div className="flex-none border-t border-border px-3 py-2 text-xs text-secondary-foreground">
+                  {rowLabel(matches[active])}, id <span className="font-mono">{matches[active].id}</span>.
+                  Enter adds it.
+                </div>
+              )}
             </P.Popup>
           </P.Positioner>
         </P.Portal>
@@ -269,11 +282,14 @@ export function FieldMenu({
   fields,
   taken,
   onPick,
+  onClose,
 }: {
   endpoint: string;
   fields: FieldInfo[];
   taken: string[];
   onPick: (path: string) => void;
+  /** Escape closes the menu even while a row's bubble is open. */
+  onClose: () => void;
 }) {
   const [text, setText] = useState("");
   const [path, setPath] = useState<{ prefix: string; endpoint: string }[]>([]);
@@ -281,6 +297,9 @@ export function FieldMenu({
   const [active, setActive] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   const find = useRef<HTMLInputElement>(null);
+  // The highlighted field says what it is in a bubble beside its row, so
+  // the list keeps one line per field and no footer.
+  const { show, el, close } = useTip("right");
   useEffect(() => {
     schema().then(setAll);
   }, []);
@@ -326,11 +345,27 @@ export function FieldMenu({
     setActive(0);
     find.current?.focus();
   };
+  const curKey = cur?.key;
   useEffect(() => {
-    ref.current?.querySelector(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [active]);
+    const row = ref.current?.querySelector(`[data-i="${active}"]`);
+    row?.scrollIntoView({ block: "nearest" });
+    if (!row || !cur) return close();
+    show(
+      { currentTarget: row },
+      <>
+        <span className="tip-k">{cur.into ? `Links to ${cur.into}` : cur.hint}</span>
+        {cur.desc || "No description in IGDB's docs."}
+        {cur.into && <span className="tip-k mt-1">Arrow right opens its fields.</span>}
+      </>,
+    );
+    // biome-ignore lint/correctness/useExhaustiveDependencies: the bubble follows the highlighted row only
+  }, [active, curKey, path.length]);
   const keys = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowDown") {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      close();
+      onClose();
+    } else if (e.key === "ArrowDown") {
       e.preventDefault();
       setActive((a) => Math.min(a + 1, rows.length - 1));
     } else if (e.key === "ArrowUp") {
@@ -383,7 +418,7 @@ export function FieldMenu({
           }}
         />
       </div>
-      <div className={cn(menu.list, "min-h-0 flex-1")} role="listbox" aria-label="Fields">
+      <div className={cn(menu.list, "min-h-0 flex-1")} role="listbox" aria-label="Fields" data-keep-tip>
         {rows.map((r, i) => {
           const has = taken.includes(r.path);
           return (
@@ -402,9 +437,13 @@ export function FieldMenu({
                 tabIndex={-1}
                 onClick={() => !has && onPick(r.path)}
               >
-                <span className={menu.mark}>{has && <Check />}</span>
                 <span className={cn(menu.label, "lbl font-mono")}>{r.label}</span>
                 <small className={menu.hint}>{r.hint}</small>
+                {has && (
+                  <span className={menu.mark}>
+                    <Check />
+                  </span>
+                )}
               </button>
               {r.into && (
                 <button
@@ -427,10 +466,7 @@ export function FieldMenu({
           </div>
         )}
       </div>
-      <div className={menu.desc}>
-        {cur ? cur.desc || "No description in IGDB's docs." : ""}
-        {cur?.into && <span className="block text-muted-foreground">Arrow right opens its fields.</span>}
-      </div>
+      {el}
     </div>
   );
 }

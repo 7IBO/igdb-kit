@@ -13,15 +13,19 @@ type Tip = { at: Element; html: React.ReactNode } | null;
  * It opens on a mouse hover, a tap or the keyboard's focus; a scroll, a
  * tap elsewhere, Escape or the pointer leaving closes it.
  */
-export function useTip() {
+export function useTip(side: "top" | "right" = "top") {
   const [tip, setTip] = useState<Tip>(null);
   useEffect(() => {
     if (!tip) return;
     const close = () => setTip(null);
-    window.addEventListener("scroll", close, { passive: true, capture: true });
+    // A list that scrolls under its own bubble keeps it: Base UI follows the row.
+    const scrolled = (e: Event) => {
+      if (!(e.target instanceof Element && e.target.closest("[data-keep-tip]"))) close();
+    };
+    window.addEventListener("scroll", scrolled, { passive: true, capture: true });
     document.addEventListener("click", close);
     return () => {
-      window.removeEventListener("scroll", close, { capture: true });
+      window.removeEventListener("scroll", scrolled, { capture: true });
       document.removeEventListener("click", close);
     };
   }, [tip]);
@@ -53,8 +57,8 @@ export function useTip() {
       <P.Portal>
         <P.Positioner
           anchor={tip?.at}
-          side="top"
-          sideOffset={10}
+          side={side}
+          sideOffset={side === "right" ? 12 : 10}
           collisionPadding={{ top: 64, right: 8, bottom: 8, left: 8 }}
           className="z-50"
         >
