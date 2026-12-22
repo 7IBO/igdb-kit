@@ -36,13 +36,15 @@ Only fields the selection covers can be excluded: IGDB rejects the others once a
 ## Filtering
 
 ```ts
+import { or, and, Platform, Theme } from "igdb-kit";
+
 igdb.games.where((g) => g.name.startsWith("Super"));                  // name ~ "Super"*
 igdb.games.where((g) => g.name.contains("smash", { caseSensitive: true }));
-igdb.games.where((g) => g.platforms.any(48, 49, 6));                   // platforms = (48,49,6)
-igdb.games.where((g) => g.platforms.all(6, 48));                       // platforms = [6,48]
-igdb.games.where((g) => g.themes.none(42));                            // themes != (42)
+igdb.games.where((g) => g.platforms.any(Platform.PlayStation4, Platform.XboxOne, Platform.PCMicrosoftWindows)); // platforms = (48,49,6)
+igdb.games.where((g) => g.platforms.all(Platform.PCMicrosoftWindows, Platform.PlayStation4)); // platforms = [6,48]
+igdb.games.where((g) => g.themes.none(Theme.Erotic));                  // themes != (42)
 igdb.games.where((g) => g.cover.isNull());
-igdb.games.where((g) => g.release_dates.platform.eq(6));               // filter on a relation's field
+igdb.games.where((g) => g.release_dates.platform.eq(Platform.PCMicrosoftWindows)); // filter on a relation's field
 igdb.games.where((g) => g.platforms.named("PS5", "Nintendo Switch"));   // a relation by name: platforms = (130,167)
 igdb.games.where((g) => g.name.eq("the witcher 3: wild hunt", { caseSensitive: false })); // name ~ "…"
 igdb.games.where((g) => or(and(g.rating.gte(80), g.hypes.gt(10)), g.total_rating_count.gt(100)));

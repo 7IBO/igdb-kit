@@ -13,7 +13,9 @@ export function Prose({ html }: { html: string }) {
   // can clip: on hover with a mouse, on a tap, or on focus.
   const note = (e: React.SyntheticEvent) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>(".ann");
-    if (b) show({ currentTarget: b }, b.dataset.tip);
+    // A note that is a value ({ … }, "…", 42) reads as code.
+    const t = b?.dataset.tip ?? "";
+    if (b) show({ currentTarget: b }, /^\s*([{["'`\d-]|null|true|false)/.test(t) ? <code>{t}</code> : t);
     return Boolean(b);
   };
   const click = (e: React.MouseEvent) => {

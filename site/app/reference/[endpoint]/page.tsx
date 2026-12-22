@@ -43,26 +43,18 @@ const GUIDES: Record<string, [string, string][]> = {
 };
 
 function initial(endpoint: string): QueryState {
+  // Every page opens on the plainest query: a few of the endpoint's own
+  // fields, no filter, in id order (so the example matches Try it). Filters
+  // and options are one click away, never in the way of reading the data.
   if (endpoint === "games") {
-    return {
-      endpoint,
-      select: ["name", "rating", "first_release_date", "cover.image_id", "platforms.abbreviation"],
-      where: [
-        { id: 1, field: "rating", op: "gte", values: ["80"] },
-        { id: 2, field: "platforms", op: "any", values: ["167", "130"] },
-      ],
-      sort: { field: "rating", dir: "desc" },
-      limit: 10,
-      offset: 0,
-      returns: "list",
-    };
+    return { endpoint, select: ["name", "first_release_date", "rating"], where: [], sort: { field: "id", dir: "asc" }, limit: 10, offset: 0, returns: "list" };
   }
-  const f = fields(endpoint);
-  const names = f
-    .filter((x) => !x.deprecated && x.name !== "id" && x.type !== "relation")
-    .slice(0, 4)
-    .map((x) => x.name);
-  return { endpoint, select: names, where: [], sort: null, limit: 10, offset: 0, returns: "list" };
+  const f = fields(endpoint).filter((x) => !x.deprecated);
+  // The fields that show what a row is: its name or title first, then what
+  // an image or a link needs; technical ones (checksum, dates) only to fill.
+  const show = ["name", "title", "slug", "game", "image_id", "width", "height", "url", "category", "type", "date", "human", "platform", "region", "value", "description"];
+  const pick = [...show.filter((n) => f.some((x) => x.name === n)), ...f.map((x) => x.name).filter((n) => !["id", "checksum", "created_at", "updated_at"].includes(n) && !show.includes(n))].slice(0, 4);
+  return { endpoint, select: pick, where: [], sort: { field: "id", dir: "asc" }, limit: 10, offset: 0, returns: "list" };
 }
 
 setLoader((p) =>

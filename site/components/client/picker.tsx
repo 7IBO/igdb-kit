@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { type RefRow, rowLabel, schema } from "@/lib/engine";
 import { article, type FieldInfo } from "@/lib/query";
-import { Chevron, Close } from "./icons";
+import { Check, Chevron, Close, Find } from "./icons";
+import { usePlace } from "./place";
 
 const fold = (t: string) =>
   t
@@ -61,9 +62,21 @@ export function RefPicker({
   const [err, setErr] = useState<{ name: string; suggestions: string[] } | null>(null);
   const [active, setActive] = useState(0);
   const w = fold(text);
+  // Names that start with the text first, then a word that does, then the rest.
+  const score = (r: RefRow) => {
+    const t = texts(r);
+    if (t.some((x) => x.startsWith(w))) return 0;
+    if (t.some((x) => x.includes(` ${w}`))) return 1;
+    return 2;
+  };
   const matches = rows
     .filter((r) => !values.includes(String(r.id)) && (!w || texts(r).some((t) => t.includes(w))))
+    .map((r) => ({ r, n: w ? score(r) : 0 }))
+    .sort((a, b) => a.n - b.n)
+    .map((x) => x.r)
     .slice(0, 30);
+  const listRef = useRef<HTMLDivElement>(null);
+  usePlace(listRef, open && matches.length > 0 && !err);
   useEffect(() => onError(err ? `No ${noun} named "${err.name}"` : null), [err, noun, onError]);
   const add = (id: number) => {
     onChange([...values, String(id)]);
@@ -184,7 +197,7 @@ export function RefPicker({
         </div>
       )}
       {open && matches.length > 0 && !err && (
-        <div className="pop" role="listbox" id={`rp-${noun}`} aria-label={`${noun} names`} data-below="">
+        <div ref={listRef} className="pop menu menu-list rp-list" role="listbox" id={`rp-${noun}`} aria-label={`${noun} names`}>
           {matches.map((r, i) => (
             <button
               type="button"
@@ -201,11 +214,11 @@ export function RefPicker({
                 add(r.id);
               }}
             >
-              <span>{rowLabel(r)}</span>
+              <span className="opt-label" title={rowLabel(r)}>{rowLabel(r)}</span>
               {typeof r.abbreviation === "string" && r.abbreviation !== rowLabel(r) ? (
-                <small>{r.abbreviation}</small>
+                <small className="opt-hint">{r.abbreviation}</small>
               ) : null}
-              <small>{r.id}</small>
+              <small className="opt-hint mono">id {r.id}</small>
             </button>
           ))}
         </div>
@@ -233,7 +246,9 @@ export function FieldMenu({
   const [text, setText] = useState("");
   const [path, setPath] = useState<{ prefix: string; endpoint: string }[]>([]);
   const [all, setAll] = useState<Record<string, FieldInfo[]> | null>(null);
+  const [active, setActive] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
+  usePlace(ref, true);
   useEffect(() => {
     schema().then(setAll);
     const off = (e: MouseEvent) => {
@@ -244,74 +259,125 @@ export function FieldMenu({
   }, [onClose, anchor]);
   const here = path.length ? path[path.length - 1] : { prefix: "", endpoint };
   const list = (path.length ? (all?.[here.endpoint] ?? []) : fields).filter(
-    (f) => f.name !== "id" || path.length,
+    (f) => (f.name !== "id" || path.length) && !f.deprecated,
   );
   const w = text.toLowerCase();
-  const shown = list.filter((f) => !w || f.name.includes(w) || f.description.toLowerCase().includes(w));
+  const rows: { key: string; path: string; label: string; hint: string; desc: string; into?: string }[] = [
+    ...(path.length && !w
+      ? [{ key: "*", path: `${here.prefix}*`, label: `${here.prefix}*`, hint: "all", desc: `Every field of ${here.endpoint}, as one object.` }]
+      : []),
+    ...list
+      .filter((f) => !w || f.name.includes(w) || f.description.toLowerCase().includes(w))
+      .map((f) => ({
+        key: f.name,
+        path: `${here.prefix}${f.name}`,
+        label: f.name,
+        hint: f.endpoint ? f.endpoint : `${f.type}${f.array ? "[]" : ""}`,
+        desc: f.description,
+        into: f.endpoint,
+      })),
+  ];
+  const cur = rows[Math.min(active, rows.length - 1)];
+  const open = (r: (typeof rows)[number]) => {
+    if (!r.into) return;
+    setPath([...path, { prefix: `${r.path}.`, endpoint: r.into }]);
+    setText("");
+    setActive(0);
+  };
+  const back = () => {
+    setPath(path.slice(0, -1));
+    setText("");
+    setActive(0);
+  };
+  useEffect(() => {
+    ref.current?.querySelector(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [active]);
+  const keys = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      onClose();
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActive((a) => Math.min(a + 1, rows.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((a) => Math.max(a - 1, 0));
+    } else if (e.key === "Enter" && cur && !taken.includes(cur.path)) {
+      e.preventDefault();
+      onPick(cur.path);
+    } else if (e.key === "ArrowRight" && cur?.into && (e.target as HTMLInputElement).selectionStart === text.length) {
+      e.preventDefault();
+      open(cur);
+    } else if ((e.key === "ArrowLeft" || e.key === "Backspace") && !text && path.length) {
+      e.preventDefault();
+      back();
+    }
+  };
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: Escape closes the menu from any of its controls
-    <div
-      className="pop field-menu"
-      ref={ref}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.stopPropagation();
-          onClose();
-        }
-      }}
-    >
-      <input
-        autoFocus
-        placeholder={path.length ? `Fields of ${here.endpoint}` : "Find a field"}
-        aria-label="Find a field"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-      />
+    // biome-ignore lint/a11y/noStaticElementInteractions: the keys act on the list from its search field
+    <div className="pop menu field-menu" ref={ref} onKeyDown={keys}>
       {path.length > 0 && (
-        <button
-          type="button"
-          className="opt"
-          onClick={() => {
-            setPath(path.slice(0, -1));
-            setText("");
+        <div className="menu-crumbs">
+          <button type="button" className="menu-back" onClick={back} aria-label="Back">
+            <Chevron back />
+          </button>
+          <span className="mono">
+            {endpoint}
+            {path.map((p) => ` / ${p.prefix.slice(0, -1).split(".").pop()}`)}
+          </span>
+        </div>
+      )}
+      <div className="menu-find">
+        <Find />
+        <input
+          autoFocus
+          placeholder={path.length ? `Fields of ${here.endpoint}` : `Fields of ${endpoint}`}
+          aria-label="Find a field"
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setActive(0);
           }}
-        >
-          <small>‹ Back to {path.length > 1 ? path[path.length - 2].endpoint : endpoint}</small>
-        </button>
-      )}
-      {path.length > 0 && (
-        <button type="button" className="opt" onClick={() => onPick(`${here.prefix}*`)}>
-          <code>{here.prefix}*</code>
-          <small>The whole object</small>
-        </button>
-      )}
-      {shown.map((f) => {
-        const p = `${here.prefix}${f.name}`;
-        const has = taken.includes(p);
-        return (
-          <div key={f.name} className="fm-row">
-            <button type="button" className="opt" disabled={has} onClick={() => onPick(p)}>
-              <code>{f.name}</code>
-              <small>{f.description || (f.endpoint ? `links to ${f.endpoint}` : f.type)}</small>
-            </button>
-            {f.endpoint && (
+        />
+      </div>
+      <div className="menu-list" role="listbox" aria-label="Fields">
+        {rows.map((r, i) => {
+          const has = taken.includes(r.path);
+          return (
+            <div key={r.key} className="fm-row" data-i={i} data-active={i === active ? "" : undefined} onMouseEnter={() => setActive(i)}>
               <button
                 type="button"
-                className="opt fm-into"
-                aria-label={`Fields of ${f.endpoint}`}
-                onClick={() => {
-                  setPath([...path, { prefix: `${p}.`, endpoint: f.endpoint! }]);
-                  setText("");
-                }}
+                role="option"
+                aria-selected={has}
+                className="opt"
+                tabIndex={-1}
+                onClick={() => !has && onPick(r.path)}
               >
-                <small className="fm-to">
-                  {f.endpoint} <Chevron />
-                </small>
+                <span className="opt-mark">{has && <Check />}</span>
+                <span className="opt-label mono">{r.label}</span>
+                <small className="opt-hint">{r.hint}</small>
               </button>
-            )}
-          </div>
-        );
-      })}
+              {r.into && (
+                <button
+                  type="button"
+                  className="fm-into"
+                  tabIndex={-1}
+                  aria-label={`Fields of ${r.into}`}
+                  title={`Fields of ${r.into}`}
+                  onClick={() => open(r)}
+                >
+                  <Chevron />
+                </button>
+              )}
+            </div>
+          );
+        })}
+        {rows.length === 0 && <div className="menu-empty">{all || !path.length ? `No field matches “${text}”.` : "Loading the fields"}</div>}
+      </div>
+      <div className="menu-desc">
+        {cur ? cur.desc || "No description in IGDB's docs." : ""}
+        {cur?.into && <span className="menu-keys"> Arrow right opens its fields.</span>}
+      </div>
     </div>
   );
 }

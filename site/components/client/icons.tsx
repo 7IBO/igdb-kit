@@ -57,14 +57,36 @@ export const Close = () => (
     <path d="M6 6l12 12M18 6 6 18" />
   </svg>
 );
-export const Chevron = ({ open = false }: { open?: boolean }) => (
+export const Chevron = ({ open = false, back = false }: { open?: boolean; back?: boolean }) => (
   <svg
     {...P}
     width={12}
     height={12}
     strokeWidth={2}
-    style={{ transform: open ? "rotate(90deg)" : undefined, transition: "transform .15s" }}
+    style={{ transform: open ? "rotate(90deg)" : back ? "rotate(180deg)" : undefined, transition: "transform .15s" }}
   >
     <path d="m9 6 6 6-6 6" />
+  </svg>
+);
+export const Down = () => (
+  <svg {...P} width={14} height={14} strokeWidth={2} className="chev">
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);
+export const Eye = ({ off = false }: { off?: boolean }) => (
+  <svg {...P}>
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+    <circle cx="12" cy="12" r="3" />
+    {off && <path d="m4 4 16 16" />}
+  </svg>
+);
+export const Plus = () => (
+  <svg {...P} width={14} height={14} strokeWidth={2}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+export const Minus = () => (
+  <svg {...P} width={14} height={14} strokeWidth={2}>
+    <path d="M5 12h14" />
   </svg>
 );

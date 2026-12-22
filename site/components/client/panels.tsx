@@ -111,6 +111,17 @@ export function ResponsePanel() {
   const [ranFor, setRanFor] = useState(() => JSON.stringify(s));
   const stale = JSON.stringify(s) !== ranFor;
   const [copiedRes, setCopiedRes] = useState(false);
+  // IGDB leaves out a field a row has no value for, rather than sending
+  // null: rows of one answer can differ, which reads as a bug unless said.
+  const gaps = (() => {
+    const rows = Array.isArray(res?.data) ? (res.data as Record<string, unknown>[]) : [];
+    if (rows.length < 2 || typeof rows[0] !== "object") return null;
+    const keys = [...new Set(rows.flatMap((r) => Object.keys(r ?? {})))];
+    const short = rows.filter((r) => keys.some((k) => !(k in (r ?? {}))));
+    if (!short.length) return null;
+    const missing = keys.filter((k) => short.some((r) => !(k in (r ?? {}))));
+    return `${short.length} of ${rows.length} rows have no ${missing.slice(0, 3).join(", ")}${missing.length > 3 ? "…" : ""}: IGDB leaves out a field that has no value.`;
+  })();
   const [failed, setFailed] = useState<string | null>(null);
   const hasRows = Boolean(res && res.count > 0);
   const [view, setView] = useState<"json" | "type">(first && first.count > 0 ? "json" : "type");
@@ -236,7 +247,7 @@ export function ResponsePanel() {
               </button>
             )}
             <button type="button" className="btn ghost sm" onClick={() => setCollapse((n) => n + 1)}>
-              Collapse all
+              {collapse % 2 ? "Expand all" : "Collapse all"}
             </button>
             <button
               type="button"
@@ -255,6 +266,7 @@ export function ResponsePanel() {
               {copiedRes ? <Check /> : <Copy />}
             </button>
           </div>
+          {gaps && <div className="gaps">{gaps}</div>}
           <JsonView data={res.data} find={find ?? ""} collapse={collapse} endpoint={s.endpoint} />
         </>
       )}

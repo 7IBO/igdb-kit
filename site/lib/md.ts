@@ -123,16 +123,19 @@ export async function render(md: string, base: string) {
         const name = { ts: "TypeScript", tsx: "TypeScript", js: "JavaScript", sh: "Shell", bash: "Shell", json: "JSON", sql: "SQL" }[l];
         return `<div class="codeblock" data-code="${esc(code)}"><div class="cb-head"><span>${name}</span><button type="button" class="cb-copy" aria-label="Copy the code">Copy</button></div>${html}</div>`;
       },
-      codespan({ text }) {
+      codespan({ text: raw }) {
+        // Inline code is text: <img src> or QueryOf<"x"> must show, not render.
+        const text = raw.replace(/&(?![#\w]+;)/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const nb = text.includes(" ") || text.length > 32 ? "" : ' class="nb"';
         const m = /^(\w+)\(/.exec(text.replace(/&#39;/g, "'"));
         const where = m ? fns.get(m[1]) : undefined;
         if (!inLink && where && m)
-          return `<a class="fn" href="${base}/guides/${where}${IX}#fn-${m[1]}"><code>${text}</code></a>`;
+          return `<a class="fn" href="${base}/guides/${where}${IX}#fn-${m[1]}"><code${nb}>${text}</code></a>`;
         // An endpoint named alone, as in `games` or `release_dates`, opens its
         // reference; inside a link it stays plain.
         if (!inLink && allEndpoints.includes(text))
-          return `<a class="fn" href="${base}/reference/${text}${IX}"><code>${text}</code></a>`;
-        return `<code>${text}</code>`;
+          return `<a class="fn" href="${base}/reference/${text}${IX}"><code${nb}>${text}</code></a>`;
+        return `<code${nb}>${text}</code>`;
       },
       link({ href, tokens }) {
         inLink = true;
@@ -143,10 +146,14 @@ export async function render(md: string, base: string) {
           /^(?:\.\/)?([a-z-]+)\.md(#.*)?$/.exec(href) ??
           (href.startsWith(GH) ? /([a-z-]+)\.md(#.*)?$/.exec(href) : null);
         if (m) url = `${base}/guides/${m[1]}${IX}${m[2] ?? ""}`;
+        // A link that leaves the site says so with an arrow and opens apart.
+        if (/^https?:\/\//.test(url)) return `<a class="ext" href="${url}" target="_blank" rel="noreferrer">${text}<span class="sr"> (opens in a new tab)</span></a>`;
         return `<a href="${url}">${text}</a>`;
       },
       heading({ tokens, text, depth }) {
-        const id = slugOf(text.replace(/<span class="date">.*?<\/span>/, "").replace(/<[^>]+>/g, ""));
+        const plain = text.replace(/<span class="date">.*?<\/span>/, "").replace(/<[^>]+>/g, "").trim();
+        // A version keeps its dots, as on npm and GitHub: #v0.5.0, not #050.
+        const id = /^\d+\.\d+\.\d+$/.test(plain) ? `v${plain}` : slugOf(plain);
         return `<h${depth} id="${id}">${this.parser.parseInline(tokens)}</h${depth}>`;
       },
     },
@@ -158,7 +165,7 @@ export async function render(md: string, base: string) {
   html = html.replace(
     /<li><strong>(<a class="fn" href="[^"]*#fn-(\w+)">(?:(?!<\/strong>)[\s\S])*)<\/strong>/g,
     (_, head: string, name: string) =>
-      `<li class="def" id="fn-${name}"><span class="sig">${head.replace(/<a class="fn" href="[^"]*"><code>([^<]*)<\/code><\/a>/g, "<code>$1</code>")}</span>`,
+      `<li class="def" id="fn-${name}"><span class="sig">${head.replace(/<a class="fn" href="[^"]*"><code[^>]*>([^<]*)<\/code><\/a>/g, "<code>$1</code>")}</span>`,
   );
   // A wide table scrolls inside its own box, never the page.
   return html.replaceAll("<table>", '<div class="tw"><table>').replaceAll("</table>", "</table></div>");

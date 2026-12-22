@@ -189,7 +189,6 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
                     if (e.key === "Enter" && found[active]) router.push(found[active].href);
                   }}
                 />
-                <kbd>Esc</kbd>
               </div>
               <div className="res" id="search-res" role="listbox" aria-label="Results">
                 {KINDS.map((k) => {

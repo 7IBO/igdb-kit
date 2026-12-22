@@ -1,15 +1,27 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-type Tip = { x: number; y: number; html: React.ReactNode; at: EventTarget } | null;
+type Tip = { r: DOMRect; html: React.ReactNode; at: EventTarget } | null;
+type Pos = { left: number; top: number; ax: number; side: "above" | "below" } | null;
 
 /**
- * The bubble of the reference: centred under what it explains, kept inside
- * the window. It opens on a mouse hover, a tap or the keyboard's focus; a
+ * The bubble of the reference: centred on what it explains, above it when
+ * there is room under the top bar (so it hides no line under the pointer),
+ * kept inside the window, its arrow on the target. It opens on a mouse hover, a tap or the keyboard's focus; a
  * scroll, a tap elsewhere or the pointer leaving closes it.
  */
 export function useTip() {
   const [tip, setTip] = useState<Tip>(null);
+  const [pos, setPos] = useState<Pos>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!tip || !box.current) return setPos(null);
+    const { width: w, height: h } = box.current.getBoundingClientRect();
+    const c = tip.r.left + tip.r.width / 2;
+    const left = Math.min(Math.max(c - w / 2, 8), window.innerWidth - w - 8);
+    const above = tip.r.top - h - 10 > 64;
+    setPos({ left, top: above ? tip.r.top - h - 10 : tip.r.bottom + 10, ax: c - left, side: above ? "above" : "below" });
+  }, [tip]);
   useEffect(() => {
     if (!tip) return;
     const close = () => setTip(null);
@@ -22,9 +34,7 @@ export function useTip() {
   }, [tip]);
   const show = (e: { currentTarget: EventTarget }, html: React.ReactNode) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const half = Math.min(160, window.innerWidth / 2 - 8);
-    const x = Math.min(Math.max(r.left + r.width / 2, half + 8), window.innerWidth - half - 8);
-    setTip({ x, y: r.bottom + 6, html, at: e.currentTarget });
+    setTip({ r, html, at: e.currentTarget });
   };
   const hov = (html: React.ReactNode, focusable = true) => ({
     tabIndex: focusable ? 0 : undefined,
@@ -48,7 +58,17 @@ export function useTip() {
     onBlur: () => setTip(null),
   });
   const el = tip ? (
-    <div className="tip" role="tooltip" style={{ left: tip.x, top: tip.y }}>
+    <div
+      ref={box}
+      className="tip"
+      role="tooltip"
+      data-side={pos?.side}
+      style={
+        pos
+          ? ({ left: pos.left, top: pos.top, "--ax": `${pos.ax}px` } as React.CSSProperties)
+          : { left: 0, top: 0, visibility: "hidden" }
+      }
+    >
       {tip.html}
     </div>
   ) : null;

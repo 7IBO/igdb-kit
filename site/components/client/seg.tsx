@@ -1,4 +1,5 @@
 "use client";
+import { Minus, Plus } from "./icons";
 import { useState } from "react";
 
 /** A choice between a few values, shown side by side: a radio group. */
@@ -82,7 +83,7 @@ export function Stepper({
         aria-label={`Less ${label}`}
         onClick={() => onChange(clamp(value - step))}
       >
-        −
+        <Minus />
       </button>
       <input
         aria-label={label}
@@ -101,7 +102,7 @@ export function Stepper({
         aria-label={`More ${label}`}
         onClick={() => onChange(clamp(value + step))}
       >
-        +
+        <Plus />
       </button>
     </div>
   );

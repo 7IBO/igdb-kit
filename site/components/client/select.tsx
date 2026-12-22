@@ -1,7 +1,10 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
+import { Check, Down, Find } from "./icons";
+import { usePlace } from "./place";
+import { useTip } from "./tip";
 
-export type Option = { value: string; label: string; hint?: string; mono?: boolean };
+export type Option = { value: string; label: string; hint?: string; mono?: boolean; desc?: string };
 
 /**
  * The design system's select: a button that opens a list under it. Arrows
@@ -33,7 +36,15 @@ export function Select({
     (o) => !w || o.label.toLowerCase().includes(w) || o.hint?.toLowerCase().includes(w),
   );
   const current = options.find((o) => o.value === value);
+  // Fields carry IGDB's description: the one under the pointer or the
+  // arrows shows under the list, so the rows stay one line each.
+  const described = options.some((o) => o.desc);
 
+  const popRef = useRef<HTMLDivElement>(null);
+  // A field's select says what the chosen field is when the pointer rests
+  // on it, as the chips and the field menu do.
+  const { show, el, close } = useTip();
+  usePlace(popRef, open);
   useEffect(() => {
     if (!open) return;
     setActive(
@@ -80,41 +91,46 @@ export function Select({
     <div className={`sel ${className ?? ""}`} ref={root} onKeyDown={keys}>
       <button
         type="button"
-        className={`ctl sel-btn${mono ? " mono" : ""}`}
+        className="ctl sel-btn"
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={list}
         aria-label={`${label}: ${current?.label ?? "none"}`}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          close();
+          setOpen((o) => !o);
+        }}
+        onPointerEnter={(e) => {
+          if (e.pointerType === "mouse" && !open && current?.desc)
+            show(e, <>
+              {current.hint && <span className="tip-k">{current.hint}</span>}
+              {current.desc}
+            </>);
+        }}
+        onPointerLeave={close}
       >
-        <span>{current?.label ?? "None"}</span>
-        <svg
-          width="12"
-          height="12"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          aria-hidden
-        >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        <span className={(current?.mono ?? mono) ? "mono" : undefined}>{current?.label ?? "None"}</span>
+        <Down />
       </button>
+      {el}
       {open && (
-        <div className="pop sel-pop">
+        <div className="pop menu sel-pop" ref={popRef}>
           {long && (
-            <input
-              autoFocus
-              placeholder={`Find a ${label.toLowerCase()}`}
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                setActive(0);
-              }}
-              aria-label={`Find a ${label.toLowerCase()}`}
-            />
+            <div className="menu-find">
+              <Find />
+              <input
+                autoFocus
+                placeholder={`Find a ${label.toLowerCase()}`}
+                value={text}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  setActive(0);
+                }}
+                aria-label={`Find a ${label.toLowerCase()}`}
+              />
+            </div>
           )}
-          <div role="listbox" id={list} aria-label={label} tabIndex={-1}>
+          <div className="menu-list" role="listbox" id={list} aria-label={label} tabIndex={-1}>
             {shown.map((o, i) => (
               <button
                 type="button"
@@ -128,12 +144,14 @@ export function Select({
                 onMouseEnter={() => setActive(i)}
                 onClick={() => pick(o)}
               >
-                <span className={o.mono || mono ? "mono" : undefined}>{o.label}</span>
-                {o.hint && <small>{o.hint}</small>}
+                <span className="opt-mark">{o.value === value && <Check />}</span>
+                <span className={`opt-label${(o.mono ?? mono) ? " mono" : ""}`}>{o.label}</span>
+                {o.hint && <small className="opt-hint">{o.hint}</small>}
               </button>
             ))}
-            {shown.length === 0 && <div className="empty">Nothing matches “{text}”.</div>}
+            {shown.length === 0 && <div className="menu-empty">Nothing matches “{text}”.</div>}
           </div>
+          {described && <div className="menu-desc">{shown[active]?.desc || "No description in IGDB's docs."}</div>}
         </div>
       )}
     </div>

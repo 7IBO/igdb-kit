@@ -1,11 +1,14 @@
 "use client";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { schema } from "@/lib/engine";
+import type { FieldInfo } from "@/lib/query";
 import { type Cond, isList, noValue, OP_LABEL, type Op, oneValue, opsFor, singular } from "@/lib/query";
-import { Close } from "./icons";
+import { Close, Plus } from "./icons";
 import { FieldMenu, RefPicker } from "./picker";
 import { Seg, Stepper } from "./seg";
 import { Select } from "./select";
 import { useQ } from "./store";
+import { useTip } from "./tip";
 
 let nextId = 100;
 
@@ -120,6 +123,10 @@ function ValueEditor({
   );
 }
 
+/** A field's type as the menus show it: a link names its table. */
+const typeHint = (f: { type: string; array: boolean; endpoint?: string }) =>
+  f.endpoint ? `${f.endpoint}${f.array ? " ids" : " id"}` : `${f.type}${f.array ? "[]" : ""}`;
+
 function WhereRow({ c }: { c: Cond }) {
   const { set, fields, field, setError } = useQ();
   const f = field(c.field);
@@ -135,7 +142,7 @@ function WhereRow({ c }: { c: Cond }) {
         value={c.field}
         options={fields
           .filter((x) => !x.deprecated)
-          .map((x) => ({ value: x.name, label: x.name, hint: x.type }))}
+          .map((x) => ({ value: x.name, label: x.name, hint: typeHint(x), desc: x.description }))}
         onChange={(v) => {
           const nf = field(v)!;
           update({ field: nf.name, op: opsFor(nf)[0], values: [] });
@@ -204,109 +211,129 @@ export function QueryCard() {
           : [];
     set((q) => ({ ...q, where: [...q.where, { id: nextId++, field: f.name, op, values }] }));
   };
+  // Each picked field says what it is on hover, as in the field menu.
+  const [all, setAll] = useState<Record<string, FieldInfo[]> | null>(null);
+  useEffect(() => {
+    schema().then(setAll);
+  }, []);
+  const { hov, el } = useTip();
+  // Offset and the result's shape stay folded until asked for, or while one
+  // of them is set.
+  const [more, setMore] = useState(s.offset > 0 || s.returns !== "list");
+  const about = (p: string) => {
+    let ep = s.endpoint;
+    let f: FieldInfo | undefined;
+    for (const part of p.split(".")) {
+      if (part === "*") return <><b className="mono">{p}</b><br />Every field of {ep}.</>;
+      f = (ep === s.endpoint && f === undefined ? fields : (all?.[ep] ?? [])).find((x) => x.name === part);
+      if (!f) return <b className="mono">{p}</b>;
+      ep = f.endpoint ?? ep;
+    }
+    return (
+      <>
+        <span className="tip-k">{f?.endpoint ? `${f.endpoint} ${f.array ? "ids" : "id"}` : `${f?.type}${f?.array ? "[]" : ""}`}</span>
+        {f?.description || "No description in IGDB's docs."}
+      </>
+    );
+  };
   return (
     <section className="card" aria-labelledby="q-h">
-      <h2 id="q-h">Query</h2>
-      <p className="sub">
-        Pick fields and filters. Names and ids are checked against igdb-kit&apos;s tables as you type.
-      </p>
-      <div className="label">select</div>
-      <div className="chips anchor">
-        <span className="chip locked" title="Always returned">
-          id
-        </span>
-        {s.select
-          .filter((x) => x !== "id")
-          .map((p) => (
-            <span className="chip" key={p}>
-              {p}
-              <button
-                type="button"
-                aria-label={`Remove ${p}`}
-                onClick={() => set((q) => ({ ...q, select: q.select.filter((x) => x !== p) }))}
-              >
-                <Close />
-              </button>
+      {el}
+      <h2 id="q-h" className="sr">Query</h2>
+      <div className="qf">
+        <div className="qf-l">select</div>
+        <div className="qf-c">
+          <div className="chips anchor">
+            <span className="chip locked" title="Always returned">
+              id
             </span>
-          ))}
-        <span className="anchor">
-          <button
-            type="button"
-            ref={addBtn}
-            className="add"
-            onClick={() => setMenu((m) => !m)}
-            aria-expanded={menu}
-            aria-haspopup="dialog"
-          >
-            + Add field
-          </button>
-          {menu && (
-            <FieldMenu
-              endpoint={s.endpoint}
-              fields={fields}
-              taken={s.select}
-              anchor={addBtn}
-              onClose={closeMenu}
-              onPick={(p) => {
-                set((q) => ({ ...q, select: q.select.includes(p) ? q.select : [...q.select, p] }));
-              }}
-            />
-          )}
-        </span>
-      </div>
-      {shortcuts.length > 0 && (
-        <div className="shortcuts">
-          Shortcuts
-          {shortcuts.map(([l, list]) => (
+            {s.select
+              .filter((x) => x !== "id")
+              .map((p) => (
+                <span className="chip" key={p}>
+                  <span className="chip-name" {...hov(about(p))}>
+                    {p}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${p}`}
+                    onClick={() => set((q) => ({ ...q, select: q.select.filter((x) => x !== p) }))}
+                  >
+                    <Close />
+                  </button>
+                </span>
+              ))}
             <button
-              key={l}
               type="button"
-              className="btn sm"
-              onClick={() => set((q) => ({ ...q, select: list }))}
+              ref={addBtn}
+              className="add"
+              onClick={() => setMenu((m) => !m)}
+              aria-expanded={menu}
+              aria-haspopup="dialog"
             >
-              {l}
+              <Plus /> Field
             </button>
+            {menu && (
+              <FieldMenu
+                endpoint={s.endpoint}
+                fields={fields}
+                taken={s.select}
+                anchor={addBtn}
+                onClose={closeMenu}
+                onPick={(p) => {
+                  set((q) => ({ ...q, select: q.select.includes(p) ? q.select : [...q.select, p] }));
+                }}
+              />
+            )}
+          </div>
+          {shortcuts.length > 0 && (
+            <div className="shortcuts">
+              {shortcuts.map(([l, list]) => (
+                <button key={l} type="button" className="btn ghost sm" onClick={() => set((q) => ({ ...q, select: list }))}>
+                  {l}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="qf-l">where</div>
+        <div className="qf-c">
+          {s.where.map((c) => (
+            <WhereRow key={c.id} c={c} />
           ))}
+          <button type="button" className="add" onClick={addCond}>
+            <Plus /> {s.where.length ? "Condition" : "Filter"}
+          </button>
         </div>
-      )}
-      <div className="label">
-        where <span>every condition must match</span>
-      </div>
-      {s.where.map((c) => (
-        <div key={c.id}>
-          <WhereRow c={c} />
+
+        <div className="qf-l">sort</div>
+        <div className="qf-c qf-row">
+          <Select
+            label="Sort by"
+            mono
+            className="sort-sel"
+            value={s.sort?.field ?? ""}
+            options={[
+              { value: "", label: "No sort", mono: false },
+              ...sortable.map((f) => ({ value: f.name, label: f.name, hint: typeHint(f), desc: f.description })),
+            ]}
+            onChange={(v) => set((q) => ({ ...q, sort: v ? { field: v, dir: q.sort?.dir ?? "desc" } : null }))}
+          />
+          <Seg
+            label="Direction"
+            disabled={!s.sort}
+            options={[
+              ["asc", "Asc"],
+              ["desc", "Desc"],
+            ]}
+            value={s.sort?.dir ?? "desc"}
+            onChange={(d) => set((q) => ({ ...q, sort: q.sort ? { ...q.sort, dir: d } : null }))}
+          />
         </div>
-      ))}
-      <button type="button" className="add" onClick={addCond}>
-        + Add a condition
-      </button>
-      <div className="label">sort</div>
-      <div className="sortrow">
-        <Select
-          label="Sort by"
-          mono
-          className="sort-sel"
-          value={s.sort?.field ?? ""}
-          options={[
-            { value: "", label: "No sort" },
-            ...sortable.map((f) => ({ value: f.name, label: f.name, hint: f.type })),
-          ]}
-          onChange={(v) => set((q) => ({ ...q, sort: v ? { field: v, dir: q.sort?.dir ?? "desc" } : null }))}
-        />
-        <Seg
-          label="Direction"
-          disabled={!s.sort}
-          options={[
-            ["desc", "Desc"],
-            ["asc", "Asc"],
-          ]}
-          value={s.sort?.dir ?? "desc"}
-          onChange={(d) => set((q) => ({ ...q, sort: q.sort ? { ...q.sort, dir: d } : null }))}
-        />
-      </div>
-      <div className="qrow">
-        <div>
-          <div className="label">limit</div>
+
+        <div className="qf-l">limit</div>
+        <div className="qf-c qf-row">
           <Stepper
             label="limit"
             value={s.limit}
@@ -315,31 +342,41 @@ export function QueryCard() {
             disabled={s.returns === "first" || s.returns === "count"}
             onChange={(n) => set((q) => ({ ...q, limit: n }))}
           />
+          {!more && (
+            <button type="button" className="btn ghost sm qf-more" onClick={() => setMore(true)} aria-expanded={false}>
+              Offset and result shape
+            </button>
+          )}
         </div>
-        <div>
-          <div className="label">offset</div>
-          <Stepper
-            label="offset"
-            value={s.offset}
-            step={s.limit}
-            disabled={s.returns === "count"}
-            onChange={(n) => set((q) => ({ ...q, offset: n }))}
-          />
-        </div>
-        <div>
-          <div className="label">returns</div>
-          <Seg
-            label="Returns"
-            options={[
-              ["list", "List"],
-              ["first", "First"],
-              ["count", "Count"],
-              ["total", "List and total"],
-            ]}
-            value={s.returns}
-            onChange={(r) => set((q) => ({ ...q, returns: r }))}
-          />
-        </div>
+
+        {more && (
+          <>
+            <div className="qf-l">offset</div>
+            <div className="qf-c">
+              <Stepper
+                label="offset"
+                value={s.offset}
+                step={s.limit}
+                disabled={s.returns === "count"}
+                onChange={(n) => set((q) => ({ ...q, offset: n }))}
+              />
+            </div>
+            <div className="qf-l">returns</div>
+            <div className="qf-c">
+              <Seg
+                label="Returns"
+                options={[
+                  ["list", "List"],
+                  ["first", "First"],
+                  ["count", "Count"],
+                  ["total", "List and total"],
+                ]}
+                value={s.returns}
+                onChange={(r) => set((q) => ({ ...q, returns: r }))}
+              />
+            </div>
+          </>
+        )}
       </div>
     </section>
   );

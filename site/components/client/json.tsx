@@ -58,6 +58,11 @@ export function JsonView({
   }, []);
   useEffect(() => {
     if (!collapse) return;
+    if (collapse % 2 === 0) {
+      setClosed(new Set());
+      return;
+    }
+    setMore(true);
     const c = new Set<string>();
     const walk = (v: unknown, p: string, depth: number) => {
       if (v && typeof v === "object") {
