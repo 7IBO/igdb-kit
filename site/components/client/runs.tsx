@@ -4,7 +4,12 @@ import { createPortal } from "react-dom";
 import { readCreds } from "@/lib/creds";
 import type { RequestLog } from "../../../packages/igdb-kit/src/index.ts";
 
-type Answer = { data?: unknown; error?: string; calls: RequestLog[]; ms?: number };
+type Answer = {
+  data?: unknown;
+  error?: string | { name: string; message: string };
+  calls: RequestLog[];
+  ms?: number;
+};
 
 const ROWS = 40;
 
@@ -50,7 +55,9 @@ function Out({ a, part }: { a: Answer | "busy"; part?: string }) {
         </ol>
       </div>
       {a.error ? (
-        <div className="px-4 py-3 text-destructive">{a.error}</div>
+        <div className="px-4 py-3 text-destructive">
+          {typeof a.error === "string" ? a.error : `${a.error.name}: ${a.error.message}`}
+        </div>
       ) : (
         <>
           <pre className="m-0 max-h-[420px] overflow-auto px-4 py-3 font-mono text-xs leading-5">

@@ -43,26 +43,27 @@ export type QueryState = {
   returns: Returns;
 };
 
-export const OP_LABEL: Record<Op, string> = {
-  eq: "=",
-  ne: "≠",
-  gt: ">",
-  gte: "≥",
-  lt: "<",
-  lte: "≤",
-  contains: "contains",
-  startsWith: "starts with",
-  endsWith: "ends with",
-  between: "between",
-  any: "any",
-  all: "all",
-  none: "none",
-  exactly: "exactly",
-  named: "named",
-  in: "in",
-  notIn: "not in",
-  isNull: "is empty",
-  notNull: "is set",
+/** What each method of igdb-kit's filters keeps: the operator menu shows the method, this in its bubble. */
+export const OP_HELP: Record<Op, string> = {
+  eq: "Equal to the value.",
+  ne: "Not equal to the value.",
+  gt: "Greater than the value.",
+  gte: "At least the value.",
+  lt: "Less than the value.",
+  lte: "At most the value.",
+  contains: "Contains the text, ignoring case.",
+  startsWith: "Starts with the text, ignoring case.",
+  endsWith: "Ends with the text, ignoring case.",
+  between: "From the first date, up to the second, which is left out.",
+  any: "Holds at least one of the values.",
+  all: "Holds all of the values.",
+  none: "Holds none of the values.",
+  exactly: "Holds these values and no other.",
+  named: "Points to a row with one of these names.",
+  in: "Equal to one of the values.",
+  notIn: "Equal to none of the values.",
+  isNull: "Has no value.",
+  notNull: "Has a value.",
 };
 
 export function opsFor(f: FieldInfo): Op[] {
@@ -144,7 +145,18 @@ export function kitCode(s: QueryState, field: (n: string) => FieldInfo | undefin
       }
       return `${head}${noValue(c.op) ? "" : vals.join(", ")}),`;
     });
-  if (conds.length) lines.push("  .where((g) => [", ...conds, "  ])");
+  // One condition is passed as is; several go in and(), as igdb-kit takes them.
+  if (conds.length === 1) lines.push(`  .where((g) => ${conds[0]?.trim().replace(/,$/, "")})`);
+  else if (conds.length) {
+    used.add("and");
+    lines.push(
+      "  .where((g) =>",
+      "    and(",
+      ...conds.map((c) => c.replace(/^ {4}/gm, "      ")),
+      "    ),",
+      "  )",
+    );
+  }
   if (s.sort && s.returns !== "count") lines.push(`  .sort(${q(s.sort.field)}, ${q(s.sort.dir)})`);
   if (s.returns === "list" || s.returns === "total") {
     lines.push(`  .limit(${s.limit})`);

@@ -1,21 +1,18 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RELAY, readCreds } from "@/lib/creds";
-import { BASE, type Result, run } from "@/lib/engine";
+import { BASE, type Result, rawOf, run } from "@/lib/engine";
 import { apicalypse, curlCode, fetchCode, highlight, kitCode, noValue } from "@/lib/query";
-import { runLive } from "@/lib/relay";
+import { runLive, type Shape } from "@/lib/relay";
 import { Check, Chevron, Copy, Find, Fold, Lines, Play } from "./icons";
 import { JsonView, TypeView } from "./json";
 import { Seg } from "./seg";
 import { useQ } from "./store";
 import { useTip } from "./tip";
 
-type Tab = "kit" | "apicalypse" | "curl" | "fetch";
-
 export function CodePanel() {
-  const { s, field, constOf, run: go, errors, busy } = useQ();
+  const { s, field, constOf, run: go, errors, busy, tab, setTab } = useQ();
   const { hov, el } = useTip();
-  const [tab, setTab] = useState<Tab>("kit");
   const [copied, setCopied] = useState<"code" | "ai" | null>(null);
   const body = apicalypse(s, field);
   const empty = s.where.filter((c) => !noValue(c.op) && c.values.length === 0).length;
@@ -106,9 +103,13 @@ export function CodePanel() {
 }
 
 export function ResponsePanel() {
-  const { s, set, first, ran, run: again, busy, setBusy, field } = useQ();
-  const fieldRef = useRef(field);
-  fieldRef.current = field;
+  const { s, set, first, ran, run: again, busy, setBusy, tab } = useQ();
+  // The answer follows the code tab: igdb-kit's return on its tab, IGDB's
+  // raw body on Apicalypse, curl and fetch.
+  const shape: Shape = tab === "kit" ? "kit" : "raw";
+  const shapeRef = useRef(shape);
+  shapeRef.current = shape;
+  const [liveShape, setLiveShape] = useState<Shape>("kit");
   const [res, setRes] = useState<Result | null>(first);
   // Until Try it runs, the panel shows the rows captured when the site was
   // built, labelled as an example: no status, no timing, nothing that reads
@@ -118,11 +119,21 @@ export function ResponsePanel() {
   // panel says the answer is for the previous one.
   const [ranFor, setRanFor] = useState(() => JSON.stringify(s));
   const stale = JSON.stringify(s) !== ranFor;
+  const ranReturns = (JSON.parse(ranFor) as typeof s).returns;
+  // The example captured at build is igdb-kit's shape; the raw tabs show
+  // what IGDB sends for it.
+  const shown = !res ? null : !live && shape === "raw" ? rawOf(ranReturns, res.data) : res.data;
+  const rowsOf = (d: unknown) =>
+    Array.isArray(d)
+      ? d
+      : d && typeof d === "object" && Array.isArray((d as { data?: unknown }).data)
+        ? (d as { data: unknown[] }).data
+        : [];
   const [copiedRes, setCopiedRes] = useState(false);
   // IGDB leaves out a field a row has no value for, rather than sending
   // null: rows of one answer can differ, which reads as a bug unless said.
   const gaps = (() => {
-    const rows = Array.isArray(res?.data) ? (res.data as Record<string, unknown>[]) : [];
+    const rows = rowsOf(shown) as Record<string, unknown>[];
     if (rows.length < 2 || typeof rows[0] !== "object") return null;
     const keys = [...new Set(rows.flatMap((r) => Object.keys(r ?? {})))];
     const short = rows.filter((r) => keys.some((k) => !(k in (r ?? {}))));
@@ -137,32 +148,49 @@ export function ResponsePanel() {
   const [collapse, setCollapse] = useState(0);
   const sRef = useRef(s);
   sRef.current = s;
+  const go = useCallback(
+    (q: typeof s) => {
+      const as = shapeRef.current;
+      setBusy(true);
+      setFailed(null);
+      // The real relay answers in under a second; past ten seconds the
+      // visitor gets an error and a way to try again rather than a spinner.
+      const late = new Promise<never>((_, no) =>
+        setTimeout(() => no(new Error("IGDB did not answer within 10 seconds.")), 10000),
+      );
+      const ask =
+        RELAY || readCreds()
+          ? runLive(q, as)
+          : run(q).then((r) => (as === "raw" ? { ...r, data: rawOf(q.returns, r.data) } : r));
+      Promise.race([ask, late])
+        .then((r) => {
+          setRes(r);
+          setLive(true);
+          setLiveShape(as);
+          setView("json");
+          setRanFor(JSON.stringify(q));
+        })
+        .catch((e: Error) => {
+          setRes(null);
+          setFailed(e.message || "The request failed.");
+        })
+        .finally(() => setBusy(false));
+    },
+    [setBusy],
+  );
   useEffect(() => {
-    if (!ran) return;
-    const q = sRef.current;
-    setBusy(true);
-    setFailed(null);
-    // The real relay answers in under a second; past ten seconds the
-    // visitor gets an error and a way to try again rather than a spinner.
-    const late = new Promise<never>((_, no) =>
-      setTimeout(() => no(new Error("IGDB did not answer within 10 seconds.")), 10000),
-    );
-    Promise.race([RELAY || readCreds() ? runLive(q, fieldRef.current) : run(q), late])
-      .then((r) => {
-        setRes(r);
-        setLive(true);
-        setView("json");
-        setRanFor(JSON.stringify(q));
-      })
-      .catch((e: Error) => {
-        setRes(null);
-        setFailed(e.message || "The request failed.");
-      })
-      .finally(() => setBusy(false));
-  }, [ran, setBusy]);
-  const text = useMemo(() => (res ? JSON.stringify(res.data, null, 2) : ""), [res]);
+    if (ran) go(sRef.current);
+  }, [ran, go]);
+  // A change of tab after a run asks again in the other shape, for the
+  // same query: the answer on screen always matches the code beside it.
+  const ranRef = useRef(ranFor);
+  ranRef.current = ranFor;
+  useEffect(() => {
+    if (live && liveShape !== shape) go(JSON.parse(ranRef.current));
+  }, [shape, live, liveShape, go]);
+  const text = useMemo(() => (shown === null ? "" : JSON.stringify(shown, null, 2)), [shown]);
   const { hov, el } = useTip();
-  const counted = res?.data && typeof res.data === "object" && "count" in (res.data as object);
+  const counted = ranReturns === "count";
   const ms = res?.trace.reduce((n, t) => n + t.ms, 0) ?? 0;
   // Where the answer stands in the whole list: its rows, of how many, in
   // which order. The query it came from, not the builder's current one.
@@ -207,7 +235,10 @@ export function ResponsePanel() {
             ? `, by ${at.sort.field} ${at.sort.dir === "asc" ? "ascending" : "descending"}`
             : ", in IGDB's order"}
           . limit {at.limit}, offset {at.offset}: page {fmt(Math.floor(at.offset / at.limit) + 1)} of{" "}
-          {fmt(Math.ceil(res.total / at.limit))}. To read them all, igdb-kit&apos;s iterate() pages by id.
+          {fmt(Math.ceil(res.total / at.limit))}.{" "}
+          {live && liveShape === "raw"
+            ? "IGDB sends the total in the x-count header, beside the rows."
+            : "To read them all, igdb-kit's iterate() pages by id."}
         </span>
       )}
       {gaps && <span className="mt-1 block">{gaps}</span>}
@@ -252,7 +283,7 @@ export function ResponsePanel() {
             Run again
           </button>
         )}
-        {listed && !busy && !failed && (
+        {listed && !busy && !failed && !stale && (
           <span className="pager flex flex-none">
             <button
               type="button"
@@ -364,13 +395,7 @@ export function ResponsePanel() {
       )}
       {!busy && !failed && res && hasRows && view === "json" && (
         <>
-          <JsonView
-            key={ranFor}
-            data={res.data}
-            find={find ?? ""}
-            collapse={collapse}
-            endpoint={s.endpoint}
-          />
+          <JsonView key={ranFor} data={shown} find={find ?? ""} collapse={collapse} endpoint={s.endpoint} />
         </>
       )}
       {view === "type" && <TypeView endpoint={s.endpoint} />}

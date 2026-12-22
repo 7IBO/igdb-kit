@@ -181,9 +181,8 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
                 {leads[endpoint] ?? lead(endpoint, rel.from)} {list.length} fields.
               </p>
               <div className="meta">
-                <span className="verb">POST</span>
-                <span>api.igdb.com/v4/{endpoint}</span>
-                <span className="soft">igdb.{endpoint} in igdb-kit</span>
+                <code className="mono">igdb.{endpoint}</code>
+                <span className="soft">sends POST api.igdb.com/v4/{endpoint}</span>
                 {g && (
                   <span className="soft">
                     Guides:{" "}

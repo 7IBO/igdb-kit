@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { schema } from "@/lib/engine";
 import type { FieldInfo } from "@/lib/query";
-import { type Cond, isList, noValue, OP_LABEL, type Op, oneValue, opsFor, singular } from "@/lib/query";
+import { type Cond, isList, noValue, OP_HELP, type Op, oneValue, opsFor, singular } from "@/lib/query";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { Close, Plus } from "./icons";
 import { FieldMenu, RefPicker } from "./picker";
@@ -162,8 +162,9 @@ function WhereRow({ c }: { c: Cond }) {
       />
       <Select
         label="Operator"
+        mono
         value={c.op}
-        options={ops.map((o) => ({ value: o, label: OP_LABEL[o] }))}
+        options={ops.map((o) => ({ value: o, label: `${o}()`, desc: OP_HELP[o] }))}
         onChange={(v) => {
           const op = v as Op;
           update({ op, values: noValue(op) ? [] : oneValue(op) ? c.values.slice(0, 1) : c.values });

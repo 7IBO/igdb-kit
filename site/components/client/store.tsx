@@ -19,7 +19,11 @@ type Ctx = {
   run: () => void;
   errors: Record<number, string | null>;
   setError: (id: number, e: string | null) => void;
+  /** The code tab: the answer follows it (igdb-kit's return, or IGDB's raw body). */
+  tab: Tab;
+  setTab: (t: Tab) => void;
 };
+export type Tab = "kit" | "apicalypse" | "curl" | "fetch";
 const C = createContext<Ctx | null>(null);
 export const useQ = () => useContext(C)!;
 
@@ -48,6 +52,7 @@ export function Provider({
   const [ran, setRan] = useState(0);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<number, string | null>>({});
+  const [tab, setTab] = useState<Tab>("kit");
   const setError = useCallback(
     (id: number, e: string | null) => setErrors((x) => (x[id] === e ? x : { ...x, [id]: e })),
     [],
@@ -81,7 +86,9 @@ export function Provider({
       setBusy,
       errors,
       setError,
+      tab,
+      setTab,
     };
-  }, [s, first, consts, fields, refs, ran, busy, errors, setError]);
+  }, [s, first, consts, fields, refs, ran, busy, errors, setError, tab]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }

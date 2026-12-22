@@ -172,6 +172,18 @@ async function pick(
   } else out[head] = await one(v, out[head]);
 }
 
+/**
+ * What IGDB itself answers for a query, from what igdb-kit returns for it:
+ * the tabs that show the raw API show this. count() is { count } there,
+ * first() a list of one, withCount() the rows (the total is a header).
+ */
+export function rawOf(returns: QueryState["returns"], data: unknown): unknown {
+  if (returns === "count") return { count: data };
+  if (returns === "first") return data == null ? [] : [data];
+  if (returns === "total") return (data as { data: unknown[] }).data;
+  return data;
+}
+
 export type Trace = { name: string; detail: string; ms: number; ok?: boolean };
 export type Result = {
   data: unknown;
@@ -180,6 +192,8 @@ export type Result = {
   total: number;
   missing: string[];
   bytes: number;
+  /** The Apicalypse igdb-kit sent, when the docs server ran the query. */
+  body?: string;
 };
 
 // The preview answers from the sample in a few milliseconds; it waits as long
@@ -210,7 +224,8 @@ export async function run(s: QueryState, wait = true): Promise<Result> {
   }
   const trace: Trace[] = [];
   if (s.returns === "count") {
-    const data = { count: total };
+    // igdb-kit's count() returns the number; IGDB's body is { count }.
+    const data = total;
     trace.push({
       name: `POST /${s.endpoint}/count`,
       detail: `${total} in the sample.`,
@@ -240,7 +255,10 @@ export async function run(s: QueryState, wait = true): Promise<Result> {
     ok: true,
   });
   return {
-    data: s.returns === "total" ? { data, total } : body,
+    data:
+      s.returns === "total"
+        ? { data, total, offset: s.offset, limit: s.limit, hasMore: s.offset + data.length < total }
+        : body,
     trace,
     count: data.length,
     total,

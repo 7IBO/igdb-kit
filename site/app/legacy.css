@@ -1732,7 +1732,7 @@ h3,
 }
 @container (max-width: 560px) {
   .qf .where {
-    grid-template-columns: 160px 80px minmax(0, 1fr) 32px;
+    grid-template-columns: 160px 128px minmax(0, 1fr) 32px;
   }
   .qf .where .val {
     min-width: 0;
@@ -2053,14 +2053,14 @@ pre.code {
 .qf .shortcuts .btn:hover {
   color: var(--tx);
 }
-/* A condition keeps the columns of sort: field 160, operator 80, value,
+/* A condition keeps the columns of sort: field 160, operator 128, value,
    remove, on one line when the form is wide enough; else the value and
    its remove go under the field. */
 .qf {
   container-type: inline-size;
 }
 .qf .where {
-  grid-template-columns: 160px 80px fit-content(360px) 32px;
+  grid-template-columns: 160px 128px fit-content(360px) 32px;
   justify-content: start;
   align-self: stretch;
   margin: 0;
