@@ -7,7 +7,7 @@
 //   bun run schema-changes --title    the pull request's title
 //
 // The audit, the unit tests and the docs may add problems: the workflow passes their outcome in
-// AUDIT, UNIT and DOCS (success or failure) so that the first line names them too.
+// AUDIT, UNIT and DOCS (success or failure; AUDIT is crashed when the audit printed nothing) so that the first line names them too.
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -69,7 +69,7 @@ export interface FieldChange {
 
 const NONE = "(no description)";
 const sameValues = (a?: Record<string, number>, b?: Record<string, number>) =>
-  JSON.stringify(a ?? {}) === JSON.stringify(b ?? {});
+  JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
 
 /** What changed between two versions of the generated fields, endpoint by endpoint. */
 export function fieldChanges(before: Fields, after: Fields, removed: Removed): FieldChange[] {

@@ -118,7 +118,7 @@ const endpointCount = Object.keys(endpoints).length - skipped.length;
 // field, so it is folded, each part saying what its list means.
 console.log(`## Schema audit against the live API
 
-${checked} fields checked on ${endpointCount} endpoints: on 400 rows of each (the first and last 200 by id), the type of each value IGDB returns and each field it returns, against igdb-kit's types.
+${checked} fields checked on ${endpointCount} endpoints: on up to 400 rows of each (the first and last 200 by id), the type of each value IGDB returns and each field it returns, against igdb-kit's types.
 
 ${errors.length ? `**Problems to fix before merging:**\n\n${list(errors)}` : "No problem found."}
 

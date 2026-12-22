@@ -70,7 +70,7 @@ jobs:
         # A summary that cannot be computed must not stop the pull request: it says so instead.
         run: |
           if [ "$AUDIT" = failure ] && [ ! -s "$RUNNER_TEMP/audit.md" ]; then export AUDIT=crashed; fi
-          title=$(bun run --silent schema-changes --title) || title="Update IGDB schema"
+          title=$(bun run --silent schema-changes --title) || title="Update IGDB schema (to fix)"
           echo "title=$title" >> "$GITHUB_OUTPUT"
           {
             bun run --silent schema-changes || echo "**The summary could not be computed: read the run's log.**"
