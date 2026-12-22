@@ -1,7 +1,8 @@
 // Says, in a few lines a user can read, what the weekly schema update changes in igdb-kit: endpoints
 // and fields added, changed (before and after), removed or replaced, and new rows of the reference
 // tables. It compares the files codegen wrote with the ones committed (HEAD), so it runs after
-// codegen and the blog feed, and opens the pull request's body.
+// codegen, and opens the pull request's body. BLOG gives the number of new articles on IGDB's blog, each
+// with its issue (scripts/blog-feed.ts): they open no pull request alone, but one that opens names them.
 //
 //   bun run schema-changes            the summary, in Markdown
 //   bun run schema-changes --title    the pull request's title
@@ -190,7 +191,7 @@ export function verdict(fields: FieldChange[], tables: string[], articles: numbe
   const breaking = count("replaced") + count("removed") + count("removed", true) > 0;
 
   let sentence = changed ? `**This week: ${changed}.**` : "**No change to the API this week.**";
-  if (blog) sentence += changed ? ` Also ${blog}, below.` : ` Only ${blog}, to read below.`;
+  if (blog) sentence += changed ? ` Also ${blog}, below.` : ` Only ${blog}, with its issue below.`;
   if (breaking) sentence += " A removed or replaced field narrows a public type: a breaking change.";
   else if (fields.some((c) => c.retyped))
     sentence += " A field's type or values changed: check whether it narrows a public type.";
@@ -264,12 +265,10 @@ if (import.meta.main) {
   const [fieldsBefore, fieldsAfter] = pair("src/generated/fields.ts");
   const [, schemaAfter] = pair("src/generated/schema.ts");
   const [tablesBefore, tablesAfter] = pair("codegen/reference-tables.json");
-  const [blogBefore, blogAfter] = pair("codegen/blog-feed.json");
 
   const fields = fieldChanges(parseFields(fieldsBefore), parseFields(fieldsAfter), parseRemoved(schemaAfter));
   const tables = tableChanges(JSON.parse(tablesBefore), JSON.parse(tablesAfter));
-  const seen = new Set<string>(JSON.parse(blogBefore));
-  const articles = (JSON.parse(blogAfter) as string[]).filter((id) => !seen.has(id)).length;
+  const articles = Number(process.env.BLOG) || 0;
   const { AUDIT: audit, UNIT: unit, DOCS: docs } = process.env;
   const { sentence, title } = verdict(fields, tables, articles, { audit, unit, docs });
   console.log(process.argv.includes("--title") ? title : render(fields, tables, sentence));

@@ -99,7 +99,7 @@ export const endpoints: Record<EndpointName, { entity: string; searchable: boole
 
   test("puts the verdict in one sentence and in the title", () => {
     expect(verdict([], [], 1, {})).toEqual({
-      sentence: "**No change to the API this week.** Only 1 new blog article, to read below.",
+      sentence: "**No change to the API this week.** Only 1 new blog article, with its issue below.",
       title: "Update IGDB schema: no API change, 1 new blog article",
     });
     const changes = fieldChanges(BEFORE, AFTER, REMOVED);

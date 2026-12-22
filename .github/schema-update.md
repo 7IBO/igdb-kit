@@ -2,16 +2,21 @@
 
 Each Monday at 06:00 UTC (GitHub often starts it hours later), `.github/workflows/schema.yml` downloads
 IGDB's `igdbapi.proto` and reference tables, refreshes the field descriptions from IGDB's API docs, regenerates `src/generated`, runs the field audit and
-the unit tests on the fresh tables, reads IGDB's blog feed, and opens or updates the pull request
+the unit tests on the fresh tables, and opens or updates the pull request
 "Update IGDB schema: <what changed>" (branch `chore/schema-update`), whose title and first line say
-what changed for a user. Its `ci` check comes from the same workflow
+what changed for a user. It also reads IGDB's blog feed and opens an issue labelled `igdb-blog` for
+each new article, with the article's text: an article alone opens no pull request. Its `ci` check comes from the same workflow
 (`verify-bot-pr.yml`), which runs the main checks on it; its own CI runs wait for an approval that is
 not needed. It wakes nobody. A scheduled Claude Code session runs this procedure on Monday afternoon, Paris time, so a
 change on IGDB's side is handled the same day. A person can follow it too.
 
 ## 1. Is there anything to do?
 
-- No open pull request whose title starts with "Update IGDB schema": look at this Monday's run of the "Schema update"
+- Open issues labelled `igdb-blog`: each is a new article on IGDB's blog. Read it as the last row of
+  section 2 says, then close the issue (`gh api -X PATCH repos/7IBO/igdb-kit/issues/N -f state=closed`;
+  a comment from a cloud session would carry a credit footer, so the answer goes in Linear or the pull
+  request). The issue holds the text the feed gave, so Medium need not be reachable.
+- No open pull request whose title starts with "Update IGDB schema" (once the issues are done): look at this Monday's run of the "Schema update"
   workflow. Green: stop, nothing changed. Not started yet: check again an hour later, three times at
   most, then report it. Red: read its log and report the cause (an expired Twitch secret, IGDB down,
   the API docs or the blog feed unreadable). Never set a secret, change a setting or start the workflow by hand.
@@ -19,7 +24,7 @@ change on IGDB's side is handled the same day. A person can follow it too.
   igdb-kit's types" (endpoints and fields added, changed with before and after, deprecated, replaced,
   removed, reference rows; `scripts/schema-changes.ts` compares the regenerated files with the commit the run checked out,
   main; on the branch, after the bot's commit, it finds nothing: read the diff with main instead), then
-  failed unit tests, new blog articles, the audit's problems, and two folded parts: the audit's
+  failed unit tests, the new blog articles with their issues, the audit's problems, and two folded parts: the audit's
   standing report and the docs' own changed lines ("IGDB's API docs"). When you finish the pull
   request, keep that order: what you changed goes after the summary, never in place of it. The diff:
   `git fetch origin main chore/schema-update && git diff origin/main...origin/chore/schema-update`.
@@ -35,7 +40,7 @@ change on IGDB's side is handled the same day. A person can follow it too.
 | New rows in a reference table                  | The constants follow. A table that maps ids (`IMAGE_TYPE_OF_ARTWORK_TYPE`, store ids, locales) may need its new row: the unit tests say so.                                                                          |
 | The audit reports a type mismatch or new field | The proto and the API disagree: write the case in the pull request, and fix codegen if it is ours.                                                                                                                   |
 | A change in IGDB's API docs (section "IGDB's API docs") | Read each line. A new description lands in the types by itself, a new deprecation as the row on deprecated fields says; a field the docs drop or retype is checked against the proto and the audit. A field newly left without a description gets one in `codegen/field-notes.json`. |
-| A new article on IGDB's blog                   | Read it. An API change it announces becomes a Linear issue, with its date; one that is live now is handled in this pull request.                                                                                    |
+| A new article on IGDB's blog (an `igdb-blog` issue) | Read its text in the issue. An API change it announces becomes a Linear issue, with its date; one that is live now is handled in the schema's pull request, or in a `fix/schema-<date>` one when none is open. Then close the issue. |
 
 The audit needs Twitch credentials: `TWITCH_CLIENT_ID=… TWITCH_CLIENT_SECRET=… bun run --filter igdb-kit audit`.
 It uses the Twitch quota CI's integration tests share: run it before pushing, never while CI runs. If
@@ -50,7 +55,7 @@ the session has no working credentials, rely on the report in the pull request's
   `"igdb-kit": patch` between two `---` lines, then the user-facing change, as in the other files of
   `.changeset/`. `patch` for new fields and rows, `minor` with a "Breaking changes" list when a public
   type narrows or loses a field (igdb-kit is in 0.x). A pull request that changes nothing users see
-  (only the blog's list of read articles) gets an empty changeset instead: `bunx changeset --empty`.
+  (a section IGDB moved on its docs page) gets an empty changeset instead: `bunx changeset --empty`.
   Either way there is a commit to push.
 - Run the checks of CI's main job, plus the type tests: `bun run lint && bun run codegen && git diff --exit-code packages/igdb-kit/src/generated && bun run typecheck && bun run test && bun run test:types && bun run build && bun run --filter igdb-kit lint:package`.
 - Two independent reviews by agents that did not write the fixes, always, regenerated files alone

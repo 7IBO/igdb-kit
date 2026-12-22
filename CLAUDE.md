@@ -11,7 +11,7 @@ nothing outside this repository is needed to work here.
 |---|---|
 | `packages/igdb-kit/src` | The library: client, queries, batching, `game` helpers, `webhooks`, `redis`, `proxy`, `schema`, `mcp`, `i18n` |
 | `packages/igdb-kit/src/generated` | Written by `bun run codegen` from `codegen/`: never edited by hand |
-| `packages/igdb-kit/codegen` | IGDB's proto and reference tables, the docs' field descriptions (`docs-fields.json`, sorted by endpoint), our notes for undocumented fields, the blog articles already seen |
+| `packages/igdb-kit/codegen` | IGDB's proto and reference tables, the docs' field descriptions (`docs-fields.json`, sorted by endpoint), our notes for undocumented fields, the blog articles seen before they became `igdb-blog` issues |
 | `packages/igdb-kit/docs` | The guides, shipped in the npm package and listed in `llms.txt` (a test checks both) |
 | `packages/igdb-kit/README.md` | What npm shows: links to the guides are absolute GitHub URLs |
 | `.github/schema-update.md` | How to finish the weekly « Update IGDB schema » pull request |
