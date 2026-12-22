@@ -9,6 +9,11 @@ on:
     - cron: "0 6 * * 1"
   workflow_dispatch:
 
+# Two runs at once would open the same article's issue twice.
+concurrency:
+  group: schema-update
+  cancel-in-progress: false
+
 permissions:
   contents: write
   pull-requests: write
@@ -107,7 +112,7 @@ jobs:
           body-path: audit.md
           author: Thibault <71017357+7IBO@users.noreply.github.com>
           add-paths: packages/igdb-kit
-      - name: Fail when the unit tests failed or the docs or the blog feed could not be read
+      - name: Fail when the unit tests failed, the docs could not be read, or the blog step failed
         if: steps.unit.outcome == 'failure' || steps.blog.outcome == 'failure' || steps.docs.outcome == 'failure'
         run: exit 1
 

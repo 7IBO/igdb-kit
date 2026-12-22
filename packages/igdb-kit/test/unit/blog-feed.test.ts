@@ -46,11 +46,21 @@ describe("blog feed", () => {
     expect(issue.title).toBe("IGDB blog: API v4: image_type replaces artwork_type");
     expect(issue.body).toContain("First.\n\nSee https://medium.com/p/ffff");
     expect(idsIn(issue.body)).toEqual(["https://medium.com/p/b2"]);
+    const noGuid = issueOf({
+      ...article,
+      id: "https://medium.com/igdb/x-1",
+      title: "Thanks @someone, see #12",
+    });
+    expect(idsIn(noGuid.body)).toEqual(["https://medium.com/igdb/x-1"]);
+    expect(noGuid.body.split("\n")[0]).toContain("Thanks @\u200bsomeone, see #\u200b12");
   });
 
   test("turns an article into paragraphs that mention nobody and link no issue", () => {
     expect(articleText("<h3>New</h3><p>Ask @igdb about #12 or a/b#3.</p><p>Second<br>line</p>")).toBe(
       "New\n\nAsk @\u200bigdb about #\u200b12 or a/b#\u200b3.\n\nSecond\n\nline",
+    );
+    expect(articleText("<p>See https://github.com/a/b/issues/3</p>")).toBe(
+      "See https://github\u200b.com/a/b/issues/3",
     );
   });
 
