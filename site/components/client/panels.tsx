@@ -4,7 +4,7 @@ import { RELAY, readCreds } from "@/lib/creds";
 import { BASE, type Result, run } from "@/lib/engine";
 import { apicalypse, curlCode, fetchCode, highlight, kitCode, noValue } from "@/lib/query";
 import { runLive } from "@/lib/relay";
-import { Check, Copy, Find, Fold, Lines, Play } from "./icons";
+import { Check, Chevron, Copy, Find, Fold, Lines, Play } from "./icons";
 import { JsonView, TypeView } from "./json";
 import { Seg } from "./seg";
 import { useQ } from "./store";
@@ -106,7 +106,7 @@ export function CodePanel() {
 }
 
 export function ResponsePanel() {
-  const { s, first, ran, run: again, busy, setBusy, field } = useQ();
+  const { s, set, first, ran, run: again, busy, setBusy, field } = useQ();
   const fieldRef = useRef(field);
   fieldRef.current = field;
   const [res, setRes] = useState<Result | null>(first);
@@ -164,12 +164,24 @@ export function ResponsePanel() {
   const { hov, el } = useTip();
   const counted = res?.data && typeof res.data === "object" && "count" in (res.data as object);
   const ms = res?.trace.reduce((n, t) => n + t.ms, 0) ?? 0;
+  // Where the answer stands in the whole list: its rows, of how many, in
+  // which order. The query it came from, not the builder's current one.
+  const at = JSON.parse(ranFor) as typeof s;
+  const listed = res && !counted && at.returns !== "first" && res.count > 0;
+  const fmt = (n: number) => n.toLocaleString("en-US");
+  const range = listed ? `${fmt(at.offset + 1)}–${fmt(at.offset + res.count)} of ${fmt(res.total)}` : "";
+  const page = (d: 1 | -1) => {
+    set((q) => ({ ...q, offset: Math.max(0, at.offset + d * at.limit) }));
+    again();
+  };
   const summary = res
     ? [
-        counted ? "count" : `${res.count} ${s.endpoint.replace(/_/g, " ")}`,
-        `${(res.bytes / 1024).toFixed(1)} kB`,
-        live ? `${ms} ms` : "",
-        live && res.trace.some((t) => t.detail?.startsWith("Served from the docs cache")) ? "from cache" : "",
+        counted ? "count" : listed ? range : `${res.count} ${s.endpoint.replace(/_/g, " ")}`,
+        listed ? "" : `${(res.bytes / 1024).toFixed(1)} kB`,
+        live && !listed ? `${ms} ms` : "",
+        live && !listed && res.trace.some((t) => t.detail?.startsWith("Served from the docs cache"))
+          ? "from cache"
+          : "",
         gaps ? "some fields left out" : "",
       ]
         .filter(Boolean)
@@ -186,6 +198,17 @@ export function ResponsePanel() {
         ))
       ) : (
         <span className="block">Rows captured when the site was built. Try it asks IGDB for real.</span>
+      )}
+      {listed && (
+        <span className="mt-1 block">
+          {res.count} {s.endpoint.replace(/_/g, " ")}, {(res.bytes / 1024).toFixed(1)} kB
+          {live ? `, ${ms} ms` : ""}
+          {at.sort
+            ? `, by ${at.sort.field} ${at.sort.dir === "asc" ? "ascending" : "descending"}`
+            : ", in IGDB's order"}
+          . limit {at.limit}, offset {at.offset}: page {fmt(Math.floor(at.offset / at.limit) + 1)} of{" "}
+          {fmt(Math.ceil(res.total / at.limit))}. To read them all, igdb-kit&apos;s iterate() pages by id.
+        </span>
       )}
       {gaps && <span className="mt-1 block">{gaps}</span>}
       {res.missing.length > 0 && (
@@ -205,14 +228,16 @@ export function ResponsePanel() {
         ) : failed ? (
           <span className="status bad">Failed</span>
         ) : live ? (
-          <span className="status">200 OK</span>
+          <span className="status" {...hov("200 OK: IGDB answered", false)}>
+            <span className="sr">200 OK</span>
+          </span>
         ) : hasRows ? (
           <span className="badge">Example</span>
         ) : (
           <span className="note">Not run yet</span>
         )}
         {!busy && !failed && res && hasRows && (
-          <span className="note sum min-w-0" {...hov(details)}>
+          <span className="note sum !flex-none" {...hov(details)}>
             {summary}
           </span>
         )}
@@ -226,6 +251,40 @@ export function ResponsePanel() {
           >
             Run again
           </button>
+        )}
+        {listed && !busy && !failed && (
+          <span className="pager flex flex-none">
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Previous page"
+              disabled={at.offset === 0}
+              {...hov(
+                at.offset === 0
+                  ? "This is the first page"
+                  : `Rows ${fmt(Math.max(0, at.offset - at.limit) + 1)} and on`,
+                false,
+              )}
+              onClick={() => page(-1)}
+            >
+              <Chevron back />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Next page"
+              disabled={at.offset + res.count >= res.total}
+              {...hov(
+                at.offset + res.count >= res.total
+                  ? "This is the last page"
+                  : `Rows ${fmt(at.offset + at.limit + 1)} and on: offset ${at.offset + at.limit}`,
+                false,
+              )}
+              onClick={() => page(1)}
+            >
+              <Chevron />
+            </button>
+          </span>
         )}
         <span className="push" />
         {!busy && !failed && res && hasRows && view === "json" && (
@@ -255,7 +314,7 @@ export function ResponsePanel() {
             )}
             <button
               type="button"
-              className="icon-btn"
+              className="icon-btn fold-btn"
               aria-label={collapse % 2 ? "Expand all" : "Collapse all"}
               {...hov(collapse % 2 ? "Expand all" : "Collapse all", false)}
               onClick={() => setCollapse((n) => n + 1)}

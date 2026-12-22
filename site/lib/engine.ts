@@ -88,6 +88,7 @@ function test(row: Row, c: Cond, f: FieldInfo | undefined) {
     if (c.op === "any") return have.some((x) => c.values.includes(x));
     if (c.op === "all") return c.values.every((x) => have.includes(x));
     if (c.op === "none") return !have.some((x) => c.values.includes(x));
+    if (c.op === "exactly") return have.length === c.values.length && c.values.every((x) => have.includes(x));
   }
   if (f?.type === "string") {
     // As in Apicalypse: ~ ignores case, = and != do not.
@@ -98,6 +99,8 @@ function test(row: Row, c: Cond, f: FieldInfo | undefined) {
     if (c.op === "endsWith") return s.toLowerCase().endsWith(w.toLowerCase());
     if (c.op === "eq") return s === w;
     if (c.op === "ne") return s !== w;
+    if (c.op === "in") return c.values.includes(s);
+    if (c.op === "notIn") return !c.values.includes(s);
   }
   if (f?.type === "boolean") return (Boolean(v) === (c.values[0] === "true")) === (c.op === "eq");
   const want = c.values.map(Number);
@@ -125,6 +128,7 @@ function test(row: Row, c: Cond, f: FieldInfo | undefined) {
   if (c.op === "gte") return v >= w;
   if (c.op === "lt") return v < w;
   if (c.op === "lte") return v <= w;
+  if (c.op === "between") return v >= w && v < (want[1] ?? w);
   return true;
 }
 

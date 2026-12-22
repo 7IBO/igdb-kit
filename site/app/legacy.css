@@ -2151,3 +2151,51 @@ html {
   white-space: nowrap;
   font-size: 12px;
 }
+/* Try it in a guide: the run button beside Copy, then the answer under the
+   code: the requests igdb-kit made, then the result. */
+.cb-tools {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.cb-tools .cb-copy {
+  margin-left: 0;
+}
+.cb-run {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--tx);
+  color: var(--s1);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.cb-run:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.cb-out:empty {
+  display: none;
+}
+.cb-out {
+  border-top: 1px solid var(--line);
+}
+/* The response bar on one line in a narrow column: the status is its dot,
+   the pager's arrows are narrow, and below 560 px the fold-all button goes
+   (each level of the JSON still folds on its own). */
+.panel {
+  container-type: inline-size;
+}
+.pager .icon-btn {
+  width: 24px;
+}
+@container (max-width: 560px) {
+  .panel-head {
+    gap: 6px;
+  }
+  .panel-head .fold-btn {
+    display: none;
+  }
+}

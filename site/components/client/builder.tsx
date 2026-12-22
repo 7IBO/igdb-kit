@@ -66,18 +66,28 @@ function ValueEditor({
       />
     );
   if (f.type === "timestamp") {
+    const secs = (d: string) => (d ? String(Math.floor(Date.parse(`${d}T00:00:00Z`) / 1000)) : "");
+    const date = (i: number, label: string) => (
+      <input
+        type="date"
+        aria-label={`${c.field} ${label}`}
+        value={toDate(c.values[i] ?? "")}
+        onChange={(e) => {
+          const v = [...c.values];
+          v[i] = secs(e.target.value);
+          onChange(v[0] ? v.slice(0, c.op === "between" ? 2 : 1) : []);
+        }}
+      />
+    );
     return (
-      <div className="val">
-        <input
-          type="date"
-          aria-label={`${c.field} date`}
-          value={toDate(c.values[0] ?? "")}
-          onChange={(e) =>
-            onChange(
-              e.target.value ? [String(Math.floor(Date.parse(`${e.target.value}T00:00:00Z`) / 1000))] : [],
-            )
-          }
-        />
+      <div className="val gap-2">
+        {date(0, c.op === "between" ? "from" : "date")}
+        {c.op === "between" && (
+          <>
+            <span className="text-muted-foreground">to</span>
+            {date(1, "to, excluded")}
+          </>
+        )}
       </div>
     );
   }

@@ -3,6 +3,7 @@ import path from "node:path";
 import { Marked } from "marked";
 import { createHighlighter } from "shiki";
 import { IX } from "./base";
+import { DEMOS, demoFor } from "./demos";
 import { allEndpoints } from "./schema";
 
 const PKG = path.join(process.cwd(), "..", "packages", "igdb-kit");
@@ -133,7 +134,14 @@ export async function render(md: string, base: string) {
           json: "JSON",
           sql: "SQL",
         }[l];
-        return `<div class="codeblock" data-code="${esc(code)}"><div class="cb-head"><span>${name}</span><button type="button" class="cb-copy" aria-label="Copy the code">Copy</button></div>${html}</div>`;
+        // An example the docs can run gets Try it, and a place for its answer.
+        const demo = demoFor(code);
+        const run = demo ? `<button type="button" class="cb-run" data-run="${demo}">Try it</button>` : "";
+        const part = demo ? DEMOS[demo]?.part : undefined;
+        const out = demo
+          ? `<div class="cb-out" data-out="${demo}"${part ? ` data-part="${part}"` : ""}></div>`
+          : "";
+        return `<div class="codeblock" data-code="${esc(code)}"><div class="cb-head"><span>${name}</span><span class="cb-tools">${run}<button type="button" class="cb-copy" aria-label="Copy the code">Copy</button></span></div>${html}${out}</div>`;
       },
       codespan({ text: raw }) {
         // Inline code is text: <img src> or QueryOf<"x"> must show, not render.

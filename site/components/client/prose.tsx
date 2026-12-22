@@ -1,5 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
+import { useRef } from "react";
+import { Runs } from "./runs";
 import { useTip } from "./tip";
 
 /**
@@ -8,6 +10,7 @@ import { useTip } from "./tip";
  */
 export function Prose({ html }: { html: string }) {
   const router = useRouter();
+  const ref = useRef<HTMLElement>(null);
   const { show, el, close } = useTip();
   // The notes of the code open in the site's bubble, which no scrolling box
   // can clip: on hover with a mouse, on a tap, or on focus.
@@ -50,6 +53,7 @@ export function Prose({ html }: { html: string }) {
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: built from the package's own Markdown */}
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: links and notes keep their own keyboard behaviour */}
       <article
+        ref={ref}
         className="prose"
         onClick={click}
         onFocus={(e) => {
@@ -65,6 +69,7 @@ export function Prose({ html }: { html: string }) {
         dangerouslySetInnerHTML={{ __html: html }}
       />
       {el}
+      <Runs root={ref} />
     </>
   );
 }

@@ -20,6 +20,7 @@ export type Op =
   | "contains"
   | "startsWith"
   | "endsWith"
+  | "between"
   | "any"
   | "all"
   | "none"
@@ -52,6 +53,7 @@ export const OP_LABEL: Record<Op, string> = {
   contains: "contains",
   startsWith: "starts with",
   endsWith: "ends with",
+  between: "between",
   any: "any",
   all: "all",
   none: "none",
@@ -67,8 +69,12 @@ export function opsFor(f: FieldInfo): Op[] {
   if (f.type === "relation" && f.array) return ["any", "all", "none", "exactly", "notNull", "isNull"];
   if (f.type === "relation") return ["in", "notIn", "eq", "ne", "notNull", "isNull"];
   // An array is tested on its members, whatever their type.
-  if (f.array) return ["any", "all", "none", "notNull", "isNull"];
-  if (f.type === "string") return ["contains", "eq", "startsWith", "endsWith", "ne", "notNull", "isNull"];
+  if (f.array) return ["any", "all", "none", "exactly", "notNull", "isNull"];
+  if (f.type === "string")
+    return ["contains", "eq", "startsWith", "endsWith", "ne", "in", "notIn", "notNull", "isNull"];
+  // The operators of TimestampFilter; in and not in, which match exact
+  // seconds, help nobody choosing a date.
+  if (f.type === "timestamp") return ["gte", "lt", "between", "gt", "lte", "eq", "ne", "notNull", "isNull"];
   if (f.type === "boolean") return ["eq", "ne", "notNull", "isNull"];
   // The operators of igdb-kit's NumberFilter, in the order they are used.
   return ["gte", "lte", "gt", "lt", "eq", "ne", "in", "notIn", "notNull", "isNull"];
@@ -77,7 +83,7 @@ export function opsFor(f: FieldInfo): Op[] {
 export const isList = (op: Op) => ["any", "all", "none", "exactly", "in", "notIn"].includes(op);
 export const noValue = (op: Op) => op === "isNull" || op === "notNull";
 /** Operators that take one value: switching to one keeps the first value only. */
-export const oneValue = (op: Op) => !isList(op) && !noValue(op);
+export const oneValue = (op: Op) => !isList(op) && !noValue(op) && op !== "between";
 
 const q = (s: string) => JSON.stringify(s);
 const num = (s: string) => (s.trim() === "" || Number.isNaN(Number(s)) ? null : Number(s));
@@ -184,6 +190,8 @@ export function apicalypse(s: QueryState, field: (n: string) => FieldInfo | unde
           return `${c.field} != (${list})`;
         case "exactly":
           return `${c.field} = {${list}}`;
+        case "between":
+          return `${c.field} >= ${vals[0]} & ${c.field} < ${vals[1] ?? vals[0]}`;
         case "eq":
           return `${c.field} = ${vals[0]}`;
         case "ne":

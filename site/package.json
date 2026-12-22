@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "bun scripts/prebuild.ts && next build",
     "start": "next start",
-    "capture": "bun scripts/capture.ts"
+    "capture": "bun scripts/capture.ts",
+    "test": "bun test lib"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
