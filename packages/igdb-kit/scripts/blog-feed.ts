@@ -38,10 +38,13 @@ const text = (xml: string, tag: string) => {
 
 /**
  * IGDB's words made inert on GitHub: a zero-width space after an at sign or a hash before a name
- * or a number, and inside github.com, so that they mention no user and link no issue anywhere.
+ * or a number, inside github.com and GH-12, so that they mention no user and link no issue anywhere.
  */
 export const quiet = (text: string) =>
-  text.replace(/([@#])(?=[\w/])/g, "$1\u200b").replace(/github\.com/gi, "github\u200b.com");
+  text
+    .replace(/([@#])(?=[\w/])/g, "$1\u200b")
+    .replace(/github\.com/gi, "github\u200b.com")
+    .replace(/\b(GH)-(?=\d)/gi, "$1\u200b-");
 
 /** An article's HTML as plain paragraphs, made quiet. */
 export function articleText(html: string): string {
@@ -61,7 +64,7 @@ export function parseFeed(xml: string): Article[] {
     const date = new Date(text(item, "pubDate"));
     return {
       id: text(item.replace(/<guid [^>]*>/, "<guid>"), "guid") || link,
-      title: text(item, "title"),
+      title: text(item, "title").replace(/\s+/g, " "),
       link,
       published: Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10),
       text: articleText(text(item, "content:encoded")),
@@ -100,7 +103,7 @@ Read it for a change to IGDB's API, following .github/schema-update.md: a change
 
 ${cut || "(the feed gave no text: read it on Medium)"}
 `;
-  return { title: `IGDB blog: ${a.title}`, body };
+  return { title: `IGDB blog: ${quiet(a.title)}`, body };
 }
 
 async function github(path: string, init: RequestInit = {}): Promise<Response> {

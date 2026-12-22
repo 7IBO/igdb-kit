@@ -53,6 +53,8 @@ describe("blog feed", () => {
     });
     expect(idsIn(noGuid.body)).toEqual(["https://medium.com/igdb/x-1"]);
     expect(noGuid.body.split("\n")[0]).toContain("Thanks @\u200bsomeone, see #\u200b12");
+    expect(noGuid.title).toBe("IGDB blog: Thanks @\u200bsomeone, see #\u200b12");
+    expect(parseFeed("<item><title>Two\n lines</title><guid>g</guid></item>")[0]?.title).toBe("Two lines");
   });
 
   test("turns an article into paragraphs that mention nobody and link no issue", () => {
