@@ -1,21 +1,22 @@
 "use client";
 import { Fragment, useEffect, useState } from "react";
-import { BASE, schema } from "@/lib/engine";
+import { schema } from "@/lib/engine";
 
-let coversP: Promise<Record<string, string>> | null = null;
-const covers = () => (coversP ??= fetch(`${BASE}/covers.json`).then((r) => r.json()).catch(() => ({})));
-
+// IGDB's CDN serves every image by its id, with no key.
 function Cover({ id }: { id: string }) {
-  const [src, setSrc] = useState<string | null | undefined>(undefined);
-  useEffect(() => { covers().then((c) => setSrc(c[id] ?? null)); }, [id]);
-  if (src === undefined) return <div className="sk sk-cover" role="status" aria-label="Loading the image" />;
-  if (src === null) return <div style={{ marginTop: 6 }}>Only the covers of the sample are in this preview.</div>;
-  return <img src={src} alt="" />;
+  const [state, setState] = useState<"load" | "ok" | "bad">("load");
+  return (
+    <>
+      {state === "load" && <div className="sk sk-cover" role="status" aria-label="Loading the image" />}
+      {state === "bad" && <div style={{ marginTop: 6 }}>IGDB has no image with this id.</div>}
+      <img src={`https://images.igdb.com/igdb/image/upload/t_cover_big/${id}.jpg`} alt="" width={132} height={176} style={state === "ok" ? undefined : { display: "none" }} onLoad={() => setState("ok")} onError={() => setState("bad")} />
+    </>
+  );
 }
 import type { FieldInfo } from "@/lib/query";
 import { useQ } from "./store";
+import { useTip } from "./tip";
 
-type Tip = { x: number; y: number; html: React.ReactNode } | null;
 const DATE = /(_date|_at|^date|^start_time|^end_time)$/;
 const fmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 
@@ -24,15 +25,8 @@ export function JsonView({ data, find, collapse, endpoint }: { data: unknown; fi
   const [all, setAll] = useState<Record<string, FieldInfo[]> | null>(null);
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const [more, setMore] = useState(false);
-  const [tip, setTip] = useState<Tip>(null);
+  const { hov, el, close } = useTip();
   useEffect(() => { schema().then(setAll); }, []);
-  useEffect(() => {
-    if (!tip) return;
-    const close = () => setTip(null);
-    window.addEventListener("scroll", close, { passive: true });
-    document.addEventListener("click", close);
-    return () => { window.removeEventListener("scroll", close); document.removeEventListener("click", close); };
-  }, [tip]);
   useEffect(() => {
     if (!collapse) return;
     const c = new Set<string>();
@@ -54,22 +48,6 @@ export function JsonView({ data, find, collapse, endpoint }: { data: unknown; fi
     if (i < 0) return t;
     return <>{t.slice(0, i)}<mark>{t.slice(i, i + find.length)}</mark>{t.slice(i + find.length)}</>;
   };
-  const show = (e: { currentTarget: EventTarget }, html: React.ReactNode) => {
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const half = Math.min(160, window.innerWidth / 2 - 8);
-    const x = Math.min(Math.max(r.left + r.width / 2, half + 8), window.innerWidth - half - 8);
-    setTip({ x, y: r.bottom + 6, html });
-  };
-  // A bubble opens on a mouse hover, a tap or the keyboard's focus, and a
-  // second tap or a tap elsewhere closes it.
-  const hov = (html: React.ReactNode) => ({
-    tabIndex: 0,
-    onPointerEnter: (e: React.PointerEvent) => { if (e.pointerType === "mouse") show(e, html); },
-    onPointerLeave: (e: React.PointerEvent) => { if (e.pointerType === "mouse") setTip(null); },
-    onClick: (e: React.MouseEvent) => { e.stopPropagation(); show(e, html); },
-    onFocus: (e: React.FocusEvent) => show(e, html),
-    onBlur: () => setTip(null),
-  });
   const field = (ep: string | undefined, key: string) => (ep ? all?.[ep]?.find((f) => f.name === key) : undefined);
 
   const scalar = (v: unknown, key: string, ep: string | undefined) => {
@@ -111,8 +89,12 @@ export function JsonView({ data, find, collapse, endpoint }: { data: unknown; fi
       const shut = closed.has(path);
       const toggle = () => setClosed((c) => { const n = new Set(c); if (n.has(path)) n.delete(path); else n.add(path); return n; });
       const childEp = key && tipFor?.endpoint ? tipFor.endpoint : ep;
-      if (shut || entries.length === 0) {
-        lines.push(<div className="ln" key={path}><button type="button" className="fold" onClick={toggle} aria-label="Expand">{entries.length ? "›" : ""}</button>{pad}{kk}<span className="t-p">{arr ? "[" : "{"}{entries.length ? " … " : ""}{arr ? "]" : "}"}{comma}</span>{shut && <span className="note"> {entries.length} {arr ? "items" : "keys"}</span>}</div>);
+      if (entries.length === 0) {
+        lines.push(<div className="ln" key={path}><span className="fold" />{pad}{kk}<span className="t-p">{arr ? "[]" : "{}"}{comma}</span></div>);
+        return;
+      }
+      if (shut) {
+        lines.push(<div className="ln" key={path}><button type="button" className="fold" onClick={toggle} aria-label="Expand">›</button>{pad}{kk}<span className="t-p">{arr ? "[" : "{"} … {arr ? "]" : "}"}{comma}</span><span className="note"> {entries.length} {arr ? "items" : "keys"}</span></div>);
         return;
       }
       lines.push(<div className="ln" key={`${path}(`}><button type="button" className="fold" onClick={toggle} aria-label="Collapse">⌄</button>{pad}{kk}<span className="t-p">{arr ? "[" : "{"}</span></div>);
@@ -130,17 +112,18 @@ export function JsonView({ data, find, collapse, endpoint }: { data: unknown; fi
   node(root, "$", null, endpoint, 0, true);
   return (
     <>
-      <div className="json mono" onScroll={() => setTip(null)} onClick={() => setTip(null)}>{lines.map((l, i) => <Fragment key={i}>{l}</Fragment>)}</div>
-      {tip && <div className="tip" style={{ left: tip.x, top: tip.y }}>{tip.html}</div>}
+      <div className="json mono" onScroll={close}>{lines.map((l, i) => <Fragment key={i}>{l}</Fragment>)}</div>
+      {el}
     </>
   );
 }
 
 export function TypeView({ endpoint }: { endpoint: string }) {
   const { s } = useQ();
+  const { hov, el, close } = useTip();
   const [all, setAll] = useState<Record<string, FieldInfo[]> | null>(null);
   useEffect(() => { schema().then(setAll); }, []);
-  if (!all) return <div className="empty">Loading the schema…</div>;
+  if (!all) return <div className="json sk-lines" role="status" aria-label="Loading the schema" />;
   type Tree = Map<string, Tree>;
   const tree: Tree = new Map();
   for (const p of ["id", ...s.select]) {
@@ -151,9 +134,17 @@ export function TypeView({ endpoint }: { endpoint: string }) {
     }
   }
   const ts = (f: FieldInfo) => (f.type === "string" ? "string" : f.type === "boolean" ? "boolean" : "number");
-  const out: string[] = [];
+  const lines: React.ReactNode[] = [];
+  const P = (t: string) => <span className="t-p">{t}</span>;
+  const line = (depth: number, ...parts: React.ReactNode[]) => lines.push(<div className="ln" key={lines.length}><span className="fold" /><span style={{ width: `${depth * 2}ch`, flex: "none" }} />{parts}</div>);
+  // The description of each field opens on its name, as in the JSON view,
+  // so that a line stays as short as the type it shows.
+  const key = (f: FieldInfo, opt: string) => (
+    <span className={f.description ? "hv-k" : undefined} {...(f.description ? hov(<><b>{f.name}</b> {f.type === "relation" ? `${f.array ? "array of " : ""}${f.endpoint}` : f.type}<br />{f.description}</>) : {})}>
+      <span className="t-key">{f.name}</span>{P(`${opt}: `)}
+    </span>
+  );
   const walk = (t: Tree, ep: string, depth: number) => {
-    const pad = "  ".repeat(depth);
     const star = t.has("*");
     const keys = star ? (all[ep] ?? []).map((f) => f.name) : [...t.keys()];
     for (const k of keys) {
@@ -162,16 +153,21 @@ export function TypeView({ endpoint }: { endpoint: string }) {
       const sub = t.get(k);
       const opt = k === "id" ? "" : "?";
       if (f.endpoint && sub && sub.size) {
-        out.push(`${pad}${k}${opt}: {`);
+        line(depth, key(f, opt), P("{"));
         walk(sub, f.endpoint, depth + 1);
-        out.push(`${pad}}${f.array ? "[]" : ""};`);
-      } else out.push(`${pad}${k}${opt}: ${f.endpoint ? "number" : ts(f)}${f.array ? "[]" : ""};${f.description ? `  // ${f.description}` : ""}`);
+        line(depth, P(`}${f.array ? "[]" : ""};`));
+      } else line(depth, key(f, opt), <span className="t-ty">{f.endpoint ? "number" : ts(f)}</span>, P(`${f.array ? "[]" : ""};`));
     }
   };
-  out.push(`type Row = {`);
+  line(0, <span className="t-kw">type </span>, <span className="t-ty">Row</span>, P(" = {"));
   walk(tree, endpoint, 1);
-  out.push("};");
+  line(0, P("};"));
   const shape = s.returns === "count" ? "number" : s.returns === "first" ? "Row | null" : s.returns === "total" ? "{ data: Row[]; total: number }" : "Row[]";
-  out.push(`// igdb-kit returns ${shape}`);
-  return <pre className="code json" style={{ whiteSpace: "pre" }}>{out.join("\n")}</pre>;
+  return (
+    <>
+      <div className="json mono" onScroll={close}>{lines}</div>
+      <div className="type-foot">igdb-kit returns <code>{shape}</code>. Hover or tap a field for its description.</div>
+      {el}
+    </>
+  );
 }

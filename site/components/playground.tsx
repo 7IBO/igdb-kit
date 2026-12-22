@@ -3,7 +3,7 @@ import type { Result } from "@/lib/engine";
 import type { FieldInfo, QueryState } from "@/lib/query";
 import { QueryCard } from "./client/builder";
 import { FieldsCard } from "./client/fields";
-import { CodePanel, KeyCard, ResponsePanel } from "./client/panels";
+import { CodePanel, ResponsePanel } from "./client/panels";
 import { type Consts, Provider } from "./client/store";
 
 export function Playground({ initial, first, consts, fields, groups, base, relations }: { initial: QueryState; first: Result; consts: Consts; fields: FieldInfo[]; groups: { label: string; fields: FieldInfo[] }[]; base: string; relations: React.ReactNode }) {
@@ -12,7 +12,6 @@ export function Playground({ initial, first, consts, fields, groups, base, relat
       <div className="cols">
         <div className="ca"><QueryCard /></div>
         <div className="cr">
-          <KeyCard />
           <CodePanel />
           <ResponsePanel />
         </div>

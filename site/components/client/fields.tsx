@@ -1,22 +1,26 @@
 "use client";
+import Link from "next/link";
 import { IX } from "@/lib/base";
 import { useState } from "react";
 import type { FieldInfo } from "@/lib/query";
 import { Seg } from "./seg";
 import { useQ } from "./store";
+import { useTip } from "./tip";
 
 type Group = { label: string; fields: FieldInfo[] };
 const OPEN = new Set(["Main", "Release and status", "Ratings", "Images and videos", "All fields"]);
 
-function typeOf(f: FieldInfo, base: string) {
+function typeOf(f: FieldInfo, base: string, hov: ReturnType<typeof useTip>["hov"]) {
   if (f.type === "relation") {
-    return <>{f.array ? "array of " : ""}<a href={`${base}/reference/${f.endpoint}/${IX}`}>{f.endpoint}</a></>;
+    const tip = <><b>{f.endpoint}</b><br />{f.array ? "Ids of rows" : "The id of a row"} in {f.endpoint}. Select {f.name}.name or another of its fields to get the rows themselves. Opens its reference.</>;
+    return <>{f.array ? "array of " : ""}<Link className="tl" href={`${base}/reference/${f.endpoint}${IX}`} {...hov(tip, false)}>{f.endpoint}</Link></>;
   }
   return `${f.array ? "array of " : ""}${f.type}`;
 }
 
 export function FieldsCard({ groups, base, total }: { groups: Group[]; base: string; total: number }) {
   const { s } = useQ();
+  const { hov, el } = useTip();
   const [text, setText] = useState("");
   const [only, setOnly] = useState<"all" | "sel">("all");
   const inSel = (n: string) => n === "id" || s.select.some((p) => p === n || p.startsWith(`${n}.`));
@@ -28,8 +32,8 @@ export function FieldsCard({ groups, base, total }: { groups: Group[]; base: str
     <section className="card" aria-labelledby="f-h" id="fields">
       <h2 id="f-h">Fields</h2>
       <p className="sub">All {total} fields, with IGDB&apos;s own description. Fields are chosen in select, above.</p>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-        <input className="ctl" style={{ flex: "1 1 200px", height: 32 }} placeholder="Filter fields and descriptions" value={text} onChange={(e) => setText(e.target.value)} aria-label="Filter fields" />
+      <div className="fhead">
+        <input className="ctl" placeholder="Filter fields and descriptions" value={text} onChange={(e) => setText(e.target.value)} aria-label="Filter fields" />
         <Seg label="Show" options={[["all", "All"], ["sel", "In select"]]} value={only} onChange={setOnly} />
       </div>
       {shown.length === 0 && <div className="empty">No field matches “{text}”.</div>}
@@ -42,7 +46,7 @@ export function FieldsCard({ groups, base, total }: { groups: Group[]; base: str
               {g.fields.map((f) => (
                 <div className="frow" key={f.name} id={`field-${f.name}`}>
                   <span className="n">{f.name}</span>
-                  <span className="ty">{typeOf(f, base)}</span>
+                  <span className="ty">{typeOf(f, base, hov)}</span>
                   {f.name === "id" ? <span className="ty">always returned</span> : inSel(f.name) ? <span className="ins">in select</span> : null}
                   {f.deprecated && <span className="dep">deprecated</span>}
                   {f.description && <p>{f.description}</p>}
@@ -52,6 +56,7 @@ export function FieldsCard({ groups, base, total }: { groups: Group[]; base: str
           </details>
         );
       })}
+      {el}
     </section>
   );
 }

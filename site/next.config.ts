@@ -8,6 +8,9 @@ const config: NextConfig = {
   // preview needs static files: PREVIEW_EXPORT=1.
   ...(process.env.PREVIEW_EXPORT ? { output: "export" as const, trailingSlash: true } : {}),
   images: { unoptimized: true },
+  // Try it asks IGDB through the relay when the server has a key, and
+  // answers from the captured sample otherwise.
+  env: { NEXT_PUBLIC_RELAY: process.env.CLIENT_ID || process.env.TWITCH_CLIENT_ID ? "1" : "" },
   reactCompiler: true,
   outputFileTracingRoot: root,
   turbopack: { root },

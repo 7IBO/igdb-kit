@@ -116,8 +116,8 @@ export function QueryCard() {
       <button type="button" className="add" onClick={addCond}>+ Add a condition</button>
       <div className="label">sort</div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <Select label="Sort by" mono className="grow" value={s.sort?.field ?? ""} options={[{ value: "", label: "No sort" }, ...sortable.map((f) => ({ value: f.name, label: f.name, hint: f.type }))]} onChange={(v) => set((q) => ({ ...q, sort: v ? { field: v, dir: q.sort?.dir ?? "desc" } : null }))} />
-        <Seg label="Direction" options={[["desc", "Desc"], ["asc", "Asc"]]} value={s.sort?.dir ?? "desc"} onChange={(d) => set((q) => ({ ...q, sort: q.sort ? { ...q.sort, dir: d } : null }))} />
+        <Select label="Sort by" mono className="sort-sel" value={s.sort?.field ?? ""} options={[{ value: "", label: "No sort" }, ...sortable.map((f) => ({ value: f.name, label: f.name, hint: f.type }))]} onChange={(v) => set((q) => ({ ...q, sort: v ? { field: v, dir: q.sort?.dir ?? "desc" } : null }))} />
+        <Seg label="Direction" disabled={!s.sort} options={[["desc", "Desc"], ["asc", "Asc"]]} value={s.sort?.dir ?? "desc"} onChange={(d) => set((q) => ({ ...q, sort: q.sort ? { ...q.sort, dir: d } : null }))} />
       </div>
       <div className="qrow" style={{ marginTop: 20 }}>
         <div>

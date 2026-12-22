@@ -1,4 +1,5 @@
 import { CopyPage } from "./client/copy-page";
+import { Prose } from "./client/prose";
 import { sections } from "@/lib/md";
 
 /** A page of text: crumbs and Copy page above it, its sections beside it. */
@@ -11,8 +12,7 @@ export function Doc({ crumb, html, markdown }: { crumb: string; html: string; ma
           <span className="crumbs" style={{ margin: 0 }}>{crumb}</span>
           <CopyPage text={markdown} />
         </div>
-        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: built from the package's own Markdown */}
-        <article className="prose" dangerouslySetInnerHTML={{ __html: html }} />
+        <Prose html={html} />
       </div>
       {toc.length > 1 && (
         <nav className="toc" aria-label="On this page">

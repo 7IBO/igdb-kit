@@ -1,29 +1,13 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BASE, type Result, run } from "@/lib/engine";
+import { RELAY, readCreds } from "@/lib/creds";
+import { runLive } from "@/lib/relay";
 import { apicalypse, curlCode, fetchCode, highlight, kitCode } from "@/lib/query";
-import { Check, Copy, Find, Lines, Lock, Play } from "./icons";
+import { Check, Copy, Find, Lines, Play } from "./icons";
 import { JsonView, TypeView } from "./json";
 import { Seg } from "./seg";
 import { useQ } from "./store";
-
-export function KeyCard() {
-  const [own, setOwn] = useState(false);
-  return (
-    <section className="card" style={{ padding: 16 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 500 }}>
-        <Lock /> Shared docs key
-        <span className="note" style={{ marginLeft: "auto", fontWeight: 400 }}>Preview: answers from a sample</span>
-      </div>
-      <p style={{ margin: "8px 0 12px", fontSize: 12.5, color: "var(--tx2)" }}>
-        {own
-          ? "On the real site your Client ID and secret stay in this tab (sessionStorage) and go straight to Twitch and IGDB through the relay. This preview has no relay, so it keeps answering from the sample."
-          : "Nothing to enter. On the real site requests go through igdb-kit.7ibo.dev with the docs key, shared by every visitor. This preview answers from 500 real games captured on 22/12/2026, in your browser."}
-      </p>
-      <button type="button" className="btn" onClick={() => setOwn(!own)}>{own ? "Use the shared key" : "Use your own Twitch key"}</button>
-    </section>
-  );
-}
 
 type Tab = "kit" | "apicalypse" | "curl" | "fetch";
 
@@ -59,10 +43,17 @@ export function CodePanel() {
 }
 
 export function ResponsePanel() {
-  const { s, first, ran, run: again, busy, setBusy } = useQ();
+  const { s, first, ran, run: again, busy, setBusy, field } = useQ();
+  const fieldRef = useRef(field);
+  fieldRef.current = field;
   const [res, setRes] = useState<Result | null>(first);
+  // Until Try it runs, the panel shows the rows captured when the site was
+  // built, labelled as an example: no status, no timing, nothing that reads
+  // as a request the visitor did not make.
+  const [live, setLive] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
-  const [view, setView] = useState<"json" | "type">("json");
+  const hasRows = Boolean(res && res.count > 0);
+  const [view, setView] = useState<"json" | "type">(first && first.count > 0 ? "json" : "type");
   const [find, setFind] = useState<string | null>(null);
   const [collapse, setCollapse] = useState(0);
   const sRef = useRef(s);
@@ -75,8 +66,8 @@ export function ResponsePanel() {
     // The real relay answers in under a second; past ten seconds the
     // visitor gets an error and a way to try again rather than a spinner.
     const late = new Promise<never>((_, no) => setTimeout(() => no(new Error("IGDB did not answer within 10 seconds.")), 10000));
-    Promise.race([run(q, null), late])
-      .then((r) => setRes(r))
+    Promise.race([RELAY || readCreds() ? runLive(q, fieldRef.current) : run(q, null), late])
+      .then((r) => { setRes(r); setLive(true); setView("json"); })
       .catch((e: Error) => { setRes(null); setFailed(e.message || "The request failed."); })
       .finally(() => setBusy(false));
   }, [ran, setBusy]);
@@ -84,20 +75,20 @@ export function ResponsePanel() {
   return (
     <section className="panel" aria-label="Response" style={{ flex: 1 }}>
       <div className="panel-head">
-        {busy ? <span className="note">Running</span> : failed ? <span className="status bad">Failed</span> : res ? <span className="status">200 OK</span> : <span className="note">Not run yet</span>}
+        {busy ? <span className="note">Running</span> : failed ? <span className="status bad">Failed</span> : live ? <span className="status">200 OK</span> : hasRows ? <span className="badge">Example</span> : <span className="note">Not run yet</span>}
         <span style={{ marginLeft: "auto" }} />
         <Seg label="View" options={[["json", "JSON"], ["type", "Type"]]} value={view} onChange={setView} />
       </div>
       {busy && view === "json" && <Skeleton />}
       {!busy && failed && view === "json" && (
         <div className="empty">
-          {failed} Nothing was counted against your limit.
+          {failed}
           <div><button type="button" className="btn" style={{ marginTop: 12 }} onClick={again}>Retry</button></div>
         </div>
       )}
-      {!busy && !failed && res && view === "json" && (
+      {!busy && !failed && res && hasRows && view === "json" && (
         <>
-          <div className="trace">
+          {live && <div className="trace">
             {res.trace.map((t) => (
               <div className="row" key={t.name}>
                 <span className={`dot${t.ok ? " ok" : ""}`} />
@@ -106,9 +97,9 @@ export function ResponsePanel() {
               </div>
             ))}
             {res.missing.length > 0 && <div className="note">Some linked rows are not in the sample ({res.missing.join(", ")}): their ids are shown instead.</div>}
-          </div>
+          </div>}
           <div className="panel-head" style={{ borderBottom: "1px solid var(--line)" }}>
-            <span className="note">{s.returns === "count" ? "Count" : `${res.count} ${s.endpoint.replace(/_/g, " ")}`}, {(res.bytes / 1024).toFixed(1)} kB</span>
+            <span className="note">{live ? "" : "Captured at build, "}{s.returns === "count" ? "count" : `${res.count} ${s.endpoint.replace(/_/g, " ")}`}, {(res.bytes / 1024).toFixed(1)} kB</span>
             <span style={{ marginLeft: "auto" }} />
             {find !== null ? (
               <input className="ctl" autoFocus style={{ height: 28, width: 160 }} placeholder="Find in response" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setFind(null)} />
@@ -122,12 +113,12 @@ export function ResponsePanel() {
         </>
       )}
       {view === "type" && <TypeView endpoint={s.endpoint} />}
-      {!busy && !failed && !res && view === "json" && (
+      {!busy && !failed && !hasRows && view === "json" && (
         <div className="empty">
-          Press Try it to run this query. In this preview the answer comes from a sample of real IGDB rows, computed in your browser; the real site asks IGDB through the docs relay.
+          {live ? `No ${s.endpoint.replace(/_/g, " ")} match this query. Loosen a condition and try again.` : "No example for this query yet. Press Try it to run it, or open Type to see the shape of the answer."}
         </div>
       )}
-      <link rel="prefetch" href={`${BASE}/sample/${s.endpoint}.json`} />
+      {!RELAY && <link rel="prefetch" href={`${BASE}/sample/${s.endpoint}.json`} />}
     </section>
   );
 }

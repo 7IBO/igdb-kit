@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { IX } from "@/lib/base";
@@ -6,7 +7,7 @@ import { Playground } from "@/components/playground";
 import { Sidebar, BASE } from "@/components/sidebar";
 import { guides } from "@/lib/md";
 import type { QueryState } from "@/lib/query";
-import { allEndpoints, fields, groupsOf, leads, mostUsed, relations, sideGroups, title } from "@/lib/schema";
+import { allEndpoints, fields, groupsOf, leads, mostUsed, relations, rowName, sideGroups, title } from "@/lib/schema";
 
 export const dynamicParams = false;
 export function generateStaticParams() {
@@ -56,6 +57,14 @@ async function constsOf(list: { name: string; endpoint?: string }[]) {
   return Object.fromEntries(list.filter((f) => f.endpoint && all[f.endpoint]).map((f) => [f.name, all[f.endpoint as string]]));
 }
 
+// A table IGDB does not describe gets one sentence built from what links to
+// it, so that no page opens on its own endpoint name.
+function lead(endpoint: string, from: string[]) {
+  const owners = [...new Set(from.map((p) => p.split(".")[0]))].slice(0, 3);
+  const row = rowName(endpoint).toLowerCase();
+  return owners.length ? `One row per ${row}, read through ${owners.join(", ")}.` : `One row per ${row}.`;
+}
+
 export default async function Page({ params }: { params: Promise<{ endpoint: string }> }) {
   const { endpoint } = await params;
   const list = fields(endpoint);
@@ -68,12 +77,12 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
       <p className="sub">What {endpoint} links to, and which tables link back. Each name opens its page.</p>
       {rel.renamed.length > 0 && <div className="small-h">Points to, through a field with another name</div>}
       {rel.renamed.map(([t, names]) => (
-        <div className="rel" key={t}><a href={`${BASE}/reference/${t}/${IX}`}>{t}</a><span>{names.join(", ")}</span></div>
+        <div className="rel" key={t}><Link href={`${BASE}/reference/${t}${IX}`}>{t}</Link><span>{names.join(", ")}</span></div>
       ))}
       {rel.same.length > 0 && <div className="small-h">Points to, through a field of the same name</div>}
-      <div className="links">{rel.same.map((t) => <a key={t} href={`${BASE}/reference/${t}/${IX}`}>{t}</a>)}</div>
+      <div className="links">{rel.same.map((t) => <Link key={t} href={`${BASE}/reference/${t}${IX}`}>{t}</Link>)}</div>
       {rel.from.length > 0 && <div className="small-h">Pointed from</div>}
-      <div className="links">{rel.from.map((p) => <a key={p} href={`${BASE}/reference/${p.split(".")[0]}/${IX}#field-${p.split(".")[1]}`}>{p}</a>)}</div>
+      <div className="links">{rel.from.map((p) => <Link key={p} href={`${BASE}/reference/${p.split(".")[0]}${IX}#field-${p.split(".")[1]}`}>{p}</Link>)}</div>
       {!rel.renamed.length && !rel.same.length && !rel.from.length && <div className="empty">No table links to or from {endpoint}.</div>}
     </section>
   );
@@ -81,13 +90,15 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
     <div className="lay">
       <Sidebar kind="reference" active={`ep:${endpoint}`} guides={await guides()} />
       <main className="main">
+        <div className="pagehead">
         <div className="crumbs">API reference / {group}</div>
         <h1>{title(endpoint)}</h1>
-        <p className="lead">{leads[endpoint] ?? `IGDB's ${endpoint} endpoint.`} {list.length} fields.</p>
+        <p className="lead">{leads[endpoint] ?? lead(endpoint, rel.from)} {list.length} fields.</p>
         <div className="meta">
           <span className="verb">POST</span><span>api.igdb.com/v4/{endpoint}</span>
           <span className="soft">igdb.{endpoint} in igdb-kit</span>
-          {g && <span className="soft">Guides: {g.map(([s, l], i) => <span key={s}>{i ? ", " : ""}<a href={`${BASE}/guides/${s}/${IX}`}>{l}</a></span>)}</span>}
+          {g && <span className="soft">Guides: {g.map(([s, l], i) => <span key={s}>{i ? ", " : ""}<Link href={`${BASE}/guides/${s}${IX}`}>{l}</Link></span>)}</span>}
+        </div>
         </div>
         <Playground initial={initial(endpoint)} first={await first(initial(endpoint))} consts={await constsOf(list)} fields={list} groups={groupsOf(endpoint, list)} base={BASE} relations={relationsCard} />
       </main>

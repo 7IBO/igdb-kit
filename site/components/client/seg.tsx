@@ -1,9 +1,9 @@
 "use client";
-export function Seg<T extends string>({ options, value, onChange, label }: { options: [T, string][]; value: T; onChange: (v: T) => void; label: string }) {
+export function Seg<T extends string>({ options, value, onChange, label, disabled }: { options: [T, string][]; value: T; onChange: (v: T) => void; label: string; disabled?: boolean }) {
   return (
-    <div className="seg" role="tablist" aria-label={label}>
+    <div className="seg" role="tablist" aria-label={label} aria-disabled={disabled || undefined}>
       {options.map(([v, l]) => (
-        <button key={v} type="button" role="tab" aria-selected={v === value} onClick={() => onChange(v)}>
+        <button key={v} type="button" role="tab" aria-selected={v === value} disabled={disabled} onClick={() => onChange(v)}>
           <span>{l}</span>
         </button>
       ))}

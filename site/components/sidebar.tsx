@@ -1,4 +1,5 @@
-import { IX } from "@/lib/base";
+import Link from "next/link";
+import { HOME, IX } from "@/lib/base";
 import { guideOrder } from "@/lib/md";
 import { allEndpoints, mostUsed, sideGroups, title } from "@/lib/schema";
 import { SideFilter } from "./client/shell";
@@ -9,20 +10,20 @@ export const BASE = process.env.NEXT_PUBLIC_BASE ?? "";
 export function Sidebar({ kind, active, guides }: { kind: "guides" | "reference"; active: string; guides: { slug: string; title: string }[] }) {
   const sorted = [...guides].sort((a, b) => guideOrder.indexOf(a.slug) - guideOrder.indexOf(b.slug));
   const link = (href: string, label: string, key: string, name = label) => (
-    <a key={key} href={href} data-name={name.toLowerCase()} aria-current={active === key ? "page" : undefined}>{label}</a>
+    <Link key={key} href={href} data-name={name.toLowerCase()} aria-current={active === key ? "page" : undefined}>{label}</Link>
   );
-  const ep = (e: string) => link(`${BASE}/reference/${e}/${IX}`, title(e), `ep:${e}`, `${title(e)} ${e}`);
+  const ep = (e: string) => link(`${BASE}/reference/${e}${IX}`, title(e), `ep:${e}`, `${title(e)} ${e}`);
   return (
     <aside className="side" aria-label="Pages">
       <SideFilter />
       <h4>Start</h4>
-      {link(`${BASE}/${IX}`, "Getting started", "start")}
+      {link(HOME, "Getting started", "start")}
       {kind === "guides" ? (
         <>
           <h4>Guides</h4>
-          {sorted.map((g) => link(`${BASE}/guides/${g.slug}/${IX}`, g.title, `guide:${g.slug}`))}
+          {sorted.map((g) => link(`${BASE}/guides/${g.slug}${IX}`, g.title, `guide:${g.slug}`))}
           <h4>Project</h4>
-          {link(`${BASE}/changelog/${IX}`, "Changelog", "changelog")}
+          {link(`${BASE}/changelog${IX}`, "Changelog", "changelog")}
         </>
       ) : (
         <>

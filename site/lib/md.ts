@@ -24,45 +24,124 @@ export async function guides() {
 
 export const guideOrder = ["queries", "finding-games", "linked-data", "display", "languages", "releases", "popularity", "client", "local-copy", "mcp", "conventions"];
 
+// Where each function of the package is described: the guide and the list
+// item that opens on it in bold (- **`releaseDate(game, …)`** returns …).
+let fnIndex: Promise<Map<string, string>> | null = null;
+function functions() {
+  fnIndex ??= (async () => {
+    const map = new Map<string, string>();
+    for (const f of (await readdir(DOCS)).filter((x) => x.endsWith(".md"))) {
+      const text = await readFile(DOCS + f, "utf8");
+      for (const m of text.matchAll(/^\s*- \*\*`(\w+)\(/gm)) if (!map.has(m[1])) map.set(m[1], f.replace(/\.md$/, ""));
+    }
+    return map;
+  })();
+  return fnIndex;
+}
+
+// A comment at the end of a line, or on a line of its own, leaves the code
+// and becomes a numbered note on that line, opened by hover, tap or focus:
+// the code reads, and copies, as it runs.
+function annotate(code: string) {
+  const notes: { line: number; text: string }[] = [];
+  const out: string[] = [];
+  let pending: string[] = [];
+  for (const raw of code.split("\n")) {
+    const own = /^\s*\/\/\s?(.*)$/.exec(raw);
+    if (own) { pending.push(own[1]); continue; }
+    const tail = /^(.*?[^:\s].*?)\s+\/\/\s(.+)$/.exec(raw);
+    const quotes = tail ? (tail[1].match(/["'`]/g) ?? []).length % 2 === 0 : false;
+    const line = tail && quotes ? tail[1].replace(/\s+$/, "") : raw;
+    const note = [...pending, ...(tail && quotes ? [tail[2]] : [])].join(" ");
+    pending = [];
+    if (note) notes.push({ line: out.length, text: note });
+    out.push(line);
+  }
+  if (pending.length && out.length) notes.push({ line: out.length - 1, text: pending.join(" ") });
+  return { code: out.join("\n"), notes };
+}
+const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
 /** Markdown to HTML, code highlighted at build, links to other guides kept inside the site. */
-export async function render(md: string, base: string) {
+export async function render(md: string, base: string, slug = "") {
   const h = await highlighter();
+  const fns = await functions();
   const marked = new Marked({
     renderer: {
       code({ text, lang }) {
         const l = ["ts", "js", "sh", "json", "sql", "bash", "tsx"].includes(lang ?? "") ? lang! : "ts";
-        return h.codeToHtml(text, { lang: l, theme: "github-dark-default" });
+        const { code, notes } = ["ts", "js", "tsx"].includes(l) ? annotate(text) : { code: text, notes: [] };
+        let html = h.codeToHtml(code, { lang: l, theme: "github-dark-default" });
+        let i = -1;
+        html = html.replace(/<span class="line">([\s\S]*?)<\/span>(?=\n|<\/code>)/g, (whole, inner) => {
+          i++;
+          const n = notes.findIndex((x) => x.line === i);
+          if (n < 0) return whole;
+          return `<span class="line">${inner}<button type="button" class="ann" aria-label="Note ${n + 1}: ${esc(notes[n].text)}" data-tip="${esc(notes[n].text)}">${n + 1}</button></span>`;
+        });
+        return `<div class="codeblock" data-code="${esc(code)}"><button type="button" class="cb-copy" aria-label="Copy the code">Copy</button>${html}</div>`;
+      },
+      codespan({ text }) {
+        const m = /^(\w+)\(/.exec(text.replace(/&#39;/g, "'"));
+        const where = m ? fns.get(m[1]) : undefined;
+        if (where && m) return `<a class="fn" href="${base}/guides/${where}${IX}#fn-${m[1]}"><code>${text}</code></a>`;
+        return `<code>${text}</code>`;
       },
       link({ href, text }) {
         let url = href;
         const m = /^(?:\.\/)?([a-z-]+)\.md(#.*)?$/.exec(href) ?? (href.startsWith(GH) ? /([a-z-]+)\.md(#.*)?$/.exec(href) : null);
-        if (m) url = `${base}/guides/${m[1]}/${IX}${m[2] ?? ""}`;
+        if (m) url = `${base}/guides/${m[1]}${IX}${m[2] ?? ""}`;
         return `<a href="${url}">${text}</a>`;
       },
       heading({ tokens, text, depth }) {
-        const id = text.toLowerCase().replace(/<[^>]+>/g, "").replace(/[^a-z0-9 -]/g, "").trim().replace(/ +/g, "-");
+        const id = text.toLowerCase().replace(/<span class="date">.*?<\/span>/, "").replace(/<[^>]+>/g, "").replace(/[^a-z0-9 -]/g, "").trim().replace(/ +/g, "-");
         return `<h${depth} id="${id}">${this.parser.parseInline(tokens)}</h${depth}>`;
       },
     },
   });
-  const html = await marked.parse(md);
+  let html = await marked.parse(md);
+  // A list item that opens on a function in bold is its definition: the
+  // signature on a line of its own, the text under it, an anchor to link to.
+  html = html.replace(/<li><strong><a class="fn" href="[^"]*#fn-(\w+)"><code>([\s\S]*?)<\/code><\/a><\/strong>/g, (_, name, sig) =>
+    `<li class="def" id="fn-${name}"><code class="sig">${sig}</code>`);
   // A wide table scrolls inside its own box, never the page.
   return html.replaceAll("<table>", '<div class="tw"><table>').replaceAll("</table>", "</table></div>");
 }
 
 /** The sections of a guide, for « On this page »: its second-level headings. */
 export function sections(html: string) {
-  return [...html.matchAll(/<h2 id="([^"]*)">(.*?)<\/h2>/g)].map((m) => ({ id: m[1], title: m[2].replace(/<[^>]+>/g, "") }));
+  return [...html.matchAll(/<h2 id="([^"]*)">(.*?)<\/h2>/g)].map((m) => ({ id: m[1], title: m[2].replace(/<span class="date">.*?<\/span>/, "").replace(/<[^>]+>/g, "").trim() }));
 }
 
 export async function guide(slug: string, base: string) {
   const text = await readFile(`${DOCS}${slug}.md`, "utf8");
-  return { html: await render(text, base), markdown: text };
+  return { html: await render(text, base, slug), markdown: text };
 }
 
+// The dates of the versions, from npm, read once at build; a build without
+// the network shows the versions without them.
+async function releaseDates(): Promise<Record<string, string>> {
+  try {
+    const r = await fetch("https://registry.npmjs.org/igdb-kit", { signal: AbortSignal.timeout(5000) });
+    return ((await r.json()) as { time?: Record<string, string> }).time ?? {};
+  } catch {
+    return {};
+  }
+}
+const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+/** The changelog as a reader wants it: dated versions, what was added and what was fixed, no changeset ids. */
 export async function changelog(base: string) {
-  const text = await readFile(`${PKG}/CHANGELOG.md`, "utf8");
-  return { html: await render(text.replace(/^# .+$/m, "# Changelog"), base), markdown: text };
+  const raw = await readFile(`${PKG}/CHANGELOG.md`, "utf8");
+  const dates = await releaseDates();
+  const text = raw
+    .replace(/^# .+$/m, "# Changelog")
+    .replace(/^## (\d+\.\d+\.\d+)$/gm, (_, v) => `## ${v}${dates[v] ? ` <span class="date">${day.format(new Date(dates[v]))}</span>` : ""}`)
+    .replace(/^### Major Changes$/gm, '<p class="kind">Breaking</p>')
+    .replace(/^### Minor Changes$/gm, '<p class="kind">New</p>')
+    .replace(/^### Patch Changes$/gm, '<p class="kind">Fixes and small changes</p>')
+    .replace(/^- [0-9a-f]{7}: /gm, "- ");
+  return { html: await render(text, base), markdown: text };
 }
 
 export async function start(base: string) {

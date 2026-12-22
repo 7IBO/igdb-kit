@@ -11,7 +11,9 @@ export type Field = {
   deprecated: boolean;
 };
 
-export const KIT = { name: "igdb-kit", version: "0.15" };
+import pkg from "../../packages/igdb-kit/package.json";
+// The version shown is the package's own, read at build.
+export const KIT = { name: "igdb-kit", version: pkg.version };
 
 const titles = new Map((docsFields as { name: string; path: string }[]).map((e) => [e.path, e.name]));
 
