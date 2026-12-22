@@ -1,6 +1,6 @@
 import { QueryError } from "../core/errors";
 import { entities, type Game } from "../generated/schema";
-import type { Count, ExecuteOptions, GameLinkedQuery, GamesQuery, Query } from "../query/query";
+import type { Count, CountedPage, ExecuteOptions, GameLinkedQuery, GamesQuery, Query } from "../query/query";
 import { Task } from "../query/task";
 import type { Prettify, ScalarKeys } from "../query/types";
 import type { Condition, WhereRoot } from "../query/where";
@@ -106,12 +106,12 @@ export class View<R, W extends ViewLinks> implements PromiseLike<ViewRow<R, W>[]
    * `Query.withCount`: the games and their count in one request, which is never batched, then the
    * linked rows of all of them at once.
    */
-  withCount(): Task<{ data: ViewRow<R, W>[]; total: number }> {
+  withCount(): Task<CountedPage<ViewRow<R, W>>> {
     return new Task(async (options) => {
       const batched = { ...options, batch: true };
-      const { data, total } = await this.base.withCount().execute(batched);
+      const { data, ...page } = await this.base.withCount().execute(batched);
       const ids = data.map((game) => (game as { id: number }).id);
-      return { data: this.attach(data, await this.load(ids, batched)), total };
+      return { ...page, data: this.attach(data, await this.load(ids, batched)) };
     });
   }
 

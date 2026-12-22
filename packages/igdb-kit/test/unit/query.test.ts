@@ -485,15 +485,20 @@ describe("terminals", () => {
     expect(await client.games.select("name").withCount()).toEqual({
       data: [{ id: 7, name: "x" }],
       total: 1234,
+      offset: 0,
+      limit: 10,
+      hasMore: true,
     });
+    const last = await client.games.select("name").limit(20).offset(1233).withCount();
+    expect([last.offset, last.limit, last.hasMore]).toEqual([1233, 20, false]);
 
     const ids = Array.from({ length: 1200 }, (_, i) => 1200 - i);
     const found = await client.games.findByIds(ids);
     expect(found.map((g) => g.id)).toEqual(ids.filter((id) => id !== 3));
     // Three chunks of at most 500 ids, sent together as one multiquery.
-    expect(mock.calls).toHaveLength(4);
-    expect(mock.calls[3]?.url).toEndWith("/multiquery");
-    expect([...(mock.calls[3]?.body.matchAll(/limit (\d+)/g) ?? [])].map((m) => m[1]).sort()).toEqual([
+    expect(mock.calls).toHaveLength(5);
+    expect(mock.calls[4]?.url).toEndWith("/multiquery");
+    expect([...(mock.calls[4]?.body.matchAll(/limit (\d+)/g) ?? [])].map((m) => m[1]).sort()).toEqual([
       "200",
       "500",
       "500",

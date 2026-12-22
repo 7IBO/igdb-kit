@@ -44,6 +44,7 @@ export type {
 } from "./query/popularity";
 export {
   Count,
+  type CountedPage,
   Executable,
   type ExecuteOptions,
   GameLinkedQuery,

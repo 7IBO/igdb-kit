@@ -153,7 +153,7 @@ await igdb.games.select("name").findById(1942);          // R | null
 await igdb.games.select("name").findByIdOrThrow(1942);   // R, or throws NotFoundError (also firstOrThrow())
 await igdb.games.select("name").findByIds(ids);          // R[], one per id found, in the order given
 await igdb.games.where((g) => g.rating.gte(90)).count(); // number
-await igdb.games.select("name").limit(20).withCount();   // { data: R[]; total: number }, one request
+await igdb.games.select("name").limit(20).withCount();   // { data, total, offset, limit, hasMore }, one request
 for await (const game of igdb.games.select("name").iterate()) {
   // every match, paged with an id cursor (stable and fast at any depth, unlike offset)
 }

@@ -550,7 +550,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * approximate with `search`. Not batchable.
    */
   withCount(): WithCount<R> {
-    return new WithCount(this.runner, this.toRequest());
+    return new WithCount(this.runner, this.toRequest(), this.state.offset ?? 0, this.state.limit ?? 10);
   }
 
   /**
@@ -1399,25 +1399,45 @@ export class Count extends Executable<number> {
   }
 }
 
+/**
+ * A page of `withCount()`: its rows, the number of matches, and where the page stands among them,
+ * so a list can say « 21–40 of 1,234 » and whether a next page exists without recomputing it.
+ */
+export interface CountedPage<R> {
+  data: R[];
+  /** Matches in all, from IGDB's `x-count` header; approximate with `search`. */
+  total: number;
+  /** The query's `offset`: the rows before this page. */
+  offset: number;
+  /** The query's `limit`: the page size asked for. */
+  limit: number;
+  /** True when rows come after this page: `offset + data.length < total`. */
+  hasMore: boolean;
+}
+
 /** Result of `withCount()`. */
-export class WithCount<R> extends Executable<{ data: R[]; total: number }> {
+export class WithCount<R> extends Executable<CountedPage<R>> {
   /** @internal */
   constructor(
     protected readonly runner: QueryRunner,
     private readonly request: QueryRequest,
+    private readonly offset = 0,
+    private readonly limit = 10,
   ) {
     super();
   }
   toRequest(): QueryRequest {
     return this.request;
   }
-  override async execute(options?: ExecuteOptions): Promise<{ data: R[]; total: number }> {
+  override async execute(options?: ExecuteOptions): Promise<CountedPage<R>> {
     // The total comes from a response header that multiquery does not carry: never batch.
     return this.parse(await this.runner.run(this.request, { ...options, batch: false }));
   }
-  parse(response: RawResponse): { data: R[]; total: number } {
+  parse(response: RawResponse): CountedPage<R> {
     const data = response.data as R[];
-    return { data, total: response.total ?? data.length };
+    const total = response.total ?? data.length;
+    const { offset, limit } = this;
+    return { data, total, offset, limit, hasMore: offset + data.length < total };
   }
 }
 
