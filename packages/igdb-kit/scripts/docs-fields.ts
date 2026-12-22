@@ -181,7 +181,11 @@ async function main(): Promise<number> {
   if (next !== readFileSync(OUT, "utf8")) writeFileSync(OUT, next);
   const diff = changes(before, after);
   if (diff.length) {
-    console.log(`\n## IGDB's API docs\n\nRead each change before merging.\n\n${diff.join("\n")}`);
+    // The changes users see (descriptions, deprecations) are in the summary, before and after; these
+    // are the docs' own lines, the section a field or an endpoint left included, for the session.
+    console.log(
+      `\n<details>\n<summary>IGDB's API docs: ${diff.length} changed lines, as the docs give them</summary>\n\n${diff.join("\n")}\n\n</details>`,
+    );
   }
   return 0;
 }
