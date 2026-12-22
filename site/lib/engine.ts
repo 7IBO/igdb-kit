@@ -109,6 +109,7 @@ function test(row: Row, c: Cond, f: FieldInfo | undefined) {
     case "all":
       return want.every((x) => have.includes(x));
     case "none":
+    case "notIn":
       return !have.some((x) => want.includes(x));
     case "exactly":
       return have.length === want.length && want.every((x) => have.includes(x));

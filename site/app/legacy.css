@@ -2036,7 +2036,7 @@ pre.code {
   color: var(--tx2);
 }
 .qf .add:hover {
-  background: var(--s3);
+  background: transparent;
   color: var(--tx);
 }
 .qf-c > .add {

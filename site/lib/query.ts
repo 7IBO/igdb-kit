@@ -25,6 +25,7 @@ export type Op =
   | "exactly"
   | "named"
   | "in"
+  | "notIn"
   | "isNull"
   | "notNull";
 
@@ -55,21 +56,24 @@ export const OP_LABEL: Record<Op, string> = {
   exactly: "exactly",
   named: "named",
   in: "in",
+  notIn: "not in",
   isNull: "is empty",
   notNull: "is set",
 };
 
 export function opsFor(f: FieldInfo): Op[] {
   if (f.type === "relation" && f.array) return ["any", "all", "none", "exactly", "notNull", "isNull"];
-  if (f.type === "relation") return ["in", "eq", "ne", "notNull", "isNull"];
+  if (f.type === "relation") return ["in", "notIn", "eq", "ne", "notNull", "isNull"];
   // An array is tested on its members, whatever their type.
   if (f.array) return ["any", "all", "none", "notNull", "isNull"];
   if (f.type === "string") return ["contains", "eq", "startsWith", "ne", "notNull", "isNull"];
   if (f.type === "boolean") return ["eq"];
+  // Whole numbers are often codes (a type, a region): a list of them helps.
+  if (f.type === "integer") return ["gte", "lte", "gt", "lt", "eq", "ne", "in", "notIn", "notNull", "isNull"];
   return ["gte", "lte", "gt", "lt", "eq", "ne", "notNull", "isNull"];
 }
 
-export const isList = (op: Op) => ["any", "all", "none", "exactly", "in"].includes(op);
+export const isList = (op: Op) => ["any", "all", "none", "exactly", "in", "notIn"].includes(op);
 export const noValue = (op: Op) => op === "isNull" || op === "notNull";
 /** Operators that take one value: switching to one keeps the first value only. */
 export const oneValue = (op: Op) => !isList(op) && !noValue(op);
@@ -173,6 +177,7 @@ export function apicalypse(s: QueryState, field: (n: string) => FieldInfo | unde
         case "all":
           return `${c.field} = [${list}]`;
         case "none":
+        case "notIn":
           return `${c.field} != (${list})`;
         case "exactly":
           return `${c.field} = {${list}}`;
