@@ -63,6 +63,8 @@ export interface FieldChange {
   what: "added" | "changed" | "removed" | "replaced" | "deprecated";
   before?: string;
   after?: string;
+  /** A type or a list of values that changed: it may narrow a public type. */
+  retyped?: boolean;
 }
 
 const NONE = "(no description)";
@@ -89,9 +91,10 @@ export function fieldChanges(before: Fields, after: Fields, removed: Removed): F
         out.push({ path, what: "added", after: `${kind(f)}: ${f.description ?? NONE}` });
         continue;
       }
-      if (kind(p) !== kind(f)) out.push({ path, what: "changed", before: kind(p), after: kind(f) });
+      if (kind(p) !== kind(f))
+        out.push({ path, what: "changed", before: kind(p), after: kind(f), retyped: true });
       if (!sameValues(p.values, f.values))
-        out.push({ path, what: "changed", before: values(p), after: values(f) });
+        out.push({ path, what: "changed", ...valueChange(p, f), retyped: true });
       if ((p.description ?? "") !== (f.description ?? ""))
         out.push({ path, what: "changed", before: p.description ?? NONE, after: f.description ?? NONE });
       if (!p.deprecated && f.deprecated)
@@ -110,17 +113,29 @@ export function fieldChanges(before: Fields, after: Fields, removed: Removed): F
   return out;
 }
 
-const values = (f: Field) =>
-  Object.entries(f.values ?? {})
-    .map(([k, v]) => `${k} ${v}`)
-    .join(", ") || "(no values)";
+/** Only the values that left and the ones that came: a list can hold 80 of them. */
+function valueChange(p: Field, f: Field): { before: string; after: string } {
+  const list = (a: Field, b: Field) =>
+    Object.entries(a.values ?? {})
+      .filter(([k, v]) => b.values?.[k] !== v)
+      .map(([k, v]) => `${k} ${v}`)
+      .join(", ");
+  return {
+    before: `values: ${list(p, f) || "none removed"}`,
+    after: `values: ${list(f, p) || "none added"}`,
+  };
+}
 
-/** A row's label: every field but the id, as codegen downloaded it. */
+/** A row's label: its texts, then its numbers by name (`PEGI 18, organization 2`). */
 const label = (row: Record<string, string | number>) =>
   Object.entries(row)
     .filter(([k]) => k !== "id")
-    .map(([, v]) => v)
+    .sort(([, a], [, b]) => Number(typeof a === "number") - Number(typeof b === "number"))
+    .map(([k, v]) => (typeof v === "number" ? `${k} ${v}` : v))
     .join(", ");
+/** A row's content whatever the order of its keys, which IGDB does not promise. */
+const same = (a: Record<string, unknown>, b: Record<string, unknown>) =>
+  JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 
 /** Rows added, removed or renamed in the reference tables (the constants such as `Platform`). */
 export function tableChanges(before: Tables, after: Tables): string[] {
@@ -130,8 +145,7 @@ export function tableChanges(before: Tables, after: Tables): string[] {
     for (const row of rows) {
       const p = old.get(row.id);
       if (!p) out.push(`\`${table}\`: added ${row.id}, ${label(row)}`);
-      else if (label(p) !== label(row))
-        out.push(`\`${table}\`: ${row.id} was ${label(p)}, now ${label(row)}`);
+      else if (!same(p, row)) out.push(`\`${table}\`: ${row.id} was ${label(p)}, now ${label(row)}`);
       old.delete(row.id);
     }
     for (const row of old.values()) out.push(`\`${table}\`: removed ${row.id}, ${label(row)}`);
@@ -169,6 +183,7 @@ export function verdict(fields: FieldChange[], tables: string[], articles: numbe
   const changed = [api, rows].filter(Boolean).join("; ");
   const problems = [
     outcomes.audit === "failure" && "the audit found problems",
+    outcomes.audit === "crashed" && "the audit did not run to its end",
     outcomes.unit === "failure" && "the unit tests fail",
     outcomes.docs === "failure" && "IGDB's API docs could not be read",
   ].filter(Boolean);
@@ -177,6 +192,8 @@ export function verdict(fields: FieldChange[], tables: string[], articles: numbe
   let sentence = changed ? `**This week: ${changed}.**` : "**No change to the API this week.**";
   if (blog) sentence += changed ? ` Also ${blog}, below.` : ` Only ${blog}, to read below.`;
   if (breaking) sentence += " A removed or replaced field narrows a public type: a breaking change.";
+  else if (fields.some((c) => c.retyped))
+    sentence += " A field's type or values changed: check whether it narrows a public type.";
   if (problems.length) sentence += ` **To fix before merging: ${problems.join(", ")}.**`;
 
   // A long list stays in the body: the title gives its size.
@@ -188,20 +205,26 @@ export function verdict(fields: FieldChange[], tables: string[], articles: numbe
 }
 
 const cell = (s = "") => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
+/** Lines a section shows: GitHub cuts a body past 65,536 characters, and the problems come after. */
+export const MAX_LINES = 40;
+const capped = (lines: string[]) =>
+  lines.length > MAX_LINES
+    ? [...lines.slice(0, MAX_LINES), `\n...and ${lines.length - MAX_LINES} more: see the diff.`]
+    : lines;
 
 /** The summary's Markdown. */
 export function render(fields: FieldChange[], tables: string[], sentence: string): string {
   const out = [sentence];
   const section = (title: string, what: FieldChange["what"], line: (c: FieldChange) => string) => {
     const items = fields.filter((c) => c.what === what);
-    if (items.length) out.push(`\n### ${title}\n\n${items.map(line).join("\n")}`);
+    if (items.length) out.push(`\n### ${title}\n\n${capped(items.map(line)).join("\n")}`);
   };
   if (fields.length || tables.length) out.push("\n## What changed in igdb-kit's types");
   section("Added", "added", (c) => `- \`${c.path}\`, ${c.after}`);
   const changed = fields.filter((c) => c.what === "changed");
   if (changed.length) {
     const rows = changed.map((c) => `| \`${c.path}\` | ${cell(c.before)} | ${cell(c.after)} |`);
-    out.push(`\n### Changed\n\n| Field | Before | After |\n| --- | --- | --- |\n${rows.join("\n")}`);
+    out.push(`\n### Changed\n\n| Field | Before | After |\n| --- | --- | --- |\n${capped(rows).join("\n")}`);
   }
   section("Newly deprecated", "deprecated", (c) => `- \`${c.path}\`: ${c.after}`);
   section(
@@ -210,13 +233,13 @@ export function render(fields: FieldChange[], tables: string[], sentence: string
     (c) => `- \`${c.path}\`, replaced by ${c.after}`,
   );
   section(
-    "Removed",
+    "Removed (gone from IGDB's schema, or dropped by IGDB with no replacement: igdb-kit rejects them)",
     "removed",
     (c) => `- \`${c.path}\`${c.before === "endpoint" ? " (the whole endpoint)" : ""}`,
   );
   if (tables.length)
     out.push(
-      `\n### Reference tables (the constants such as \`Platform\`)\n\n${tables.map((t) => `- ${t}`).join("\n")}`,
+      `\n### Reference tables (the constants such as \`Platform\`)\n\n${capped(tables.map((t) => `- ${t}`)).join("\n")}`,
     );
   return out.join("\n");
 }

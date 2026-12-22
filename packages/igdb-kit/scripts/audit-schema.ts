@@ -118,16 +118,16 @@ const endpointCount = Object.keys(endpoints).length - skipped.length;
 // field, so it is folded, each part saying what its list means.
 console.log(`## Schema audit against the live API
 
-${checked} fields checked on ${endpointCount} endpoints: the type of every value IGDB returns, and every field it returns, against igdb-kit's types.
+${checked} fields checked on ${endpointCount} endpoints: on 400 rows of each (the first and last 200 by id), the type of each value IGDB returns and each field it returns, against igdb-kit's types.
 
 ${errors.length ? `**Problems to fix before merging:**\n\n${list(errors)}` : "No problem found."}
 
 <details>
-<summary>Standing report: fields IGDB never fills, replaced fields, fill rates (the same each week unless IGDB starts or stops filling a field)</summary>
+<summary>Standing report: fields IGDB never fills, replaced fields, fill rates (the lists change only when IGDB starts or stops filling a field; the rates move a little each week)</summary>
 
 ### Never filled
 
-Fields of igdb-kit's types that IGDB leaves empty on every row. They stay in the types: they are not deprecated, and IGDB may fill them later.
+Fields of igdb-kit's types that IGDB leaves empty on every row. They stay in the types, since IGDB may fill them later.
 
 ${list(never)}
 
@@ -139,13 +139,13 @@ ${list(deprecatedAlive)}
 
 ### Replaced fields next to their replacement
 
-The share of rows that hold the old field, then its replacement. "rejected": igdb-kit refuses the old field. "kept": igdb-kit still accepts it because IGDB fills it more than its replacement (codegen/kept-deprecated.json). A problem is raised when a rejected field holds more than its replacement, or a kept one less.
+The share of rows that hold the old field, then its replacement. "rejected": igdb-kit refuses the old field. "kept": igdb-kit still accepts it because IGDB fills it more than its replacement (codegen/kept-deprecated.json). A problem is raised when a rejected field holds more than its replacement, or a kept one no more.
 
 ${list(replacements)}
 
 ### Endpoints not checked
 
-Endpoints the audit could not read, with the error (a TierError: IGDB does not open them to this account's tier).
+Endpoints the audit could not read, with the error's name. A TierError means IGDB does not open them to this account's tier; any other error is worth a look.
 
 ${list(skipped)}
 

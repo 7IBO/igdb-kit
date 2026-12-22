@@ -1,13 +1,17 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   type Fields,
   fieldChanges,
+  MAX_LINES,
   parseFields,
   parseRemoved,
   render,
   tableChanges,
   verdict,
 } from "../../scripts/schema-changes";
+import { endpoints, removedFields } from "../../src";
 
 const BEFORE: Fields = {
   games: {
@@ -112,5 +116,41 @@ export const endpoints: Record<EndpointName, { entity: string; searchable: boole
     expect(md).toContain("- `games.status`, replaced by `game_status`");
     expect(md).toContain("- `old_things` (the whole endpoint)");
     expect(render([], [], "**No change.**")).toBe("**No change.**");
+  });
+
+  test("shows only the values that changed, and cuts a long section", () => {
+    const values = (v: Record<string, number>): Fields => ({ x: { kind: { type: "integer", values: v } } });
+    const changes = fieldChanges(values({ A: 1, B: 2 }), values({ A: 1, C: 3 }), {});
+    expect(changes).toEqual([
+      {
+        path: "x.kind",
+        what: "changed",
+        before: "values: B 2",
+        after: "values: C 3",
+        retyped: true,
+      },
+    ]);
+    expect(verdict(changes, [], 0, {}).sentence).toContain("check whether it narrows a public type");
+    const rows = Array.from({ length: MAX_LINES + 5 }, (_, id) => ({ id, name: `Row ${id}` }));
+    const md = render([], tableChanges({ t: [] }, { t: rows }), "**V.**");
+    expect(md).toContain("...and 5 more: see the diff.");
+    expect(md).not.toContain(`Row ${MAX_LINES}`);
+  });
+
+  test("names a crashed audit apart from one that found problems", () => {
+    expect(verdict([], [], 0, { audit: "crashed" }).sentence).toContain("the audit did not run to its end");
+  });
+});
+
+describe("schema changes on the real generated files", () => {
+  const read = (path: string) => readFileSync(join(import.meta.dir, "../../src/generated", path), "utf8");
+
+  test("reads every endpoint and every replaced field codegen wrote", () => {
+    const fields = parseFields(read("fields.ts"));
+    expect(Object.keys(fields)).toEqual(Object.keys(endpoints).sort());
+    expect(fields.games?.name?.type).toBe("string");
+    const removed = parseRemoved(read("schema.ts"));
+    expect(removed.games?.category).toBe("game_type");
+    expect(Object.keys(removed).length).toBeGreaterThanOrEqual(Object.keys(removedFields).length);
   });
 });

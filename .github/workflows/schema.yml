@@ -67,10 +67,13 @@ jobs:
       - name: Pull request body
         id: body
         working-directory: packages/igdb-kit
+        # A summary that cannot be computed must not stop the pull request: it says so instead.
         run: |
-          echo "title=$(bun run --silent schema-changes --title)" >> "$GITHUB_OUTPUT"
+          if [ "$AUDIT" = failure ] && [ ! -s "$RUNNER_TEMP/audit.md" ]; then export AUDIT=crashed; fi
+          title=$(bun run --silent schema-changes --title) || title="Update IGDB schema"
+          echo "title=$title" >> "$GITHUB_OUTPUT"
           {
-            bun run --silent schema-changes
+            bun run --silent schema-changes || echo "**The summary could not be computed: read the run's log.**"
             if [ "$UNIT" = failure ]; then
               echo
               echo "**The unit tests fail on the fresh tables: fix them before merging.**"
