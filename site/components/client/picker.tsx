@@ -1,9 +1,12 @@
 "use client";
+import { Popover as P } from "@base-ui/react/popover";
 import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/cn";
 import { type RefRow, rowLabel, schema } from "@/lib/engine";
 import { article, type FieldInfo } from "@/lib/query";
+import { menu } from "../ui/menu";
+import { surface } from "../ui/popover";
 import { Check, Chevron, Close, Find } from "./icons";
-import { usePlace } from "./place";
 
 const fold = (t: string) =>
   t
@@ -75,8 +78,7 @@ export function RefPicker({
     .sort((a, b) => a.n - b.n)
     .map((x) => x.r)
     .slice(0, 30);
-  const listRef = useRef<HTMLDivElement>(null);
-  usePlace(listRef, open && matches.length > 0 && !err);
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => onError(err ? `No ${noun} named "${err.name}"` : null), [err, noun, onError]);
   const add = (id: number) => {
     onChange([...values, String(id)]);
@@ -97,6 +99,7 @@ export function RefPicker({
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: a click beside the tags reaches the input, which the keyboard reaches by Tab */}
       <div
         className="val"
+        ref={box}
         onClick={(e) => {
           if (e.target === e.currentTarget) e.currentTarget.querySelector("input")?.focus();
         }}
@@ -196,67 +199,91 @@ export function RefPicker({
           )}
         </div>
       )}
-      {open && matches.length > 0 && !err && (
-        <div ref={listRef} className="pop menu menu-list rp-list" role="listbox" id={`rp-${noun}`} aria-label={`${noun} names`}>
-          {matches.map((r, i) => (
-            <button
-              type="button"
-              tabIndex={-1}
-              role="option"
-              aria-selected={i === active}
-              id={`rp-${noun}-${r.id}`}
-              data-active={i === active ? "" : undefined}
-              className="opt"
-              key={r.id}
-              onMouseEnter={() => setActive(i)}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                add(r.id);
-              }}
+      {/* Base UI places the list under the field, or above it when there is
+          no room; the field keeps the focus while the arrows move in it. */}
+      <P.Root
+        open={open && matches.length > 0 && !err}
+        onOpenChange={(o, d) => !o && d.reason === "escape-key" && setOpen(false)}
+      >
+        <P.Portal>
+          <P.Positioner
+            anchor={box}
+            side="bottom"
+            align="start"
+            sideOffset={6}
+            collisionPadding={{ top: 64, right: 8, bottom: 8, left: 8 }}
+            className="z-50"
+          >
+            <P.Popup
+              initialFocus={false}
+              finalFocus={false}
+              className={cn(
+                surface,
+                menu.list,
+                "w-[max(var(--anchor-width),240px)] max-w-[calc(100vw-16px)]",
+              )}
+              role="listbox"
+              id={`rp-${noun}`}
+              aria-label={`${noun} names`}
             >
-              <span className="opt-label" title={rowLabel(r)}>{rowLabel(r)}</span>
-              {typeof r.abbreviation === "string" && r.abbreviation !== rowLabel(r) ? (
-                <small className="opt-hint">{r.abbreviation}</small>
-              ) : null}
-              <small className="opt-hint mono">id {r.id}</small>
-            </button>
-          ))}
-        </div>
-      )}
+              {matches.map((r, i) => (
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  role="option"
+                  aria-selected={i === active}
+                  id={`rp-${noun}-${r.id}`}
+                  data-active={i === active ? "" : undefined}
+                  className={menu.row}
+                  key={r.id}
+                  onMouseEnter={() => setActive(i)}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    add(r.id);
+                  }}
+                >
+                  <span className={menu.label} title={rowLabel(r)}>
+                    {rowLabel(r)}
+                  </span>
+                  {typeof r.abbreviation === "string" && r.abbreviation !== rowLabel(r) ? (
+                    <small className={menu.hint}>{r.abbreviation}</small>
+                  ) : null}
+                  <small className={cn(menu.hint, "font-mono")}>id {r.id}</small>
+                </button>
+              ))}
+            </P.Popup>
+          </P.Positioner>
+        </P.Portal>
+      </P.Root>
     </div>
   );
 }
 
-/** "Add field": the endpoint's fields, and through a linked field, the fields of its table. */
+/**
+ * "Add field": the endpoint's fields, and through a linked field, the
+ * fields of its table. The content of a popover (builder.tsx), which
+ * places it and closes it on Escape or a click outside.
+ */
 export function FieldMenu({
   endpoint,
   fields,
   taken,
   onPick,
-  onClose,
-  anchor,
 }: {
   endpoint: string;
   fields: FieldInfo[];
   taken: string[];
   onPick: (path: string) => void;
-  onClose: () => void;
-  anchor?: React.RefObject<HTMLElement | null>;
 }) {
   const [text, setText] = useState("");
   const [path, setPath] = useState<{ prefix: string; endpoint: string }[]>([]);
   const [all, setAll] = useState<Record<string, FieldInfo[]> | null>(null);
   const [active, setActive] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
-  usePlace(ref, true);
+  const find = useRef<HTMLInputElement>(null);
   useEffect(() => {
     schema().then(setAll);
-    const off = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node) && !anchor?.current?.contains(e.target as Node)) onClose();
-    };
-    document.addEventListener("mousedown", off);
-    return () => document.removeEventListener("mousedown", off);
-  }, [onClose, anchor]);
+  }, []);
   const here = path.length ? path[path.length - 1] : { prefix: "", endpoint };
   const list = (path.length ? (all?.[here.endpoint] ?? []) : fields).filter(
     (f) => (f.name !== "id" || path.length) && !f.deprecated,
@@ -264,7 +291,15 @@ export function FieldMenu({
   const w = text.toLowerCase();
   const rows: { key: string; path: string; label: string; hint: string; desc: string; into?: string }[] = [
     ...(path.length && !w
-      ? [{ key: "*", path: `${here.prefix}*`, label: `${here.prefix}*`, hint: "all", desc: `Every field of ${here.endpoint}, as one object.` }]
+      ? [
+          {
+            key: "*",
+            path: `${here.prefix}*`,
+            label: `${here.prefix}*`,
+            hint: "all",
+            desc: `Every field of ${here.endpoint}, as one object.`,
+          },
+        ]
       : []),
     ...list
       .filter((f) => !w || f.name.includes(w) || f.description.toLowerCase().includes(w))
@@ -283,20 +318,19 @@ export function FieldMenu({
     setPath([...path, { prefix: `${r.path}.`, endpoint: r.into }]);
     setText("");
     setActive(0);
+    find.current?.focus();
   };
   const back = () => {
     setPath(path.slice(0, -1));
     setText("");
     setActive(0);
+    find.current?.focus();
   };
   useEffect(() => {
     ref.current?.querySelector(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active]);
   const keys = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") {
-      e.stopPropagation();
-      onClose();
-    } else if (e.key === "ArrowDown") {
+    if (e.key === "ArrowDown") {
       e.preventDefault();
       setActive((a) => Math.min(a + 1, rows.length - 1));
     } else if (e.key === "ArrowUp") {
@@ -305,7 +339,11 @@ export function FieldMenu({
     } else if (e.key === "Enter" && cur && !taken.includes(cur.path)) {
       e.preventDefault();
       onPick(cur.path);
-    } else if (e.key === "ArrowRight" && cur?.into && (e.target as HTMLInputElement).selectionStart === text.length) {
+    } else if (
+      e.key === "ArrowRight" &&
+      cur?.into &&
+      (e.target as HTMLInputElement).selectionStart === text.length
+    ) {
       e.preventDefault();
       open(cur);
     } else if ((e.key === "ArrowLeft" || e.key === "Backspace") && !text && path.length) {
@@ -315,22 +353,27 @@ export function FieldMenu({
   };
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the keys act on the list from its search field
-    <div className="pop menu field-menu" ref={ref} onKeyDown={keys}>
+    <div className="flex min-h-0 flex-1 flex-col" ref={ref} onKeyDown={keys}>
       {path.length > 0 && (
-        <div className="menu-crumbs">
-          <button type="button" className="menu-back" onClick={back} aria-label="Back">
+        <div className="flex h-9 flex-none items-center gap-1.5 border-b border-border px-2 text-xs text-secondary-foreground">
+          <button
+            type="button"
+            className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-secondary-foreground hover:bg-secondary hover:text-foreground"
+            onClick={back}
+            aria-label="Back"
+          >
             <Chevron back />
           </button>
-          <span className="mono">
+          <span className="truncate font-mono">
             {endpoint}
             {path.map((p) => ` / ${p.prefix.slice(0, -1).split(".").pop()}`)}
           </span>
         </div>
       )}
-      <div className="menu-find">
+      <div className={menu.find}>
         <Find />
         <input
-          autoFocus
+          ref={find}
           placeholder={path.length ? `Fields of ${here.endpoint}` : `Fields of ${endpoint}`}
           aria-label="Find a field"
           value={text}
@@ -340,27 +383,33 @@ export function FieldMenu({
           }}
         />
       </div>
-      <div className="menu-list" role="listbox" aria-label="Fields">
+      <div className={cn(menu.list, "min-h-0 flex-1")} role="listbox" aria-label="Fields">
         {rows.map((r, i) => {
           const has = taken.includes(r.path);
           return (
-            <div key={r.key} className="fm-row" data-i={i} data-active={i === active ? "" : undefined} onMouseEnter={() => setActive(i)}>
+            <div
+              key={r.key}
+              className="flex items-center rounded-md data-[active]:bg-accent"
+              data-i={i}
+              data-active={i === active ? "" : undefined}
+              onMouseEnter={() => setActive(i)}
+            >
               <button
                 type="button"
                 role="option"
                 aria-selected={has}
-                className="opt"
+                className={cn(menu.row, "flex-1", has && "[&>.lbl]:text-secondary-foreground")}
                 tabIndex={-1}
                 onClick={() => !has && onPick(r.path)}
               >
-                <span className="opt-mark">{has && <Check />}</span>
-                <span className="opt-label mono">{r.label}</span>
-                <small className="opt-hint">{r.hint}</small>
+                <span className={menu.mark}>{has && <Check />}</span>
+                <span className={cn(menu.label, "lbl font-mono")}>{r.label}</span>
+                <small className={menu.hint}>{r.hint}</small>
               </button>
               {r.into && (
                 <button
                   type="button"
-                  className="fm-into"
+                  className="mr-0.5 inline-flex size-7 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted-foreground hover:bg-[var(--s4)] hover:text-foreground"
                   tabIndex={-1}
                   aria-label={`Fields of ${r.into}`}
                   title={`Fields of ${r.into}`}
@@ -372,11 +421,15 @@ export function FieldMenu({
             </div>
           );
         })}
-        {rows.length === 0 && <div className="menu-empty">{all || !path.length ? `No field matches “${text}”.` : "Loading the fields"}</div>}
+        {rows.length === 0 && (
+          <div className={menu.empty}>
+            {all || !path.length ? `No field matches “${text}”.` : "Loading the fields"}
+          </div>
+        )}
       </div>
-      <div className="menu-desc">
+      <div className={menu.desc}>
         {cur ? cur.desc || "No description in IGDB's docs." : ""}
-        {cur?.into && <span className="menu-keys"> Arrow right opens its fields.</span>}
+        {cur?.into && <span className="block text-muted-foreground">Arrow right opens its fields.</span>}
       </div>
     </div>
   );

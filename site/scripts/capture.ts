@@ -1,7 +1,8 @@
 // Preview only: captures a sample of real IGDB rows so that Try it can run
 // without a relay. The real site sends queries to /api/try instead.
-import { fileURLToPath } from "node:url";
+
 import { mkdir, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { createIGDB } from "../../packages/igdb-kit/src/index.ts";
 import { endpointNames, endpointSchema } from "../../packages/igdb-kit/src/schema/index.ts";
 
@@ -20,7 +21,10 @@ const byIds = async (ep: string, ids: number[]) => {
   const todo = [...new Set(ids)].filter((id) => !rows[ep]?.has(id));
   for (let i = 0; i < todo.length; i += 500) {
     const chunk = todo.slice(i, i + 500);
-    const list = await igdb.raw<{ id: number }[]>(ep, `fields *; where id = (${chunk.join(",")}); limit 500;`);
+    const list = await igdb.raw<{ id: number }[]>(
+      ep,
+      `fields *; where id = (${chunk.join(",")}); limit 500;`,
+    );
     put(ep, list);
   }
 };
@@ -42,10 +46,17 @@ for (const f of refsOf("games")) {
   console.log("games.", f.name, "->", f.endpoint, rows[f.endpoint!]?.size ?? 0);
 }
 // Second level for the links people expand most.
-const second: [string, string][] = [["involved_companies", "company"], ["release_dates", "platform"], ["platforms", "platform_logo"], ["companies", "logo"]];
+const second: [string, string][] = [
+  ["involved_companies", "company"],
+  ["release_dates", "platform"],
+  ["platforms", "platform_logo"],
+  ["companies", "logo"],
+];
 for (const [ep, field] of second) {
   const f = refsOf(ep).find((x) => x.name === field)!;
-  const ids = [...(rows[ep]?.values() ?? [])].map((r) => (r as Record<string, number>)[field]).filter(Boolean);
+  const ids = [...(rows[ep]?.values() ?? [])]
+    .map((r) => (r as Record<string, number>)[field])
+    .filter(Boolean);
   await byIds(f.endpoint!, ids);
 }
 // Every other endpoint gets a first page, so that its Try it answers too.

@@ -1,4 +1,5 @@
 "use client";
+import { Dialog } from "@base-ui/react/dialog";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -54,6 +55,7 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
     setSide(false);
   }, [path]);
   const [text, setText] = useState("");
+  const input = useRef<HTMLInputElement>(null);
   const [active, setActive] = useState(0);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -61,25 +63,11 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
         e.preventDefault();
         setOpen(true);
       }
-      if (e.key === "Escape") {
-        setOpen(false);
-        setSide(false);
-      }
+      if (e.key === "Escape") setSide(false);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
-  // While the search is open, the page under it takes no click, focus or
-  // scroll: the dialog sits above everything, on the body.
-  useEffect(() => {
-    const page = document.querySelectorAll<HTMLElement>("body > *:not(.dlg-back)");
-    for (const el of page) el.inert = open;
-    document.documentElement.style.overflow = open ? "hidden" : "";
-    return () => {
-      for (const el of page) el.inert = false;
-      document.documentElement.style.overflow = "";
-    };
-  }, [open]);
   const w = text.toLowerCase();
   // An exact name first, then names that start with the text, then the rest;
   // the endpoint's own name (release_dates) matches as well as its title.
@@ -153,93 +141,96 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
       <a className="icon-btn" href="https://github.com/7IBO/igdb-kit" aria-label="igdb-kit on GitHub">
         <Hub />
       </a>
-      {open &&
-        createPortal(
-          // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes it too
-          <div className="dlg-back" onClick={() => setOpen(false)}>
-            {/* biome-ignore lint/a11y/useKeyWithClickEvents: stops the backdrop's click */}
-            <div
-              className="dlg"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Search"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="dlg-in">
-                <Find />
-                <input
-                  autoFocus
-                  placeholder="Search guides, endpoints and functions"
-                  value={text}
-                  aria-controls="search-res"
-                  aria-activedescendant={found[active] ? `sr-${active}` : undefined}
-                  onChange={(e) => {
-                    setText(e.target.value);
-                    setActive(0);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "ArrowDown") {
-                      e.preventDefault();
-                      setActive((a) => Math.min(a + 1, found.length - 1));
-                    }
-                    if (e.key === "ArrowUp") {
-                      e.preventDefault();
-                      setActive((a) => Math.max(a - 1, 0));
-                    }
-                    if (e.key === "Enter" && found[active]) router.push(found[active].href);
-                  }}
-                />
-              </div>
-              <div className="res" id="search-res" role="listbox" aria-label="Results">
-                {KINDS.map((k) => {
-                  const list = found.map((i, n) => ({ i, n })).filter((x) => x.i.kind === k);
-                  if (!list.length) return null;
-                  return (
-                    <div key={k} role="group" aria-label={k}>
-                      <div className="res-h">{HEAD[k]}</div>
-                      {list.map(({ i, n }) => (
-                        <Link
-                          key={i.href}
-                          id={`sr-${n}`}
-                          role="option"
-                          aria-selected={n === active}
-                          href={i.href}
-                          data-active={n === active ? "" : undefined}
-                          onMouseMove={() => setActive(n)}
-                          ref={n === active ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
-                        >
-                          <span className={i.kind === "Function" ? "mono" : undefined}>
-                            {hit(i.title, text)}
-                          </span>
-                          {i.kind === "Endpoint" && i.name && <small className="mono">{i.name}</small>}
-                          {i.in && <small>{i.in}</small>}
-                        </Link>
-                      ))}
-                    </div>
-                  );
-                })}
-                {found.length === 0 && (
-                  <div className="empty">
-                    Nothing matches “{text}”. Try a table name, like covers or release_dates.
-                  </div>
-                )}
-              </div>
-              <div className="dlg-foot">
-                <span>
-                  <kbd>↑</kbd>
-                  <kbd>↓</kbd> to move
-                </span>
-                <span>
-                  <kbd>Enter</kbd> to open
-                </span>
-                <span>
-                  <kbd>Esc</kbd> to close
-                </span>
-              </div>
+      {/* Base UI's dialog: the page under it takes no click, focus or
+          scroll, Escape and the backdrop close it, focus comes back. */}
+      <Dialog.Root
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o);
+          if (!o) setText("");
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Backdrop className="fixed inset-0 z-[60] bg-black/60" />
+          <Dialog.Popup
+            initialFocus={input}
+            aria-label="Search"
+            className="dlg fixed top-[12vh] left-1/2 z-[61] -translate-x-1/2 outline-none max-[760px]:top-2"
+          >
+            <div className="dlg-in">
+              <Find />
+              <input
+                ref={input}
+                placeholder="Search guides, endpoints and functions"
+                value={text}
+                aria-controls="search-res"
+                aria-activedescendant={found[active] ? `sr-${active}` : undefined}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  setActive(0);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    setActive((a) => Math.min(a + 1, found.length - 1));
+                  }
+                  if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setActive((a) => Math.max(a - 1, 0));
+                  }
+                  if (e.key === "Enter" && found[active]) router.push(found[active].href);
+                }}
+              />
             </div>
-          </div>,
-          document.body,
-        )}
+            <div className="res" id="search-res" role="listbox" aria-label="Results">
+              {KINDS.map((k) => {
+                const list = found.map((i, n) => ({ i, n })).filter((x) => x.i.kind === k);
+                if (!list.length) return null;
+                return (
+                  <div key={k} role="group" aria-label={k}>
+                    <div className="res-h">{HEAD[k]}</div>
+                    {list.map(({ i, n }) => (
+                      <Link
+                        key={i.href}
+                        id={`sr-${n}`}
+                        role="option"
+                        aria-selected={n === active}
+                        href={i.href}
+                        data-active={n === active ? "" : undefined}
+                        onMouseMove={() => setActive(n)}
+                        ref={n === active ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
+                      >
+                        <span className={i.kind === "Function" ? "mono" : undefined}>
+                          {hit(i.title, text)}
+                        </span>
+                        {i.kind === "Endpoint" && i.name && <small className="mono">{i.name}</small>}
+                        {i.in && <small>{i.in}</small>}
+                      </Link>
+                    ))}
+                  </div>
+                );
+              })}
+              {found.length === 0 && (
+                <div className="empty">
+                  Nothing matches “{text}”. Try a table name, like covers or release_dates.
+                </div>
+              )}
+            </div>
+            <div className="dlg-foot">
+              <span>
+                <kbd>↑</kbd>
+                <kbd>↓</kbd> to move
+              </span>
+              <span>
+                <kbd>Enter</kbd> to open
+              </span>
+              <span>
+                <kbd>Esc</kbd> to close
+              </span>
+            </div>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
     </header>
   );
 }

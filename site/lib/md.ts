@@ -83,7 +83,11 @@ function annotate(code: string) {
       // A comment that reads as a value ({ … }, [ … ], "…", 42, null) is the
       // result of the line above it; any other one explains the next line.
       const prev = notes.at(-1);
-      if (out.length && !pending.length && /^\s*([{["'`\d-]|null\b|undefined\b|true\b|false\b|=>|→)/.test(own[1])) {
+      if (
+        out.length &&
+        !pending.length &&
+        /^\s*([{["'`\d-]|null\b|undefined\b|true\b|false\b|=>|→)/.test(own[1])
+      ) {
         if (prev?.line === out.length - 1) prev.text += ` ${own[1]}`;
         else notes.push({ line: out.length - 1, text: own[1] });
       } else pending.push(own[1]);
@@ -120,12 +124,23 @@ export async function render(md: string, base: string) {
           if (n < 0) return whole;
           return `<span class="line">${inner}<button type="button" class="ann" aria-label="Note ${n + 1}: ${esc(notes[n].text)}" data-tip="${esc(notes[n].text)}">${n + 1}</button></span>`;
         });
-        const name = { ts: "TypeScript", tsx: "TypeScript", js: "JavaScript", sh: "Shell", bash: "Shell", json: "JSON", sql: "SQL" }[l];
+        const name = {
+          ts: "TypeScript",
+          tsx: "TypeScript",
+          js: "JavaScript",
+          sh: "Shell",
+          bash: "Shell",
+          json: "JSON",
+          sql: "SQL",
+        }[l];
         return `<div class="codeblock" data-code="${esc(code)}"><div class="cb-head"><span>${name}</span><button type="button" class="cb-copy" aria-label="Copy the code">Copy</button></div>${html}</div>`;
       },
       codespan({ text: raw }) {
         // Inline code is text: <img src> or QueryOf<"x"> must show, not render.
-        const text = raw.replace(/&(?![#\w]+;)/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const text = raw
+          .replace(/&(?![#\w]+;)/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
         const nb = text.includes(" ") || text.length > 32 ? "" : ' class="nb"';
         const m = /^(\w+)\(/.exec(text.replace(/&#39;/g, "'"));
         const where = m ? fns.get(m[1]) : undefined;
@@ -147,11 +162,15 @@ export async function render(md: string, base: string) {
           (href.startsWith(GH) ? /([a-z-]+)\.md(#.*)?$/.exec(href) : null);
         if (m) url = `${base}/guides/${m[1]}${IX}${m[2] ?? ""}`;
         // A link that leaves the site says so with an arrow and opens apart.
-        if (/^https?:\/\//.test(url)) return `<a class="ext" href="${url}" target="_blank" rel="noreferrer">${text}<span class="sr"> (opens in a new tab)</span></a>`;
+        if (/^https?:\/\//.test(url))
+          return `<a class="ext" href="${url}" target="_blank" rel="noreferrer">${text}<span class="sr"> (opens in a new tab)</span></a>`;
         return `<a href="${url}">${text}</a>`;
       },
       heading({ tokens, text, depth }) {
-        const plain = text.replace(/<span class="date">.*?<\/span>/, "").replace(/<[^>]+>/g, "").trim();
+        const plain = text
+          .replace(/<span class="date">.*?<\/span>/, "")
+          .replace(/<[^>]+>/g, "")
+          .trim();
         // A version keeps its dots, as on npm and GitHub: #v0.5.0, not #050.
         const id = /^\d+\.\d+\.\d+$/.test(plain) ? `v${plain}` : slugOf(plain);
         return `<h${depth} id="${id}">${this.parser.parseInline(tokens)}</h${depth}>`;

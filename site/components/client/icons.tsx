@@ -63,13 +63,16 @@ export const Chevron = ({ open = false, back = false }: { open?: boolean; back?:
     width={12}
     height={12}
     strokeWidth={2}
-    style={{ transform: open ? "rotate(90deg)" : back ? "rotate(180deg)" : undefined, transition: "transform .15s" }}
+    style={{
+      transform: open ? "rotate(90deg)" : back ? "rotate(180deg)" : undefined,
+      transition: "transform .15s",
+    }}
   >
     <path d="m9 6 6 6-6 6" />
   </svg>
 );
-export const Down = () => (
-  <svg {...P} width={14} height={14} strokeWidth={2} className="chev">
+export const Down = ({ className = "chev" }: { className?: string }) => (
+  <svg {...P} width={14} height={14} strokeWidth={2} className={className}>
     <path d="m6 9 6 6 6-6" />
   </svg>
 );

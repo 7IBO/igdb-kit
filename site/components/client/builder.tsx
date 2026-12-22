@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { schema } from "@/lib/engine";
 import type { FieldInfo } from "@/lib/query";
 import { type Cond, isList, noValue, OP_LABEL, type Op, oneValue, opsFor, singular } from "@/lib/query";
+import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { Close, Plus } from "./icons";
 import { FieldMenu, RefPicker } from "./picker";
 import { Seg, Stepper } from "./seg";
@@ -185,11 +186,6 @@ function WhereRow({ c }: { c: Cond }) {
 export function QueryCard() {
   const { s, set, fields } = useQ();
   const [menu, setMenu] = useState(false);
-  const addBtn = useRef<HTMLButtonElement>(null);
-  const closeMenu = useCallback(() => {
-    setMenu(false);
-    addBtn.current?.focus();
-  }, []);
   const sortable = fields.filter((f) => !f.array && f.type !== "relation" && !f.deprecated);
   const shortcuts = SHORTCUTS[s.endpoint] ?? [];
   const addCond = () => {
@@ -224,14 +220,23 @@ export function QueryCard() {
     let ep = s.endpoint;
     let f: FieldInfo | undefined;
     for (const part of p.split(".")) {
-      if (part === "*") return <><b className="mono">{p}</b><br />Every field of {ep}.</>;
+      if (part === "*")
+        return (
+          <>
+            <b className="mono">{p}</b>
+            <br />
+            Every field of {ep}.
+          </>
+        );
       f = (ep === s.endpoint && f === undefined ? fields : (all?.[ep] ?? [])).find((x) => x.name === part);
       if (!f) return <b className="mono">{p}</b>;
       ep = f.endpoint ?? ep;
     }
     return (
       <>
-        <span className="tip-k">{f?.endpoint ? `${f.endpoint} ${f.array ? "ids" : "id"}` : `${f?.type}${f?.array ? "[]" : ""}`}</span>
+        <span className="tip-k">
+          {f?.endpoint ? `${f.endpoint} ${f.array ? "ids" : "id"}` : `${f?.type}${f?.array ? "[]" : ""}`}
+        </span>
         {f?.description || "No description in IGDB's docs."}
       </>
     );
@@ -239,7 +244,9 @@ export function QueryCard() {
   return (
     <section className="card" aria-labelledby="q-h">
       {el}
-      <h2 id="q-h" className="sr">Query</h2>
+      <h2 id="q-h" className="sr">
+        Query
+      </h2>
       <div className="qf">
         <div className="qf-l">select</div>
         <div className="qf-c">
@@ -263,33 +270,34 @@ export function QueryCard() {
                   </button>
                 </span>
               ))}
-            <button
-              type="button"
-              ref={addBtn}
-              className="add"
-              onClick={() => setMenu((m) => !m)}
-              aria-expanded={menu}
-              aria-haspopup="dialog"
-            >
-              <Plus /> Field
-            </button>
-            {menu && (
-              <FieldMenu
-                endpoint={s.endpoint}
-                fields={fields}
-                taken={s.select}
-                anchor={addBtn}
-                onClose={closeMenu}
-                onPick={(p) => {
-                  set((q) => ({ ...q, select: q.select.includes(p) ? q.select : [...q.select, p] }));
-                }}
-              />
-            )}
+            <Popover open={menu} onOpenChange={setMenu}>
+              <PopoverTrigger className="add">
+                <Plus /> Field
+              </PopoverTrigger>
+              <PopoverContent
+                aria-label="Add a field"
+                className="flex max-h-[min(440px,var(--available-height))] w-[min(360px,calc(100vw-16px))] flex-col overflow-hidden"
+              >
+                <FieldMenu
+                  endpoint={s.endpoint}
+                  fields={fields}
+                  taken={s.select}
+                  onPick={(p) => {
+                    set((q) => ({ ...q, select: q.select.includes(p) ? q.select : [...q.select, p] }));
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
           </div>
           {shortcuts.length > 0 && (
             <div className="shortcuts">
               {shortcuts.map(([l, list]) => (
-                <button key={l} type="button" className="btn ghost sm" onClick={() => set((q) => ({ ...q, select: list }))}>
+                <button
+                  key={l}
+                  type="button"
+                  className="btn ghost sm"
+                  onClick={() => set((q) => ({ ...q, select: list }))}
+                >
                   {l}
                 </button>
               ))}
@@ -312,13 +320,20 @@ export function QueryCard() {
           <Select
             label="Sort by"
             mono
-            className="sort-sel"
+            className="w-40"
             value={s.sort?.field ?? ""}
             options={[
               { value: "", label: "No sort", mono: false },
-              ...sortable.map((f) => ({ value: f.name, label: f.name, hint: typeHint(f), desc: f.description })),
+              ...sortable.map((f) => ({
+                value: f.name,
+                label: f.name,
+                hint: typeHint(f),
+                desc: f.description,
+              })),
             ]}
-            onChange={(v) => set((q) => ({ ...q, sort: v ? { field: v, dir: q.sort?.dir ?? "desc" } : null }))}
+            onChange={(v) =>
+              set((q) => ({ ...q, sort: v ? { field: v, dir: q.sort?.dir ?? "desc" } : null }))
+            }
           />
           <Seg
             label="Direction"
@@ -343,7 +358,12 @@ export function QueryCard() {
             onChange={(n) => set((q) => ({ ...q, limit: n }))}
           />
           {!more && (
-            <button type="button" className="btn ghost sm qf-more" onClick={() => setMore(true)} aria-expanded={false}>
+            <button
+              type="button"
+              className="btn ghost sm qf-more"
+              onClick={() => setMore(true)}
+              aria-expanded={false}
+            >
               Offset and result shape
             </button>
           )}

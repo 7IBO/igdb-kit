@@ -1,6 +1,6 @@
 "use client";
+import { NumberField } from "@base-ui/react/number-field";
 import { Minus, Plus } from "./icons";
-import { useState } from "react";
 
 /** A choice between a few values, shown side by side: a radio group. */
 export function Seg<T extends string>({
@@ -50,8 +50,9 @@ export function Seg<T extends string>({
 }
 
 /**
- * A number with − and +. The text can be cleared and retyped freely; it is
- * read when it is a number, and put back to the last good value on leaving.
+ * A number with − and +, on Base UI's number field: typing, the arrows
+ * (Shift for ten), clamping to min and max, and the last good value put
+ * back on leaving, all handled by the library.
  */
 export function Stepper({
   value,
@@ -72,38 +73,25 @@ export function Stepper({
   decimals?: boolean;
   disabled?: boolean;
 }) {
-  const [text, setText] = useState<string | null>(null);
-  const clamp = (n: number) => Math.max(min, max === undefined ? n : Math.min(max, n));
-  const ok = decimals ? /^-?\d+(\.\d+)?$/ : /^-?\d+$/;
   return (
-    <div className="stepper" aria-disabled={disabled || undefined}>
-      <button
-        type="button"
-        disabled={disabled || value <= min}
-        aria-label={`Less ${label}`}
-        onClick={() => onChange(clamp(value - step))}
-      >
-        <Minus />
-      </button>
-      <input
-        aria-label={label}
-        inputMode={decimals ? "decimal" : "numeric"}
-        disabled={disabled}
-        value={text ?? String(value)}
-        onChange={(e) => {
-          setText(e.target.value);
-          if (ok.test(e.target.value)) onChange(clamp(Number(e.target.value)));
-        }}
-        onBlur={() => setText(null)}
-      />
-      <button
-        type="button"
-        disabled={disabled || (max !== undefined && value >= max)}
-        aria-label={`More ${label}`}
-        onClick={() => onChange(clamp(value + step))}
-      >
-        <Plus />
-      </button>
-    </div>
+    <NumberField.Root
+      value={value}
+      onValueChange={(n) => n != null && onChange(n)}
+      min={min}
+      max={max}
+      step={step}
+      disabled={disabled}
+      format={decimals ? { maximumFractionDigits: 2 } : { maximumFractionDigits: 0, useGrouping: false }}
+    >
+      <NumberField.Group className="stepper" aria-disabled={disabled || undefined}>
+        <NumberField.Decrement aria-label={`Less ${label}`}>
+          <Minus />
+        </NumberField.Decrement>
+        <NumberField.Input aria-label={label} />
+        <NumberField.Increment aria-label={`More ${label}`}>
+          <Plus />
+        </NumberField.Increment>
+      </NumberField.Group>
+    </NumberField.Root>
   );
 }
