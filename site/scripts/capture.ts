@@ -1,5 +1,6 @@
 // Preview only: captures a sample of real IGDB rows so that Try it can run
 // without a relay. The real site sends queries to /api/try instead.
+import { fileURLToPath } from "node:url";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createIGDB } from "../../packages/igdb-kit/src/index.ts";
 import { endpointNames, endpointSchema } from "../../packages/igdb-kit/src/schema/index.ts";
@@ -8,7 +9,7 @@ const igdb = createIGDB({
   clientId: process.env.TWITCH_CLIENT_ID ?? "",
   clientSecret: process.env.TWITCH_CLIENT_SECRET ?? "",
 });
-const out = new URL("../public/sample/", import.meta.url).pathname;
+const out = fileURLToPath(new URL("../public/sample/", import.meta.url));
 await mkdir(out, { recursive: true });
 const rows: Record<string, Map<number, unknown>> = {};
 const put = (ep: string, list: { id: number }[]) => {

@@ -1,10 +1,11 @@
 // Writes the files the browser reads on demand: the whole schema (for linked
 // fields in select) and the reference tables shipped with igdb-kit.
+import { fileURLToPath } from "node:url";
 import { writeFile } from "node:fs/promises";
 import tables from "../../packages/igdb-kit/codegen/reference-tables.json";
 import { allEndpoints, fields } from "../lib/schema.ts";
 
-const pub = new URL("../public/", import.meta.url).pathname;
+const pub = fileURLToPath(new URL("../public/", import.meta.url));
 const schema: Record<string, unknown[]> = {};
 for (const e of allEndpoints) {
   schema[e] = fields(e).map((f) => [f.name, f.type, f.array ? 1 : 0, f.endpoint ?? "", f.description, f.deprecated ? 1 : 0]);
