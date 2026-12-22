@@ -1,0 +1,190 @@
+// The state of the query builder, and the code it turns into. Shared by the
+// builder, the code panel and the preview's engine.
+
+export type FieldInfo = {
+  name: string;
+  type: string;
+  array: boolean;
+  endpoint?: string;
+  description: string;
+  deprecated: boolean;
+};
+
+export type Op =
+  | "eq" | "ne" | "gt" | "gte" | "lt" | "lte"
+  | "contains" | "startsWith"
+  | "any" | "all" | "none" | "exactly"
+  | "named" | "in"
+  | "isNull" | "notNull";
+
+export type Cond = { id: number; field: string; op: Op; values: string[] };
+export type Returns = "list" | "first" | "count" | "total";
+export type QueryState = {
+  endpoint: string;
+  select: string[];
+  where: Cond[];
+  sort: { field: string; dir: "asc" | "desc" } | null;
+  limit: number;
+  offset: number;
+  returns: Returns;
+};
+
+export const OP_LABEL: Record<Op, string> = {
+  eq: "=", ne: "≠", gt: ">", gte: "≥", lt: "<", lte: "≤",
+  contains: "contains", startsWith: "starts with",
+  any: "any", all: "all", none: "none", exactly: "exactly",
+  named: "named", in: "in", isNull: "is empty", notNull: "is set",
+};
+
+export function opsFor(f: FieldInfo, hasNames: boolean): Op[] {
+  if (f.type === "relation" && f.array) return hasNames ? ["any", "all", "none", "exactly", "notNull", "isNull"] : ["any", "all", "none", "exactly", "notNull", "isNull"];
+  if (f.type === "relation") return ["in", "eq", "ne", "notNull", "isNull"];
+  if (f.type === "string") return ["contains", "eq", "startsWith", "ne", "notNull", "isNull"];
+  if (f.type === "boolean") return ["eq"];
+  if (f.array) return ["any", "all", "none"];
+  return ["gte", "lte", "gt", "lt", "eq", "ne", "notNull", "isNull"];
+}
+
+export const isList = (op: Op) => ["any", "all", "none", "exactly", "in"].includes(op);
+export const noValue = (op: Op) => op === "isNull" || op === "notNull";
+
+const q = (s: string) => JSON.stringify(s);
+const num = (s: string) => (s.trim() === "" || Number.isNaN(Number(s)) ? null : Number(s));
+
+/** A value as igdb-kit takes it: a quoted name, a number, a date string. */
+function kitValue(f: FieldInfo | undefined, v: string, _named: boolean) {
+  if (f?.type === "string") return q(v);
+  if (f?.type === "boolean") return v === "true" ? "true" : "false";
+  if (f?.type === "timestamp") return /^\d+$/.test(v) ? v : q(v);
+  return num(v) === null ? q(v) : v;
+}
+
+/** The constant igdb-kit generates for an id of a reference table, or null. */
+export type ConstOf = (field: string, id: string) => { name: string; key: string } | null;
+
+export function kitCode(s: QueryState, field: (n: string) => FieldInfo | undefined, constOf: ConstOf) {
+  const used = new Set<string>();
+  const value = (c: Cond, v: string) => {
+    const k = constOf(c.field, v);
+    if (!k) return kitValue(field(c.field), v, false);
+    used.add(k.name);
+    return `${k.name}.${k.key}`;
+  };
+  const head = `const ${s.returns === "count" ? "count" : s.returns === "first" ? "game" : s.endpoint.replace(/_(.)/g, (_, c) => c.toUpperCase())} = await igdb.${s.endpoint}`;
+  const lines: string[] = [];
+  if (s.returns !== "count") {
+    const sel = s.select.filter((x) => x !== "id").map(q);
+    // One line while it reads in one glance, then names packed into lines
+    // of at most 52 characters, so that a phone reads it without scrolling.
+    if (sel.join(", ").length <= 48) {
+      if (sel.length) lines.push(`  .select(${sel.join(", ")})`);
+    } else {
+      lines.push("  .select(");
+      let row: string[] = [];
+      for (const n of sel) {
+        if (row.length && `    ${[...row, n].join(", ")},`.length > 52) { lines.push(`    ${row.join(", ")},`); row = []; }
+        row.push(n);
+      }
+      if (row.length) lines.push(`    ${row.join(", ")},`);
+      lines.push("  )");
+    }
+  }
+  const conds = s.where.filter((c) => noValue(c.op) || c.values.length).map((c) => {
+    const vals = c.values.map((v) => value(c, v));
+    const head = `    g.${c.field}.${c.op}(`;
+    // Past 56 characters the call goes one value a line, so that a phone
+    // reads it without scrolling sideways.
+    if (head.length + vals.join(", ").length > 56 && vals.length > 1) {
+      return [head, ...vals.map((v) => `      ${v},`), "    ),"].join("\n");
+    }
+    return `${head}${noValue(c.op) ? "" : vals.join(", ")}),`;
+  });
+  if (conds.length) lines.push("  .where((g) => [", ...conds, "  ])");
+  if (s.sort && s.returns !== "count") lines.push(`  .sort(${q(s.sort.field)}, ${q(s.sort.dir)})`);
+  if (s.returns === "list" || s.returns === "total") {
+    lines.push(`  .limit(${s.limit})`);
+    if (s.offset) lines.push(`  .offset(${s.offset})`);
+  }
+  if (s.returns === "first") lines.push("  .first()");
+  if (s.returns === "count") lines.push("  .count()");
+  if (s.returns === "total") lines.push("  .withCount()");
+  lines[lines.length - 1] += ";";
+  const imports = used.size ? [`import { ${[...used].sort().join(", ")} } from "igdb-kit";`, ""] : [];
+  return [...imports, head, ...lines].join("\n");
+}
+
+/** The Apicalypse body sent to IGDB: values of linked fields are already ids. */
+export function apicalypse(s: QueryState, field: (n: string) => FieldInfo | undefined) {
+  const parts: string[] = [];
+  if (s.returns !== "count") parts.push(`fields ${s.select.length ? s.select.join(",") : "*"};`);
+  const w = s.where.filter((c) => noValue(c.op) || c.values.length).map((c) => {
+    const f = field(c.field);
+    const vals = c.values.map((v) => (f?.type === "string" ? q(v) : v));
+    const list = vals.join(",");
+    switch (c.op) {
+      case "isNull": return `${c.field} = null`;
+      case "notNull": return `${c.field} != null`;
+      case "contains": return `${c.field} ~ *${q(c.values[0] ?? "")}*`;
+      case "startsWith": return `${c.field} ~ ${q(c.values[0] ?? "")}*`;
+      case "any": case "named": case "in": return `${c.field} = (${list})`;
+      case "all": return `${c.field} = [${list}]`;
+      case "none": return `${c.field} != (${list})`;
+      case "exactly": return `${c.field} = {${list}}`;
+      case "eq": return `${c.field} = ${vals[0]}`;
+      case "ne": return `${c.field} != ${vals[0]}`;
+      case "gt": return `${c.field} > ${vals[0]}`;
+      case "gte": return `${c.field} >= ${vals[0]}`;
+      case "lt": return `${c.field} < ${vals[0]}`;
+      case "lte": return `${c.field} <= ${vals[0]}`;
+    }
+  });
+  if (w.length) parts.push(`where ${w.join(" & ")};`);
+  if (s.sort && s.returns !== "count") parts.push(`sort ${s.sort.field} ${s.sort.dir};`);
+  if (s.returns === "first") parts.push("limit 1;");
+  else if (s.returns !== "count") {
+    parts.push(`limit ${s.limit};`);
+    if (s.offset) parts.push(`offset ${s.offset};`);
+  }
+  return parts.join("\n");
+}
+
+export function curlCode(s: QueryState, body: string) {
+  const path = s.returns === "count" ? `${s.endpoint}/count` : s.endpoint;
+  return [
+    `curl https://api.igdb.com/v4/${path} \\`,
+    `  -H "Client-ID: $TWITCH_CLIENT_ID" \\`,
+    `  -H "Authorization: Bearer $IGDB_TOKEN" \\`,
+    `  -d '${body.replace(/\n/g, " ")}'`,
+  ].join("\n");
+}
+
+export function fetchCode(s: QueryState, body: string) {
+  const path = s.returns === "count" ? `${s.endpoint}/count` : s.endpoint;
+  return [
+    `const res = await fetch("https://api.igdb.com/v4/${path}", {`,
+    `  method: "POST",`,
+    `  headers: {`,
+    `    "Client-ID": process.env.TWITCH_CLIENT_ID,`,
+    `    Authorization: \`Bearer \${token}\`,`,
+    `  },`,
+    `  body: ${JSON.stringify(body.replace(/\n/g, " "))},`,
+    `});`,
+    `const data = await res.json();`,
+  ].join("\n");
+}
+
+/** A small highlighter for TypeScript, shell and Apicalypse, enough for the code panel. */
+export function highlight(code: string) {
+  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const re = /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|\b(const|await|new|import|from|return|async|function|fields|where|sort|limit|offset|curl)\b|\b(\d+(?:\.\d+)?)\b|([A-Za-z_$][\w$]*)(?=\()|([{}()[\];,.=>&|!~*:<-])/g;
+  let out = "";
+  let last = 0;
+  for (const m of code.matchAll(re)) {
+    out += esc(code.slice(last, m.index));
+    const [t, str, kw, n, fn] = m;
+    const cls = str ? "t-s" : kw ? "t-k" : n ? "t-n" : fn ? "t-f" : "t-p";
+    out += `<span class="${cls}">${esc(t)}</span>`;
+    last = (m.index ?? 0) + t.length;
+  }
+  return out + esc(code.slice(last));
+}

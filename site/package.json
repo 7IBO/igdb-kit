@@ -1,0 +1,26 @@
+{
+  "name": "igdb-kit-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "bun scripts/prebuild.ts && next build",
+    "start": "next start",
+    "capture": "bun scripts/capture.ts"
+  },
+  "dependencies": {
+    "geist": "^1.10.0",
+    "marked": "^18.4.4",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "shiki": "^4.8.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "babel-plugin-react-compiler": "^1.0.0",
+    "typescript": "^7.1.2"
+  }
+}
