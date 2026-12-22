@@ -195,6 +195,14 @@ export async function render(md: string, base: string) {
       `<li class="def" id="fn-${name}"><span class="sig">${head.replace(/<a class="fn" href="[^"]*"><code[^>]*>([^<]*)<\/code><\/a>/g, "<code>$1</code>")}</span>`,
   );
   // A wide table scrolls inside its own box, never the page.
+  // On a phone each row stacks, every cell under its column's name.
+  html = html.replace(/<table>([\s\S]*?)<\/table>/g, (t) => {
+    const heads = [...t.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]+>/g, ""));
+    return t.replace(/<tr>([\s\S]*?)<\/tr>/g, (row) => {
+      let i = 0;
+      return row.replace(/<td([^>]*)>/g, (_, a) => `<td${a} data-label="${heads[i++] ?? ""}">`);
+    });
+  });
   return html.replaceAll("<table>", '<div class="tw"><table>').replaceAll("</table>", "</table></div>");
 }
 

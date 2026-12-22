@@ -2216,3 +2216,82 @@ html {
   font-size: 12px;
   color: var(--tx3);
 }
+/* What igdb-kit adds to a table, under its title: the reason to read this
+   page through the library rather than the raw API. */
+.meta:has(+ .adds) {
+  margin-bottom: 16px;
+}
+.adds {
+  margin: 0 0 32px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--tx2);
+}
+.adds-h {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--tx);
+}
+.adds ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 6px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.adds li {
+  line-height: 1.5;
+}
+.adds li a {
+  color: var(--link);
+}
+.adds-all {
+  display: inline-block;
+  margin-top: 10px;
+  color: var(--tx3);
+}
+.adds-all:hover {
+  color: var(--tx);
+}
+.adds-more {
+  margin: 8px 0 0;
+  line-height: 1.6;
+}
+.adds-more a {
+  color: var(--link);
+}
+/* A table of a guide stacks on a phone: each row a block, each cell under
+   the name of its column, so nothing scrolls sideways. */
+@media (max-width: 640px) {
+  .prose .tw table,
+  .prose .tw tbody,
+  .prose .tw tr,
+  .prose .tw td {
+    display: block;
+  }
+  .prose .tw thead {
+    display: none;
+  }
+  .prose .tw tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .prose .tw td {
+    padding: 2px 0;
+    border: 0;
+  }
+  .prose .tw td[data-label]:not([data-label=""], :first-child)::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 12px;
+    color: var(--tx3);
+  }
+  .prose .tw td:first-child {
+    font-weight: 500;
+    color: var(--tx);
+  }
+}

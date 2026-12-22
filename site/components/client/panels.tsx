@@ -103,7 +103,7 @@ export function CodePanel() {
 }
 
 const RAW_NOTE: Partial<Record<string, string>> = {
-  list: "The same rows as igdb-kit's execute(); IGDB adds the total in its x-count header.",
+  list: "The same rows igdb-kit gives when the query is awaited; IGDB adds the total in its x-count header.",
   count: "IGDB sends { count }; igdb-kit's count() returns the number.",
   first: "IGDB sends a list of one; igdb-kit's first() returns the row, or null.",
   total:
@@ -205,7 +205,7 @@ export function ResponsePanel() {
   const at = JSON.parse(ranFor) as typeof s;
   const listed = res && !counted && at.returns !== "first" && res.count > 0;
   const fmt = (n: number) => n.toLocaleString("en-US");
-  // igdb-kit's execute() and first() return rows without a total: only
+  // An awaited query and first() return rows without a total: only
   // withCount(), and IGDB's x-count header on the raw answer, give one.
   const knownTotal = at.returns === "total" || (live ? liveShape : shape) === "raw";
   const range = listed
@@ -215,7 +215,7 @@ export function ResponsePanel() {
     ? at.offset + (res?.count ?? 0) >= (res?.total ?? 0)
     : (res?.count ?? 0) < at.limit;
   const METHOD: Record<string, string> = {
-    list: "execute()",
+    list: "await",
     first: "first()",
     count: "count()",
     total: "withCount()",
@@ -248,7 +248,13 @@ export function ResponsePanel() {
       {/* The call that gave this answer, kept out of the narrow bar. */}
       {live && liveShape === "kit" && (
         <span className="mb-1 block">
-          What <b className="mono">{METHOD[at.returns]}</b> returns, the shape your code gets.
+          {at.returns === "list" ? (
+            <>The query awaited gives the rows, the shape your code gets.</>
+          ) : (
+            <>
+              What <b className="mono">{METHOD[at.returns]}</b> returns, the shape your code gets.
+            </>
+          )}
         </span>
       )}
       {live ? (

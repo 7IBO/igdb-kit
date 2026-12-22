@@ -5,6 +5,7 @@ import { Playground } from "@/components/playground";
 import { Sidebar } from "@/components/sidebar";
 import { BASE, IX } from "@/lib/base";
 import { type Result, run, setLoader } from "@/lib/engine";
+import { addsOf } from "@/lib/adds";
 import { guides } from "@/lib/md";
 import type { QueryState } from "@/lib/query";
 import {
@@ -113,6 +114,11 @@ async function constsOf(list: { name: string; endpoint?: string }[]) {
   );
 }
 
+const guideHref = (g: string) => {
+  const [slug, hash] = g.split("#");
+  return `${BASE}/guides/${slug}${IX}${hash ? `#${hash}` : ""}`;
+};
+
 // A table IGDB does not describe gets one sentence built from what links to
 // it, so that no page opens on its own endpoint name.
 function lead(endpoint: string, from: string[]) {
@@ -124,6 +130,8 @@ function lead(endpoint: string, from: string[]) {
 export default async function Page({ params }: { params: Promise<{ endpoint: string }> }) {
   const { endpoint } = await params;
   const list = fields(endpoint);
+  const consts = JSON.parse(await readFile(path.join(process.cwd(), "public", "consts.json"), "utf8"));
+  const adds = addsOf(endpoint, consts[endpoint]?.name);
   const rel = relations(endpoint);
   const group = mostUsed.includes(endpoint)
     ? "Most used"
@@ -195,6 +203,37 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
                   </span>
                 )}
               </div>
+              <section className="adds" aria-label="What igdb-kit adds">
+                <h2 className="adds-h">What igdb-kit adds to {endpoint}</h2>
+                <ul>
+                  {adds.slice(0, 4).map((a) => (
+                    <li key={a.code}>
+                      <Link href={guideHref(a.guide)}>
+                        <code className="mono">{a.code}</code>
+                      </Link>{" "}
+                      {a.text}
+                    </li>
+                  ))}
+                </ul>
+                {adds.length > 4 && (
+                  // The rest by name only, so the form stays near the top.
+                  <p className="adds-more">
+                    Also{" "}
+                    {adds.slice(4).map((a, i) => (
+                      <span key={a.code}>
+                        {i ? ", " : ""}
+                        <Link href={guideHref(a.guide)} title={a.text}>
+                          <code className="mono">{a.code}</code>
+                        </Link>
+                      </span>
+                    ))}
+                    .
+                  </p>
+                )}
+                <Link className="adds-all" href={`${BASE}/guides/compared${IX}`}>
+                  Everything igdb-kit does that the raw API leaves to you
+                </Link>
+              </section>
             </div>
           }
         />

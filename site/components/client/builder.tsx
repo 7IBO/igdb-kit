@@ -226,7 +226,7 @@ const ROW_HELP: Record<string, string[]> = {
   offset: ["How many rows to skip first.", ".offset(20)", "offset 20;"],
   returns: [
     "What comes back. List: the rows. First: one row or null. Count: the number of matches. List and total: the rows and the number of matches.",
-    "execute(), first(), count(), withCount()",
+    "await the query, .first(), .count(), .withCount()",
     "the rows; limit 1; POST /count; the rows and the x-count header",
   ],
 };
