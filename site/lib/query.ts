@@ -19,6 +19,7 @@ export type Op =
   | "lte"
   | "contains"
   | "startsWith"
+  | "endsWith"
   | "any"
   | "all"
   | "none"
@@ -50,6 +51,7 @@ export const OP_LABEL: Record<Op, string> = {
   lte: "≤",
   contains: "contains",
   startsWith: "starts with",
+  endsWith: "ends with",
   any: "any",
   all: "all",
   none: "none",
@@ -66,11 +68,10 @@ export function opsFor(f: FieldInfo): Op[] {
   if (f.type === "relation") return ["in", "notIn", "eq", "ne", "notNull", "isNull"];
   // An array is tested on its members, whatever their type.
   if (f.array) return ["any", "all", "none", "notNull", "isNull"];
-  if (f.type === "string") return ["contains", "eq", "startsWith", "ne", "notNull", "isNull"];
-  if (f.type === "boolean") return ["eq"];
-  // Whole numbers are often codes (a type, a region): a list of them helps.
-  if (f.type === "integer") return ["gte", "lte", "gt", "lt", "eq", "ne", "in", "notIn", "notNull", "isNull"];
-  return ["gte", "lte", "gt", "lt", "eq", "ne", "notNull", "isNull"];
+  if (f.type === "string") return ["contains", "eq", "startsWith", "endsWith", "ne", "notNull", "isNull"];
+  if (f.type === "boolean") return ["eq", "ne", "notNull", "isNull"];
+  // The operators of igdb-kit's NumberFilter, in the order they are used.
+  return ["gte", "lte", "gt", "lt", "eq", "ne", "in", "notIn", "notNull", "isNull"];
 }
 
 export const isList = (op: Op) => ["any", "all", "none", "exactly", "in", "notIn"].includes(op);
@@ -170,6 +171,8 @@ export function apicalypse(s: QueryState, field: (n: string) => FieldInfo | unde
           return `${c.field} ~ *${q(c.values[0] ?? "")}*`;
         case "startsWith":
           return `${c.field} ~ ${q(c.values[0] ?? "")}*`;
+        case "endsWith":
+          return `${c.field} ~ *${q(c.values[0] ?? "")}`;
         case "any":
         case "named":
         case "in":

@@ -95,10 +95,11 @@ function test(row: Row, c: Cond, f: FieldInfo | undefined) {
     const w = c.values[0] ?? "";
     if (c.op === "contains") return s.toLowerCase().includes(w.toLowerCase());
     if (c.op === "startsWith") return s.toLowerCase().startsWith(w.toLowerCase());
+    if (c.op === "endsWith") return s.toLowerCase().endsWith(w.toLowerCase());
     if (c.op === "eq") return s === w;
     if (c.op === "ne") return s !== w;
   }
-  if (f?.type === "boolean") return Boolean(v) === (c.values[0] === "true");
+  if (f?.type === "boolean") return (Boolean(v) === (c.values[0] === "true")) === (c.op === "eq");
   const want = c.values.map(Number);
   const have = asNums(v);
   switch (c.op) {
