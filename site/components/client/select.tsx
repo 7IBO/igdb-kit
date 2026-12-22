@@ -7,8 +7,20 @@ export type Option = { value: string; label: string; hint?: string; mono?: boole
  * The design system's select: a button that opens a list under it. Arrows
  * move, Enter picks, Escape closes, typing filters a long list.
  */
-export function Select({ value, options, onChange, label, mono, className }: {
-  value: string; options: Option[]; onChange: (v: string) => void; label: string; mono?: boolean; className?: string;
+export function Select({
+  value,
+  options,
+  onChange,
+  label,
+  mono,
+  className,
+}: {
+  value: string;
+  options: Option[];
+  onChange: (v: string) => void;
+  label: string;
+  mono?: boolean;
+  className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -17,16 +29,24 @@ export function Select({ value, options, onChange, label, mono, className }: {
   const list = useId();
   const long = options.length > 10;
   const w = text.toLowerCase();
-  const shown = options.filter((o) => !w || o.label.toLowerCase().includes(w) || o.hint?.toLowerCase().includes(w));
+  const shown = options.filter(
+    (o) => !w || o.label.toLowerCase().includes(w) || o.hint?.toLowerCase().includes(w),
+  );
   const current = options.find((o) => o.value === value);
 
   useEffect(() => {
     if (!open) return;
-    setActive(Math.max(0, shown.findIndex((o) => o.value === value)));
-    const away = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
+    setActive(
+      Math.max(
+        0,
+        shown.findIndex((o) => o.value === value),
+      ),
+    );
+    const away = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
-    // biome-ignore lint/correctness/useExhaustiveDependencies: only when it opens
   }, [open]);
   useEffect(() => {
     root.current?.querySelector(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
@@ -39,23 +59,75 @@ export function Select({ value, options, onChange, label, mono, className }: {
     root.current?.querySelector("button")?.focus();
   };
   const keys = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowDown") { e.preventDefault(); if (!open) setOpen(true); else setActive((a) => Math.min(a + 1, shown.length - 1)); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
-    else if (e.key === "Enter" && open) { e.preventDefault(); pick(shown[active]); }
-    else if (e.key === "Escape") { setOpen(false); setText(""); }
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (!open) setOpen(true);
+      else setActive((a) => Math.min(a + 1, shown.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((a) => Math.max(a - 1, 0));
+    } else if (e.key === "Enter" && open) {
+      e.preventDefault();
+      pick(shown[active]);
+    } else if (e.key === "Escape" && open) {
+      e.stopPropagation();
+      setOpen(false);
+      setText("");
+      root.current?.querySelector("button")?.focus();
+    }
   };
   return (
     <div className={`sel ${className ?? ""}`} ref={root} onKeyDown={keys}>
-      <button type="button" className={`ctl sel-btn${mono ? " mono" : ""}`} aria-haspopup="listbox" aria-expanded={open} aria-controls={list} aria-label={`${label}: ${current?.label ?? "none"}`} onClick={() => setOpen((o) => !o)}>
+      <button
+        type="button"
+        className={`ctl sel-btn${mono ? " mono" : ""}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={list}
+        aria-label={`${label}: ${current?.label ?? "none"}`}
+        onClick={() => setOpen((o) => !o)}
+      >
         <span>{current?.label ?? "None"}</span>
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="m6 9 6 6 6-6" /></svg>
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
       </button>
       {open && (
         <div className="pop sel-pop">
-          {long && <input autoFocus placeholder={`Find a ${label.toLowerCase()}`} value={text} onChange={(e) => { setText(e.target.value); setActive(0); }} aria-label={`Find a ${label.toLowerCase()}`} />}
+          {long && (
+            <input
+              autoFocus
+              placeholder={`Find a ${label.toLowerCase()}`}
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                setActive(0);
+              }}
+              aria-label={`Find a ${label.toLowerCase()}`}
+            />
+          )}
           <div role="listbox" id={list} aria-label={label} tabIndex={-1}>
             {shown.map((o, i) => (
-              <button type="button" role="option" key={o.value} data-i={i} aria-selected={o.value === value} data-active={i === active ? "" : undefined} className="opt" onMouseEnter={() => setActive(i)} onClick={() => pick(o)}>
+              <button
+                type="button"
+                role="option"
+                tabIndex={-1}
+                key={o.value}
+                data-i={i}
+                aria-selected={o.value === value}
+                data-active={i === active ? "" : undefined}
+                className="opt"
+                onMouseEnter={() => setActive(i)}
+                onClick={() => pick(o)}
+              >
                 <span className={o.mono || mono ? "mono" : undefined}>{o.label}</span>
                 {o.hint && <small>{o.hint}</small>}
               </button>

@@ -1,5 +1,6 @@
 import { Doc } from "@/components/doc";
-import { BASE, Sidebar } from "@/components/sidebar";
+import { Sidebar } from "@/components/sidebar";
+import { BASE } from "@/lib/base";
 import { guide, guides } from "@/lib/md";
 
 export const dynamicParams = false;
@@ -17,7 +18,9 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   return (
     <div className="lay">
       <Sidebar kind="guides" active={`guide:${slug}`} guides={await guides()} />
-      <main className="main"><Doc crumb="Guides" html={html} markdown={markdown} /></main>
+      <main className="main">
+        <Doc crumb="Guides" html={html} markdown={markdown} />
+      </main>
     </div>
   );
 }

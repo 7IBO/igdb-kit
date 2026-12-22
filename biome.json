@@ -5,6 +5,9 @@
       "**",
       "!**/dist",
       "!**/node_modules",
+      "!**/.next",
+      "!site/public",
+      "!site/out",
       "!packages/igdb-kit/src/generated",
       "!packages/igdb-kit/codegen",
       "!**/*.md"

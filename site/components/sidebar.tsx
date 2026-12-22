@@ -1,16 +1,29 @@
 import Link from "next/link";
-import { HOME, IX } from "@/lib/base";
+import { BASE, HOME, IX } from "@/lib/base";
 import { guideOrder } from "@/lib/md";
 import { allEndpoints, mostUsed, sideGroups, title } from "@/lib/schema";
 import { SideFilter } from "./client/shell";
 
-export const BASE = process.env.NEXT_PUBLIC_BASE ?? "";
-
 /** The guides' menu on a page of text, the endpoints' on the reference. */
-export function Sidebar({ kind, active, guides }: { kind: "guides" | "reference"; active: string; guides: { slug: string; title: string }[] }) {
+export function Sidebar({
+  kind,
+  active,
+  guides,
+}: {
+  kind: "guides" | "reference";
+  active: string;
+  guides: { slug: string; title: string }[];
+}) {
   const sorted = [...guides].sort((a, b) => guideOrder.indexOf(a.slug) - guideOrder.indexOf(b.slug));
   const link = (href: string, label: string, key: string, name = label) => (
-    <Link key={key} href={href} data-name={name.toLowerCase()} aria-current={active === key ? "page" : undefined}>{label}</Link>
+    <Link
+      key={key}
+      href={href}
+      data-name={name.toLowerCase()}
+      aria-current={active === key ? "page" : undefined}
+    >
+      {label}
+    </Link>
   );
   const ep = (e: string) => link(`${BASE}/reference/${e}${IX}`, title(e), `ep:${e}`, `${title(e)} ${e}`);
   return (

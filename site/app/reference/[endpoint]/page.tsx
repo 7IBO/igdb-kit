@@ -1,13 +1,23 @@
-import Link from "next/link";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { IX } from "@/lib/base";
-import { type Result, run, setLoader } from "@/lib/engine";
+import Link from "next/link";
 import { Playground } from "@/components/playground";
-import { Sidebar, BASE } from "@/components/sidebar";
+import { Sidebar } from "@/components/sidebar";
+import { BASE, IX } from "@/lib/base";
+import { type Result, run, setLoader } from "@/lib/engine";
 import { guides } from "@/lib/md";
 import type { QueryState } from "@/lib/query";
-import { allEndpoints, fields, groupsOf, leads, mostUsed, relations, rowName, sideGroups, title } from "@/lib/schema";
+import {
+  allEndpoints,
+  fields,
+  groupsOf,
+  leads,
+  mostUsed,
+  relations,
+  rowName,
+  sideGroups,
+  title,
+} from "@/lib/schema";
 
 export const dynamicParams = false;
 export function generateStaticParams() {
@@ -15,11 +25,18 @@ export function generateStaticParams() {
 }
 export async function generateMetadata({ params }: { params: Promise<{ endpoint: string }> }) {
   const { endpoint } = await params;
-  return { title: `${endpoint}, API reference`, description: `${title(endpoint)}: every field of IGDB's ${endpoint} endpoint, with a query builder.` };
+  return {
+    title: `${endpoint}, API reference`,
+    description: `${title(endpoint)}: every field of IGDB's ${endpoint} endpoint, with a query builder.`,
+  };
 }
 
 const GUIDES: Record<string, [string, string][]> = {
-  games: [["queries", "Queries"], ["linked-data", "Linked data"], ["languages", "Languages"]],
+  games: [
+    ["queries", "Queries"],
+    ["linked-data", "Linked data"],
+    ["languages", "Languages"],
+  ],
   search: [["finding-games", "Finding games"]],
   release_dates: [["releases", "Release calendar"]],
   popularity_primitives: [["popularity", "Popularity"]],
@@ -41,20 +58,29 @@ function initial(endpoint: string): QueryState {
     };
   }
   const f = fields(endpoint);
-  const names = f.filter((x) => !x.deprecated && x.name !== "id" && x.type !== "relation").slice(0, 4).map((x) => x.name);
+  const names = f
+    .filter((x) => !x.deprecated && x.name !== "id" && x.type !== "relation")
+    .slice(0, 4)
+    .map((x) => x.name);
   return { endpoint, select: names, where: [], sort: null, limit: 10, offset: 0, returns: "list" };
 }
 
-setLoader((p) => readFile(path.join(process.cwd(), "public", p), "utf8").then(JSON.parse).catch(() => null));
+setLoader((p) =>
+  readFile(path.join(process.cwd(), "public", p), "utf8")
+    .then(JSON.parse)
+    .catch(() => null),
+);
 
 // Each page opens with its first query already answered, as the board draws
 // it: the answer is computed here, at build, from the same sample.
-const first = (q: QueryState): Promise<Result> => run(q, null, false);
+const first = (q: QueryState): Promise<Result> => run(q, false);
 
 // igdb-kit's constants for the reference tables this endpoint's fields hold.
 async function constsOf(list: { name: string; endpoint?: string }[]) {
   const all = JSON.parse(await readFile(path.join(process.cwd(), "public", "consts.json"), "utf8"));
-  return Object.fromEntries(list.filter((f) => f.endpoint && all[f.endpoint]).map((f) => [f.name, all[f.endpoint as string]]));
+  return Object.fromEntries(
+    list.filter((f) => f.endpoint && all[f.endpoint]).map((f) => [f.name, all[f.endpoint as string]]),
+  );
 }
 
 // A table IGDB does not describe gets one sentence built from what links to
@@ -69,7 +95,9 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
   const { endpoint } = await params;
   const list = fields(endpoint);
   const rel = relations(endpoint);
-  const group = mostUsed.includes(endpoint) ? "Most used" : (sideGroups.find((g) => g.endpoints.includes(endpoint))?.label ?? "All endpoints");
+  const group = mostUsed.includes(endpoint)
+    ? "Most used"
+    : (sideGroups.find((g) => g.endpoints.includes(endpoint))?.label ?? "All endpoints");
   const g = GUIDES[endpoint];
   const relationsCard = (
     <section className="card" aria-labelledby="r-h">
@@ -77,13 +105,30 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
       <p className="sub">What {endpoint} links to, and which tables link back. Each name opens its page.</p>
       {rel.renamed.length > 0 && <div className="small-h">Points to, through a field with another name</div>}
       {rel.renamed.map(([t, names]) => (
-        <div className="rel" key={t}><Link href={`${BASE}/reference/${t}${IX}`}>{t}</Link><span>{names.join(", ")}</span></div>
+        <div className="rel" key={t}>
+          <Link href={`${BASE}/reference/${t}${IX}`}>{t}</Link>
+          <span>{names.join(", ")}</span>
+        </div>
       ))}
       {rel.same.length > 0 && <div className="small-h">Points to, through a field of the same name</div>}
-      <div className="links">{rel.same.map((t) => <Link key={t} href={`${BASE}/reference/${t}${IX}`}>{t}</Link>)}</div>
+      <div className="links">
+        {rel.same.map((t) => (
+          <Link key={t} href={`${BASE}/reference/${t}${IX}`}>
+            {t}
+          </Link>
+        ))}
+      </div>
       {rel.from.length > 0 && <div className="small-h">Pointed from</div>}
-      <div className="links">{rel.from.map((p) => <Link key={p} href={`${BASE}/reference/${p.split(".")[0]}${IX}#field-${p.split(".")[1]}`}>{p}</Link>)}</div>
-      {!rel.renamed.length && !rel.same.length && !rel.from.length && <div className="empty">No table links to or from {endpoint}.</div>}
+      <div className="links">
+        {rel.from.map((p) => (
+          <Link key={p} href={`${BASE}/reference/${p.split(".")[0]}${IX}#field-${p.split(".")[1]}`}>
+            {p}
+          </Link>
+        ))}
+      </div>
+      {!rel.renamed.length && !rel.same.length && !rel.from.length && (
+        <div className="empty">No table links to or from {endpoint}.</div>
+      )}
     </section>
   );
   return (
@@ -91,16 +136,37 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
       <Sidebar kind="reference" active={`ep:${endpoint}`} guides={await guides()} />
       <main className="main">
         <div className="pagehead">
-        <div className="crumbs">API reference / {group}</div>
-        <h1>{title(endpoint)}</h1>
-        <p className="lead">{leads[endpoint] ?? lead(endpoint, rel.from)} {list.length} fields.</p>
-        <div className="meta">
-          <span className="verb">POST</span><span>api.igdb.com/v4/{endpoint}</span>
-          <span className="soft">igdb.{endpoint} in igdb-kit</span>
-          {g && <span className="soft">Guides: {g.map(([s, l], i) => <span key={s}>{i ? ", " : ""}<Link href={`${BASE}/guides/${s}${IX}`}>{l}</Link></span>)}</span>}
+          <div className="crumbs">API reference / {group}</div>
+          <h1>{title(endpoint)}</h1>
+          <p className="lead">
+            {leads[endpoint] ?? lead(endpoint, rel.from)} {list.length} fields.
+          </p>
+          <div className="meta">
+            <span className="verb">POST</span>
+            <span>api.igdb.com/v4/{endpoint}</span>
+            <span className="soft">igdb.{endpoint} in igdb-kit</span>
+            {g && (
+              <span className="soft">
+                Guides:{" "}
+                {g.map(([s, l], i) => (
+                  <span key={s}>
+                    {i ? ", " : ""}
+                    <Link href={`${BASE}/guides/${s}${IX}`}>{l}</Link>
+                  </span>
+                ))}
+              </span>
+            )}
+          </div>
         </div>
-        </div>
-        <Playground initial={initial(endpoint)} first={await first(initial(endpoint))} consts={await constsOf(list)} fields={list} groups={groupsOf(endpoint, list)} base={BASE} relations={relationsCard} />
+        <Playground
+          initial={initial(endpoint)}
+          first={await first(initial(endpoint))}
+          consts={await constsOf(list)}
+          fields={list}
+          groups={groupsOf(endpoint, list)}
+          base={BASE}
+          relations={relationsCard}
+        />
       </main>
     </div>
   );

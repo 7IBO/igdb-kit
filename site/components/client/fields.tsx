@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { IX } from "@/lib/base";
 import { useState } from "react";
+import { IX } from "@/lib/base";
 import type { FieldInfo } from "@/lib/query";
 import { Seg } from "./seg";
 import { useQ } from "./store";
@@ -12,8 +12,22 @@ const OPEN = new Set(["Main", "Release and status", "Ratings", "Images and video
 
 function typeOf(f: FieldInfo, base: string, hov: ReturnType<typeof useTip>["hov"]) {
   if (f.type === "relation") {
-    const tip = <><b>{f.endpoint}</b><br />{f.array ? "Ids of rows" : "The id of a row"} in {f.endpoint}. Select {f.name}.name or another of its fields to get the rows themselves. Opens its reference.</>;
-    return <>{f.array ? "array of " : ""}<Link className="tl" href={`${base}/reference/${f.endpoint}${IX}`} {...hov(tip, false)}>{f.endpoint}</Link></>;
+    const tip = (
+      <>
+        <b>{f.endpoint}</b>
+        <br />
+        {f.array ? "Ids of rows" : "The id of a row"} in {f.endpoint}. Select {f.name}.name or another of its
+        fields to get the rows themselves. Opens its reference.
+      </>
+    );
+    return (
+      <>
+        {f.array ? "array of " : ""}
+        <Link className="tl" href={`${base}/reference/${f.endpoint}${IX}`} {...hov(tip, false)}>
+          {f.endpoint}
+        </Link>
+      </>
+    );
   }
   return `${f.array ? "array of " : ""}${f.type}`;
 }
@@ -26,28 +40,58 @@ export function FieldsCard({ groups, base, total }: { groups: Group[]; base: str
   const inSel = (n: string) => n === "id" || s.select.some((p) => p === n || p.startsWith(`${n}.`));
   const w = text.toLowerCase();
   const shown = groups
-    .map((g) => ({ ...g, fields: g.fields.filter((f) => (!w || f.name.includes(w) || f.description.toLowerCase().includes(w)) && (only === "all" || inSel(f.name))) }))
+    .map((g) => ({
+      ...g,
+      fields: g.fields.filter(
+        (f) =>
+          (!w || f.name.includes(w) || f.description.toLowerCase().includes(w)) &&
+          (only === "all" || inSel(f.name)),
+      ),
+    }))
     .filter((g) => g.fields.length);
   return (
     <section className="card" aria-labelledby="f-h" id="fields">
       <h2 id="f-h">Fields</h2>
-      <p className="sub">All {total} fields, with IGDB&apos;s own description. Fields are chosen in select, above.</p>
+      <p className="sub">
+        All {total} fields, with IGDB&apos;s own description. Fields are chosen in select, above.
+      </p>
       <div className="fhead">
-        <input className="ctl" placeholder="Filter fields and descriptions" value={text} onChange={(e) => setText(e.target.value)} aria-label="Filter fields" />
-        <Seg label="Show" options={[["all", "All"], ["sel", "In select"]]} value={only} onChange={setOnly} />
+        <input
+          className="ctl"
+          placeholder="Filter fields and descriptions"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          aria-label="Filter fields"
+        />
+        <Seg
+          label="Show"
+          options={[
+            ["all", "All"],
+            ["sel", "In select"],
+          ]}
+          value={only}
+          onChange={setOnly}
+        />
       </div>
       {shown.length === 0 && <div className="empty">No field matches “{text}”.</div>}
       {shown.map((g) => {
         const n = g.fields.filter((f) => inSel(f.name)).length;
         return (
           <details className="fgroup" key={g.label} open={OPEN.has(g.label) || Boolean(w) || only === "sel"}>
-            <summary>{g.label}{n > 0 && <small>{n} in select</small>}</summary>
+            <summary>
+              {g.label}
+              {n > 0 && <small>{n} in select</small>}
+            </summary>
             <div>
               {g.fields.map((f) => (
                 <div className="frow" key={f.name} id={`field-${f.name}`}>
                   <span className="n">{f.name}</span>
                   <span className="ty">{typeOf(f, base, hov)}</span>
-                  {f.name === "id" ? <span className="ty">always returned</span> : inSel(f.name) ? <span className="ins">in select</span> : null}
+                  {f.name === "id" ? (
+                    <span className="ty">always returned</span>
+                  ) : inSel(f.name) ? (
+                    <span className="ins">in select</span>
+                  ) : null}
                   {f.deprecated && <span className="dep">deprecated</span>}
                   {f.description && <p>{f.description}</p>}
                 </div>

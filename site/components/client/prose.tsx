@@ -17,14 +17,23 @@ export function Prose({ html }: { html: string }) {
     return Boolean(b);
   };
   const click = (e: React.MouseEvent) => {
-    if (note(e)) { e.stopPropagation(); return; }
+    if ((e.target as HTMLElement).closest(".ann")) {
+      e.stopPropagation();
+      note(e);
+      return;
+    }
     const copy = (e.target as HTMLElement).closest<HTMLButtonElement>(".cb-copy");
     if (copy) {
       const code = copy.closest<HTMLElement>(".codeblock")?.dataset.code ?? "";
-      navigator.clipboard?.writeText(code).then(() => {
-        copy.textContent = "Copied";
-        setTimeout(() => { copy.textContent = "Copy"; }, 1500);
-      }).catch(() => {});
+      navigator.clipboard
+        ?.writeText(code)
+        .then(() => {
+          copy.textContent = "Copied";
+          setTimeout(() => {
+            copy.textContent = "Copy";
+          }, 1500);
+        })
+        .catch(() => {});
       return;
     }
     const a = (e.target as HTMLElement).closest("a");
@@ -34,14 +43,25 @@ export function Prose({ html }: { html: string }) {
     e.preventDefault();
     router.push(url.pathname + url.search + url.hash);
   };
-  // biome-ignore lint/security/noDangerouslySetInnerHtml: built from the package's own Markdown
-  // biome-ignore lint/a11y/useKeyWithClickEvents: links keep their own keyboard behaviour
   return (
     <>
-      <article className="prose" onClick={click} onFocus={note} onBlur={close}
-        onPointerOver={(e) => { if (e.pointerType === "mouse") note(e); }}
-        onPointerOut={(e) => { if (e.pointerType === "mouse" && (e.target as HTMLElement).closest(".ann")) close(); }}
-        dangerouslySetInnerHTML={{ __html: html }} />
+      {/* biome-ignore lint/security/noDangerouslySetInnerHtml: built from the package's own Markdown */}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: links and notes keep their own keyboard behaviour */}
+      <article
+        className="prose"
+        onClick={click}
+        onFocus={(e) => {
+          if ((e.target as HTMLElement).matches(":focus-visible")) note(e);
+        }}
+        onBlur={close}
+        onPointerOver={(e) => {
+          if (e.pointerType === "mouse") note(e);
+        }}
+        onPointerOut={(e) => {
+          if (e.pointerType === "mouse" && (e.target as HTMLElement).closest(".ann")) close();
+        }}
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
       {el}
     </>
   );

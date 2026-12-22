@@ -56,10 +56,12 @@ export const mostUsed = [
   "popularity_primitives",
 ];
 
-export const sideGroups = (side as unknown as { groups: [string, string[]][] }).groups.map(([label, list]) => ({
-  label,
-  endpoints: list.filter((e) => allEndpoints.includes(e)),
-}));
+export const sideGroups = (side as unknown as { groups: [string, string[]][] }).groups.map(
+  ([label, list]) => ({
+    label,
+    endpoints: list.filter((e) => allEndpoints.includes(e)),
+  }),
+);
 
 // Endpoints the sidebar groups miss still get a page and a place.
 const grouped = new Set([...mostUsed, ...sideGroups.flatMap((g) => g.endpoints)]);
@@ -69,14 +71,47 @@ if (rest.length) sideGroups.push({ label: "Other", endpoints: rest });
 export const gameGroups: [string, string[]][] = [
   ["Main", ["id", "name", "slug", "summary", "storyline", "url", "version_title"]],
   ["Release and status", ["first_release_date", "release_dates", "game_status", "game_type"]],
-  ["Ratings", ["rating", "rating_count", "aggregated_rating", "aggregated_rating_count", "total_rating", "total_rating_count", "hypes"]],
+  [
+    "Ratings",
+    [
+      "rating",
+      "rating_count",
+      "aggregated_rating",
+      "aggregated_rating_count",
+      "total_rating",
+      "total_rating_count",
+      "hypes",
+    ],
+  ],
   ["Images and videos", ["cover", "artworks", "screenshots", "videos"]],
   ["Platforms and companies", ["platforms", "involved_companies", "game_engines"]],
   ["Genres and themes", ["genres", "themes", "keywords", "game_modes", "player_perspectives", "tags"]],
   ["Series and franchises", ["franchise", "franchises", "collections"]],
-  ["Related games", ["parent_game", "version_parent", "dlcs", "expansions", "standalone_expansions", "expanded_games", "bundles", "remakes", "remasters", "ports", "forks", "similar_games"]],
-  ["Languages and regions", ["alternative_names", "game_localizations", "language_supports", "age_ratings", "multiplayer_modes"]],
-  ["Links and ids", ["websites", "external_games", "executables", "award_entries", "checksum", "created_at", "updated_at"]],
+  [
+    "Related games",
+    [
+      "parent_game",
+      "version_parent",
+      "dlcs",
+      "expansions",
+      "standalone_expansions",
+      "expanded_games",
+      "bundles",
+      "remakes",
+      "remasters",
+      "ports",
+      "forks",
+      "similar_games",
+    ],
+  ],
+  [
+    "Languages and regions",
+    ["alternative_names", "game_localizations", "language_supports", "age_ratings", "multiplayer_modes"],
+  ],
+  [
+    "Links and ids",
+    ["websites", "external_games", "executables", "award_entries", "checksum", "created_at", "updated_at"],
+  ],
 ];
 
 export function groupsOf(endpoint: string, list: Field[]) {
@@ -101,8 +136,13 @@ export function relations(endpoint: string) {
   const own = fields(endpoint).filter((f) => f.endpoint);
   const byTarget = new Map<string, string[]>();
   for (const f of own) byTarget.set(f.endpoint!, [...(byTarget.get(f.endpoint!) ?? []), f.name]);
-  const renamed = [...byTarget].filter(([t, names]) => !(names.length === 1 && names[0] === t)).sort(([a], [b]) => (a === endpoint ? -1 : b === endpoint ? 1 : a.localeCompare(b)));
-  const same = [...byTarget].filter(([t, names]) => names.length === 1 && names[0] === t).map(([t]) => t).sort();
+  const renamed = [...byTarget]
+    .filter(([t, names]) => !(names.length === 1 && names[0] === t))
+    .sort(([a], [b]) => (a === endpoint ? -1 : b === endpoint ? 1 : a.localeCompare(b)));
+  const same = [...byTarget]
+    .filter(([t, names]) => names.length === 1 && names[0] === t)
+    .map(([t]) => t)
+    .sort();
   const from: string[] = [];
   for (const other of allEndpoints) {
     if (other === endpoint) continue;

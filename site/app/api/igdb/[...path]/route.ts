@@ -14,7 +14,7 @@ function handlerFor(clientId: string, clientSecret: string): Handler {
   let h = handlers.get(key);
   if (!h) {
     const igdb: IGDBClient = createIGDB({ clientId, clientSecret });
-    h = igdbProxy({ igdb, maxLimit: 50, multiquery: false, cacheTtlMs: 5 * 60_000 });
+    h = igdbProxy({ igdb, maxLimit: 500, multiquery: false, cacheTtlMs: 5 * 60_000 });
     handlers.set(key, h);
     if (handlers.size > 50) handlers.delete(handlers.keys().next().value as string);
   }
@@ -26,6 +26,16 @@ export async function POST(request: Request) {
   const ownSecret = request.headers.get("x-igdb-client-secret");
   const id = own && ownSecret ? own : env("CLIENT_ID", "TWITCH_CLIENT_ID");
   const secret = own && ownSecret ? ownSecret : env("CLIENT_SECRET", "TWITCH_CLIENT_SECRET");
-  if (!id || !secret) return Response.json([{ title: "No key", status: 503, cause: "The docs relay has no Twitch key. Enter your own in the key menu, at the top." }], { status: 503 });
+  if (!id || !secret)
+    return Response.json(
+      [
+        {
+          title: "No key",
+          status: 503,
+          cause: "The docs relay has no Twitch key. Enter your own in the key menu, at the top.",
+        },
+      ],
+      { status: 503 },
+    );
   return handlerFor(id, secret)(request);
 }

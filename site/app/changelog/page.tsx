@@ -1,5 +1,6 @@
 import { Doc } from "@/components/doc";
-import { BASE, Sidebar } from "@/components/sidebar";
+import { Sidebar } from "@/components/sidebar";
+import { BASE } from "@/lib/base";
 import { changelog, guides } from "@/lib/md";
 
 export const metadata = { title: "Changelog" };
@@ -9,7 +10,9 @@ export default async function Page() {
   return (
     <div className="lay">
       <Sidebar kind="guides" active="changelog" guides={await guides()} />
-      <main className="main"><Doc crumb="Project" html={html} markdown={markdown} /></main>
+      <main className="main">
+        <Doc crumb="Project" html={html} markdown={markdown} />
+      </main>
     </div>
   );
 }
