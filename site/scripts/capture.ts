@@ -6,8 +6,8 @@ import { createIGDB } from "../../packages/igdb-kit/src/index.ts";
 import { endpointNames, endpointSchema } from "../../packages/igdb-kit/src/schema/index.ts";
 
 const igdb = createIGDB({
-  clientId: process.env.TWITCH_CLIENT_ID ?? "",
-  clientSecret: process.env.TWITCH_CLIENT_SECRET ?? "",
+  clientId: process.env.TWITCH_CLIENT_ID ?? process.env.CLIENT_ID ?? "",
+  clientSecret: process.env.TWITCH_CLIENT_SECRET ?? process.env.CLIENT_SECRET ?? "",
 });
 const out = fileURLToPath(new URL("../public/sample/", import.meta.url));
 await mkdir(out, { recursive: true });
