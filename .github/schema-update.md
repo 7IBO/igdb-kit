@@ -3,18 +3,24 @@
 Each Monday at 06:00 UTC (GitHub often starts it hours later), `.github/workflows/schema.yml` downloads
 IGDB's `igdbapi.proto` and reference tables, refreshes the field descriptions from IGDB's API docs, regenerates `src/generated`, runs the field audit and
 the unit tests on the fresh tables, reads IGDB's blog feed, and opens or updates the pull request
-"Update IGDB schema" (branch `chore/schema-update`). Its `ci` check comes from the same workflow
+"Update IGDB schema: <what changed>" (branch `chore/schema-update`), whose title and first line say
+what changed for a user. Its `ci` check comes from the same workflow
 (`verify-bot-pr.yml`), which runs the main checks on it; its own CI runs wait for an approval that is
 not needed. It wakes nobody. A scheduled Claude Code session runs this procedure on Monday afternoon, Paris time, so a
 change on IGDB's side is handled the same day. A person can follow it too.
 
 ## 1. Is there anything to do?
 
-- No open pull request titled "Update IGDB schema": look at this Monday's run of the "Schema update"
+- No open pull request whose title starts with "Update IGDB schema": look at this Monday's run of the "Schema update"
   workflow. Green: stop, nothing changed. Not started yet: check again an hour later, three times at
   most, then report it. Red: read its log and report the cause (an expired Twitch secret, IGDB down,
   the API docs or the blog feed unreadable). Never set a secret, change a setting or start the workflow by hand.
-- An open one: read its body (changes in the API docs, audit report, failed unit tests, new blog articles) and its diff:
+- An open one: read its body and its diff. The body opens with one sentence, then "What changed in
+  igdb-kit's types" (endpoints and fields added, changed with before and after, deprecated, replaced,
+  removed, reference rows; `scripts/schema-changes.ts` compares the regenerated files with main), then
+  failed unit tests, new blog articles, the audit's problems, and two folded parts: the audit's
+  standing report and the docs' own changed lines ("IGDB's API docs"). When you finish the pull
+  request, keep that order: what you changed goes after the summary, never in place of it. The diff:
   `git fetch origin main chore/schema-update && git diff origin/main...origin/chore/schema-update`.
 
 ## 2. Read what changed
