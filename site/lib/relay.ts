@@ -28,6 +28,13 @@ export async function runLive(s: QueryState, field: (n: string) => FieldInfo | u
   const total = Number(res.headers.get("x-count") ?? (Array.isArray(json) ? json.length : 0));
   const bytes = text.length;
   const who = creds ? "your key" : "the docs key";
+  // The relay keeps IGDB's answer 5 minutes: the same query again is served
+  // from it, without a call to IGDB.
+  const cache = res.headers.get("x-docs-cache") ?? "";
+  const age = /age=(\d+)/.exec(cache)?.[1];
+  const from = cache.startsWith("hit")
+    ? `Served from the docs cache: IGDB answered this query ${age} s ago. It keeps answers 5 minutes.`
+    : `Asked IGDB with ${who}. The answer is kept 5 minutes.`;
   if (s.returns === "count") {
     return {
       data: json,
@@ -35,7 +42,7 @@ export async function runLive(s: QueryState, field: (n: string) => FieldInfo | u
       total: json?.count ?? 0,
       missing: [],
       bytes,
-      trace: [{ name: `POST /${path}`, detail: `With ${who}.`, ms, ok: true }],
+      trace: [{ name: `POST /${path}`, detail: from, ms, ok: true }],
     };
   }
   const list = (json ?? []) as unknown[];
@@ -50,7 +57,7 @@ export async function runLive(s: QueryState, field: (n: string) => FieldInfo | u
     trace: [
       {
         name: `POST /${path}`,
-        detail: `Asked IGDB with ${who}${s.returns === "total" ? `, ${total} match in all` : ""}.`,
+        detail: `${from}${s.returns === "total" ? ` ${total} match in all.` : ""}`,
         ms,
         ok: true,
       },

@@ -3,22 +3,36 @@ import { Fragment, useEffect, useState } from "react";
 import { schema } from "@/lib/engine";
 import { Chevron } from "./icons";
 
-// IGDB's CDN serves every image by its id, with no key.
-function Cover({ id }: { id: string }) {
+// IGDB's CDN serves every image by its id, with no key. Each table gets the
+// size made for it, and the image keeps its own proportions: a 3:1 logo in
+// a cover's 3:4 box came out stretched.
+const SIZE: Record<string, string> = {
+  covers: "t_cover_big",
+  artworks: "t_screenshot_med",
+  screenshots: "t_screenshot_med",
+  company_logos: "t_logo_med",
+  platform_logos: "t_logo_med",
+  game_engine_logos: "t_logo_med",
+  character_mug_shots: "t_thumb",
+};
+const imageSize = (ep: string | undefined) => SIZE[ep ?? ""] ?? "t_cover_big";
+
+function Cover({ id, size }: { id: string; size: string }) {
   const [state, setState] = useState<"load" | "ok" | "bad">("load");
+  const logo = size === "t_logo_med";
   return (
     <>
       {state === "load" && <div className="sk sk-cover" role="status" aria-label="Loading the image" />}
       {state === "bad" && <div className="tip-sub">IGDB has no image with this id.</div>}
       <img
-        src={`https://images.igdb.com/igdb/image/upload/t_cover_big/${id}.jpg`}
+        src={`https://images.igdb.com/igdb/image/upload/${size}/${id}.jpg`}
         alt=""
-        width={132}
-        height={176}
+        className={`mt-2 block h-auto max-h-[180px] w-auto max-w-[240px] rounded-md object-contain ${logo ? "bg-white p-2" : ""}`}
         style={state === "ok" ? undefined : { display: "none" }}
         onLoad={() => setState("ok")}
         onError={() => setState("bad")}
       />
+      {state === "ok" && <div className="tip-sub mt-1.5 font-mono">{size}</div>}
     </>
   );
 }
@@ -53,6 +67,8 @@ export function JsonView({
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const [more, setMore] = useState(false);
   const { hov, el, close } = useTip();
+  // The image opens beside its value, so width, height and url stay in view.
+  const side = useTip("right");
   useEffect(() => {
     schema().then(setAll);
   }, []);
@@ -102,10 +118,10 @@ export function JsonView({
         return (
           <span
             className="hv"
-            {...hov(
+            {...side.hov(
               <>
                 <b>image_id</b>, the image on IGDB&apos;s CDN
-                <Cover id={v} />
+                <Cover id={v} size={imageSize(ep)} />
               </>,
             )}
           >
@@ -328,6 +344,7 @@ export function JsonView({
         ))}
       </div>
       {el}
+      {side.el}
     </>
   );
 }

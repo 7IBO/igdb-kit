@@ -21,6 +21,29 @@ function handlerFor(clientId: string, clientSecret: string): Handler {
   return h;
 }
 
+// When each query last reached IGDB, per key, path and body: the proxy's
+// cache answers the same query for 5 minutes, and Try it says so. At most
+// the last 500 queries, in this process only.
+const TTL = 5 * 60_000;
+const asked = new Map<string, number>();
+
+async function traced(h: Handler, key: string, request: Request): Promise<Response> {
+  const body = await request.text();
+  const k = `${key}|${new URL(request.url).pathname}|${body}`;
+  const at = asked.get(k);
+  const hit = at !== undefined && Date.now() - at < TTL;
+  const res = await h(new Request(request.url, { method: "POST", headers: request.headers, body }));
+  const headers = new Headers(res.headers);
+  if (hit) headers.set("x-docs-cache", `hit; age=${Math.round((Date.now() - (at as number)) / 1000)}`);
+  else if (res.ok) {
+    asked.delete(k);
+    asked.set(k, Date.now());
+    if (asked.size > 500) asked.delete(asked.keys().next().value as string);
+    headers.set("x-docs-cache", "miss");
+  }
+  return new Response(res.body, { status: res.status, headers });
+}
+
 export async function POST(request: Request) {
   const own = request.headers.get("x-igdb-client-id");
   const ownSecret = request.headers.get("x-igdb-client-secret");
@@ -37,5 +60,5 @@ export async function POST(request: Request) {
       ],
       { status: 503 },
     );
-  return handlerFor(id, secret)(request);
+  return traced(handlerFor(id, secret), own ? id : "docs", request);
 }

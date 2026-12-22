@@ -36,6 +36,7 @@ export function Select({
   const side = useTip("right");
   const current = options.find((o) => o.value === value);
   const long = options.length > 10;
+  const described = options.some((o) => o.desc);
   // The chosen field says what it is when the pointer rests on the button.
   const { show, el, close } = useTip();
 
@@ -132,7 +133,7 @@ export function Select({
                     {o.label}
                   </S.ItemText>
                   {/* A field's type is in its bubble; other hints stay on the row. */}
-                  {o.hint && !o.desc && <small className={menu.hint}>{o.hint}</small>}
+                  {o.hint && !described && <small className={menu.hint}>{o.hint}</small>}
                   <S.ItemIndicator className={menu.mark}>
                     <Check />
                   </S.ItemIndicator>

@@ -315,8 +315,8 @@ export function FieldMenu({
             key: "*",
             path: `${here.prefix}*`,
             label: `${here.prefix}*`,
-            hint: "all",
-            desc: `Every field of ${here.endpoint}, as one object.`,
+            hint: "whole objects",
+            desc: `Every field of each ${here.endpoint} row: objects in the answer, where ${here.prefix.slice(0, -1)} alone gives ids.`,
           },
         ]
       : []),
@@ -353,10 +353,14 @@ export function FieldMenu({
     show(
       { currentTarget: row },
       <>
-        <span className="tip-k">
-          {cur.into ? `→ ${cur.into}, arrow right or › for its fields` : cur.hint}
-        </span>
+        <span className="tip-k">{cur.into ? `${cur.into} ids` : cur.hint}</span>
         {cur.desc || "No description in IGDB's docs."}
+        {cur.into && (
+          <span className="tip-k mt-1.5 block">
+            Picked alone it returns ids, like [12, 34]. For the {cur.into} themselves, open it (› or arrow
+            right) and pick their fields, or {cur.label}.* for all of them.
+          </span>
+        )}
       </>,
     );
     // biome-ignore lint/correctness/useExhaustiveDependencies: the bubble follows the highlighted row only

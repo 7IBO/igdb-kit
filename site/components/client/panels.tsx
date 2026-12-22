@@ -169,6 +169,7 @@ export function ResponsePanel() {
         counted ? "count" : `${res.count} ${s.endpoint.replace(/_/g, " ")}`,
         `${(res.bytes / 1024).toFixed(1)} kB`,
         live ? `${ms} ms` : "",
+        live && res.trace.some((t) => t.detail?.startsWith("Served from the docs cache")) ? "from cache" : "",
         gaps ? "some fields left out" : "",
       ]
         .filter(Boolean)
