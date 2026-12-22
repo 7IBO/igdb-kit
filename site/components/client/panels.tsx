@@ -103,6 +103,7 @@ export function CodePanel() {
 }
 
 const RAW_NOTE: Partial<Record<string, string>> = {
+  list: "The same rows as igdb-kit's execute(); IGDB adds the total in its x-count header.",
   count: "IGDB sends { count }; igdb-kit's count() returns the number.",
   first: "IGDB sends a list of one; igdb-kit's first() returns the row, or null.",
   total:

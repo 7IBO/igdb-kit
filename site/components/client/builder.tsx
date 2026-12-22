@@ -379,7 +379,17 @@ export function QueryCard() {
             where
           </span>
         </div>
-        <div className="qf-c">
+        <div
+          className="qf-c"
+          // The field and operator columns are as wide as the longest name
+          // chosen in them, so every condition's value still starts on one line.
+          style={
+            {
+              "--fw": `${Math.min(280, Math.max(96, 8 * Math.max(1, ...s.where.map((c) => c.field.length)) + 52))}px`,
+              "--opw": `${8 * Math.max(1, ...s.where.map((c) => OP_LABEL[c.op].length)) + 56}px`,
+            } as React.CSSProperties
+          }
+        >
           {s.where.map((c) => (
             <WhereRow key={c.id} c={c} />
           ))}
@@ -397,7 +407,8 @@ export function QueryCard() {
           <Select
             label="Sort by"
             mono
-            className="w-40"
+            // As wide as the field chosen, like the fields of the conditions.
+            style={{ width: Math.min(280, Math.max(96, 8 * (s.sort?.field ?? "No sort").length + 52)) }}
             value={s.sort?.field ?? ""}
             options={[
               { value: "", label: "No sort", mono: false },

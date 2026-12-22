@@ -22,6 +22,7 @@ export function Select({
   label,
   mono,
   className,
+  style,
 }: {
   value: string;
   options: Option[];
@@ -29,6 +30,7 @@ export function Select({
   label: string;
   mono?: boolean;
   className?: string;
+  style?: React.CSSProperties;
 }) {
   const pop = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -71,6 +73,7 @@ export function Select({
           "group flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 text-left in-[.qf]:shadow-none in-[.qf]:hover:bg-secondary",
           className,
         )}
+        style={style}
         onPointerEnter={(e) => {
           if (e.pointerType === "mouse" && current?.desc)
             show(
@@ -108,7 +111,7 @@ export function Select({
             }}
             className={cn(
               surface,
-              "flex max-h-[var(--available-height)] w-[max(var(--anchor-width),280px)] max-w-[calc(100vw-16px)] flex-col overflow-hidden",
+              "flex max-h-[var(--available-height)] w-max min-w-[var(--anchor-width)] max-w-[min(360px,calc(100vw-16px))] flex-col overflow-hidden",
             )}
           >
             {long && (
