@@ -99,3 +99,6 @@ export const KeyIcon = () => (
     <path d="m10.7 12.3 9.3-9.3M17 6l3 3M14.5 8.5l2 2" />
   </svg>
 );
+export const Fold = ({ open = false }: { open?: boolean }) => (
+  <svg {...P}>{open ? <path d="m7 15 5 5 5-5M7 9l5-5 5 5" /> : <path d="m7 20 5-5 5 5M7 4l5 5 5-5" />}</svg>
+);

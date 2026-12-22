@@ -1328,12 +1328,24 @@ li {
 .cr {
   position: sticky;
   top: 76px;
-  max-height: calc(100dvh - 92px);
+  height: calc(100dvh - 92px);
   min-height: 0;
+}
+.ca > .pagehead {
+  margin-bottom: 24px;
+}
+@media (max-width: 900px) {
+  .cr {
+    position: static;
+    height: auto;
+  }
+  .cr > .panel:last-child .json {
+    max-height: 70vh;
+  }
 }
 .cr > .panel:first-child {
   flex: none;
-  max-height: 45%;
+  max-height: 38%;
 }
 .cr > .panel:first-child pre.code {
   overflow: auto;
@@ -1718,12 +1730,29 @@ h3,
   font-size: 12px;
   color: var(--tx3);
 }
-.qf .where .vcell {
-  grid-column: 1 / -1;
-  grid-row: 2;
+@container (max-width: 560px) {
+  .qf .where {
+    grid-template-columns: 160px 80px minmax(0, 1fr) 32px;
+  }
+  .qf .where .val {
+    min-width: 0;
+  }
+  .qf .where .vcell {
+    grid-column: 1 / 4;
+    grid-row: 2;
+  }
+  .qf .where > :last-child {
+    grid-row: 2;
+    grid-column: 4;
+  }
+}
+.stepper button[data-disabled] {
+  opacity: 0.35;
+  cursor: default;
 }
 .qf .where .val {
   width: 100%;
+  min-width: 240px;
 }
 /* A name with a definition says so: dotted, as the values of the answer. */
 .chip-name {
@@ -1760,6 +1789,12 @@ h3,
 }
 .key-pop {
   width: min(340px, calc(100vw - 16px));
+}
+/* On a phone every panel that holds a form or a list takes the width. */
+@media (max-width: 760px) {
+  .key-pop {
+    width: calc(100vw - 16px);
+  }
 }
 .key-head {
   display: flex;
@@ -1876,6 +1911,30 @@ a.ext::after {
 pre.code {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.panel-head .seg,
+.panel-head .icon-btn,
+.panel-head .btn,
+.panel-head .status,
+.panel-head .badge {
+  flex: none;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .panel-head {
+    flex-wrap: wrap;
+  }
+}
+.panel-head .note.sum {
+  cursor: help;
+  text-decoration: underline dotted var(--tx3);
+  text-underline-offset: 4px;
+}
+@media (max-width: 760px) {
+  /* 16 px fields: under it iOS zooms the page on focus. */
+  input {
+    font-size: 16px !important;
+  }
 }
 .panel-head .note {
   white-space: nowrap;
@@ -1994,10 +2053,15 @@ pre.code {
 .qf .shortcuts .btn:hover {
   color: var(--tx);
 }
-/* In the query form a condition takes two lines: field, operator and
-   remove, then its value across the whole width, so names stay readable. */
+/* A condition keeps the columns of sort: field 160, operator 80, value,
+   remove, on one line when the form is wide enough; else the value and
+   its remove go under the field. */
+.qf {
+  container-type: inline-size;
+}
 .qf .where {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 112px) 32px;
+  grid-template-columns: 160px 80px fit-content(360px) 32px;
+  justify-content: start;
   align-self: stretch;
   margin: 0;
 }
@@ -2070,4 +2134,20 @@ pre.code {
 }
 html {
   scrollbar-gutter: stable;
+}
+@media (max-width: 760px) {
+  /* The tabs take the first line, the actions the second, on the right. */
+  .panel-head > .seg {
+    order: -1;
+    flex: 1 1 100%;
+  }
+  .panel-head > .seg + .push,
+  .panel-head > .push {
+    flex: 1;
+  }
+}
+.stale-btn {
+  flex: none;
+  white-space: nowrap;
+  font-size: 12px;
 }

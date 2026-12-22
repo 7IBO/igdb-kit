@@ -353,9 +353,10 @@ export function FieldMenu({
     show(
       { currentTarget: row },
       <>
-        <span className="tip-k">{cur.into ? `Links to ${cur.into}` : cur.hint}</span>
+        <span className="tip-k">
+          {cur.into ? `→ ${cur.into}, arrow right or › for its fields` : cur.hint}
+        </span>
         {cur.desc || "No description in IGDB's docs."}
-        {cur.into && <span className="tip-k mt-1">Arrow right opens its fields.</span>}
       </>,
     );
     // biome-ignore lint/correctness/useExhaustiveDependencies: the bubble follows the highlighted row only
@@ -371,7 +372,7 @@ export function FieldMenu({
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((a) => Math.max(a - 1, 0));
-    } else if (e.key === "Enter" && cur && !taken.includes(cur.path)) {
+    } else if (e.key === "Enter" && cur) {
       e.preventDefault();
       onPick(cur.path);
     } else if (
@@ -433,22 +434,21 @@ export function FieldMenu({
                 type="button"
                 role="option"
                 aria-selected={has}
-                className={cn(menu.row, "flex-1", has && "[&>.lbl]:text-secondary-foreground")}
+                className={cn(menu.row, "flex-1 hover:bg-transparent data-highlighted:bg-transparent")}
                 tabIndex={-1}
-                onClick={() => !has && onPick(r.path)}
+                onClick={() => onPick(r.path)}
               >
-                <span className={cn(menu.label, "lbl font-mono")}>{r.label}</span>
-                <small className={menu.hint}>{r.hint}</small>
-                {has && (
-                  <span className={menu.mark}>
-                    <Check />
-                  </span>
-                )}
+                {/* One anatomy for every row: the name, then a fixed column for
+                    the check, then the way into a linked table. Its type or
+                    table and what it holds are in the bubble beside the row. A
+                    click on a chosen field takes it out again. */}
+                <span className={cn(menu.label, "font-mono font-normal")}>{r.label}</span>
+                <span className={menu.mark}>{has && <Check />}</span>
               </button>
-              {r.into && (
+              {r.into ? (
                 <button
                   type="button"
-                  className="mr-0.5 inline-flex size-7 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted-foreground hover:bg-[var(--s4)] hover:text-foreground"
+                  className="mr-0.5 inline-flex size-7 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted-foreground hover:text-foreground"
                   tabIndex={-1}
                   aria-label={`Fields of ${r.into}`}
                   title={`Fields of ${r.into}`}
@@ -456,6 +456,8 @@ export function FieldMenu({
                 >
                   <Chevron />
                 </button>
+              ) : (
+                <span className="mr-0.5 size-7 flex-none" aria-hidden />
               )}
             </div>
           );

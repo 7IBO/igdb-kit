@@ -131,7 +131,8 @@ export function Select({
                   <S.ItemText className={cn(menu.label, (o.mono ?? mono) && "font-mono")}>
                     {o.label}
                   </S.ItemText>
-                  {o.hint && <small className={menu.hint}>{o.hint}</small>}
+                  {/* A field's type is in its bubble; other hints stay on the row. */}
+                  {o.hint && !o.desc && <small className={menu.hint}>{o.hint}</small>}
                   <S.ItemIndicator className={menu.mark}>
                     <Check />
                   </S.ItemIndicator>

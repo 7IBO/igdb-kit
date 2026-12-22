@@ -266,7 +266,9 @@ export function JsonView({
         </div>,
       );
       const top = depth === 0 || (depth === 1 && path === "$.data");
-      const cap = top && arr && !more && entries.length > 3 ? 2 : entries.length;
+      // The answer has the height of the window now: a usual page of rows
+      // shows whole, a long one stops at 20 with the rest a click away.
+      const cap = top && arr && !more && entries.length > 25 ? 20 : entries.length;
       // The members of a list of ids are read as the list's field: each
       // id of "genres": [5, 12] opens its genre's name like a single one.
       const own = arr && key ? { key, ep } : arr ? owner : undefined;

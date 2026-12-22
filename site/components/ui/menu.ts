@@ -4,7 +4,7 @@
  * muted hint on the right, a description under the list.
  */
 export const menu = {
-  list: "max-h-[min(280px,var(--available-height))] overflow-y-auto p-1 scroll-py-1",
+  list: "max-h-[min(280px,var(--available-height))] overflow-y-auto p-1 scroll-py-1 [scrollbar-gutter:stable]",
   row:
     "flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-2 text-left text-sm text-foreground outline-none select-none " +
     "data-highlighted:bg-accent data-[active]:bg-accent",

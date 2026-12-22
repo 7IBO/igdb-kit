@@ -165,29 +165,6 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
     <div className="lay">
       <Sidebar kind="reference" active={`ep:${endpoint}`} guides={await guides()} />
       <main className="main">
-        <div className="pagehead">
-          <div className="crumbs">API reference / {group}</div>
-          <h1>{title(endpoint)}</h1>
-          <p className="lead">
-            {leads[endpoint] ?? lead(endpoint, rel.from)} {list.length} fields.
-          </p>
-          <div className="meta">
-            <span className="verb">POST</span>
-            <span>api.igdb.com/v4/{endpoint}</span>
-            <span className="soft">igdb.{endpoint} in igdb-kit</span>
-            {g && (
-              <span className="soft">
-                Guides:{" "}
-                {g.map(([s, l], i) => (
-                  <span key={s}>
-                    {i ? ", " : ""}
-                    <Link href={`${BASE}/guides/${s}${IX}`}>{l}</Link>
-                  </span>
-                ))}
-              </span>
-            )}
-          </div>
-        </div>
         <Playground
           initial={initial(endpoint)}
           first={await first(initial(endpoint))}
@@ -196,6 +173,31 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
           groups={groupsOf(endpoint, list)}
           base={BASE}
           relations={relationsCard}
+          head={
+            <div className="pagehead">
+              <div className="crumbs">API reference / {group}</div>
+              <h1>{title(endpoint)}</h1>
+              <p className="lead">
+                {leads[endpoint] ?? lead(endpoint, rel.from)} {list.length} fields.
+              </p>
+              <div className="meta">
+                <span className="verb">POST</span>
+                <span>api.igdb.com/v4/{endpoint}</span>
+                <span className="soft">igdb.{endpoint} in igdb-kit</span>
+                {g && (
+                  <span className="soft">
+                    Guides:{" "}
+                    {g.map(([s, l], i) => (
+                      <span key={s}>
+                        {i ? ", " : ""}
+                        <Link href={`${BASE}/guides/${s}${IX}`}>{l}</Link>
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </div>
+            </div>
+          }
         />
       </main>
     </div>

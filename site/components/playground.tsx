@@ -14,6 +14,7 @@ export function Playground({
   groups,
   base,
   relations,
+  head,
 }: {
   initial: QueryState;
   first: Result;
@@ -22,11 +23,14 @@ export function Playground({
   groups: { label: string; fields: FieldInfo[] }[];
   base: string;
   relations: React.ReactNode;
+  /** The page's title block, in the left column so the code and its answer start at the top. */
+  head: React.ReactNode;
 }) {
   return (
     <Provider initial={initial} first={first} consts={consts} fields={fields}>
       <div className="cols">
         <div className="ca">
+          {head}
           <QueryCard />
         </div>
         <div className="cr">

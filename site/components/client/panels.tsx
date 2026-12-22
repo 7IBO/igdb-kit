@@ -4,15 +4,17 @@ import { RELAY, readCreds } from "@/lib/creds";
 import { BASE, type Result, run } from "@/lib/engine";
 import { apicalypse, curlCode, fetchCode, highlight, kitCode, noValue } from "@/lib/query";
 import { runLive } from "@/lib/relay";
-import { Check, Copy, Find, Lines, Play } from "./icons";
+import { Check, Copy, Find, Fold, Lines, Play } from "./icons";
 import { JsonView, TypeView } from "./json";
 import { Seg } from "./seg";
 import { useQ } from "./store";
+import { useTip } from "./tip";
 
 type Tab = "kit" | "apicalypse" | "curl" | "fetch";
 
 export function CodePanel() {
   const { s, field, constOf, run: go, errors, busy } = useQ();
+  const { hov, el } = useTip();
   const [tab, setTab] = useState<Tab>("kit");
   const [copied, setCopied] = useState<"code" | "ai" | null>(null);
   const body = apicalypse(s, field);
@@ -47,23 +49,12 @@ export function CodePanel() {
           value={tab}
           onChange={setTab}
         />
+        <span className="push" />
         <button
           type="button"
-          className="icon-btn push"
-          aria-label={copied === "code" ? "Copied" : "Copy the code"}
-          onClick={() => copy(code, "code")}
-        >
-          {copied === "code" ? <Check /> : <Copy />}
-        </button>
-      </div>
-      <pre className="code">
-        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by highlight() */}
-        <code dangerouslySetInnerHTML={{ __html: highlight(code) }} />
-      </pre>
-      <div className="panel-foot">
-        <button
-          type="button"
-          className="btn ghost"
+          className="icon-btn"
+          {...hov(copied === "ai" ? "Copied" : "Copy for AI: the query, its code and its body", false)}
+          aria-label={copied === "ai" ? "Copied" : "Copy for AI"}
           onClick={() =>
             copy(
               `igdb-kit ${s.endpoint} query.\n\nTypeScript:\n${kitCode(s, field, constOf)}\n\nApicalypse body:\n${body}`,
@@ -71,21 +62,20 @@ export function CodePanel() {
             )
           }
         >
-          {copied === "ai" ? <Check /> : <Lines />} {copied === "ai" ? "Copied" : "Copy for AI"}
+          {copied === "ai" ? <Check /> : <Lines />}
         </button>
-        {blocked ? (
-          <span className="note err">{blocked}</span>
-        ) : (
-          empty > 0 && (
-            <span className="note">
-              {empty === 1 ? "A condition has" : `${empty} conditions have`} no value yet: left out of the
-              code.
-            </span>
-          )
-        )}
         <button
           type="button"
-          className="btn primary push"
+          className="icon-btn"
+          {...hov(copied === "code" ? "Copied" : "Copy the code", false)}
+          aria-label={copied === "code" ? "Copied" : "Copy the code"}
+          onClick={() => copy(code, "code")}
+        >
+          {copied === "code" ? <Check /> : <Copy />}
+        </button>
+        <button
+          type="button"
+          className="btn primary"
           disabled={Boolean(blocked) || busy}
           aria-busy={busy}
           onClick={go}
@@ -93,6 +83,24 @@ export function CodePanel() {
           <Play /> {busy ? "Running" : "Try it"}
         </button>
       </div>
+      <pre className="code">
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by highlight() */}
+        <code dangerouslySetInnerHTML={{ __html: highlight(code) }} />
+      </pre>
+      {/* Said only when there is something to say: the head holds the actions. */}
+      {(blocked || empty > 0) && (
+        <div className="panel-foot">
+          {blocked ? (
+            <span className="note err">{blocked}</span>
+          ) : (
+            <span className="note">
+              {empty === 1 ? "A condition has" : `${empty} conditions have`} no value yet: left out of the
+              code.
+            </span>
+          )}
+        </div>
+      )}
+      {el}
     </section>
   );
 }
@@ -153,8 +161,43 @@ export function ResponsePanel() {
       .finally(() => setBusy(false));
   }, [ran, setBusy]);
   const text = useMemo(() => (res ? JSON.stringify(res.data, null, 2) : ""), [res]);
+  const { hov, el } = useTip();
+  const counted = res?.data && typeof res.data === "object" && "count" in (res.data as object);
+  const ms = res?.trace.reduce((n, t) => n + t.ms, 0) ?? 0;
+  const summary = res
+    ? [
+        counted ? "count" : `${res.count} ${s.endpoint.replace(/_/g, " ")}`,
+        `${(res.bytes / 1024).toFixed(1)} kB`,
+        live ? `${ms} ms` : "",
+        gaps ? "some fields left out" : "",
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+  const details = res ? (
+    <>
+      {live ? (
+        res.trace.map((t) => (
+          <span key={t.name} className="block">
+            <b className="mono">{t.name}</b> {t.ms} ms
+            {t.detail && <span className="tip-k">{t.detail}</span>}
+          </span>
+        ))
+      ) : (
+        <span className="block">Rows captured when the site was built. Try it asks IGDB for real.</span>
+      )}
+      {gaps && <span className="mt-1 block">{gaps}</span>}
+      {res.missing.length > 0 && (
+        <span className="mt-1 block">
+          Some linked rows are not in the sample ({res.missing.join(", ")}): their ids are shown instead.
+        </span>
+      )}
+    </>
+  ) : null;
   return (
     <section className="panel" aria-label="Response">
+      {/* One row: what answered, its size and time (details in a bubble),
+          the tools of the answer, then the view. The rows stay for the JSON. */}
       <div className="panel-head">
         {busy ? (
           <span className="note">Running</span>
@@ -167,7 +210,76 @@ export function ResponsePanel() {
         ) : (
           <span className="note">Not run yet</span>
         )}
+        {!busy && !failed && res && hasRows && (
+          <span className="note sum min-w-0" {...hov(details)}>
+            {summary}
+          </span>
+        )}
+        {/* Said in the bar, not in a banner over the answer. */}
+        {stale && !busy && hasRows && (
+          <button
+            type="button"
+            className="link-btn stale-btn"
+            {...hov("The query changed since this answer", false)}
+            onClick={again}
+          >
+            Run again
+          </button>
+        )}
         <span className="push" />
+        {!busy && !failed && res && hasRows && view === "json" && (
+          <>
+            {find !== null ? (
+              <input
+                // biome-ignore lint/a11y/noAutofocus: opened by the find button, to type at once
+                autoFocus
+                className="ctl sm find"
+                placeholder="Find in response"
+                aria-label="Find in response"
+                value={find}
+                onChange={(e) => setFind(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && setFind(null)}
+                onBlur={() => !find && setFind(null)}
+              />
+            ) : (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Find in response"
+                {...hov("Find in response", false)}
+                onClick={() => setFind("")}
+              >
+                <Find />
+              </button>
+            )}
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={collapse % 2 ? "Expand all" : "Collapse all"}
+              {...hov(collapse % 2 ? "Expand all" : "Collapse all", false)}
+              onClick={() => setCollapse((n) => n + 1)}
+            >
+              <Fold open={collapse % 2 === 1} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={copiedRes ? "Copied" : "Copy the response"}
+              {...hov(copiedRes ? "Copied" : "Copy the response", false)}
+              onClick={() =>
+                navigator.clipboard
+                  ?.writeText(text)
+                  .then(() => {
+                    setCopiedRes(true);
+                    setTimeout(() => setCopiedRes(false), 1500);
+                  })
+                  .catch(() => {})
+              }
+            >
+              {copiedRes ? <Check /> : <Copy />}
+            </button>
+          </>
+        )}
         <Seg
           label="View"
           options={[
@@ -178,6 +290,7 @@ export function ResponsePanel() {
           onChange={setView}
         />
       </div>
+      {el}
       {busy && view === "json" && <Skeleton />}
       {!busy && failed && view === "json" && (
         <div className="empty">
@@ -191,83 +304,13 @@ export function ResponsePanel() {
       )}
       {!busy && !failed && res && hasRows && view === "json" && (
         <>
-          {stale && !busy && (
-            <div className="stale">
-              The query changed since this answer.{" "}
-              <button type="button" className="link-btn" onClick={again}>
-                Try it again
-              </button>
-            </div>
-          )}
-          {live && (
-            <div className="trace">
-              {res.trace.map((t) => (
-                <div className="row" key={t.name}>
-                  <span className={`dot${t.ok ? " ok" : ""}`} />
-                  <span className="mono">
-                    {t.name}
-                    <small className="sans">{t.detail}</small>
-                  </span>
-                  <span className="note">{t.ms} ms</span>
-                </div>
-              ))}
-              {res.missing.length > 0 && (
-                <div className="note">
-                  Some linked rows are not in the sample ({res.missing.join(", ")}): their ids are shown
-                  instead.
-                </div>
-              )}
-            </div>
-          )}
-          <div className="panel-head ruled">
-            <span className="note">
-              {live ? "" : "Captured at build, "}
-              {res.data && typeof res.data === "object" && "count" in (res.data as object)
-                ? "count"
-                : `${res.count} ${s.endpoint.replace(/_/g, " ")}`}
-              , {(res.bytes / 1024).toFixed(1)} kB
-            </span>
-            <span className="push" />
-            {find !== null ? (
-              <input
-                className="ctl sm find"
-                placeholder="Find in response"
-                value={find}
-                onChange={(e) => setFind(e.target.value)}
-                onKeyDown={(e) => e.key === "Escape" && setFind(null)}
-              />
-            ) : (
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label="Find in response"
-                onClick={() => setFind("")}
-              >
-                <Find />
-              </button>
-            )}
-            <button type="button" className="btn ghost sm" onClick={() => setCollapse((n) => n + 1)}>
-              {collapse % 2 ? "Expand all" : "Collapse all"}
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={copiedRes ? "Copied" : "Copy the response"}
-              onClick={() =>
-                navigator.clipboard
-                  ?.writeText(text)
-                  .then(() => {
-                    setCopiedRes(true);
-                    setTimeout(() => setCopiedRes(false), 1500);
-                  })
-                  .catch(() => {})
-              }
-            >
-              {copiedRes ? <Check /> : <Copy />}
-            </button>
-          </div>
-          {gaps && <div className="gaps">{gaps}</div>}
-          <JsonView data={res.data} find={find ?? ""} collapse={collapse} endpoint={s.endpoint} />
+          <JsonView
+            key={ranFor}
+            data={res.data}
+            find={find ?? ""}
+            collapse={collapse}
+            endpoint={s.endpoint}
+          />
         </>
       )}
       {view === "type" && <TypeView endpoint={s.endpoint} />}

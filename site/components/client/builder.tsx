@@ -218,6 +218,7 @@ export function QueryCard() {
   const [more, setMore] = useState(s.offset > 0 || s.returns !== "list");
   const about = (p: string) => {
     let ep = s.endpoint;
+    const whole = p.split(".").length > 2 ? <b className="mono block">{p}</b> : null;
     let f: FieldInfo | undefined;
     for (const part of p.split(".")) {
       if (part === "*")
@@ -258,8 +259,9 @@ export function QueryCard() {
               .filter((x) => x !== "id")
               .map((p) => (
                 <span className="chip" key={p}>
+                  {/* A deep path shows its last two names; the bubble has it whole. */}
                   <span className="chip-name" {...hov(about(p))}>
-                    {p}
+                    {p.split(".").length > 2 ? `…${p.split(".").slice(-2).join(".")}` : p}
                   </span>
                   <button
                     type="button"
@@ -284,7 +286,11 @@ export function QueryCard() {
                   taken={s.select}
                   onClose={() => setMenu(false)}
                   onPick={(p) => {
-                    set((q) => ({ ...q, select: q.select.includes(p) ? q.select : [...q.select, p] }));
+                    // A chosen field picked again comes out: the menu toggles, as its checks say.
+                    set((q) => ({
+                      ...q,
+                      select: q.select.includes(p) ? q.select.filter((x) => x !== p) : [...q.select, p],
+                    }));
                   }}
                 />
               </PopoverContent>
