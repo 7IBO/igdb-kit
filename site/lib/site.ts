@@ -1,0 +1,34 @@
+import type { Metadata } from "next";
+
+/** The address of the docs, once they are public. */
+export const SITE = "https://igdb-kit.7ibo.dev";
+/**
+ * Whether search engines may list the docs. One switch for the robots tag of
+ * every page: it turns with Thibault's word to open the site, not before.
+ */
+export const OPEN = false;
+export const NAME = "igdb-kit";
+
+/** What one page says of itself: its own title and description, its address, its share card. */
+export function pageMeta(path: string, title: string, description: string): Metadata {
+  const full = path === "/" ? title : `${title} · ${NAME}`;
+  return {
+    title: { absolute: full },
+    description,
+    alternates: { canonical: path },
+    openGraph: { type: "website", siteName: NAME, title, description, url: path },
+    twitter: { card: "summary_large_image", title, description },
+  };
+}
+
+/** The trail over a page's title, as search engines read it. */
+export const trail = (steps: [name: string, path: string][]) => ({
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: steps.map(([name, path], i) => ({
+    "@type": "ListItem",
+    position: i + 1,
+    name,
+    item: `${SITE}${path}`,
+  })),
+});

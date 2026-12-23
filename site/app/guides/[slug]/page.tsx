@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { Doc } from "@/components/doc";
 import { Sidebar } from "@/components/sidebar";
+import { Trail } from "@/components/trail";
 import { guide, guideOrder, guides } from "@/lib/md";
+import { GUIDE } from "@/lib/seo";
+import { pageMeta } from "@/lib/site";
 
 export const dynamicParams = false;
 export async function generateStaticParams() {
@@ -9,7 +12,8 @@ export async function generateStaticParams() {
 }
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  return { title: (await guides()).find((g) => g.slug === slug)?.title };
+  const { title, description } = GUIDE[slug] as (typeof GUIDE)[string];
+  return pageMeta(`/guides/${slug}`, title, description);
 }
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
@@ -45,6 +49,12 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   );
   return (
     <div className="lay">
+      <Trail
+        of={[
+          ["Guides", "/guides"],
+          [all[at]?.title ?? slug, `/guides/${slug}`],
+        ]}
+      />
       <Sidebar kind="guides" active={`guide:${slug}`} guides={await guides()} />
       <main className="main" id="main">
         <Doc crumb="Guides" html={html} markdown={markdown} foot={foot} />

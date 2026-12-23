@@ -5,6 +5,7 @@ import { Fragment } from "react";
 import { Breaks } from "@/components/breaks";
 import { Playground } from "@/components/playground";
 import { Sidebar } from "@/components/sidebar";
+import { Trail } from "@/components/trail";
 import { addsOf } from "@/lib/adds";
 import { mainField } from "@/lib/links";
 import { guides } from "@/lib/md";
@@ -14,14 +15,13 @@ import {
   COUNTED,
   fields,
   groupsOf,
-  leads,
-  mostUsed,
   relations,
-  rowName,
   searchable,
   sideGroups,
   title,
 } from "@/lib/schema";
+import { endpointDescription, endpointTitle, leadOf } from "@/lib/seo";
+import { pageMeta } from "@/lib/site";
 import { type RefRow, rowLabel } from "@/lib/tables";
 
 export const dynamicParams = false;
@@ -30,10 +30,7 @@ export function generateStaticParams() {
 }
 export async function generateMetadata({ params }: { params: Promise<{ endpoint: string }> }) {
   const { endpoint } = await params;
-  return {
-    title: `${endpoint}, API reference`,
-    description: `${title(endpoint)}: every field of IGDB's ${endpoint} endpoint, with a query builder.`,
-  };
+  return pageMeta(`/reference/${endpoint}`, endpointTitle(endpoint), endpointDescription(endpoint));
 }
 
 const GUIDES: Record<string, [string, string][]> = {
@@ -93,7 +90,7 @@ function initial(endpoint: string): QueryState {
     // A linked field shows what it points to, not its number (lib/links).
     .map((n) => {
       const link = f.find((x) => x.name === n)?.endpoint;
-      return link ? `${n}.${mainField(link)}` : n;
+      return link ? `${n}.${mainField(link, `${endpoint}.${n}`)}` : n;
     });
   return {
     endpoint,
@@ -119,14 +116,6 @@ const guideHref = (g: string) => {
   return `/guides/${slug}${hash ? `#${hash}` : ""}`;
 };
 
-// A table IGDB does not describe gets one sentence built from what links to
-// it, so that no page opens on its own endpoint name.
-function lead(endpoint: string, from: string[]) {
-  const owners = [...new Set(from.map((p) => p.split(".")[0]))].slice(0, 3);
-  const row = rowName(endpoint).toLowerCase();
-  return owners.length ? `One row per ${row}, read through ${owners.join(", ")}.` : `One row per ${row}.`;
-}
-
 // A reference table's rows, each with the constant igdb-kit generates for
 // it: what to write in code instead of its id.
 async function constantsCard(endpoint: string) {
@@ -142,11 +131,11 @@ async function constantsCard(endpoint: string) {
     <section className="card consts" aria-labelledby="c-h">
       <h2 id="c-h">Constants</h2>
       <p className="sub">
-        igdb-kit names every row of {endpoint}: write{" "}
+        Write{" "}
         <code className="mono name">
           <Breaks>{`${consts.name}.${consts.keys[ids[0] as string]}`}</Breaks>
         </code>{" "}
-        rather than its id. TypeScript checks it and completes it, and no request looks it up.
+        in place of its id: typed, and with no request.
       </p>
       <table>
         <thead>
@@ -183,15 +172,12 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
   const consts = JSON.parse(await readFile(path.join(process.cwd(), "public", "consts.json"), "utf8"));
   const adds = addsOf(endpoint, consts[endpoint]?.name);
   const rel = relations(endpoint);
-  const group = mostUsed.includes(endpoint)
-    ? "Most used"
-    : (sideGroups.find((g) => g.endpoints.includes(endpoint))?.label ?? "All endpoints");
+  const group = sideGroups.find((g) => g.endpoints.includes(endpoint))?.label ?? "All endpoints";
   const g = GUIDES[endpoint];
   const relationsCard = (
     <section className="card" aria-labelledby="r-h">
       <h2 id="r-h">Relations</h2>
-      <p className="sub">What {endpoint} links to, and which tables link back. Each name opens its page.</p>
-      {rel.renamed.length > 0 && <div className="small-h">Points to, through a field with another name</div>}
+      {rel.renamed.length > 0 && <div className="small-h">Links to, under another name</div>}
       {rel.renamed.map(([t, names]) => (
         <div className="rel" key={t}>
           <Link href={`/reference/${t}`}>
@@ -209,7 +195,7 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
           </span>
         </div>
       ))}
-      {rel.same.length > 0 && <div className="small-h">Points to, through a field of the same name</div>}
+      {rel.same.length > 0 && <div className="small-h">Links to</div>}
       <div className="links">
         {rel.same.map((t) => (
           <Link key={t} href={`/reference/${t}`}>
@@ -217,7 +203,7 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
           </Link>
         ))}
       </div>
-      {rel.from.length > 0 && <div className="small-h">Pointed from</div>}
+      {rel.from.length > 0 && <div className="small-h">Linked from</div>}
       <div className="links">
         {rel.from.map((p) => (
           <Link key={p} href={`/reference/${p.split(".")[0]}#field-${p.split(".")[1]}`}>
@@ -232,6 +218,12 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
   );
   return (
     <div className="lay">
+      <Trail
+        of={[
+          ["API reference", "/reference"],
+          [title(endpoint), `/reference/${endpoint}`],
+        ]}
+      />
       <Sidebar kind="reference" active={`ep:${endpoint}`} guides={await guides()} />
       <main className="main" id="main">
         <Playground
@@ -287,7 +279,7 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
               </div>
               <h1>{title(endpoint)}</h1>
               <p className="lead">
-                {leads[endpoint] ?? lead(endpoint, rel.from)} {`${list.length}\u00a0fields.`}
+                {leadOf(endpoint)} {`${list.length}\u00a0fields.`}
               </p>
               <div className="meta">
                 <code className="mono">

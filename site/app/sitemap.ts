@@ -1,10 +1,7 @@
 import type { MetadataRoute } from "next";
 import { guides } from "@/lib/md";
 import { allEndpoints } from "@/lib/schema";
-
-// The future address of the docs; the pages stay out of search engines
-// (robots in layout.tsx) until the site goes public.
-const SITE = "https://igdb-kit.7ibo.dev";
+import { SITE } from "@/lib/site";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const g = await guides();

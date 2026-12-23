@@ -1,8 +1,10 @@
 import { Doc } from "@/components/doc";
 import { Sidebar } from "@/components/sidebar";
 import { changelog, guides } from "@/lib/md";
+import { CHANGELOG } from "@/lib/seo";
+import { pageMeta } from "@/lib/site";
 
-export const metadata = { title: "Changelog" };
+export const metadata = pageMeta("/changelog", CHANGELOG.title, CHANGELOG.description);
 
 export default async function Page() {
   const { html, markdown } = await changelog();

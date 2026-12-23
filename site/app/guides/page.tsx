@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { Sidebar } from "@/components/sidebar";
 import { guideOrder, guides } from "@/lib/md";
+import { GUIDES } from "@/lib/seo";
+import { pageMeta } from "@/lib/site";
 
-export const metadata = { title: "Guides", description: "The igdb-kit guides, in reading order." };
+export const metadata = pageMeta("/guides", GUIDES.title, GUIDES.description);
 
 /** The guides in reading order, each with its sections. */
 export default async function Page() {

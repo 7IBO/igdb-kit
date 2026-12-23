@@ -2,14 +2,16 @@ import type { Metadata } from "next";
 import { TopBar } from "@/components/client/shell";
 import { functions, guides } from "@/lib/md";
 import { allEndpoints, KIT, title } from "@/lib/schema";
+import { HOME } from "@/lib/seo";
+import { NAME, OPEN, SITE } from "@/lib/site";
 import { mono, sans } from "./fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "igdb-kit docs", template: "%s · igdb-kit" },
-  description:
-    "A fully typed IGDB API client for Node.js and Bun: guides, every endpoint, and a query builder you can run.",
-  robots: { index: false },
+  metadataBase: new URL(SITE),
+  title: { default: HOME.title, template: `%s · ${NAME}` },
+  description: HOME.description,
+  robots: { index: OPEN, follow: OPEN },
 };
 
 export default async function Layout({ children }: { children: React.ReactNode }) {

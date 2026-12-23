@@ -2,11 +2,10 @@ import Link from "next/link";
 import { Sidebar } from "@/components/sidebar";
 import { guides } from "@/lib/md";
 import { allEndpoints, leads, mostUsed, sideGroups, title } from "@/lib/schema";
+import { INDEX } from "@/lib/seo";
+import { pageMeta } from "@/lib/site";
 
-export const metadata = {
-  title: "API reference",
-  description: "Every IGDB table igdb-kit reads, by domain, each with its fields and a query you can run.",
-};
+export const metadata = pageMeta("/reference", INDEX.title, INDEX.description);
 
 /** Every table on one page, by domain: what the sidebar folds away. */
 export default async function Page() {
@@ -22,10 +21,7 @@ export default async function Page() {
       <main className="main" id="main">
         <div className="prose ref-ix">
           <h1>API reference</h1>
-          <p>
-            The {allEndpoints.length} tables of IGDB that igdb-kit reads, each with its fields, its links to
-            the other tables and a query to run.
-          </p>
+          <p>The {allEndpoints.length} tables of IGDB, each with its fields, its links and a query to run.</p>
           <h2>Most used</h2>
           <ul>{mostUsed.filter((e) => allEndpoints.includes(e)).map(row)}</ul>
           {sideGroups.map((g) => (
