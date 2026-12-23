@@ -14,12 +14,15 @@ import { callRows } from "./calls";
 import { FieldMenu } from "./field-menu";
 import { isHeavy, Lighter, useWeight } from "./heavy";
 import { Braces, Check, Chevron, Copy, Find, Fold, Play } from "./icons";
-import { JsonView, type LinkAt, type Place, placeIn, TypeView } from "./json";
+import { JsonView } from "./json";
+import { type Place, placeIn } from "./json-place";
+import type { LinkAt } from "./json-value";
 import { LinkCard } from "./link-card";
 import { Seg } from "./seg";
 import { SentList } from "./sent";
 import { CLOSED_NOTE, useQ } from "./store";
 import { useTip } from "./tip";
+import { TypeView } from "./type-view";
 
 type Query = ReturnType<typeof useQ>["s"];
 

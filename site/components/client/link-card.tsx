@@ -8,7 +8,7 @@ import { count, plural } from "@/lib/summary";
 import { constants, type RefRow, refTables, rowLabel } from "@/lib/tables";
 import { Breaks } from "../breaks";
 import { Cover } from "./cover";
-import type { LinkAt } from "./json";
+import type { LinkAt } from "./json-value";
 import { Ink, Snippet } from "./snippet";
 
 /** Rows named in the card: a game's 279 keywords would fill three screens. */
