@@ -242,6 +242,7 @@ input {
    left of a field group, turning as it opens. */
 .side summary::after,
 .fgroup > summary::before,
+.toc-m > summary::before,
 .fold > summary::before {
   content: "";
   flex: none;
@@ -261,6 +262,7 @@ input {
 }
 .side details[open] > summary::after,
 .fgroup[open] > summary::before,
+.toc-m[open] > summary::before,
 .fold[open] > summary::before {
   transform: rotate(90deg);
 }
@@ -3066,6 +3068,47 @@ pre.code .cs,
     min-height: 44px;
   }
 }
+/* The changes of a version: a sentence each, the details behind it. */
+.prose .log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.prose .log > li {
+  margin: 0;
+  padding: 6px 0 6px 20px;
+}
+.prose .log > li:has(> .fold) {
+  padding: 0;
+}
+.prose .log .fold {
+  margin: 0;
+}
+.log .fold > summary {
+  align-items: baseline;
+  width: auto;
+  padding: 6px 0;
+  min-height: 0;
+  color: inherit;
+}
+.prose .log .fold > :not(summary) {
+  margin-left: 20px;
+}
+.prose .log .fold > summary + * {
+  margin-top: 4px;
+}
+.prose .log .fold > :last-child:not(summary) {
+  margin-bottom: 16px;
+}
+.prose .log .fold ul {
+  list-style: disc;
+}
+@media (max-width: 760px) {
+  .prose .log > li:not(:has(> .fold)),
+  .log .fold > summary {
+    padding-block: 9px;
+  }
+}
 .prose h2 > a {
   color: inherit;
 }
@@ -3216,12 +3259,18 @@ pre.code .cs,
     border-radius: 8px;
     font-size: 14px;
   }
-  .toc-m summary {
+  .toc-m > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     min-height: 44px;
     padding: 0 14px;
-    line-height: 44px;
     color: var(--tx2);
     cursor: pointer;
+    list-style: none;
+  }
+  .toc-m > summary::-webkit-details-marker {
+    display: none;
   }
   .toc-m a {
     display: flex;

@@ -1,6 +1,6 @@
 import { Marked, type Token, type Tokens } from "marked";
 import { createHighlighter } from "shiki";
-import { breaks } from "./breaks";
+import { inCode } from "./breaks";
 import { DEMOS, demoFor } from "./demos";
 import { EXAMPLES } from "./examples.gen";
 import { functionPages, listed, topicText } from "./functions";
@@ -234,9 +234,7 @@ export async function render(
           .replace(/&(?![#\w]+;)/g, "&amp;")
           .replace(/</g, "&lt;")
           .replace(/>/g, "&gt;");
-        const whole = !text.includes(" ") && text.length <= 30;
-        const nb = whole ? ' class="nb"' : "";
-        const shown = `<code${nb}>${whole ? text : breaks(text).join("<wbr>")}</code>`;
+        const shown = inCode(text);
         if (plain) return shown;
         // releaseDate(…), .withCount(), igdb.batch(…), g.mainGames(): its page.
         const page = pages.get(CALL.exec(text)?.[1] ?? "");

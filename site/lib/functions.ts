@@ -1,3 +1,4 @@
+import { escaped, folded } from "./details";
 import { slugOf } from "./guides";
 import { exported } from "./written";
 
@@ -479,7 +480,6 @@ function signature(e: Entry, typed = true) {
 
 const code = (t: string) => `\`${t}\``;
 const cell = (t: string) => t.replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|");
-const html = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 /** A row of options, of keys or of operators: a name, its type, what it is. */
 type Row = { name: string; type: string; doc: string };
@@ -510,25 +510,23 @@ type Writer = {
   /** What few readers need, one line until a click. `text` opens it where nothing folds. */
   fold: (title: string, blocks: string[], text?: string) => string;
 };
-const closed = (title: string, inside: string) =>
-  `<details class="fold"><summary><span>${html(title).replace(/`([^`]+)`/g, "<code>$1</code>")}</span></summary>\n\n${inside}\n\n</details>`;
 const PAGE: Writer = {
-  call: (t) => `<p class="call"><code>${html(t)}</code></p>`,
+  call: (t) => `<p class="call"><code>${escaped(t)}</code></p>`,
   anchor: (id) => `<span id="${id}"></span>`,
   rows: (head, of, open = of.length) => {
     const said = (rows: Row[]) =>
       `<dl class="opts" aria-label="${head}">\n${rows
         .map(
           (r) =>
-            `<div><dt><code>${html(r.name)}</code>${r.type ? ` <span class="ty">${typeHtml(r.type)}</span>` : ""}</dt><dd>\n\n${r.doc}\n\n</dd></div>`,
+            `<div><dt><code>${escaped(r.name)}</code>${r.type ? ` <span class="ty">${typeHtml(r.type)}</span>` : ""}</dt><dd>\n\n${r.doc}\n\n</dd></div>`,
         )
         .join("\n")}\n</dl>`;
     const rest = of.slice(open);
     return rest.length
-      ? `${said(of.slice(0, open))}\n\n${closed(`${rest.length} more options`, said(rest))}`
+      ? `${said(of.slice(0, open))}\n\n${folded(`${rest.length} more options`, said(rest))}`
       : said(of);
   },
-  fold: (title, blocks) => closed(title, blocks.join("\n\n")),
+  fold: (title, blocks) => folded(title, blocks.join("\n\n")),
 };
 const TEXT: Writer = {
   call: (t) => `\`\`\`ts\n${t}\n\`\`\``,
@@ -547,7 +545,7 @@ const typeHtml = (t: string) =>
     .replace(/ \}/g, "\u00a0}")
     .replace(/\}\[\]/g, "}\u2060[]")
     .split(/ (?=\| )/)
-    .map((x) => `<span>${html(x)}</span>`)
+    .map((x) => `<span>${escaped(x)}</span>`)
     .join(" ");
 /** R, what was selected, says nothing to a reader: the text beside it does. */
 const plain = (type: string) =>

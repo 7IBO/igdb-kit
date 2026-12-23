@@ -12,6 +12,11 @@ export function Breaks({ children }: { children: string }) {
   ));
 }
 
+/** A sentence, where only a name too long for a phone breaks: YouTube stays whole, an address of 60 characters does not. */
+export function Words({ children }: { children: string }) {
+  return children.split(/(\S{31,})/).map((part, i) => (i % 2 ? <Breaks key={part}>{part}</Breaks> : part));
+}
+
 /** Short facts on one line, "10 rows · 228 ms": a narrow box breaks between two, never inside one. */
 export function Facts({ of }: { of: string[] }) {
   return of.map((fact, i) => (

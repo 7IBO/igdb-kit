@@ -4,7 +4,7 @@ import { Fragment, useState } from "react";
 import { counts, told } from "@/lib/advice";
 import type { Held } from "@/lib/enums";
 import type { FieldInfo } from "@/lib/query";
-import { Breaks } from "../breaks";
+import { Breaks, Words } from "../breaks";
 import { Clear } from "./clear";
 import { Seg } from "./seg";
 import { useQ } from "./store";
@@ -115,7 +115,11 @@ export function FieldsCard({
           ) : null}
           {f.deprecated && <span className="dep">deprecated</span>}
         </div>
-        {f.description && <p>{f.description}</p>}
+        {f.description && (
+          <p>
+            <Words>{f.description}</Words>
+          </p>
+        )}
         {more && (
           <p className="fmore">
             <Breaks>{more}</Breaks>

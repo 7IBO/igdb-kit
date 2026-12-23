@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { folded, sentence } from "./details";
 import { render } from "./md";
 import { BROUGHT, CHANGELOG_FILE, releaseDates } from "./releases";
 
@@ -38,6 +39,25 @@ async function read() {
 }
 
 const KINDS = { Major: "Breaking", Minor: "New", Patch: "Fixes and small changes" };
+type Kind = keyof typeof KINDS;
+
+/**
+ * The changes of a list, each on the sentence its changeset opens on (a test
+ * of igdb-kit asks for it) and the rest a click away: whole, they were 8,600
+ * words, 62 screens of a phone (23/12).
+ */
+function lines(list: string) {
+  const items = list
+    .split(/^- /m)
+    .slice(1)
+    .map((change) => {
+      const [say = "", ...rest] = change.trim().split("\n");
+      const more = rest.map((l) => l.replace(/^ {2}/, "")).join("\n");
+      const mark = BREAKS.test(change) ? ' <b class="breaks">Breaking</b>' : "";
+      return `<li>${more.trim() ? folded(say, more.trim(), mark) : sentence(say)}</li>`;
+    });
+  return `<ul class="log">\n${items.join("\n")}\n</ul>\n\n`;
+}
 
 /**
  * The changelog as a reader wants it: dated versions, what was added and what
@@ -48,14 +68,20 @@ const KINDS = { Major: "Breaking", Minor: "New", Patch: "Fixes and small changes
 export async function changelog() {
   const { text, dateOf, breaks, minors } = await read();
   const page = text
+    .split(/^(?=## \d)/m)
+    .map((version) => {
+      // A version of one kind says it by its number: 0.12.4 is fixes, 0.12.0 is new.
+      const both = (version.match(/^### /gm) ?? []).length > 1;
+      return version.replace(
+        /^### (Major|Minor|Patch) Changes\n([\s\S]*?)(?=^#|(?![\s\S]))/gm,
+        (_, kind: Kind, list) => `${both ? `<p class="kind">${KINDS[kind]}</p>\n\n` : ""}${lines(list)}`,
+      );
+    })
+    .join("")
     .replace(/^## (\d+\.\d+\.\d+)$/gm, (_, v) => {
       const said = [dateOf(v), breaks.has(v) && '<b class="breaks">Breaking changes</b>'].filter(Boolean);
       return `## ${v}${said.length ? ` <span class="date">${said.join("")}</span>` : ""}`;
-    })
-    .replace(
-      /^### (Major|Minor|Patch) Changes$/gm,
-      (_, kind: keyof typeof KINDS) => `<p class="kind">${KINDS[kind]}</p>`,
-    );
+    });
   const toc = [...minors].map(([minor, all]) => ({
     id: `v${all[0]?.version ?? minor}`,
     lead: minor,
@@ -74,5 +100,5 @@ export async function changelogText() {
       const said = [dateOf(v), breaks.has(v) && "breaking changes"].filter(Boolean);
       return `## ${v}${said.length ? ` (${said.join(", ")})` : ""}`;
     })
-    .replace(/^### (Major|Minor|Patch) Changes$/gm, (_, kind: keyof typeof KINDS) => `### ${KINDS[kind]}`);
+    .replace(/^### (Major|Minor|Patch) Changes$/gm, (_, kind: Kind) => `### ${KINDS[kind]}`);
 }
