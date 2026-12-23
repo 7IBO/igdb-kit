@@ -1,5 +1,5 @@
 import { AuthError, IGDBError, NetworkError } from "./errors";
-import { reportAuthError, type TransportHooks } from "./transport";
+import { type Fetch, reportAuthError, type TransportHooks } from "./transport";
 import { backoffDelay, sleep } from "./util";
 
 export interface StoredToken {
@@ -75,7 +75,7 @@ export interface TokenProviderOptions {
   /** A fixed token. Disables renewal; a 401 then throws `AuthError`. */
   accessToken?: string | undefined;
   store?: TokenStore | undefined;
-  fetch?: typeof fetch | undefined;
+  fetch?: Fetch | undefined;
   /** Renew in the background when less than this share of the lifetime is left. Default 0.05 (~3 days). */
   refreshThreshold?: number | undefined;
   onTokenRefresh?: ((info: { expiresAt: number }) => void) | undefined;
@@ -93,7 +93,7 @@ const TWITCH_TOKEN_URL = "https://id.twitch.tv/oauth2/token";
 /** Hands out a valid token, renewing it once at a time even when many requests ask concurrently. */
 export class TokenProvider {
   private readonly store: TokenStore;
-  private readonly fetchFn: typeof fetch;
+  private readonly fetchFn: Fetch;
   private inflight: Promise<StoredToken> | null = null;
   /** Until when the token in use works, while `inflight` is a renewal ahead of expiry. */
   private validUntil: number | null = null;

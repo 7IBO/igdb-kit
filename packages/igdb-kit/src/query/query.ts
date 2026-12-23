@@ -1749,7 +1749,7 @@ export class Count extends Executable<number> {
 
 /**
  * A page of `withCount()`: its rows, the number of matches, and where the page stands among them,
- * so a list can say « 21–40 of 1,234 » and whether a next page exists without recomputing it.
+ * so a list can say "21–40 of 1,234" and whether a next page exists without recomputing it.
  */
 export interface CountedPage<R> {
   /** The rows of this page. */

@@ -97,12 +97,18 @@ export function blocksOf(path: string, body: string | undefined): number {
     : 1;
 }
 
+/**
+ * @internal What sends a request. Not `typeof fetch`: Bun's also has `preconnect()`, which a plain
+ * wrapper lacks.
+ */
+export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+
 export interface TransportOptions {
   /** Absent when requests go through your own proxy, which adds the credentials. */
   clientId?: string | undefined;
   tokens?: TokenProvider | undefined;
   limiter: Limiter;
-  fetch?: typeof fetch | undefined;
+  fetch?: Fetch | undefined;
   baseUrl?: string | undefined;
   /**
    * How long a request is retried, counted from its first failure; time waiting for a token or a
@@ -134,7 +140,7 @@ const RETRYABLE = new Set([429, 500, 502, 503, 504]);
  * request is a read, so retries are safe.
  */
 export class Transport {
-  private readonly fetchFn: typeof fetch;
+  private readonly fetchFn: Fetch;
   private readonly baseUrl: string;
 
   constructor(private readonly options: TransportOptions) {
@@ -315,7 +321,7 @@ export class Transport {
   }
 }
 
-function patchedByNext(fetchFn: typeof fetch): boolean {
+function patchedByNext(fetchFn: Fetch): boolean {
   return (fetchFn as { __nextPatched?: unknown } | undefined)?.__nextPatched === true;
 }
 

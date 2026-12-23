@@ -57,8 +57,8 @@ interface CommonClientOptions extends BatcherOptions {
    * request then fails after about 90 s, and a page of 500 rows after about 4 minutes.
    */
   attemptTimeoutMs?: number | undefined;
-  /** The `fetch` to send requests with. Default: the global one. */
-  fetch?: typeof fetch | undefined;
+  /** The `fetch` to send requests with, or a function called like it. Default: the global one. */
+  fetch?: ((url: string, init?: RequestInit) => Promise<Response>) | undefined;
   /**
    * Functions called as requests go, for logs, metrics and alerts: `onRequest`, `onRetry`,
    * `onRateLimited`, `onAuthError` and `onTokenRefresh`.
