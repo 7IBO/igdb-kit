@@ -2358,10 +2358,8 @@ html {
   line-height: 20px;
   text-align: center;
 }
-.sent-head {
-  flex-wrap: wrap;
-}
 .sent-head .note {
+  flex: 1;
   min-width: 0;
 }
 .sent-body .code {
