@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { exampleErrors } from "../scripts/functions.ts";
+import { exampleErrors } from "../scripts/examples.ts";
 import { packageFile, slugOf } from "./guides";
 import { igdbText, llmsFullText, llmsText, markdownPages } from "./markdown";
 import { render } from "./md";

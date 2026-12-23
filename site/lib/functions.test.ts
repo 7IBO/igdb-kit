@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
-import { exampleErrors, functions, notImported } from "../scripts/functions.ts";
+import { exampleErrors, notImported } from "../scripts/examples.ts";
+import { functions } from "../scripts/functions.ts";
 import { functionsFile } from "../scripts/functions-file.ts";
 import { appErrors, appFiles } from "../scripts/guide-app.ts";
 import { topicText } from "./function-text";

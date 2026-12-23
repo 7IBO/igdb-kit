@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { createLabels } from "../../packages/igdb-kit/src/i18n/index.ts";
 import * as kit from "../../packages/igdb-kit/src/index.ts";
-import { exampleErrors } from "../scripts/functions.ts";
+import { exampleErrors } from "../scripts/examples.ts";
 import { constsOf, kitCode } from "./code";
 import { enumOf, enums, LONG, MEANT, PICKED } from "./enums";
 import { LANGUAGES } from "./names-in";
