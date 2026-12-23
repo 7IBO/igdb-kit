@@ -1,6 +1,9 @@
+import * as generated from "../../packages/igdb-kit/src/generated/schema.ts";
 import { en } from "../../packages/igdb-kit/src/i18n/en.ts";
+import { endpointSchema } from "../../packages/igdb-kit/src/schema/index.ts";
 import type { Use, Value } from "./address";
 import { opening } from "./opens";
+import { ordered } from "./order";
 import type { QueryState } from "./query";
 import { allEndpoints, fieldOf, fields, leads } from "./schema";
 import { az, type RefRow, rowLabel } from "./tables";
@@ -147,6 +150,42 @@ let all: Promise<Enum[]> | undefined;
 export const enums = () => (all ??= read());
 /** The enum made from a table, when igdb-kit exports one. */
 export const enumOf = async (table: string) => (await enums()).find((e) => e.table === table);
+
+/** The values of a list short enough to be read in the field that holds it, up to the fifteen types of a game. */
+const FEW = 15;
+/** What a field can hold: the values of an enum igdb-kit exports, or the field above it that has the same. */
+export type Held = { name: string; values: [key: string, id: number][] } | { as: string };
+
+/** The few values IGDB fixes without a table of their own: who votes for an award. 0 is its word for none. */
+function fixed(endpoint: string, field: string) {
+  const { entity, fields: own } = endpointSchema(endpoint as never);
+  const values = own.find((f) => f.name === field)?.values;
+  if (!values) return;
+  const name = `${entity}${field.replace(/(?:^|_)(\w)/g, (_, c: string) => c.toUpperCase())}Enum`;
+  if (!(name in generated)) throw new Error(`igdb-kit exports no ${name} for ${endpoint}.${field}`);
+  return {
+    name,
+    values: Object.entries(values).filter(([key]) => !key.endsWith("_NULL")) as [string, number][],
+  };
+}
+
+/** What each field of a table can hold, where that is a short list. */
+export async function heldIn(endpoint: string): Promise<Record<string, Held>> {
+  const held: Record<string, Held> = {};
+  const first = new Map<string, string>();
+  for (const f of ordered(endpoint)) {
+    if (f.deprecated || f.empty) continue;
+    const e = f.endpoint && (await enumOf(f.endpoint));
+    const list = e
+      ? { name: e.name, values: e.values.map((v) => [v.key, v.id] as [string, number]) }
+      : fixed(endpoint, f.name);
+    if (!list || list.values.length > FEW) continue;
+    const above = first.get(list.name);
+    held[f.name] = above ? { as: above } : list;
+    if (!above) first.set(list.name, f.name);
+  }
+  return held;
+}
 
 /** What the page of the enums says before their list, on the site and in its Markdown. */
 export const ENUMS_INTRO = `# Enums

@@ -12,6 +12,8 @@ test("a long name breaks between its words, and stays the same text", () => {
     ["Watara/QuickShot", ["Watara/", "Quick", "Shot"]],
     ["121", ["121"]],
     ["popular()", ["popular()"]],
+    // The spaces of a name are breaks enough: a bracket stays with its word.
+    ["Game logo (white)", ["Game logo (white)"]],
   ] as const) {
     expect(breaks(name)).toEqual([...parts]);
     expect(breaks(name).join("")).toBe(name);

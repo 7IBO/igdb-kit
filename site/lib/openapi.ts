@@ -1,4 +1,3 @@
-import neverFilled from "../../packages/igdb-kit/codegen/never-filled.json";
 import { endpointNames, endpointSchema, jsonSchema } from "../../packages/igdb-kit/src/schema/index.ts";
 import { opening } from "./opens";
 import { apicalypse, type Consts } from "./query";
@@ -81,8 +80,6 @@ const idsOf = (table: string, { name, keys }: Consts[string]): Json => ({
   "x-enum-varnames": Object.values(keys),
 });
 
-const NEVER = neverFilled as unknown as Record<string, Record<string, string | null> | undefined>;
-
 /** A row as IGDB answers it: a link is an id, or the row itself once one of its fields is asked for. */
 function row(endpoint: Endpoint, consts: Consts): Json {
   const { $schema: _, ...schema } = jsonSchema(endpoint);
@@ -102,10 +99,7 @@ function row(endpoint: Endpoint, consts: Consts): Json {
         : item;
     };
     const { description, deprecated, type, ...rest } = own;
-    const instead = NEVER[endpoint]?.[f.name];
-    const empty = instead !== undefined && `IGDB fills it on no row${instead ? `: read ${instead}` : ""}.`;
-    const said = [description, empty].filter(Boolean).join(" ");
-    const about = { ...(said ? { description: said } : {}), ...(deprecated ? { deprecated } : {}) };
+    const about = { ...(description ? { description } : {}), ...(deprecated ? { deprecated } : {}) };
     properties[f.name] = f.array
       ? { type: "array", items: change(rest.items as Json), ...about }
       : { ...change({ type, ...rest }), ...about };

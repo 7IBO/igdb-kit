@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { told } from "@/lib/advice";
 import { cn } from "@/lib/cn";
 import {
   type Cond,
@@ -203,7 +204,7 @@ function FieldButton({ value, onChange }: { value: string; onChange: (path: stri
                 <>
                   {value.includes(".") && <b className="mono block">{value}</b>}
                   <span className="tip-k">{typeHint(f)}</span>
-                  {f.description || "No description in IGDB's docs."}
+                  {told(f.description, f.advice) || "No description in IGDB's docs."}
                 </>,
               );
           }}
@@ -411,7 +412,7 @@ export function QueryCard() {
         ) : f ? (
           <>
             <span className="tip-k">{typeHint(f)}</span>
-            {f.description || "No description in IGDB's docs."}
+            {told(f.description, f.advice) || "No description in IGDB's docs."}
           </>
         ) : (
           p
@@ -636,7 +637,7 @@ export function QueryCard() {
                 value: f.name,
                 label: f.name,
                 hint: typeHint(f),
-                desc: f.description,
+                desc: told(f.description, f.advice),
               })),
             ]}
             onChange={(v) =>

@@ -2,7 +2,7 @@
 // menus: alphabetical, the fourteen links from a game to other games were
 // spread among fifty names.
 export const gameGroups: [string, string[]][] = [
-  ["Main", ["id", "name", "slug", "summary", "storyline", "url", "version_title"]],
+  ["Main", ["name", "summary", "storyline", "version_title"]],
   ["Release and status", ["first_release_date", "release_dates", "game_status", "game_type"]],
   [
     "Ratings",
@@ -41,8 +41,5 @@ export const gameGroups: [string, string[]][] = [
     "Languages and regions",
     ["alternative_names", "game_localizations", "language_supports", "age_ratings", "multiplayer_modes"],
   ],
-  [
-    "Links and ids",
-    ["websites", "external_games", "executables", "award_entries", "checksum", "created_at", "updated_at"],
-  ],
+  ["Links and ids", ["websites", "external_games", "executables", "award_entries"]],
 ];

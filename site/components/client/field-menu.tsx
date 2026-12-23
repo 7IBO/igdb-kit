@@ -1,6 +1,6 @@
 "use client";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { counts, RARE, share } from "@/lib/advice";
+import { counts, RARE, share, told } from "@/lib/advice";
 import { cn } from "@/lib/cn";
 import { gameGroups } from "@/lib/groups";
 import { linksOf, mainField, type Schema, starSize } from "@/lib/links";
@@ -41,9 +41,6 @@ type Row = {
 const GROUP = new Map(
   gameGroups.flatMap(([label, names], g) => names.map((n, i) => [n, { label, at: g * 100 + i }])),
 );
-
-/** IGDB's own bookkeeping, on every table. */
-const KEPT_BY_IGDB = new Set(["checksum", "created_at", "updated_at"]);
 
 const ids = (f: { endpoint?: string; array: boolean }) =>
   f.array ? `${f.endpoint} ids` : `${singular(f.endpoint ?? "")} id`;
@@ -132,11 +129,10 @@ export function FieldMenu({
     const base = {
       key: f.name,
       label: f.name,
-      // What IGDB's docs get wrong or leave out is told in their place.
-      desc: f.advice ?? f.description,
+      desc: told(f.description, f.advice),
       counts: counts(f, here.endpoint),
       rare: f.empty ? "never filled" : rare && `${rare} of ${here.endpoint.replace(/_/g, " ")}`,
-      group: grouped ? (GROUP.get(f.name)?.label ?? "Other") : undefined,
+      group: grouped ? (GROUP.get(f.name)?.label ?? "Common fields") : undefined,
     };
     if (f.type === "kit")
       return {
@@ -158,7 +154,10 @@ export function FieldMenu({
         path: own,
         all: list.paths,
         rest: ` ${list.paths.length} fields`,
-        desc: f.advice ?? list.gives.replace(/^./, (c) => c.toUpperCase()),
+        desc: told(
+          list.gives.replace(/^./, (c) => c.toUpperCase()),
+          f.advice,
+        ),
         type: f.endpoint,
         into,
         more: list.call
@@ -232,18 +231,13 @@ export function FieldMenu({
   };
   const main = inside && select ? mainField(here.endpoint, via) : "";
   const kit = !inside && !select ? (KIT_FILTERS[endpoint] ?? []) : [];
-  // The name first, then IGDB's order, with what few rows hold and what no
-  // page shows at the end: companies opened on change_date, set on 2% (23/12).
+  // The id first in a condition, where it is what is asked most, and the
+  // field that names the row; then the order of the table (lib/order).
   const named = mainField(here.endpoint, inside ? via : "").split(".")[0];
-  const tier = (f: FieldInfo) => {
-    if (f.name === "id") return 0;
-    if (f.name === named) return 1;
-    if (KEPT_BY_IGDB.has(f.name) || f.filled?.[0] === 0) return 4;
-    return f.filled && f.filled[0] / f.filled[1] < RARE ? 3 : 2;
-  };
   const place = (f: FieldInfo, i: number) => {
-    if (!grouped) return kit.includes(f) ? i - 100 : tier(f) * 1000 + i;
-    return kit.includes(f) ? i - 100 : (GROUP.get(f.name)?.at ?? 10_000 + i);
+    if (kit.includes(f)) return i - 100;
+    if (grouped) return GROUP.get(f.name)?.at ?? 10_000 + i;
+    return f.name === "id" ? 0 : f.name === named ? 1 : 2 + i;
   };
   const found = [...kit, ...list]
     // Typed "franchise", the field everyone wants is franchises: the one it

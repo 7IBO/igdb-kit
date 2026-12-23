@@ -625,11 +625,13 @@ function Missing({
           <Breaks>{names.join(", ")}</Breaks>
         </b>
         {of.length > 3 && ` and ${of.length - 3} more`}.
-        {f.filled &&
-          of.length === 1 &&
-          !better &&
-          ` ${f.empty ? f.advice : `Filled on ${share(...f.filled)} of ${table.replace(/_/g, " ")}.`}`}
-        {better && ` ${better.advice}`}
+        {f.empty
+          ? ` IGDB never fills ${of.length > 1 ? f.name : "it"}.`
+          : better
+            ? ` ${better.advice}`
+            : f.filled &&
+              of.length === 1 &&
+              ` Filled on ${share(...f.filled)} of ${table.replace(/_/g, " ")}.`}
       </p>
       {better?.use && (
         <button type="button" className="btn sm" onClick={() => onUse(better.name, better.use as string)}>

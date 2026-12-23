@@ -852,11 +852,16 @@ button.hv {
 .frow {
   padding: 8px 0;
 }
+.fhd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+}
 .frow .n {
   font: 500 13px var(--font-geist-mono);
 }
 .frow .ty {
-  margin-left: 8px;
   font: 12px var(--font-geist-mono);
   color: var(--tx3);
 }
@@ -870,12 +875,10 @@ button.hv {
   white-space: nowrap;
 }
 .frow .ins {
-  margin-left: 8px;
   font-size: 12px;
   color: var(--ok);
 }
 .frow .dep {
-  margin-left: 8px;
   font-size: 12px;
   color: var(--warn);
 }
@@ -909,26 +912,50 @@ button.hv {
 .fgroup > div {
   padding: 0 0 8px 16px;
 }
-.rel {
-  display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
-  gap: 12px;
-  padding: 4px 0;
-  font: 13px var(--font-geist-mono);
+/* The values a field can hold, under it: the enum, then each name with its id. */
+.frow .vals {
+  margin-top: 4px;
+  font: 12px / 20px var(--font-geist-mono);
 }
-.rel span {
-  color: var(--tx2);
+.frow .vals code {
+  color: var(--tx);
 }
-.links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  font: 13px var(--font-geist-mono);
-}
-.small-h {
-  margin: 20px 0 8px;
-  font-size: 13px;
+.frow .vals b {
+  font-weight: 400;
   color: var(--tx3);
+}
+/* The fields every table has: named on one line, told on a click. */
+.fgroup.shared {
+  margin-top: 8px;
+}
+.fgroup.shared > summary {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 44px;
+  padding: 10px 0;
+}
+.fgroup.shared > summary small {
+  margin-left: 12px;
+}
+/* Columns as wide as the longest name, which the card counts in letters. */
+.rels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--w), 100%), 1fr));
+  column-gap: 12px;
+  font: 13px var(--font-geist-mono);
+}
+.rel {
+  padding: 4px 0;
+}
+.card > h2 + .rels,
+.rels + .fgroup {
+  margin-top: 8px;
+}
+.card > .fgroup:last-child > .rels {
+  padding-bottom: 0;
+}
+.card > .note {
+  margin: 12px 0 0;
 }
 
 /* Search dialog */
@@ -1137,9 +1164,10 @@ button.hv {
   .main {
     padding: 20px 16px 64px;
   }
-  .rel {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
+  /* The names under their title, from its first letter. */
+  .fgroup.shared > summary small {
+    flex-basis: 100%;
+    margin-left: 18px;
   }
   h1 {
     font-size: 24px;
@@ -1385,8 +1413,7 @@ li {
   .frow .ins {
     font-size: 12px;
   }
-  .rel a,
-  .links a {
+  .rel a {
     display: inline-block;
     min-height: 24px;
     line-height: 24px;
@@ -1504,7 +1531,7 @@ li {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  margin-bottom: 8px;
+  margin: 12px 0 8px;
 }
 .fhead .ctl {
   width: 280px;
@@ -2714,7 +2741,6 @@ pre.code .cs,
   display: inline-block;
   max-width: 100%;
 }
-.links a,
 .rel,
 .adds a,
 .adds code,

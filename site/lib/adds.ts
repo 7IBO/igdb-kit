@@ -1,6 +1,6 @@
 // What igdb-kit adds to one endpoint, beyond what IGDB's API answers: shown
 // on its reference page, each line with the guide section that shows it.
-// The lines come from the guides; a table not listed gets the common lines.
+import { guides } from "./guides";
 import { IMAGES } from "./images";
 import { rowsHref } from "./links";
 import { fields } from "./schema";
@@ -9,7 +9,6 @@ import { fields } from "./schema";
 type Add = { code: string; text: string; guide: string; href?: string };
 
 const G = {
-  read: "queries#reading-results",
   named: "queries#by-name",
   dates: "queries#dates",
   games: "queries#filters-made-for-games",
@@ -171,16 +170,6 @@ const BY: Record<string, Add[]> = {
   ],
 };
 
-const COMMON: Add[] = [
-  { code: "first(), findById()", text: "One row or null, not a list of one.", guide: G.read },
-  {
-    code: "withCount()",
-    text: "The rows and the total, in one request.",
-    guide: G.read,
-  },
-  { code: "iterate()", text: "Every row, page after page.", guide: G.read },
-];
-
 /**
  * imageUrl() on a table of images and on every table that links to one: for a
  * company, the logo is what it is first asked for, and nothing said how (23/12).
@@ -199,10 +188,63 @@ function imageOf(endpoint: string): Add[] {
   ];
 }
 
-/** What igdb-kit adds to an endpoint. Its enum, when it has one, is said in full above it. */
-export function addsOf(endpoint: string, named = false): Add[] {
-  const own = BY[endpoint] ?? [];
-  // A table with helpers of its own shows them; the common lines stay in the
-  // comparison guide, linked under the list.
-  return [...own, ...imageOf(endpoint), ...(own.length || named ? [] : COMMON)];
+/**
+ * What igdb-kit adds to an endpoint. What it adds to them all, first() or
+ * iterate(), is told once in the guides: it stood on 45 pages (23/12).
+ */
+export const addsOf = (endpoint: string): Add[] => [...(BY[endpoint] ?? []), ...imageOf(endpoint)];
+
+const RELATED = "linked-data#the-games-of-a-series-or-a-studio";
+const EDITIONS = "linked-data#dlcs-editions-and-series";
+const BY_GAME = "linked-data#rows-that-link-to-a-game";
+const LINKS = "display#studios-and-stores";
+const FROM_A_STORE = ["finding-games#ids-from-a-store", "playstation"];
+const NAMES = ["languages#genres-themes-and-other-labels", "queries#by-name"];
+/** The guides that start from one table, or the part of one that does. */
+const GUIDES: Record<string, string[]> = {
+  games: ["display", "finding-games", "queries"],
+  search: ["finding-games"],
+  alternative_names: ["finding-games#a-search-box", "languages#every-title-of-a-game"],
+  external_games: FROM_A_STORE,
+  external_game_sources: FROM_A_STORE,
+  release_dates: ["releases"],
+  release_date_regions: ["releases"],
+  release_date_statuses: ["releases#window-and-statuses"],
+  date_formats: ["releases#precision"],
+  popularity_primitives: ["popularity"],
+  popularity_types: ["popularity#which-measure"],
+  covers: ["display#images"],
+  artworks: ["display#images"],
+  screenshots: ["display#images"],
+  logos: ["display#images"],
+  image_types: ["display#images"],
+  websites: [LINKS],
+  website_types: [LINKS],
+  involved_companies: [LINKS, RELATED],
+  companies: [RELATED],
+  collections: [RELATED],
+  collection_memberships: [RELATED],
+  collection_relations: [RELATED],
+  game_versions: [EDITIONS],
+  game_types: [EDITIONS],
+  game_time_to_beats: [BY_GAME],
+  language_supports: ["languages"],
+  languages: ["languages"],
+  game_localizations: ["languages#every-title-of-a-game"],
+  regions: ["languages#every-title-of-a-game"],
+  genres: NAMES,
+  themes: NAMES,
+  platforms: ["queries#by-name"],
+};
+
+/** The address of a guide, or of a part of one: "display#images". */
+export const guideHref = (at: string) => `/guides/${at}`;
+
+export async function guidesFrom(endpoint: string) {
+  const all = await guides();
+  return (GUIDES[endpoint] ?? []).map((at) => {
+    const guide = all.find((x) => x.slug === at.split("#")[0]);
+    if (!guide) throw new Error(`/reference/${endpoint} names the guide ${at}, which does not exist`);
+    return { href: guideHref(at), title: guide.title };
+  });
 }

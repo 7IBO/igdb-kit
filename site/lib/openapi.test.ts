@@ -44,5 +44,7 @@ test("a link is an id, by name when it is a fixed value, or its row", () => {
 test("the OpenAPI file names each of igdb-kit's enums, and the fields IGDB leaves empty", async () => {
   for (const { name, keys } of Object.values(await constants()))
     expect(doc.components.schemas?.[`${name}Id`]?.enum).toEqual(Object.keys(keys).map(Number));
-  expect(doc.components.schemas?.ReleaseDate?.properties?.d?.description).toContain("on no row: read date.");
+  expect(doc.components.schemas?.ReleaseDate?.properties?.d?.description).toContain(
+    "Never filled: read date instead",
+  );
 });

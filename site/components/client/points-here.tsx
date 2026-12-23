@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
 import { Fragment } from "react";
+import { article, singular } from "@/lib/query";
 import type { Pointed } from "./store";
 
+/** Tables named after the first, before the others are only counted. */
 const SHOWN = 2;
 
 /**
@@ -12,32 +14,32 @@ const SHOWN = 2;
  */
 export function PointsHere({
   endpoint,
-  pointing,
+  pointing: [first, ...others],
   className,
 }: {
   endpoint: string;
   pointing: Pointed[];
   className?: string;
 }) {
-  if (!pointing.length) return null;
-  const more = pointing.length - SHOWN;
+  if (!first) return null;
+  const row = singular(endpoint).replace(/_/g, " ");
+  const more = others.length - SHOWN;
   return (
     <p className={className}>
-      No field lists{" "}
-      {pointing.slice(0, SHOWN).map((p, i) => (
+      From {article(row)} {row} to its {first.table.replace(/_/g, " ")}: filter{" "}
+      <Link className="mono" href={first.href}>
+        {first.table}
+      </Link>{" "}
+      on <span className="mono">{first.field}</span>.{others.length > 0 && " The same for "}
+      {others.slice(0, SHOWN).map((p, i) => (
         <Fragment key={p.table}>
-          {i > 0 && (more > 0 ? ", " : " or ")}
+          {i > 0 && (more > 0 ? ", " : " and ")}
           <Link className="mono" href={p.href}>
             {p.table}
           </Link>
         </Fragment>
       ))}
-      {more > 0 && ` or ${more} more`}: they link to <span className="mono">{endpoint}</span>. Start from
-      them, or read them grouped with{" "}
-      <Link className="mono" href="/functions/rows#findBy">
-        findBy()
-      </Link>
-      .
+      {others.length > 0 && (more > 0 ? ` and ${more} more.` : ".")}
     </p>
   );
 }

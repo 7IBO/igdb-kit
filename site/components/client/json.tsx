@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { told } from "@/lib/advice";
 import type { Note } from "@/lib/explain";
 import { sizeIn } from "@/lib/images";
 import {
@@ -492,7 +493,7 @@ function JsonTree({
               <b>{l.key}</b> {f.array ? "array of " : ""}
               {f.endpoint}
               <br />
-              {f.description}
+              {told(f.description, f.advice)}
             </>,
             () => openLink(l.path, `${l.endpoint}.${l.key}`, f.endpoint as string, ids, null),
           )}
@@ -508,7 +509,7 @@ function JsonTree({
           <>
             <b>{l.key}</b> {f.type === "relation" ? `${f.array ? "array of " : ""}${f.endpoint}` : f.type}
             <br />
-            {f.description}
+            {told(f.description, f.advice)}
           </>,
           false,
         )}
@@ -718,7 +719,7 @@ export function TypeView({
             <>
               <b>{f.name}</b> {f.type === "relation" ? `${f.array ? "array of " : ""}${f.endpoint}` : f.type}
               <br />
-              {f.description}
+              {told(f.description, f.advice)}
             </>,
             false,
           )

@@ -4,7 +4,7 @@ import { endpoints, removedFields } from "../../packages/igdb-kit/src/generated/
 import { endpointNames, endpointSchema } from "../../packages/igdb-kit/src/schema/index.ts";
 import fill from "../data/fill.json";
 import { ADVICE } from "./advice";
-import { gameGroups } from "./groups";
+import { IMAGES, imageSrc } from "./images";
 import type { Pointing } from "./links";
 import { KIT_FILTERS } from "./query";
 import side from "./side.json";
@@ -80,13 +80,23 @@ const tables = fill.tables as unknown as Record<
 export const USED = fill.used as unknown as Record<string, number[]>;
 /** The day the rows were counted. */
 export const COUNTED = fill.measured;
-/** A field IGDB lists and never fills, with the one that holds the same. Another table's is said, not offered. */
+/**
+ * A field IGDB lists and never fills, as igdb-kit's description of it says,
+ * with the one that holds the same. Another table's is said, not offered.
+ */
 const emptyField = (instead: string | null) => ({
   empty: true,
-  advice: `IGDB never fills it${instead ? `: ${instead} holds the same` : ""}.`,
   use: instead?.includes(".") ? undefined : (instead ?? undefined),
 });
+/** What IGDB's line leaves out, and how the address of an image is made of its id. */
+const adviceOf = (endpoint: string, field: string) => {
+  const own = ADVICE[`${endpoint}.${field}`];
+  const image = field === "image_id" && IMAGES[endpoint];
+  if (image) return { advice: `Its address: ${imageSrc("{image_id}", image)}` };
+  return own ? { advice: own.say, use: own.use } : {};
+};
 const read = new Map<string, Field[]>();
+/** The fields of a table as IGDB lists them. Shown to a reader, they come in the order of lib/order. */
 export function fields(endpoint: string): Field[] {
   const known = read.get(endpoint);
   if (known) return known;
@@ -105,9 +115,7 @@ export function fields(endpoint: string): Field[] {
       : {}),
     ...(t?.lists[f.name] ? { lists: t.lists[f.name] } : {}),
     ...(t?.bytes[f.name] ? { bytes: t.bytes[f.name] } : {}),
-    ...(ADVICE[`${endpoint}.${f.name}`]
-      ? { advice: ADVICE[`${endpoint}.${f.name}`].say, use: ADVICE[`${endpoint}.${f.name}`].use }
-      : {}),
+    ...adviceOf(endpoint, f.name),
     ...(f.name in never ? emptyField(never[f.name] ?? null) : {}),
   }));
   // A field with a better one comes after it, wherever fields are listed.
@@ -158,44 +166,20 @@ const grouped = new Set([...mostUsed, ...sideGroups.flatMap((g) => g.endpoints)]
 const rest = allEndpoints.filter((e) => !grouped.has(e));
 if (rest.length) sideGroups.push({ label: "Other", endpoints: rest });
 
-export function groupsOf(endpoint: string, list: Field[]) {
-  if (endpoint !== "games") return [{ label: "All fields", fields: list }];
-  const byName = new Map(list.map((f) => [f.name, f]));
-  const used = new Set<string>();
-  const groups = gameGroups.map(([label, names]) => ({
-    label,
-    fields: names.flatMap((n) => {
-      const f = byName.get(n);
-      if (!f) return [];
-      used.add(n);
-      return [f];
-    }),
-  }));
-  const left = list.filter((f) => !used.has(f.name));
-  if (left.length) groups.push({ label: "Other", fields: left });
-  return groups;
-}
-
+/**
+ * The fields of other tables that hold ids of this one, and those of them no
+ * field of its own answers: a genre lists no game. A search result is found
+ * by words, never by the id it holds, so its fields are left out.
+ */
 export function relations(endpoint: string) {
-  const own = fields(endpoint).filter((f) => f.endpoint);
-  const byTarget = new Map<string, string[]>();
-  for (const f of own) byTarget.set(f.endpoint!, [...(byTarget.get(f.endpoint!) ?? []), f.name]);
-  const renamed = [...byTarget]
-    .filter(([t, names]) => !(names.length === 1 && names[0] === t))
-    .sort(([a], [b]) => (a === endpoint ? -1 : b === endpoint ? 1 : a.localeCompare(b)));
-  const same = [...byTarget]
-    .filter(([t, names]) => names.length === 1 && names[0] === t)
-    .map(([t]) => t)
-    .sort();
+  const own = new Set(fields(endpoint).map((f) => f.endpoint));
   const from: Pointing[] = [];
   for (const other of allEndpoints) {
-    if (other === endpoint) continue;
+    if (other === endpoint || other === "search") continue;
     for (const f of fields(other))
-      if (f.endpoint === endpoint) from.push({ table: other, field: f.name, list: f.array });
+      if (f.endpoint === endpoint && !f.empty) from.push({ table: other, field: f.name, list: f.array });
   }
-  // Search answers rows of every table, by words: nothing is looked up there by id.
-  const oneWay = from.filter((p) => !byTarget.has(p.table) && p.table !== "search");
-  return { renamed, same, from, oneWay };
+  return { from, oneWay: from.filter((p) => !own.has(p.table)) };
 }
 
 /** What a table holds, where its name does not say it: over its page, in the list and in search results. */

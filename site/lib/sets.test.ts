@@ -35,12 +35,14 @@ test("every advice is on a field IGDB has, and so is the one it names", () => {
 });
 
 test("the counts are said when a field is often empty, or long", () => {
-  expect(counts({ filled: [1348, 396735] }, "games")).toBe("On 0.3% of games");
-  expect(counts({ filled: [390000, 396735], lists: [46, 2790, 60] }, "games")).toBe("Often 46, up to 2,790");
+  expect(counts({ filled: [1348, 396735] }, "games")).toBe("Filled on 0.3% of games.");
+  expect(counts({ filled: [390000, 396735], lists: [46, 2790, 60] }, "games")).toBe(
+    "Often 46 per game, up to 2,790.",
+  );
   expect(counts({ filled: [390000, 396735], lists: [2, 9, 2] }, "games")).toBeNull();
   expect([share(0, 10), share(1, 100000), share(9999, 10000), share(5, 5)]).toEqual([
     "0%",
-    "under 0.1%",
+    "less than 0.1%",
     "99%",
     "100%",
   ]);

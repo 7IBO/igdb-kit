@@ -1,19 +1,19 @@
 // Every page of the docs as Markdown, at its address with .md after it: what an assistant reads and
 // what Copy page copies. Written from the same sources as the pages. Its links are whole and lead to
 // Markdown too, so they still work once the text is pasted somewhere else.
-import { addsOf } from "./adds";
-import { counts } from "./advice";
+import { addsOf, guideHref, guidesFrom } from "./adds";
+import { counts, told } from "./advice";
 import { changelogText } from "./changelog";
-import { ENUMS_INTRO, type Enum, enumOf, enums } from "./enums";
+import { ENUMS_INTRO, type Enum, enumOf, enums, type Held, heldIn } from "./enums";
 import { listed, TOPICS, topicEntries, topicText } from "./functions";
 import { grouped, guideOrder, guidePath, guides, guideText, packageFile, taught } from "./guides";
 import { opening } from "./opens";
-import { apicalypse, constsOf, kitCode, type QueryState } from "./query";
+import { groupsOf } from "./order";
+import { apicalypse, article, constsOf, kitCode, type QueryState, singular } from "./query";
 import {
   allEndpoints,
   type Field,
   fieldOf,
-  fields,
   leads,
   mostUsed,
   relations,
@@ -115,31 +115,60 @@ async function enumText(e: Enum) {
   ];
 }
 
-/** One endpoint: its values when igdb-kit has an enum of them, a query to start from, its fields, what links to it. */
-async function endpointText(e: string) {
-  const own = await enumOf(e);
-  const rows = fields(e).map((f) => {
-    const said = [
+const listText = (h: Held) =>
+  "as" in h
+    ? `The same values as \`${h.as}\`.`
+    : `${h.name}: ${h.values.map(([key, id]) => `${key} ${id}`).join(", ")}.`;
+
+/** The fields as the page groups them. The ones nearly every table has are told in a line. */
+async function fieldsText(e: string) {
+  const held = await heldIn(e);
+  const { own, shared } = groupsOf(e);
+  const row = (f: Field) => {
+    const list = held[f.name];
+    const text = told(
       f.description,
       f.deprecated && "Deprecated.",
       f.advice,
       f.use && !f.empty && `Take \`${f.use}\` instead.`,
-      counts(f, e) && `${counts(f, e)}.`,
-    ];
-    // IGDB leaves the full stop out of most of its lines.
-    const text = said.filter(Boolean).map((t) => `${t}`.trim().replace(/([^.!?])$/, "$1."));
-    return `| \`${f.name}\` | ${typeOf(f)} | ${cell(text.join(" "))} |`;
-  });
-  const adds = addsOf(e, Boolean(own)).map(
-    (a) => `- [\`${a.code}\`](${a.href ?? `/guides/${a.guide}`}): ${a.text}`,
+      counts(f, e),
+      list && listText(list),
+    );
+    return `| \`${f.name}\` | ${typeOf(f)} | ${cell(text)} |`;
+  };
+  const groups = own.map(
+    (g) =>
+      `${g.label ? `### ${g.label}\n\n` : ""}| Field | Type | What it holds |\n|---|---|---|\n${g.fields.map(row).join("\n")}`,
   );
-  const from = relations(e).from.map((p) => `\`${p.table}.${p.field}\``);
+  const common = shared.map((f) => `\`${f.name}\` ${f.type}${f.empty ? ", never filled" : ""}`);
+  return `## Fields\n\n${groups.join("\n\n")}\n\n${own.some((g) => g.label) ? "### Common fields\n\n" : "Common fields: "}${common.join(", ")}. \`id\` is always returned. Timestamps are in Unix seconds, UTC.`;
+}
+
+/** The fields of other tables that hold ids of this one, and how to read them from here. */
+function linkedText(e: string) {
+  const { from, oneWay } = relations(e);
+  if (!from.length) return [];
+  const way = oneWay.find((p) => p.table === "games") ?? oneWay[0];
+  const row = singular(e).replace(/_/g, " ");
+  const how = way
+    ? `From ${article(row)} ${row} to its ${way.table.replace(/_/g, " ")}: filter \`${way.table}\` on \`${way.field}\`.`
+    : "";
+  // The sentence names the only one.
+  const list = way && from.length === 1 ? "" : from.map((p) => `\`${p.table}.${p.field}\``).join(", ");
+  return [["## Linked from", how, list].filter(Boolean).join("\n\n")];
+}
+
+/** One endpoint: its values when igdb-kit has an enum of them, a query to start from, its fields, what links to it. */
+async function endpointText(e: string) {
+  const own = await enumOf(e);
+  const adds = addsOf(e).map((a) => `- [\`${a.code}\`](${a.href ?? guideHref(a.guide)}): ${a.text}`);
+  const read = (await guidesFrom(e)).map((g) => `[${g.title}](${g.href})`);
   return [
     `# ${title(e)}`,
-    `${leadOf(e)} In igdb-kit, \`igdb.${e}\`. Over HTTP, \`POST https://api.igdb.com/v4/${e}\`.${searchable(e) ? " It can be searched by words." : ""}`,
+    `${leadOf(e)} In igdb-kit, \`igdb.${e}\`. Over HTTP, \`POST https://api.igdb.com/v4/${e}\`.${searchable(e) ? " It can be searched by words." : ""}${read.length ? ` Guides: ${read.join(", ")}.` : ""}`,
     ...(own ? await enumText(own) : [await queryText(opening(e))]),
-    `## Fields\n\n| Field | Type | What it holds |\n|---|---|---|\n${rows.join("\n")}`,
-    ...(from.length ? [`## Linked from\n\n${from.join(", ")}`] : []),
+    await fieldsText(e),
+    ...linkedText(e),
     ...(adds.length ? [`## What igdb-kit adds\n\n${adds.join("\n")}`] : []),
     "",
   ].join("\n\n");

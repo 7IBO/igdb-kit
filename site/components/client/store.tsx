@@ -71,7 +71,8 @@ type Ctx = {
 const ON_LIST: Partial<Record<Cond["op"], Cond["op"]>> = { in: "any", notIn: "none" };
 const ON_ONE: Partial<Record<Cond["op"], Cond["op"]>> = { any: "in", none: "notIn" };
 
-export type Pointed = { table: string; href: string };
+/** A table whose rows hold an id of this one, the field that does, and its page. */
+export type Pointed = { table: string; field: string; href: string };
 /** A query the page opens with, and what the form needs to know of its table. */
 export type Opening = {
   query: QueryState;

@@ -1,20 +1,17 @@
 "use client";
-import type { FieldInfo } from "@/lib/query";
 import { QueryCard } from "./client/builder";
 import { CodePanel } from "./client/code";
 import { EnumCard } from "./client/enum-card";
-import { FieldsCard } from "./client/fields";
+import { FieldsCard, type FieldsOf } from "./client/fields";
 import { ResponsePanel } from "./client/response";
-import { type EnumOf, type Opening, type Pointed, Provider, useQ } from "./client/store";
+import { type EnumOf, type Opening, Provider, useQ } from "./client/store";
 
 type Page = {
   /** The page's table, whichever one its query asks. */
   endpoint: string;
-  fields: FieldInfo[];
-  groups: { label: string; fields: FieldInfo[] }[];
-  /** The tables that link to this one, which has no field for them, each with its page. */
-  pointing: Pointed[];
-  relations: React.ReactNode;
+  fields: FieldsOf;
+  /** The other tables whose rows hold an id of this one. */
+  linked: React.ReactNode;
   /** The page's title block, in the left column so the code and its answer start at the top. */
   head: React.ReactNode;
   /** What igdb-kit adds to the table: under the form on a wide screen, under the answer on a phone. */
@@ -40,7 +37,7 @@ export function Playground({
   );
 }
 
-function Columns({ endpoint, fields, groups, pointing, relations, head, adds, counted }: Page) {
+function Columns({ endpoint, fields, linked, head, adds, counted }: Page) {
   // Another table starts a form and an answer of its own.
   const { s } = useQ();
   return (
@@ -56,14 +53,8 @@ function Columns({ endpoint, fields, groups, pointing, relations, head, adds, co
       </div>
       <div className="cb">
         {adds}
-        <FieldsCard
-          endpoint={endpoint}
-          groups={groups}
-          total={fields.length}
-          counted={counted}
-          pointing={pointing}
-        />
-        {relations}
+        <FieldsCard endpoint={endpoint} {...fields} counted={counted} />
+        {linked}
       </div>
     </div>
   );

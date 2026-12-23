@@ -5,7 +5,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import tables from "../../packages/igdb-kit/codegen/reference-tables.json";
 import { createLabels, en } from "../../packages/igdb-kit/src/i18n/index.ts";
-import { allEndpoints, fields, USED } from "../lib/schema.ts";
+import { ordered } from "../lib/order.ts";
+import { allEndpoints, USED } from "../lib/schema.ts";
 import { az, rowLabel } from "../lib/tables.ts";
 import { functions, runnable } from "./functions.ts";
 
@@ -14,7 +15,7 @@ const pub = fileURLToPath(new URL("../public/", import.meta.url));
 await mkdir(pub, { recursive: true });
 const schema: Record<string, unknown[]> = {};
 for (const e of allEndpoints) {
-  schema[e] = fields(e).map((f) => [
+  schema[e] = ordered(e).map((f) => [
     f.name,
     f.type,
     f.array ? 1 : 0,
@@ -27,6 +28,7 @@ for (const e of allEndpoints) {
     f.use ?? "",
     f.lists ?? 0,
     f.bytes ?? 0,
+    f.empty ? 1 : 0,
   ]);
 }
 await writeFile(`${pub}schema.json`, JSON.stringify(schema));

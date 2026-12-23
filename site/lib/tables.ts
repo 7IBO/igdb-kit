@@ -18,6 +18,7 @@ type Row = [
   string,
   [usual: number, most: number, mean: number] | 0,
   number,
+  number,
 ];
 let schemaP: Promise<Record<string, FieldInfo[]>> | null = null;
 export function schema() {
@@ -41,6 +42,7 @@ export function schema() {
               use,
               lists,
               bytes,
+              empty,
             ]) => ({
               name,
               type,
@@ -54,6 +56,7 @@ export function schema() {
               use: use || undefined,
               lists: lists || undefined,
               bytes: bytes || undefined,
+              empty: empty === 1,
             }),
           ),
         ]),
