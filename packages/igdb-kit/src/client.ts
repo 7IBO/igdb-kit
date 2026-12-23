@@ -363,6 +363,7 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
   const runner: QueryRunner = {
     labels: options.labels,
     run: async (request: QueryRequest, runOptions?: ExecuteOptions): Promise<RawResponse> => {
+      await transport.answered();
       // Company names (`developedBy("Nintendo")`) become ids first: their cache and batch keys are the ids.
       const sent = request.lookups?.length ? await resolveLookups(request, runner, runOptions) : request;
       return cached(
@@ -401,14 +402,15 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
           execute,
         ),
       ),
-    webhooks: new Webhooks((method, path, body, requestOptions) =>
-      transport.request(
+    webhooks: new Webhooks(async (method, path, body, requestOptions) => {
+      await transport.answered();
+      return transport.request(
         method,
         path,
         { body, contentType: body === undefined ? undefined : "application/x-www-form-urlencoded" },
         requestOptions,
-      ),
-    ),
+      );
+    }),
     popularitySnapshot: (snapshotOptions: PopularitySnapshotOptions = {}) =>
       popularitySnapshot(
         new Query<EndpointName, PopularityRow>(runner, "popularity_primitives", {
@@ -426,6 +428,7 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
       rawOptions: ExecuteOptions & { withCount?: boolean | undefined } = {},
     ) => {
       const { withCount, ...runOptions } = rawOptions;
+      await transport.answered();
       const response = await transport.send(path, body, runOptions);
       return withCount ? { data: response.data, total: response.total ?? null } : response.data;
     },

@@ -142,6 +142,24 @@ export class Transport {
     this.baseUrl = (options.baseUrl ?? "https://api.igdb.com/v4").replace(/\/$/, "");
   }
 
+  /**
+   * Waits for ever where Next.js would never answer. With Cache Components, it prepares pages ahead
+   * of their visits, and a `fetch` made there outside `"use cache"` is not sent: it rejects once the
+   * page is ready. A query started there must share nothing: a visitor's identical query waited with
+   * it, then failed after 30 s, and a cached function in its batch kept the page from being ready.
+   *
+   * Next.js's own `fetch` says where that is: with a signal already aborted, it sends nothing
+   * elsewhere and rejects at once.
+   */
+  async answered(): Promise<void> {
+    if (!patchedByNext(this.fetchFn) && !patchedByNext(globalThis.fetch)) return;
+    try {
+      await this.fetchFn("data:,", { method: "POST", signal: AbortSignal.abort() });
+    } catch (error) {
+      if ((error as { digest?: unknown } | undefined)?.digest === "HANGING_PROMISE_REJECTION") throw error;
+    }
+  }
+
   /** Sends an Apicalypse query. */
   send(path: string, body: string, options: SendOptions = {}): Promise<RawResponse> {
     return this.request("POST", path, { body, contentType: "text/plain" }, options);
@@ -295,6 +313,10 @@ export class Transport {
     await sleep(delayMs, signal);
     return true;
   }
+}
+
+function patchedByNext(fetchFn: typeof fetch): boolean {
+  return (fetchFn as { __nextPatched?: unknown } | undefined)?.__nextPatched === true;
 }
 
 function parseBody(text: string, headers: Headers, context: IGDBErrorOptions): unknown {

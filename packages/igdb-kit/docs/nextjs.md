@@ -102,17 +102,15 @@ export default function Loading() {
 
 ## An answer that must be fresh
 
-A query outside `"use cache"` runs at every visit. Write `await connection()` before it, in a component of its own:
+A query outside `"use cache"` runs at every visit. Put it in a component of its own, inside `<Suspense>`, and the rest of the page does not wait for it:
 
 ```tsx
 // app/page.tsx
 import { PopularityType } from "igdb-kit";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import { igdb } from "@/lib/igdb";
 
 async function PlayedNow() {
-  await connection();
   const top = await igdb.games
     .select("name")
     .limit(10)
@@ -128,8 +126,6 @@ export default function Page() {
   );
 }
 ```
-
-Without that line, Next.js starts the query while it prepares the page and never gives it an answer: a visitor can wait 30 seconds for an error.
 
 ## Next
 
