@@ -4,6 +4,7 @@ import { Marked } from "marked";
 import { createHighlighter } from "shiki";
 import { breaks } from "./breaks";
 import { DEMOS, demoFor } from "./demos";
+import { EXAMPLES } from "./examples.gen";
 import { functionPages, type Guide, topicText } from "./functions";
 import { CHANGELOG_FILE, releaseDates } from "./releases";
 import { allEndpoints } from "./schema";
@@ -93,8 +94,11 @@ async function taught() {
 export async function functionTopic(slug: string) {
   const where = await taught();
   const [page, markdown] = await Promise.all([topicText(slug, true, where), topicText(slug, false, where)]);
-  // Their examples are not the guides': a demo would answer another call.
-  return { html: await render(page, { names: true, example: () => undefined }), markdown };
+  // Their examples run too, each its own: a demo of the guides would answer another call.
+  const runs = new Map(
+    Object.entries(EXAMPLES).map(([key, e]) => [annotate(e.code.trim()).code, `fn-${key}`]),
+  );
+  return { html: await render(page, { names: true, example: (code) => runs.get(code.trim()) }), markdown };
 }
 
 /** The enums' names and their tables, so that `Platform.PlayStation5` in a text opens on its value. */

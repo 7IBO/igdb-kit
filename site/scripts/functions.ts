@@ -435,11 +435,9 @@ export function functions(): Entry[] {
   return out;
 }
 
-/**
- * The examples of igdb-kit's comments, compiled against its source: what is
- * wrong with them. A name an example takes for granted (`db`, `ids`) is not.
- */
-export function exampleErrors(): string[] {
+/** One example of a comment, as a module: what it takes from igdb-kit imported, `igdb` declared. */
+type Example = { key: string; code: string; own: string; used: string[]; from: Map<string, string> };
+function examples(): Example[] {
   const from = new Map<string, string>();
   for (const file of [...Object.values(ENTRIES), "i18n/fr.ts"]) {
     const module = checker.getSymbolAtLocation(program.getSourceFile(SRC + file) as ts.SourceFile);
@@ -451,22 +449,32 @@ export function exampleErrors(): string[] {
       )
         if (!from.has(e.name)) from.set(e.name, file);
   }
-  const keys: string[] = [];
-  const files = new Map<string, string>();
-  for (const e of functions())
-    for (const [, code = ""] of e.doc.matchAll(/```ts\n([\s\S]*?)```/g)) {
-      const own = code.replace(/^import .*$/gm, "");
+  return functions().flatMap((e) =>
+    [...e.doc.matchAll(/```ts\n([\s\S]*?)```/g)].map(([, code = ""]) => {
+      const own = code.replace(/^import .*$/gm, "").replace(/^export /gm, "");
       const used = [...new Set(own.match(/\b[A-Za-z_]\w*\b/g))].filter(
         (n) => from.has(n) && !new RegExp(`(const|let) (${n}\\b|\\{[^}]*\\b${n}\\b)`).test(own),
       );
-      const imports = used.map((n) => `import { ${n} } from "${SRC}${from.get(n)?.replace(".ts", "")}";`);
-      const name = `${SRC}example-${keys.length}.ts`;
-      keys.push(`${e.of ? `${e.of}.` : ""}${e.name}`);
-      files.set(
-        name,
-        `${imports.join("\n")}\nimport type { IGDBClient } from "${SRC}index";\n${/const igdb\b/.test(own) ? "" : "declare const igdb: IGDBClient;"}\nexport {};\n${own.replace(/^export /gm, "")}`,
-      );
-    }
+      return { key: `${e.of ? `${e.of}.` : ""}${e.name}`, code, own, used, from };
+    }),
+  );
+}
+const importOf = (n: string, x: Example, at: string) =>
+  `import { ${n} } from "${at}${x.from.get(n)?.replace(".ts", "")}";`;
+
+/** Names an example takes from its reader (locale, db, secret), and what an unknown one leads to. */
+const UNDECLARED = [2304, 2552, 2580, 2582, 2591, 2867, 2868, 7006, 7031, 18004];
+
+/** Each example of the comments with what the compiler says of it. */
+function compiled() {
+  const all = examples();
+  const nameOf = (at: number) => `${SRC}example-${at}.ts`;
+  const files = new Map(
+    all.map((x, at) => [
+      nameOf(at),
+      `${x.used.map((n) => importOf(n, x, SRC)).join("\n")}\nimport type { IGDBClient } from "${SRC}index";\n${/const igdb\b/.test(x.own) ? "" : "declare const igdb: IGDBClient;"}\nexport {};\n${x.own}`,
+    ]),
+  );
   const host = ts.createCompilerHost(program.getCompilerOptions());
   const { getSourceFile, fileExists } = host;
   host.fileExists = (f) => files.has(f) || fileExists(f);
@@ -476,16 +484,69 @@ export function exampleErrors(): string[] {
       ? (program.getSourceFile(f) ?? getSourceFile(f, target))
       : ts.createSourceFile(f, text, target);
   };
-  const all = ts.createProgram([...files.keys()], program.getCompilerOptions(), host, program);
-  return [...files.keys()].flatMap((f, at) => {
-    const file = all.getSourceFile(f);
-    return [...all.getSyntacticDiagnostics(file), ...all.getSemanticDiagnostics(file)]
-      .filter((d) => ![2304, 2552, 2580, 2582, 2591, 2867, 2868, 7006, 7031, 18004].includes(d.code))
+  const built = ts.createProgram([...files.keys()], program.getCompilerOptions(), host, program);
+  return all.map((x, at) => {
+    const file = built.getSourceFile(nameOf(at)) as ts.SourceFile;
+    const said = [...built.getSyntacticDiagnostics(file), ...built.getSemanticDiagnostics(file)];
+    return { ...x, file, said };
+  });
+}
+
+/** What is wrong in the examples of the comments, each compiled against the library as a reader would. */
+export function exampleErrors(): string[] {
+  return compiled().flatMap(({ key, file, said }) =>
+    said
+      .filter((d) => !UNDECLARED.includes(d.code))
       .map(
         (d) =>
-          `${keys[at]}: ${ts.flattenDiagnosticMessageText(d.messageText, " ")} (${d.code}) ${flat(file?.text.split("\n")[file.getLineAndCharacterOfPosition(d.start ?? 0).line] ?? "")}`,
-      );
+          `${key}: ${ts.flattenDiagnosticMessageText(d.messageText, " ")} (${d.code}) ${flat(file.text.split("\n")[file.getLineAndCharacterOfPosition(d.start ?? 0).line] ?? "")}`,
+      ),
+  );
+}
+
+/**
+ * The examples that read IGDB, as a module the docs' server runs: Try it on
+ * the page of a function gives what its own example gives. Those that need a
+ * name of the reader's, build a client, or read a table to its end stay out.
+ */
+export function runnable(): string {
+  const all = compiled().filter(
+    (x) =>
+      !x.said.length &&
+      // Told under its function, without its example.
+      !x.key.endsWith("Fields") &&
+      /(?<![.\w])igdb\s*\.(?!webhooks)/.test(x.own) &&
+      !/\bfor\b|createIGDB|popularitySnapshot/.test(x.own),
+  );
+  const names = new Map(
+    all.flatMap((x) => x.used.map((n) => [n, importOf(n, x, "../../packages/igdb-kit/src/")])),
+  );
+  const runs = all.map((x) => {
+    const file = ts.createSourceFile("x.ts", x.own, ts.ScriptTarget.Latest, true);
+    const asked = file.statements.filter(ts.isExpressionStatement).length;
+    const lines = file.statements.map((s, at) => {
+      if (ts.isExpressionStatement(s)) {
+        const text = s.expression.getText();
+        return asked > 1 ? `out[${JSON.stringify(flat(text))}] = ${text};` : `return ${text};`;
+      }
+      // Nothing after it: what the last line reads is the answer.
+      if (!asked && at === file.statements.length - 1 && ts.isVariableStatement(s)) {
+        const name = s.declarationList.declarations[0]?.name;
+        return `${s.getText()}\nreturn ${name && ts.isObjectBindingPattern(name) ? `{ ${name.elements.map((n) => n.name.getText()).join(", ")} }` : name?.getText()};`;
+      }
+      return s.getText();
+    });
+    const body = asked > 1 ? ["const out: Record<string, unknown> = {};", ...lines, "return out;"] : lines;
+    return `  ${JSON.stringify(x.key)}: {\n    code: ${JSON.stringify(x.code)},\n    run: async (igdb) => {\n${body.join("\n")}\n    },\n  },`;
   });
+  return `// Written by scripts/prebuild.ts from the examples in igdb-kit's comments.
+import type { IGDBClient } from "../../packages/igdb-kit/src/index";
+${[...names.values()].join("\n")}
+
+export const EXAMPLES: Record<string, { code: string; run: (igdb: IGDBClient) => Promise<unknown> }> = {
+${runs.join("\n")}
+};
+`;
 }
 
 if (import.meta.main) console.log(JSON.stringify(functions(), null, 1));

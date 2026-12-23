@@ -5,3 +5,4 @@ public/ref.json
 public/consts.json
 public/npm.json
 public/functions.json
+lib/examples.gen.ts

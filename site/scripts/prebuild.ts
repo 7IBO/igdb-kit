@@ -5,7 +5,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import tables from "../../packages/igdb-kit/codegen/reference-tables.json";
 import { allEndpoints, fields, USED } from "../lib/schema.ts";
-import { functions } from "./functions.ts";
+import { functions, runnable } from "./functions.ts";
 
 const pub = fileURLToPath(new URL("../public/", import.meta.url));
 // Every file of it is written here, so git holds no such folder.
@@ -68,6 +68,7 @@ const time = await fetch("https://registry.npmjs.org/igdb-kit", {
 await writeFile(`${pub}npm.json`, JSON.stringify(time));
 const fns = functions();
 await writeFile(`${pub}functions.json`, JSON.stringify(fns));
+await writeFile(fileURLToPath(new URL("../lib/examples.gen.ts", import.meta.url)), runnable());
 console.log(
   `schema.json, ref.json, consts.json (${Object.keys(consts).length} tables) and functions.json (${fns.length}) written`,
 );
