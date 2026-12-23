@@ -225,22 +225,23 @@ const corrected = new Map(
       : Object.entries(ours).flatMap(([say, names]) => names.map((name) => [name, { docs, say }] as const)),
   ),
 );
-const applied = new Set<string>();
+const found = new Set<string>();
 for (const [message, doc] of docsByMessage) {
   for (const f of doc.fields) {
     const own = `${message}.${f.name}`;
     const name = corrected.has(own) ? own : `*.${f.name}`;
     const correction = corrected.get(name);
-    if (!correction || f.desc.trim() !== correction.docs) continue;
-    f.desc = correction.say;
-    applied.add(name);
+    if (!correction) continue;
+    found.add(name);
+    const line = f.desc.trim();
+    if (line === correction.docs) f.desc = correction.say;
+    else
+      warnings.push(`${own} is described as "${line}" now: read ${name} in codegen/field-corrections.json`);
   }
 }
-for (const [name, { docs }] of corrected) {
-  if (!applied.has(name))
-    warnings.push(
-      `codegen/field-corrections.json corrects ${name}, which the docs do not describe as "${docs}"`,
-    );
+for (const name of corrected.keys()) {
+  if (!found.has(name))
+    warnings.push(`codegen/field-corrections.json corrects ${name}, which the docs do not have`);
 }
 
 // Our descriptions for the fields the docs leave empty (codegen/field-notes.json): by entity, then by

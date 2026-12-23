@@ -24,6 +24,12 @@ describe("titles", () => {
     }
   });
 
+  test("a trademark sign alone between two words parts them", () => {
+    expect(clean("Minecraft: PlayStation®4 Edition")).toBe("Minecraft: PlayStation 4 Edition");
+    expect(clean("LEGO®Star Wars™: The Skywalker Saga")).toBe("LEGO Star Wars: The Skywalker Saga");
+    expect(clean("DARK SOULS™ III")).toBe("DARK SOULS III");
+  });
+
   test("a name that only looks like one stays whole", () => {
     for (const title of [
       "Kill Switch",

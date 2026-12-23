@@ -58,7 +58,9 @@ interface CommonClientOptions extends BatcherOptions {
    */
   attemptTimeoutMs?: number | undefined;
   /** The `fetch` to send requests with, or a function called like it. Default: the global one. */
-  fetch?: ((url: string, init?: RequestInit) => Promise<Response>) | undefined;
+  fetch?:
+    | { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> }["fetch"]
+    | undefined;
   /**
    * Functions called as requests go, for logs, metrics and alerts: `onRequest`, `onRetry`,
    * `onRateLimited`, `onAuthError` and `onTokenRefresh`.

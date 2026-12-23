@@ -531,14 +531,18 @@ describe("terminals", () => {
     });
     const last = await client.games.select("name").limit(20).offset(1233).withCount();
     expect([last.offset, last.limit, last.hasMore]).toEqual([1233, 20, false]);
+    // A search counts rows that its pages leave out, in the middle as at the end.
+    const search = client.games.search("dark souls").limit(20);
+    expect((await search.offset(1200).withCount()).hasMore).toBe(true);
+    expect((await search.offset(1220).withCount()).hasMore).toBe(false);
 
     const ids = Array.from({ length: 1200 }, (_, i) => 1200 - i);
     const found = await client.games.findByIds(ids);
     expect(found.map((g) => g.id)).toEqual(ids.filter((id) => id !== 3));
     // Three chunks of at most 500 ids, sent together as one multiquery.
-    expect(mock.calls).toHaveLength(5);
-    expect(mock.calls[4]?.url).toEndWith("/multiquery");
-    expect([...(mock.calls[4]?.body.matchAll(/limit (\d+)/g) ?? [])].map((m) => m[1]).sort()).toEqual([
+    expect(mock.calls).toHaveLength(7);
+    expect(mock.calls[6]?.url).toEndWith("/multiquery");
+    expect([...(mock.calls[6]?.body.matchAll(/limit (\d+)/g) ?? [])].map((m) => m[1]).sort()).toEqual([
       "200",
       "500",
       "500",
