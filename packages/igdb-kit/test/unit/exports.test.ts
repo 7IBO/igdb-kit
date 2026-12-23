@@ -38,6 +38,7 @@ const LEFT_OUT: Record<string, string> = {
   errorFromResponse: "for a custom transport, which the guides do not cover",
   removedFields: "what throws on a replaced field, said in Queries",
   timestampFields: "what takes a date, said in Queries",
+  listKinds: "the fields whose lists are written in another form, said in Queries",
   WebhookRouter: "the class behind webhookRouter(), which the guide shows",
   MCP_PROTOCOL_VERSIONS: "the protocol versions the MCP server answers, for its tests",
 };
