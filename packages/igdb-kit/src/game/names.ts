@@ -89,10 +89,8 @@ export interface LocalizedName {
 const regionLanguages: Record<number, string> = { [Region.Korea]: "ko-KR", [Region.Japan]: "ja-JP" };
 
 /**
- * The localization of a game for a locale (`ja-JP`, `ko`, `en-GB`): the one of its language
- * (Japan, Korea), else Europe for a European country. It can have no `name` (8% of them only carry a
- * regional `cover`). Null when there is none, as for 89% of games: for a title, use
- * {@link localizedName}, which falls back to the other names, and for box art `localizedCover()`.
+ * The localization of a game for a locale (`ja-JP`, `ko`, `en-GB`): the one of its language (Japan,
+ * Korea), else Europe for a European country.
  *
  * ```ts
  * const game = await igdb.games
@@ -100,6 +98,10 @@ const regionLanguages: Record<number, string> = { [Region.Korea]: "ko-KR", [Regi
  *   .findByIdOrThrow(1025);
  * localization(game, "ja-JP")?.name; // "The Legend of Zelda 2: リンクの冒険"
  * ```
+ *
+ * Null when there is none, as for 89% of games, and it can have no `name`: 8% of them only carry a
+ * regional `cover`. For a title, use `localizedName()`, which falls back to the other names, and
+ * for box art `localizedCover()`.
  */
 export function localization<G extends object>(
   game: G & Requires<G, LocalizationFields>,
@@ -114,19 +116,7 @@ export function localization<G extends object>(
 }
 
 /**
- * The name of a game for a locale (`ja-JP`, `zh-TW`, `fr-FR`), with fallbacks: the localization of
- * the locale's language, then an alternative name in its language (read from IGDB's free-text
- * `comment` by {@link parseAlternativeName}), then the European localization for a European country,
- * then `name`. Null only when the game has no name in the selection.
- *
- * Alternative names are checked against the script of their language: a "Japanese title" in Latin
- * letters (28% of those without a variant are romanizations) is skipped for Japanese, as are Latin
- * names for Chinese, Korean, Russian, Greek, Arabic, Hebrew, Thai or Hindi. Only a name marked
- * "original" is trusted as is, since some official titles are in Latin letters ("BIOHAZARD").
- * Romanizations, abbreviations, unofficial, working and former titles are skipped, and so are
- * translations, unless written in the language's own script ("Korean title - translated" is usually
- * in hangul, "Japanese title - translated" in English). A "Latin America title" comes before a
- * "Spanish title" where `resolveLocale()` picks Latin American Spanish (`es-419`, `es-MX`, `es-US`).
+ * The name of a game for a locale (`ja-JP`, `zh-TW`, `fr-FR`), with fallbacks.
  *
  * ```ts
  * const game = await igdb.games
@@ -141,6 +131,22 @@ export function localization<G extends object>(
  * localizedName(game, "ja-JP"); // { name: "ウィッチャー3 ワイルドハント", source: "localization", language: "ja-JP", variant: null }
  * localizedName(game, "pl-PL"); // { name: "Wiedźmin 3: Dziki Gon", source: "alternative_name", language: "pl", variant: null }
  * ```
+ *
+ * It takes the first it finds: the localization of the locale's language, an alternative name in
+ * that language (read from IGDB's free-text `comment` by {@link parseAlternativeName}), the
+ * European localization for a European country, then `name`. Null only when the game has no name in
+ * the selection.
+ *
+ * Alternative names are checked against the script of their language: a "Japanese title" in Latin
+ * letters, as 28% of those without a variant are, is skipped for Japanese, and so are Latin names
+ * for Chinese, Korean, Russian, Greek, Arabic, Hebrew, Thai or Hindi. Only a name marked "original"
+ * is trusted as it is, since some official titles are in Latin letters ("BIOHAZARD").
+ *
+ * Romanizations, abbreviations, unofficial, working and former titles are skipped, and so are
+ * translations, unless written in the language's own script ("Korean title - translated" is usually
+ * in hangul, "Japanese title - translated" in English). A "Latin America title" comes before a
+ * "Spanish title" where `resolveLocale()` picks Latin American Spanish (`es-419`, `es-MX`,
+ * `es-US`).
  */
 export function localizedName<G extends object>(
   game: G & LocalizedNameRequires<G>,

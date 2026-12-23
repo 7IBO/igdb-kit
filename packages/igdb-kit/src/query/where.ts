@@ -221,14 +221,8 @@ export interface ArrayFilter<T extends Scalar> extends NullFilter {
 /** On a relation to an entity with a name: platforms, genres, themes, franchises, companies... */
 export interface NamedFilter {
   /**
-   * The relation points to one of the rows with these names, matched in full, ignoring case:
-   * `g.platforms.named("PS5", "Nintendo Switch")`, `g.genres.named("Shooter")`,
-   * `g.franchises.named("The Witcher")`. A platform also matches by its abbreviation or alternative
-   * name. The client looks the names up before sending the query and filters on their ids: a
-   * reference table (platforms, genres, themes, game modes...) is read whole and cached for a day,
-   * any other is one cached request per name. On a reference table, accents are ignored too, and
-   * the labels of the client's `labels` dictionaries match (`labels: [fr]`: `g.genres.named("Jeu de
-   * rôle")`). A name that matches nothing throws a `NotFoundError` listing close names.
+   * The relation points to one of the rows with these names, written in full:
+   * `g.platforms.named("PS5", "Nintendo Switch")`.
    *
    * ```ts
    * await igdb.games
@@ -236,9 +230,16 @@ export interface NamedFilter {
    *   .count(); // 37596
    * ```
    *
-   * When you know the value as you write the code, its enum (`Platform.PlayStation5`) is checked by
-   * TypeScript and sends no request more. With `labels`, a part in parentheses can name several rows:
-   * "Logo du jeu" is the three game logos of `artwork_types`.
+   * Case does not count, and a platform also matches by its abbreviation or alternative name. A
+   * name that matches nothing throws a `NotFoundError` listing close names. When you know the value
+   * as you write the code, its enum (`Platform.PlayStation5`) is checked by TypeScript and sends no
+   * request more.
+   *
+   * The client looks the names up before the query and filters on their ids: a reference table
+   * (platforms, genres, themes, game modes…) is read whole and cached for a day, any other is one
+   * cached request per name. On a reference table accents do not count either, and the client's
+   * `labels` match: with `labels: [fr]`, `g.genres.named("Jeu de rôle")`. A part in parentheses can
+   * then name several rows: "Logo du jeu" is the three game logos of `artwork_types`.
    */
   named(...names: string[]): Condition;
 }
@@ -385,9 +386,9 @@ const OPS = new Set(Object.keys(filterOps("")));
  */
 export interface ReleasedInOptions extends ReleaseFilter {
   /**
-   * Released on or after this date: a `Date`, a `"YYYY-MM-DD"` string or Unix seconds. IGDB stores a
-   * month-only date on its first day, a quarter on its last day and a year-only date on December 31;
-   * TBD releases have no date and never match `from` or `to`.
+   * Released on or after this date: a `Date`, a `"YYYY-MM-DD"` string or Unix seconds. IGDB stores
+   * a month on its first day, a quarter on its last and a year on December 31. TBD releases have no
+   * date and never match.
    */
   from?: DateInput | undefined;
 }
@@ -453,12 +454,8 @@ export interface GameFilters {
    */
   releasedIn(options: ReleasedInOptions): Condition;
   /**
-   * Games in a language: a `Language` id or several (`supportsLanguage(Language.French)`), or a
-   * locale, which stands for its IGDB languages (`"fr-CA"`: French; `"en-GB"`: English (UK) or
-   * English). With `kind`, only that kind of support: `supportsLanguage("fr", "audio")` keeps the
-   * games with a French voice-over, 11,579 of the 61,635 in French. Like the other named filters it
-   * holds for one `language_supports` row: `and(g.supportsLanguage("fr", "audio"),
-   * g.supportsLanguage("fr", "subtitles"))` matches no game.
+   * Games in a language: a `Language` id or several, or a locale (`"fr-CA"`: French; `"en-GB"`:
+   * English (UK) or English).
    *
    * ```ts
    * await igdb.games
@@ -466,14 +463,17 @@ export interface GameFilters {
    *   .count();
    * // 8214
    * ```
+   *
+   * `kind` keeps one kind of support: `supportsLanguage("fr", "audio")` gives the games with a
+   * French voice-over, 11,579 of the 61,635 in French. Like the other named filters it holds for
+   * one `language_supports` row:
+   * `and(g.supportsLanguage("fr", "audio"), g.supportsLanguage("fr", "subtitles"))` matches no
+   * game.
    */
   supportsLanguage(language: number | readonly number[] | Locale, kind?: LanguageSupportKind): Condition;
   /**
-   * Full games, as a catalog lists them: the {@link MAIN_GAME_TYPES}, with the expansions (no DLCs,
-   * mods, bundles, episodes, packs or updates), no editions (Gold, GOTY: `version_parent`), no
-   * Erotic theme, and not offline, cancelled or rumored. 326,261 games, 82% of IGDB; 24% of them
-   * have no release date, which `includeUndated: false` leaves out. `game_status` is empty on 92% of
-   * games, and those stay, as do games without themes.
+   * Full games, as a catalog lists them: no DLC, mod, bundle or edition, nothing erotic, offline,
+   * cancelled or rumored.
    *
    * ```ts
    * await igdb.games
@@ -483,6 +483,11 @@ export interface GameFilters {
    *   .limit(3);
    * // [{ id: 1022, name: "The Legend of Zelda" }, { id: 1025, name: "Zelda II: …" }, …]
    * ```
+   *
+   * These are the {@link MAIN_GAME_TYPES}, expansions included, without the editions (Gold, GOTY:
+   * `version_parent`) and the Erotic theme: 326,261 games, 82% of IGDB. 24% of them have no release
+   * date, which `includeUndated: false` leaves out. A game without a status, as 92% are, or without
+   * themes stays.
    */
   mainGames(options?: MainGamesOptions): Condition;
   /**

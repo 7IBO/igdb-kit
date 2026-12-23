@@ -254,7 +254,9 @@ export async function render(
         // An endpoint named alone, as `release_dates`, opens its reference.
         // One word is more often the field or the option of that name: the
         // option `regions`, where Europe is 1, opened the table where it is 4.
-        if (allEndpoints.includes(text) && (endpoints || named || text.includes("_")))
+        // And `search` is a part of a query before it is a table.
+        const alone = endpoints && text !== "search";
+        if (allEndpoints.includes(text) && (alone || named || text.includes("_")))
           return once(`/reference/${text}`, shown);
         return shown;
       },

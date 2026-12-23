@@ -50,7 +50,7 @@ export type Cond = { id: number; field: string; op: Op; values: string[] };
 export type Returns = "list" | "first" | "count" | "total";
 export type QueryState = {
   endpoint: string;
-  /** Words to look for, on the tables IGDB can search: the rows come by relevance. */
+  /** Words to look for, on the tables IGDB can search: it then sets the order of the rows. */
   search?: string;
   select: string[];
   where: Cond[];
@@ -371,7 +371,7 @@ export function searchNote(
 }
 
 const q = (s: string) => JSON.stringify(s);
-/** The sort a query sends: none for a count, nor with search, whose rows come by relevance. */
+/** The sort a query sends: none for a count, nor with search, whose order IGDB sets. */
 export const sortOf = (s: QueryState) => (s.returns === "count" || s.search ? null : s.sort);
 const num = (s: string) => (s.trim() === "" || Number.isNaN(Number(s)) ? null : Number(s));
 

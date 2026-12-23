@@ -483,6 +483,20 @@ const html = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 /** A row of options, of keys or of operators: a name, its type, what it is. */
 type Row = { name: string; type: string; doc: string };
+/** What most callers set of a long list of options. The others are folded under them. */
+export const MAIN: Record<string, string[]> = {
+  createIGDB: [
+    "clientId",
+    "clientSecret",
+    "proxyUrl",
+    "cache",
+    "cacheTtlMs",
+    "hooks",
+    "tokenStore",
+    "limiter",
+    "labels",
+  ],
+};
 /**
  * The page has a line for each: the name over its type, and its text beside
  * them, under them on a phone, where the three columns of a table said « Type »
@@ -491,18 +505,30 @@ type Row = { name: string; type: string; doc: string };
 type Writer = {
   call: (text: string) => string;
   anchor: (id: string) => string;
-  rows: (head: string, of: Row[]) => string;
+  /** The first `open` rows, or all of them: a click shows the others. */
+  rows: (head: string, of: Row[], open?: number) => string;
+  /** What few readers need, one line until a click. `text` opens it where nothing folds. */
+  fold: (title: string, blocks: string[], text?: string) => string;
 };
+const closed = (title: string, inside: string) =>
+  `<details class="fold"><summary><span>${html(title).replace(/`([^`]+)`/g, "<code>$1</code>")}</span></summary>\n\n${inside}\n\n</details>`;
 const PAGE: Writer = {
   call: (t) => `<p class="call"><code>${html(t)}</code></p>`,
   anchor: (id) => `<span id="${id}"></span>`,
-  rows: (head, of) =>
-    `<dl class="opts" aria-label="${head}">\n${of
-      .map(
-        (r) =>
-          `<div><dt><code>${html(r.name)}</code>${r.type ? ` <span class="ty">${typeHtml(r.type)}</span>` : ""}</dt><dd>\n\n${r.doc}\n\n</dd></div>`,
-      )
-      .join("\n")}\n</dl>`,
+  rows: (head, of, open = of.length) => {
+    const said = (rows: Row[]) =>
+      `<dl class="opts" aria-label="${head}">\n${rows
+        .map(
+          (r) =>
+            `<div><dt><code>${html(r.name)}</code>${r.type ? ` <span class="ty">${typeHtml(r.type)}</span>` : ""}</dt><dd>\n\n${r.doc}\n\n</dd></div>`,
+        )
+        .join("\n")}\n</dl>`;
+    const rest = of.slice(open);
+    return rest.length
+      ? `${said(of.slice(0, open))}\n\n${closed(`${rest.length} more options`, said(rest))}`
+      : said(of);
+  },
+  fold: (title, blocks) => closed(title, blocks.join("\n\n")),
 };
 const TEXT: Writer = {
   call: (t) => `\`\`\`ts\n${t}\n\`\`\``,
@@ -513,6 +539,7 @@ const TEXT: Writer = {
       `| ${[code(cell(r.name)), ...(typed ? [r.type && code(cell(r.type))] : []), cell(r.doc)].join(" | ")} |`;
     return `| ${head} |${typed ? " Type |" : ""} |\n|---|${typed ? "---|" : ""}---|\n${of.map(line).join("\n")}`;
   },
+  fold: (_, blocks, text) => [text, ...blocks].filter(Boolean).join("\n\n"),
 };
 /** A union goes to the next line between two of its types, and « } » never alone. */
 const typeHtml = (t: string) =>
@@ -552,6 +579,21 @@ function told(doc: string) {
   const more = [flat(head).slice(lead.length).trim(), ...rest].filter(Boolean);
   return { lead, blocks: example ? [example] : [], more };
 }
+/** The text a reader meets after the example, in words: past it, a click shows the rest. */
+const NOTES = 60;
+const wordsIn = (t: string) => (t.startsWith("```") ? 0 : t.split(/\s+/).filter(Boolean).length);
+function split(more: string[]) {
+  let said = 0;
+  let at = more.findIndex((x, i) => {
+    said += wordsIn(x);
+    return i > 0 && said > NOTES;
+  });
+  if (at < 0) at = more.length;
+  // A few words more are not worth a click, and an example stays with the sentence that opens it.
+  if (more.slice(at).reduce((n, x) => n + wordsIn(x), 0) < 25) at = more.length;
+  if (more[at]?.startsWith("```")) at--;
+  return { notes: more.slice(0, at), rest: more.slice(at) };
+}
 const flat = (t: string) => t.replace(/\s+/g, " ").trim();
 /** The first sentence: a period inside code, or after "e.g", does not end it. */
 const first = (paragraph: string) =>
@@ -590,6 +632,8 @@ type Said = {
   gives: Map<string, string>;
   values: Map<string, string>;
   options: { of: string; has: Map<string, string> }[];
+  /** The options of execute(), which most methods take too. */
+  common: Map<string, string>;
 };
 
 function section(
@@ -607,7 +651,8 @@ function section(
   if (e.from !== from && e.kind !== "method") out.push(`From ${code(e.from)}.`);
   // first() under « first() » says nothing more.
   if (callable(e) && e.params.length) out.push(view.call(call));
-  out.push(lead, ...blocks, ...more);
+  const { notes, rest: rare } = split(more);
+  out.push(lead, ...blocks, ...notes);
   for (const p of e.params) {
     if (p.values) {
       const key = p.values.join();
@@ -627,12 +672,25 @@ function section(
       out.push(`${list(names)} are those of ${code(`${from.of}()`)}.`);
     } else {
       seen.push({ of: e.name, has: new Map(p.members.map((m) => [m.name, m.doc])) });
-      out.push(view.rows(several ? p.name : "Option", p.members.map(rowOf)));
-      for (const m of p.members)
+      // signal, priority and batch came back under ten methods, 94 words each time.
+      const shared = p.members.filter((m) => e.name !== "execute" && said.common.get(m.name) === m.doc);
+      const own = p.members.filter((m) => !shared.includes(m));
+      const main = MAIN[e.name];
+      const place = (m: Member) => (main?.includes(m.name) ? main.indexOf(m.name) : 99);
+      if (main) own.sort((a, b) => place(a) - place(b));
+      if (own.length) out.push(view.rows(several ? p.name : "Option", own.map(rowOf), main?.length));
+      if (shared.length)
+        out.push(
+          `${list(shared.map((m) => code(m.name)))} ${shared.length > 1 ? "are those" : "is that"} of ${code("execute()")}.`,
+        );
+      for (const m of own)
         if (m.calls)
           out.push(
-            `The functions of ${code(m.name)}, each with what it is called with:`,
-            view.rows("Function", m.calls.map(rowOf)),
+            view.fold(
+              `The functions of ${code(m.name)}`,
+              [view.rows("Function", m.calls.map(rowOf))],
+              `The functions of ${code(m.name)}, each with what it is called with:`,
+            ),
           );
     }
   }
@@ -659,6 +717,7 @@ function section(
   }
   const own = e.kind === "class" ? e.gives?.filter((m) => m.name !== "name") : undefined;
   if (own?.length) out.push(view.rows("Property", own.map(rowOf)));
+  if (rare.length) out.push(view.fold(`More about \`${callable(e) ? `${e.name}()` : e.name}\``, rare));
   if (guide) out.push(`In the guides: [${guide.title}](${guide.href}).`);
   return out.filter(Boolean).join("\n\n");
 }
@@ -678,7 +737,13 @@ export async function topicText(slug: string, forPage: boolean, taught = new Map
   const view = forPage ? PAGE : TEXT;
   const { main: from, others } = await topicModules(topic);
   const imported = from && ` Imported from ${code(from)}${others && `, ${others}`}.`;
-  const said: Said = { gives: new Map(), values: new Map(), options: [] };
+  const runs = get("Executable.execute").params.flatMap((p) => p.members ?? []);
+  const said: Said = {
+    gives: new Map(),
+    values: new Map(),
+    options: [],
+    common: new Map(runs.map((m) => [m.name, m.doc])),
+  };
   const parts = topic.items.map((item) => {
     const [main = item, ...fields] = item.split(" ");
     if (main.endsWith(".*")) {

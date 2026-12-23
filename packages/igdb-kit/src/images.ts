@@ -130,14 +130,6 @@ interface ArtworkTypeInput {
 
 /**
  * The type of an artwork as an `ImageType` id: its `image_type`, else its `artwork_type` converted.
- * IGDB replaced `artwork_type` with `image_type` but fills `image_type` on about half of the artworks
- * and `artwork_type` on nearly all of them, and the two tables number some types differently (8 is
- * "Infographic" in one and "Main cover" in the other). Null when the artwork has neither, or an
- * `artwork_type` added to IGDB after this version: `artworkType(artwork) === ImageType.ConceptArt`.
- *
- * IGDB announced in August 2026 that covers and logos leave `artworks` for `covers` and `logos`, that
- * the cover and logo types of `artwork_type` stop at the end of 2026, and that the field goes later.
- * This version asks for it, so upgrade igdb-kit once IGDB has removed it.
  *
  * ```ts
  * const game = await igdb.games
@@ -147,6 +139,15 @@ interface ArtworkTypeInput {
  *   (a) => artworkType(a) === ImageType.KeyArtWithoutLogo,
  * );
  * ```
+ *
+ * IGDB replaced `artwork_type` with `image_type` but fills `image_type` on about half of the
+ * artworks and `artwork_type` on nearly all, and the two tables number some types differently: 8 is
+ * "Infographic" in one and "Main cover" in the other. Null when the artwork has neither, or an
+ * `artwork_type` added to IGDB after this version.
+ *
+ * IGDB announced in August 2026 that covers and logos leave `artworks` for `covers` and `logos`,
+ * that the cover and logo types of `artwork_type` stop at the end of 2026, and that the field goes
+ * later. This version asks for it, so upgrade igdb-kit once IGDB has removed it.
  */
 export function artworkType<A extends object>(artwork: A & Requires<A, ArtworkTypeFields>): number | null {
   return imageTypeOf(artwork as ArtworkTypeInput);

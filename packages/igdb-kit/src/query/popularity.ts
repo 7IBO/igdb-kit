@@ -16,10 +16,9 @@ export type PopularityWeights = Readonly<Partial<Record<number, number>>>;
 
 export interface WeightedPopularOptions {
   /**
-   * Stop after reading this many rows of each type, even if the ranking is not settled. Defaults to
-   * 5000; a deeper page reads at least the rows up to it. Does not apply when the first round does
-   * not settle the ranking and the `where` matches at most 10,000 games: their own rows are read
-   * instead.
+   * Stop after reading this many rows of each type, even if the ranking is not settled. Default
+   * 5000; a deeper page reads at least the rows up to it. It does not apply when a `where` matches
+   * 10,000 games or fewer and their own rows are read instead.
    */
   maxRows?: number;
   /**

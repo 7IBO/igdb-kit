@@ -52,10 +52,8 @@ function status(change: number | null, before: unknown, after: unknown): RankCha
 }
 
 /**
- * The moves of each PopScore ranking between two snapshots of `popularitySnapshot()`, as stored:
- * one entry per game and type, in the order of the types in `after`, each ranked by its rank in
- * `after`, then the games that left by their rank in `before`. A type found in only one snapshot is
- * left out, since IGDB sometimes returns no rows for a type: every game would seem to enter or leave.
+ * The moves of each PopScore ranking between two snapshots of `popularitySnapshot()`: the games
+ * that went up or down, entered or left.
  *
  * ```ts
  * const before = [{ popularity_type: 1, game_id: 1942, rank: 3, value: 0.004 }];
@@ -63,11 +61,15 @@ function status(change: number | null, before: unknown, after: unknown): RankCha
  * rankChanges(before, after); // [{ game_id: 1942, status: "up", change: 2, … }]
  * ```
  *
+ * One entry per game and type, in the order of `after`, then the games that left, in the order of
+ * `before`. A type found in only one snapshot is left out: IGDB sometimes returns no rows for a
+ * type, and every game would seem to enter or leave.
+ *
  * Give one computation per type on each side: for yesterday, the rows of the latest `calculated_at`
  * of each type up to yesterday. Two sides that hold the same computation show every game as
- * `"same"`. Of a game repeated in a type, the first row counts. Numbers must be numbers: `pg` reads
- * a `bigint` or `numeric` column as a string. Equal values share a rank (1, 2, 2, 4), so a game can
- * move a place when others tie around it.
+ * `"same"`. Equal values share a rank (1, 2, 2, 4), so a game can move a place when others tie
+ * around it. Of a game repeated in a type, the first row counts. Numbers must be numbers: `pg`
+ * reads a `bigint` or `numeric` column as a string.
  */
 export function rankChanges(before: Iterable<RankChangeRow>, after: Iterable<RankChangeRow>): RankChange[] {
   const old = byType(before);

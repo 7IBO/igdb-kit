@@ -101,16 +101,20 @@ export class Webhooks {
   }
 
   /**
-   * Registers every endpoint and operation on one handler, adding `?endpoint=…&operation=…` to the
-   * URL. Call it at startup: it is idempotent and brings back webhooks IGDB deactivated. With
-   * `routes`, only those pairs are registered. It never removes a webhook: pairs registered before
-   * and no longer wanted stay until `delete()`. Throws a `TypeError` when given both `endpoints`
-   * and `routes`, or neither, or `operations` with `routes`. A pair given twice is registered once.
+   * Registers every endpoint and operation on one handler, adding `?endpoint=…&operation=…` to its
+   * URL.
    *
    * ```ts
    * const url = "https://example.com/igdb";
    * await igdb.webhooks.ensure({ url, secret, endpoints: ["games", "platforms"] });
    * ```
+   *
+   * Call it at startup: it is safe to run again, and brings back webhooks IGDB deactivated. With
+   * `routes`, only those pairs are registered. It never removes a webhook: pairs registered before
+   * and no longer wanted stay until `delete()`.
+   *
+   * It throws a `TypeError` when given both `endpoints` and `routes`, or neither, or `operations`
+   * with `routes`. A pair given twice is registered once.
    */
   async ensure<N extends EndpointName>(options: EnsureWebhooksOptions<N>): Promise<Webhook[]> {
     const { endpoints, routes } = options;

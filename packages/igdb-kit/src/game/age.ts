@@ -117,15 +117,8 @@ const categories: Record<number, [organization: number, label: string, minimumAg
 };
 
 /**
- * The age rating a game has from one organization, or from the first of several that rated it
- * (`[AgeRatingOrganization.PEGI, AgeRatingOrganization.USK]`), or for the user's country with
- * `{ locale }`: its own organization, then ESRB and PEGI (USK, PEGI, ESRB in Germany; CERO, ESRB,
- * PEGI in Japan), which finds a rating for 53 to 55% of the 1,000 most popular games where the
- * local organization alone finds 28 to 52%. Null when none did: 79% of games have no rating at all.
- * When an organization rated a game twice, the strictest rating wins.
- *
- * It reads the content descriptors as text, which `age_ratings.*` leaves as ids: select
- * {@link ageRatingFields}, or add `age_ratings.rating_content_descriptions.description`.
+ * The age rating a game has from one organization, from the first of several that rated it, or for
+ * the user's country.
  *
  * ```ts
  * const game = await igdb.games
@@ -134,6 +127,15 @@ const categories: Record<number, [organization: number, label: string, minimumAg
  * ageRating(game, AgeRatingOrganization.PEGI); // { label: "18", minimumAge: 18, ... }
  * ageRating(game, { locale: "ja-JP" }); // { organization: 3, label: "Z", minimumAge: 18, ... }
  * ```
+ *
+ * With `{ locale }`, its own organization comes first, then ESRB and PEGI (USK, PEGI, ESRB in
+ * Germany; CERO, ESRB, PEGI in Japan). That finds a rating for 53 to 55% of the 1,000 most popular
+ * games, where the local organization alone finds 28 to 52%. Null when none did: 79% of all games
+ * have no rating.
+ *
+ * When an organization rated a game twice, the strictest rating wins. It reads the content
+ * descriptors as text, which `age_ratings.*` leaves as ids: select {@link ageRatingFields}, or add
+ * `age_ratings.rating_content_descriptions.description`.
  */
 export function ageRating<G extends object>(
   game: G & Requires<G, AgeRatingFields | DescriptorPath<G>>,

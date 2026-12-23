@@ -119,12 +119,7 @@ export type GameKindFields = "game_type" | "version_parent";
 export type GameKind = "main_game" | "bundle" | ParentRelation;
 
 /**
- * What a game is, for a badge or to sort a list, including the main games and bundles for which
- * {@link parentGame} returns null. An edition (`version_parent` set) is an `edition` whatever its
- * `game_type`, as in `parentGame()`: 12% of editions, Gold, GOTY and Complete editions among them,
- * are typed as bundles. Otherwise the kind comes from `game_type`, and a type added to IGDB after
- * this version or a missing `game_type` is `other`, as in `parentGame()`. For a label in the user's
- * language, use `label("game_types", ...)` from `igdb-kit/i18n`, which has no editions.
+ * What a game is, for a badge or to sort a list: `main_game`, `bundle`, `edition`, `dlc`, `remake`…
  *
  * ```ts
  * const game = await igdb.games
@@ -132,6 +127,13 @@ export type GameKind = "main_game" | "bundle" | ParentRelation;
  *   .findByIdOrThrow(119402);
  * gameKind(game); // "edition": The Witcher 3 Complete Edition, typed as a bundle
  * ```
+ *
+ * A game with a `version_parent` is an `edition` whatever its `game_type`: 12% of editions, Gold,
+ * GOTY and Complete ones among them, are typed as bundles. Otherwise the kind comes from
+ * `game_type`; a missing one, or a type added to IGDB after this version, is `other`.
+ *
+ * For a label in the user's language, use `label("game_types", …)` from `igdb-kit/i18n`, which has
+ * no editions. {@link parentGame} gives the game it belongs to.
  */
 export function gameKind<G extends object>(game: G & Requires<G, GameKindFields>): GameKind {
   const input = game as ParentGameInput;
@@ -195,15 +197,8 @@ export type RelatedGames<G> = {
 } & { [K in RelatedList]: ItemOf<G, K>[] };
 
 /**
- * The games a game relates to, from its own fields, with no request: its parent (the game it is
- * an edition, a DLC, a remake, a port... of), then its DLCs, expansions, standalone expansions,
- * remakes, remasters, expanded games, ports and forks, and the bundles that contain it. Lists are
- * empty, never undefined. Each array is the exact reverse of `parent_game` for one game type, so a
- * remake lists nothing back: the original lists it in `remakes`.
- *
- * What the game's fields cannot show: its editions (`version_parent` points the other way, and the
- * parent lists none in 85% of cases), its mods, episodes, seasons, packs and updates (no array lists
- * them), and the content of a bundle. These need a query of the games that point to it.
+ * The games a game relates to, from its own fields, with no request: its parent, its DLCs,
+ * expansions, remakes, remasters and ports, the bundles that contain it.
  *
  * ```ts
  * const game = await igdb.games
@@ -211,6 +206,13 @@ export type RelatedGames<G> = {
  *   .findByIdOrThrow(1020);
  * relatedGames(game).expanded_games; // [{ id: 334254, name: "Grand Theft Auto V Enhanced" }]
  * ```
+ *
+ * Lists are empty, never undefined. Each is the exact reverse of `parent_game` for one game type,
+ * so a remake lists nothing back: the original lists it in `remakes`.
+ *
+ * What the game's fields cannot show: its editions (`version_parent` points the other way, and the
+ * parent lists none in 85% of cases), its mods, episodes, seasons, packs and updates, and the
+ * content of a bundle. These need a query of the games that point to it, which `family()` does.
  */
 export function relatedGames<G extends object>(game: G & Requires<G, RelatedGameFields>): RelatedGames<G> {
   const input = game as ParentGameInput & { readonly [K in RelatedList]?: readonly Ref[] | undefined };

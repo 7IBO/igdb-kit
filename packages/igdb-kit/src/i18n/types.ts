@@ -122,15 +122,16 @@ export interface LabelEntry<Id extends number = number> {
 
 export interface Labels {
   /**
-   * The label of a row in the user's language, from its id or from the row itself:
-   * `label("genres", 12, "fr-FR")` is "Jeu de rôle (RPG)". English when no dictionary has it, the
-   * row's own label for an id added to IGDB after this version, null for an unknown id without one.
-   * A known id, such as `Genre.RolePlayingRPG`, always has a label: the result is then a `string`.
+   * The label of a row in the user's language, from its id or from the row itself.
    *
    * ```ts
    * const labels = createLabels([fr]);
    * labels.label("genres", Genre.RolePlayingRPG, "fr-FR"); // "Jeu de rôle (RPG)"
    * ```
+   *
+   * English when no dictionary has it, and the row's own label for an id added to IGDB after this
+   * version. Null for an unknown id without a row; a known id, such as `Genre.RolePlayingRPG`,
+   * always has a label, so its result is a `string`.
    */
   label<T extends LabelTable>(table: T, row: KnownId<T>, locale: Locale): string;
   label<T extends LabelTable>(table: T, row: LabelInput, locale: Locale): string | null;

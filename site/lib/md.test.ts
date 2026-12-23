@@ -25,6 +25,9 @@ test("a line of code, an option and a list of names keep no link", async () => {
   for (const text of said) expect(linked(await render(text))).toEqual([]);
   // The raw API's page is about the endpoints: there one word is one of them.
   expect(linked(await render("`platforms`", { endpoints: true }))).toEqual(["/reference/platforms"]);
+  expect(linked(await render("`search` on `companies`", { endpoints: true }))).toEqual([
+    "/reference/companies",
+  ]);
 });
 
 test("under « Table », one word is an endpoint", async () => {

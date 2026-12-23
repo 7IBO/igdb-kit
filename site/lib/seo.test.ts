@@ -40,6 +40,8 @@ test("every guide is described, and none that is gone", async () => {
   const under = all.filter((g) => g.path !== "/").map((g) => g.slug);
   expect(Object.keys(GUIDE).sort()).toEqual(under.sort());
   expect([...guideOrder].sort()).toEqual(all.map((g) => g.slug).sort());
+  // Each one says where to go after it, and why.
+  for (const g of all) expect(`${g.slug}: ${g.heads.at(-1)?.title}`).toMatch(/: (Next|Where to go next)$/);
   expect(all.filter((g) => !g.lead).map((g) => g.slug)).toEqual([]);
 });
 

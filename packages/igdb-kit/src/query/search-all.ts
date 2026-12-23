@@ -66,33 +66,29 @@ export interface SearchAllOptions {
   /** Also keep editions of a game (`version_parent` set, such as a "Complete Edition"). Default false. */
   includeEditions?: boolean | undefined;
   /**
-   * Filters game hits with the typed builder, on paths relative to the game, as in `select`:
-   * `{ game: (g) => g.platforms.named("Switch") }`. It applies to the alternative and localized
-   * titles too. The named filters of `igdb.games.where()`, such as `mainGames()`, are not available
-   * here; `gameTypes` and `includeEditions` do part of what `mainGames()` does. Under a search, IGDB
-   * leaves out the rows where the field of a `ne()` or `notIn()` is empty, and most games have no
-   * status: write `or(g.game_status.isNull(), g.game_status.ne(GameStatus.Cancelled))`.
+   * Filters the games, on paths relative to the game, as in `select`:
+   * `{ game: (g) => g.platforms.named("Switch") }`. The named filters of `igdb.games.where()`, such
+   * as `mainGames()`, are not available here. Under a search, IGDB leaves out the rows where the
+   * field of a `ne()` or `notIn()` is empty, and most games have no status: write
+   * `or(g.game_status.isNull(), g.game_status.ne(GameStatus.Cancelled))`.
    */
   where?: { game?: ((game: WhereFields<Game>) => Condition) | undefined } | undefined;
   /**
    * `relevance` (default) reads every match, up to `maxRows`, and ranks it: exact name, then names
-   * starting with the term, then names containing its words, then alternative names; ties go to the
-   * games with the most ratings, then to shorter names. `igdb` keeps IGDB's own order, in one request:
-   * the most recently indexed first (last week's mods before the original), or its own text score once
-   * game hits are filtered by type, edition or `where`. Both drop rows whose entity IGDB deleted, so
-   * `igdb` can return fewer than `limit` hits.
+   * starting with the term, names containing its words, alternative names; ties go to the games
+   * with the most ratings. `igdb` keeps IGDB's order, in one request: the rows added last first
+   * (last week's mods before the original), or its own text score once the games are filtered. It
+   * can return fewer than `limit` hits, as IGDB still lists rows it deleted.
    */
   order?: "relevance" | "igdb" | undefined;
   /** With `relevance`, read at most this many matches, 500 per request. Default 2000. */
   maxRows?: number | undefined;
   /**
-   * Also find games by the alternative and localized titles that contain the term, which IGDB's
-   * search index misses: "Wiedźmin 3", "ウィッチャー", "Pokémon Épée", "Layton und das geheimnisvolle
-   * Dorf" (26 of 67 localized titles found by the search alone, 56 with them). One more request, a
-   * multiquery of `alternative_names` and `game_localizations`. `"auto"` (default) sends it when the
-   * term has letters of another script than Latin, alongside the search, or when fewer than `limit`
-   * hits match by name. `true` always, `false` never. Only with `relevance` and the `game` kind; the
-   * match is exact on accents, as IGDB's `~` is.
+   * Also finds games by their alternative and localized titles, such as "Wiedźmin 3" or "ウィッチャー",
+   * which IGDB's search often misses: 26 of 67 localized titles found without it, 56 with it. One
+   * more request. `"auto"` (default) sends it when the term has letters of another script than
+   * Latin, or when fewer than `limit` hits match by name; `true` always, `false` never. Only with
+   * `relevance` and the `game` kind; accents must be exact.
    */
   alternativeTitles?: boolean | "auto" | undefined;
 }

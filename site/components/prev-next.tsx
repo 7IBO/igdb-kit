@@ -2,18 +2,8 @@ import Link from "next/link";
 
 type Page = { title: string; href: string };
 
-/** The page before and the page after, at the foot of a guide or of a page of functions. */
-export function PrevNext({
-  label,
-  prev,
-  next,
-  children,
-}: {
-  label: string;
-  prev?: Page;
-  next?: Page;
-  children?: React.ReactNode;
-}) {
+/** The page before and the page after, at the foot of a page of functions. */
+export function PrevNext({ label, prev, next }: { label: string; prev?: Page; next?: Page }) {
   return (
     <nav className="pn" aria-label={label}>
       {prev ? (
@@ -30,7 +20,6 @@ export function PrevNext({
           {next.title}
         </Link>
       )}
-      {children}
     </nav>
   );
 }

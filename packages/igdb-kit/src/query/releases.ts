@@ -71,9 +71,9 @@ export interface ReleasesOptions extends ReleaseFilter {
    */
   precision?: readonly ReleasePrecision[] | undefined;
   /**
-   * When a `month`, `quarter` or `year` release is in the window: `"within"` when its whole period is
-   * (`Oct 2026` and `Q4 2026` are in October to December, not in October alone), `"overlap"` when
-   * its period overlaps the window (`2026` is then in every window of 2026). Default `"within"`.
+   * When a release known by its month, quarter or year is in the window: `"within"` (default) when
+   * its whole period is (`Q4 2026` in October to December, not in October alone), `"overlap"` when
+   * a part of it is (`2026` in every window of 2026).
    */
   match?: "within" | "overlap" | undefined;
   /** Throw instead of reading more than this many release dates. Default 10,000 (21 requests at most). */

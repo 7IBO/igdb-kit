@@ -23,7 +23,7 @@ An endpoint only has the methods that work on it.
 | `GameLinkedQuery` | The 25 endpoints whose rows point to games, such as `release_dates` or `characters` | `findByGames()` |
 | `Query` | Every other endpoint | None |
 
-Every query has `findBy()`. `QueryOf<"release_dates">` names the type of an endpoint, and `select()`, `where()` and the other builder methods keep it.
+Every query has `findBy()`. `QueryOf<"release_dates">` names the type of an endpoint, and `select()`, `where()` and the other builder methods keep it. `IGDBClient` is the type of the client, for a function that receives it.
 
 ## Placement
 
@@ -71,9 +71,9 @@ The methods that return a task: `findByIds()`, `findByGames()`, `findBy()`, `fin
 - A lookup that finds nothing returns `null`: `first()`, `findById()`, `releaseDate()`.
 - `imageUrl()` is the exception: it returns `undefined` without an image, which `<img src>` accepts.
 
-## Reference values
+## Ids and enums
 
-IGDB ids everywhere, in options and in computed objects, read and written with the generated constants: `Platform.NintendoSwitch`, `ReleaseDateStatus.FullRelease`. Strings are kept for igdb-kit's own notions: `precision`, `match`, `store`, `relation`, `kind`.
+IGDB's ids everywhere, in options and in computed objects, written with igdb-kit's enums: `Platform.NintendoSwitch`, `ReleaseDateStatus.FullRelease`. Strings are kept for igdb-kit's own notions: `precision`, `match`, `store`, `relation`, `kind`.
 
 ## Read-only rows
 
@@ -92,3 +92,8 @@ Every `IGDBError` carries the `endpoint` and the `query` it comes from.
 ## Renames
 
 A renamed method or option, or a replaced way to pass options, keeps working for one minor version, marked deprecated so that editors strike it through.
+
+## Next
+
+- [Functions](https://igdb-kit.7ibo.dev/functions): each one with its options and what it returns
+- [Queries](queries.md): these rules at work, from `select()` to `limit()`

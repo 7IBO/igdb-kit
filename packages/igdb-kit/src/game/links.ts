@@ -70,12 +70,8 @@ const kindsByType: Record<number, WebsiteKind> = {
 const allKinds: readonly WebsiteKind[] = ["official", "wiki", "social", "store", "other"];
 
 /**
- * The websites of a game by kind: its official site, wikis (Wikipedia, community wiki), social
- * networks (Discord, X, Bluesky, YouTube, Twitch, Reddit...) and stores, each address once. The
- * kind comes from IGDB's type. `trusted` filters nothing: IGDB never sets it on official sites,
- * community wikis and console stores. A social link with no page (`https://twitter.com/`) is left
- * out. For stores recognized from the address, with product ids and localized pages, use
- * `storeLinks()`.
+ * The websites of a game by kind, each address once: its official site, wikis, social networks and
+ * stores.
  *
  * ```ts
  * const game = await igdb.games
@@ -84,6 +80,11 @@ const allKinds: readonly WebsiteKind[] = ["official", "wiki", "social", "store",
  * websiteLinks(game, { kinds: ["official", "social"] });
  * // [{ kind: "official", type: 1, url: "http://www.thewitcher.com", trusted: null }, { kind: "social", type: 4, ... }]
  * ```
+ *
+ * The kind comes from IGDB's type. A social link with no page (`https://twitter.com/`) is left out.
+ * `trusted` filters nothing: IGDB never sets it on official sites, community wikis and console
+ * stores. For stores recognized from the address, with product ids and localized pages, use
+ * `storeLinks()`.
  */
 export function websiteLinks<G extends object>(
   game: G & Requires<G, WebsiteLinkFields>,

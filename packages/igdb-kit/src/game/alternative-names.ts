@@ -58,10 +58,10 @@ export interface AlternativeNameInfo {
   /** What the name is: a title in a language, an abbreviation, a working title… */
   kind: AlternativeNameKind;
   /**
-   * BCP 47 tag of the language or market the comment names: `"ja"`, `"zh-Hans"`, `"zh-TW"`,
-   * `"pt-BR"`, `"en-GB"` for "UK title". Null when it names none (a European or international title
-   * can be in any language). A `"translated"` or `"romanized"` name is usually not written in it:
-   * the `locale` of {@link alternativeTitles} says whether it is.
+   * Tag of the language or market the comment names: `"ja"`, `"zh-Hans"`, `"pt-BR"`, `"en-GB"` for
+   * "UK title". Null when it names none, as for a European or international title. A `"translated"`
+   * or `"romanized"` name is usually not written in it: the `locale` of {@link alternativeTitles}
+   * says whether it is.
    */
   language: string | null;
   /** Which form of the title it is, null when the comment does not say. */
@@ -76,23 +76,20 @@ export interface AlternativeTitle<R = { name?: string | undefined; comment?: str
   /** IGDB's free-text comment, null when there is none. */
   comment: string | null;
   /**
-   * BCP 47 tag of the language the name is written in: `language`, by the rules of
-   * `localizedName()`, whose `language` it is when it picks the name. Null when the comment names no
-   * language, and for a romanization, a name without a letter of its language's script (a "Russian
-   * title" in Latin letters, kana in a "Chinese title") and a translation out of a language written
-   * in Latin letters ("Portuguese title - translated" is in English). A name marked "original" keeps
-   * it, as some official titles are in Latin letters ("BIOHAZARD"). The script is only checked for
-   * the languages listed under `inScript`: a "French title" in kana is `"fr"`. It is a language tag
-   * (`"zh-Hans"`, `"es-419"`), not a user's locale: compare the `language` of `resolveLocale()`
-   * rather than the strings.
+   * Tag of the language the name is written in (`"zh-Hans"`, `"es-419"`), the `language`
+   * `localizedName()` gives when it picks the name: compare it with the `language` of
+   * `resolveLocale()`. Null when the comment names no language, and when the name is not in its
+   * script: a romanization, a "Russian title" in Latin letters, kana in a "Chinese title". Null too
+   * for a translation out of a language written in Latin letters ("Portuguese title - translated"
+   * is in English). A name marked "original" keeps it, as some official titles are in Latin letters
+   * ("BIOHAZARD").
    */
   locale: string | null;
   /**
    * Whether the name has a letter of its language's script, for the languages not written in Latin
-   * letters: kana or han for Japanese, han without kana for Chinese, hangul, Cyrillic for Russian,
-   * Ukrainian, Bulgarian, Belarusian and Macedonian, Greek, Hebrew, Arabic for Arabic and Persian,
-   * Thai, Devanagari for Hindi. True for the other languages, which are not checked, and null when
-   * the comment names none.
+   * letters: Japanese (kana or han), Chinese (han without kana), Korean, Russian, Ukrainian,
+   * Bulgarian, Belarusian, Macedonian, Greek, Hebrew, Arabic, Persian, Thai and Hindi. True for the
+   * others, which are not checked, and null when the comment names none.
    */
   inScript: boolean | null;
   /** The `alternative_names` row as selected. */
@@ -250,13 +247,8 @@ export function parseAlternativeName(comment: string | null | undefined): Altern
 }
 
 /**
- * The alternative names of a game with what their comments say (see {@link parseAlternativeName}),
- * in IGDB's order, without the executable file names (41% of all rows). Filter them by `kind`,
- * `language` or `variant`: `alternativeTitles(game).filter((t) => t.kind === "abbreviation")`.
- * `locale` is the language a name is written in, for an app that stores the titles of every
- * language: a "Russian title" in Latin letters has the `language` `"ru"` and the `locale` null.
- * `localizedName()` picks among the names with a locale, without abbreviations, unofficial,
- * working and former titles.
+ * The alternative names of a game, each with what its comment says: its kind, its language, its
+ * variant.
  *
  * ```ts
  * const game = await igdb.games
@@ -265,6 +257,13 @@ export function parseAlternativeName(comment: string | null | undefined): Altern
  * const short = alternativeTitles(game).filter((t) => t.kind === "abbreviation");
  * short.map((t) => t.name); // ["GTA 5", "GTA V", "GTAV", "GTA5"]
  * ```
+ *
+ * They come in IGDB's order, without the names of executable files (41% of all rows). For the title
+ * to show a user, `localizedName()` picks among them, without abbreviations, unofficial, working
+ * and former titles.
+ *
+ * `locale` is the language a name is written in, for an app that stores the titles of every
+ * language: a "Russian title" in Latin letters has the `language` `"ru"` and the `locale` null.
  */
 export function alternativeTitles<G extends object>(
   game: G & Requires<G, AlternativeNameFields>,

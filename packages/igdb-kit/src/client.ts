@@ -41,8 +41,9 @@ export type ClientHooks = TransportHooks & {
 
 interface CommonClientOptions extends BatcherOptions {
   /**
-   * Rate limiter. Default: one limiter per client id (or proxy URL) shared by every client in the
-   * process (4 requests per second, 8 in flight). Pass options to tune it, or your own (e.g. Redis-backed).
+   * Keeps the requests under IGDB's limits: 4 per second, 8 at once. Default: one limiter for all
+   * the clients of the process with the same client id (or proxy URL). Pass options to change its
+   * numbers, or `redisLimiter()` from `igdb-kit/redis` to share it between processes.
    */
   limiter?: Limiter | LocalLimiterOptions | undefined;
   /**
@@ -51,10 +52,9 @@ interface CommonClientOptions extends BatcherOptions {
    */
   retryTimeoutMs?: number | undefined;
   /**
-   * Timeout of one HTTP attempt, reading the response included. Default 45 s: IGDB gives up after
-   * 29 s, and the rest leaves time to download a large response. When nothing answers at all, a
-   * request fails after about 90 s with the defaults, and a page of 500 rows after about 4 minutes,
-   * once its halves have timed out too.
+   * Timeout of one HTTP attempt, reading the response included. Default 45 s: IGDB gives up on a
+   * query after 29 s, and a large response takes time to download. When nothing answers at all, a
+   * request then fails after about 90 s, and a page of 500 rows after about 4 minutes.
    */
   attemptTimeoutMs?: number | undefined;
   /** The `fetch` to send requests with. Default: the global one. */
@@ -65,33 +65,36 @@ interface CommonClientOptions extends BatcherOptions {
    */
   hooks?: ClientHooks | undefined;
   /**
-   * Where `cache()`d responses are kept. Default: in memory, per client. Use `redisCache()` from
-   * `igdb-kit/redis` to share them across processes. A store that fails, takes more than a second
-   * to read or holds something unreadable never fails or holds back a query.
+   * Where the answers of `cache()` are kept. Default: in memory, per client. `redisCache()` from
+   * `igdb-kit/redis` shares them between processes. A store that fails, takes more than a second to
+   * read or holds something unreadable never fails a query.
    */
   cache?: CacheStore | undefined;
-  /** Cache every query for this long unless it calls `cache(false)`. Default: only `cache()`d queries. */
+  /**
+   * Caches every query for this long, unless it calls `cache(false)`. Default: only the queries
+   * that call `cache()`.
+   */
   cacheTtlMs?: number | undefined;
   /**
-   * Dictionaries of `igdb-kit/i18n` whose labels `named()` also matches on reference tables:
-   * with `labels: [fr]`, `g.genres.named("Jeu de rôle")` filters on the RPG genre. Sends nothing more.
-   * IGDB's English names match without them: `en` adds the spellings igdb-kit fixes.
+   * Dictionaries of `igdb-kit/i18n` whose words `named()` then knows too: with `labels: [fr]`,
+   * `g.genres.named("Jeu de rôle")` filters on the RPG genre, with no request more. IGDB's English
+   * names match without them: `en` adds the spellings igdb-kit fixes.
    */
   labels?: readonly LabelDictionary[] | undefined;
 }
 
 /** A client that calls IGDB with your Twitch credentials. Server side only. */
 export interface IGDBServerClientOptions extends CommonClientOptions {
-  /** Twitch application client id. */
+  /** Your Twitch application's client id. */
   clientId: string;
-  /** Twitch application secret, used to obtain and renew app access tokens. */
+  /** Its client secret, which gets the token and renews it. On a server only. */
   clientSecret?: string | undefined;
   /** A token you manage yourself, instead of `clientSecret`. Never renewed. */
   accessToken?: string | undefined;
   /**
-   * Where to keep the token. Default: in memory. Use a shared store across processes. The token is
-   * asked once for all the requests that wait for it, renewed before it expires, and after a 401,
-   * whose request is then sent again once.
+   * Where the token is kept. Default: in memory. `redisTokenStore()` from `igdb-kit/redis` shares
+   * one between processes. The token is asked once for all the requests that wait for it, and
+   * renewed before it expires or after a 401, whose request is then sent again once.
    */
   tokenStore?: TokenStore | undefined;
   /** IGDB's address. Default `https://api.igdb.com/v4`. */
@@ -106,7 +109,10 @@ export interface IGDBServerClientOptions extends CommonClientOptions {
  * credentials. Works in the browser.
  */
 export interface IGDBProxyClientOptions extends CommonClientOptions {
-  /** URL of your proxy, absolute or relative to the page (`/api/igdb`). */
+  /**
+   * In a browser, instead of `clientId` and `clientSecret`: the URL of your proxy, made with
+   * `igdbProxy()`, absolute or relative to the page (`/api/igdb`).
+   */
   proxyUrl: string;
   clientId?: undefined;
   clientSecret?: undefined;
@@ -128,10 +134,7 @@ export type BatchResult<T extends BatchInput> = { [K in keyof T]: Awaited<T[K]> 
 export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
   /**
    * Runs several queries, views and tasks together, and returns each result under its key with its
-   * own type. Requests sent at the same time go as few multiqueries as possible (10 per request), so
-   * single queries take one multiquery and tasks such as `findByIds()` or `popular()` share theirs.
-   * Works even when `autoBatch` is off, but not when `multiquery` is false or a proxy refused a
-   * multiquery: every query then goes alone.
+   * own type.
    *
    * ```ts
    * const { game, total } = await igdb.batch({
@@ -141,15 +144,16 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    * game; // { id: 1942, name: "The Witcher 3: Wild Hunt" }
    * total; // 1272
    * ```
+   *
+   * Requests sent at the same time go as few multiqueries as possible, 10 queries in each: single
+   * queries take one, and tasks such as `findByIds()` or `popular()` share theirs. It works even
+   * when `autoBatch` is off. When `multiquery` is false, or a proxy refused a multiquery, every
+   * query goes alone.
    */
   batch<T extends BatchInput>(queries: T, options?: Omit<ExecuteOptions, "batch">): Promise<BatchResult<T>>;
   /**
-   * Searches games, characters, collections, platforms and themes at once, through the `search`
-   * endpoint, and returns typed hits narrowed by `kind`. Mods, DLCs and editions are left out of game
-   * hits by default, and hits are ranked by how well their name matches (IGDB itself returns the most
-   * recently indexed first). Case, accents and punctuation do not count to rank a name; the voicing
-   * marks of kana do. One request per 500 matches, and one more for the titles in other languages;
-   * never batched. An empty term gives `[]` without a request.
+   * Searches games, characters, collections, platforms and themes at once, and returns typed hits,
+   * told apart by `kind`.
    *
    * ```ts
    * const hits = await igdb.searchAll("zelda", {
@@ -159,18 +163,20 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    * hits[0];
    * // { kind: "character", id: 14390, name: "Zelda", matched: "name", character: { … } }
    * ```
+   *
+   * Hits are ranked by how well their name matches, where IGDB returns the rows added last first.
+   * Mods, DLCs and editions are left out of the games by default. Case, accents and punctuation do
+   * not count; the voicing marks of kana do.
+   *
+   * One request on `search` per 500 matches, and one more for the titles in other languages; never
+   * batched. An empty term gives `[]` without a request.
    */
   searchAll: SearchAll;
   /** Registers, lists and removes your app's webhooks. */
   webhooks: Webhooks;
   /**
-   * Today's PopScore rows, one ranked array per type, to store: IGDB keeps only the latest value of
-   * each game and type, so a history is built from your own snapshots. `limit` reads only the most
-   * popular rows of each type (`ceil(limit / 500)` requests per type); without it every row is read
-   * (about 700,000 rows: some 145 multiqueries, 40 s at the default rate limit), and three types at
-   * most are held in memory. A type IGDB returns no rows for is left out. Runs at `background`
-   * priority. Each type has its own schedule: Steam's peak players and reviews had not been computed
-   * again since 25 November when checked on 23 December 2026.
+   * Today's PopScore rows, one ranked array per type, for a history of your own: IGDB keeps only
+   * the latest value of each game and type.
    *
    * ```ts
    * const playing = { types: PopularityType.IGDBPlaying, limit: 100 };
@@ -178,6 +184,15 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    *   await db.saveRanking(rows); // 100 rows of one type, the first of rank 1
    * }
    * ```
+   *
+   * `limit` reads only the most popular rows of each type, 500 per request. Without it every row is
+   * read: about 700,000, in some 145 multiqueries and 40 s at the default rate limit, with three
+   * types at most held in memory. It runs at `background` priority, so interactive queries pass
+   * first.
+   *
+   * A type IGDB returns no rows for is left out. Each type has its own schedule: Steam's peak
+   * players and reviews had not been computed again since 25 November when checked on 23 December
+   * 2026.
    */
   popularitySnapshot(
     options?: PopularitySnapshotOptions,
@@ -251,9 +266,7 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
     },
   ): View<SelectResult<Game, P>, W>;
   /**
-   * Replaces the ids under `key` in each row by the entities `target` returns, in one batched call:
-   * `igdb.expand(games, "platforms", igdb.platforms.select("name"))`. Reference tables (platforms,
-   * genres, themes, languages…) are loaded whole and cached for a day, so they usually cost nothing.
+   * Replaces the ids under `key` in each row by the entities `target` returns, in one batched call.
    *
    * ```ts
    * const games = await igdb.games.select("name", "platforms").findByIds([1942]);
@@ -265,10 +278,14 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    * witcher?.platforms?.[0]; // { id: 169, name: "Xbox Series X|S" }
    * ```
    *
-   * The rows can be your own, from a database: only the ids under `key` are read. Each entity is one
-   * object, shared by the rows that hold its id, and an id IGDB deleted is dropped. A key IGDB fills
-   * with values, not ids (`tags`, `hypes`, `first_release_date`), throws. For a reference table,
-   * `cache(ttlMs)` on `target` changes the day, and `cache(false)` reads by id.
+   * Reference tables (platforms, genres, themes, languages…) are loaded whole and cached for a day,
+   * so they usually cost nothing. The rows can be your own, from a database: only the ids under
+   * `key` are read.
+   *
+   * Each entity is one object, shared by the rows that hold its id, and an id IGDB deleted is
+   * dropped. A key IGDB fills with values, not ids (`tags`, `hypes`, `first_release_date`), throws.
+   * For a reference table, `cache(ttlMs)` on `target` changes the day, and `cache(false)` reads by
+   * id.
    */
   expand<T extends object, K extends IdKeys<T>, N extends EndpointName, E>(
     rows: readonly T[],

@@ -19,18 +19,18 @@ const RESPONSE_CAP_BYTES = 10_000_000;
 
 export interface BatcherOptions {
   /**
-   * Group queries started at the same time into multiqueries, 10 at most in each. Default true. A
-   * query IGDB refuses fails alone: its batch is cut to find it. Identical queries in flight are sent
-   * once. `search()` and `withCount()` always go alone.
+   * Groups the queries started at the same time into multiqueries, 10 at most in each. Default
+   * true. A query IGDB refuses fails alone: its batch is cut to find it. Identical queries in
+   * flight are sent once. `search()` and `withCount()` always go alone.
    */
   autoBatch?: boolean | undefined;
   /** How long to wait for more queries before sending a batch. Default 2 ms. */
   batchWindowMs?: number | undefined;
   /**
-   * Target size of one multiquery response, and of the pages `findByIds()`, `iterate()` and `sync()`
-   * read. IGDB rejects responses above 10 MB (413), after spending seconds building them, so batches
-   * stay well under. A game with its media, companies, release dates and websites weighs about 20 KB:
-   * a page holds about 200 of them. Default 4 MB.
+   * Target size of one multiquery response, and of the pages `findByIds()`, `iterate()` and
+   * `sync()` read. Default 4 MB, as IGDB rejects responses above 10 MB (413) after seconds spent
+   * building them. A game with its media, companies, release dates and websites weighs about 20 KB:
+   * a page holds about 200 of them.
    */
   maxBatchBytes?: number | undefined;
   /**

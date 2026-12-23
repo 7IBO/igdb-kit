@@ -231,15 +231,7 @@ function withScheme(url: string): string {
 
 /**
  * The id an address names, for a pasted link or a stored one: a store's product, or a game's page
- * on igdb.com, whose slug `games.slug` holds. Every address of one product gives the same id
- * (locale, slug, trailing slash, case). An Amazon id is the ASIN, the same on every country's site,
- * where `storeLinks()` keeps a link per site. An address without its `https://` is read too. Null
- * for an address without an id (Nintendo, itch.io, a store's home page; `storeOf()` still names its
- * store) and for any other site.
- *
- * The id of a Steam app, a Microsoft Store product or a PlayStation Store concept is the uid IGDB
- * stores, which `findByExternalIds()` takes and `externalIds()` reads into the same `storeId`. GOG
- * and Epic addresses hold a slug, which IGDB's uids never are.
+ * on igdb.com.
  *
  * ```ts
  * parseStoreUrl(
@@ -253,6 +245,16 @@ function withScheme(url: string): string {
  * parseStoreUrl("https://www.igdb.com/games/the-witcher-3-wild-hunt");
  * // { store: "igdb", kind: "slug", id: "the-witcher-3-wild-hunt" }
  * ```
+ *
+ * Every address of one product gives the same id, whatever its locale, slug, case or trailing
+ * slash, and with or without its `https://`. Null for an address without an id (Nintendo, itch.io,
+ * a store's home page: `storeOf()` still names its store) and for any other site.
+ *
+ * The id of a Steam app, a Microsoft Store product or a PlayStation Store concept is the uid IGDB
+ * stores, which `findByExternalIds()` takes and `externalIds()` reads into the same `storeId`. GOG
+ * and Epic addresses hold a slug, which IGDB's uids never are, and a page on igdb.com holds
+ * `games.slug`. An Amazon id is the ASIN, the same on every country's site, where `storeLinks()`
+ * keeps a link per site.
  */
 export function parseStoreUrl(url: string): StoreUrlId | null {
   const address = withScheme(url);
@@ -278,15 +280,7 @@ export function toStoreId(store: Store, kind: StoreIdKind, id: string): StoreId 
 }
 
 /**
- * Store pages of a game, from `websites` and `external_games`, one per product. The store comes
- * from the link's address, not from its declared type: IGDB has Steam links to web.archive.org and
- * Xbox links typed as Epic. When `external_games` has no URL, it is built from the store id for
- * Steam, Google Play and single-country Amazon products. Links from `websites` come first, trusted
- * ones before the others (IGDB never marks Xbox, PlayStation and Nintendo links as trusted).
- * Links to the Xbox 360 Marketplace, closed in 2024, are left out (its ids are in `externalIds()`);
- * Kartridge and Utomik links are kept, as IGDB still lists them: to leave them out, list the stores
- * you want in `stores`. With `websites` alone, the pages that only `external_games` holds are
- * missed: {@link storeLinkFields} selects both.
+ * The store pages of a game, one per product, from its `websites` and `external_games`.
  *
  * ```ts
  * const game = await igdb.games
@@ -294,6 +288,16 @@ export function toStoreId(store: Store, kind: StoreIdKind, id: string): StoreId 
  *   .findByIdOrThrow(1942);
  * storeLinks(game).map((l) => l.store); // ["epic", "steam", "gog", "xbox", "playstation", "nintendo"]
  * ```
+ *
+ * The store is read in the link's address, not in its declared type: IGDB has Steam links that lead
+ * to web.archive.org, and Xbox links typed as Epic. Select `storeLinkFields()`: with `websites`
+ * alone, the pages only `external_games` holds are missed.
+ *
+ * When `external_games` has no URL, it is built from the store id for Steam, Google Play and the
+ * Amazon products of a single country. Links from `websites` come first, the trusted ones before
+ * the others (IGDB never marks Xbox, PlayStation and Nintendo links as trusted). The Xbox 360
+ * Marketplace, closed in 2024, is left out: its ids are in `externalIds()`. Kartridge and Utomik
+ * links are kept, as IGDB still lists them; `stores` keeps only the stores you name.
  */
 export function storeLinks<G extends object>(
   game: G & StoreLinksRequires<G>,
@@ -371,16 +375,7 @@ const otherLanguages: Record<string, readonly string[]> = {
 };
 
 /**
- * A store page's address in the user's language, when the address names a locale that can be
- * changed: PlayStation (`/en-us/concept/…` to `/fr-fr/concept/…`; product pages are left alone, as
- * their id names a region), Xbox and Microsoft (`/en-US/` to `/fr-FR/`), Epic (`/en-US/p/…` to
- * `/fr/p/…`) and GOG (`/en/game/…` to `/fr/game/…`). PlayStation, Xbox and Microsoft addresses
- * change only for a language spoken in the locale's country (`fr-FR`, `fr-CA`, not `fr-US`), and
- * Epic and GOG only for a language they offer. Epic's Spanish page is the Latin American one
- * (`es-MX`) where `resolveLocale()` picks Latin American Spanish (`es-419`, `es-US`, `es-AR`), else
- * Spain's. Other addresses come back as they are: Nintendo's stores have different addresses per
- * country, and an App Store app may not exist in every country. 99.5% of IGDB's PlayStation links
- * and 99.3% of its Xbox links are in `en-us`.
+ * A store page's address in the user's language, when the store writes the language in it.
  *
  * ```ts
  * localizeStoreUrl(
@@ -389,6 +384,18 @@ const otherLanguages: Record<string, readonly string[]> = {
  * );
  * // "https://www.gog.com/fr/game/the_witcher_3_wild_hunt"
  * ```
+ *
+ * PlayStation (`/en-us/concept/…` to `/fr-fr/concept/…`), Xbox and Microsoft (`/en-US/` to
+ * `/fr-FR/`), Epic (`/en-US/p/…` to `/fr/p/…`) and GOG (`/en/game/…` to `/fr/game/…`). Other
+ * addresses come back as they are. 99.5% of IGDB's PlayStation links and 99.3% of its Xbox links
+ * are in `en-us`.
+ *
+ * PlayStation, Xbox and Microsoft addresses change only for a language spoken in the locale's
+ * country (`fr-FR` and `fr-CA`, not `fr-US`), Epic and GOG only for a language they offer. A
+ * PlayStation product page is left alone, as its id names a region. Epic's Spanish page is the
+ * Latin American one (`es-MX`) where `resolveLocale()` picks Latin American Spanish (`es-419`,
+ * `es-US`, `es-AR`), else Spain's. Nintendo's stores have other addresses in each country, and an
+ * App Store app may not exist in every one.
  */
 export function localizeStoreUrl(url: string, locale: Locale): string {
   const store = storeAt(url);

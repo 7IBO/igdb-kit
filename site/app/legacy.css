@@ -241,7 +241,8 @@ input {
    right of a menu group (its label stays aligned with the links), on the
    left of a field group, turning as it opens. */
 .side summary::after,
-.fgroup > summary::before {
+.fgroup > summary::before,
+.fold > summary::before {
   content: "";
   flex: none;
   width: 12px;
@@ -259,7 +260,8 @@ input {
   margin-right: 6px;
 }
 .side details[open] > summary::after,
-.fgroup[open] > summary::before {
+.fgroup[open] > summary::before,
+.fold[open] > summary::before {
   transform: rotate(90deg);
 }
 .side details > a {
@@ -3011,6 +3013,33 @@ pre.code .cs,
     font-size: 16px;
   }
 }
+/* What few readers need of a function: a line, until a click. */
+.prose .fold {
+  margin: 8px 0;
+}
+.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 32px;
+  color: var(--tx2);
+  cursor: pointer;
+  list-style: none;
+}
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+@media (hover: hover) {
+  .fold > summary:hover {
+    color: var(--tx);
+  }
+}
+@media (max-width: 760px) {
+  .fold > summary {
+    min-height: 44px;
+  }
+}
 .prose h2 > a {
   color: inherit;
 }
@@ -3096,7 +3125,7 @@ pre.code .cs,
   gap: 12px;
   margin-top: 48px;
 }
-.pn a:not(.edit) {
+.pn a {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -3106,7 +3135,7 @@ pre.code .cs,
   color: var(--tx);
 }
 @media (hover: hover) {
-  .pn a:not(.edit):hover {
+  .pn a:hover {
     border-color: var(--tx3);
     text-decoration: none;
   }
@@ -3118,10 +3147,12 @@ pre.code .cs,
   color: var(--tx3);
   font-size: 12px;
 }
-.pn .edit {
-  grid-column: 1 / -1;
-  color: var(--tx3);
+.edit {
+  margin-top: 48px;
   font-size: 13px;
+}
+.edit a {
+  color: var(--tx3);
 }
 /* Seen only from the keyboard: the first Tab goes past the bar and the menu. */
 .skip {

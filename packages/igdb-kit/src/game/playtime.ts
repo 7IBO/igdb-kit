@@ -86,11 +86,8 @@ export interface Playtimes {
 }
 
 /**
- * The three averages of a `game_time_to_beats` row, for a page that shows them side by side (main
- * story, with extras, 100%): `null` for a time IGDB has not filled in (missing or 0). Null without a
- * row or without any time in it. The averages come from different submissions, so they are not
- * ordered (`hastily` can exceed `normally`), and 72% of rows rest on one submission: compare `count`
- * to leave thin averages out.
+ * The three averages of a `game_time_to_beats` row, for a page that shows them side by side: the
+ * main story, with extras, 100%.
  *
  * ```ts
  * const row = await igdb.game_time_to_beats
@@ -99,6 +96,11 @@ export interface Playtimes {
  *   .first();
  * playtimes(row); // { hastily: 134552, normally: 254778, completely: 581483, count: 41 }
  * ```
+ *
+ * A time IGDB has not filled in (missing or 0) is `null`, and so is the answer without a row or
+ * without any time in it. The averages come from different submissions, so they are not in order
+ * (`hastily` can exceed `normally`), and 72% of rows rest on one submission: compare `count` to
+ * leave thin averages out.
  */
 export function playtimes<R extends object>(
   row: (R & Requires<R, TimeToBeatFields>) | null | undefined,

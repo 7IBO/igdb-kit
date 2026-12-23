@@ -100,20 +100,18 @@ export interface ReleaseDateOptions {
   /** `ReleaseDateRegion` id. Rows of that region come first, then worldwide ones. */
   region?: number | undefined;
   /**
-   * The user's locale (`"fr-FR"`, `"en-US"`, `"ja-JP"`), when `region` is not given: its country picks
-   * the region, as {@link resolveLocale} does. Europe for a European country, North America for the
-   * US and Canada, Japan, Korea, China, Asia (Taiwan, Hong Kong, Southeast Asia), Australia, New
-   * Zealand and Brazil. A locale without a country takes its likely one (`"fr"`: France). Another
-   * country requests no region.
+   * The user's locale, such as `"fr-FR"`, when `region` is not given: its country picks the region,
+   * as {@link resolveLocale} does. A locale without a country takes its likely one (`"fr"`:
+   * France), and a country outside IGDB's regions asks for none.
    */
   locale?: Locale | undefined;
   /** `Platform` id. Only rows of that platform are considered. */
   platform?: number | undefined;
   /**
-   * Statuses to consider: `ReleaseDateStatus` ids, one or several, `null` standing for "no status", or
-   * `"all"`. Default: every status except Offline and Cancelled, which are not releases, as in
-   * `releases()`. The best status wins: full release (or no status) first, then compatibility
-   * releases, early and advanced access, beta and alpha, and offline or cancelled last.
+   * The `ReleaseDateStatus` ids to consider, `null` standing for "no status", or `"all"`. Default:
+   * all but Offline and Cancelled, which are not releases. The best status wins: full release or
+   * none first, then compatibility releases, early and advanced access, beta and alpha, and offline
+   * or cancelled last.
    */
   statuses?: number | readonly (number | null)[] | "all" | undefined;
   /** Use another region when neither the requested one nor worldwide has a row. Default true. */
@@ -121,13 +119,7 @@ export interface ReleaseDateOptions {
 }
 
 /**
- * The release date to show for a game, with its precision and status. Picks, among the game's
- * `release_dates` (optionally for one platform), rows of the requested region or worldwide, then
- * the best status (a full release over early access), then the requested region over worldwide,
- * then dated over TBD, then the earliest. Periods are compared by their end, so a precise date wins
- * over the month or year that contains it ("Mar 04, 1991" over "1991"), where IGDB's
- * `first_release_date` takes the period's stored timestamp. Offline and Cancelled dates are left out
- * unless `statuses` asks for them. Returns null when no row matches, as for a game that was cancelled.
+ * The release date to show for a game, with its precision and status.
  *
  * ```ts
  * const game = await igdb.games
@@ -136,6 +128,15 @@ export interface ReleaseDateOptions {
  * releaseDate(game, { locale: "fr-FR", platform: Platform.NintendoSwitch });
  * // { precision: "day", start, year: 2021, month: 1, day: 28, status: 6, region: 8, match: "worldwide", ... }
  * ```
+ *
+ * It picks among the game's `release_dates`: the requested region or worldwide, then the best
+ * status (a full release before early access), the region before worldwide, a date before TBD, then
+ * the earliest. Offline and Cancelled dates are left out unless `statuses` asks for them. Null when
+ * no row is left, as for a cancelled game.
+ *
+ * Periods are compared by their end, so a precise date wins over the month or year that contains it
+ * ("Mar 04, 1991" over "1991"), where IGDB's `first_release_date` takes the period's stored
+ * timestamp.
  */
 export function releaseDate<G extends object>(
   game: G & Requires<G, ReleaseDateFields>,
@@ -183,10 +184,7 @@ function byDate(a: ReleaseDetails, b: ReleaseDetails): number {
 }
 
 /**
- * One release per region, chosen as {@link releaseDate} does within each region (worldwide rows
- * included as their own region), sorted by date. For "Japan: Jun 24, 2021 · Worldwide: Sep 17, 2020"
- * when a platform's date changes with the region, as it does for 18% of the 1,000 most popular games.
- * A region with only cancelled or offline dates is left out unless `statuses` asks for them.
+ * One release per region, sorted by date, as in "Japan: Jun 24, 2021 · Worldwide: Sep 17, 2020".
  *
  * ```ts
  * const game = await igdb.games
@@ -195,6 +193,11 @@ function byDate(a: ReleaseDetails, b: ReleaseDetails): number {
  * const releases = regionalReleases(game, { platform: Platform.NintendoSwitch });
  * releases.map((r) => [r.region, r.human]); // [[8, "Mar 03, 2017"], [10, "Oct 25, 2022"]]
  * ```
+ *
+ * It is for a platform whose date changes with the region, as for 18% of the 1,000 most popular
+ * games. Each is chosen as {@link releaseDate} does within its region, worldwide rows being a
+ * region of their own. A region with only cancelled or offline dates is left out unless `statuses`
+ * asks for them.
  */
 export function regionalReleases<G extends object>(
   game: G & Requires<G, ReleaseDateFields>,

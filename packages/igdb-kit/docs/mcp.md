@@ -77,3 +77,8 @@ const answer = await mcp.handle(message);
 ```
 
 `serveLines(mcp, lines, write)` is the loop over stdio. `cacheTtlMs` sets how long answers are kept.
+
+## Next
+
+- [Getting started](getting-started.md): the Twitch key, and a first game from your own code
+- [The raw API](raw-api.md): what an assistant writes in `query`, and how to read the answer

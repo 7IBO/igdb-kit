@@ -69,17 +69,8 @@ export type FormatReleaseDateInput =
     };
 
 /**
- * A release date as text in the user's language, from the `precision` that {@link releaseDate} and
- * `releases()` work out: "19 nov. 2026", "nov. 2026", "T4 2026", "2026", "À déterminer". IGDB's own
- * `human` is always in English. Days and months come from `Intl`; quarters and TBD from a short
- * table (English, French, German, Spanish, Italian, Portuguese, Dutch, Polish, Russian, Turkish,
- * Japanese, Chinese and Korean), with English for other languages unless `labels` gives them.
- *
- * A date stored with its precision works too, with its year and quarter read from the date, and so
- * does a result of {@link releaseDate} that went through JSON. Dates are written in the Gregorian
- * calendar, as IGDB's are, whatever the locale's calendar: a Thai or
- * Persian page shows 2026, not 2569 or 1405 next to "Q4 2026". An invalid date, or a number in
- * milliseconds, throws a `QueryError`.
+ * A release date as text in the user's language, from what {@link releaseDate} or `releases()`
+ * gives: "19 nov. 2026", "T4 2026", "À déterminer".
  *
  * ```ts
  * const release = releaseDate(game, { locale: "fr-FR" });
@@ -89,6 +80,16 @@ export type FormatReleaseDateInput =
  *   { locale: "fr-FR" },
  * ); // "T4 2026"
  * ```
+ *
+ * IGDB's own `human` is always in English. Days and months come from `Intl`. Quarters and TBD are
+ * written in 13 languages (English, French, German, Spanish, Italian, Portuguese, Dutch, Polish,
+ * Russian, Turkish, Japanese, Chinese and Korean), in English for the others unless `labels` gives
+ * them.
+ *
+ * A date stored with its precision works too, with its year and quarter read from the date, and so
+ * does a result of `releaseDate()` that went through JSON. Dates are in the Gregorian calendar, as
+ * IGDB's are, whatever the locale's: a Thai page shows 2026, not 2569. An invalid date, or a number
+ * in milliseconds, throws a `QueryError`.
  */
 export function formatReleaseDate(
   release: FormatReleaseDateInput,
