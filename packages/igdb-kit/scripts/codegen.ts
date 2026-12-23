@@ -14,6 +14,7 @@ const root = join(import.meta.dir, "..");
 const protoPath = join(root, "codegen/igdbapi.proto");
 const docsPath = join(root, "codegen/docs-fields.json");
 const notesPath = join(root, "codegen/field-notes.json");
+const correctionsPath = join(root, "codegen/field-corrections.json");
 const outPath = join(root, "src/generated/schema.ts");
 const fieldsPath = join(root, "src/generated/fields.ts");
 const guidePath = join(root, "docs/raw-api.md");
@@ -212,6 +213,36 @@ for (const [message, path] of Object.entries(UNDOCUMENTED)) {
     );
 }
 
+// Our words where the docs describe another field (codegen/field-corrections.json), kept by the docs'
+// own line: the day they change it, theirs is read again.
+const corrections: Record<string, Record<string, string[]>> = JSON.parse(
+  readFileSync(correctionsPath, "utf8"),
+);
+const corrected = new Map(
+  Object.entries(corrections).flatMap(([docs, ours]) =>
+    docs === "_"
+      ? []
+      : Object.entries(ours).flatMap(([say, names]) => names.map((name) => [name, { docs, say }] as const)),
+  ),
+);
+const applied = new Set<string>();
+for (const [message, doc] of docsByMessage) {
+  for (const f of doc.fields) {
+    const own = `${message}.${f.name}`;
+    const name = corrected.has(own) ? own : `*.${f.name}`;
+    const correction = corrected.get(name);
+    if (!correction || f.desc.trim() !== correction.docs) continue;
+    f.desc = correction.say;
+    applied.add(name);
+  }
+}
+for (const [name, { docs }] of corrected) {
+  if (!applied.has(name))
+    warnings.push(
+      `codegen/field-corrections.json corrects ${name}, which the docs do not describe as "${docs}"`,
+    );
+}
+
 // Our descriptions for the fields the docs leave empty (codegen/field-notes.json): by entity, then by
 // field name for every entity. The docs win when they describe a field.
 const notes: Record<string, Record<string, string>> = JSON.parse(readFileSync(notesPath, "utf8"));
@@ -238,6 +269,17 @@ for (const [message, fields] of Object.entries(notes)) {
   for (const field of Object.keys(fields)) {
     if (!messages.get(message)?.some((f) => f.name === field))
       warnings.push(`codegen/field-notes.json describes ${message}.${field}, which the proto does not have`);
+  }
+}
+// A field no row holds says so, with the one to read instead when there is one (codegen/never-filled.json).
+const never: ApiFacts["never"] = JSON.parse(readFileSync(join(root, "codegen/never-filled.json"), "utf8"));
+for (const [message, endpoint] of endpointOf) {
+  for (const [field, instead] of Object.entries(never[endpoint] ?? {})) {
+    const doc = docsByMessage.get(message)?.fields.find((f) => f.name === field);
+    const says = instead ? `Never filled: read ${instead} instead` : "Never filled by IGDB";
+    if (!doc) docsByMessage.get(message)?.fields.push({ name: field, type: "", desc: says });
+    else if (!doc.desc.startsWith("Never filled"))
+      doc.desc = [doc.desc.trim().replace(/\.$/, ""), says].filter(Boolean).join(". ");
   }
 }
 for (const name of messages.keys()) {
@@ -616,8 +658,6 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
 `,
 );
 // The same facts for whoever calls IGDB without igdb-kit: the replaced fields in the guide, and igdb.md.
-// never-filled.json lists the fields no row holds, each with what to read instead, when there is something.
-const never: ApiFacts["never"] = JSON.parse(readFileSync(join(root, "codegen/never-filled.json"), "utf8"));
 for (const [endpoint, fields] of Object.entries(never)) {
   for (const field of Object.keys(fields)) {
     if (!described[endpoint]?.[field])

@@ -123,7 +123,7 @@ export type GameVersionFeatureValueIncludedFeatureEnum = (typeof GameVersionFeat
  */
 export interface AgeRating {
   id: number;
-  /** The url for the image of a age rating */
+  /** The url for the image of a age rating. Never filled by IGDB */
   rating_cover_url: string;
   /** A free text motivating a rating */
   synopsis: string;
@@ -307,7 +307,7 @@ export interface Artwork {
   height: number;
   /** The ID of the image used to construct an IGDB image link */
   image_id: string;
-  /** The website address (URL) of the item */
+  /** The address of the image at 90 px wide, without https: */
   url: string;
   /** The width of the image in pixels */
   width: number;
@@ -400,7 +400,7 @@ export interface AwardCategoryIcon {
   height: number;
   /** The ID of the image used to construct an IGDB image link */
   image_id: string;
-  /** The website address (URL) of the item */
+  /** The address of the image at 90 px wide, without https: */
   url: string;
   /** The width of the image in pixels */
   width: number;
@@ -428,7 +428,7 @@ export interface AwardCategoryType {
   id: number;
   /** The name of the award category type */
   name: string;
-  /** A description of the award category type */
+  /** A description of the award category type. Never filled by IGDB */
   description: string;
   /** A url-safe, unique, lower-case version of the name */
   slug: string;
@@ -468,7 +468,7 @@ export interface AwardCategoryTypeIcon {
   height: number;
   /** The ID of the image used to construct an IGDB image link */
   image_id: string;
-  /** The website address (URL) of the item */
+  /** The address of the image at 90 px wide, without https: */
   url: string;
   /** The width of the image in pixels */
   width: number;
@@ -582,7 +582,7 @@ export interface Character {
   id: number;
   /** Alternative names for a character */
   akas: string[];
-  /** A characters country of origin */
+  /** A characters country of origin. Never filled by IGDB */
   country_name: string;
   /**
    * Date this was initially added to the IGDB database
@@ -604,7 +604,7 @@ export interface Character {
    * Unix timestamp in seconds.
    */
   updated_at: number;
-  /** The website address (URL) of the item */
+  /** The page of the item on igdb.com */
   url: string;
   /** Hash of the object */
   checksum: string;
@@ -652,7 +652,7 @@ export interface CharacterMugShot {
   height: number;
   /** The ID of the image used to construct an IGDB image link */
   image_id: string;
-  /** The website address (URL) of the item */
+  /** The address of the image at 90 px wide, without https: */
   url: string;
   /** The width of the image in pixels */
   width: number;
@@ -708,7 +708,7 @@ export interface Collection {
    * Unix timestamp in seconds.
    */
   updated_at: number;
-  /** The website address (URL) of the item */
+  /** The page of the item on igdb.com */
   url: string;
   /** Hash of the object */
   checksum: string;
@@ -818,7 +818,7 @@ export interface CollectionRelationType {
   description: string;
   /** The allowed child collection type */
   allowed_child_type: CollectionType;
-  /** The allowed child collection type */
+  /** The allowed parent collection type */
   allowed_parent_type: CollectionType;
   /**
    * The last date this entry was updated in the IGDB database
@@ -869,13 +869,13 @@ export interface Company {
   readonly [timestampKey]?: "change_date" | "created_at" | "start_date" | "updated_at";
   id: number;
   /**
-   * The data when a company got a new ID
+   * The date when a company got a new ID
    * Unix timestamp in seconds.
    */
   change_date: number;
   /** The new ID for a company that has gone through a merger or restructuring */
   changed_company_id: Company;
-  /** ISO 3166-1 country code */
+  /** The country of the company, as an ISO 3166-1 number: 392 is Japan */
   country: number;
   /**
    * Date this was initially added to the IGDB database
@@ -906,7 +906,7 @@ export interface Company {
    * Unix timestamp in seconds.
    */
   updated_at: number;
-  /** The website address (URL) of the item */
+  /** The page of the item on igdb.com */
   url: string;
   /** The companies official websites */
   websites: CompanyWebsite[];
@@ -938,7 +938,7 @@ export interface CompanyLogo {
   height: number;
   /** The ID of the image used to construct an IGDB image link */
   image_id: string;
-  /** The website address (URL) of the item */
+  /** The address of the image at 90 px wide, without https: */
   url: string;
   /** The width of the image in pixels */
   width: number;
@@ -1054,7 +1054,7 @@ export interface CompanyWebsite {
   id: number;
   /** IGDB's trusted flag on the link; IGDB does not document what it checks */
   trusted: boolean;
-  /** The website address (URL) of the item */
+  /** The address of the site */
   url: string;
   /** Hash of the object */
   checksum: string;
@@ -1130,7 +1130,7 @@ export interface Cover {
   height: number;
   /** The ID of the image used to construct an IGDB image link */
   image_id: string;
-  /** The website address (URL) of the item */
+  /** The address of the image at 90 px wide, without https: */
   url: string;
   /** The width of the image in pixels */
   width: number;
@@ -1262,7 +1262,7 @@ export interface EventLogo {
   height: number;
   /** The ID of the image used to construct an IGDB image link */
   image_id: string;
-  /** The website address (URL) of the item */
+  /** The address of the image at 90 px wide, without https: */
   url: string;
   /** The width of the image in pixels */
   width: number;
@@ -1290,7 +1290,7 @@ export interface EventNetwork {
   id: number;
   /** The event associated with this URL. */
   event: Event;
-  /** The website address (URL) of the item */
+  /** The address of the site */
   url: string;
   /** Network type */
   network_type: NetworkType;
@@ -1332,13 +1332,13 @@ export interface ExternalGame {
    * Unix timestamp in seconds.
    */
   updated_at: number;
-  /** The website address (URL) of the item */
+  /** The page of the game at the service */
   url: string;
   /** The year in full (2018) */
   year: number;
   /** The platform of the external game product. */
   platform: Platform;
-  /** The ISO country code of the external game product. */
+  /** The countries of the product, as ISO 3166-1 numbers: 840 is the United States */
   countries: number[];
   /** Hash of the object */
   checksum: string;
@@ -1396,7 +1396,7 @@ export interface Franchise {
    * Unix timestamp in seconds.
    */
   updated_at: number;
-  /** The website address (URL) of the item */
+  /** The page of the item on igdb.com */
   url: string;
   /** Hash of the object */
   checksum: string;
@@ -1410,7 +1410,7 @@ export interface Game {
   /** @internal Fields holding a Unix timestamp in seconds. */
   readonly [timestampKey]?: "created_at" | "first_release_date" | "updated_at";
   id: number;
-  /** The PEGI rating */
+  /** The age ratings of the game, one per board: PEGI, ESRB, CERO and others */
   age_ratings: AgeRating[];
   /** Rating based on external critic scores */
   aggregated_rating: number;
@@ -1442,7 +1442,7 @@ export interface Game {
   first_release_date: number;
   /** The main franchise */
   franchise: Franchise;
-  /** Other franchises the game belongs to */
+  /** The franchises the game belongs to, the main one included */
   franchises: Franchise[];
   /** The game engine used in this game */
   game_engines: GameEngine[];
@@ -1452,7 +1452,7 @@ export interface Game {
   genres: Genre[];
   /** Number of follows a game gets before release */
   hypes: number;
-  /** Companies who developed this game */
+  /** The companies that developed, published, ported or supported the game: each row says which */
   involved_companies: InvolvedCompany[];
   /** Associated keywords */
   keywords: Keyword[];
@@ -1484,7 +1484,7 @@ export interface Game {
   storyline: string;
   /** A description of the game */
   summary: string;
-  /** Related entities in the IGDB API */
+  /** The themes, genres, keywords and more of the game, as numbers that each pack a type and an id */
   tags: number[];
   /** Themes of the game */
   themes: Theme[];
@@ -1497,7 +1497,7 @@ export interface Game {
    * Unix timestamp in seconds.
    */
   updated_at: number;
-  /** The website address (URL) of the item */
+  /** The page of the item on igdb.com */
   url: string;
   /** If a version, this is the main game */
   version_parent: Game;
@@ -1593,7 +1593,7 @@ export interface GameEngine {
    * Unix timestamp in seconds.
    */
   updated_at: number;
-  /** The website address (URL) of the item */
+  /** The page of the item on igdb.com */
   url: string;
   /** Hash of the object */
   checksum: string;
@@ -1613,7 +1613,7 @@ export interface GameEngineLogo {
   height: number;
   /** The ID of the image used to construct an IGDB image link */
   image_id: string;
-  /** The website address (URL) of the item */
+  /** The address of the image at 90 px wide, without https: */
   url: string;
   /** The width of the image in pixels */
   width: number;
@@ -1673,7 +1673,7 @@ export interface GameMode {
    * Unix timestamp in seconds.
    */
   updated_at: number;
-  /** The website address (URL) of the item */
+  /** The page of the item on igdb.com */
   url: string;
   /** Hash of the object */
   checksum: string;
@@ -1807,7 +1807,7 @@ export interface GameVersion {
    * Unix timestamp in seconds.
    */
   updated_at: number;
-  /** The website address (URL) of the item */
+  /** The page of the item on igdb.com */
   url: string;
   /** Hash of the object */
   checksum: string;
@@ -1819,7 +1819,7 @@ export interface GameVersion {
  */
 export interface GameVersionFeature {
   id: number;
-  /** The category of the feature description */
+  /** Whether the feature is a yes or no, or a text */
   category: GameVersionFeatureCategoryEnum;
   /** The description of the feature */
   description: string;
@@ -1843,7 +1843,7 @@ export interface GameVersionFeatureValue {
   game: Game;
   /** The id of the game feature */
   game_feature: GameVersionFeature;
-  /** The boole value of this feature */
+  /** Whether the edition has the feature, or has it for pre-orders only */
   included_feature: GameVersionFeatureValueIncludedFeatureEnum;
   /** The text value of this feature */
   note: string;
@@ -1889,7 +1889,7 @@ export interface Genre {
    * Unix timestamp in seconds.
    */
   updated_at: number;
-  /** The website address (URL) of the item */
+  /** The page of the item on igdb.com */
   url: string;
   /** Hash of the object */
   checksum: string;
@@ -1975,7 +1975,7 @@ export interface Keyword {
    * Unix timestamp in seconds.
    */
   updated_at: number;
-  /** The website address (URL) of the item */
+  /** The page of the item on igdb.com */
   url: string;
   /** Hash of the object */
   checksum: string;
@@ -2077,7 +2077,7 @@ export interface Logo {
   height: number;
   /** The ID of the image used to construct an IGDB image link */
   image_id: string;
-  /** The website address (URL) of the item */
+  /** The address of the image at 90 px wide, without https: */
   url: string;
   /** The width of the image in pixels */
   width: number;
@@ -2117,7 +2117,7 @@ export interface MultiplayerMode {
   platform: Platform;
   /** True if the game supports split screen, offline multiplayer */
   splitscreen: boolean;
-  /** True if the game supports split screen, online multiplayer */
+  /** True if the game supports split screen, online multiplayer. Never filled by IGDB */
   splitscreenonline: boolean;
   /** Hash of the object */
   checksum: string;
@@ -2183,7 +2183,7 @@ export interface Platform {
    * Unix timestamp in seconds.
    */
   updated_at: number;
-  /** The website address (URL) of the item */
+  /** The page of the item on igdb.com */
   url: string;
   /** Associated versions of this platform */
   versions: PlatformVersion[];
@@ -2223,7 +2223,7 @@ export interface PlatformLogo {
   height: number;
   /** The ID of the image used to construct an IGDB image link */
   image_id: string;
-  /** The website address (URL) of the item */
+  /** The address of the image at 90 px wide, without https: */
   url: string;
   /** The width of the image in pixels */
   width: number;
@@ -2295,7 +2295,7 @@ export interface PlatformVersion {
   storage: string;
   /** A short summary */
   summary: string;
-  /** The website address (URL) of the item */
+  /** The page of the item on igdb.com */
   url: string;
   /** Hash of the object */
   checksum: string;
@@ -2341,7 +2341,7 @@ export interface PlatformVersionReleaseDate {
   human: string;
   /** The month as an integer starting at 1 (January) */
   m: number;
-  /** The platform this release date is for */
+  /** The platform this release date is for. Never filled: read platform_versions.platform_version_release_dates instead */
   platform_version: PlatformVersion;
   /**
    * The last date this entry was updated in the IGDB database
@@ -2352,7 +2352,7 @@ export interface PlatformVersionReleaseDate {
   y: number;
   /** Hash of the object */
   checksum: string;
-  /** The format of the change date */
+  /** How precise the date is: a day, a month, a quarter, a year or to be decided */
   date_format: DateFormat;
   /** The region of the release */
   release_region: ReleaseDateRegion;
@@ -2366,7 +2366,7 @@ export interface PlatformWebsite {
   id: number;
   /** IGDB's trusted flag on the link; IGDB does not document what it checks */
   trusted: boolean;
-  /** The website address (URL) of the item */
+  /** The address of the site */
   url: string;
   /** Hash of the object */
   checksum: string;
@@ -2396,7 +2396,7 @@ export interface PlayerPerspective {
    * Unix timestamp in seconds.
    */
   updated_at: number;
-  /** The website address (URL) of the item */
+  /** The page of the item on igdb.com */
   url: string;
   /** Hash of the object */
   checksum: string;
@@ -2431,7 +2431,7 @@ export interface PopularityPrimitive {
    * Unix timestamp in seconds.
    */
   updated_at: number;
-  /** Hash of the object */
+  /** Hash of the object. Never filled by IGDB */
   checksum: string;
   /** Where the metric comes from: IGDB, Steam, Twitch... */
   external_popularity_source: ExternalGameSource;
@@ -2528,11 +2528,11 @@ export interface ReleaseDate {
   checksum: string;
   /** The status of the release. */
   status: ReleaseDateStatus;
-  /** The format of the change date */
+  /** How precise the date is: a day, a month, a quarter, a year or to be decided */
   date_format: DateFormat;
   /** The region of the release */
   release_region: ReleaseDateRegion;
-  /** The day of the month as an integer */
+  /** The day of the month as an integer. Never filled: read date instead */
   d: number;
 }
 
@@ -2650,13 +2650,13 @@ export interface Screenshot {
   alpha_channel: boolean;
   /** True when the image is animated */
   animated: boolean;
-  /** The game this video is associated with */
+  /** The game this screenshot is associated with */
   game: Game;
   /** The height of the image in pixels */
   height: number;
   /** The ID of the image used to construct an IGDB image link */
   image_id: string;
-  /** The website address (URL) of the item */
+  /** The address of the image at 90 px wide, without https: */
   url: string;
   /** The width of the image in pixels */
   width: number;
@@ -2689,13 +2689,13 @@ export interface Search {
   /** The platform found */
   platform: Platform;
   /**
-   * The date this item was initially published by the third party
+   * The first release date of the game found
    * Unix timestamp in seconds.
    */
   published_at: number;
   /** The theme found */
   theme: Theme;
-  /** Hash of the object */
+  /** Hash of the object. Never filled by IGDB */
   checksum: string;
 }
 
@@ -2721,7 +2721,7 @@ export interface Theme {
    * Unix timestamp in seconds.
    */
   updated_at: number;
-  /** The website address (URL) of the item */
+  /** The page of the item on igdb.com */
   url: string;
   /** Hash of the object */
   checksum: string;
@@ -2737,7 +2737,7 @@ export interface Website {
   game: Game;
   /** IGDB's trusted flag on the link; IGDB does not document what it checks */
   trusted: boolean;
-  /** The website address (URL) of the item */
+  /** The address of the site */
   url: string;
   /** Hash of the object */
   checksum: string;

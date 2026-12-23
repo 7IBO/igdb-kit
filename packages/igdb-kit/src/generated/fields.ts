@@ -218,7 +218,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "rating_cover_url": {
    "type": "string",
-   "description": "The url for the image of a age rating"
+   "description": "The url for the image of a age rating. Never filled by IGDB"
   },
   "synopsis": {
    "type": "string",
@@ -319,7 +319,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The address of the image at 90 px wide, without https:"
   },
   "width": {
    "type": "integer",
@@ -420,7 +420,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The address of the image at 90 px wide, without https:"
   },
   "width": {
    "type": "integer",
@@ -466,7 +466,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The address of the image at 90 px wide, without https:"
   },
   "width": {
    "type": "integer",
@@ -495,7 +495,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "description": {
    "type": "string",
-   "description": "A description of the award category type"
+   "description": "A description of the award category type. Never filled by IGDB"
   },
   "slug": {
    "type": "string",
@@ -667,7 +667,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The address of the image at 90 px wide, without https:"
   },
   "width": {
    "type": "integer",
@@ -710,7 +710,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "country_name": {
    "type": "string",
-   "description": "A characters country of origin"
+   "description": "A characters country of origin. Never filled by IGDB"
   },
   "created_at": {
    "type": "timestamp",
@@ -745,7 +745,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The page of the item on igdb.com"
   },
   "checksum": {
    "type": "string",
@@ -844,7 +844,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   "allowed_parent_type": {
    "type": "relation",
    "endpoint": "collection_types",
-   "description": "The allowed child collection type"
+   "description": "The allowed parent collection type"
   },
   "updated_at": {
    "type": "timestamp",
@@ -944,7 +944,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The page of the item on igdb.com"
   },
   "checksum": {
    "type": "string",
@@ -974,7 +974,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "change_date": {
    "type": "timestamp",
-   "description": "The data when a company got a new ID"
+   "description": "The date when a company got a new ID"
   },
   "changed_company_id": {
    "type": "relation",
@@ -983,7 +983,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "country": {
    "type": "integer",
-   "description": "ISO 3166-1 country code"
+   "description": "The country of the company, as an ISO 3166-1 number: 392 is Japan"
   },
   "created_at": {
    "type": "timestamp",
@@ -1033,7 +1033,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The page of the item on igdb.com"
   },
   "websites": {
    "type": "relation",
@@ -1094,7 +1094,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The address of the image at 90 px wide, without https:"
   },
   "width": {
    "type": "integer",
@@ -1210,7 +1210,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The address of the site"
   },
   "checksum": {
    "type": "string",
@@ -1300,7 +1300,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The address of the image at 90 px wide, without https:"
   },
   "width": {
    "type": "integer",
@@ -1394,7 +1394,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The address of the image at 90 px wide, without https:"
   },
   "width": {
    "type": "integer",
@@ -1424,7 +1424,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The address of the site"
   },
   "network_type": {
    "type": "relation",
@@ -1596,7 +1596,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The page of the game at the service"
   },
   "year": {
    "type": "integer",
@@ -1610,7 +1610,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   "countries": {
    "type": "integer",
    "array": true,
-   "description": "The ISO country code of the external game product."
+   "description": "The countries of the product, as ISO 3166-1 numbers: 840 is the United States"
   },
   "checksum": {
    "type": "string",
@@ -1655,7 +1655,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The page of the item on igdb.com"
   },
   "checksum": {
    "type": "string",
@@ -1716,7 +1716,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The address of the image at 90 px wide, without https:"
   },
   "width": {
    "type": "integer",
@@ -1770,7 +1770,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The page of the item on igdb.com"
   },
   "checksum": {
    "type": "string",
@@ -1835,7 +1835,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The page of the item on igdb.com"
   },
   "checksum": {
    "type": "string",
@@ -1963,7 +1963,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
     "INCLUDED": 1,
     "PRE_ORDER_ONLY": 2
    },
-   "description": "The boole value of this feature"
+   "description": "Whether the edition has the feature, or has it for pre-orders only"
   },
   "note": {
    "type": "string",
@@ -1984,7 +1984,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
     "BOOLEAN": 0,
     "DESCRIPTION": 1
    },
-   "description": "The category of the feature description"
+   "description": "Whether the feature is a yes or no, or a text"
   },
   "description": {
    "type": "string",
@@ -2040,7 +2040,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The page of the item on igdb.com"
   },
   "checksum": {
    "type": "string",
@@ -2077,7 +2077,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
    "type": "relation",
    "endpoint": "age_ratings",
    "array": true,
-   "description": "The PEGI rating"
+   "description": "The age ratings of the game, one per board: PEGI, ESRB, CERO and others"
   },
   "aggregated_rating": {
    "type": "number",
@@ -2145,7 +2145,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
    "type": "relation",
    "endpoint": "franchises",
    "array": true,
-   "description": "Other franchises the game belongs to"
+   "description": "The franchises the game belongs to, the main one included"
   },
   "game_engines": {
    "type": "relation",
@@ -2173,7 +2173,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
    "type": "relation",
    "endpoint": "involved_companies",
    "array": true,
-   "description": "Companies who developed this game"
+   "description": "The companies that developed, published, ported or supported the game: each row says which"
   },
   "keywords": {
    "type": "relation",
@@ -2255,7 +2255,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   "tags": {
    "type": "integer",
    "array": true,
-   "description": "Related entities in the IGDB API"
+   "description": "The themes, genres, keywords and more of the game, as numbers that each pack a type and an id"
   },
   "themes": {
    "type": "relation",
@@ -2277,7 +2277,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The page of the item on igdb.com"
   },
   "version_parent": {
    "type": "relation",
@@ -2397,7 +2397,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The page of the item on igdb.com"
   },
   "checksum": {
    "type": "string",
@@ -2490,7 +2490,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The page of the item on igdb.com"
   },
   "checksum": {
    "type": "string",
@@ -2606,7 +2606,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The address of the image at 90 px wide, without https:"
   },
   "width": {
    "type": "integer",
@@ -2678,7 +2678,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "splitscreenonline": {
    "type": "boolean",
-   "description": "True if the game supports split screen, online multiplayer"
+   "description": "True if the game supports split screen, online multiplayer. Never filled by IGDB"
   },
   "checksum": {
    "type": "string",
@@ -2751,7 +2751,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The address of the image at 90 px wide, without https:"
   },
   "width": {
    "type": "integer",
@@ -2832,7 +2832,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   "platform_version": {
    "type": "relation",
    "endpoint": "platform_versions",
-   "description": "The platform this release date is for"
+   "description": "The platform this release date is for. Never filled: read platform_versions.platform_version_release_dates instead"
   },
   "updated_at": {
    "type": "timestamp",
@@ -2849,7 +2849,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   "date_format": {
    "type": "relation",
    "endpoint": "date_formats",
-   "description": "The format of the change date"
+   "description": "How precise the date is: a day, a month, a quarter, a year or to be decided"
   },
   "release_region": {
    "type": "relation",
@@ -2937,7 +2937,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The page of the item on igdb.com"
   },
   "checksum": {
    "type": "string",
@@ -2954,7 +2954,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The address of the site"
   },
   "checksum": {
    "type": "string",
@@ -3014,7 +3014,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The page of the item on igdb.com"
   },
   "versions": {
    "type": "relation",
@@ -3060,7 +3060,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The page of the item on igdb.com"
   },
   "checksum": {
    "type": "string",
@@ -3098,7 +3098,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "checksum": {
    "type": "string",
-   "description": "Hash of the object"
+   "description": "Hash of the object. Never filled by IGDB"
   },
   "external_popularity_source": {
    "type": "relation",
@@ -3257,7 +3257,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   "date_format": {
    "type": "relation",
    "endpoint": "date_formats",
-   "description": "The format of the change date"
+   "description": "How precise the date is: a day, a month, a quarter, a year or to be decided"
   },
   "release_region": {
    "type": "relation",
@@ -3266,7 +3266,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "d": {
    "type": "integer",
-   "description": "The day of the month as an integer"
+   "description": "The day of the month as an integer. Never filled: read date instead"
   }
  },
  "report_types": {
@@ -3340,7 +3340,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   "game": {
    "type": "relation",
    "endpoint": "games",
-   "description": "The game this video is associated with"
+   "description": "The game this screenshot is associated with"
   },
   "height": {
    "type": "integer",
@@ -3352,7 +3352,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The address of the image at 90 px wide, without https:"
   },
   "width": {
    "type": "integer",
@@ -3406,7 +3406,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "published_at": {
    "type": "timestamp",
-   "description": "The date this item was initially published by the third party"
+   "description": "The first release date of the game found"
   },
   "theme": {
    "type": "relation",
@@ -3415,7 +3415,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "checksum": {
    "type": "string",
-   "description": "Hash of the object"
+   "description": "Hash of the object. Never filled by IGDB"
   }
  },
  "themes": {
@@ -3440,7 +3440,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The page of the item on igdb.com"
   },
   "checksum": {
    "type": "string",
@@ -3483,7 +3483,7 @@ export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema,
   },
   "url": {
    "type": "string",
-   "description": "The website address (URL) of the item"
+   "description": "The address of the site"
   },
   "checksum": {
    "type": "string",
