@@ -1,9 +1,8 @@
-import { GeistMono } from "geist/font/mono";
-import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
 import { TopBar } from "@/components/client/shell";
 import { functions, guides } from "@/lib/md";
 import { allEndpoints, KIT, title } from "@/lib/schema";
+import { mono, sans } from "./fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -43,7 +42,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
     })),
   ];
   return (
-    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>
         <a className="skip" href="#main">
           Skip to content
