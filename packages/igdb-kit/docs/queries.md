@@ -51,12 +51,10 @@ igdb.games.where("rating > 80");                                       // raw Ap
 
 A raw condition also works on a query typed over several endpoints, such as `igdb[name]` in a loop that [copies tables](local-copy.md#copying-several-endpoints); the typed builder needs one endpoint.
 
-Each field only offers the operators that fit its type, and enum fields only accept their values.
+Each field only offers the operators that fit its type, and enum fields only accept their values. Three filters have the right type and are still refused by IGDB in every form: the typed builder throws a `QueryError` before the request.
 
-Three things IGDB does not filter, which throw a `QueryError` before any request:
-
-- a decimal: `g.rating.gte(89.5)`. IGDB takes whole numbers only, on the ratings too;
-- `popularity_primitives.value`: sort by it with `.sort("value", "desc")` and stop reading where you want;
+- a decimal, on the ratings too: for `g.rating.gte(89.5)`, filter on `g.rating.gte(89)`, then compare the rows you read;
+- `popularity_primitives.value`: filter on `popularity_type`, since each metric has its own scale, `.sort("value", "desc")` and page with `limit()` and `offset()`, or use [`popular()`](popularity.md);
 - a part of a `checksum`: `eq()`, `ne()`, `in()` and `notIn()` compare it in full.
 
 ### Relations by name

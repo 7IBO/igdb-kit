@@ -102,6 +102,7 @@ interface NullFilter {
   notNull(): Condition;
 }
 
+/** Filters on a number. IGDB takes whole numbers only: a decimal throws, on the ratings too. */
 export interface NumberFilter<T extends number = number> extends NullFilter {
   eq(value: T): Condition;
   ne(value: T): Condition;
@@ -109,9 +110,9 @@ export interface NumberFilter<T extends number = number> extends NullFilter {
   gte(value: number): Condition;
   lt(value: number): Condition;
   lte(value: number): Condition;
-  /** `field = (a, b)`: equals any of the values. */
+  /** `field = (a, b)`, or `field = a | field = b` on a rating: equals any of the values. */
   in(...values: T[]): Condition;
-  /** `field != (a, b)`: equals none of the values. */
+  /** `field != (a, b)`, or `field != a & field != b` on a rating: equals none of the values. */
   notIn(...values: T[]): Condition;
 }
 
@@ -134,7 +135,10 @@ export interface TimestampFilter extends NullFilter {
 }
 
 export interface StringFilter extends NullFilter {
-  /** `field = "value"`, or `field ~ "value"` (the whole value, ignoring case) with `caseSensitive: false`. */
+  /**
+   * `field = "value"`, or `field ~ "value"` (the whole value, ignoring case) with `caseSensitive:
+   * false`. On a `checksum`, which IGDB compares in full only, `field = ("value")`.
+   */
   eq(value: string, options?: { caseSensitive?: boolean }): Condition;
   ne(value: string): Condition;
   in(...values: string[]): Condition;
@@ -154,11 +158,11 @@ export interface BooleanFilter extends NullFilter {
 
 /** Filters on array fields. For relations the values are ids. */
 export interface ArrayFilter<T extends Scalar> extends NullFilter {
-  /** `field = (a, b)`: contains at least one of the values. */
+  /** `field = (a, b)`, or `field = ["a"] | field = ["b"]` on texts: contains at least one of the values. */
   any(...values: T[]): Condition;
   /** `field = [a, b]`: contains all of the values. */
   all(...values: T[]): Condition;
-  /** `field != (a, b)`: contains none of the values. */
+  /** `field != (a, b)`, or `field != ["a"] & field != ["b"]` on texts: contains none of the values. */
   none(...values: T[]): Condition;
   /**
    * @deprecated IGDB has no "does not contain all" operator: its documented `= ![a, b]` is a syntax
@@ -274,7 +278,9 @@ function kindOps(path: string, kind: FieldKind | undefined): Record<string, (...
 /** IGDB refuses every decimal in a filter, `89.0` included, with a message that does not say so. */
 const whole = (path: string) => (value: Value) => {
   if (typeof value === "number" && Number.isFinite(value) && !Number.isInteger(value))
-    throw new QueryError(`IGDB takes whole numbers only in a filter, got ${value} for ${path}`);
+    throw new QueryError(
+      `IGDB takes whole numbers only in a filter, got ${value} for ${path}: filter on a whole number, then compare the rows you read`,
+    );
   return value;
 };
 
@@ -300,15 +306,15 @@ function filterOps(path: string, kind?: FieldKind): Record<string, (...args: nev
       new Condition(`${path} >= ${literal(value(from))} & ${path} < ${literal(value(to))}`, true),
     in: (...v: Value[]) => c(`= ${list(values(v), "(", ")")}`),
     notIn: (...v: Value[]) => c(`!= ${list(values(v), "(", ")")}`),
-    any: (...v: Scalar[]) => c(`= ${list(v, "(", ")")}`),
-    all: (...v: Scalar[]) => c(`= ${list(v, "[", "]")}`),
-    none: (...v: Scalar[]) => c(`!= ${list(v, "(", ")")}`),
+    any: (...v: Scalar[]) => c(`= ${list(values(v), "(", ")")}`),
+    all: (...v: Scalar[]) => c(`= ${list(values(v), "[", "]")}`),
+    none: (...v: Scalar[]) => c(`!= ${list(values(v), "(", ")")}`),
     notAll: (): Condition => {
       throw new QueryError(
         `IGDB has no "does not contain all" operator (its "= ![...]" is a syntax error): use none() for "contains none"`,
       );
     },
-    exactly: (...v: Scalar[]) => c(`= ${list(v, "{", "}")}`),
+    exactly: (...v: Scalar[]) => c(`= ${list(values(v), "{", "}")}`),
     startsWith: (v: string, o?: { caseSensitive?: boolean }) => text(v, "", "*", o),
     endsWith: (v: string, o?: { caseSensitive?: boolean }) => text(v, "*", "", o),
     contains: (v: string, o?: { caseSensitive?: boolean }) => text(v, "*", "*", o),
@@ -591,7 +597,7 @@ export function whereProxy(entity: string, path: string[] = []): unknown {
       if (entity === "PopularityPrimitive" && prop === "value")
         return noFilter(
           "popularity_primitives.value",
-          'sort by it, `.sort("value", "desc")`, and stop reading where you want',
+          "filter on popularity_type, sort by value and page with limit() and offset(), or use popular()",
         );
       return target === 0
         ? filterOps([...path, prop].join("."), fieldKind(entity, prop))
