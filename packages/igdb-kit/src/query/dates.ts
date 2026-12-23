@@ -43,12 +43,22 @@ export function dateSeconds(input: DateInput, name: string): number {
 /**
  * Unix seconds, the unit of IGDB's timestamps, of a `Date`, a `"YYYY-MM-DD"` or ISO string, or a
  * number of seconds: `toUnix(new Date())`, `toUnix("2026-01-01")`. Rounds down.
+ *
+ * ```ts
+ * toUnix("2026-01-01"); // 1767225600
+ * ```
  */
 export function toUnix(date: DateInput): number {
   return dateSeconds(date, "date");
 }
 
-/** A `Date` from an IGDB timestamp (Unix seconds), such as `first_release_date`. */
+/**
+ * A `Date` from an IGDB timestamp (Unix seconds), such as `first_release_date`.
+ *
+ * ```ts
+ * toDate(1431993600).toISOString(); // "2015-05-19T00:00:00.000Z"
+ * ```
+ */
 export function toDate(seconds: number): Date {
   return new Date(seconds * 1000);
 }

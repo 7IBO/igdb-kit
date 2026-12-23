@@ -1,6 +1,6 @@
 import type { LabelDictionary } from "./types";
 
-/** Simplified Chinese labels of IGDB's reference tables, for `createLabels()` of `igdb-kit/i18n`. */
+/** Simplified Chinese labels of IGDB's fixed values, for `createLabels()` of `igdb-kit/i18n`. */
 export const zhCN: LabelDictionary = {
   locale: "zh-CN",
   labels: {

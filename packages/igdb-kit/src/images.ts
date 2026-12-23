@@ -17,7 +17,10 @@ export type ImageSize =
 export interface ImageUrlOptions {
   /** Twice the pixels, for high-density screens. */
   retina?: boolean | undefined;
-  /** Default `jpg`. */
+  /**
+   * Default `jpg`, which paints the transparent parts of a logo or an icon black: ask for `webp` or
+   * `png` there.
+   */
   format?: "jpg" | "png" | "webp" | undefined;
 }
 
@@ -29,6 +32,20 @@ const IGDB_URL = /^(?:https?:)?\/\/images\.igdb\.com\/igdb\/image\/upload\/t_[^/
  * `url` field IGDB returns (always `t_thumb`, without protocol). Returns undefined when the input is
  * missing, since IGDB omits empty fields:
  * `imageUrl(game.cover?.image_id, "cover_big", { retina: true })`.
+ *
+ * ```ts
+ * imageUrl("coaarl", "cover_big");
+ * // "https://images.igdb.com/igdb/image/upload/t_cover_big/coaarl.jpg"
+ * imageUrl("coaarl", "cover_big", { retina: true, format: "webp" });
+ * // "https://…/t_cover_big_2x/coaarl.webp"
+ * ```
+ *
+ * The sizes, in pixels, `thumb` by default:
+ *
+ * - the whole image, inside `cover_small` 90x128, `cover_big` 264x374, `logo_med` 284x160,
+ *   `720p` 1280x720 or `1080p` 1920x1080;
+ * - cut to fill `micro` 35x35, `thumb` 90x90, `screenshot_med` 569x320, `screenshot_big` 889x500
+ *   or `screenshot_huge` 1280x720.
  */
 export function imageUrl(imageId: string, size?: ImageSize, options?: ImageUrlOptions): string;
 export function imageUrl(
@@ -52,6 +69,11 @@ export function imageUrl(
  * A `srcset` for an IGDB image, its size at 1x and 2x for high-density screens:
  * `<img src={imageUrl(id, "cover_big")} srcSet={imageSrcSet(id, "cover_big")}>`. Undefined when the
  * id is missing.
+ *
+ * ```ts
+ * imageSrcSet("coaarl", "cover_big");
+ * // "https://…/t_cover_big/coaarl.jpg 1x, https://…/t_cover_big_2x/coaarl.jpg 2x"
+ * ```
  */
 export function imageSrcSet(
   imageId: string,
@@ -73,7 +95,7 @@ export function imageSrcSet(
   return `${imageUrl(imageId, size, { format })} 1x, ${imageUrl(imageId, size, { format, retina: true })} 2x`;
 }
 
-/** `image_types` id of each `artwork_types` id: the two tables number some types differently. */
+/** `image_types` id of each `artwork_types` id: the two endpoints number some types differently. */
 const IMAGE_TYPE_OF_ARTWORK_TYPE: Record<number, number> = {
   1: 1,
   2: 2,
@@ -108,10 +130,24 @@ interface ArtworkTypeInput {
 
 /**
  * The type of an artwork as an `ImageType` id: its `image_type`, else its `artwork_type` converted.
- * IGDB replaced `artwork_type` with `image_type` but fills `image_type` on about half of the artworks
- * and `artwork_type` on nearly all of them, and the two tables number some types differently (8 is
- * "Infographic" in one and "Main cover" in the other). Null when the artwork has neither, or an
- * `artwork_type` added to IGDB after this version: `artworkType(artwork) === ImageType.ConceptArt`.
+ *
+ * ```ts
+ * const game = await igdb.games
+ *   .select("artworks.artwork_type", "artworks.image_type")
+ *   .findByIdOrThrow(1942);
+ * const keyArt = game.artworks?.filter(
+ *   (a) => artworkType(a) === ImageType.KeyArtWithoutLogo,
+ * );
+ * ```
+ *
+ * IGDB replaced `artwork_type` with `image_type` but fills `image_type` on about half of the
+ * artworks and `artwork_type` on nearly all, and the two endpoints number some types differently: 8
+ * is "Infographic" in one and "Main cover" in the other. Null when the artwork has neither, or an
+ * `artwork_type` added to IGDB after this version.
+ *
+ * IGDB announced in August 2026 that covers and logos leave `artworks` for `covers` and `logos`,
+ * that the cover and logo types of `artwork_type` stop at the end of 2026, and that the field goes
+ * later. This version asks for it, so upgrade igdb-kit once IGDB has removed it.
  */
 export function artworkType<A extends object>(artwork: A & Requires<A, ArtworkTypeFields>): number | null {
   return imageTypeOf(artwork as ArtworkTypeInput);

@@ -13,16 +13,34 @@ export interface IGDBErrorOptions {
   details?: ApicalypseErrorDetail[] | undefined;
   /** The Apicalypse body of the failing request, when there is one. */
   query?: string | undefined;
+  /** The endpoint asked: `"games"`. */
   endpoint?: string | undefined;
   cause?: unknown;
 }
 
-/** Base class of every error thrown by igdb-kit. */
+/**
+ * Base class of every error thrown by igdb-kit. Thrown itself for an answer that is not IGDB's, such
+ * as a page of HTML at `proxyUrl`.
+ *
+ * ```ts
+ * try {
+ *   const game = await igdb.games.select("name").findByIdOrThrow(id);
+ * } catch (error) {
+ *   if (error instanceof NotFoundError) console.log("No game has this id");
+ *   else if (error instanceof IGDBError) console.error(error.name, error.status, error.query);
+ *   else throw error;
+ * }
+ * ```
+ */
 export class IGDBError extends Error {
   override name = "IGDBError";
+  /** The HTTP status, when IGDB, Twitch or a proxy answered. */
   readonly status: number | undefined;
+  /** What IGDB says of the error, one entry per problem; empty when it says nothing. */
   readonly details: ApicalypseErrorDetail[];
+  /** The Apicalypse text of the failing request, when there is one. */
   readonly query: string | undefined;
+  /** The endpoint asked, when there is one: `"games"`. */
   readonly endpoint: string | undefined;
 
   constructor(message: string, options: IGDBErrorOptions = {}) {
@@ -95,7 +113,12 @@ export class TierError extends IGDBError {
   override name = "TierError";
 }
 
-/** IGDB gave up on the query after ~27 s (408), typically a `where` on a deeply expanded field. */
+/**
+ * IGDB gave up on the query after about 27 s (408), typically a `where` on a deeply expanded field.
+ * An answer too long to build ends after 29 s with a 504 instead: igdb-kit reads the pages of
+ * `iterate()`, `sync()` and `findByIds()` again in halves, and retries any other query, then throws a
+ * `NetworkError`.
+ */
 export class QueryTimeoutError extends IGDBError {
   override name = "QueryTimeoutError";
 }
@@ -139,11 +162,21 @@ function toDetail(entry: unknown): ApicalypseErrorDetail[] {
  * Turns an IGDB error response into a typed error. IGDB uses two shapes: an array of
  * `{ title, status, cause }` for Apicalypse errors, and `{ message }` from the API gateway (401, 429).
  * The status alone is not enough: a `limit` above 500 is a 403 that has nothing to do with auth.
+ *
+ * ```ts
+ * errorFromResponse(429, '{"message":"Too Many Requests"}') instanceof
+ *   RateLimitError; // true
+ * ```
  */
 export function errorFromResponse(
   status: number,
   bodyText: string,
-  context: { endpoint?: string | undefined; query?: string | undefined } = {},
+  context: {
+    /** The endpoint asked, kept on the error. */
+    endpoint?: string | undefined;
+    /** The Apicalypse text sent, kept on the error. */
+    query?: string | undefined;
+  } = {},
 ): IGDBError {
   let parsed: unknown;
   try {

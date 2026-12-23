@@ -1,6 +1,6 @@
 import type { LabelDictionary } from "./types";
 
-/** Brazilian Portuguese labels of IGDB's reference tables, for `createLabels()` of `igdb-kit/i18n`. */
+/** Brazilian Portuguese labels of IGDB's fixed values, for `createLabels()` of `igdb-kit/i18n`. */
 export const ptBR: LabelDictionary = {
   locale: "pt-BR",
   labels: {

@@ -12,7 +12,7 @@ import {
 } from "./query";
 import { literal } from "./where";
 
-/** How long a name lookup is cached: a day, like the reference tables of `expand()`. */
+/** How long a name lookup is cached: a day, like the reference endpoints of `expand()`. */
 const LOOKUP_TTL_MS = 24 * 3600_000;
 
 interface Row {
@@ -28,16 +28,16 @@ interface Row {
 /** Most suggestions listed for a name that matches nothing. */
 const SUGGESTIONS = 5;
 
-/** Fields of a reference table a name is matched on, besides `name`: "PS5" is a platform's abbreviation. */
+/** Fields of a reference endpoint a name is matched on, besides `name`: "PS5" is a platform's abbreviation. */
 const otherNames: Partial<Record<EndpointName, (keyof Row)[]>> = {
   platforms: ["abbreviation", "alternative_name"],
 };
 
 /**
- * @internal The request with its names replaced by ids. A reference table (`platforms`, `genres`,
- * `themes`...) is read whole, once, and the names matched on it; any other endpoint gets one cached
- * `name ~ "..."` query per distinct name, all sent together so batching packs them. Each name
- * filter becomes `field = (ids)`. A name that matches nothing throws a `NotFoundError` with the rows
+ * @internal The request with its names replaced by ids. A reference endpoint (`platforms`,
+ * `genres`, `themes`...) is read whole, once, and the names matched on it; any other gets one
+ * cached `name ~ "..."` query per distinct name, all sent together so batching packs them. Each
+ * name filter becomes `field = (ids)`. A name that matches nothing throws a `NotFoundError` with the rows
  * that contain it, those with the most games first ("Ubisoft" suggests "Ubisoft Entertainment" and
  * "Ubisoft Montreal" before small studios).
  */
@@ -133,7 +133,7 @@ interface Found {
   suggestions: string[];
 }
 
-/** Names matched on a whole reference table, read once and cached for a day. */
+/** Names matched on a whole reference endpoint, read once and cached for a day. */
 async function fromTable(
   runner: QueryRunner,
   endpoint: EndpointName,

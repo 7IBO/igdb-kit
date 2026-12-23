@@ -2,7 +2,7 @@ import { type EndpointName, endpoints } from "../generated/schema";
 import type { WebhookOperation } from "./api";
 import { type WebhookEntity, type WebhookEvent, webhookHandler } from "./receive";
 
-/** What a handler of `.on(endpoint, operation, …)` receives: the entity, or `{ id }` for a delete. */
+/** What a handler of `.on(endpoint, operation, …)` receives: the row, or `{ id }` for a delete. */
 export type WebhookData<N extends EndpointName, O extends WebhookOperation> = O extends "delete"
   ? { id: number }
   : WebhookEntity<N>;
@@ -28,6 +28,7 @@ export interface WebhookRoute {
 }
 
 export interface WebhookRouterOptions {
+  /** The secret the webhooks were registered with. */
   secret: string;
   /** Largest delivery body read, in bytes, as in `webhookHandler`. Default 1 MB. */
   maxBodyBytes?: number | undefined;
@@ -110,6 +111,18 @@ export class WebhookRouter {
    * Runs the handlers of an event already checked, from `parseWebhook()` (Express, Fastify). Resolves
    * once they have all run; rejects with the first one that throws. Bound to the router, so it can
    * be passed on as it is.
+   *
+   * ```ts
+   * app.post("/igdb", express.json(), async (req, res) => {
+   *   const { headers, body, url } = req;
+   *   try {
+   *     await hooks.dispatch(parseWebhook({ headers, body, url }, secret));
+   *     res.sendStatus(200);
+   *   } catch (error) {
+   *     res.sendStatus(error instanceof WebhookError ? (error.status ?? 400) : 500);
+   *   }
+   * });
+   * ```
    */
   readonly dispatch = async (event: WebhookEvent): Promise<void> => {
     const handlers = this.handlersBy.get(`${event.endpoint} ${event.operation}`);
@@ -124,15 +137,24 @@ export class WebhookRouter {
 
 /**
  * A router of IGDB deliveries by endpoint and operation, each handler typed by both: a create or an
- * update gets the entity with every field, a delete its `{ id }`.
+ * update gets the row with every field, relations as ids, a delete its `{ id }`.
  *
  * ```ts
  * const hooks = webhookRouter({ secret: process.env.IGDB_WEBHOOK_SECRET! })
  *   .on("games", ["create", "update"], (game) => db.saveGame(game))
  *   .on("games", "delete", ({ id }) => db.removeGame(id));
- * await igdb.webhooks.ensure({ url: "https://example.com/igdb", secret, routes: hooks.routes });
+ * await igdb.webhooks.ensure({
+ *   url: "https://example.com/igdb",
+ *   secret,
+ *   routes: hooks.routes,
+ * });
  * Bun.serve({ routes: { "/igdb": { POST: hooks.handler } } });
  * ```
+ *
+ * The handlers of a delivery run in the order they were added, one after the other, within the 15 s
+ * IGDB waits for an answer. When one throws, the next do not run and the delivery is answered 500,
+ * so that IGDB sends it again. `ensure()` removes nothing: after a pair is no longer handled, its
+ * deliveries go to `onUnhandled` until you delete the webhook.
  */
 export function webhookRouter(options: WebhookRouterOptions): WebhookRouter {
   return new WebhookRouter(options);

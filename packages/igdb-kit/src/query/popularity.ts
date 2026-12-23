@@ -16,10 +16,9 @@ export type PopularityWeights = Readonly<Partial<Record<number, number>>>;
 
 export interface WeightedPopularOptions {
   /**
-   * Stop after reading this many rows of each type, even if the ranking is not settled. Defaults to
-   * 5000; a deeper page reads at least the rows up to it. Does not apply when the first round does
-   * not settle the ranking and the `where` matches at most 10,000 games: their own rows are read
-   * instead.
+   * Stop after reading this many rows of each type, even if the ranking is not settled. Default
+   * 5000; a deeper page reads at least the rows up to it. It does not apply when a `where` matches
+   * 10,000 games or fewer and their own rows are read instead.
    */
   maxRows?: number;
   /**
@@ -31,6 +30,7 @@ export interface WeightedPopularOptions {
 }
 
 export interface WeightedPopular<R> {
+  /** The game as selected. */
   game: R;
   /**
    * Sum of `weight × value / top value of the type`: each type is scaled to 0..1 before weighting,
@@ -46,8 +46,11 @@ export interface WeightedPopular<R> {
 
 /** One row of `popularitySnapshot()`, ready to store: a day's snapshots make a history IGDB does not keep. */
 export interface PopularitySnapshotRow {
+  /** The game's id. */
   game_id: number;
+  /** What is measured: a `PopularityType` id. */
   popularity_type: number;
+  /** The measure, to compare within one type only. */
   value: number;
   /** 1 for the most popular game of this type; equal values share a rank. */
   rank: number;

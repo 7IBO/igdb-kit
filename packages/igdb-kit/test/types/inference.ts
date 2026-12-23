@@ -136,7 +136,8 @@ expectType<Equal<Awaited<ReturnType<typeof q1.findByIds>>, R1[]>>();
 expectType<Equal<Awaited<ReturnType<typeof q1.findByIdOrThrow>>, R1>>();
 expectType<Equal<Awaited<ReturnType<typeof q1.firstOrThrow>>, R1>>();
 expectType<Equal<Awaited<ReturnType<typeof q1.count>>, number>>();
-expectType<Equal<Awaited<ReturnType<typeof q1.withCount>>, { data: R1[]; total: number }>>();
+type Counted<R> = { data: R[]; total: number; offset: number; limit: number; hasMore: boolean };
+expectType<Equal<Awaited<ReturnType<typeof q1.withCount>>, Counted<R1>>>();
 for await (const g of q1.iterate()) expectType<Equal<typeof g, R1>>();
 
 // A raw where works on a query typed over several endpoints, as in a loop that copies tables.
@@ -592,7 +593,7 @@ gamePage.where((g) => g.developedBy("Nintendo"));
 const pageCount = await gamePage.where((g) => g.rating.gte(90)).count();
 expectType<Equal<typeof pageCount, number>>();
 const pageWithCount = await gamePage.limit(20).withCount();
-expectType<Equal<typeof pageWithCount, { data: GamePage[]; total: number }>>();
+expectType<Equal<typeof pageWithCount, Counted<GamePage>>>();
 expectType<Equal<ReturnType<typeof gamePage.first>, Task<GamePage | null>>>();
 const pageOrNull = await gamePage.limit(5).catch(() => null);
 expectType<Equal<typeof pageOrNull, GamePage[] | null>>();
@@ -680,6 +681,11 @@ expectType<Equal<typeof viaProxy, typeof igdb>>();
 createIGDB({ proxyUrl: "/api/igdb", clientSecret: "s" });
 // @ts-expect-error a client id is required without a proxy
 createIGDB({ clientSecret: "s" });
+// Any function called like fetch: Bun's own has preconnect() besides, which a wrapper lacks.
+createIGDB({ clientId: "x", clientSecret: "y", fetch });
+createIGDB({ clientId: "x", clientSecret: "y", fetch: async (url: string) => new Response(url) });
+// @ts-expect-error it answers with a Response
+createIGDB({ clientId: "x", clientSecret: "y", fetch: async () => "text" });
 
 import { igdbProxy } from "../../src/proxy";
 

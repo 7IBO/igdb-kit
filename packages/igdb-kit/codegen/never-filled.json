@@ -1,0 +1,10 @@
+{
+  "age_ratings": { "rating_cover_url": null },
+  "award_category_types": { "description": null },
+  "characters": { "country_name": null },
+  "multiplayer_modes": { "splitscreenonline": null },
+  "platform_version_release_dates": { "platform_version": "platform_versions.platform_version_release_dates" },
+  "popularity_primitives": { "checksum": null },
+  "release_dates": { "d": "date" },
+  "search": { "checksum": null, "company": null, "description": null }
+}

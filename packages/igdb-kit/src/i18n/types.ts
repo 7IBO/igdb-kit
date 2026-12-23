@@ -31,7 +31,7 @@ import type {
 
 type Ids<E> = E[keyof E];
 
-/** The ids each table with labels takes, by IGDB endpoint name. */
+/** The ids each endpoint with labels takes, by its name. */
 export interface LabelIds {
   genres: Ids<typeof Genre>;
   themes: Ids<typeof Theme>;
@@ -64,10 +64,10 @@ export interface LabelIds {
   age_rating_content_descriptions_v2: Ids<typeof AgeRatingContentDescriptionV2>;
 }
 
-/** A table {@link createLabels} has labels for. */
+/** An endpoint {@link createLabels} has labels for. */
 export type LabelTable = keyof LabelIds;
 
-/** A table {@link createLabels} also has descriptions for. */
+/** An endpoint {@link createLabels} also has descriptions for. */
 export type DescribedTable =
   | "release_date_statuses"
   | "collection_types"
@@ -77,7 +77,7 @@ export type DescribedTable =
 type Texts<T extends LabelTable> = { readonly [Id in LabelIds[T]]?: string };
 
 /**
- * The ids every table of `T` has a label for: `LabelIds[T]` for one table, the ids they share for
+ * The ids every endpoint of `T` has a label for: `LabelIds[T]` for one, the ids they share for
  * several. English has a label for each, so `label()` of such an id is never null.
  */
 type KnownId<T extends LabelTable> = (T extends LabelTable ? (id: LabelIds[T]) => void : never) extends (
@@ -91,8 +91,8 @@ type LabelInput = number | LabelRow | null | undefined;
 
 /**
  * The labels of one language. igdb-kit has `en` built in and one entry point per language
- * (`igdb-kit/i18n/fr`); write your own for another language, or to change some labels: a table
- * or an id it leaves out falls back to the next dictionary, then to English.
+ * (`igdb-kit/i18n/fr`); write your own for another language, or to change some labels: an
+ * endpoint or an id it leaves out falls back to the next dictionary, then to English.
  */
 export interface LabelDictionary {
   /** BCP 47 tag of the language: `"fr"`, `"pt-BR"`, `"zh-CN"`. */
@@ -112,24 +112,53 @@ export interface LabelRow {
   description?: string | undefined;
 }
 
-/** One option of {@link Labels.entries}: an id of the table and its label. */
+/** One option of {@link Labels.entries}: an id and its label. */
 export interface LabelEntry<Id extends number = number> {
+  /** The row's id in IGDB. */
   id: Id;
+  /** Its label in the user's language. */
   label: string;
 }
 
 export interface Labels {
   /**
-   * The label of a row in the user's language, from its id or from the row itself:
-   * `label("genres", 12, "fr-FR")` is "Jeu de rôle (RPG)". English when no dictionary has it, the
-   * row's own label for an id added to IGDB after this version, null for an unknown id without one.
-   * A known id, such as `Genre.RolePlayingRPG`, always has a label: the result is then a `string`.
+   * The label of a row in the user's language, from its id or from the row itself.
+   *
+   * ```ts
+   * const labels = createLabels([fr]);
+   * labels.label("genres", Genre.RolePlayingRPG, "fr-FR"); // "Jeu de rôle (RPG)"
+   * ```
+   *
+   * English when no dictionary has it, and the row's own label for an id added to IGDB after this
+   * version. Null for an unknown id without a row; a known id, such as `Genre.RolePlayingRPG`,
+   * always has a label, so its result is a `string`.
    */
-  label<T extends LabelTable>(table: T, row: KnownId<T>, locale: Locale): string;
-  label<T extends LabelTable>(table: T, row: LabelInput, locale: Locale): string | null;
-  /** The description of a release status or collection type, as {@link Labels.label} does labels. */
-  description<T extends DescribedTable>(table: T, row: KnownId<T>, locale: Locale): string;
-  description<T extends DescribedTable>(table: T, row: LabelInput, locale: Locale): string | null;
-  /** Every id of a table with its label, in IGDB's id order: the options of a filter. */
-  entries<T extends LabelTable>(table: T, locale: Locale): LabelEntry<LabelIds[T]>[];
+  label<T extends LabelTable>(endpoint: T, row: KnownId<T>, locale: Locale): string;
+  label<T extends LabelTable>(endpoint: T, row: LabelInput, locale: Locale): string | null;
+  /**
+   * The description of a release status or collection type, as {@link Labels.label} does labels.
+   *
+   * ```ts
+   * const labels = createLabels([fr]);
+   * labels.description(
+   *   "release_date_statuses",
+   *   ReleaseDateStatus.Cancelled,
+   *   "fr-FR",
+   * );
+   * // "Statut indiquant quand le jeu a été annulé sur une plateforme et dans une région données."
+   * ```
+   */
+  description<T extends DescribedTable>(endpoint: T, row: KnownId<T>, locale: Locale): string;
+  description<T extends DescribedTable>(endpoint: T, row: LabelInput, locale: Locale): string | null;
+  /**
+   * Every id of an endpoint with its label, in IGDB's id order: the options of a filter. To add an
+   * option of your own, such as "All", type the list as `LabelEntry[]`.
+   *
+   * ```ts
+   * const labels = createLabels([fr]);
+   * labels.entries("game_modes", "fr-FR");
+   * // [{ id: 1, label: "Solo" }, { id: 2, label: "Multijoueur" }, …]
+   * ```
+   */
+  entries<T extends LabelTable>(endpoint: T, locale: Locale): LabelEntry<LabelIds[T]>[];
 }

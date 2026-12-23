@@ -1,0 +1,48 @@
+import { describe, expect, test } from "bun:test";
+import { clean, withoutEdition } from "../../src/core/titles";
+
+const ofStore = (title: string) => withoutEdition(clean(title), { store: true });
+
+describe("titles", () => {
+  test("a store's title loses the console, the version and the edition it ends with", () => {
+    for (const [title, game] of [
+      ["Hogwarts Legacy PS5 Version", "Hogwarts Legacy"],
+      ["ELDEN RING PS4 & PS5", "ELDEN RING"],
+      ["NBA 2K24 for PS5™", "NBA 2K24"],
+      ["Madden NFL 24 Xbox One & Xbox Series X|S", "Madden NFL 24"],
+      ["Stray PlayStation®5", "Stray"],
+      ["Grand Theft Auto V (PlayStation®5)", "Grand Theft Auto V"],
+      ["Hitman World of Assassination - Xbox Series X|S Edition", "Hitman World of Assassination"],
+      ["Kirby and the Forgotten Land – Nintendo Switch™ 2 Edition", "Kirby and the Forgotten Land"],
+      ["OlliOlli PS4/PS3/PS Vita", "OlliOlli"],
+      ["Call of Duty®: Modern Warfare® II - Cross-Gen Bundle", "Call of Duty: Modern Warfare II"],
+      ["Tony Hawk's Pro Skater 1 + 2 - Cross-Gen Deluxe Bundle", "Tony Hawk's Pro Skater 1 + 2"],
+      ["Persona 5 Royal PS4 & PS5 Digital Deluxe Edition", "Persona 5 Royal"],
+      ["Hades - Windows Edition", "Hades"],
+    ] as const) {
+      expect(ofStore(title)).toBe(game);
+    }
+  });
+
+  test("a name that only looks like one stays whole", () => {
+    for (const title of [
+      "Kill Switch",
+      "1-2-Switch",
+      "PlayStation 5",
+      "Vita",
+      "Rock Band 4",
+      "Steam",
+      "Cross-Gen",
+    ]) {
+      expect(ofStore(title)).toBe(title);
+    }
+  });
+
+  test("between IGDB's own games, a console in the name tells two games apart", () => {
+    expect(withoutEdition("Minecraft: PlayStation 4 Edition")).toBe("Minecraft: PlayStation 4 Edition");
+    expect(withoutEdition("Minecraft: Nintendo Switch 2 Edition")).toBe(
+      "Minecraft: Nintendo Switch 2 Edition",
+    );
+    expect(withoutEdition("The Witcher 3: Wild Hunt - GOTY Edition (PS5)")).toBe("The Witcher 3: Wild Hunt");
+  });
+});

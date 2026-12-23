@@ -28,7 +28,7 @@ const labelFields: Partial<Record<LabelTable, keyof LabelRow>> = {
 type Texts = Partial<Record<string, Partial<Record<number, string>>>>;
 
 /**
- * Labels of IGDB's reference tables in the user's language: genres, themes, game modes, player
+ * Labels of IGDB's fixed values in the user's language: genres, themes, game modes, player
  * perspectives, game types and statuses, release statuses and regions, website types, popularity
  * types, company sizes, image types, the age rating descriptors... IGDB has them in English only.
  *

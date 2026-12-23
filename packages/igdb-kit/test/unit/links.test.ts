@@ -516,6 +516,9 @@ describe("defineView()", () => {
         },
       ],
       total: 2,
+      offset: 0,
+      limit: 1,
+      hasMore: true,
     });
     // The page and its total in one request, never batched, then the links of its games at once.
     expect(mock.calls.slice(1).map((c) => c.url.split("/").pop())).toEqual(["games", "multiquery"]);

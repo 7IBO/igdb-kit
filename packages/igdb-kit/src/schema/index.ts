@@ -8,6 +8,7 @@ export type { FieldSchema, FieldType } from "./types";
 
 /** An endpoint, its fields, and the fields of other endpoints that point to it. */
 export interface EndpointSchema {
+  /** The endpoint's name: `"games"`. */
   endpoint: EndpointName;
   /** The name of its rows' type in igdb-kit: `Game`, `ReleaseDate`... */
   entity: string;
@@ -30,13 +31,19 @@ export const endpointNames: readonly EndpointName[] = Object.freeze(
 /**
  * An endpoint with its fields, their types and descriptions, and the fields that point to it.
  * Deprecated fields IGDB replaced or stopped filling are left out, and those it still fills are
- * marked. Fields it never fills but has not deprecated are kept.
+ * marked. A `timestamp` is in Unix seconds, and `values` names the values of an integer that holds
+ * one of a few.
  *
  * ```ts
  * import { endpointSchema } from "igdb-kit/schema";
  * endpointSchema("games").fields.find((f) => f.name === "platforms");
  * // { name: "platforms", type: "relation", array: true, endpoint: "platforms", description: "Platforms this game was released on" }
  * ```
+ *
+ * Ten fields are there though IGDB never fills them, and need no column: `age_ratings.rating_cover_url`,
+ * `award_category_types.description`, `characters.country_name`, `multiplayer_modes.splitscreenonline`,
+ * `platform_version_release_dates.platform_version`, `popularity_primitives.checksum`,
+ * `release_dates.d`, `search.company`, `search.description` and `search.checksum`.
  */
 export function endpointSchema(endpoint: EndpointName): EndpointSchema {
   const info = endpoints[endpoint];
@@ -64,6 +71,11 @@ export type JsonSchema = Record<string, unknown>;
  * The JSON Schema of one row of an endpoint as IGDB returns it without expansion: relations are ids,
  * timestamps Unix seconds, every field optional but `id`. For validating stored rows or declaring a
  * tool's output.
+ *
+ * ```ts
+ * const schema = jsonSchema("genres");
+ * schema.properties; // { id: { type: "integer" }, name: { type: "string", … }, … }
+ * ```
  */
 export function jsonSchema(endpoint: EndpointName): JsonSchema {
   const schema = endpointSchema(endpoint);

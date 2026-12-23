@@ -79,6 +79,7 @@ export interface BestImage {
   type: number | null;
   /** Of the original image, when selected. */
   width: number | null;
+  /** Of the original image, when selected. */
   height: number | null;
   /** `width / height`: 0.75 for most covers, 1.78 for screenshots; null when unknown. */
   ratio: number | null;
@@ -139,12 +140,14 @@ const backgroundTypes: readonly (number | null)[] = [
 ];
 
 /**
- * The image to show for a game, with its size: the cover, else an artwork, else a screenshot.
- * 13% of complete games have no cover; 6,669 of them have an artwork and 15,886 screenshots. With
- * `prefer: "background"`, a wide image for a banner. Null when the game has no image at all.
+ * The image to show for a game, with its size: the cover, else an artwork, else a screenshot, since
+ * some games have no cover. With `prefer: "background"`, a wide image for a banner. Null when the
+ * game has no image at all.
  *
  * ```ts
- * const game = await igdb.games.select(...bestImageFields()).findByIdOrThrow(119133);
+ * const game = await igdb.games
+ *   .select(...bestImageFields())
+ *   .findByIdOrThrow(119133);
  * const hero = bestImage(game, { prefer: "background" });
  * imageUrl(hero?.image_id, "1080p"); // the 1920x620 artwork of Elden Ring, not one of its logos
  * ```

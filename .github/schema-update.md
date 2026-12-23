@@ -1,7 +1,7 @@
 # Finishing the weekly schema update
 
 Each Monday at 06:00 UTC (GitHub often starts it hours later), `.github/workflows/schema.yml` downloads
-IGDB's `igdbapi.proto` and reference tables, refreshes the field descriptions from IGDB's API docs, regenerates `src/generated`, runs the field audit and
+IGDB's `igdbapi.proto` and reference tables, refreshes the field descriptions from IGDB's API docs, regenerates `src/generated` and `igdb.md`, runs the field audit and
 the unit tests on the fresh tables, and opens or updates the pull request
 "Update IGDB schema: <what changed>" (branch `chore/schema-update`), whose title and first line say
 what changed for a user. The pull request's `ci` check comes from the same workflow
@@ -48,7 +48,8 @@ with the article's text, since Medium blocks the sessions: an article alone open
 | A new endpoint                                 | It is typed and listed already. Say in the docs what it holds; add a helper when it carries what a page shows. One that `UNDOCUMENTED` in `scripts/codegen.ts` held (codegen warns): remove it there and from any doc that calls it undocumented; a path other than ours renames the endpoint, a breaking change. |
 | New rows in a reference table                  | The constants follow. A table that maps ids (`IMAGE_TYPE_OF_ARTWORK_TYPE`, store ids, locales) may need its new row: the unit tests say so.                                                                          |
 | The audit reports a type mismatch or new field | The proto and the API disagree: write the case in the pull request, and fix codegen if it is ours.                                                                                                                   |
-| A change in IGDB's API docs (section "IGDB's API docs") | Read each line. A new description lands in the types by itself, a new deprecation as the row on deprecated fields says; a field the docs drop or retype is checked against the proto and the audit. A field newly left without a description gets one in `codegen/field-notes.json`. |
+| The audit says a field is filled now, or on no row any more | Update `codegen/never-filled.json` as it asks, then run codegen again: `igdb.md` and the types say which fields hold nothing. |
+| A change in IGDB's API docs (section "IGDB's API docs") | Read each line. A new description lands in the types by itself, a new deprecation as the row on deprecated fields says; a field the docs drop or retype is checked against the proto and the audit. A field newly left without a description gets one in `codegen/field-notes.json`. When codegen warns about `codegen/field-corrections.json`, IGDB changed a line we had corrected: read the new one on real rows, then drop our correction, or keep it under the new line. |
 | A new article on IGDB's blog (an `igdb-blog` issue) | Read its text in the issue. An API change it announces becomes a Linear issue, with its date and the issue's link; one that is live now is handled in the schema's pull request, or, when none is open, in a pull request on that Linear issue's `gitBranchName`, titled `type(scope): … (THI-NN)`. Then close the issue. |
 
 The audit needs Twitch credentials: `TWITCH_CLIENT_ID=… TWITCH_CLIENT_SECRET=… bun run --filter igdb-kit audit`.
@@ -67,7 +68,7 @@ the session has no working credentials, rely on the report in the pull request's
   type narrows or loses a field (igdb-kit is in 0.x). A pull request that changes nothing users see
   (a section IGDB moved on its docs page) gets an empty changeset instead: `bunx changeset --empty`.
   Either way there is a commit to push.
-- Run the checks of CI's main job, plus the type tests: `bun run lint && bun run codegen && git diff --exit-code packages/igdb-kit/src/generated && bun run typecheck && bun run test && bun run test:types && bun run build && bun run --filter igdb-kit lint:package`.
+- Run the checks of CI's main job, plus the type tests: `bun run lint && bun run codegen && git diff --exit-code packages/igdb-kit && bun run typecheck && bun run test && bun run test:types && bun run build && bun run --filter igdb-kit lint:package`.
 - Two independent reviews by agents that did not write the fixes, always, regenerated files alone
   included (a removed field narrows a public type without any fix), on the local diff before the
   push. Fix what they find, then write the reviews in the pull request's body with an answer to each

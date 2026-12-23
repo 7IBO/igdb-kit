@@ -92,14 +92,14 @@ export interface DuplicateCandidate<G> {
   /** The two games, the lower id first. */
   games: [G, G];
   /**
-   * 0 to 1: 0.5 for the same name (0.3 when three games or more share it), 0.4 for the same name
-   * once the edition label is left out or for one's alternative name, 0.6 for a store id with no
-   * name in common, plus 0.3 for a shared store id, 0.2 for the same release year (0.05 a year apart), 0.1
-   * for a platform and 0.15 for a developer in common. Times 0.5 for years two or more apart, 0.6
-   * for products of one store with no id in common, 0.7 for developers with none in common.
+   * 0 to 1. A shared name, an alternative name or a store id gives most of it; the same year, a
+   * platform and a developer in common raise it; years two or more apart, other products of one
+   * store and other developers lower it. A name three games or more share counts for less.
    */
   score: number;
+  /** What the two games have in common. */
   reasons: DuplicateReason[];
+  /** What speaks against a duplicate, and lowered the score. */
   conflicts: DuplicateConflict[];
 }
 
@@ -112,7 +112,7 @@ export interface DuplicateOptions {
   /**
    * Games sharing one name or store id above this count are left out of that group, since a
    * name such as "Tetris" or "Snake" names many games: default 50. Their other groups still count.
-   * A group costs its size squared over two comparisons: 1,225 at 50.
+   * The time a group takes grows with the square of its size.
    */
   maxGroup?: number | undefined;
   /**
@@ -158,21 +158,43 @@ interface Prepared<G> {
 }
 
 /**
- * Pairs of games that are likely the same game entered twice in IGDB, or a port entered as a game
- * of its own, best first. No request: pass games read with {@link duplicateFields}, a page or the
- * whole catalogue (pairs are only found within what you pass). Two games pair up when they share a
- * name (as `games.match()` compares titles: case, accents, trademark signs and punctuation left out,
- * "VII" read as "7"), the name without its edition label, an alternative name, or a store id (from
- * `websites` and `external_games`). Left out: editions and versions (`version_parent`), DLCs,
- * bundles and other content, a remake or remaster next to its original, ports IGDB ties to their
- * game (`parent_game`, so a port entered twice under one game is not proposed either), pairs IGDB
- * already links (`parent_game`, `remakes`, `remasters`, `ports`), and two remakes or remasters of
- * different games, or of one game on other platforms. Null fields of a local copy read as missing.
+ * Pairs of games that are likely the same game entered twice in IGDB, best first, for a person to
+ * check.
  *
  * ```ts
- * const games = await igdb.games.select(...duplicateFields()).where("name = (\"Hades\")").execute();
- * duplicateCandidates(games); // [{ games: [a, b], score: 0.95, reasons: ["name", "year", ...], conflicts: [] }]
+ * const games = await igdb.games
+ *   .select("name", ...duplicateFields())
+ *   .where((g) => g.developedBy("FromSoftware"))
+ *   .limit(500);
+ * duplicateCandidates(games).map((d) => d.games.map((g) => g.name));
+ * // [["King's Field", "King's Field II"]]: score 0.7, by their alternative names
  * ```
+ *
+ * No request: pass the games read with `duplicateFields()`. Duplicates lie far apart in IGDB, so
+ * read the whole catalogue with `sync()`. Checked by hand, every pair at 0.85 or more was one game,
+ * and about half of those between 0.7 and 0.85.
+ *
+ * Every full game, about 650 pages of 500:
+ *
+ * ```ts
+ * const games = [];
+ * const pages = igdb.games
+ *   .select(...duplicateFields())
+ *   .where((g) => g.mainGames())
+ *   .sync();
+ * for await (const page of pages) games.push(...page);
+ * duplicateCandidates(games);
+ * ```
+ *
+ * On 380,000 games it takes about 10 seconds and 1 to 2 GB of memory; without `websites` and
+ * `alternative_names`, about half. Two games pair up when they share a name (compared as
+ * `games.match()` does), a name once the edition label is left out, an alternative name, or a store
+ * id. A port entered as a game of its own comes out too.
+ *
+ * Left out: editions, DLCs, bundles and other content; a remake or remaster next to its original;
+ * two of them with different originals, or on other platforms; ports tied to their game
+ * (`parent_game`), so a port entered twice under one game is missed; pairs IGDB already links. A
+ * null field of a local copy reads as missing.
  */
 export function duplicateCandidates<G extends { id: number }>(
   games: Iterable<G & DuplicateRequires<G>>,

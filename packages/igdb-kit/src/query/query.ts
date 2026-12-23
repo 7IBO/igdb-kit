@@ -98,7 +98,10 @@ export interface ExecuteOptions {
    * other queries is wanted.
    */
   signal?: AbortSignal | undefined;
-  /** `background` requests wait behind `interactive` ones. Default `interactive`. */
+  /**
+   * `background` requests wait behind `interactive` ones. Default `interactive`, except `sync()`,
+   * which reads in the background.
+   */
   priority?: Priority | undefined;
   /**
    * Group this query with others sent at the same time into one multiquery. Default: the client's
@@ -119,9 +122,9 @@ export interface QueryRequest {
   hasSearch: boolean;
   /** Selected fields, used to estimate the response size. */
   fields: readonly string[];
-  /** Expected number of entities (the `limit`, 10 by default; 0 for a count). */
+  /** Expected number of rows (the `limit`, 10 by default; 0 for a count). */
   limit: number;
-  /** Most entities the response can hold: the `limit`, 10 by default (0 for a count). */
+  /** Most rows the response can hold: the `limit`, 10 by default (0 for a count). */
   maxRows?: number | undefined;
   /** How long to cache the response: set by `cache()`, else the client's `cacheTtlMs`. 0 disables. */
   cacheTtlMs?: number | undefined;
@@ -150,15 +153,15 @@ export interface QueryRunner {
    * and what such a page should weigh, from the sizes learned so far.
    */
   pageSize?(endpoint: EndpointName, fields: readonly string[]): { rows: number; bytes: number };
-  /** Dictionaries whose labels `named()` also matches on reference tables. */
+  /** Dictionaries whose labels `named()` also matches on reference endpoints. */
   labels?: readonly LabelDictionary[] | undefined;
 }
 
 export interface PopularOptions {
   /**
-   * Stop after reading this many popularity rows when a `where` filters most games out. Defaults to
-   * 5000; a deeper page reads at least the rows up to it. Does not apply when the `where` matches at
-   * most 10,000 games: their own rows are read instead.
+   * Stop after reading this many popularity rows when a `where` leaves most games out. Default
+   * 5000; a deeper page reads at least the rows up to it. It does not apply when the `where`
+   * matches 10,000 games or fewer: their own rows are read instead.
    */
   maxRows?: number;
   /**
@@ -216,6 +219,17 @@ export abstract class Executable<T> implements PromiseLike<T> {
   /** @internal */
   protected abstract readonly runner: QueryRunner;
 
+  /**
+   * Sends the query, with options for this call alone: a `signal` to cancel it, its `priority`, or
+   * `batch: false` to send it by itself. `await` does the same without options.
+   *
+   * ```ts
+   * await igdb.games
+   *   .select("name")
+   *   .limit(5)
+   *   .execute({ signal: AbortSignal.timeout(5_000) });
+   * ```
+   */
   async execute(options?: ExecuteOptions): Promise<T> {
     return this.parse(await this.runner.run(this.toRequest(), options));
   }
@@ -241,6 +255,14 @@ export abstract class Executable<T> implements PromiseLike<T> {
   /**
    * The Apicalypse body this query sends. Company names (`developedBy("Nintendo")`) show as name
    * filters, which IGDB accepts; the client looks them up and sends their ids instead.
+   *
+   * ```ts
+   * igdb.games
+   *   .select("name")
+   *   .where((g) => g.rating.gte(90))
+   *   .limit(5)
+   *   .toApicalypse(); // "fields name; where rating >= 90; limit 5;"
+   * ```
    */
   toApicalypse(): string {
     return this.toRequest().body;
@@ -312,6 +334,13 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * Fields to return, as paths: `"name"`, `"cover.image_id"`, `"platforms.*"`, `"*"`. Selecting a
    * sub-field of a relation expands it; otherwise a relation comes back as an id. Replaces any
    * previous selection.
+   *
+   * ```ts
+   * await igdb.games
+   *   .select("name", "cover.image_id", "platforms.abbreviation")
+   *   .findById(1942);
+   * // { id: 1942, name: "…", cover: { id: 480513, image_id: "coaarl" }, platforms: […] }
+   * ```
    */
   select<P extends string>(
     ...fields: FieldPath<Endpoints[N], P>[]
@@ -325,6 +354,13 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * "cover.url")`. Only fields the selection covers are accepted (IGDB rejects the others once a
    * relation is expanded); `id` is always returned, and an expanded relation is dropped from `select`
    * instead. Call it after `select`, which resets it.
+   *
+   * ```ts
+   * const query = igdb.games
+   *   .select("*", "cover.*")
+   *   .exclude("tags", "cover.checksum");
+   * await query.findById(1942); // every field but these two
+   * ```
    */
   exclude<P extends string>(...fields: ExcludePath<R, P>[]): QueryOf<N, ExcludeResult<R, P>> {
     for (const field of fields) this.validateExclude(field);
@@ -350,8 +386,28 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
 
   /**
    * Filters with a typed builder (`g => g.rating.gte(80)`) or a raw Apicalypse condition. On `games`,
-   * the builder also has named filters: `g.developedBy(908)`, `g.publishedBy(50)`, `g.releasedIn({...})`.
-   * A raw condition also works on a query typed over several endpoints, such as `igdb[name]` in a loop.
+   * the builder also has filters of its own: `g.developedBy(908)`, `g.publishedBy(50)`,
+   * `g.releasedIn({...})`. Called again, it adds its condition to the first.
+   *
+   * ```ts
+   * await igdb.games
+   *   .select("name")
+   *   .where((g) => and(g.mainGames(), g.rating.gte(95), g.rating_count.gte(1000)));
+   * // [{ id: 119171, name: "Baldur's Gate III" }]
+   * ```
+   *
+   * Conditions on one relation hold for a single row: `and(g.developedBy(908), g.publishedBy(50))`
+   * asks for one company that is both, and matches nothing. A condition two relations away
+   * (`involved_companies.company.name`) can take IGDB 27 seconds, after which it gives up: look the
+   * id up first, as `named()` and `developedBy()` do.
+   *
+   * IGDB refuses three filters in every form, so they throw a `QueryError` before the request: a
+   * decimal, on the ratings too (`g.rating.gte(89.5)`: filter on 89, then compare the rows);
+   * `popularity_primitives.value`, but for `isNull()` and `notNull()`; a part of a `checksum`.
+   *
+   * A raw condition is sent as it is, unchecked: a field that IGDB replaced, such as `category`,
+   * then matches nothing, without an error. It also works on a query typed over several endpoints,
+   * such as `igdb[name]` in a loop.
    */
   where(condition: string): this;
   where(condition: (fields: WhereRoot<N>) => Condition): this;
@@ -370,6 +426,22 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   /**
    * Sorts on one scalar field of this endpoint. IGDB supports a single sort field and silently
    * ignores unknown ones and fields of relations (`cover.width`), so those are rejected here.
+   *
+   * ```ts
+   * await igdb.games.select("name").sort("rating_count", "desc").limit(3);
+   * // [{ id: 1020, name: "Grand Theft Auto V" }, { id: 1942, … }, { id: 72, name: "Portal 2" }]
+   * ```
+   *
+   * To rank by a rating, keep the games with enough votes, or games with a single one come first:
+   *
+   * ```ts
+   * await igdb.games
+   *   .select("name", "total_rating")
+   *   .where((g) => and(g.mainGames(), g.total_rating_count.gte(500)))
+   *   .sort("total_rating", "desc")
+   *   .limit(3);
+   * // [{ id: 1103, name: "Super Metroid", total_rating: 96.1… }, …]
+   * ```
    */
   sort(field: ScalarKeys<Endpoints[N]>, direction: "asc" | "desc" = "asc"): this {
     if (field.includes("."))
@@ -381,13 +453,19 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   }
 
   /**
-   * Full-text search, sorted by relevance. Only on searchable endpoints, and never with `sort`.
+   * Full-text search, on searchable endpoints only and never with `sort()`: IGDB returns the rows by
+   * relevance, except those of the `search` endpoint, highest id first.
    *
-   * IGDB filters a search differently, without an error (measured on the 375 games of "zelda"):
+   * IGDB filters a search differently, without an error:
    * - `ne()` or `notIn()` on a field that holds one value also leaves out the rows where it is
    *   empty: write `or(g.rating.isNull(), g.rating.ne(80))` instead to keep them;
-   * - a condition two links away (`involved_companies.company.name`) loses rows, often all of them:
-   *   filter on the link itself, `g.involved_companies.company.named("Nintendo")`.
+   * - a condition two relations away (`involved_companies.company.name`) loses rows, often all of
+   *   them: filter on the relation itself, `g.involved_companies.company.named("Nintendo")`.
+   *
+   * ```ts
+   * await igdb.games.select("name").search("elden ring").limit(2);
+   * // [{ id: 325591, name: "Elden Ring Nightreign" }, { id: 119133, name: "Elden Ring" }]
+   * ```
    */
   search(
     ...[term]: N extends SearchableEndpoint
@@ -401,7 +479,13 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     return this.with({ search: term });
   }
 
-  /** Number of results, 0 to 500. IGDB defaults to 10. */
+  /**
+   * Number of results, 0 to 500. IGDB defaults to 10.
+   *
+   * ```ts
+   * const genres = await igdb.genres.select("name").limit(500); // every genre
+   * ```
+   */
   limit(count: number): this {
     if (!Number.isInteger(count) || count < 0 || count > MAX_LIMIT) {
       throw new QueryError(`limit must be an integer between 0 and ${MAX_LIMIT}, got ${count}`);
@@ -409,6 +493,19 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     return this.with({ limit: count });
   }
 
+  /**
+   * Skips this many results, to read a page: `limit(20).offset(40)` is the third. To read every match,
+   * use `iterate()`, which holds while rows are added.
+   *
+   * ```ts
+   * const page = 3;
+   * await igdb.games
+   *   .select("name")
+   *   .sort("rating_count", "desc")
+   *   .limit(20)
+   *   .offset((page - 1) * 20);
+   * ```
+   */
   offset(count: number): this {
     if (!Number.isInteger(count) || count < 0) throw new QueryError(`offset must be a positive integer`);
     return this.with({ offset: count });
@@ -417,6 +514,13 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   /**
    * Caches the response for `ttlMs` in the client's `cache` store (memory by default), or disables
    * caching for this query with `false`. Identical queries then skip IGDB and the rate limit.
+   *
+   * ```ts
+   * await igdb.genres
+   *   .select("name")
+   *   .limit(500)
+   *   .cache(24 * 3600_000); // kept a day
+   * ```
    */
   cache(ttlMs: number | false): this {
     if (ttlMs !== false && (!Number.isFinite(ttlMs) || ttlMs <= 0)) {
@@ -425,24 +529,58 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     return this.with({ cacheTtlMs: ttlMs === false ? 0 : ttlMs });
   }
 
-  /** The first result, or null. */
+  /**
+   * The first result, or null.
+   *
+   * ```ts
+   * await igdb.platforms
+   *   .select("name")
+   *   .where((p) => p.abbreviation.eq("PS5"))
+   *   .first();
+   * // { id: 167, name: "PlayStation 5" }
+   * ```
+   */
   first(): Single<R> {
     return new Single(this.runner, this.limit(1).toRequest());
   }
 
-  /** The entity with this id, or null. The query's `offset` and `sort` do not apply. */
+  /**
+   * The row with this id, or null. The query's `offset` and `sort` do not apply.
+   *
+   * ```ts
+   * await igdb.games.select("name").findById(1942);
+   * // { id: 1942, name: "The Witcher 3: Wild Hunt" }
+   * await igdb.games.select("name").findById(999_999_999); // null
+   * ```
+   */
   findById(id: number): Single<R> {
     return this.byIds()
       .where(`id = ${toId(id)}`)
       .first();
   }
 
-  /** The first result; throws `NotFoundError` when nothing matches. */
+  /**
+   * The first result; throws `NotFoundError` when nothing matches.
+   *
+   * ```ts
+   * const { id } = await igdb.platforms
+   *   .where((p) => p.slug.eq("ps5"))
+   *   .firstOrThrow();
+   * id; // 167
+   * ```
+   */
   firstOrThrow(): SingleOrThrow<R> {
     return new SingleOrThrow(this.runner, this.limit(1).toRequest(), `No ${this.endpoint} matched the query`);
   }
 
-  /** The entity with this id; throws `NotFoundError` when it does not exist (or the `where` excludes it). */
+  /**
+   * The row with this id; throws `NotFoundError` when it does not exist (or the `where` excludes it).
+   *
+   * ```ts
+   * const { name } = await igdb.games.select("name").findByIdOrThrow(1942);
+   * name; // "The Witcher 3: Wild Hunt"
+   * ```
+   */
   findByIdOrThrow(id: number): SingleOrThrow<R> {
     const query = this.byIds()
       .where(`id = ${toId(id)}`)
@@ -451,13 +589,20 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   }
 
   /**
-   * The entities with these ids, in the order given: one row per id, where it first appears (a
-   * repeated id is asked and returned once), and none for an id IGDB does not have. Splits them into
-   * chunks of 500, fewer when the selected rows are heavy, which `batch` and automatic batching send
-   * together; a chunk IGDB finds too heavy, or of 100 rows or more that gets no answer in time, is
-   * split in two, and the halves are sent alone. The query's `offset` and `sort` do not apply. Sends
-   * nothing before it is awaited. For a long list, `sync({ ids })` reads the rows page by page instead
-   * of holding them all.
+   * The rows with these ids, in the order given.
+   *
+   * ```ts
+   * await igdb.games.select("name").findByIds([1942, 1020]);
+   * // [{ id: 1942, name: "The Witcher 3: Wild Hunt" }, { id: 1020, name: "Grand Theft Auto V" }]
+   * ```
+   *
+   * One row per id: an id given twice comes once, where it first appears, and an id IGDB does not
+   * have is left out. The query's `offset` and `sort` do not apply. For a long list,
+   * `sync({ ids })` reads the rows page by page instead of holding them all.
+   *
+   * How it reads: 500 ids at a time, fewer when the selected rows are heavy, sent together in
+   * multiqueries. A part IGDB finds too heavy, or of 100 rows or more that gets no answer in time,
+   * is asked again in two halves. Nothing is sent before the query is awaited.
    */
   findByIds(ids: readonly number[]): Task<R[]> {
     return new Task((execute) => this.runFindByIds(ids, execute));
@@ -497,14 +642,26 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   }
 
   /**
-   * The rows whose field `field` points to each of these ids, as a map from id to rows: the editions
-   * of games (`igdb.games.findBy("version_parent", ids)`), their DLCs and mods (`"parent_game"`), the
-   * games in bundles (`"bundles"`), the subsidiaries of companies (`igdb.companies.findBy("parent",
-   * ids)`). Works on any relation or `..._id` field, including the 95 of IGDB's links that have no
-   * field back. The fields and `where` of this query apply; `sort` and `limit` apply to each id's
-   * rows, and every row comes back, not just 10. The sort field need not be selected. Every requested
-   * id is in the map, with an empty array when nothing points to it; a row pointing to several of
-   * them is under each.
+   * The rows whose `field` points to each of these ids, such as the editions of games, their DLCs
+   * or the subsidiaries of companies, as a map from id to rows.
+   *
+   * ```ts
+   * const editions = await igdb.games
+   *   .select("name")
+   *   .findBy("version_parent", [1942]);
+   * editions.get(1942)?.[0];
+   * // { id: 22439, name: "The Witcher 3: Wild Hunt - Game of the Year Edition" }
+   * ```
+   *
+   * Every row comes back, not just 10, and every id is in the map, with an empty array when nothing
+   * points to it. The query's fields and `where` apply to the rows, its `sort` and `limit` to each
+   * id's rows.
+   *
+   * Any relation or `..._id` field works, including the 95 relations that have no field back:
+   * on games, `"version_parent"` gives the editions, `"parent_game"` the DLCs, mods and remakes,
+   * `"bundles"` the games in a bundle; `igdb.companies.findBy("parent", ids)` gives the
+   * subsidiaries. A row that points to several of the ids is under each, and the sort field need
+   * not be selected.
    */
   findBy(field: LinkField<Endpoints[N]>, ids: readonly number[]): Task<Map<number, R[]>> {
     return new Task(async (execute) => {
@@ -518,10 +675,23 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   }
 
   /**
-   * The field that links this query's rows to games in a view (`with`) and in `findByGames()`, when
-   * it is not the endpoint's own `game` field: `igdb.games.select("name", "version_title")
+   * The field of this query's rows that points to games, for a view (`with`) and `findByGames()`,
+   * when it is not the endpoint's own `game` field: `igdb.games.select("name", "version_title")
    * .linkedBy("version_parent")` lists a game's editions, `linkedBy("parent_game")` its DLCs, mods
    * and other children, `linkedBy("bundles")` the content of a bundle.
+   *
+   * ```ts
+   * const page = igdb.defineView("games", {
+   *   select: ["name"],
+   *   with: {
+   *     editions: igdb.games
+   *       .select("name", "version_title")
+   *       .linkedBy("version_parent"),
+   *   },
+   * });
+   * (await page.findById(1942))?.editions[0];
+   * // { id: 22439, version_title: "Game of the Year Edition", … }
+   * ```
    */
   linkedBy(field: GameLinkField<Endpoints[N]>): this {
     if (!isGameLinkField(this.endpoint, field)) {
@@ -531,16 +701,18 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   }
 
   /**
-   * The ids among these that IGDB no longer has, for a local copy: `sync({ since })` and webhooks
-   * miss rows deleted while you were not listening. Each comes with the reason and the replacement
-   * of a duplicate from IGDB's `reports`, which cover games, companies and game localizations; most
-   * deletions have no report. Ids are checked 500 per query, batched; the query's fields and `where`
-   * are not used.
+   * The ids among these that IGDB no longer has, each with the reason and the replacement when IGDB
+   * gives them.
    *
    * ```ts
    * const gone = await igdb.games.removed(storedIds);
    * // [{ id: 422306, reason: "Duplicate", replacement: 399156 }, { id: 202354, reason: "Invalid", replacement: null }]
    * ```
+   *
+   * For a local copy: `sync({ since })` never shows a deletion, and webhooks miss those made while
+   * you were not listening. The reason and the row that replaces a duplicate come from IGDB's
+   * `reports`, which cover games, companies and game localizations; most deletions have no report.
+   * Ids are checked 500 per query, batched; the query's fields and `where` are not used.
    */
   removed(ids: readonly number[]): Task<RemovedRow[]> {
     return new Task((execute) =>
@@ -548,7 +720,13 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     );
   }
 
-  /** Number of entities matching the `where` (and `search`). */
+  /**
+   * Number of rows matching the `where` (and `search`).
+   *
+   * ```ts
+   * await igdb.games.where((g) => g.platforms.named("PS5")).count(); // 15170
+   * ```
+   */
   count(): Count {
     return new Count(this.runner, this.toRequest("count"));
   }
@@ -556,9 +734,19 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   /**
    * The page and the total number of matches in one call (from the `x-count` header). The total is
    * approximate with `search`. Not batchable.
+   *
+   * ```ts
+   * const page = await igdb.games
+   *   .select("name")
+   *   .where((g) => g.rating.gte(90))
+   *   .limit(20)
+   *   .withCount();
+   * page.total; // 1272
+   * page.hasMore; // true
+   * ```
    */
   withCount(): WithCount<R> {
-    return new WithCount(this.runner, this.toRequest());
+    return new WithCount(this.runner, this.toRequest(), this.state.offset ?? 0, this.state.limit ?? 10);
   }
 
   /**
@@ -572,10 +760,25 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
 
   /**
    * Iterates over every match with an id cursor (`where id > last; sort id asc`), `pageSize` (1 to
-   * 500, default 500) at a time, fewer when the selected rows are heavy. Stable even if entities are
+   * 500, default 500) at a time, fewer when the selected rows are heavy. Stable even if rows are
    * added meanwhile, and fast at any depth unlike `offset`.
+   *
+   * ```ts
+   * const ps5 = igdb.games.select("name").where((g) => g.platforms.named("PS5"));
+   * for await (const game of ps5.iterate()) {
+   *   console.log(game.id, game.name);
+   * }
+   * ```
+   *
+   * Rows come in the order of their id, and any other `sort()` throws: sort them once read. A page
+   * IGDB finds too heavy, or too long to build, is asked again at half its size.
    */
-  async *iterate(options: ExecuteOptions & { pageSize?: number } = {}): AsyncGenerator<R, void, undefined> {
+  async *iterate(
+    options: ExecuteOptions & {
+      /** Rows read at a time, 1 to 500. Default 500, fewer when they are heavy. */
+      pageSize?: number;
+    } = {},
+  ): AsyncGenerator<R, void, undefined> {
     for await (const page of this.iteratePages(options)) yield* page;
   }
 
@@ -592,21 +795,54 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   }
 
   /**
-   * Every match, page by page, to copy an endpoint into your own storage. Pass `since` (the time you
-   * started the previous sync: a `Date`, an ISO string or Unix seconds, like IGDB's `updated_at`) to
-   * get only what changed since then. The first page goes out with the
-   * count, in one multiquery. The other pages are then requested in parallel, which automatic
-   * batching packs into multiqueries: each asks for the matches after a row read already, skipping
-   * those the pages in between hold (`offset`), so pages come back full wherever the ids lie. Each
-   * page starts on the last row of the previous one: when matches change during the sync and a page
-   * starts further, the rows in between are read again with an id cursor, so none is missed. At most
-   * `concurrency` pages are requested or waiting at once, about 64 MB. Requests default to
-   * `background` priority so they wait behind interactive ones. Pages arrive in id order. With `ids`,
-   * a page asks for its rows by id instead: the first alone, then up to `concurrency` at once.
+   * Every match, page by page, to copy an endpoint into your own storage.
+   *
+   * ```ts
+   * for await (const page of igdb.games.select("*").sync({ since: "2026-12-01" })) {
+   *   await db.saveGames(page); // up to 500 games
+   * }
+   * ```
+   *
+   * Pass `since` to get only what changed: ten minutes before the previous sync started, since
+   * `updated_at` follows IGDB's clock and a row can change while a sync reads. Pages arrive in id
+   * order, at `background` priority, so interactive queries pass first.
+   *
+   * With `ids`, a page asks for its rows by id instead: the first alone, then up to `concurrency`
+   * at once. An empty `ids` gives nothing, without a request. In a loop over endpoint names,
+   * `since` is accepted when every endpoint of the list has an `updated_at`.
+   *
+   * A sync that stopped halfway goes on from the last id it saved, with the same `since`:
+   *
+   * ```ts
+   * const { lastId, since } = await db.checkpoint("games");
+   * const rest = igdb.games.select("*").where((g) => g.id.gt(lastId));
+   * for await (const page of rest.sync({ since })) {
+   *   await db.saveGames(page); // and the id of its last game, in the same transaction
+   * }
+   * ```
+   *
+   * The next `since` then comes from the time the stopped sync started, not from the restart.
+   *
+   * How it reads: the first page goes out with the count, the others in parallel, grouped in
+   * multiqueries. Each starts on the last row of the previous one: when rows are added or removed
+   * meanwhile, the ones in between are read again, so none is missed. A page IGDB refuses for its
+   * size, or that gets no answer in time, is asked again in halves. Any error that lasts ends the
+   * sync. All 79,000 companies with two fields take 17 requests and 5 seconds; the 397,000 games
+   * with every field, about 265 requests, 90 seconds and 770 MB (December 2026).
    */
   async *sync(
     options: SyncOptions &
-      ("updated_at" extends keyof Endpoints[N] ? { since?: DateInput | undefined } : { since?: never }) = {},
+      ("updated_at" extends keyof Endpoints[N]
+        ? {
+            /**
+             * Only the rows whose `updated_at` is at or after this date. 23 endpoints have no
+             * `updated_at`, and refuse it: `covers`, `screenshots`, `artworks`, `websites`,
+             * `game_videos`, `alternative_names`, `age_ratings`, `platform_versions`, `search`…
+             * Read their rows by `ids`.
+             */
+            since?: DateInput | undefined;
+          }
+        : { since?: never }) = {},
   ): AsyncGenerator<R[], void, undefined> {
     if (this.state.search) throw new QueryError("sync() cannot be combined with search");
     this.idOrder("sync()");
@@ -943,9 +1179,24 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
 /** The query on `games`: a `Query` with the methods that only work on games. */
 export class GamesQuery<R = { id: number }> extends Query<"games", R> {
   /**
-   * The games behind store ids, such as Steam app ids: `findByExternalIds(ExternalGameSource.Steam,
-   * ["292030"])`. Returns a map from each found id to its game, with the selected fields; ids IGDB
-   * does not know, or whose game this query's `where` excludes, are missing.
+   * The games behind store ids, such as Steam app ids, as a map from each id found to its game.
+   *
+   * ```ts
+   * const { Steam } = ExternalGameSource;
+   * const games = await igdb.games
+   *   .select("name")
+   *   .findByExternalIds(Steam, ["292030"]);
+   * games.get("292030"); // { id: 1942, name: "The Witcher 3: Wild Hunt" }
+   * ```
+   *
+   * An id IGDB does not know is missing from the map, and so is an id whose game the query's
+   * `where` leaves out. Give any number of ids, as texts or numbers: they are read 100 at a time,
+   * grouped in as few requests as IGDB allows.
+   *
+   * A Microsoft Store product is under `Microsoft` or, for some games such as Hollow Knight:
+   * Silksong, only under `XboxGamePassUltimateCloud`: look it up in both. An Xbox 360 game's uuid
+   * is under `XboxMarketplace` as it is, and under `Microsoft` after `"xbox360"`. PlayStation ids
+   * are the store's concepts, under `PlaystationStoreUS`.
    */
   findByExternalIds(source: number, uids: readonly (string | number)[]): Task<Map<string, R>> {
     return new Task((execute) => this.runFindByExternalIds(source, uids, execute));
@@ -987,16 +1238,36 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
   }
 
   /**
-   * The most popular games for one PopScore metric (`PopularityType.IGDBPlaying`,
-   * `PopularityType.Steam24hrPeakPlayers`…), most popular first, each with its score. The selected
-   * fields and the `where` of this query apply to the games, and its `limit` (default 10) and
-   * `offset` pick the page of the ranking; `sort` throws. Popularity rows are read 500 at a time until
-   * enough games match, or `maxRows` rows were read. The games a `where` matches are counted along with
-   * the first page: if it is not enough and they are at most 10,000, their own rows are read instead,
-   * which is exact and takes a few requests. Above, the list is shorter than the page when `maxRows`
-   * rows did not hold enough games, unless `incomplete: "throw"` makes it throw.
+   * The most popular games by one PopScore type, such as `PopularityType.IGDBPlaying` or
+   * `PopularityType.Steam24hrPeakPlayers`, each with its score.
+   *
+   * ```ts
+   * const [top] = await igdb.games
+   *   .select("name")
+   *   .limit(10)
+   *   .popular(PopularityType.IGDBPlaying);
+   * top; // { game: { id: 17269, name: "Roblox" }, value: 0.0073 }
+   * ```
+   *
+   * The query's fields and `where` apply to the games, its `limit` (10 by default) and `offset`
+   * pick the page of the ranking, and `sort` throws.
+   *
+   * How it reads: popularity rows come 500 at a time, until enough games match or `maxRows` rows
+   * were read. When the first page is not enough and the `where` matches 10,000 games or fewer,
+   * their own rows are read instead, which is exact and takes a few requests. With more than
+   * 10,000, the list can be shorter than the page: `incomplete: "throw"` makes it throw instead.
    */
-  popular(type: number, options: PopularOptions = {}): Task<{ game: R; value: number }[]> {
+  popular(
+    type: number,
+    options: PopularOptions = {},
+  ): Task<
+    {
+      /** The game as selected. */
+      game: R;
+      /** Its PopScore, to compare within one type only. */
+      value: number;
+    }[]
+  > {
     return new Task((execute) => this.runPopular(type, options, execute));
   }
 
@@ -1132,16 +1403,29 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
   }
 
   /**
-   * The most popular games by a weighted mix of PopScore types, such as `{ [PopularityType.IGDBWantToPlay]:
-   * 0.6, [PopularityType.IGDBPlaying]: 0.4 }`. Each type is scaled by its top value before weighting;
-   * a game without a row in a type scores 0 there and gets `null` in `values`. Negative weights lower
-   * a score. The fields and `where` of this query apply to the games, and its `limit` (default 10)
-   * and `offset` pick the page of the ranking; `sort` throws. Each round reads 500 rows per
-   * positively weighted type, then the other types and the games of the new ids (about 2 multiqueries
-   * per round); it stops once no unread game can enter the page. The games a `where` matches
-   * are counted during the first round: if it does not settle the top and they are at most 10,000,
-   * their own rows are scored instead. Otherwise, without a `where` too, a type stops after `maxRows`
-   * rows, and the top may not be settled then, unless `incomplete: "throw"` makes it throw.
+   * The most popular games by a mix of PopScore types, each with its weight.
+   *
+   * ```ts
+   * const [top] = await igdb.games
+   *   .select("name")
+   *   .limit(10)
+   *   .weightedPopular({
+   *     [PopularityType.IGDBWantToPlay]: 0.6,
+   *     [PopularityType.IGDBPlaying]: 0.4,
+   *   });
+   * top; // { game: { id: 52189, name: "Grand Theft Auto VI" }, score: 0.76, values: { … } }
+   * ```
+   *
+   * Each type is scaled by its top value before it is weighted. A game without a row in a type
+   * counts for 0 there, and has `null` in `values`. A negative weight lowers a score. The query's
+   * fields and `where` apply to the games, its `limit` (10 by default) and `offset` pick the page,
+   * and `sort` throws.
+   *
+   * How it reads: each round takes 500 rows per type with a positive weight, then the other types
+   * and the games of the new ids, about 2 multiqueries. It stops once no unread game can enter the
+   * page. When the first round does not settle the top and the `where` matches 10,000 games or
+   * fewer, their own rows are scored instead. Otherwise a type stops after `maxRows` rows, and the
+   * top may not be settled: `incomplete: "throw"` then makes it throw.
    */
   weightedPopular(
     weights: PopularityWeights,
@@ -1178,10 +1462,27 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
 
   /**
    * The release calendar of a window: one entry per game released in it, with its most precise
-   * release and every release in the window (platforms, regions, statuses). Imprecise dates (`Q4
-   * 2026`) are labeled by `precision` and included when their period overlaps the window. The fields
-   * and `where` of this query apply to the games; its `limit` and `offset`, when set, page the entries,
-   * and `sort` throws. Costs 1 + `ceil(dates / 500)` requests, batched, plus `ceil(games / 500)`.
+   * release and every release in the window.
+   *
+   * ```ts
+   * const january = await igdb.games
+   *   .select("name")
+   *   .where((g) => g.mainGames())
+   *   .releases({
+   *     from: "2027-01-01",
+   *     to: "2027-02-01",
+   *     platforms: Platform.PlayStation5,
+   *   });
+   * january[0];
+   * // { game: { … }, release: { precision: "month", human: "Jan 2027", … }, releases: […] }
+   * ```
+   *
+   * A date IGDB knows only by its month, quarter or year (`Q4 2026`) has that `precision`, and is
+   * included when its whole period is in the window: `match: "overlap"` takes every period that
+   * overlaps it. The query's fields and `where` apply to the games; its `limit` and `offset`, when
+   * set, page the entries, and `sort` throws.
+   *
+   * It takes 1 + `ceil(dates / 500)` requests, batched, plus `ceil(games / 500)`.
    */
   releases(options: ReleasesOptions): Task<ReleaseCalendarEntry<R>[]> {
     return new Task((execute) => this.runReleases(options, execute));
@@ -1209,19 +1510,25 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
   }
 
   /**
-   * A game and every game related to it, in one multiquery of six blocks: its parent (by id), its
-   * editions, every game whose `parent_game` it is (DLCs, expansions, remakes, ports, and the mods,
-   * episodes, seasons, packs and updates no field of the game lists), the bundles that contain it,
-   * the games it contains when it is a bundle, and its series with all their games. Every game comes
-   * with the fields of this query; lists are in release order, undated games last. A list of more
-   * than 500 games takes more pages. Null when the game does not exist. `where`, `search`, `sort`, `limit` and `offset` throw: the family is read
-   * whole.
+   * A game and every game related to it, in one request: its parent, its editions, its DLCs and
+   * remakes, its bundles, its series.
    *
    * ```ts
    * const family = await igdb.games.select("name", "cover.image_id").family(1942);
-   * family?.children.filter((c) => c.relation === "expansion").map((c) => c.game.name);
+   * family?.children
+   *   .filter((c) => c.relation === "expansion")
+   *   .map((c) => c.game.name);
    * // ["The Witcher 3: Wild Hunt - Hearts of Stone", "The Witcher 3: Wild Hunt - Blood and Wine", ...]
    * ```
+   *
+   * Every game comes with the fields of this query, and the lists are in release order, undated
+   * games last. Null when the game does not exist. `where`, `search`, `sort`, `limit` and `offset`
+   * throw: the family is read whole.
+   *
+   * It also finds what no field of the game lists: every game whose `parent_game` it is (mods,
+   * episodes, seasons, packs and updates among them), the games it contains when it is a bundle,
+   * and all the games of its series. One multiquery of six blocks; a list of more than 500 games
+   * takes more pages.
    */
   family(id: number): Task<GameFamily<R> | null> {
     return new Task(async (execute) => {
@@ -1231,16 +1538,22 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
   }
 
   /**
-   * The games of a series (`collections`: "The Legend of Zelda", 106), in release order, undated
-   * games last, each with the series it is in and whether it is a spin-off. `subseries` adds the
-   * games of its sub-series and story arcs; `spinoffs: false` leaves spin-offs out. A series is the
-   * editorial line of games; a franchise (`g.franchises`) is a wider universe that also holds
-   * editions, packs and crossovers. Every game comes with the fields of this query; `where`,
-   * `search`, `sort`, `limit` and `offset` throw.
+   * The games of a series (`collections`), such as The Legend of Zelda, 106, in release order, each
+   * with the series it is in and whether it is a spin-off.
    *
    * ```ts
-   * const zelda = await igdb.games.select("name", "first_release_date").series(106, { subseries: true });
+   * const zelda = await igdb.games
+   *   .select("name", "first_release_date")
+   *   .series(106, { subseries: true });
+   * zelda[0]; // { game: { … }, collection: { id: 106, name: "The Legend of Zelda" }, spinoff: false }
    * ```
+   *
+   * `subseries` adds the games of its sub-series and story arcs; `spinoffs: false` leaves spin-offs
+   * out. A series is the editorial line of games; a franchise (`g.franchises`) is a wider universe
+   * that also holds editions, packs and crossovers.
+   *
+   * Every game comes with the fields of this query, and undated games are last. `where`, `search`,
+   * `sort`, `limit` and `offset` throw.
    */
   series(collectionId: number, options: SeriesOptions = {}): Task<SeriesGame<R>[]> {
     return new Task(async (execute) => {
@@ -1250,17 +1563,25 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
   }
 
   /**
-   * The games of a company, each with its roles in it (`developer`, `publisher`, `porting`,
-   * `supporting`), read from `involved_companies` in one pass: about ten times faster than
-   * `developedBy()` and `publishedBy()` filters, and with the roles. `roles` keeps the games where it
-   * had one of them; `includeSubsidiaries` adds its subsidiaries at every depth (`companies.parent`),
-   * and `companies` then says which of them worked on each game. A company that was renamed or merged
-   * (`changed_company_id`) keeps its own games. In release order, undated games last; every game
-   * comes with the fields of this query, and `where`, `search`, `sort`, `limit` and `offset` throw.
+   * The games of a company, each with its roles in it: `developer`, `publisher`, `porting`,
+   * `supporting`.
    *
    * ```ts
-   * const fromSoftware = await igdb.games.select("name").catalog(1012, { roles: ["developer"] });
+   * const fromSoftware = await igdb.games
+   *   .select("name")
+   *   .catalog(1012, { roles: ["developer"] });
+   * fromSoftware[0];
+   * // { game: { id: 7422, name: "King's Field" }, roles: ["developer"], companies: [1012] }
    * ```
+   *
+   * Read from `involved_companies` in one pass: about ten times faster than the filters
+   * `developedBy()` and `publishedBy()`. `roles` keeps the games where the company had one of them.
+   * `includeSubsidiaries` adds its subsidiaries at every depth (`companies.parent`), and
+   * `companies` then says which of them worked on each game.
+   *
+   * In release order, undated games last. Every game comes with the fields of this query; `where`,
+   * `search`, `sort`, `limit` and `offset` throw. A company that was renamed or merged
+   * (`changed_company_id`) keeps its own games.
    */
   catalog(companyId: number, options: CatalogOptions = {}): Task<CatalogGame<R>[]> {
     return new Task(async (execute) => {
@@ -1271,23 +1592,29 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
 
   /**
    * The games a title from a store, a launcher or a list may be, best first, each with a score from
-   * 0 to 1 and the title that matched: for the games IGDB does not link to a store id
-   * (`findByExternalIds()`), such as PlayStation and Xbox titles. Looks in names, alternative names
-   * and localized titles, ignores trademark signs, punctuation, accents and case (kana keep their
-   * voicing marks: ガ is not カ), reads "VII" as "7", and also tries the title without its edition
-   * or platform label (`" - GOTY Edition"`, `"(PS5)"`). `platforms` and `year` lower the games that
-   * disagree. A score of 1 is a sure match
-   * unless the next candidate also has it: remakes and ports often share a name, which `platforms`
-   * and `year` tell apart. The query's `limit` (default 5) caps the candidates; its fields and
-   * `where` apply to the games, and `sort`, `search` and `offset` throw. Two to four requests: the
-   * searches and a multiquery at once, then, unless only the fields `match()` reads are selected
-   * (`name`, `game_type`, `version_parent`, `first_release_date`, `platforms`, `total_rating_count`)
-   * and there is no `where`, the candidates.
+   * 0 to 1 and the title that matched.
    *
    * ```ts
-   * const [best] = await igdb.games.select("name").match({ name: "DARK SOULS™ III", platforms: ["PS4"], year: 2016 });
+   * const [best] = await igdb.games
+   *   .select("name")
+   *   .match({ name: "DARK SOULS™ III", platforms: ["PS4"], year: 2016 });
    * // { game: { id: 11133, name: "Dark Souls III" }, score: 1, title: "Dark Souls III", matched: "name" }
    * ```
+   *
+   * It is for the games IGDB does not link to a store id, such as many PlayStation and Xbox titles:
+   * with an id, use `findByExternalIds()`. A score of 1 is a sure match, unless the next candidate
+   * also has it: remakes and ports often share a name, which `platforms` and `year` tell apart.
+   *
+   * It looks in names, alternative names and localized titles. Trademark signs, punctuation,
+   * accents and case do not count (kana keep their voicing marks: ガ is not カ), "VII" reads as "7",
+   * and the title is also tried without its edition or platform label (`" - GOTY Edition"`,
+   * `"PS5 Version"`). Equal scores go to full games before DLCs and packs, to games before their
+   * editions, then to the most rated.
+   *
+   * The query's fields and `where` apply to the candidates and its `limit` (5 by default) caps
+   * them; `sort`, `search` and `offset` throw. Two to four requests, one fewer when the query has
+   * no `where` and selects only `name`, `game_type`, `version_parent`, `first_release_date`,
+   * `platforms` or `total_rating_count`.
    */
   match(input: MatchInput): Task<GameMatch<R>[]> {
     return new Task(async (execute) => {
@@ -1325,16 +1652,29 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
  */
 export class GameLinkedQuery<N extends GameLinkedEndpoint, R = { id: number }> extends Query<N, R> {
   /**
-   * The rows linked to each of these games, as a map from game id to rows: `game_time_to_beats`,
-   * `release_dates`, `websites`… through their `game` (or `game_id`) field, and `characters`,
-   * `events`, `collections`, `franchises` through their `games` array. The fields and `where` of this
-   * query apply; `sort` and `limit` apply to each game's rows, and every row comes back, not just 10.
-   * The sort field need not be selected: `select("human").sort("date").limit(1)` gives each game's
-   * first release date.
+   * The rows that point to each of these games, such as their `release_dates`, `websites`,
+   * `game_time_to_beats` or `characters`, as a map from game id to rows.
    *
-   * Every requested id is in the map, with an empty array when nothing points to it (most games have
-   * no time to beat). A row linked to several of the games is under each of them. Ids are split by
-   * 500 and pages of 500 rows are read until the end, sent together so batching packs them.
+   * ```ts
+   * const dates = await igdb.release_dates
+   *   .select("date", "platform.name")
+   *   .findByGames([1942, 1020]);
+   * dates.get(1942)?.[0];
+   * // { id: 974206, date: 1611792000, platform: { id: 130, name: "Nintendo Switch" } }
+   * ```
+   *
+   * Every row comes back, not just 10, and every game is in the map, with an empty array when
+   * nothing points to it. The query's fields and `where` apply to the rows, its `sort` and `limit`
+   * to each game's rows: `select("human").sort("date").limit(1)` gives each game's first release
+   * date.
+   *
+   * It follows the field `game` (or `game_id`) of the rows, or their array `games`. A row that
+   * points to several of the games is under each of them. Ids are split by 500 and every page of
+   * 500 rows is read, sent together in multiqueries. The sort field need not be selected.
+   *
+   * `covers.findByGames()` gives the main cover and the alternative, square and historical ones,
+   * which `image_type` tells apart. The covers of a region belong to a localized title, not to the
+   * game: read them with `localizedCover()`.
    */
   findByGames(gameIds: readonly number[]): Task<Map<number, R[]>> {
     return new Task((execute) => findByGames<R>(this as never, gameIds, execute));
@@ -1407,25 +1747,46 @@ export class Count extends Executable<number> {
   }
 }
 
+/**
+ * A page of `withCount()`: its rows, the number of matches, and where the page stands among them,
+ * so a list can say "21–40 of 1,234" and whether a next page exists without recomputing it.
+ */
+export interface CountedPage<R> {
+  /** The rows of this page. */
+  data: R[];
+  /** Matches in all, from IGDB's `x-count` header; approximate with `search`. */
+  total: number;
+  /** The query's `offset`: the rows before this page. */
+  offset: number;
+  /** The query's `limit`: the page size asked for. */
+  limit: number;
+  /** True when rows come after this page: `offset + data.length < total`. */
+  hasMore: boolean;
+}
+
 /** Result of `withCount()`. */
-export class WithCount<R> extends Executable<{ data: R[]; total: number }> {
+export class WithCount<R> extends Executable<CountedPage<R>> {
   /** @internal */
   constructor(
     protected readonly runner: QueryRunner,
     private readonly request: QueryRequest,
+    private readonly offset = 0,
+    private readonly limit = 10,
   ) {
     super();
   }
   toRequest(): QueryRequest {
     return this.request;
   }
-  override async execute(options?: ExecuteOptions): Promise<{ data: R[]; total: number }> {
+  override async execute(options?: ExecuteOptions): Promise<CountedPage<R>> {
     // The total comes from a response header that multiquery does not carry: never batch.
     return this.parse(await this.runner.run(this.request, { ...options, batch: false }));
   }
-  parse(response: RawResponse): { data: R[]; total: number } {
+  parse(response: RawResponse): CountedPage<R> {
     const data = response.data as R[];
-    return { data, total: response.total ?? data.length };
+    const total = response.total ?? data.length;
+    const { offset, limit } = this;
+    return { data, total, offset, limit, hasMore: offset + data.length < total };
   }
 }
 

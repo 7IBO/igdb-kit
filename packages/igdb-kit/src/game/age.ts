@@ -63,10 +63,10 @@ export interface GameAgeRating<R = AgeRatingRow> {
   minimumAge: number | null;
   /**
    * Content descriptors (`Violence`, `In-Game Purchases`), when `rating_content_descriptions.description`
-   * is selected. IGDB has them on 41% of ratings: an empty list does not mean "no sensitive content".
+   * is selected. Most ratings have none: an empty list does not mean "no sensitive content".
    */
   descriptors: string[];
-  /** IGDB's free text, on about 3% of ratings (PEGI, ACB and GRAC only), when selected. */
+  /** IGDB's free text, when selected: rare, and only from PEGI, ACB and GRAC. */
   synopsis: string | null;
   /** The `age_ratings` row as selected. */
   row: R;
@@ -117,18 +117,24 @@ const categories: Record<number, [organization: number, label: string, minimumAg
 };
 
 /**
- * The age rating a game has from one organization, or from the first of several that rated it
- * (`[AgeRatingOrganization.PEGI, AgeRatingOrganization.USK]`), or for the user's country with
- * `{ locale }`: its own organization, then ESRB and PEGI (USK, PEGI, ESRB in Germany; CERO, ESRB,
- * PEGI in Japan), which finds a rating for 53 to 55% of the 1,000 most popular games where the
- * local organization alone finds 28 to 52%. Null when none did: 79% of games have no rating at all.
- * When an organization rated a game twice, the strictest rating wins.
+ * The age rating a game has from one organization, from the first of several that rated it, or for
+ * the user's country.
  *
  * ```ts
- * const game = await igdb.games.select("age_ratings.organization", "age_ratings.rating_category").findByIdOrThrow(1942);
+ * const game = await igdb.games
+ *   .select("age_ratings.organization", "age_ratings.rating_category")
+ *   .findByIdOrThrow(1942);
  * ageRating(game, AgeRatingOrganization.PEGI); // { label: "18", minimumAge: 18, ... }
- * ageRating(game, { locale: "ja-JP" });          // { organization: 3, label: "Z", minimumAge: 18, ... }
+ * ageRating(game, { locale: "ja-JP" }); // { organization: 3, label: "Z", minimumAge: 18, ... }
  * ```
+ *
+ * With `{ locale }`, its own organization comes first, then ESRB and PEGI (USK, PEGI, ESRB in
+ * Germany; CERO, ESRB, PEGI in Japan), which finds a rating for more games. Null when none rated the
+ * game, as for most of IGDB.
+ *
+ * When an organization rated a game twice, the strictest rating wins. It reads the content
+ * descriptors as text, which `age_ratings.*` leaves as ids: select {@link ageRatingFields}, or add
+ * `age_ratings.rating_content_descriptions.description`.
  */
 export function ageRating<G extends object>(
   game: G & Requires<G, AgeRatingFields | DescriptorPath<G>>,
@@ -148,7 +154,16 @@ export function ageRating<G extends object>(
   return null;
 }
 
-/** Every age rating of a game, one per organization (the strictest when there are two). */
+/**
+ * Every age rating of a game, one per organization (the strictest when there are two).
+ *
+ * ```ts
+ * const game = await igdb.games
+ *   .select(...ageRatingFields())
+ *   .findByIdOrThrow(1942);
+ * ageRatings(game).map((r) => r.label); // ["R 18+", "18", "Z", "16", "18", "19+", "M"]
+ * ```
+ */
 export function ageRatings<G extends object>(
   game: G & Requires<G, AgeRatingFields | DescriptorPath<G>>,
 ): GameAgeRating<ItemOf<G, "age_ratings">>[] {

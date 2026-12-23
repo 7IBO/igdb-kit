@@ -1,6 +1,6 @@
 import type { LabelDictionary } from "./types";
 
-/** Japanese labels of IGDB's reference tables, for `createLabels()` of `igdb-kit/i18n`. */
+/** Japanese labels of IGDB's fixed values, for `createLabels()` of `igdb-kit/i18n`. */
 export const ja: LabelDictionary = {
   locale: "ja",
   labels: {

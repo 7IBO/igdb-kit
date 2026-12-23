@@ -30,8 +30,9 @@ export type PlaytimeKind = "hastily" | "normally" | "completely";
 export interface Playtime {
   /** Average time in seconds. */
   seconds: number;
+  /** Which of the three averages it is: main story, with extras, 100%. */
   kind: PlaytimeKind;
-  /** Number of submissions behind the averages (1 for 72% of rows), `null` when not selected. */
+  /** Number of submissions behind the averages, often one; `null` when not selected. */
   count: number | null;
 }
 
@@ -42,13 +43,15 @@ export interface TimeToBeatOptions {
 
 /**
  * The playtime to show from a `game_time_to_beats` row: the first kind of `prefer` that IGDB has
- * (default `normally`, then `hastily`, then `completely`). Null without a row (97% of games have
- * none: fetch it with `game_time_to_beats where game_id = …`) or without any time in it.
- * The three averages come from different submissions, so `hastily` can exceed `normally`.
+ * (default `normally`, then `hastily`, then `completely`). Null without a row, as for most games, or
+ * without any time in it. The three averages come from different submissions, so `hastily` can
+ * exceed `normally`.
  *
  * ```ts
- * const row = await igdb.game_time_to_beats.select("hastily", "normally", "completely", "count")
- *   .where((t) => t.game_id.eq(1942)).first();
+ * const row = await igdb.game_time_to_beats
+ *   .select("hastily", "normally", "completely", "count")
+ *   .where((t) => t.game_id.eq(1942))
+ *   .first();
  * const time = timeToBeat(row); // { seconds: 254778, kind: "normally", count: 41 }
  * formatPlaytime(time?.seconds); // "71 hr"
  * ```
@@ -78,22 +81,26 @@ export interface Playtimes {
   normally: number | null;
   /** 100%, in seconds; `null` when IGDB has no time. */
   completely: number | null;
-  /** Number of submissions behind the averages (1 for 72% of rows), `null` when IGDB has none. */
+  /** Number of submissions behind the averages, often one; `null` when IGDB has none. */
   count: number | null;
 }
 
 /**
- * The three averages of a `game_time_to_beats` row, for a page that shows them side by side (main
- * story, with extras, 100%): `null` for a time IGDB has not filled in (missing or 0). Null without a
- * row or without any time in it. The averages come from different submissions, so they are not
- * ordered (`hastily` can exceed `normally`), and 72% of rows rest on one submission: compare `count`
- * to leave thin averages out.
+ * The three averages of a `game_time_to_beats` row, for a page that shows them side by side: the
+ * main story, with extras, 100%.
  *
  * ```ts
- * const row = await igdb.game_time_to_beats.select("hastily", "normally", "completely", "count")
- *   .where((t) => t.game_id.eq(1942)).first();
+ * const row = await igdb.game_time_to_beats
+ *   .select("hastily", "normally", "completely", "count")
+ *   .where((t) => t.game_id.eq(1942))
+ *   .first();
  * playtimes(row); // { hastily: 134552, normally: 254778, completely: 581483, count: 41 }
  * ```
+ *
+ * A time IGDB has not filled in (missing or 0) is `null`, and so is the answer without a row or
+ * without any time in it. The averages come from different submissions, so they are not in order
+ * (`hastily` can exceed `normally`), and most rest on one submission: compare `count` to leave thin
+ * averages out.
  */
 export function playtimes<R extends object>(
   row: (R & Requires<R, TimeToBeatFields>) | null | undefined,
@@ -119,6 +126,11 @@ export interface FormatPlaytimeOptions {
  * half-hour steps under ten hours ("2.5 hr"), whole hours above ("71 hr"). Null for a missing, zero,
  * negative or NaN value (IGDB stores 0 for a time not filled in), so give a fallback where a string
  * is needed: `formatPlaytime(time.seconds) ?? "—"`.
+ *
+ * ```ts
+ * formatPlaytime(255_600, { locale: "en-US" }); // "71 hr"
+ * formatPlaytime(9_000, { locale: "fr-FR" }); // "2,5 h"
+ * ```
  */
 export function formatPlaytime(
   seconds: number | undefined | null,

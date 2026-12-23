@@ -7,7 +7,7 @@
 A fully typed [IGDB](https://api-docs.igdb.com/) API client for Node.js and Bun, and for the browser through your own proxy.
 
 - **Exact result types.** The type of every response is inferred from the fields you select, and field paths are checked at compile time and again before the request leaves.
-- **Generated from the official schema.** All 91 endpoints, with descriptions, named ids for reference tables (`Platform.PlayStation5`) and none of the fields IGDB stopped filling.
+- **Generated from the official schema.** All 91 endpoints, with descriptions, the ids of its fixed values by name (`Platform.PlayStation5`) and none of the fields IGDB replaced.
 - **Requests handled for you.** A shared rate limit that backs off after a 429, tokens renewed before they expire, and concurrent queries grouped into multiqueries automatically.
 - **Helpers for real pages.** Search in every language, match store titles, family and series of a game, popularity, release calendar, and display helpers that follow the user's locale.
 
@@ -21,12 +21,12 @@ npm install igdb-kit
 bun add igdb-kit
 ```
 
-You need a Twitch application: create one in the [Twitch developer console](https://dev.twitch.tv/console/apps) and use its client id and client secret. The client secret must stay on the server.
+You need a Twitch application: create one in the [Twitch developer console](https://dev.twitch.tv/console/apps) and use its client id and client secret ([step by step](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/raw-api.md#get-a-key)). The client secret must stay on the server.
 
 ## Quick start
 
 ```ts
-import { createIGDB } from "igdb-kit";
+import { createIGDB, Platform } from "igdb-kit";
 
 const igdb = createIGDB({
   clientId: process.env.TWITCH_CLIENT_ID!,
@@ -35,7 +35,9 @@ const igdb = createIGDB({
 
 const games = await igdb.games
   .select("name", "rating", "cover.image_id", "platforms.name", "genres")
-  .where((g) => g.rating.gte(80).and(g.rating_count.gte(20), g.platforms.named("PS5", "Switch")))
+  .where((g) =>
+    g.rating.gte(80).and(g.rating_count.gte(20), g.platforms.any(Platform.PlayStation5, Platform.NintendoSwitch)),
+  )
   .sort("rating", "desc")
   .limit(10);
 // {
@@ -78,7 +80,7 @@ const trending = await igdb.games.select("name").limit(20).popular(PopularityTyp
 const october = await igdb.games.select("name").releases({ from: "2026-10-01", to: "2026-11-01" });
 ```
 
-**Show a game in the user's language** with helpers that send no request: title, release date, age rating, store links, and IGDB's labels in 9 languages ([Displaying a game](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/display.md), [Languages](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/languages.md)):
+**Show a game in the user's language** with helpers that send no request: title, release date, age rating, store links, and IGDB's labels in 9 languages ([A game page](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/display.md), [Languages](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/languages.md)):
 
 ```ts
 import { formatReleaseDate, localizedName, localizedNameFields, releaseDate, releaseDateFields } from "igdb-kit/game";
@@ -96,27 +98,35 @@ const { label } = createLabels([fr]);
 game.genres?.map((genre) => label("genres", genre, "fr"));    // ["Jeu de rôle (RPG)", "Aventure"]
 ```
 
-**Keep a local copy** up to date with `sync()`, webhooks and `removed()`, and generate its tables from `igdb-kit/schema` ([Keeping a local copy](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/local-copy.md)).
+**Keep a local copy** up to date with `sync()`, webhooks and `removed()`, and generate its tables from `igdb-kit/schema` ([Local copy](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/local-copy.md)).
 
-**Run it on servers**: explicit `batch()`, caching, Redis to share the token and the rate limit across processes, and a proxy for the browser ([Client, batching and servers](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/client.md)).
+**Run it on servers**: `batch()`, a cache, typed errors ([Limits, errors and cache](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/client.md)), Redis to share the token and the rate limit across processes, and a proxy for the browser ([In production](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/production.md)).
 
-**Give it to an assistant**: `npx igdb-kit mcp` is an MCP server with your Twitch credentials, for Claude Code, Claude Desktop or Cursor ([MCP server](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/mcp.md)).
+**Give it to an assistant**: `npx igdb-kit mcp` is an MCP server with your Twitch credentials, for Claude Code, Claude Desktop or Cursor ([With an AI](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/mcp.md)).
 
 ## Documentation
 
 | Page | Covers |
 |---|---|
-| [Queries](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/queries.md) | Selecting fields, filters, relations by name, named filters on games, reference ids, dates, reading and paging results |
-| [Finding games](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/finding-games.md) | `searchAll()`, titles in other languages, `findByExternalIds()`, `games.match()`, `duplicateCandidates()` |
-| [Linked data](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/linked-data.md) | `findByGames()`, `findBy()`, `family()`, `series()`, `catalog()`, views, `expand()`, reusable selections |
-| [Popularity](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/popularity.md) | `popular()`, `weightedPopular()`, `popularitySnapshot()`, `rankChanges()` |
+| [Getting started](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/getting-started.md) | Install, the first query and its answer, and where to go next |
+| [igdb-kit and the raw API](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/compared.md) | What you write yourself against IGDB's API, line by line, and what igdb-kit does instead |
+| [Next.js](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/nextjs.md) | A page for each game: the key, one client, a cache of a day, the cover |
+| [The raw API](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/raw-api.md) | IGDB without igdb-kit, in any language: key, token, queries, images, limits and errors, with curl and Python |
+| [With an AI](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/mcp.md) | A line for `AGENTS.md`, the docs in Markdown, and `npx igdb-kit mcp`, IGDB's data for an assistant |
+| [A game page](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/display.md) | One query and the functions of `igdb-kit/game`: the date, studios, stores, score, images and logo to show |
+| [Finding games](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/finding-games.md) | A search box with `searchAll()`, ids from a store with `findByExternalIds()`, a title alone with `match()` |
+| [PlayStation ids](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/playstation.md) | From a concept or a title id (PPSA, CUSA) to the game |
 | [Release calendar](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/releases.md) | `releases()`, date precision, regions and statuses |
-| [Displaying a game](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/display.md) | Every helper of `igdb-kit/game`: dates, companies, stores, the hero image, the logo, image URLs |
+| [Popularity](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/popularity.md) | `popular()`, `weightedPopular()`, `popularitySnapshot()`, `rankChanges()` |
 | [Languages](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/languages.md) | Everything that follows a locale, `resolveLocale()`, translated labels in `igdb-kit/i18n` |
-| [Keeping a local copy](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/local-copy.md) | `sync()`, webhooks, `removed()`, `igdb-kit/schema` |
-| [Client, batching and servers](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/client.md) | Rate limit and tokens, options, hooks, `batch()`, caching, Redis, browser proxy, errors |
-| [MCP server](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/mcp.md) | `npx igdb-kit mcp`: IGDB's data for Claude Code, Claude Desktop, Cursor and other assistants |
+| [Queries](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/queries.md) | Selecting fields, filters, relations by name, the ids of fixed values, dates, reading and paging results |
+| [Linked data](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/linked-data.md) | `findByGames()`, `findBy()`, `family()`, `series()`, `catalog()`, views, `expand()`, reusable selections |
+| [Local copy](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/local-copy.md) | `sync()`, webhooks, `removed()`, `igdb-kit/schema` |
+| [Limits, errors and cache](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/client.md) | What IGDB allows and how igdb-kit keeps to it, `batch()`, `cache()`, each error and its cause |
+| [In production](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/production.md) | Several servers with Redis, serverless functions, a proxy for the browser, logs and alerts |
+| [Moving to igdb-kit](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/migrating.md) | From fetch, igdb-api-node or apicalypse, one query at a time; steps for an AI assistant doing the move |
 | [Conventions](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/conventions.md) | The naming, laziness, options, dates and missing values rules the whole API follows |
+| [Functions](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/functions.md) | Every function in a line, by what it is for, and the enums |
 
 ## Entry points
 
@@ -137,7 +147,7 @@ Node.js 20 or later, and Bun; browsers through `igdb-kit/proxy`. ESM and CommonJ
 
 ## IGDB's terms
 
-igdb-kit is not made or endorsed by IGDB or Twitch. It calls the API with your own Twitch credentials, so your use of it falls under the [Twitch Developer Services Agreement](https://legal.twitch.com/legal/developer-agreement/) and IGDB's rules in its [API docs](https://api-docs.igdb.com/#getting-started). The API is free for non-commercial use; a commercial project asks partner@igdb.com for a partnership. IGDB allows storing the data and serving it to your users ([Business FAQ](https://api-docs.igdb.com/#business-related-faq)).
+igdb-kit is not made or endorsed by IGDB or Twitch. It calls the API with your own Twitch credentials, so your use of it falls under the [Twitch Developer Services Agreement](https://legal.twitch.com/legal/developer-agreement/) and IGDB's rules in its [API docs](https://api-docs.igdb.com/#getting-started). The API is free; a commercial project first asks partner@igdb.com for a partnership, and tells its users that the data comes from IGDB.com. IGDB allows storing the data and serving it to your users ([Business FAQ](https://api-docs.igdb.com/#business-related-faq)).
 
 Within one process, the client stays inside the [rate limits](https://api-docs.igdb.com/#rate-limits) by default: 4 requests per second and 8 open at once, with at most 10 queries per multiquery. Across processes or serverless instances that share a client id, share the limiter through `igdb-kit/redis`.
 

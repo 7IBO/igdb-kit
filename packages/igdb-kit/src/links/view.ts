@@ -1,6 +1,6 @@
 import { QueryError } from "../core/errors";
 import { entities, type Game } from "../generated/schema";
-import type { Count, ExecuteOptions, GameLinkedQuery, GamesQuery, Query } from "../query/query";
+import type { Count, CountedPage, ExecuteOptions, GameLinkedQuery, GamesQuery, Query } from "../query/query";
 import { Task } from "../query/task";
 import type { Prettify, ScalarKeys } from "../query/types";
 import type { Condition, WhereRoot } from "../query/where";
@@ -49,7 +49,7 @@ export class View<R, W extends ViewLinks> implements PromiseLike<ViewRow<R, W>[]
     }
   }
 
-  /** Filters the games, as `Query.where`, named filters (`developedBy()`…) included. */
+  /** Filters the games, as `Query.where`, with the filters made for games (`developedBy()`…). */
   where(condition: string | ((fields: WhereRoot<"games">) => Condition)): View<R, W> {
     return new View(this.base.where(condition), this.links);
   }
@@ -69,6 +69,7 @@ export class View<R, W extends ViewLinks> implements PromiseLike<ViewRow<R, W>[]
     return new View(this.base.limit(count), this.links);
   }
 
+  /** Games to skip, for the next pages. */
   offset(count: number): View<R, W> {
     return new View(this.base.offset(count), this.links);
   }
@@ -96,7 +97,7 @@ export class View<R, W extends ViewLinks> implements PromiseLike<ViewRow<R, W>[]
     return new Task(async (execute) => (await this.limit(1).execute(execute))[0] ?? null);
   }
 
-  /** Number of games matching the view's `where` (and `search`), as `Query.count`; links are not read. */
+  /** Number of games matching the view's `where` (and `search`), as `Query.count`; the linked rows are not read. */
   count(): Count {
     return this.base.count();
   }
@@ -106,12 +107,12 @@ export class View<R, W extends ViewLinks> implements PromiseLike<ViewRow<R, W>[]
    * `Query.withCount`: the games and their count in one request, which is never batched, then the
    * linked rows of all of them at once.
    */
-  withCount(): Task<{ data: ViewRow<R, W>[]; total: number }> {
+  withCount(): Task<CountedPage<ViewRow<R, W>>> {
     return new Task(async (options) => {
       const batched = { ...options, batch: true };
-      const { data, total } = await this.base.withCount().execute(batched);
+      const { data, ...page } = await this.base.withCount().execute(batched);
       const ids = data.map((game) => (game as { id: number }).id);
-      return { data: this.attach(data, await this.load(ids, batched)), total };
+      return { ...page, data: this.attach(data, await this.load(ids, batched)) };
     });
   }
 
@@ -121,7 +122,10 @@ export class View<R, W extends ViewLinks> implements PromiseLike<ViewRow<R, W>[]
    * once.
    */
   async *iterate(
-    options: ExecuteOptions & { pageSize?: number } = {},
+    options: ExecuteOptions & {
+      /** Games read at a time, 1 to 500. Default 500. */
+      pageSize?: number;
+    } = {},
   ): AsyncGenerator<ViewRow<R, W>, void, undefined> {
     const { pageSize: _, ...execute } = options;
     for await (const games of this.base.iteratePages(options)) {
@@ -130,6 +134,7 @@ export class View<R, W extends ViewLinks> implements PromiseLike<ViewRow<R, W>[]
     }
   }
 
+  /** Runs the view, as `await` does, with an abort signal or a priority. */
   async execute(options?: ExecuteOptions): Promise<ViewRow<R, W>[]> {
     const batched = { ...options, batch: true };
     const games = await this.base.execute(batched);

@@ -18,7 +18,7 @@ const october = await igdb.games
 // release: { precision: "day", start: Date, end: Date, year: 2026, month: 10, day: 20, human: "Oct 20, 2026", platform, region, status }
 ```
 
-`release` is the game's most precise release in the window, then the earliest; `releases` lists them all. To show a date in the user's language, pass it to [`formatReleaseDate()`](display.md#release-dates).
+`release` is the game's most precise release in the window, then the earliest; `releases` lists them all. To show a date in the user's language, pass it to [`formatReleaseDate()`](display.md#the-date).
 
 ## Precision
 
@@ -35,3 +35,9 @@ By default Offline and Cancelled dates are left out, and dates without a status,
 ## Cost
 
 A window costs one count, `ceil(dates / 500)` pages read in parallel and `ceil(games / 500)` for the games, packed into multiqueries: a month of upcoming releases (1,700 dates, 1,000 games) takes 3 HTTP requests. Above `maxRows` dates (10,000 by default), it throws instead: page through long periods month by month.
+
+## Next
+
+- [A game page, the date](display.md#the-date): the date of one game, for the visitor's country and in their language
+- [Popularity](popularity.md): which of these games people want to play
+- [Local copy](local-copy.md): every date in your own database, to page through years

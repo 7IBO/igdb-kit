@@ -38,8 +38,9 @@ describe("cache", () => {
     const mock = mockFetch(() => Response.json([{ id: 1 }], { headers: { "x-count": "99" } }));
     const igdb = testClient(mock.fetch);
     const query = igdb.games.limit(1).cache(60_000).withCount();
-    expect(await query).toEqual({ data: [{ id: 1 }], total: 99 });
-    expect(await query).toEqual({ data: [{ id: 1 }], total: 99 });
+    const page = { data: [{ id: 1 }], total: 99, offset: 0, limit: 1, hasMore: true };
+    expect(await query).toEqual(page);
+    expect(await query).toEqual(page);
     expect(mock.calls).toHaveLength(1);
   });
 

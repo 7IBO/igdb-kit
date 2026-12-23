@@ -31,18 +31,17 @@ export interface ExternalId {
   source: number;
   /**
    * The game's id in that source, as IGDB writes it and `findByExternalIds()` takes it: a Steam
-   * appid, a GOG product id, a Microsoft Store product id or, for 7% of the Microsoft ids,
-   * `"xbox360"` and an Xbox 360 Marketplace uuid.
+   * appid, a GOG product id, a Microsoft Store product id or, for some Microsoft ids, `"xbox360"`
+   * and an Xbox 360 Marketplace uuid.
    */
   uid: string;
   /** IGDB's link to the product, when selected; null when IGDB has none. */
   url: string | null;
   /**
    * The store id `uid` holds, written as `parseStoreUrl()` writes it: a Steam app, a GOG product, a
-   * Microsoft Store product (also under `XboxGamePassUltimateCloud`), an Xbox 360 Marketplace product
-   * (under `XboxMarketplace`, or under `Microsoft` after `"xbox360"`), an Epic id or a PlayStation
-   * Store concept. Null for the other sources and for a uid of another form, such as the dashed
-   * uuids of 1,419 Epic ids, which go with its older www.epicgames.com/store links.
+   * Microsoft Store or Xbox 360 Marketplace product, an Epic id or a PlayStation Store concept.
+   * Null for the other sources and for a uid of another form, such as the dashed uuids of some Epic
+   * ids, which go with its older `www.epicgames.com/store` links.
    */
   storeId: StoreId | null;
 }
@@ -73,9 +72,9 @@ function storeIdOf(source: number, uid: string): StoreId | null {
 
 /**
  * The ids of a game in other services (stores, Twitch, GiantBomb...), one per product, in IGDB's
- * order. A game can have several ids in one source (versions, regions, older products): 1,830 games
- * have two or three Steam appids. The other way, an id belongs to one game only within its source,
- * so `findByExternalIds()` is never ambiguous.
+ * order. A game can have several ids in one source, even on Steam (versions, regions, older
+ * products). The other way, an id belongs to one game only within its source, so
+ * `findByExternalIds()` is never ambiguous.
  *
  * What IGDB cannot link: PlayStation trophies (its PlayStation ids are store concept ids, never
  * CUSA, PPSA or NPWR), and Nintendo, Ubisoft, EA and Battle.net, which are not sources. Its YouTube
@@ -85,7 +84,9 @@ function storeIdOf(source: number, uid: string): StoreId | null {
  * or both, as GTA V's is: `storeId` gives each as the same `xbox360_product`.
  *
  * ```ts
- * const game = await igdb.games.select("external_games.external_game_source", "external_games.uid").findByIdOrThrow(1942);
+ * const game = await igdb.games
+ *   .select("external_games.external_game_source", "external_games.uid")
+ *   .findByIdOrThrow(1942);
  * externalIds(game, ExternalGameSource.GOG).map((e) => e.uid); // ["1207664663", "1207664643"]
  * externalIds(game, ExternalGameSource.Microsoft)[0]?.storeId; // { store: "xbox", kind: "product", id: "BR765873CQJD" }
  * ```
@@ -118,6 +119,13 @@ export function externalIds<G extends object>(
  * be an Xbox 360 one, `"xbox360"` and a uuid, before the Microsoft Store id: GTA V's is. For the
  * Microsoft Store id, read
  * `externalIds(game, ExternalGameSource.Microsoft).find((e) => e.storeId?.kind === "product")?.uid`.
+ *
+ * ```ts
+ * const game = await igdb.games
+ *   .select(...externalIdFields())
+ *   .findByIdOrThrow(1942);
+ * externalId(game, ExternalGameSource.Steam); // "292030"
+ * ```
  */
 export function externalId<G extends object>(
   game: G & Requires<G, ExternalIdFields>,

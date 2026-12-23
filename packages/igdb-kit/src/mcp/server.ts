@@ -37,6 +37,15 @@ export interface McpServerOptions {
 /**
  * An MCP server for an igdb-kit client, with the tools search_games, get_game, upcoming_releases,
  * popular_games, query and describe_endpoint. `npx igdb-kit mcp` runs it over stdio.
+ *
+ * ```ts
+ * const mcp = createMcpServer(igdb, { version: "1.0.0" });
+ * const answer = await mcp.handle({
+ *   jsonrpc: "2.0",
+ *   id: 1,
+ *   method: "tools/list",
+ * });
+ * ```
  */
 export function createMcpServer(igdb: IGDBClient, options: McpServerOptions): McpServer {
   const ctx = {
