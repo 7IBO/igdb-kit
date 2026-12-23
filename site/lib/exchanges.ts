@@ -124,3 +124,5 @@ export function replayingCache(store: CacheStore, memo: ExchangeMemo, out: Excha
     set: (key, value, ttl) => store.set(key, value, ttl),
   };
 }
+
+export { SAME_ROWS } from "./same-rows";

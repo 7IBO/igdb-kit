@@ -5,7 +5,7 @@
 // sending anything is then sent as written, so the raw view shows what IGDB
 // itself says of it.
 import type { RequestLog } from "../../../../packages/igdb-kit/src/index.ts";
-import type { Exchange } from "../../../lib/exchanges";
+import { type Exchange, SAME_ROWS } from "../../../lib/exchanges";
 import { kitError, refuse, runClient } from "../../../lib/kit-client";
 import { kitQuery } from "../../../lib/kit-run";
 import { apicalypse, type QueryState } from "../../../lib/query";
@@ -24,6 +24,11 @@ export async function POST(request: Request) {
   const t0 = performance.now();
   try {
     const data = await kitQuery(igdb, state, field);
+    // IGDB's rows are often igdb-kit's rows as they are: sent once, with
+    // the exchange pointing at them, rather than twice (1.7 MB for a
+    // franchise's every game, 23/12).
+    const rows = JSON.stringify(Array.isArray(data) ? data : ((data as { data?: unknown })?.data ?? null));
+    for (const e of sent) if (JSON.stringify(e.data) === rows) e.data = SAME_ROWS;
     return Response.json({ data: data ?? null, sent, calls: log, ms: Math.round(performance.now() - t0) });
   } catch (e) {
     const before = sent.length === 0;

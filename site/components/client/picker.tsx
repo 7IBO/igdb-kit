@@ -349,6 +349,11 @@ export function FieldMenu({
     })),
   ];
   const cur = rows[Math.min(active, rows.length - 1)];
+  // With franchises.* chosen, every field of a franchise is in the answer
+  // already, its links as ids: picking one alone adds nothing. Its linked
+  // table still opens, for franchises.games.* (the games in full).
+  const star = path.length ? `${here.prefix}*` : "";
+  const covered = (r: (typeof rows)[number]) => Boolean(star) && r.path !== star && taken.includes(star);
   const open = (r: (typeof rows)[number]) => {
     if (!r.into) return;
     setPath([...path, { prefix: `${r.path}.`, endpoint: r.into }]);
@@ -375,6 +380,12 @@ export function FieldMenu({
           {cur.into ? (cur.many ? `${cur.into} ids` : `${singular(cur.into)} id`) : cur.hint}
         </span>
         {cur.desc || "No description in IGDB's docs."}
+        {covered(cur) && (
+          <span className="tip-k mt-1.5 block">
+            Already in the answer with {star}
+            {cur.into ? ": open it (›) for its rows in full." : "."}
+          </span>
+        )}
         {cur.into && (
           <span className="tip-k mt-1.5 block">
             {cur.many
@@ -401,7 +412,8 @@ export function FieldMenu({
       setActive((a) => Math.max(a - 1, 0));
     } else if (e.key === "Enter" && cur) {
       e.preventDefault();
-      onPick(cur.path);
+      if (covered(cur) && cur.into) open(cur);
+      else if (!covered(cur)) onPick(cur.path);
     } else if (
       e.key === "ArrowRight" &&
       cur?.into &&
@@ -449,6 +461,7 @@ export function FieldMenu({
       <div className={cn(menu.list, "min-h-0 flex-1")} role="listbox" aria-label="Fields" data-keep-tip>
         {rows.map((r, i) => {
           const has = taken.includes(r.path);
+          const inStar = covered(r);
           return (
             <div
               key={r.key}
@@ -460,17 +473,20 @@ export function FieldMenu({
               <button
                 type="button"
                 role="option"
-                aria-selected={has}
+                aria-selected={has || inStar}
+                aria-disabled={inStar || undefined}
                 className={cn(menu.row, "flex-1 hover:bg-transparent data-highlighted:bg-transparent")}
                 tabIndex={-1}
-                onClick={() => onPick(r.path)}
+                onClick={() => {
+                  if (!inStar) onPick(r.path);
+                }}
               >
                 {/* One anatomy for every row: the name, then a fixed column for
                     the check, then the way into a linked table. Its type or
                     table and what it holds are in the bubble beside the row. A
                     click on a chosen field takes it out again. */}
                 <span className={cn(menu.label, "font-mono font-normal")}>{r.label}</span>
-                <span className={menu.mark}>{has && <Check />}</span>
+                <span className={cn(menu.mark, inStar && "opacity-40")}>{(has || inStar) && <Check />}</span>
               </button>
               {r.into ? (
                 <button

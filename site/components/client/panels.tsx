@@ -138,12 +138,13 @@ function hanging(code: string) {
     .join("");
 }
 
+// How IGDB's answer differs from igdb-kit's, said in the bar's bubble.
 const RAW_NOTE: Partial<Record<string, string>> = {
-  list: "The same rows igdb-kit gives when the query is awaited; IGDB adds the total in its x-count header.",
-  count: "IGDB sends { count }; igdb-kit's count() returns the number.",
-  first: "IGDB sends a list of one; igdb-kit's first() returns the row, or null.",
+  list: "the same rows, with the total in its x-count header",
+  count: "{ count }, where count() returns the number",
+  first: "a list of one, where first() returns the row or null",
   total:
-    "IGDB sends the rows and the total in its x-count header; igdb-kit's withCount() returns { data, total, offset, limit, hasMore }.",
+    "the rows, with the total in its x-count header, where withCount() returns { data, total, offset, limit, hasMore }",
 };
 
 export function ResponsePanel() {
@@ -151,10 +152,10 @@ export function ResponsePanel() {
   // What igdb-kit returns first; what IGDB's API sends on demand, or when a
   // code tab without igdb-kit is chosen.
   const shape: Shape = src;
-  const [res, setRes] = useState<Result | null>(first);
-  // Until Try it runs, the panel shows the rows captured when the site was
-  // built, labelled as an example: no status, no timing, nothing that reads
-  // as a request the visitor did not make.
+  // Nothing is shown before Try it: no rows captured at build time, which
+  // read as an answer the visitor did not ask for (settled on 23/12,
+  // Thibault can reopen it).
+  const [res, setRes] = useState<Result | null>(null);
   const [live, setLive] = useState(false);
   // The query the answer on screen came from: once the query changes, the
   // panel says the answer is for the previous one.
@@ -207,7 +208,7 @@ export function ResponsePanel() {
   })();
   const [failed, setFailed] = useState<string | null>(null);
   const hasRows = Boolean(res && res.count > 0);
-  const [view, setView] = useState<"json" | "type">(first && first.count > 0 ? "json" : "type");
+  const [view, setView] = useState<"json" | "type">("json");
   const [find, setFind] = useState<string | null>(null);
   const [collapse, setCollapse] = useState(0);
   const sRef = useRef(s);
@@ -250,12 +251,14 @@ export function ResponsePanel() {
   const at = JSON.parse(ranFor) as typeof s;
   // The raw view's total is IGDB's x-count header; with several requests
   // there is no one total, and no range.
-  const total = shape === "raw" && sent ? (one?.total ?? null) : (res?.total ?? null);
-  const listed = res && !counted && at.returns !== "first" && res.count > 0 && !many;
+  // The same run in both views, so the same total: IGDB's x-count header of
+  // the last request, which withCount() returns and a plain await does not.
+  const total = res?.total ?? sent?.at(-1)?.total ?? null;
+  const listed = res && !counted && at.returns !== "first" && res.count > 0;
   const fmt = (n: number) => n.toLocaleString("en-US");
   // An awaited query and first() return rows without a total: only
   // withCount(), and IGDB's x-count header on the raw answer, give one.
-  const knownTotal = at.returns === "total" || shape === "raw";
+  const knownTotal = total !== null;
   const range = listed
     ? `${fmt(at.offset + 1)}–${fmt(at.offset + res.count)}${knownTotal && total !== null ? ` of ${fmt(total)}` : ""}`
     : "";
@@ -270,70 +273,52 @@ export function ResponsePanel() {
     set((q) => ({ ...q, offset: Math.max(0, at.offset + d * at.limit) }));
     again();
   };
+  // One bar for both views, in the same order: the rows, then the requests.
+  // The time is in the bubble, with each request's. Only "of N" differs, where the answer itself holds the total
+  // (IGDB's x-count header, or igdb-kit's withCount()).
+  const reqs = res?.sent ?? [];
+  const fromCache = reqs.filter((e) => e.cached).length;
   const summary = res
     ? [
-        // The raw answer's status is its dot; the call is in the bubble.
-        // A count or a first row is one small value: its size says nothing.
-        many
-          ? `${sent?.length} requests`
-          : counted || at.returns === "first"
-            ? ""
-            : listed
-              ? range
-              : `${res.count} ${s.endpoint.replace(/_/g, " ")}`,
-        listed || many || counted || at.returns === "first" ? "" : `${(res.bytes / 1024).toFixed(1)} kB`,
-        live && !listed ? `${ms} ms` : "",
-        live && !listed && res.trace.some((t) => t.detail?.startsWith("Served from the docs cache"))
-          ? "from cache"
+        counted || at.returns === "first" ? "" : listed ? range : `${res.count} rows`,
+        reqs.length
+          ? `${reqs.length} ${reqs.length === 1 ? "request" : "requests"}${fromCache ? `, ${fromCache} from cache` : ""}`
           : "",
       ]
         .filter(Boolean)
         .join(" · ")
     : "";
+  // The bubble of the bar: the same three parts in both views, so the two
+  // read side by side. What the view shows, the requests, the page.
   const details = res ? (
     <>
-      {/* The call that gave this answer, kept out of the narrow bar. */}
-      {live && shape === "kit" && (
-        <span className="mb-1 block">
-          {at.returns === "list" ? (
-            <>The query awaited gives the rows, the shape your code gets.</>
-          ) : (
-            <>
-              What <b className="mono">{METHOD[at.returns]}</b> returns, the shape your code gets.
-            </>
-          )}
+      <span className="mb-1 block">
+        {shape === "kit" ? (
+          <>
+            What <b className="mono">{METHOD[at.returns]}</b> returns: the shape your code gets.
+          </>
+        ) : (
+          <>What IGDB sends{RAW_NOTE[at.returns] ? `: ${RAW_NOTE[at.returns]}` : "."}</>
+        )}
+      </span>
+      {res.trace.map((t, i) => (
+        <span key={`${t.name}${i}`} className="block">
+          <b className="mono">{t.name}</b> {t.ms} ms
+          {t.detail && <span className="tip-k">{t.detail}</span>}
         </span>
-      )}
-      {live ? (
-        res.trace.map((t) => (
-          <span key={t.name} className="block">
-            <b className="mono">{t.name}</b> {t.ms} ms
-            {t.detail && <span className="tip-k">{t.detail}</span>}
-          </span>
-        ))
-      ) : (
-        <span className="block">Rows captured when the site was built. Try it asks IGDB for real.</span>
-      )}
+      ))}
+      {res.trace.length > 1 && <span className="block">{ms} ms in all.</span>}
       {listed && (
         <span className="mt-1 block">
-          {res.count} {s.endpoint.replace(/_/g, " ")}, {(res.bytes / 1024).toFixed(1)} kB
-          {live ? `, ${ms} ms` : ""}
+          {res.count} rows
           {at.sort
             ? `, by ${at.sort.field} ${at.sort.dir === "asc" ? "ascending" : "descending"}`
             : ", in IGDB's order"}
           . limit {at.limit}, offset {at.offset}: page {fmt(Math.floor(at.offset / at.limit) + 1)}
-          {knownTotal && total !== null ? ` of ${fmt(Math.ceil(total / at.limit))}` : ""}.{" "}
-          {live && shape === "raw"
-            ? "IGDB sends the total in the x-count header, beside the rows."
-            : "To read them all, igdb-kit's iterate() pages by id."}
+          {knownTotal && total !== null ? ` of ${fmt(Math.ceil(total / at.limit))}` : ""}.
         </span>
       )}
       {gaps && <span className="mt-1 block">{gaps}</span>}
-      {res.missing.length > 0 && (
-        <span className="mt-1 block">
-          Some linked rows are not in the sample ({res.missing.join(", ")}): their ids are shown instead.
-        </span>
-      )}
     </>
   ) : null;
   return (
@@ -500,16 +485,6 @@ export function ResponsePanel() {
           </button>
         )}
       </div>
-      {/* Where the two answers differ, said once above the raw one. */}
-      {shape === "raw" && !many && !one?.status.toString().startsWith("4") && RAW_NOTE[ranReturns] && (
-        <div className="raw-note">{RAW_NOTE[ranReturns]}</div>
-      )}
-      {shape === "raw" && one && one.status >= 400 && (
-        <div className="raw-note">
-          igdb-kit stopped this query before sending it. Written by hand and sent as is, IGDB answers{" "}
-          {one.status}:
-        </div>
-      )}
       {el}
       {busy && view === "json" && <Skeleton />}
       {!busy && failed && view === "json" && (
@@ -529,7 +504,7 @@ export function ResponsePanel() {
         </div>
       )}
       {!busy && !failed && res && view === "json" && many && sent && (
-        <SentList key={ranFor} sent={sent} endpoint={s.endpoint} bodies={false} />
+        <SentList key={ranFor} sent={sent} endpoint={s.endpoint} bodies={false} lead={false} />
       )}
       {!busy && !failed && res && view === "json" && kitErr && <KitErrorView error={kitErr} />}
       {!busy && !failed && res && (hasRows || one) && view === "json" && !many && !kitErr && (
@@ -539,18 +514,17 @@ export function ResponsePanel() {
         <div className="empty">igdb-kit stopped this query before sending it, and IGDB was not asked.</div>
       )}
       {view === "type" && <TypeView endpoint={s.endpoint} />}
+      {/* No rows: the same words in both views; the raw one keeps IGDB's [] under them. */}
       {!busy &&
         !failed &&
         !hasRows &&
         !kitErr &&
-        !one &&
-        !many &&
         !(shape === "raw" && sent?.length === 0) &&
         view === "json" && (
           <div className="empty">
             {live
               ? `No ${s.endpoint.replace(/_/g, " ")} match this query. Loosen a condition and try again.`
-              : "No example for this query yet. Press Try it to run it, or open Type to see the shape of the answer."}
+              : "Press Try it to run this query on IGDB. Type shows the shape of the answer."}
           </div>
         )}
       {!RELAY && <link rel="prefetch" href={`${BASE}/sample/${s.endpoint}.json`} />}

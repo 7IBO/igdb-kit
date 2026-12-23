@@ -55,6 +55,32 @@ const fmt = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
+const LINES = 1500;
+
+function foldLarge(data: unknown) {
+  let lines = 0;
+  const count = (v: unknown) => {
+    if (lines > LINES) return;
+    lines++;
+    if (v && typeof v === "object") for (const x of Object.values(v)) count(x);
+  };
+  count(data);
+  const shut = new Set<string>();
+  if (lines <= LINES) return shut;
+  // The rows are at depth 1 ($ or $.data), their objects one level under.
+  const walk = (v: unknown, p: string, depth: number, rows: number) => {
+    if (!v || typeof v !== "object") return;
+    if (depth > rows) {
+      shut.add(p);
+      return;
+    }
+    for (const [k, x] of Object.entries(v)) walk(x, `${p}.${k}`, depth + 1, rows);
+  };
+  const wrapped = data && typeof data === "object" && !Array.isArray(data) && "data" in data;
+  walk(data, "$", 0, wrapped ? 2 : 1);
+  return shut;
+}
+
 export function JsonView({
   data,
   find,
@@ -93,9 +119,13 @@ export function JsonView({
     walk(data, "$", 0);
     setClosed(c);
   }, [collapse, data]);
+  // A large answer (a franchise's every game, in full, in each row) opens
+  // with the objects inside each row folded: 350,000 lines drawn at once
+  // froze the page. Each fold says how many items it holds and opens on a
+  // click.
   useEffect(() => {
     setMore(false);
-    setClosed(new Set());
+    setClosed(foldLarge(data));
   }, [data]);
 
   const lines: React.ReactNode[] = [];
@@ -269,7 +299,8 @@ export function JsonView({
             </span>
             <span className="note">
               {" "}
-              {entries.length} {arr ? "items" : "keys"}
+              {entries.length}{" "}
+              {arr ? (entries.length === 1 ? "item" : "items") : entries.length === 1 ? "key" : "keys"}
             </span>
           </div>,
         );
@@ -334,6 +365,16 @@ export function JsonView({
         {kk}
         {scalar(v, key ?? owner?.key ?? "", key ? ep : (owner?.ep ?? ep))}
         <span className="t-p">{comma}</span>
+        {/* An id of a reference table reads with its name beside it, as a
+            comment: igdb-kit returns the id, as IGDB does, and its constant
+            (ImageType.MainCover) is what code compares it with. */}
+        {(() => {
+          const k = key ?? owner?.key ?? "";
+          const target = typeof v === "number" ? field(key ? ep : (owner?.ep ?? ep), k)?.endpoint : undefined;
+          // Only the reference tables are loaded with names (lib/engine).
+          const name = target ? label(target, v as number) : null;
+          return name ? <span className="t-c"> // {name}</span> : null;
+        })()}
       </div>,
     );
   };

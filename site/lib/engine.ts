@@ -190,7 +190,7 @@ export type Result = {
   data: unknown;
   trace: Trace[];
   count: number;
-  total: number;
+  total: number | null;
   missing: string[];
   bytes: number;
   /** The requests igdb-kit sent to IGDB, with IGDB's answers, when the docs server ran the query. */

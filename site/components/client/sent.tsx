@@ -13,29 +13,34 @@ export function SentList({
   sent,
   endpoint,
   bodies = true,
+  lead = true,
 }: {
   sent: Exchange[];
   endpoint: string;
   /** False where the code panel above already shows each body. */
   bodies?: boolean;
+  /** False under a bar that already counts the requests. */
+  lead?: boolean;
 }) {
   const [open, setOpen] = useState<number | null>(sent.length - 1);
   const fetched = sent.filter((e) => !e.cached).length;
   const grouped = sent.some((e) => e.grouped);
   return (
     <div className="sent">
-      <p className="sent-lead">
-        {sent.length === 1 ? (
-          <>Without igdb-kit, this is the request to write and send by hand, and IGDB's answer to it.</>
-        ) : (
-          <>
-            Without igdb-kit, this is <b>{sent.length} requests</b> to write, send and join by hand.
-          </>
-        )}
-        {grouped && " igdb-kit grouped some into one multiquery."}
-        {fetched < sent.length &&
-          ` ${sent.length - fetched} came from igdb-kit's cache this time, without a call to IGDB.`}
-      </p>
+      {lead && (
+        <p className="sent-lead">
+          {sent.length === 1 ? (
+            <>Without igdb-kit, this is the request to write and send by hand, and IGDB's answer to it.</>
+          ) : (
+            <>
+              Without igdb-kit, this is <b>{sent.length} requests</b> to write, send and join by hand.
+            </>
+          )}
+          {grouped && " igdb-kit grouped some into one multiquery."}
+          {fetched < sent.length &&
+            ` ${sent.length - fetched} came from igdb-kit's cache this time, without a call to IGDB.`}
+        </p>
+      )}
       <ol>
         {sent.map((e, i) => (
           <li key={`${e.path}:${e.body}:${i}`} className={open === i ? "open" : undefined}>

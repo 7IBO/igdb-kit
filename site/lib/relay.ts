@@ -4,6 +4,7 @@
 // returns, and the requests it sent to IGDB with IGDB's answers.
 import type { RequestLog } from "../../packages/igdb-kit/src/index.ts";
 import { markRefused, readCreds } from "./creds";
+import { SAME_ROWS } from "./same-rows";
 
 /** The failure of a run on a key Twitch refuses: the answer offers "Change key". */
 export const KEY_REFUSED =
@@ -37,6 +38,8 @@ export async function runLive(s: QueryState): Promise<Result> {
   const json = text ? JSON.parse(text) : null;
   if (Array.isArray(json)) throw new Error(`${json[0]?.status} ${json[0]?.title}: ${json[0]?.cause}`);
   const a = json as Answer;
+  const own = Array.isArray(a.data) ? a.data : ((a.data as { data?: unknown[] } | null)?.data ?? null);
+  for (const e of a.sent ?? []) if (e.data === SAME_ROWS) e.data = own;
   // IGDB's or the network's error fails the run; one igdb-kit raised about
   // the query is an answer of its own, beside what IGDB says of it.
   if (a.error?.name === "AuthError" && creds) {
@@ -50,10 +53,7 @@ export async function runLive(s: QueryState): Promise<Result> {
   const total =
     typeof d === "number"
       ? d
-      : ((d && typeof d === "object" && "total" in d ? d.total : undefined) ??
-        (a.sent.length === 1 ? a.sent[0]?.total : null) ??
-        rows?.length ??
-        0);
+      : ((d && typeof d === "object" && "total" in d ? d.total : undefined) ?? a.sent.at(-1)?.total ?? null);
   const trace = a.calls.map((c) => ({
     name: `${c.method} /${c.path}${c.blocks > 1 ? ` (${c.blocks} queries)` : ""}`,
     detail: c.cached

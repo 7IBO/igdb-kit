@@ -342,7 +342,13 @@ export function QueryCard() {
                 <span className="chip" key={p}>
                   {/* A deep path shows its last two names; the bubble has it whole. */}
                   <span className="chip-name" {...hov(about(p))}>
-                    {p.split(".").length > 2 ? `…${p.split(".").slice(-2).join(".")}` : p}
+                    {/* "*" is no name: franchises.games.* keeps its two names. */}
+                    {p.replace(/\.\*$/, "").split(".").length > 2
+                      ? `…${p
+                          .split(".")
+                          .slice(p.endsWith(".*") ? -3 : -2)
+                          .join(".")}`
+                      : p}
                   </span>
                   <button
                     type="button"

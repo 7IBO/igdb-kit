@@ -2541,3 +2541,23 @@ pre.code .cl {
     font-size: 16px;
   }
 }
+/* Several requests: the list scrolls in the answer's place, as the JSON of
+   one request does, and the JSON inside it is not a second scroll box. */
+.cr > .panel:last-child .sent {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+.sent .json {
+  max-height: none;
+  overflow: visible;
+}
+@media (max-width: 900px) {
+  .cr > .panel:last-child .sent {
+    max-height: 70vh;
+  }
+}
+/* The name of a reference id, beside it as a comment. */
+.json .t-c {
+  color: var(--tx3);
+}
