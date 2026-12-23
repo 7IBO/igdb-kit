@@ -56,4 +56,13 @@ for (const m of src.matchAll(
   consts[m[1]] = { name: m[2], keys };
 }
 await writeFile(`${pub}consts.json`, JSON.stringify(consts));
+// The day of each version on npm, for the version menu and the changelog. A
+// build without the network shows the versions without their day.
+const time = await fetch("https://registry.npmjs.org/igdb-kit", {
+  cache: "no-store",
+  signal: AbortSignal.timeout(5000),
+})
+  .then(async (r) => ((await r.json()) as { time?: Record<string, string> }).time ?? {})
+  .catch(() => ({}));
+await writeFile(`${pub}npm.json`, JSON.stringify(time));
 console.log(`schema.json, ref.json and consts.json (${Object.keys(consts).length} tables) written`);

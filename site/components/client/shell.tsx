@@ -5,8 +5,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { followKeyboard, useBackCloses, usePhone } from "@/lib/phone";
+import type { Versions } from "@/lib/releases";
 import { Find, Hub, Menu } from "./icons";
 import { KeyButton } from "./key";
+import { VersionMenu } from "./version-menu";
 
 type Item = { title: string; href: string; kind: string; name?: string; in?: string; also?: string };
 const KINDS = ["Start", "Guide", "Endpoint", "Function", "Method", "Constant", "Field", "Section", "Text"];
@@ -75,7 +77,7 @@ function hit(t: string, w: string) {
   );
 }
 
-export function TopBar({ version, items }: { version: string; items: Item[] }) {
+export function TopBar({ versions, items }: { versions: Versions; items: Item[] }) {
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -222,7 +224,7 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
       <Link className="brand" href="/">
         igdb-kit
       </Link>
-      <span className="ver">{version}</span>
+      <VersionMenu {...versions} />
       <nav aria-label="Sections">
         <Link href="/guides" aria-current={!ref && !log ? "page" : undefined}>
           Guides
@@ -243,7 +245,7 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
         <span>Search</span>
         <kbd>{mac ? "⌘ K" : "Ctrl K"}</kbd>
       </button>
-      <a className="icon-btn" href="https://github.com/7IBO/igdb-kit" aria-label="igdb-kit on GitHub">
+      <a className="icon-btn gh" href="https://github.com/7IBO/igdb-kit" aria-label="igdb-kit on GitHub">
         <Hub />
       </a>
       {/* Base UI's dialog: the page under it takes no click, focus or

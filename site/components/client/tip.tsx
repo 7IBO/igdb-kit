@@ -77,7 +77,7 @@ export function useTip(where: "top" | "right" | "row" = "top") {
             role="tooltip"
             className={cn(
               surface,
-              "tip pointer-events-none w-max max-w-[min(340px,calc(100vw-16px))] rounded-lg px-3 py-2 text-xs leading-normal text-secondary-foreground",
+              "tip pointer-events-none w-max max-w-[min(340px,calc(100vw-16px))] has-[.snip]:max-w-[min(384px,calc(100vw-16px))] rounded-lg px-3 py-2 text-xs leading-normal text-secondary-foreground",
             )}
           >
             <P.Arrow className="tip-arrow" />

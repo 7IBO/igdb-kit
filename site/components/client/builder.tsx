@@ -27,6 +27,7 @@ import { Close, Down, Plus } from "./icons";
 import { NamePicker, RefPicker } from "./picker";
 import { Seg, Stepper } from "./seg";
 import { Select } from "./select";
+import { Snippet } from "./snippet";
 import { useQ } from "./store";
 import { useTip } from "./tip";
 
@@ -283,7 +284,11 @@ function WhereRow({ c }: { c: Cond }) {
           options={ops.map((o) => ({
             value: o,
             label: OP_LABEL[o],
-            desc: `${OP_HELP[o]}${opNote(o, f)} igdb-kit: ${o}(). Apicalypse: ${opApi(o, f)}.`,
+            desc: `${OP_HELP[o]}${opNote(o, f)}`,
+            code: [
+              ["igdb-kit", `.${o}()`],
+              ["Apicalypse", opApi(o, f)],
+            ],
           }))}
           onChange={(v) => {
             const op = v as Op;
@@ -319,38 +324,42 @@ function WhereRow({ c }: { c: Cond }) {
 
 // What each line of the form does, the same for every code tab, then how
 // igdb-kit and Apicalypse write it.
-const ROW_HELP: Record<string, string[]> = {
+const both = (kit: string, api: string): [string, string][] => [
+  ["igdb-kit", kit],
+  ["Apicalypse", api],
+];
+const ROW_HELP: Record<string, [what: string, code: [string, string][]]> = {
   select: [
     "The fields each row brings back. id always comes.",
-    '.select("name", "cover.image_id")',
-    "fields name,cover.image_id;",
+    both('.select("name", "cover.image_id")', "fields name,cover.image_id;"),
   ],
   where: [
     "Conditions every row must meet, all of them.",
-    ".where((g) => and(g.rating.gte(80), …))",
-    "where rating >= 80 & …;",
+    both(".where((g) => and(g.rating.gte(80), …))", "where rating >= 80 & …;"),
   ],
   search: [
     "Words to look for, the best match first. searchAll() goes further: every language, mods and editions left out.",
-    '.search("zelda")',
-    'search "zelda";',
+    both('.search("zelda")', 'search "zelda";'),
   ],
-  sort: ["The order of the rows.", '.sort("rating", "desc")', "sort rating desc;"],
-  limit: ["How many rows, 500 at most.", ".limit(10)", "limit 10;"],
-  offset: ["How many rows to skip first.", ".offset(20)", "offset 20;"],
+  sort: ["The order of the rows.", both('.sort("rating", "desc")', "sort rating desc;")],
+  limit: ["How many rows, 500 at most.", both(".limit(10)", "limit 10;")],
+  offset: ["How many rows to skip first.", both(".offset(20)", "offset 20;")],
   returns: [
-    "What comes back. List: the rows. First: one row or null. Count: the number of matches. List and total: the rows and the number of matches.",
-    "await the query, .first(), .count(), .withCount()",
-    "the rows; limit 1; POST /count; the rows and the x-count header",
+    "What the call gives back.",
+    [
+      ["List", "await query // the rows"],
+      ["First", "query.first() // one row or null"],
+      ["Count", "query.count() // how many match"],
+      ["List and total", "query.withCount() // both"],
+    ],
   ],
 };
 const rowHelp = (k: string) => {
-  const [what, kit, api] = ROW_HELP[k] ?? ["", "", ""];
+  const [what, code] = ROW_HELP[k] ?? ["", []];
   return (
     <>
       {what}
-      <span className="tip-k mt-1 block">igdb-kit: {kit}</span>
-      <span className="tip-k block">Apicalypse: {api}</span>
+      <Snippet of={code} />
     </>
   );
 };

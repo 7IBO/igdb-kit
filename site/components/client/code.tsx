@@ -1,13 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
+import { hanging } from "@/lib/hanging";
 import {
   apicalypse,
   curlCode,
   EMPTY_BODY,
   fetchCode,
   filled,
-  highlight,
   kitCode,
   searchNote,
   sentCode,
@@ -115,7 +115,7 @@ export function CodePanel() {
         </button>
       </div>
       <pre className="code">
-        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by highlight() */}
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by hanging() */}
         <code dangerouslySetInnerHTML={{ __html: hanging(code) }} />
       </pre>
       {/* Said only when there is something to say: the head holds the actions. */}
@@ -132,28 +132,4 @@ export function CodePanel() {
       )}
     </section>
   );
-}
-
-// A line too long for the panel wraps under its own start, two characters
-// in, as a formatter would indent it, never back at the left edge.
-// A long path breaks before a dot: with nowhere to break but its indent, it
-// left an empty line above itself, then was cut inside a word (23/12).
-const wordBreaks = (html: string) =>
-  html
-    .replace(/(\w{3,})\.(?=\w{3,})(?![^<]*>)/g, "$1<wbr>.")
-    // The one name wider than a phone's line: rating_content_descriptions.
-    .replace(/(\w{12,}_)(?=\w{10,})(?![^<]*>)/g, "$1<wbr>")
-    // A quoted name keeps its comma, and goes to the next line whole while it fits there.
-    .replace(
-      /<span class="t-s">.*?<\/span>(<span class="t-p">[,)\];]+<\/span>)*/g,
-      '<span class="cs">$&</span>',
-    );
-function hanging(code: string) {
-  return code
-    .split("\n")
-    .map((l) => {
-      const n = (l.match(/^ */)?.[0].length ?? 0) + 2;
-      return `<span class="cl" style="padding-left:${n}ch;text-indent:-${n}ch">${wordBreaks(highlight(l)) || " "}</span>`;
-    })
-    .join("");
 }

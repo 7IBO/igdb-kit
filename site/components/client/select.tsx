@@ -7,9 +7,18 @@ import { usePhone } from "@/lib/phone";
 import { control, menu, sheet } from "../ui/menu";
 import { SheetContent, surface } from "../ui/popover";
 import { Check, Down, Find } from "./icons";
+import { Ink, Snippet } from "./snippet";
 import { useTip } from "./tip";
 
-export type Option = { value: string; label: string; hint?: string; mono?: boolean; desc?: string };
+export type Option = {
+  value: string;
+  label: string;
+  hint?: string;
+  mono?: boolean;
+  desc?: string;
+  /** How each language writes it, under the description. */
+  code?: [string, string][];
+};
 
 /**
  * The design system's select, on Base UI: placed and kept inside the
@@ -122,7 +131,11 @@ function SelectSheet({
               }}
             >
               <span className={sheet.text}>
-                <span className={cn("wrap-break-word", (o.mono ?? mono) && "font-mono")}>{o.label}</span>
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className={cn("wrap-break-word", (o.mono ?? mono) && "font-mono")}>{o.label}</span>
+                  {/* No bubble under a finger: the call stands beside the sign. */}
+                  {o.code?.[0] && <Ink code={o.code[0][1]} />}
+                </span>
                 {(described ? o.desc : o.hint) && (
                   <span className={sheet.desc}>{described ? o.desc : o.hint}</span>
                 )}
@@ -179,6 +192,7 @@ function SelectMenu({
           <>
             {o.hint && <span className="tip-k">{o.hint}</span>}
             {o.desc}
+            {o.code && <Snippet of={o.code} />}
           </>,
         );
       }}
@@ -206,6 +220,7 @@ function SelectMenu({
               <>
                 {current.hint && <span className="tip-k">{current.hint}</span>}
                 {current.desc}
+                {current.code && <Snippet of={current.code} />}
               </>,
             );
         }}

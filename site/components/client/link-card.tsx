@@ -9,6 +9,7 @@ import { constants, type RefRow, refTables, rowLabel } from "@/lib/tables";
 import { Breaks } from "../breaks";
 import { Cover } from "./cover";
 import type { LinkAt } from "./json";
+import { Ink, Snippet } from "./snippet";
 
 /** Rows named in the card: a game's 279 keywords would fill three screens. */
 const SHOWN = 30;
@@ -137,22 +138,25 @@ export function LinkCard({
           className="btn primary"
           onClick={() => onAdd(set ? set.paths : `${link.field}.${main}`)}
         >
-          {set ? "Add their details" : `Add ${what}`}
+          {set ? `Add ${many ? "their" : "its"} details` : `Add ${what}`}
         </button>
         <button type="button" className="btn" onClick={onChoose}>
           Other fields
         </button>
-        <span className="note lc-code">
-          {set && <span className="block">{set.gives.replace(/^./, (c) => c.toUpperCase())}</span>}
-          <span className="mono">
-            <Breaks>{`+ ${added}`}</Breaks>
-          </span>
-          {set?.reader && (
-            <span className="block">
-              <span className="mono">{set.reader}</span> {set.reads}
-            </span>
+        <div className="note lc-code">
+          {set && (
+            <>
+              {set.gives.replace(/^./, (c) => c.toUpperCase())}.
+              {set.reader && (
+                <>
+                  {" "}
+                  <Ink code={set.reader} /> {set.reads}.
+                </>
+              )}
+            </>
           )}
-        </span>
+          <Snippet of={[["Adds", added]]} />
+        </div>
       </div>
     </div>
   );

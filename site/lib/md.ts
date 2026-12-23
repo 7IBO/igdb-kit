@@ -4,6 +4,7 @@ import { Marked } from "marked";
 import { createHighlighter } from "shiki";
 import { breaks } from "./breaks";
 import { DEMOS, demoFor } from "./demos";
+import { CHANGELOG_FILE, releaseDates } from "./releases";
 import { allEndpoints } from "./schema";
 
 const PKG = path.join(process.cwd(), "..", "packages", "igdb-kit");
@@ -246,16 +247,6 @@ export async function guide(slug: string) {
   return { html: await render(text), markdown: text };
 }
 
-// The dates of the versions, from npm, read once at build; a build without
-// the network shows the versions without them.
-async function releaseDates(): Promise<Record<string, string>> {
-  try {
-    const r = await fetch("https://registry.npmjs.org/igdb-kit", { signal: AbortSignal.timeout(5000) });
-    return ((await r.json()) as { time?: Record<string, string> }).time ?? {};
-  } catch {
-    return {};
-  }
-}
 const day = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "long",
@@ -265,7 +256,7 @@ const day = new Intl.DateTimeFormat("en-GB", {
 
 /** The changelog as a reader wants it: dated versions, what was added and what was fixed, no changeset ids. */
 export async function changelog() {
-  const raw = await readFile(`${PKG}/CHANGELOG.md`, "utf8");
+  const raw = await readFile(CHANGELOG_FILE, "utf8");
   const dates = await releaseDates();
   const text = raw
     .replace(/^# .+$/m, "# Changelog")

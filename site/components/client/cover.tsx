@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { fit, imageCode, imageSrc, imageTable, type Size, tooDark, usual } from "@/lib/images";
+import { Snippet } from "./snippet";
 
 /** What is known of an image already loaded, by its address: its size, and whether it needs a light plate. */
 const seen = new Map<string, { size: Size; plate: boolean }>();
@@ -57,7 +58,7 @@ export function Cover({
   return (
     <>
       <div
-        className={`relative mt-2 flex max-w-full items-center justify-center overflow-hidden rounded-md ${
+        className={`relative mx-auto mt-1 mb-3 flex max-w-full items-center justify-center overflow-hidden rounded-md ${
           state === "ok" ? (plate ? "bg-zinc-300 p-2" : "") : "sk"
         }`}
         style={state === "bad" || id === "" ? { width: 240, height: 48 } : { width: w, height: h }}
@@ -80,15 +81,7 @@ export function Cover({
         )}
       </div>
       {/* There from the start: a line that came with the image moved the bubble once more. */}
-      <div className="tip-sub mt-1.5 font-mono">
-        {id
-          ? imageCode(`"${id}"`, of)
-              .split(/ (?=\{)/)
-              .map((part) => (
-                <span key={part} className="inline-block whitespace-pre-wrap">{`${part} `}</span>
-              ))
-          : "\u00a0"}
-      </div>
+      <Snippet of={[["igdb-kit", imageCode(`${of.as}.image_id`, of)]]} />
     </>
   );
 }

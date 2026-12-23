@@ -19,13 +19,13 @@ import {
   widest,
 } from "@/lib/json-lines";
 import { usePhone } from "@/lib/phone";
-import type { Consts, FieldInfo } from "@/lib/query";
+import { type Consts, type FieldInfo, inCode } from "@/lib/query";
 import { count } from "@/lib/summary";
 import { constants, labelKey, type RefRow, refTables, rowLabel, schema } from "@/lib/tables";
-import { Sheet } from "../breaks";
 import { Ahead, Cover } from "./cover";
 import { Drawn } from "./drawn";
 import { Chevron } from "./icons";
+import { Snippet } from "./snippet";
 import { useQ } from "./store";
 import { useTip } from "./tip";
 
@@ -70,21 +70,6 @@ function useNames() {
     return { name: rowLabel(r), by: labelKey(r), constant: c?.keys[id] ? `${c.name}.${c.keys[id]}` : null };
   };
 }
-
-/** The igdb-kit call that gives what a bubble says, and what comes out of it. */
-const Kit = ({ code, gives }: { code: string; gives?: string }) => (
-  <Sheet
-    of={[
-      [
-        "igdb-kit",
-        <>
-          <span className="mono">{code}</span>
-          {gives && <small>{gives}</small>}
-        </>,
-      ],
-    ]}
-  />
-);
 
 /** What the bar over an answer sets: the find box and the folds. */
 export type JsonTools = {
@@ -393,7 +378,8 @@ function JsonTree({
     const said = note && (
       <>
         <b>{note.title}</b>
-        {note.code && <Kit code={note.code} gives={note.gives} />}
+        {note.text && <span className="block">{note.text}</span>}
+        {note.code && <Snippet of={[note.code]} />}
       </>
     );
     if (typeof v === "string") {
@@ -426,23 +412,27 @@ function JsonTree({
       const what = (
         <>
           <b>{row?.name ?? (own ? "This row itself" : <span className="mono">{f.endpoint}</span>)}</b>
-          {row?.constant && <Kit code={row.constant} />}
         </>
       );
+      const code: [string, string][] = [];
+      if (row?.constant) code.push(["igdb-kit", row.constant]);
+      // In a guide nothing is clicked: the field to select is written.
+      if (!onLink) code.push([row?.constant ? "" : "igdb-kit", `.select("${link}.${row?.by}")`]);
       return explained(
         path,
         n,
         <>
           {what}
-          <span className="tip-k">
-            {!onLink
-              ? `select("${link}.${row?.by}") brings it`
-              : own
+          {onLink && (
+            <span className="block">
+              {own
                 ? `Linked back from ${link.split(".").at(-2)}`
                 : row
-                  ? "Click to add it"
+                  ? "Click to add its name"
                   : "Click to see it"}
-          </span>
+            </span>
+          )}
+          {code.length > 0 && <Snippet of={code} />}
         </>,
         // The list holds the link, not its member: "$.0.genres" for "$.0.genres.1".
         // A row that links back to itself has nothing to open.
@@ -464,7 +454,7 @@ function JsonTree({
         n,
         <>
           <b>{day(v)}</b>
-          <Kit code={`toDate(${v})`} />
+          <Snippet of={[["igdb-kit", `toDate(${inCode(at?.endpoint, at?.key ?? "")})`]]} />
         </>,
       );
     return said ? explained(path, n, said) : n;

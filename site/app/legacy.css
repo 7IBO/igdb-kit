@@ -104,8 +104,116 @@ input {
   color: var(--tx);
 }
 .top .ver {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  margin-left: -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
   font-size: 12px;
   color: var(--tx3);
+  cursor: pointer;
+}
+.top .ver[aria-expanded="true"] {
+  background: var(--s3);
+  color: var(--tx);
+}
+@media (hover: hover) {
+  .top .ver:hover {
+    background: var(--s3);
+    color: var(--tx);
+  }
+}
+@media (max-width: 760px) {
+  .top .ver {
+    margin-left: 0;
+  }
+}
+/* The narrowest phones: the version menu holds the link to GitHub too. */
+@media (max-width: 350px) {
+  .top .gh {
+    display: none;
+  }
+}
+/* The version menu: every line on one grid, version, kind of release, day. */
+.ver-pop {
+  padding: 4px 8px 8px;
+  overflow-y: auto;
+}
+.ver-pop h3 {
+  margin: 0;
+  padding: 12px 8px 4px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--tx3);
+}
+.ver-row,
+.ver-next {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--tx2);
+}
+.ver-row .mono,
+.ver-next > .mono {
+  color: var(--tx);
+}
+.ver-row > :last-child {
+  font-size: 12px;
+  color: var(--tx3);
+}
+@media (hover: hover) {
+  .ver-row:hover {
+    background: var(--s3);
+  }
+}
+.ver-next {
+  grid-template-columns: 64px 1fr;
+  align-items: baseline;
+  padding: 4px 8px;
+  line-height: 1.5;
+}
+.ver-next ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ver-pop .ver-all {
+  display: flex;
+  gap: 16px;
+  margin: 8px -8px 0;
+  padding: 12px 16px 4px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.ver-all a {
+  color: var(--link);
+}
+.sheet .ver-pop {
+  padding: 0 8px 8px;
+}
+.sheet .ver-row {
+  grid-template-columns: 72px 1fr auto;
+  min-height: 44px;
+  font-size: 14px;
+}
+.sheet .ver-next {
+  grid-template-columns: 72px 1fr;
+  font-size: 14px;
+}
+.sheet .ver-all a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 .top nav {
   display: flex;
@@ -749,6 +857,9 @@ pre.code {
 }
 .t-key {
   color: var(--key);
+}
+.t-c {
+  color: var(--tx3);
 }
 .json {
   margin: 0;
@@ -2502,10 +2613,39 @@ html {
 pre.code .cl {
   display: block;
 }
-pre.code .cs {
+pre.code .cs,
+.ink .cs {
   display: inline-block;
   max-width: 100%;
   text-indent: 0;
+}
+/* Code in a bubble, at its foot: where it comes from, then the call. */
+.snip {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 12px;
+  margin: 8px -12px 0;
+  padding: 8px 12px 0;
+  border-top: 1px solid var(--line);
+  color: var(--tx3);
+}
+.snip:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+/* A card has its buttons between its lines of code: no rule there. */
+.lc .snip {
+  margin: 4px 0 0;
+  padding: 0;
+  border-top: 0;
+}
+.lc-say:empty {
+  display: none;
+}
+.snip .ink {
+  padding-left: 2ch;
+  text-indent: -2ch;
 }
 .where .val input.date {
   flex: 0 0 11ch;
