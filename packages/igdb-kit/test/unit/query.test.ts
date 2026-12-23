@@ -208,7 +208,7 @@ describe("game filters", () => {
 
   test("mainGames: full games, without editions, adult games or cancelled ones", () => {
     expect(w((g) => g.mainGames())).toBe(
-      "where game_type = (0,2,4,8,9,10,11) & version_parent = null & themes != (42) & game_status != (5,6,7);",
+      "where game_type = (0,2,4,8,9,10,11) & version_parent = null & themes != (42) & (game_status = null | game_status != (5,6,7));",
     );
     expect(
       w((g) =>
@@ -223,7 +223,7 @@ describe("game filters", () => {
         ),
       ),
     ).toBe(
-      "where (game_type = (0,2,4,8,9,10,11) & game_status != (5,6,7) & first_release_date != null & cover != null) & rating > 80;",
+      "where (game_type = (0,2,4,8,9,10,11) & (game_status = null | game_status != (5,6,7)) & first_release_date != null & cover != null) & rating > 80;",
     );
   });
 

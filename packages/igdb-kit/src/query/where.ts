@@ -428,8 +428,10 @@ const gameFilters: Record<keyof GameFilters, (...args: never[]) => Condition> = 
     const parts = [`game_type = ${ids(MAIN_GAME_TYPES, "game type")}`];
     if (!options.includeEditions) parts.push("version_parent = null");
     if (!options.includeAdult) parts.push(`themes != (${Theme.Erotic})`);
-    // A top-level `!=` keeps the games without a status (92%): 312,206 games, measured.
-    parts.push(`game_status != (${GameStatus.Offline},${GameStatus.Cancelled},${GameStatus.Rumored})`);
+    // 92% of games have no status, and stay. IGDB keeps them under a plain `!=`, but not once the
+    // query has a search: "zelda" gave 18 games instead of 123. Said in full, both count them.
+    const gone = `${GameStatus.Offline},${GameStatus.Cancelled},${GameStatus.Rumored}`;
+    parts.push(`(game_status = null | game_status != (${gone}))`);
     if (options.includeUndated === false) parts.push("first_release_date != null");
     if (options.requireCover) parts.push("cover != null");
     return new Condition(parts.join(" & "), true);

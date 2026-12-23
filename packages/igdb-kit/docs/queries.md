@@ -159,6 +159,11 @@ await igdb.games.select("name").search("zelda").limit(5); // searchable endpoint
 await igdb.games.select("name").catch(() => []);         // a query is a promise: then, catch, finally
 ```
 
+IGDB filters a search differently from any other query, and gives no error. Measured on the 375 games of `search("zelda")`:
+
+- `ne()` and `notIn()` on a field that holds one value, such as `rating`, also leave out the rows where it is empty: 52 games instead of 375 for `g.rating.ne(80)`. Write `or(g.rating.isNull(), g.rating.ne(80))` to keep them. `mainGames()` does it for you.
+- A condition two links away, such as `g.involved_companies.company.name.eq("Nintendo")`, loses rows, often all of them. Filter on the link itself, by name: `g.involved_companies.company.named("Nintendo")`.
+
 `findByIds()` returns one row per id, where the id first appears, and skips the ids IGDB does not have: ids gathered from many rows, such as the covers of a set of games, can go to an upsert as they are. It asks for at most 500 ids per query, batched; for a long list, [`sync({ ids })`](local-copy.md#tables-without-updated_at) reads the rows page by page instead of holding them all.
 
 `findByIds()`, `iterate()` and `sync()` size their pages by weight: 500 rows of a light selection, fewer of a heavy one, so that a page stays near `maxBatchBytes` (4 MB). A game with its media, companies, release dates and websites expanded weighs about 20 KB, so such pages hold about 200 games. The weight of a row starts from a cautious guess and is learned from each response. A page IGDB refuses for its size (above 10 MB, or not built within 29 seconds) is not retried but asked again in halves: `findByIds()` and `sync()` send each half alone, and `iterate()` asks again at half the size. So is a page of 100 rows or more that gets no answer within `attemptTimeoutMs` (45 s); a smaller one is retried.
