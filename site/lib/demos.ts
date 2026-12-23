@@ -2,18 +2,83 @@
 // igdb-kit's own client: each one is the code its block shows, so the answer
 // and the list of requests are the library's, not a copy. Only these run.
 import {
+  ageRating,
+  ageRatingFields,
+  companies,
+  companyFields,
+  releaseDate,
+  releaseDateFields,
+  storeLinkFields,
+  storeLinks,
+} from "../../packages/igdb-kit/src/game/index.ts";
+import {
+  AgeRatingOrganization,
+  and,
   ExternalGameSource,
   GameType,
   type IGDBClient,
   Platform,
   PopularityType,
   ReleaseDateRegion,
+  Theme,
 } from "../../packages/igdb-kit/src/index.ts";
 
 /** `part` names what runs when the block holds more than one example. */
 export type Demo = { find: string; part?: string; run: (igdb: IGDBClient) => Promise<unknown> };
 
 export const DEMOS: Record<string, Demo> = {
+  exclude: {
+    find: '.exclude("summary", "storyline", "cover.url")',
+    run: (igdb) =>
+      igdb.games.select("*", "cover.*").exclude("summary", "storyline", "cover.url").limit(2).execute(),
+  },
+  combined: {
+    find: "g.game_type.in(GameType.MainGame, GameType.Remake, GameType.Remaster)",
+    run: (igdb) =>
+      igdb.games
+        .select("name", "first_release_date")
+        .where((g) =>
+          and(
+            g.game_type.in(GameType.MainGame, GameType.Remake, GameType.Remaster),
+            g.version_parent.isNull(),
+            g.platforms.any(Platform.PlayStation5, Platform.PCMicrosoftWindows),
+            g.themes.none(Theme.Erotic),
+          ),
+        )
+        .limit(10)
+        .execute(),
+  },
+  upcoming: {
+    find: "const upcoming = await igdb.release_dates",
+    part: "upcoming",
+    run: (igdb) =>
+      igdb.release_dates
+        .select("date", "human", "game.name")
+        .where((r) => r.date.gte(new Date()))
+        .sort("date", "asc")
+        .limit(10)
+        .execute(),
+  },
+  "game-helpers": {
+    find: 'releaseDate(game, { locale: "fr-FR", platform: Platform.NintendoSwitch })',
+    run: async (igdb) => {
+      const game = await igdb.games
+        .select(
+          "name",
+          ...releaseDateFields(),
+          ...companyFields("name"),
+          ...storeLinkFields(),
+          ...ageRatingFields(),
+        )
+        .findByIdOrThrow(1942);
+      return {
+        releaseDate: releaseDate(game, { locale: "fr-FR", platform: Platform.NintendoSwitch }),
+        developers: companies(game).developers,
+        storeLinks: storeLinks(game),
+        ageRating: ageRating(game, [AgeRatingOrganization.PEGI, AgeRatingOrganization.ESRB]),
+      };
+    },
+  },
   "search-witcher": {
     find: 'igdb.searchAll("witcher"',
     run: (igdb) =>
