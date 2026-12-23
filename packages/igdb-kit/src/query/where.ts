@@ -314,7 +314,7 @@ export interface GameFilters {
   /**
    * Full games, as a catalog lists them: the {@link MAIN_GAME_TYPES} (no DLCs, mods, bundles,
    * episodes, packs or updates), no editions (Gold, GOTY: `version_parent`), no Erotic theme, and
-   * not offline, cancelled or rumored. 312,206 games, 82% of IGDB; 24% of them have no release date,
+   * not offline, cancelled or rumored. 326,261 games, 82% of IGDB; 24% of them have no release date,
    * which `includeUndated: false` leaves out. `game_status` is empty on 92% of games, and those
    * stay, as do games without themes.
    */

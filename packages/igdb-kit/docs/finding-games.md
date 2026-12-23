@@ -36,7 +36,7 @@ const onSwitch = await igdb.searchAll("zelda", {
 });
 ```
 
-The named filters of `games.where()`, such as `mainGames()`, `developedBy()` or `releasedIn()`, are not available there: `gameTypes` and `includeEditions` do part of what `mainGames()` does, and for the others, write conditions on the fields, such as `g.involved_companies.company` or `g.release_dates.date`.
+The named filters of `games.where()`, such as `mainGames()`, `developedBy()` or `releasedIn()`, are not available there: `gameTypes` and `includeEditions` do part of what `mainGames()` does, and for the others, write conditions on the fields, such as `g.involved_companies.company` or `g.release_dates.date`. These conditions filter a search, which [IGDB does its own way](queries.md#reading-results): to leave out cancelled games, write `or(g.game_status.isNull(), g.game_status.ne(GameStatus.Cancelled))`, since most games have no status.
 
 ### Titles in other languages
 

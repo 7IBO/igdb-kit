@@ -385,7 +385,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    *
    * IGDB filters a search differently, without an error (measured on the 375 games of "zelda"):
    * - `ne()` or `notIn()` on a field that holds one value also leaves out the rows where it is
-   *   empty: add `or(g.rating.isNull(), g.rating.ne(80))` to keep them;
+   *   empty: write `or(g.rating.isNull(), g.rating.ne(80))` instead to keep them;
    * - a condition two links away (`involved_companies.company.name`) loses rows, often all of them:
    *   filter on the link itself, `g.involved_companies.company.named("Nintendo")`.
    */
