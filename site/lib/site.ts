@@ -32,3 +32,17 @@ export const trail = (steps: [name: string, path: string][]) => ({
     item: `${SITE}${path}`,
   })),
 });
+
+/** What the package is, for search engines: read on the home page alone. */
+export const product = (version: string, description: string) => ({
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  name: NAME,
+  description,
+  url: SITE,
+  codeRepository: "https://github.com/7IBO/igdb-kit",
+  programmingLanguage: "TypeScript",
+  runtimePlatform: ["Node.js", "Bun"],
+  license: "https://opensource.org/license/mit",
+  version,
+});

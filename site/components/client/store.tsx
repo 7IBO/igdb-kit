@@ -129,7 +129,9 @@ export function Provider({
     } catch {}
     // An address cut short or edited by hand opens the page's own query, and
     // says so: the reader took that query for the one they were sent.
-    const state = got && checkState({ ...initial, ...got, endpoint: initial.endpoint });
+    // A number or a list reads as JSON and holds no query either.
+    const query = got && typeof got === "object" && !Array.isArray(got);
+    const state = query && checkState({ ...initial, ...got, endpoint: initial.endpoint });
     if (!state) {
       setRefused(Boolean(q));
       return setRead(true);

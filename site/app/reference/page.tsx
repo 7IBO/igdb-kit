@@ -22,6 +22,10 @@ export default async function Page() {
         <div className="prose ref-ix">
           <h1>API reference</h1>
           <p>The {allEndpoints.length} tables of IGDB, each with its fields, its links and a query to run.</p>
+          <p>
+            Postman, or a client in another language, can read them all from{" "}
+            <a href="/openapi.json">openapi.json</a>, in OpenAPI 3.1.
+          </p>
           <h2>Most used</h2>
           <ul>{mostUsed.filter((e) => allEndpoints.includes(e)).map(row)}</ul>
           {sideGroups.map((g) => (
