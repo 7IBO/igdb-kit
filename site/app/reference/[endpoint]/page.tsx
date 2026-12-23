@@ -8,8 +8,8 @@ import { Sidebar } from "@/components/sidebar";
 import { Trail } from "@/components/trail";
 import { addsOf } from "@/lib/adds";
 import { enumOf } from "@/lib/enums";
+import { guides } from "@/lib/guides";
 import { rowsHref } from "@/lib/links";
-import { guides } from "@/lib/md";
 import { opening } from "@/lib/opens";
 import type { QueryState } from "@/lib/query";
 import {
@@ -35,15 +35,12 @@ export async function generateMetadata({ params }: { params: Promise<{ endpoint:
   return pageMeta(`/reference/${endpoint}`, endpointTitle(endpoint), endpointDescription(endpoint));
 }
 
-const GUIDES: Record<string, [string, string][]> = {
-  games: [
-    ["queries", "Queries"],
-    ["linked-data", "Linked data"],
-    ["languages", "Languages"],
-  ],
-  search: [["finding-games", "Finding games"]],
-  release_dates: [["releases", "Release calendar"]],
-  popularity_primitives: [["popularity", "Popularity"]],
+/** The guides that start from one table. */
+const GUIDES: Record<string, string[]> = {
+  games: ["display", "finding-games", "queries"],
+  search: ["finding-games"],
+  release_dates: ["releases"],
+  popularity_primitives: ["popularity"],
 };
 
 const guideHref = (g: string) => {
@@ -96,7 +93,8 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
   const adds = addsOf(endpoint, Boolean(found));
   const rel = relations(endpoint);
   const group = sideGroups.find((g) => g.endpoints.includes(endpoint))?.label ?? "All endpoints";
-  const g = GUIDES[endpoint];
+  const all = await guides();
+  const g = (GUIDES[endpoint] ?? []).flatMap((slug) => all.find((x) => x.slug === slug) ?? []);
   const relationsCard = (
     <section className="card" aria-labelledby="r-h">
       <h2 id="r-h">Relations</h2>
@@ -152,7 +150,7 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
           [title(endpoint), `/reference/${endpoint}`],
         ]}
       />
-      <Sidebar kind="reference" active={`ep:${endpoint}`} guides={await guides()} />
+      <Sidebar kind="reference" active={`ep:${endpoint}`} guides={all} />
       <main className="main" id="main">
         <Playground
           endpoint={endpoint}
@@ -214,13 +212,13 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
                 <span className="soft">
                   sends POST <Breaks>{`api.igdb.com/v4/${endpoint}`}</Breaks>
                 </span>
-                {g && (
+                {g.length > 0 && (
                   <span className="soft">
                     Guides:{" "}
-                    {g.map(([s, l], i) => (
-                      <span key={s}>
+                    {g.map((x, i) => (
+                      <span key={x.slug}>
                         {i ? ", " : ""}
-                        <Link href={`/guides/${s}`}>{l}</Link>
+                        <Link href={x.path}>{x.title}</Link>
                       </span>
                     ))}
                   </span>

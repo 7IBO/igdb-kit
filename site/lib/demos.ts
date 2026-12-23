@@ -27,6 +27,16 @@ import {
 type Demo = { find: string; part?: string; run: (igdb: IGDBClient) => Promise<unknown> };
 
 export const DEMOS: Record<string, Demo> = {
+  "first-query": {
+    find: '.sort("total_rating_count", "desc")\n  .limit(2)',
+    run: (igdb) =>
+      igdb.games
+        .select("name", "first_release_date", "cover.image_id")
+        .where((g) => g.platforms.any(Platform.PlayStation5))
+        .sort("total_rating_count", "desc")
+        .limit(2)
+        .execute(),
+  },
   exclude: {
     find: '.exclude("summary", "storyline", "cover.url")',
     run: (igdb) =>

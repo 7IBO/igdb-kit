@@ -1,4 +1,4 @@
-# Displaying a game
+# A game page
 
 IGDB returns raw rows: several release dates per platform and region, companies with role flags, store ids, rating category ids. `igdb-kit/game` turns a query result into what a page shows, with no request.
 

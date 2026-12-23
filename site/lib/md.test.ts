@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { TOPICS } from "./functions";
-import { functionTopic, guide, guideOrder, render } from "./md";
+import { guideOrder, guidePath } from "./guides";
+import { functionTopic, guide, render } from "./md";
 
 const linked = (html: string) => [...html.matchAll(/<a[^>]*href="([^"]+)"/g)].map(([, href = ""]) => href);
 
@@ -36,7 +37,7 @@ test("no page sends its reader to the part they are reading", async () => {
         if (href === here || names.indexOf(href) !== i) lost.push(`${here}: ${href}`);
     }
   };
-  for (const g of guideOrder) read(`/guides/${g}`, await guide(g));
+  for (const g of guideOrder) read(guidePath(g), await guide(g));
   for (const t of TOPICS.flatMap((g) => g.topics)) read(`/functions/${t.slug}`, await functionTopic(t.slug));
   expect(lost).toEqual([]);
 });

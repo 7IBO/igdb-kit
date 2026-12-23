@@ -1,13 +1,12 @@
 // Every page of the docs as Markdown, at its address with .md after it: what an assistant reads and
 // what Copy page copies. Written from the same sources as the pages. Its links are whole and lead to
 // Markdown too, so they still work once the text is pasted somewhere else.
-import { readFile } from "node:fs/promises";
 import { addsOf } from "./adds";
 import { counts } from "./advice";
 import { changelogText } from "./changelog";
 import { ENUMS_INTRO, type Enum, enumOf, enums } from "./enums";
 import { TOPICS, topicEntries, topicText } from "./functions";
-import { DOCS, guideOrder, guides, guideText, startText, taught } from "./md";
+import { grouped, guideOrder, guidePath, guides, guideText, packageFile, taught } from "./guides";
 import { opening } from "./opens";
 import { apicalypse, constsOf, kitCode, type QueryState } from "./query";
 import {
@@ -26,6 +25,7 @@ import { leadOf } from "./seo";
 import { mdPath, SITE } from "./site";
 import { constants } from "./written";
 
+const GITHUB = "https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/";
 const whole = (href: string) => {
   const [address = "", hash] = href.split("#");
   const at = hash ? `#${hash}` : "";
@@ -34,9 +34,10 @@ const whole = (href: string) => {
     /^(?:\.\/|\.\.\/|docs\/|https:\/\/github\.com\/7IBO\/igdb-kit\/blob\/main\/packages\/igdb-kit\/docs\/)?([a-z-]+)\.md$/.exec(
       onSite,
     )?.[1];
-  if (guide && guideOrder.includes(guide)) return `${SITE}/guides/${guide}.md${at}`;
+  if (guide && guideOrder.includes(guide)) return `${SITE}${mdPath(guidePath(guide))}${at}`;
   if (guide === "igdb") return `${SITE}/igdb.md`;
-  if (/^(\.\.\/)?README\.md$/.test(onSite)) return `${SITE}/index.md`;
+  // The README is on GitHub and npm alone: its install and first query are Getting started here.
+  if (/^(\.\.\/)?README\.md$/.test(onSite)) return `${GITHUB}README.md`;
   if (/^(\.\.\/)?CHANGELOG\.md$/.test(onSite)) return `${SITE}/changelog.md`;
   if (!onSite.startsWith("/")) return href;
   // A file, or a query ready to run, has no Markdown of its own.
@@ -61,17 +62,13 @@ const signed = (md: string) =>
 
 const cell = (t: string) => t.replace(/\s*\n\s*/g, " ").replace(/(?<!\\)\|/g, "\\|");
 
-/** The guides in reading order, each with its line of llms.txt. */
-async function guideLines() {
-  const llms = await llmsFile();
-  return (await guides())
-    .toSorted((a, b) => guideOrder.indexOf(a.slug) - guideOrder.indexOf(b.slug))
-    .map((g) => ({
-      ...g,
-      lead: new RegExp(`\\]\\(docs/${g.slug}\\.md\\): (.+)$`, "m").exec(llms)?.[1] ?? "",
-    }));
+/** The guides by what they help to do, each with what it holds. */
+async function guidesText() {
+  const groups = grouped(await guides()).map(
+    (g) => `## ${g.label}\n\n${g.guides.map((x) => `- [${x.title}](${x.path}): ${x.lead}`).join("\n")}`,
+  );
+  return `# Guides\n\n${groups.join("\n\n")}\n`;
 }
-const llmsFile = () => readFile(`${DOCS}../llms.txt`, "utf8");
 
 async function functionsText() {
   const parts = await Promise.all(
@@ -158,19 +155,14 @@ type Page = { path: string; text: () => Promise<string> };
 
 /** Every page that has a Markdown form, by its address on the site. */
 export async function markdownPages(): Promise<Page[]> {
-  const lines = await guideLines();
   const where = await taught();
   const page = (path: string, text: () => string | Promise<string>): Page => ({
     path,
     text: async () => signed(await text()),
   });
   return [
-    page("/", startText),
-    page(
-      "/guides",
-      () => `# Guides\n\n${lines.map((g) => `- [${g.title}](/guides/${g.slug}): ${g.lead}`).join("\n")}\n`,
-    ),
-    ...lines.map((g) => page(`/guides/${g.slug}`, () => guideText(g.slug))),
+    ...(await guides()).map((g) => page(g.path, () => guideText(g.slug))),
+    page("/guides", guidesText),
     page("/functions", functionsText),
     ...TOPICS.flatMap((g) => g.topics).map((t) =>
       page(`/functions/${t.slug}`, () => topicText(t.slug, false, where)),
@@ -187,10 +179,7 @@ export async function llmsText() {
   const topics = TOPICS.flatMap((g) => g.topics).map(
     (t) => `- [${t.title}](/functions/${t.slug}): ${t.lead.replace(/\.$/, "")}`,
   );
-  // On the site, the README's install and tour are the page Getting started.
-  const [main = "", files = ""] = (await llmsFile())
-    .replace(/^- \[README\]\(README\.md\)/m, "- [Getting started](README.md)")
-    .split(/^(?=## Other files$)/m);
+  const [main = "", files = ""] = (await packageFile("llms.txt")).split(/^(?=## Other files$)/m);
   return abroad(`${main}## Functions
 
 - [Every function](/functions), by topic, with a line for each
@@ -208,18 +197,15 @@ ${files.trimEnd()}
 }
 
 /** igdb.md: the package's own, with whole links. */
-export const igdbText = async () => abroad(await readFile(`${DOCS}../igdb.md`, "utf8"));
+export const igdbText = async () => abroad(await packageFile("igdb.md"));
 
-/** llms-full.txt: every guide, in reading order. */
+/** llms-full.txt: every guide, in the order of the menu. */
 export async function llmsFullText() {
   const all = await Promise.all(
-    [
-      { address: "/", text: startText },
-      ...(await guideLines()).map((g) => ({ address: `/guides/${g.slug}`, text: () => guideText(g.slug) })),
-    ].map(async ({ address, text }) =>
-      abroad(await text())
+    (await guides()).map(async (g) =>
+      abroad(await guideText(g.slug))
         .trimEnd()
-        .replace(/^(# .+)\n/, `$1\n\nSource: ${SITE}${address}\n`),
+        .replace(/^(# .+)\n/, `$1\n\nSource: ${SITE}${g.path}\n`),
     ),
   );
   return `${all.join("\n\n")}\n`;

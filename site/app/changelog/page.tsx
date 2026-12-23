@@ -1,7 +1,7 @@
 import { Doc } from "@/components/doc";
 import { Sidebar } from "@/components/sidebar";
 import { changelog } from "@/lib/changelog";
-import { guides } from "@/lib/md";
+import { guides } from "@/lib/guides";
 import { CHANGELOG } from "@/lib/seo";
 import { pageMeta } from "@/lib/site";
 

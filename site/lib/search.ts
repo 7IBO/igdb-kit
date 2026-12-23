@@ -22,11 +22,20 @@ const PHRASE = ["Start", "Guide", "Section", "Endpoint", "Enum", "Function", "Me
 /** What visitors type, and the titles that answer it, the best first. */
 export const SAID: [typed: string[], titles: string[]][] = [
   // Arriving
-  [["igdb", "what is igdb"], ["Getting started"]],
+  [["igdb", "what is igdb", "home"], ["Getting started"]],
   [["install", "setup", "quick start", "quickstart", "tutorial", "introduction", "npm"], ["Getting started"]],
   [
+    ["node", "node.js", "nodejs", "bun", "deno", "express", "typescript", "dependencies", "bundle size"],
+    ["Getting started"],
+  ],
+  [
+    ["sdk", "wrapper", "library", "why igdb-kit"],
+    ["Getting started", "igdb-kit and the raw API"],
+  ],
+  [["nextjs", "react", "app router", "server components", "website"], ["Next.js"]],
+  [
     ["key", "api key", "client id", "client secret", "secret", "credentials", "login", "sign up"],
-    ["Getting started", "Get a key"],
+    ["Get a key", "Getting started"],
   ],
   [["twitch", "twitch app", "create twitch app", "register application", "account"], ["Get a key"]],
   [["token", "access token", "app access token", "bearer", "oauth"], ["Get a token"]],
@@ -51,17 +60,18 @@ export const SAID: [typed: string[], titles: string[]][] = [
       "commercial",
       "commercial use",
     ],
-    ["Get a key"],
+    ["Terms"],
   ],
   [["chatgpt", "claude", "cursor", "copilot", "ai", "llm", "llms.txt", "agents.md"], ["With an AI"]],
   [["migrate", "migration"], ["Moving to igdb-kit"]],
   [["upgrade", "breaking changes", "release notes", "what's new", "versions"], ["Changelog"]],
   // Running
   [["cors", "browser", "frontend", "client side"], ["In the browser: proxy"]],
-  [["vercel", "netlify", "lambda", "edge", "serverless", "deploy"], ["Several processes: Redis"]],
+  [["vercel"], ["Next.js", "Several processes: Redis"]],
+  [["netlify", "lambda", "edge", "serverless", "deploy"], ["Several processes: Redis"]],
   [
     ["database", "dump", "store games", "download games", "copy games", "mirror", "backup", "sql", "csv"],
-    ["Keeping a local copy", "sync()"],
+    ["Local copy", "sync()"],
   ],
   // Errors
   [

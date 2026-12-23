@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { TOPICS } from "./functions";
-import { guideOrder, guides } from "./md";
+import { guideOrder, guides } from "./guides";
 import { allEndpoints, leads } from "./schema";
 import {
   CHANGELOG,
@@ -35,9 +35,12 @@ test("every page has a title and a description of its own, of a length search re
 });
 
 test("every guide is described, and none that is gone", async () => {
-  const slugs = (await guides()).map((g) => g.slug).sort();
-  expect(Object.keys(GUIDE).sort()).toEqual(slugs);
-  expect([...guideOrder].sort()).toEqual(slugs);
+  const all = await guides();
+  // The home page has its own title, above.
+  const under = all.filter((g) => g.path !== "/").map((g) => g.slug);
+  expect(Object.keys(GUIDE).sort()).toEqual(under.sort());
+  expect([...guideOrder].sort()).toEqual(all.map((g) => g.slug).sort());
+  expect(all.filter((g) => !g.lead).map((g) => g.slug)).toEqual([]);
 });
 
 test("every page of functions is described, and none that is gone", () => {

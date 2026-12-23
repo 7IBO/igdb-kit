@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Breaks } from "@/components/breaks";
 import { PageTop } from "@/components/page-top";
 import { Sidebar } from "@/components/sidebar";
-import { guides } from "@/lib/md";
+import { guides } from "@/lib/guides";
 import { allEndpoints, leads, mostUsed, sideGroups, title } from "@/lib/schema";
 import { INDEX } from "@/lib/seo";
 import { pageMeta } from "@/lib/site";

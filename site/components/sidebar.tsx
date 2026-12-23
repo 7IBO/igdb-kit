@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import { TOPICS } from "@/lib/functions";
-import { guideOrder } from "@/lib/md";
+import { type Guide, grouped } from "@/lib/guides";
 import { allEndpoints, mostUsed, sideGroups, title } from "@/lib/schema";
 import { SideFilter } from "./client/shell";
 
@@ -13,9 +13,8 @@ export function Sidebar({
 }: {
   kind: "guides" | "functions" | "reference";
   active: string;
-  guides: { slug: string; title: string }[];
+  guides: Guide[];
 }) {
-  const sorted = [...guides].sort((a, b) => guideOrder.indexOf(a.slug) - guideOrder.indexOf(b.slug));
   const link = (href: string, label: string, key: string, name = label, here = active === key) => (
     <Link key={key} href={href} data-name={name.toLowerCase()} aria-current={here ? "page" : undefined}>
       {label}
@@ -43,12 +42,20 @@ export function Sidebar({
         </Link>
       </nav>
       <SideFilter />
-      <h4>Start</h4>
-      {link("/", "Getting started", "start")}
+      {kind !== "guides" && (
+        <>
+          <h4>Start</h4>
+          {link("/", "Getting started", "")}
+        </>
+      )}
       {kind === "guides" ? (
         <>
-          <h4>Guides</h4>
-          {sorted.map((g) => link(`/guides/${g.slug}`, g.title, `guide:${g.slug}`))}
+          {grouped(guides).map((g) => (
+            <Fragment key={g.label}>
+              <h4>{g.label}</h4>
+              {g.guides.map((x) => link(x.path, x.title, `guide:${x.slug}`))}
+            </Fragment>
+          ))}
           <h4>Project</h4>
           {link("/changelog", "Changelog", "changelog")}
         </>

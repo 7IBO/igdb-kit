@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { exampleErrors } from "../scripts/functions.ts";
+import { packageFile, slugOf } from "./guides";
 import { igdbText, llmsFullText, llmsText, markdownPages } from "./markdown";
-import { DOCS, render, slugOf } from "./md";
+import { render } from "./md";
 import { mdPath, SITE } from "./site";
 
 const pages = await Promise.all(
@@ -50,7 +51,7 @@ test("a link in the Markdown is whole, and leads to a page and a section that ex
 });
 
 test("the calls of llms.txt compile", async () => {
-  const text = await Bun.file(`${DOCS}../llms.txt`).text();
+  const text = await packageFile("llms.txt");
   const calls = [
     ...text.replace(/```[\s\S]*?```/g, "").matchAll(/`((?:for await|igdb\.|localizedName\().+?)`/g),
   ]

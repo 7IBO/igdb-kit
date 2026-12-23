@@ -1,18 +1,14 @@
-import { readdir, readFile } from "node:fs/promises";
-import path from "node:path";
 import { Marked, type Token, type Tokens } from "marked";
 import { createHighlighter } from "shiki";
 import { breaks } from "./breaks";
 import { DEMOS, demoFor } from "./demos";
 import { EXAMPLES } from "./examples.gen";
-import { functionPages, type Guide, topicText } from "./functions";
+import { functionPages, topicText } from "./functions";
+import { guidePath, guideText, slugOf, taught } from "./guides";
 import { allEndpoints } from "./schema";
 import { SITE } from "./site";
 import { constants } from "./written";
 
-const PKG = path.join(process.cwd(), "..", "packages", "igdb-kit");
-export const DOCS = `${PKG}/docs/`;
-const README = `${PKG}/README.md`;
 const GH = "https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/";
 
 let hl: ReturnType<typeof createHighlighter> | null = null;
@@ -28,80 +24,6 @@ const LANGS: Record<string, string> = {
 };
 const highlighter = () =>
   (hl ??= createHighlighter({ themes: ["github-dark-default"], langs: Object.keys(LANGS) }));
-
-export async function guides() {
-  const files = (await readdir(DOCS)).filter((f) => f.endsWith(".md")).sort();
-  return Promise.all(
-    files.map(async (f) => {
-      const text = await readFile(DOCS + f, "utf8");
-      // Its second-level headings, for the search: code fences hold none.
-      const heads = [...text.replace(/```[\s\S]*?```/g, "").matchAll(/^## (.+)$/gm)].map((m) => {
-        const t = m[1].replace(/`/g, "").trim();
-        return { title: t, id: slugOf(t) };
-      });
-      return { slug: f.replace(/\.md$/, ""), title: /^# (.+)$/m.exec(text)?.[1] ?? f, heads };
-    }),
-  );
-}
-
-/** A heading's anchor, as GitHub writes it: lower case, words joined by "-". */
-export const slugOf = (t: string) =>
-  t
-    .toLowerCase()
-    .replace(/[^a-z0-9_ -]/g, "")
-    .trim()
-    .replace(/ +/g, "-");
-
-export const guideOrder = [
-  "compared",
-  "raw-api",
-  "migrating",
-  "queries",
-  "finding-games",
-  "linked-data",
-  "display",
-  "languages",
-  "releases",
-  "popularity",
-  "client",
-  "local-copy",
-  "mcp",
-  "conventions",
-];
-
-// Where each function of the package is described: the guide and the list
-// item that opens on it in bold (- **`releaseDate(game, …)`** returns …).
-let fnIndex: Promise<Map<string, string>> | null = null;
-function functions() {
-  fnIndex ??= (async () => {
-    const map = new Map<string, string>();
-    for (const f of (await readdir(DOCS)).filter((x) => x.endsWith(".md"))) {
-      const text = await readFile(DOCS + f, "utf8");
-      for (const m of text.matchAll(/^\s*- \*\*`(\w+)\(/gm))
-        if (!map.has(m[1])) map.set(m[1], f.replace(/\.md$/, ""));
-    }
-    return map;
-  })();
-  return fnIndex;
-}
-
-/** Where the guides teach each function: its own item, else the section that has its name. And each section, by its address. */
-export async function taught() {
-  const out = new Map<string, Guide>();
-  const all = (await guides()).toSorted((a, b) => guideOrder.indexOf(a.slug) - guideOrder.indexOf(b.slug));
-  const title = new Map(all.map((g) => [g.slug, g.title]));
-  for (const [name, slug] of await functions())
-    out.set(name, { slug, title: title.get(slug) ?? slug, id: `fn-${name}` });
-  for (const g of all)
-    for (const h of g.heads)
-      for (const m of h.title.matchAll(/(\w+)\(\)/g))
-        if (!out.has(m[1])) out.set(m[1], { slug: g.slug, title: g.title, id: h.id });
-  for (const g of all) {
-    out.set(`/guides/${g.slug}`, { slug: g.slug, title: g.title, id: "" });
-    for (const h of g.heads) out.set(`/guides/${g.slug}#${h.id}`, { slug: g.slug, ...h });
-  }
-  return out;
-}
 
 /** A page of functions, from the comments of igdb-kit's code. */
 export async function functionTopic(slug: string) {
@@ -198,6 +120,9 @@ function plainLists(of: Token[]) {
 /** One call and nothing around it: `releaseDate(game, { locale })`. A line of code that calls three is no name. */
 const CALL = /^(?:\.|g\.|igdb\.(?:(?!webhooks)\w+\.)?)?((?:webhooks\.)?\w+)\([^()]*\)$/;
 
+/** A block that opens on the path of its file (`// lib/igdb.ts`) shows it over the code, and copies without it. */
+const FILE = /^(?:\/\/|#) ((?:[\w@.[\]()-]+\/)*[\w@.[\]-]*\.(?:tsx?|m?js|json|py|local))\n([\s\S]*)$/;
+
 type Rendering = {
   /** The page's address: its text sends nobody to the part they are reading. */
   at?: string;
@@ -240,7 +165,9 @@ export async function render(
     renderer: {
       code({ text, lang }) {
         const l = lang && LANGS[lang] ? lang : "text";
-        const { code, notes } = ["ts", "js", "tsx"].includes(l) ? annotate(text) : { code: text, notes: [] };
+        const [, file, inFile] = FILE.exec(text) ?? [];
+        const own = inFile ?? text;
+        const { code, notes } = ["ts", "js", "tsx"].includes(l) ? annotate(own) : { code: own, notes: [] };
         const lines = code.split("\n");
         let html = h.codeToHtml(code, { lang: l, theme: "github-dark-default" });
         let i = -1;
@@ -265,7 +192,7 @@ export async function render(
         const out = demo
           ? `<div class="cb-out" data-out="${demo}"${part ? ` data-part="${part}"` : ""}></div>`
           : "";
-        return `<div class="codeblock" data-code="${esc(code)}"><div class="cb-head"><span>${LANGS[l] ?? "Text"}</span><span class="cb-tools">${run}<button type="button" class="cb-copy" aria-label="Copy the code">Copy</button></span></div>${html}${out}</div>`;
+        return `<div class="codeblock" data-code="${esc(code)}"><div class="cb-head">${file ? `<span class="cb-file">${file}</span>` : `<span>${LANGS[l] ?? "Text"}</span>`}<span class="cb-tools">${run}<button type="button" class="cb-copy" aria-label="Copy the code">Copy</button></span></div>${html}${out}</div>`;
       },
       codespan({ text: raw, plain, defined }: Code) {
         // Inline code is text: <img src> or QueryOf<"x"> must show, not render.
@@ -303,7 +230,7 @@ export async function render(
         const m =
           /^(?:\.\/)?([a-z-]+)\.md(#.*)?$/.exec(href) ??
           (href.startsWith(GH) ? /([a-z-]+)\.md(#.*)?$/.exec(href) : null);
-        if (m) url = `/guides/${m[1]}${m[2] ?? ""}`;
+        if (m) url = `${guidePath(m[1] as string)}${m[2] ?? ""}`;
         led.add(url);
         // A link that leaves the site, or opens a file of text, says so with an arrow and opens apart.
         if (/^https?:\/\/|^\/[^#]*\.\w+$/.test(url))
@@ -367,17 +294,8 @@ export function sections(html: string) {
   }));
 }
 
-export const guideText = (slug: string) => readFile(`${DOCS}${slug}.md`, "utf8");
 export const guide = async (slug: string) =>
-  render(await guideText(slug), { at: `/guides/${slug}`, endpoints: slug === "raw-api" });
-
-/** The home page: the README's install and tour. */
-export async function startText() {
-  const text = await readFile(README, "utf8");
-  const from = text.indexOf("## Install");
-  const to = text.indexOf("\n## ", text.indexOf("## A quick tour") + 5);
-  return `# Getting started\n\n${text.slice(from, to > 0 ? to : undefined)}`;
-}
+  render(await guideText(slug), { at: guidePath(slug), endpoints: slug === "raw-api" });
 
 /** One sentence of Markdown, for a line of a list. */
 export const inline = async (md: string) => (await render(md)).replace(/^<p>|<\/p>\s*$/g, "");

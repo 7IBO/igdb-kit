@@ -10,8 +10,6 @@ IGDB belongs to Twitch, so its key is a Twitch application.
 2. [Register an application](https://dev.twitch.tv/console/apps/create): any name, `http://localhost` as the redirect URL, which IGDB does not use, and the client type **Confidential**.
 3. Open it and press **New Secret**. You now have a client id and a client secret. The secret stays on your server.
 
-The API is free. A commercial project first asks partner@igdb.com for a partnership, and tells its users that the data comes from IGDB.com. You may store the data: [IGDB prefers it](https://api-docs.igdb.com/#business-related-faq).
-
 ## Get a token
 
 The key gives a token, which every request carries:
@@ -209,6 +207,10 @@ IGDB gave new names to these fields. It still accepts the old ones and mostly ma
 | `release_dates` | `category` is now `date_format`, `region` is now `release_region` |
 | `websites` | `category` is now `type` |
 <!-- /replaced-fields -->
+
+## Terms
+
+The API is free. A commercial project first asks partner@igdb.com for a partnership, and tells its users that the data comes from IGDB.com. You may store the data: [IGDB prefers it](https://api-docs.igdb.com/#business-related-faq). Your key falls under the [Twitch Developer Services Agreement](https://legal.twitch.com/legal/developer-agreement/).
 
 ## In one file
 

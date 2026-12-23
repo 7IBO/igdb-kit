@@ -39,8 +39,8 @@ Commands are in [CONTRIBUTING.md](CONTRIBUTING.md). Before a pull request:
   gathers every pending changeset, so it is merged when a set of changes
   is worth a release, not after each pull request, except for an urgent
   fix (settled on 15/12, Thibault can reopen it).
-- **A new guide** goes in `docs/`, in the README's table and in
-  `llms.txt`.
+- **A new guide** goes in `docs/`, in the README's table, in
+  `llms.txt` and in a group of the menu (`site/lib/guides.ts`).
 - **No secret in the repository**: the Twitch credentials are GitHub
   secrets (`TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`), npm publishes
   through trusted publishing with no token.

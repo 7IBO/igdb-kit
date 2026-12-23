@@ -567,7 +567,7 @@ function section(
   said: Said,
   from: string | undefined,
   view: Writer,
-  guide?: Guide,
+  guide?: Taught,
 ) {
   const { gives: shown, options: seen } = said;
   const { lead, blocks, more } = told(e.doc);
@@ -622,13 +622,13 @@ function section(
   }
   const own = e.kind === "class" ? e.gives?.filter((m) => m.name !== "name") : undefined;
   if (own?.length) out.push(view.rows("Property", own.map(rowOf)));
-  if (guide) out.push(`In the guides: [${guide.title}](/guides/${guide.slug}#${guide.id}).`);
+  if (guide) out.push(`In the guides: [${guide.title}](${guide.href}).`);
   return out.filter(Boolean).join("\n\n");
 }
 
 /** Where a guide teaches a function, by the function's name; a guide or its section, by its address. */
-export type Guide = { slug: string; title: string; id: string };
-export async function topicText(slug: string, forPage: boolean, taught = new Map<string, Guide>()) {
+export type Taught = { title: string; href: string };
+export async function topicText(slug: string, forPage: boolean, taught = new Map<string, Taught>()) {
   const topic = topicOf(slug);
   if (!topic) throw new Error(`No topic ${slug}`);
   const all = await exported();
@@ -661,9 +661,7 @@ export async function topicText(slug: string, forPage: boolean, taught = new Map
     return `## ${e.name}${callable(e) ? "()" : ""}\n\n${section(e, fields.map(get), said, from, view, taught.get(e.name))}`;
   });
   const read = topic.read.flatMap((at) => taught.get(`/guides/${at}`) ?? []);
-  const guides = read.length
-    ? `\n\nIn the guides: ${list(read.map((g) => `[${g.title}](/guides/${g.slug}${g.id && `#${g.id}`})`))}.`
-    : "";
+  const guides = read.length ? `\n\nIn the guides: ${list(read.map((g) => `[${g.title}](${g.href})`))}.` : "";
   return `# ${topic.title}\n\n${topic.lead}${imported}${guides}\n\n${parts.join("\n\n")}\n`;
 }
 

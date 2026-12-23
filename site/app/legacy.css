@@ -3133,6 +3133,12 @@ pre.code .cs,
 .toc-m {
   display: none;
 }
+/* The text goes on under the list, or straight on where the list is beside it. */
+@media (min-width: 1101px) {
+  .toc-m + .prose > :first-child {
+    margin-top: 36px;
+  }
+}
 @media (max-width: 1100px) {
   .toc-m {
     display: block;
@@ -3666,4 +3672,13 @@ html[data-side] {
 }
 body:not(:has(.cols)) .key-btn {
   display: none;
+}
+/* A block that is a file says which, where the others say their language. */
+.cb-file {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  color: var(--tx2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

@@ -1,4 +1,4 @@
-# Keeping a local copy
+# Local copy
 
 IGDB encourages keeping your own copy of its data. Its API is free, for commercial use too through a free partnership that asks for a visible credit to IGDB; IGDB's partners can also download data dumps, which igdb-kit does not read. The [API docs](https://api-docs.igdb.com) have the current terms.
 

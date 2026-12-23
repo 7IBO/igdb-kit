@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Doc } from "@/components/doc";
 import { Sidebar } from "@/components/sidebar";
 import { TOPICS, topicEntries } from "@/lib/functions";
-import { guides, inline } from "@/lib/md";
+import { guides } from "@/lib/guides";
+import { inline } from "@/lib/md";
 import { FUNCTIONS } from "@/lib/seo";
 import { pageMeta } from "@/lib/site";
 

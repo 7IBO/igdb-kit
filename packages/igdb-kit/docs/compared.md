@@ -77,17 +77,17 @@ What IGDB's API gives you, what you write yourself without igdb-kit, and what ig
 
 | You need | With the raw API | With igdb-kit |
 |---|---|---|
-| A release date to show | Pick the right `release_dates` row, read its precision (year, quarter, month) | Date helpers that follow the user's locale, with no request ([Displaying a game](display.md)) |
-| Developers and publishers | Read `involved_companies` and its flags | Company helpers ([Displaying a game](display.md)) |
-| Store links | Read `websites` and `external_games`, map their types | Store helpers ([Displaying a game](display.md)) |
-| Images | Build `images.igdb.com/.../t_cover_big/<id>.jpg` | Image URL helpers, the hero image and the logo ([Displaying a game](display.md)) |
+| A release date to show | Pick the right `release_dates` row, read its precision (year, quarter, month) | Date helpers that follow the user's locale, with no request ([A game page](display.md)) |
+| Developers and publishers | Read `involved_companies` and its flags | Company helpers ([A game page](display.md)) |
+| Store links | Read `websites` and `external_games`, map their types | Store helpers ([A game page](display.md)) |
+| Images | Build `images.igdb.com/.../t_cover_big/<id>.jpg` | Image URL helpers, the hero image and the logo ([A game page](display.md)) |
 | The user's language | Read `game_localizations`, `alternative_names`, translate labels yourself | Localized names and IGDB's labels in 9 languages (`igdb-kit/i18n`) ([Languages](languages.md)) |
 
 ## Keeping a copy
 
 | You need | With the raw API | With igdb-kit |
 |---|---|---|
-| A local copy up to date | Page by `updated_at` on every table, handle tables without it | `sync()` ([Keeping a local copy](local-copy.md)) |
+| A local copy up to date | Page by `updated_at` on every table, handle tables without it | `sync()` ([Local copy](local-copy.md)) |
 | Changes as they happen | Register webhooks, check their secret, parse each payload | `igdb-kit/webhooks` |
 | Deleted rows | Not in the API's rows | `removed()` |
 | Your tables | Write them from the API's docs | `igdb-kit/schema` |
@@ -96,6 +96,6 @@ What IGDB's API gives you, what you write yourself without igdb-kit, and what ig
 
 | You need | With the raw API | With igdb-kit |
 |---|---|---|
-| IGDB in an assistant | Not provided | `npx igdb-kit mcp`, for Claude Code, Claude Desktop or Cursor ([MCP server](mcp.md)) |
+| IGDB in an assistant | Not provided | `npx igdb-kit mcp`, for Claude Code, Claude Desktop or Cursor ([With an AI](mcp.md)) |
 | Docs an assistant can read | api-docs.igdb.com | `llms.txt` and these guides, shipped in the package |
 | The raw API when you need it | | `igdb.raw(path, body)` sends an Apicalypse body as it is ([Queries](queries.md#reading-results)) |

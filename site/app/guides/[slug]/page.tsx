@@ -1,49 +1,38 @@
 import { Doc } from "@/components/doc";
-import { PrevNext } from "@/components/prev-next";
+import { GuideFoot } from "@/components/guide-foot";
 import { Sidebar } from "@/components/sidebar";
 import { Trail } from "@/components/trail";
-import { guide, guideOrder, guides } from "@/lib/md";
+import { guidePath, guides } from "@/lib/guides";
+import { guide } from "@/lib/md";
 import { GUIDE } from "@/lib/seo";
 import { pageMeta } from "@/lib/site";
 
 export const dynamicParams = false;
 export async function generateStaticParams() {
-  return (await guides()).map((g) => ({ slug: g.slug }));
+  // Getting started is the home page.
+  return (await guides()).filter((g) => g.path !== "/").map((g) => ({ slug: g.slug }));
 }
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const { title, description } = GUIDE[slug] as (typeof GUIDE)[string];
-  return pageMeta(`/guides/${slug}`, title, description);
+  return pageMeta(guidePath(slug), title, description);
 }
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const html = await guide(slug);
-  // The reading order of the sidebar, for "previous" and "next".
-  const all = (await guides()).sort((a, b) => guideOrder.indexOf(a.slug) - guideOrder.indexOf(b.slug));
-  const at = all.findIndex((g) => g.slug === slug);
-  const page = (g: (typeof all)[number] | undefined) => g && { title: g.title, href: `/guides/${g.slug}` };
-  const foot = (
-    <PrevNext label="Guides" prev={page(all[at - 1])} next={page(all[at + 1])}>
-      <a
-        className="edit"
-        href={`https://github.com/7IBO/igdb-kit/edit/main/packages/igdb-kit/docs/${slug}.md`}
-      >
-        Edit this page on GitHub
-      </a>
-    </PrevNext>
-  );
+  const all = await guides();
+  const path = guidePath(slug);
   return (
     <div className="lay">
       <Trail
         of={[
           ["Guides", "/guides"],
-          [all[at]?.title ?? slug, `/guides/${slug}`],
+          [all.find((g) => g.slug === slug)?.title ?? slug, path],
         ]}
       />
-      <Sidebar kind="guides" active={`guide:${slug}`} guides={await guides()} />
+      <Sidebar kind="guides" active={`guide:${slug}`} guides={all} />
       <main className="main" id="main">
-        <Doc crumb="Guides" path={`/guides/${slug}`} html={html} foot={foot} />
+        <Doc crumb="Guides" path={path} html={await guide(slug)} foot={<GuideFoot slug={slug} />} />
       </main>
     </div>
   );

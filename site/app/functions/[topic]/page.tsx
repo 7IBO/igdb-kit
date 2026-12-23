@@ -3,7 +3,8 @@ import { PrevNext } from "@/components/prev-next";
 import { Sidebar } from "@/components/sidebar";
 import { Trail } from "@/components/trail";
 import { TOPICS, topicOf } from "@/lib/functions";
-import { functionTopic, guides } from "@/lib/md";
+import { guides } from "@/lib/guides";
+import { functionTopic } from "@/lib/md";
 import { TOPIC } from "@/lib/seo";
 import { pageMeta } from "@/lib/site";
 

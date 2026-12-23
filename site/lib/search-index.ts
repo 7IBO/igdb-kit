@@ -3,9 +3,8 @@
 // every table and the name it had before, every value of an enum with its
 // abbreviation, each section with its words) is a file loaded the first time
 // the search opens.
-import { readFile } from "node:fs/promises";
 import { TOPICS, topicEntries } from "@/lib/functions";
-import { DOCS, guideOrder, guides, slugOf } from "@/lib/md";
+import { guides, guideText, slugOf } from "@/lib/guides";
 import { allEndpoints, fields, replaced, title } from "@/lib/schema";
 import type { Item } from "@/lib/search";
 import { enums } from "./enums";
@@ -14,15 +13,22 @@ import { enums } from "./enums";
 export async function pages(): Promise<Item[]> {
   const g = await guides();
   return [
-    { title: "Getting started", href: "/", kind: "Start" },
-    ...g.map((x) => ({ title: x.title, name: x.slug, href: `/guides/${x.slug}`, kind: "Guide" })),
+    ...g.map((x) => ({
+      title: x.title,
+      name: x.slug,
+      href: x.path,
+      kind: x.path === "/" ? "Start" : "Guide",
+    })),
     ...g.flatMap((x) =>
-      x.heads.map((h) => ({
-        title: h.title,
-        href: `/guides/${x.slug}#${h.id}`,
-        kind: "Section",
-        in: x.title,
-      })),
+      // A guide ends on where to go next: links to the others, which the search has.
+      x.heads
+        .filter((h) => h.title !== "Next")
+        .map((h) => ({
+          title: h.title,
+          href: `${x.path}#${h.id}`,
+          kind: "Section",
+          in: x.title,
+        })),
     ),
     { title: "All functions", name: "functions helpers methods", href: "/functions", kind: "Start" },
     { title: "Changelog", name: "versions releases breaking changes", href: "/changelog", kind: "Start" },
@@ -50,15 +56,15 @@ const plain = (md: string) =>
 export async function entries(): Promise<Item[]> {
   const out: Item[] = [];
   const methods = new Map<string, Item>();
-  // The guides in reading order, so a method's first mention is the one
-  // that teaches it (where() in Queries, not in Conventions).
-  const at = (slug: string) => (guideOrder.includes(slug) ? guideOrder.indexOf(slug) : guideOrder.length);
-  for (const g of (await guides()).sort((a, b) => at(a.slug) - at(b.slug))) {
-    const text = await readFile(`${DOCS}${g.slug}.md`, "utf8");
-    const href = `/guides/${g.slug}`;
+  // In the order of the menu, so a method's first mention is the one that
+  // teaches it (where() in Queries, not in Conventions).
+  for (const g of await guides()) {
+    const text = await guideText(g.slug);
+    const href = g.path;
     // Each section, cut at its second-level heading, with its plain words.
     for (const part of text.split(/^(?=## )/m)) {
       const head = /^## (.+)$/m.exec(part)?.[1]?.replace(/`/g, "").trim();
+      if (head === "Next") continue;
       out.push({
         title: head ?? g.title,
         href: head ? `${href}#${slugOf(head)}` : href,

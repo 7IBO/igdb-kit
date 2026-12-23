@@ -12,6 +12,11 @@ const config: NextConfig = {
   reactCompiler: true,
   outputFileTracingRoot: root,
   turbopack: { root },
+  // The file docs/getting-started.md is the home page: its address as a guide leads there.
+  redirects: async () => [
+    { source: "/guides/getting-started.md", destination: "/index.md", permanent: true },
+    { source: "/guides/getting-started", destination: "/", permanent: true },
+  ],
   rewrites: async () => ({
     beforeFiles: [
       { source: "/", has, destination: "/md/index" },

@@ -135,7 +135,7 @@ export const TOPIC: Record<string, { title: string; description: string }> = {
 export const GUIDES = {
   title: "IGDB API guides for TypeScript",
   description:
-    "How to search games, link stores, show release dates, rank by popularity and keep a local copy of IGDB's data with igdb-kit, in reading order.",
+    "How to show a game, search, list releases, rank by popularity and keep a copy of IGDB's data with igdb-kit, from the first query to production.",
 };
 
 export const CHANGELOG = {
@@ -144,7 +144,10 @@ export const CHANGELOG = {
     "What each version of igdb-kit adds, fixes or renames, with the IGDB API changes it follows. Read it before you upgrade: 0.x versions may rename.",
 };
 
-/** A guide's title in search results: its subject and the API, where its own heading is read beside a menu. */
+/**
+ * A guide's title in search results: its subject and the API, where its own
+ * heading is read beside a menu. Getting started is the home page (HOME).
+ */
 export const GUIDE: Record<string, { title: string; description: string }> = {
   client: {
     title: "IGDB rate limit, batching and cache",
@@ -195,6 +198,11 @@ export const GUIDE: Record<string, { title: string; description: string }> = {
     title: "Migrate from igdb-api-node or fetch",
     description:
       "Move code that calls IGDB with fetch, igdb-api-node or apicalypse to igdb-kit, one query at a time, with a section for an AI assistant.",
+  },
+  nextjs: {
+    title: "IGDB in a Next.js app",
+    description:
+      "Show IGDB games in Next.js with igdb-kit: the Twitch key on the server, one client, a page for each game cached for a day, and its cover with next/image.",
   },
   popularity: {
     title: "IGDB popularity and trending games",

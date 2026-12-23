@@ -22,7 +22,7 @@ export function PrevNext({
           {prev.title}
         </Link>
       ) : (
-        <span />
+        next && <span />
       )}
       {next && (
         <Link href={next.href} rel="next" className="next">

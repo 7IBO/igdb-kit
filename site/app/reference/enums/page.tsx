@@ -4,7 +4,8 @@ import { Doc } from "@/components/doc";
 import { Sidebar } from "@/components/sidebar";
 import { Trail } from "@/components/trail";
 import { ENUMS_INTRO, enums } from "@/lib/enums";
-import { guides, render } from "@/lib/md";
+import { guides } from "@/lib/guides";
+import { render } from "@/lib/md";
 import { ENUMS } from "@/lib/seo";
 import { pageMeta } from "@/lib/site";
 
