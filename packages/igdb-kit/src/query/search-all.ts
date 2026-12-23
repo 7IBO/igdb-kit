@@ -11,6 +11,7 @@ import { Condition, literal, MAIN_GAME_TYPES, type WhereFields, whereProxy } fro
  */
 export type SearchKind = "game" | "character" | "collection" | "platform" | "theme";
 
+/** The kinds `searchAll()` can return. */
 export const SEARCH_KINDS: readonly SearchKind[] = ["game", "character", "collection", "platform", "theme"];
 
 interface KindEntities {
@@ -33,6 +34,7 @@ export type SearchHit<
 > = K extends SearchKind
   ? Prettify<
       {
+        /** What was found; the entity itself is under the same name: `hit.game`. */
         kind: K;
         /** Id of the game, character, collection, platform or theme. */
         id: number;

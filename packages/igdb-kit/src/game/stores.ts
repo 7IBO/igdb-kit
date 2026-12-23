@@ -47,8 +47,11 @@ export type StoreIdKind =
  * in capitals, uuids, Epic ids and slugs in lower case, the others as written.
  */
 export interface StoreId {
+  /** The store the id belongs to. */
   store: Store;
+  /** What the id is in that store. */
   kind: StoreIdKind;
+  /** The id itself: `"292030"`. */
   id: string;
 }
 
@@ -109,10 +112,13 @@ type StoreLinksRequires<G> = RequiresIfSelected<G, "websites", WebsiteFields> &
       : Requires<G, WebsiteFields>);
 
 export interface StoreLink {
+  /** The store, read from the address. */
   store: Store;
+  /** The address of the game's page. */
   url: string;
   /** `websites.trusted`; `null` for a link that only comes from `external_games`. */
   trusted: boolean | null;
+  /** The IGDB table the link comes from. */
   source: "website" | "external_game";
   /** True when IGDB has no URL and it was built from the store id (Steam, Google Play, Amazon). */
   built: boolean;
@@ -194,6 +200,11 @@ const amazonDomains: Record<number, string> = {
 /**
  * The store a URL belongs to, from its host; null for anything else. An address without its
  * `https://` is read too.
+ *
+ * ```ts
+ * storeOf("https://store.steampowered.com/app/292030"); // "steam"
+ * storeOf("https://example.com"); // null
+ * ```
  */
 export function storeOf(url: string): Store | null {
   return storeAt(withScheme(url));
@@ -231,9 +242,13 @@ function withScheme(url: string): string {
  * and Epic addresses hold a slug, which IGDB's uids never are.
  *
  * ```ts
- * parseStoreUrl("https://store.steampowered.com/app/292030/The_Witcher_3_Wild_Hunt/");
+ * parseStoreUrl(
+ *   "https://store.steampowered.com/app/292030/The_Witcher_3_Wild_Hunt/",
+ * );
  * // { store: "steam", kind: "app", id: "292030" }
- * parseStoreUrl("www.xbox.com/en-US/games/store/the-witcher-3-wild-hunt/br765873cqjd");
+ * parseStoreUrl(
+ *   "www.xbox.com/en-US/games/store/the-witcher-3-wild-hunt/br765873cqjd",
+ * );
  * // { store: "xbox", kind: "product", id: "BR765873CQJD" }
  * parseStoreUrl("https://www.igdb.com/games/the-witcher-3-wild-hunt");
  * // { store: "igdb", kind: "slug", id: "the-witcher-3-wild-hunt" }
@@ -273,7 +288,9 @@ export function toStoreId(store: Store, kind: StoreIdKind, id: string): StoreId 
  * you want in `stores`.
  *
  * ```ts
- * const game = await igdb.games.select("websites.url", "websites.trusted").findByIdOrThrow(1942);
+ * const game = await igdb.games
+ *   .select("websites.url", "websites.trusted")
+ *   .findByIdOrThrow(1942);
  * storeLinks(game).map((l) => l.store); // ["epic", "steam", "gog", "xbox", "playstation", "nintendo"]
  * ```
  */
@@ -363,6 +380,14 @@ const otherLanguages: Record<string, readonly string[]> = {
  * Spain's. Other addresses come back as they are: Nintendo's stores have different addresses per
  * country, and an App Store app may not exist in every country. 99.5% of IGDB's PlayStation links
  * and 99.3% of its Xbox links are in `en-us`.
+ *
+ * ```ts
+ * localizeStoreUrl(
+ *   "https://www.gog.com/en/game/the_witcher_3_wild_hunt",
+ *   "fr-FR",
+ * );
+ * // "https://www.gog.com/fr/game/the_witcher_3_wild_hunt"
+ * ```
  */
 export function localizeStoreUrl(url: string, locale: Locale): string {
   const store = storeAt(url);

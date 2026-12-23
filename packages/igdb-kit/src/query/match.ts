@@ -10,8 +10,8 @@ export interface MatchInput {
   /** The title as a store or a list writes it: "DARK SOULS™ III", "Pokémon Épée", "NieR:Automata". */
   name: string;
   /**
-   * Platforms the game is on, by id (`Platform.PS5`) or by name, abbreviation or alternative name
-   * ("PS5", "Nintendo Switch"). Games released on none of them score lower.
+   * Platforms the game is on, by id (`Platform.PlayStation5`) or by name, abbreviation or
+   * alternative name ("PS5", "Nintendo Switch"). Games released on none of them score lower.
    */
   platforms?: number | string | readonly (number | string)[] | undefined;
   /** The year it came out, on `platforms` when given. Games released in another year score lower. */
@@ -22,6 +22,7 @@ export interface MatchInput {
 
 /** A candidate of `games.match()`. */
 export interface GameMatch<R> {
+  /** The game as selected. */
   game: R;
   /**
    * 0 to 1. 1: the title is the game's name and the platforms and year, when given, agree. 0.97: it
@@ -33,6 +34,7 @@ export interface GameMatch<R> {
   score: number;
   /** The title that matched: the game's name, or one of its alternative or localized titles. */
   title: string;
+  /** Which of its names the title was matched on. */
   matched: "name" | "alternative_name" | "localized_name";
 }
 

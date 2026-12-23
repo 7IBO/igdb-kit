@@ -8,6 +8,7 @@ export type { FieldSchema, FieldType } from "./types";
 
 /** An endpoint, its fields, and the fields of other endpoints that point to it. */
 export interface EndpointSchema {
+  /** The endpoint's name: `"games"`. */
   endpoint: EndpointName;
   /** The name of its rows' type in igdb-kit: `Game`, `ReleaseDate`... */
   entity: string;
@@ -64,6 +65,11 @@ export type JsonSchema = Record<string, unknown>;
  * The JSON Schema of one row of an endpoint as IGDB returns it without expansion: relations are ids,
  * timestamps Unix seconds, every field optional but `id`. For validating stored rows or declaring a
  * tool's output.
+ *
+ * ```ts
+ * const schema = jsonSchema("genres");
+ * schema.properties; // { id: { type: "integer" }, name: { type: "string", … }, … }
+ * ```
  */
 export function jsonSchema(endpoint: EndpointName): JsonSchema {
   const schema = endpointSchema(endpoint);

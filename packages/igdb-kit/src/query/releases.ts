@@ -23,6 +23,7 @@ export interface CalendarRelease extends ReleaseDetails {
 
 /** One game of the calendar, with every release of it in the window. */
 export interface ReleaseCalendarEntry<R> {
+  /** The game as selected. */
   game: R;
   /** The release that places the game in the calendar: the most precise one, then the earliest. */
   release: CalendarRelease;

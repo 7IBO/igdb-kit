@@ -72,9 +72,16 @@ export interface LanguagesOptions {
  * audio row, 51% no subtitles row. Empty when IGDB has no language data (39% of main games).
  *
  * ```ts
- * const game = await igdb.games.select("language_supports.language.native_name",
- *   "language_supports.language.locale", "language_supports.language_support_type").findByIdOrThrow(1942);
- * languages(game).filter((l) => l.audio).map((l) => l.language.native_name); // ["Polski", "Deutsch", "English (US)", ...]
+ * const game = await igdb.games
+ *   .select(
+ *     "language_supports.language.native_name",
+ *     "language_supports.language.locale",
+ *     "language_supports.language_support_type",
+ *   )
+ *   .findByIdOrThrow(1942);
+ * languages(game)
+ *   .filter((l) => l.audio)
+ *   .map((l) => l.language.native_name); // ["Polski", "Deutsch", "English (US)", ...]
  * ```
  */
 export function languages<G extends object>(

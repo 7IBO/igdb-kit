@@ -52,6 +52,7 @@ const releaseLabels: Record<string, [tbd: string, quarter: QuarterLabel]> = {
  */
 export type FormatReleaseDateInput =
   | {
+      /** How much of the date is known: `"day"`, `"month"`, `"quarter"`, `"year"` or `"tbd"`. */
       precision: ReleasePrecision;
       /** First day of the period; `null` for `tbd`. */
       start: DateInput | null;
@@ -61,6 +62,7 @@ export type FormatReleaseDateInput =
       quarter?: number | null | undefined;
     }
   | {
+      /** How much of the date is known: `"day"`, `"month"`, `"quarter"`, `"year"` or `"tbd"`. */
       precision: ReleasePrecision;
       /** Any day of the period, such as IGDB's `release_dates.date`; `null` or `undefined` for `tbd`. */
       date: DateInput | null | undefined;
@@ -81,7 +83,10 @@ export type FormatReleaseDateInput =
  * ```ts
  * const release = releaseDate(game, { locale: "fr-FR" });
  * if (release) formatReleaseDate(release, { locale: "fr-FR" }); // "28 janv. 2021"
- * formatReleaseDate({ date: "2026-12-31", precision: "quarter" }, { locale: "fr-FR" }); // "T4 2026"
+ * formatReleaseDate(
+ *   { date: "2026-12-31", precision: "quarter" },
+ *   { locale: "fr-FR" },
+ * ); // "T4 2026"
  * ```
  */
 export function formatReleaseDate(
@@ -131,6 +136,10 @@ const releaseRegionCodes: Record<number, [code: string, english: string]> = {
 /**
  * The name of a `ReleaseDateRegion` in the user's language: "Europe", "Amérique du Nord", "Japon",
  * "Monde" for worldwide. Null for an id added to IGDB after this version.
+ *
+ * ```ts
+ * releaseRegionName(ReleaseDateRegion.NorthAmerica, "fr-FR"); // "Amérique du Nord"
+ * ```
  */
 export function releaseRegionName(region: number, locale: Locale): string | null {
   const known = releaseRegionCodes[region];
@@ -141,6 +150,11 @@ export function releaseRegionName(region: number, locale: Locale): string | null
 /**
  * The name of a country from an ISO 3166-1 code, numeric as IGDB stores them (`companies.country`,
  * `external_games.countries`: 250) or alpha-2 (`"FR"`): "France", "Frankreich". Null when unknown.
+ *
+ * ```ts
+ * countryName(250, "fr-FR"); // "France"
+ * countryName("DE", "en-US"); // "Germany"
+ * ```
  */
 export function countryName(country: number | string, locale: Locale): string | null {
   const letters = typeof country === "number" ? alpha2(country) : country.toUpperCase();
@@ -202,6 +216,11 @@ export interface LanguageNameOptions {
  * The name of a language in the user's language: "français", "anglais britannique", "chinois
  * simplifié". Takes a `Language` id, IGDB's `languages.locale` (`"zh-TW"`, `"es-MX"`) or any BCP 47
  * tag. Names are as `Intl` writes them, in lowercase in some languages. Null when unknown.
+ *
+ * ```ts
+ * languageName("zh-TW", "fr-FR"); // "chinois traditionnel"
+ * languageName(Language.Japanese, "en-US", { native: true }); // "日本語"
+ * ```
  */
 export function languageName(
   language: number | Locale,
@@ -260,13 +279,16 @@ const timeZones: Record<string, string> = {
 };
 
 export interface EventTimeOptions {
+  /** The user's locale: `"fr-FR"`. */
   locale: Locale;
   /** IANA zone to show the time in, such as the user's. Default: the event's own zone. */
   timeZone?: string | undefined;
 }
 
 export interface EventTime {
+  /** When the event starts, null when IGDB has no time. */
   start: Date | null;
+  /** When it ends, null when IGDB has no time. */
   end: Date | null;
   /** The event's zone as an IANA name (`"America/Los_Angeles"` for IGDB's `"PST"`), null when unknown. */
   timeZone: string | null;
@@ -280,7 +302,9 @@ export interface EventTime {
  * turned into an IANA zone here: Bun rejects most of them.
  *
  * ```ts
- * const event = await igdb.events.select("name", "start_time", "end_time", "time_zone").findByIdOrThrow(1);
+ * const event = await igdb.events
+ *   .select("name", "start_time", "end_time", "time_zone")
+ *   .findByIdOrThrow(1);
  * eventTime(event, { locale: "fr-FR", timeZone: "Europe/Paris" }).text; // "10 juin 2026, 19:00 UTC+2"
  * ```
  */

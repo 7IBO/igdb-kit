@@ -54,6 +54,7 @@ export interface CompaniesInput {
 type CompanyOf<G> = NonNullable<ItemOf<G, "involved_companies"> extends { company?: infer C } ? C : never>;
 
 export interface GameCompanies<C> {
+  /** Studios that made the game. */
   developers: C[];
   /** Often several: one per region (WB Games, Bandai Namco, Spike Chunsoft... for The Witcher 3). */
   publishers: C[];
@@ -69,8 +70,15 @@ export interface GameCompanies<C> {
  * Empty lists mean IGDB lists none, which is the case for about half of all games.
  *
  * ```ts
- * const game = await igdb.games.select("involved_companies.company.name", "involved_companies.developer",
- *   "involved_companies.publisher", "involved_companies.porting", "involved_companies.supporting").findByIdOrThrow(1942);
+ * const game = await igdb.games
+ *   .select(
+ *     "involved_companies.company.name",
+ *     "involved_companies.developer",
+ *     "involved_companies.publisher",
+ *     "involved_companies.porting",
+ *     "involved_companies.supporting",
+ *   )
+ *   .findByIdOrThrow(1942);
  * companies(game).developers.map((c) => c.name); // ["CD Projekt RED"]
  * ```
  */

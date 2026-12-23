@@ -67,6 +67,7 @@ type LocalizedNameRequires<G> = Requires<G, "name"> &
   RequiresIfSelected<G, "alternative_names", AlternativeNameFields>;
 
 export interface LocalizedName {
+  /** The name to show. */
   name: string;
   /**
    * Where the name comes from: the game's localization for the locale's language (`ja-JP`,
@@ -91,6 +92,13 @@ const regionLanguages: Record<number, string> = { [Region.Korea]: "ko-KR", [Regi
  * The localization of a game for a locale (`ja-JP`, `ko`, `en-GB`): the one of its language
  * (Japan, Korea), else Europe for a European country. It can have no `name` (8% of them only carry a
  * regional `cover`). Null when there is none, as for 89% of games.
+ *
+ * ```ts
+ * const game = await igdb.games
+ *   .select(...localizedNameFields())
+ *   .findByIdOrThrow(1025);
+ * localization(game, "ja-JP")?.name; // "The Legend of Zelda 2: リンクの冒険"
+ * ```
  */
 export function localization<G extends object>(
   game: G & Requires<G, LocalizationFields>,
@@ -120,8 +128,15 @@ export function localization<G extends object>(
  * "Spanish title" where `resolveLocale()` picks Latin American Spanish (`es-419`, `es-MX`, `es-US`).
  *
  * ```ts
- * const game = await igdb.games.select("name", "game_localizations.name", "game_localizations.region",
- *   "alternative_names.name", "alternative_names.comment").findByIdOrThrow(1942);
+ * const game = await igdb.games
+ *   .select(
+ *     "name",
+ *     "game_localizations.name",
+ *     "game_localizations.region",
+ *     "alternative_names.name",
+ *     "alternative_names.comment",
+ *   )
+ *   .findByIdOrThrow(1942);
  * localizedName(game, "ja-JP"); // { name: "ウィッチャー3 ワイルドハント", source: "localization", language: "ja-JP", variant: null }
  * localizedName(game, "pl-PL"); // { name: "Wiedźmin 3: Dziki Gon", source: "alternative_name", language: "pl", variant: null }
  * ```
@@ -172,8 +187,13 @@ export interface LocalizedCover {
  * `covers` by game misses it.
  *
  * ```ts
- * const game = await igdb.games.select("cover.image_id", "game_localizations.region",
- *   "game_localizations.cover.image_id").findByIdOrThrow(1942);
+ * const game = await igdb.games
+ *   .select(
+ *     "cover.image_id",
+ *     "game_localizations.region",
+ *     "game_localizations.cover.image_id",
+ *   )
+ *   .findByIdOrThrow(1942);
  * imageUrl(localizedCover(game, "ja-JP")?.image_id, "cover_big");
  * ```
  */

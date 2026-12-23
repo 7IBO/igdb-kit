@@ -114,7 +114,9 @@ export interface LabelRow {
 
 /** One option of {@link Labels.entries}: an id of the table and its label. */
 export interface LabelEntry<Id extends number = number> {
+  /** The row's id in IGDB. */
   id: Id;
+  /** Its label in the user's language. */
   label: string;
 }
 
@@ -124,12 +126,37 @@ export interface Labels {
    * `label("genres", 12, "fr-FR")` is "Jeu de rôle (RPG)". English when no dictionary has it, the
    * row's own label for an id added to IGDB after this version, null for an unknown id without one.
    * A known id, such as `Genre.RolePlayingRPG`, always has a label: the result is then a `string`.
+   *
+   * ```ts
+   * const labels = createLabels([fr]);
+   * labels.label("genres", Genre.RolePlayingRPG, "fr-FR"); // "Jeu de rôle (RPG)"
+   * ```
    */
   label<T extends LabelTable>(table: T, row: KnownId<T>, locale: Locale): string;
   label<T extends LabelTable>(table: T, row: LabelInput, locale: Locale): string | null;
-  /** The description of a release status or collection type, as {@link Labels.label} does labels. */
+  /**
+   * The description of a release status or collection type, as {@link Labels.label} does labels.
+   *
+   * ```ts
+   * const labels = createLabels([fr]);
+   * labels.description(
+   *   "release_date_statuses",
+   *   ReleaseDateStatus.Cancelled,
+   *   "fr-FR",
+   * );
+   * // "Statut indiquant quand le jeu a été annulé sur une plateforme et dans une région données."
+   * ```
+   */
   description<T extends DescribedTable>(table: T, row: KnownId<T>, locale: Locale): string;
   description<T extends DescribedTable>(table: T, row: LabelInput, locale: Locale): string | null;
-  /** Every id of a table with its label, in IGDB's id order: the options of a filter. */
+  /**
+   * Every id of a table with its label, in IGDB's id order: the options of a filter.
+   *
+   * ```ts
+   * const labels = createLabels([fr]);
+   * labels.entries("game_modes", "fr-FR");
+   * // [{ id: 1, label: "Solo" }, { id: 2, label: "Multijoueur" }, …]
+   * ```
+   */
   entries<T extends LabelTable>(table: T, locale: Locale): LabelEntry<LabelIds[T]>[];
 }

@@ -27,6 +27,7 @@ export interface GameRating {
   value: number;
   /** The votes or reviews behind it. */
   count: number;
+  /** Whose rating it is: users, critics, or both together. */
   source: RatingSource;
 }
 
@@ -61,8 +62,13 @@ function minimum(value: unknown): number {
  * string must be converted.
  *
  * ```ts
- * const game = await igdb.games.select("name", ...ratingFields("critics", "users")).findByIdOrThrow(1942);
- * ratingOf(game, { prefer: ["critics", "users"], minCount: { critics: 3, users: 20 } });
+ * const game = await igdb.games
+ *   .select("name", ...ratingFields("critics", "users"))
+ *   .findByIdOrThrow(1942);
+ * ratingOf(game, {
+ *   prefer: ["critics", "users"],
+ *   minCount: { critics: 3, users: 20 },
+ * });
  * // { value, count, source: "critics" }, or the users' rating when fewer than 3 critics rated it
  * ```
  */

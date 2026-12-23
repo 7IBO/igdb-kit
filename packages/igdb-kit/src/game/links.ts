@@ -26,9 +26,11 @@ export interface WebsiteLinksInput {
 export type WebsiteKind = "official" | "wiki" | "social" | "store" | "other";
 
 export interface WebsiteLink {
+  /** What the site is for. */
   kind: WebsiteKind;
   /** `WebsiteType` id; `label("website_types", type, locale)` of `igdb-kit/i18n` names it. */
   type: number | null;
+  /** Its address. */
   url: string;
   /** `websites.trusted` when selected, else null. IGDB never trusts official sites, wikis and console stores. */
   trusted: boolean | null;
@@ -76,7 +78,9 @@ const allKinds: readonly WebsiteKind[] = ["official", "wiki", "social", "store",
  * `storeLinks()`.
  *
  * ```ts
- * const game = await igdb.games.select("websites.type", "websites.url").findByIdOrThrow(1942);
+ * const game = await igdb.games
+ *   .select("websites.type", "websites.url")
+ *   .findByIdOrThrow(1942);
  * websiteLinks(game, { kinds: ["official", "social"] });
  * // [{ kind: "official", type: 1, url: "http://www.thewitcher.com", trusted: null }, { kind: "social", type: 4, ... }]
  * ```
@@ -133,6 +137,7 @@ export interface WikipediaLink {
 }
 
 export interface WikipediaLinkOptions {
+  /** The user's locale: `"fr-FR"` for the French article. */
   locale: Locale;
   /** Fall back on the English article. Default true. */
   english?: boolean | undefined;
@@ -156,7 +161,9 @@ const wikipediaCodes: Record<string, string> = {
  * about 4% of IGDB's Wikipedia links were in another language than English, most of them Japanese.
  *
  * ```ts
- * const game = await igdb.games.select(...wikipediaLinkFields()).findByIdOrThrow(id);
+ * const game = await igdb.games
+ *   .select(...wikipediaLinkFields())
+ *   .findByIdOrThrow(id);
  * wikipediaLink(game, { locale: "ja-JP" }); // { url: "https://ja.wikipedia.org/wiki/…", language: "ja", match: "locale" }
  * ```
  */
@@ -218,6 +225,7 @@ export interface VideoLinksInput {
 export type VideoKind = "trailer" | "gameplay" | "teaser" | "intro" | "other";
 
 export interface VideoLink {
+  /** What the video shows, read from its name. */
   kind: VideoKind;
   /** IGDB's name ("Launch Trailer", "Gameplay Video"), in English; null on 2.4% of videos. */
   name: string | null;
@@ -245,7 +253,9 @@ const videoKinds: [VideoKind, RegExp][] = [
  * gameplay video or demo, an intro, or anything else (developer diaries, interviews).
  *
  * ```ts
- * const game = await igdb.games.select("videos.video_id", "videos.name").findByIdOrThrow(119133);
+ * const game = await igdb.games
+ *   .select("videos.video_id", "videos.name")
+ *   .findByIdOrThrow(119133);
  * videoLinks(game).find((v) => v.kind === "trailer")?.embedUrl; // "https://www.youtube.com/embed/D1mDo1CEMuE"
  * ```
  */

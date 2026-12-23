@@ -85,7 +85,9 @@ function storeIdOf(source: number, uid: string): StoreId | null {
  * or both, as GTA V's is: `storeId` gives each as the same `xbox360_product`.
  *
  * ```ts
- * const game = await igdb.games.select("external_games.external_game_source", "external_games.uid").findByIdOrThrow(1942);
+ * const game = await igdb.games
+ *   .select("external_games.external_game_source", "external_games.uid")
+ *   .findByIdOrThrow(1942);
  * externalIds(game, ExternalGameSource.GOG).map((e) => e.uid); // ["1207664663", "1207664643"]
  * externalIds(game, ExternalGameSource.Microsoft)[0]?.storeId; // { store: "xbox", kind: "product", id: "BR765873CQJD" }
  * ```
@@ -118,6 +120,13 @@ export function externalIds<G extends object>(
  * be an Xbox 360 one, `"xbox360"` and a uuid, before the Microsoft Store id: GTA V's is. For the
  * Microsoft Store id, read
  * `externalIds(game, ExternalGameSource.Microsoft).find((e) => e.storeId?.kind === "product")?.uid`.
+ *
+ * ```ts
+ * const game = await igdb.games
+ *   .select(...externalIdFields())
+ *   .findByIdOrThrow(1942);
+ * externalId(game, ExternalGameSource.Steam); // "292030"
+ * ```
  */
 export function externalId<G extends object>(
   game: G & Requires<G, ExternalIdFields>,

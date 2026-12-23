@@ -9,7 +9,14 @@ export type WebhookEntity<N extends EndpointName> = SelectResult<Endpoints[N], "
 /** One delivery received from IGDB, typed by endpoint and operation. */
 export type WebhookEvent<N extends EndpointName = EndpointName> = {
   [K in N]:
-    | { endpoint: K; operation: "create" | "update"; data: WebhookEntity<K> }
+    | {
+        /** The endpoint of the row that changed: `"games"`. */
+        endpoint: K;
+        /** What happened to it. */
+        operation: "create" | "update";
+        /** The row, every field, its relations as ids; `{ id }` alone after a deletion. */
+        data: WebhookEntity<K>;
+      }
     | { endpoint: K; operation: "delete"; data: { id: number } };
 }[N];
 
@@ -55,6 +62,18 @@ function checkSecret(headers: HeaderSource, secret: string): void {
  * Checks that a delivery comes from IGDB (its `X-Secret` header) and returns it typed by endpoint
  * and operation. For frameworks without fetch-style requests (Express, Fastify); otherwise use
  * `webhookHandler`.
+ *
+ * ```ts
+ * app.post("/igdb", express.json(), (req, res) => {
+ *   const { headers, body, url } = req;
+ *   const event = parseWebhook(
+ *     { headers, body, url },
+ *     process.env.IGDB_WEBHOOK_SECRET!,
+ *   );
+ *   console.log(event.endpoint, event.operation, event.data.id); // "games" "update" 1942
+ *   res.sendStatus(200);
+ * });
+ * ```
  */
 export function parseWebhook(delivery: WebhookDelivery, secret: string): WebhookEvent {
   checkSecret(delivery.headers, secret);
@@ -86,6 +105,7 @@ function normalizeEndpoint(value: string): string {
 }
 
 export interface WebhookHandlerOptions<N extends EndpointName> {
+  /** The secret the webhooks were registered with. */
   secret: string;
   /** Called for each verified delivery. IGDB retries when this throws (the handler answers 500). */
   onEvent: (event: WebhookEvent<N>) => unknown;
@@ -101,6 +121,17 @@ export interface WebhookHandlerOptions<N extends EndpointName> {
  * `Bun.serve`, Hono (`c.req.raw`), Next.js route handlers, Deno or Cloudflare Workers. Answers 401 on
  * a wrong secret, before reading the body; 413 on a body above `maxBodyBytes`; 400 on an unreadable
  * delivery; 200 once `onEvent` resolves.
+ *
+ * ```ts
+ * const handler = webhookHandler<"games">({
+ *   secret: process.env.IGDB_WEBHOOK_SECRET!,
+ *   onEvent: async (event) => {
+ *     if (event.operation === "delete") await db.removeGame(event.data.id);
+ *     else await db.saveGame(event.data);
+ *   },
+ * });
+ * Bun.serve({ routes: { "/igdb": { POST: handler } } });
+ * ```
  */
 export function webhookHandler<N extends EndpointName = EndpointName>(
   options: WebhookHandlerOptions<N>,

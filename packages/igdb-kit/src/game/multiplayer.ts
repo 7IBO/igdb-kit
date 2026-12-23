@@ -61,14 +61,17 @@ export interface Multiplayer {
   platform: number | null;
   /** Most players in online multiplayer. */
   onlineMax: number | null;
+  /** Online co-op. */
   onlineCoop: boolean | null;
   /** Most players in online co-op. */
   onlineCoopMax: number | null;
   /** Most players in offline (local) multiplayer. */
   offlineMax: number | null;
+  /** Offline (local) co-op. */
   offlineCoop: boolean | null;
   /** Most players in offline (local) co-op. */
   offlineCoopMax: number | null;
+  /** Co-op over a local network. */
   lanCoop: boolean | null;
   /** Offline split screen. */
   splitscreen: boolean | null;
@@ -84,7 +87,9 @@ export interface Multiplayer {
  * applies to every platform, else null.
  *
  * ```ts
- * const game = await igdb.games.select("multiplayer_modes.*").findByIdOrThrow(1121); // Watch Dogs
+ * const game = await igdb.games
+ *   .select("multiplayer_modes.*")
+ *   .findByIdOrThrow(1121); // Watch Dogs
  * multiplayer(game, Platform.XboxOne); // { onlineMax: 8, onlineCoop: true, onlineCoopMax: null, ... }
  * ```
  */

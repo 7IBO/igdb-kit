@@ -125,9 +125,11 @@ const categories: Record<number, [organization: number, label: string, minimumAg
  * When an organization rated a game twice, the strictest rating wins.
  *
  * ```ts
- * const game = await igdb.games.select("age_ratings.organization", "age_ratings.rating_category").findByIdOrThrow(1942);
+ * const game = await igdb.games
+ *   .select("age_ratings.organization", "age_ratings.rating_category")
+ *   .findByIdOrThrow(1942);
  * ageRating(game, AgeRatingOrganization.PEGI); // { label: "18", minimumAge: 18, ... }
- * ageRating(game, { locale: "ja-JP" });          // { organization: 3, label: "Z", minimumAge: 18, ... }
+ * ageRating(game, { locale: "ja-JP" }); // { organization: 3, label: "Z", minimumAge: 18, ... }
  * ```
  */
 export function ageRating<G extends object>(
@@ -148,7 +150,16 @@ export function ageRating<G extends object>(
   return null;
 }
 
-/** Every age rating of a game, one per organization (the strictest when there are two). */
+/**
+ * Every age rating of a game, one per organization (the strictest when there are two).
+ *
+ * ```ts
+ * const game = await igdb.games
+ *   .select(...ageRatingFields())
+ *   .findByIdOrThrow(1942);
+ * ageRatings(game).map((r) => r.label); // ["R 18+", "18", "Z", "16", "18", "19+", "M"]
+ * ```
+ */
 export function ageRatings<G extends object>(
   game: G & Requires<G, AgeRatingFields | DescriptorPath<G>>,
 ): GameAgeRating<ItemOf<G, "age_ratings">>[] {

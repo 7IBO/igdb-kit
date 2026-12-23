@@ -12,6 +12,7 @@ export type ReleasePrecision = "day" | "month" | "quarter" | "year" | "tbd";
  * Every field is there, `null` when it does not apply.
  */
 export interface ReleaseDetails {
+  /** What IGDB knows of the date: the day, or only its month, quarter or year; `tbd` when nothing. */
   precision: ReleasePrecision;
   /** First day of the period, at 00:00 UTC (the day itself for `day`). `null` when `tbd`. */
   start: Date | null;

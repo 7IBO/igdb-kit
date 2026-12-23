@@ -55,6 +55,7 @@ export type AlternativeNameVariant =
 
 /** What {@link parseAlternativeName} reads from a comment. */
 export interface AlternativeNameInfo {
+  /** What the name is: a title in a language, an abbreviation, a working title… */
   kind: AlternativeNameKind;
   /**
    * BCP 47 tag of the language or market the comment names: `"ja"`, `"zh-Hans"`, `"zh-TW"`,
@@ -63,12 +64,14 @@ export interface AlternativeNameInfo {
    * the `locale` of {@link alternativeTitles} says whether it is.
    */
   language: string | null;
+  /** Which form of the title it is, null when the comment does not say. */
   variant: AlternativeNameVariant | null;
 }
 
 /** An alternative name with what its comment says, from {@link alternativeTitles}. */
 export interface AlternativeTitle<R = { name?: string | undefined; comment?: string | undefined }>
   extends AlternativeNameInfo {
+  /** The name as IGDB writes it. */
   name: string;
   /** IGDB's free-text comment, null when there is none. */
   comment: string | null;
@@ -220,8 +223,8 @@ const kindOfVariant: Partial<Record<AlternativeNameVariant, AlternativeNameKind>
  *
  * ```ts
  * parseAlternativeName("Japanese title - romanization"); // { kind: "language", language: "ja", variant: "romanized" }
- * parseAlternativeName("Chinese title - traditional");   // { kind: "language", language: "zh-Hant", variant: null }
- * parseAlternativeName("Steam title");                   // { kind: "platform", language: null, variant: null }
+ * parseAlternativeName("Chinese title - traditional"); // { kind: "language", language: "zh-Hant", variant: null }
+ * parseAlternativeName("Steam title"); // { kind: "platform", language: null, variant: null }
  * ```
  */
 export function parseAlternativeName(comment: string | null | undefined): AlternativeNameInfo {
@@ -254,6 +257,14 @@ export function parseAlternativeName(comment: string | null | undefined): Altern
  * language: a "Russian title" in Latin letters has the `language` `"ru"` and the `locale` null.
  * `localizedName()` picks among the names with a locale, without abbreviations, unofficial,
  * working and former titles.
+ *
+ * ```ts
+ * const game = await igdb.games
+ *   .select(...alternativeNameFields())
+ *   .findByIdOrThrow(1020);
+ * const short = alternativeTitles(game).filter((t) => t.kind === "abbreviation");
+ * short.map((t) => t.name); // ["GTA 5", "GTA V", "GTAV", "GTA5"]
+ * ```
  */
 export function alternativeTitles<G extends object>(
   game: G & Requires<G, AlternativeNameFields>,

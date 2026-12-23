@@ -49,6 +49,13 @@ class Refused extends Error {
  * (`createIGDB({ proxyUrl })`) query IGDB without seeing your credentials. Mount it on a catch-all
  * route (`/api/igdb/*`): the last path segment names the endpoint (`games`, `games/count`, `multiquery`).
  * Only Apicalypse reads are forwarded, never the webhooks API.
+ *
+ * ```ts
+ * // app/api/igdb/[...path]/route.ts in Next.js
+ * export const POST = igdbProxy({ igdb, endpoints: ["games", "platforms"] });
+ * // In the browser
+ * const client = createIGDB({ proxyUrl: "/api/igdb" });
+ * ```
  */
 export function igdbProxy(options: ProxyOptions): (request: Request) => Promise<Response> {
   const forward = (options.igdb as unknown as Record<symbol, Forward | undefined>)[forwardKey];

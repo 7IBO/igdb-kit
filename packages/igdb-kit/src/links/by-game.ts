@@ -65,6 +65,11 @@ export function isGameLinkField(endpoint: EndpointName, field: string): boolean 
 /**
  * The field linking an endpoint's rows to games, read from the schema: `game` first (`game_versions`
  * also has `games`, its editions), then `game_id`, then `games`. Undefined when there is none.
+ *
+ * ```ts
+ * gameLink("release_dates"); // "game"
+ * gameLink("platforms"); // undefined
+ * ```
  */
 export function gameLink(endpoint: EndpointName): string | undefined {
   if (endpoint === "search" || !(endpoint in endpoints)) return undefined;

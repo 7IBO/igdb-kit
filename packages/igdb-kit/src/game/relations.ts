@@ -67,6 +67,7 @@ const relations: Record<number, ParentRelation> = {
 };
 
 export interface ParentGame<P> {
+  /** What the game is to its parent. */
   relation: ParentRelation;
   /** The parent as selected: an id, or an object with the fields selected under it. */
   game: P;
@@ -83,7 +84,14 @@ type ParentOf<G, K extends string> = G extends { readonly [P in K]?: infer V } ?
  * IGDB disappears from an expanded relation, so it reads as no parent.
  *
  * ```ts
- * const dlc = await igdb.games.select("game_type", "parent_game.name", "version_parent.name", "version_title").findByIdOrThrow(240009);
+ * const dlc = await igdb.games
+ *   .select(
+ *     "game_type",
+ *     "parent_game.name",
+ *     "version_parent.name",
+ *     "version_title",
+ *   )
+ *   .findByIdOrThrow(240009);
  * parentGame(dlc); // { relation: "expansion", game: { id: 119133, name: "Elden Ring" }, title: null }
  * ```
  */
@@ -119,7 +127,9 @@ export type GameKind = "main_game" | "bundle" | ParentRelation;
  * language, use `label("game_types", ...)` from `igdb-kit/i18n`, which has no editions.
  *
  * ```ts
- * const game = await igdb.games.select("name", ...gameKindFields()).findByIdOrThrow(119402);
+ * const game = await igdb.games
+ *   .select("name", ...gameKindFields())
+ *   .findByIdOrThrow(119402);
  * gameKind(game); // "edition": The Witcher 3 Complete Edition, typed as a bundle
  * ```
  */
@@ -161,7 +171,9 @@ export type RelatedGameFields = ParentGameFields | RelatedList;
  * with the fields you name selected on each of them and on the parent.
  *
  * ```ts
- * const game = await igdb.games.select("name", ...relatedGameFields("name", "cover.image_id")).findByIdOrThrow(1942);
+ * const game = await igdb.games
+ *   .select("name", ...relatedGameFields("name", "cover.image_id"))
+ *   .findByIdOrThrow(1942);
  * relatedGames(game).expansions.map((g) => g.name); // ["The Witcher 3: Wild Hunt - Blood and Wine", ...]
  * ```
  */
@@ -194,7 +206,9 @@ export type RelatedGames<G> = {
  * them), and the content of a bundle. These need a query of the games that point to it.
  *
  * ```ts
- * const game = await igdb.games.select("name", ...relatedGameFields("name")).findByIdOrThrow(1020);
+ * const game = await igdb.games
+ *   .select("name", ...relatedGameFields("name"))
+ *   .findByIdOrThrow(1020);
  * relatedGames(game).expanded_games; // [{ id: 334254, name: "Grand Theft Auto V Enhanced" }]
  * ```
  */
@@ -237,8 +251,10 @@ export interface GroupedGames<G> {
  * list keeps its own group, and the parent's id goes to `missingParents`. Games come once, by id.
  *
  * ```ts
- * const games = await igdb.games.select("name", "game_type", "parent_game", "version_parent", "version_title")
- *   .where((g) => g.developedBy(1012)).limit(500);
+ * const games = await igdb.games
+ *   .select("name", "game_type", "parent_game", "version_parent", "version_title")
+ *   .where((g) => g.developedBy(1012))
+ *   .limit(500);
  * const { groups } = groupByParent(games);
  * groups.map((g) => `${g.game.name} (${g.members.length} editions and ports)`);
  * ```
@@ -331,7 +347,9 @@ export interface GameFranchises<F> {
  * Zelda franchise.
  *
  * ```ts
- * const game = await igdb.games.select("franchise.name", "franchises.name").findByIdOrThrow(1942);
+ * const game = await igdb.games
+ *   .select("franchise.name", "franchises.name")
+ *   .findByIdOrThrow(1942);
  * franchisesOf(game); // { main: { id: 452, name: "The Witcher" }, others: [] }
  * ```
  */

@@ -5,7 +5,9 @@ import type { RawResponse } from "./query/query";
  * default `memoryCache()`), Redis (`igdb-kit/redis`), a database.
  */
 export interface CacheStore {
+  /** The value kept under the key, null or undefined when there is none or when it is too old. */
   get(key: string): Promise<string | null | undefined>;
+  /** Keeps the value under the key for `ttlMs` milliseconds. */
   set(key: string, value: string, ttlMs: number): Promise<void>;
 }
 
@@ -20,7 +22,17 @@ export interface MemoryCacheOptions {
   maxBytes?: number | undefined;
 }
 
-/** An in-process LRU cache. */
+/**
+ * An in-process LRU cache.
+ *
+ * ```ts
+ * const igdb = createIGDB({
+ *   clientId,
+ *   clientSecret,
+ *   cache: memoryCache({ maxEntries: 200 }),
+ * });
+ * ```
+ */
 export function memoryCache(options: MemoryCacheOptions = {}): CacheStore {
   const maxEntries = options.maxEntries ?? 1000;
   const maxBytes = options.maxBytes ?? 50_000_000;

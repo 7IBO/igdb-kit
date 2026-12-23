@@ -31,6 +31,7 @@ export interface WeightedPopularOptions {
 }
 
 export interface WeightedPopular<R> {
+  /** The game as selected. */
   game: R;
   /**
    * Sum of `weight × value / top value of the type`: each type is scaled to 0..1 before weighting,
@@ -46,8 +47,11 @@ export interface WeightedPopular<R> {
 
 /** One row of `popularitySnapshot()`, ready to store: a day's snapshots make a history IGDB does not keep. */
 export interface PopularitySnapshotRow {
+  /** The game's id. */
   game_id: number;
+  /** What is measured: a `PopularityType` id. */
   popularity_type: number;
+  /** The measure, to compare within one type only. */
   value: number;
   /** 1 for the most popular game of this type; equal values share a rank. */
   rank: number;

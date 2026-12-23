@@ -19,7 +19,12 @@ export type Selection<N extends EndpointName, P extends string> = readonly P[] &
  * queries, views and your own types:
  *
  * ```ts
- * const gameCard = defineSelection("games", "name", "cover.image_id", "platforms.abbreviation");
+ * const gameCard = defineSelection(
+ *   "games",
+ *   "name",
+ *   "cover.image_id",
+ *   "platforms.abbreviation",
+ * );
  * type GameCard = ResultOf<typeof gameCard>;
  * const games = await igdb.games.select(...gameCard, "summary").limit(10);
  * ```

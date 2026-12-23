@@ -30,6 +30,7 @@ export type PlaytimeKind = "hastily" | "normally" | "completely";
 export interface Playtime {
   /** Average time in seconds. */
   seconds: number;
+  /** Which of the three averages it is: main story, with extras, 100%. */
   kind: PlaytimeKind;
   /** Number of submissions behind the averages (1 for 72% of rows), `null` when not selected. */
   count: number | null;
@@ -47,8 +48,10 @@ export interface TimeToBeatOptions {
  * The three averages come from different submissions, so `hastily` can exceed `normally`.
  *
  * ```ts
- * const row = await igdb.game_time_to_beats.select("hastily", "normally", "completely", "count")
- *   .where((t) => t.game_id.eq(1942)).first();
+ * const row = await igdb.game_time_to_beats
+ *   .select("hastily", "normally", "completely", "count")
+ *   .where((t) => t.game_id.eq(1942))
+ *   .first();
  * const time = timeToBeat(row); // { seconds: 254778, kind: "normally", count: 41 }
  * formatPlaytime(time?.seconds); // "71 hr"
  * ```
@@ -90,8 +93,10 @@ export interface Playtimes {
  * to leave thin averages out.
  *
  * ```ts
- * const row = await igdb.game_time_to_beats.select("hastily", "normally", "completely", "count")
- *   .where((t) => t.game_id.eq(1942)).first();
+ * const row = await igdb.game_time_to_beats
+ *   .select("hastily", "normally", "completely", "count")
+ *   .where((t) => t.game_id.eq(1942))
+ *   .first();
  * playtimes(row); // { hastily: 134552, normally: 254778, completely: 581483, count: 41 }
  * ```
  */
@@ -119,6 +124,11 @@ export interface FormatPlaytimeOptions {
  * half-hour steps under ten hours ("2.5 hr"), whole hours above ("71 hr"). Null for a missing, zero,
  * negative or NaN value (IGDB stores 0 for a time not filled in), so give a fallback where a string
  * is needed: `formatPlaytime(time.seconds) ?? "—"`.
+ *
+ * ```ts
+ * formatPlaytime(255_600, { locale: "en-US" }); // "71 hr"
+ * formatPlaytime(9_000, { locale: "fr-FR" }); // "2,5 h"
+ * ```
  */
 export function formatPlaytime(
   seconds: number | undefined | null,

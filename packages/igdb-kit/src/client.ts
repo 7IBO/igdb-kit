@@ -49,7 +49,12 @@ interface CommonClientOptions extends BatcherOptions {
    * 29 s, and the rest leaves time to download a large response.
    */
   attemptTimeoutMs?: number | undefined;
+  /** The `fetch` to send requests with. Default: the global one. */
   fetch?: typeof fetch | undefined;
+  /**
+   * Functions called as requests go, for logs, metrics and alerts: `onRequest`, `onRetry`,
+   * `onRateLimited`, `onAuthError` and `onTokenRefresh`.
+   */
   hooks?: (TransportHooks & { onTokenRefresh?: (info: { expiresAt: number }) => void }) | undefined;
   /**
    * Where `cache()`d responses are kept. Default: in memory, per client. Use `redisCache()` from
@@ -76,6 +81,7 @@ export interface IGDBServerClientOptions extends CommonClientOptions {
   accessToken?: string | undefined;
   /** Where to keep the token. Default: in memory. Use a shared store across processes. */
   tokenStore?: TokenStore | undefined;
+  /** IGDB's address. Default `https://api.igdb.com/v4`. */
   baseUrl?: string | undefined;
   /** Allow running in a browser. Your client secret would be exposed: use `proxyUrl` instead. */
   dangerouslyAllowBrowser?: boolean | undefined;
@@ -113,6 +119,15 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    * single queries take one multiquery and tasks such as `findByIds()` or `popular()` share theirs.
    * Works even when `autoBatch` is off, but not when `multiquery` is false or a proxy refused a
    * multiquery: every query then goes alone.
+   *
+   * ```ts
+   * const { game, total } = await igdb.batch({
+   *   game: igdb.games.select("name").findById(1942),
+   *   total: igdb.games.where((g) => g.rating.gte(90)).count(),
+   * });
+   * game; // { id: 1942, name: "The Witcher 3: Wild Hunt" }
+   * total; // 1272
+   * ```
    */
   batch<T extends BatchInput>(queries: T, options?: Omit<ExecuteOptions, "batch">): Promise<BatchResult<T>>;
   /**
@@ -120,6 +135,15 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    * endpoint, and returns typed hits narrowed by `kind`. Mods, DLCs and editions are left out of game
    * hits by default, and hits are ranked by how well their name matches (IGDB itself returns the most
    * recently indexed first). One request per 500 matches; never batched.
+   *
+   * ```ts
+   * const hits = await igdb.searchAll("zelda", {
+   *   limit: 5,
+   *   select: { game: ["cover.image_id"] },
+   * });
+   * hits[0];
+   * // { kind: "character", id: 14390, name: "Zelda", matched: "name", character: { … } }
+   * ```
    */
   searchAll: SearchAll;
   /** Registers, lists and removes your app's webhooks. */
@@ -130,6 +154,13 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    * popular rows of each type (`ceil(limit / 500)` requests per type); without it every row is read
    * (about 700,000 rows: some 145 multiqueries, 40 s at the default rate limit). A type IGDB returns
    * no rows for is left out. Runs at `background` priority.
+   *
+   * ```ts
+   * const playing = { types: PopularityType.IGDBPlaying, limit: 100 };
+   * for await (const rows of igdb.popularitySnapshot(playing)) {
+   *   await db.saveRanking(rows); // 100 rows of one type, the first of rank 1
+   * }
+   * ```
    */
   popularitySnapshot(
     options?: PopularitySnapshotOptions,
@@ -139,12 +170,25 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    * true`, returns `{ data, total }`: `total` is IGDB's `x-count` header, the matches of the `where`
    * whatever the `limit` (approximate with `search`), and `null` when IGDB sends none, as for a
    * count or a multiquery.
+   *
+   * ```ts
+   * await igdb.raw("games", "fields name; where id = 1942;");
+   * // [{ id: 1942, name: "The Witcher 3: Wild Hunt" }]
+   * ```
    */
   raw<T = unknown>(
     path: string,
     body: string,
-    options: ExecuteOptions & { withCount: true },
-  ): Promise<{ data: T; total: number | null }>;
+    options: ExecuteOptions & {
+      /** Also reads `x-count`, the number of matches. */
+      withCount: true;
+    },
+  ): Promise<{
+    /** What IGDB answered. */
+    data: T;
+    /** The number of matches, or null when IGDB does not say it. */
+    total: number | null;
+  }>;
   raw<T = unknown>(
     path: string,
     body: string,
@@ -167,18 +211,33 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    *     characters: igdb.characters.select("name", "mug_shot.image_id"),
    *   },
    * });
-   * await gamePage.findById(1942);                    // one multiquery
+   * await gamePage.findById(1942); // one multiquery
    * await gamePage.where((g) => g.rating.gte(90)).limit(20); // games, then all their links at once
    * ```
    */
   defineView<P extends string = never, W extends ViewLinks = Record<never, never>>(
     endpoint: "games",
-    definition: { select?: readonly FieldPath<Game, P>[]; with?: W & NoGameFields },
+    definition: {
+      /** The games' own fields, as in `select()`. */
+      select?: readonly FieldPath<Game, P>[];
+      /** What to attach to each game: a query per key, which finds its rows by their link to games. */
+      with?: W & NoGameFields;
+    },
   ): View<SelectResult<Game, P>, W>;
   /**
    * Replaces the ids under `key` in each row by the entities `target` returns, in one batched call:
    * `igdb.expand(games, "platforms", igdb.platforms.select("name"))`. Reference tables (platforms,
    * genres, themes, languages…) are loaded whole and cached for a day, so they usually cost nothing.
+   *
+   * ```ts
+   * const games = await igdb.games.select("name", "platforms").findByIds([1942]);
+   * const [witcher] = await igdb.expand(
+   *   games,
+   *   "platforms",
+   *   igdb.platforms.select("name"),
+   * );
+   * witcher?.platforms?.[0]; // { id: 169, name: "Xbox Series X|S" }
+   * ```
    */
   expand<T extends object, K extends IdKeys<T>, N extends EndpointName, E>(
     rows: readonly T[],
@@ -196,6 +255,20 @@ export type Forward = (
 /** In the global symbol registry so the proxy finds it whichever build (ESM or CJS) made the client. */
 export const forwardKey: unique symbol = Symbol.for("igdb-kit.forward");
 
+/**
+ * Creates the client. It has a query for each of IGDB's endpoints (`igdb.games`, `igdb.platforms`…),
+ * `batch()`, `searchAll()`, `defineView()` and `webhooks`. It asks Twitch for the token and renews
+ * it, stays under IGDB's rate limit, retries what can be, and groups the queries sent together.
+ *
+ * ```ts
+ * const igdb = createIGDB({
+ *   clientId: process.env.TWITCH_CLIENT_ID!,
+ *   clientSecret: process.env.TWITCH_CLIENT_SECRET!,
+ * });
+ * await igdb.games.select("name").findById(1942);
+ * // { id: 1942, name: "The Witcher 3: Wild Hunt" }
+ * ```
+ */
 export function createIGDB(options: IGDBClientOptions): IGDBClient {
   const transport = options.proxyUrl === undefined ? directTransport(options) : proxyTransport(options);
   const batcher = new Batcher((path, body, sendOptions) => transport.send(path, body, sendOptions), {

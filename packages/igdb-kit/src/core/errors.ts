@@ -13,6 +13,7 @@ export interface IGDBErrorOptions {
   details?: ApicalypseErrorDetail[] | undefined;
   /** The Apicalypse body of the failing request, when there is one. */
   query?: string | undefined;
+  /** The endpoint asked: `"games"`. */
   endpoint?: string | undefined;
   cause?: unknown;
 }
@@ -20,9 +21,13 @@ export interface IGDBErrorOptions {
 /** Base class of every error thrown by igdb-kit. */
 export class IGDBError extends Error {
   override name = "IGDBError";
+  /** The HTTP status, when IGDB, Twitch or a proxy answered. */
   readonly status: number | undefined;
+  /** What IGDB says of the error, one entry per problem; empty when it says nothing. */
   readonly details: ApicalypseErrorDetail[];
+  /** The Apicalypse text of the failing request, when there is one. */
   readonly query: string | undefined;
+  /** The endpoint asked, when there is one: `"games"`. */
   readonly endpoint: string | undefined;
 
   constructor(message: string, options: IGDBErrorOptions = {}) {
@@ -139,11 +144,21 @@ function toDetail(entry: unknown): ApicalypseErrorDetail[] {
  * Turns an IGDB error response into a typed error. IGDB uses two shapes: an array of
  * `{ title, status, cause }` for Apicalypse errors, and `{ message }` from the API gateway (401, 429).
  * The status alone is not enough: a `limit` above 500 is a 403 that has nothing to do with auth.
+ *
+ * ```ts
+ * errorFromResponse(429, '{"message":"Too Many Requests"}') instanceof
+ *   RateLimitError; // true
+ * ```
  */
 export function errorFromResponse(
   status: number,
   bodyText: string,
-  context: { endpoint?: string | undefined; query?: string | undefined } = {},
+  context: {
+    /** The endpoint asked, kept on the error. */
+    endpoint?: string | undefined;
+    /** The Apicalypse text sent, kept on the error. */
+    query?: string | undefined;
+  } = {},
 ): IGDBError {
   let parsed: unknown;
   try {

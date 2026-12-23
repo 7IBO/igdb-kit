@@ -90,6 +90,7 @@ export type ReleaseMatch =
  * release, plus how it was found and the row itself.
  */
 export interface GameRelease<R = ReleaseDateRow> extends ReleaseDetails {
+  /** How the date answers the region asked for. */
   match: ReleaseMatch;
   /** The `release_dates` row as selected. */
   row: R;
@@ -129,7 +130,9 @@ export interface ReleaseDateOptions {
  * unless `statuses` asks for them. Returns null when no row matches, as for a game that was cancelled.
  *
  * ```ts
- * const game = await igdb.games.select("name", "release_dates.*").findByIdOrThrow(1942);
+ * const game = await igdb.games
+ *   .select("name", "release_dates.*")
+ *   .findByIdOrThrow(1942);
  * releaseDate(game, { locale: "fr-FR", platform: Platform.NintendoSwitch });
  * // { precision: "day", start, year: 2021, month: 1, day: 28, status: 6, region: 8, match: "worldwide", ... }
  * ```
@@ -146,6 +149,14 @@ export function releaseDate<G extends object>(
  * One release per platform, chosen as {@link releaseDate} does, sorted by date (TBD last). For a
  * "Released on" list: `PC: May 19, 2015 · Switch: Jan 28, 2021`. A platform the game was cancelled
  * on, or that only has offline dates, is left out unless `statuses` asks for them.
+ *
+ * ```ts
+ * const game = await igdb.games
+ *   .select(...releaseDateFields())
+ *   .findByIdOrThrow(1942);
+ * releasesByPlatform(game).map((r) => [r.platform, r.human]);
+ * // [[48, "May 19, 2015"], [49, "May 19, 2015"], [6, "May 19, 2015"], [130, "Jan 28, 2021"], …]
+ * ```
  */
 export function releasesByPlatform<G extends object>(
   game: G & Requires<G, ReleaseDateFields>,
@@ -176,6 +187,14 @@ function byDate(a: ReleaseDetails, b: ReleaseDetails): number {
  * included as their own region), sorted by date. For "Japan: Jun 24, 2021 · Worldwide: Sep 17, 2020"
  * when a platform's date changes with the region, as it does for 18% of the 1,000 most popular games.
  * A region with only cancelled or offline dates is left out unless `statuses` asks for them.
+ *
+ * ```ts
+ * const game = await igdb.games
+ *   .select(...releaseDateFields())
+ *   .findByIdOrThrow(7346);
+ * const releases = regionalReleases(game, { platform: Platform.NintendoSwitch });
+ * releases.map((r) => [r.region, r.human]); // [[8, "Mar 03, 2017"], [10, "Oct 25, 2022"]]
+ * ```
  */
 export function regionalReleases<G extends object>(
   game: G & Requires<G, ReleaseDateFields>,

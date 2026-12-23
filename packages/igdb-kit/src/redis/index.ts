@@ -17,7 +17,15 @@ export type RedisLike =
   | { sendCommand(args: string[]): Promise<unknown> }
   | { send(command: string, args: string[]): Promise<unknown> };
 
-/** Turns any supported Redis client into a raw command function. */
+/**
+ * Turns any supported Redis client into a raw command function: ioredis, node-redis, Bun's
+ * `RedisClient`, or a function of yours that sends one raw command.
+ *
+ * ```ts
+ * const send = redisCommand(redis);
+ * await send(["GET", "my-key"]);
+ * ```
+ */
 export function redisCommand(client: RedisLike): RedisCommand {
   if (typeof client === "function") return client;
   // ioredis also has a `sendCommand`, but it takes a Command object: check `call` first.
@@ -59,6 +67,11 @@ export interface RedisTokenStoreOptions {
  * Keeps the app access token in Redis, so every process and server shares one token instead of each
  * asking Twitch for its own (Twitch keeps only 25 active tokens per app). Includes the lock that lets
  * a single process renew it.
+ *
+ * ```ts
+ * const tokenStore = redisTokenStore(redis, { clientId });
+ * const igdb = createIGDB({ clientId, clientSecret, tokenStore });
+ * ```
  */
 export function redisTokenStore(client: RedisLike, options: RedisTokenStoreOptions): TokenStore {
   const send = redisCommand(client);
@@ -95,7 +108,13 @@ export interface RedisCacheOptions {
   prefix?: string | undefined;
 }
 
-/** Keeps cached responses in Redis, shared by every process. Pass it as the client's `cache` option. */
+/**
+ * Keeps cached responses in Redis, shared by every process. Pass it as the client's `cache` option.
+ *
+ * ```ts
+ * const igdb = createIGDB({ clientId, clientSecret, cache: redisCache(redis) });
+ * ```
+ */
 export function redisCache(client: RedisLike, options: RedisCacheOptions = {}): CacheStore {
   const send = redisCommand(client);
   const prefix = `${options.prefix ?? DEFAULT_PREFIX}:cache:`;
@@ -218,10 +237,12 @@ export class RedisLimiter implements Limiter {
     this.leaseMs = options.leaseMs ?? 60_000;
   }
 
+  /** Requests waiting for their turn in this process. */
   get queued(): number {
     return this.queues.interactive.length + this.queues.background.length;
   }
 
+  /** Resolves with a release function once a request may start. */
   acquire(options: AcquireOptions = {}): Promise<() => void> {
     const { signal, priority = "interactive" } = options;
     if (signal?.aborted) return Promise.reject(signal.reason);
@@ -246,6 +267,7 @@ export class RedisLimiter implements Limiter {
     });
   }
 
+  /** Called on a 429: pauses every process and halves the rate. */
   reportRateLimited(): void {
     const jitter = Math.floor(Math.random() * this.pauseMs);
     this.send([
@@ -320,7 +342,17 @@ export class RedisLimiter implements Limiter {
   }
 }
 
-/** The IGDB quota shared through Redis. Pass it as the client's `limiter` option. */
+/**
+ * The IGDB quota shared through Redis. Pass it as the client's `limiter` option.
+ *
+ * ```ts
+ * const igdb = createIGDB({
+ *   clientId,
+ *   clientSecret,
+ *   limiter: redisLimiter(redis, { clientId }),
+ * });
+ * ```
+ */
 export function redisLimiter(client: RedisLike, options: RedisLimiterOptions): RedisLimiter {
   return new RedisLimiter(client, options);
 }

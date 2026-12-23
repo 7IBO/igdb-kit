@@ -71,10 +71,19 @@ type VersionOf<P> = ItemOf<P, "versions">;
  * `releaseDate()` does for a game. 311 of IGDB's 423 versions have a date.
  *
  * ```ts
- * const nintendoSwitch = await igdb.platforms.select("name", "versions.name",
- *   "versions.platform_version_release_dates.date", "versions.platform_version_release_dates.date_format",
- *   "versions.platform_version_release_dates.release_region").findByIdOrThrow(Platform.NintendoSwitch);
- * platformVersions(nintendoSwitch, { locale: "fr-FR" }).map((v) => [v.version.name, v.release?.year]);
+ * const nintendoSwitch = await igdb.platforms
+ *   .select(
+ *     "name",
+ *     "versions.name",
+ *     "versions.platform_version_release_dates.date",
+ *     "versions.platform_version_release_dates.date_format",
+ *     "versions.platform_version_release_dates.release_region",
+ *   )
+ *   .findByIdOrThrow(Platform.NintendoSwitch);
+ * platformVersions(nintendoSwitch, { locale: "fr-FR" }).map((v) => [
+ *   v.version.name,
+ *   v.release?.year,
+ * ]);
  * // [["Initial version", 2017], ["Switch Lite", 2019], ["OLED Model", 2021]]
  * ```
  */

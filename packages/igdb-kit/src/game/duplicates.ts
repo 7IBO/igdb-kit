@@ -99,7 +99,9 @@ export interface DuplicateCandidate<G> {
    * for products of one store with no id in common, 0.7 for developers with none in common.
    */
   score: number;
+  /** What the two games have in common. */
   reasons: DuplicateReason[];
+  /** What speaks against a duplicate, and lowered the score. */
   conflicts: DuplicateConflict[];
 }
 
@@ -170,7 +172,10 @@ interface Prepared<G> {
  * different games, or of one game on other platforms. Null fields of a local copy read as missing.
  *
  * ```ts
- * const games = await igdb.games.select(...duplicateFields()).where("name = (\"Hades\")").execute();
+ * const games = await igdb.games
+ *   .select(...duplicateFields())
+ *   .where('name = ("Hades")')
+ *   .execute();
  * duplicateCandidates(games); // [{ games: [a, b], score: 0.95, reasons: ["name", "year", ...], conflicts: [] }]
  * ```
  */

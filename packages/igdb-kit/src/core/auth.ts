@@ -13,7 +13,9 @@ export interface StoredToken {
  * lets every process reuse one token, which matters because Twitch keeps only 25 active tokens per app.
  */
 export interface TokenStore {
+  /** The token last kept, or null. */
   get(): Promise<StoredToken | null>;
+  /** Keeps a new token, with `expiresAt` in milliseconds. */
   set(value: StoredToken): Promise<void>;
   /** Removes the token, only if it is still `token` (another process may have renewed it already). */
   delete(token: string): Promise<void>;
@@ -24,7 +26,15 @@ export interface TokenStore {
   lock?(ttlMs: number): Promise<(() => Promise<void>) | null>;
 }
 
-/** The default token store: the token lives in this process only, and each process asks Twitch for its own. */
+/**
+ * The default token store: the token lives in this process only, and each process asks Twitch for its
+ * own.
+ *
+ * ```ts
+ * const tokenStore = memoryTokenStore();
+ * const igdb = createIGDB({ clientId, clientSecret, tokenStore });
+ * ```
+ */
 export function memoryTokenStore(): TokenStore {
   let current: StoredToken | null = null;
   return {

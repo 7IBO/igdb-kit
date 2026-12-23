@@ -28,6 +28,7 @@ export interface WebhookRoute {
 }
 
 export interface WebhookRouterOptions {
+  /** The secret the webhooks were registered with. */
   secret: string;
   /** Largest delivery body read, in bytes, as in `webhookHandler`. Default 1 MB. */
   maxBodyBytes?: number | undefined;
@@ -130,7 +131,11 @@ export class WebhookRouter {
  * const hooks = webhookRouter({ secret: process.env.IGDB_WEBHOOK_SECRET! })
  *   .on("games", ["create", "update"], (game) => db.saveGame(game))
  *   .on("games", "delete", ({ id }) => db.removeGame(id));
- * await igdb.webhooks.ensure({ url: "https://example.com/igdb", secret, routes: hooks.routes });
+ * await igdb.webhooks.ensure({
+ *   url: "https://example.com/igdb",
+ *   secret,
+ *   routes: hooks.routes,
+ * });
  * Bun.serve({ routes: { "/igdb": { POST: hooks.handler } } });
  * ```
  */

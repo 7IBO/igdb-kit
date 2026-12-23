@@ -10,7 +10,9 @@ export type RankChangeRow = Pick<PopularitySnapshotRow, "game_id" | "popularity_
 export type RankChangeStatus = "entered" | "up" | "down" | "same" | "left";
 
 export interface RankChange {
+  /** The game's id. */
   game_id: number;
+  /** The ranking it moved in: a `PopularityType` id. */
   popularity_type: number;
   /**
    * `"entered"`: in the `after` snapshot only; `"left"`: in the `before` snapshot only. With a
@@ -19,7 +21,9 @@ export interface RankChange {
   status: RankChangeStatus;
   /** Places gained: positive for a rise, negative for a fall, 0 for none, null when entered or left. */
   change: number | null;
+  /** Its place and value in the first snapshot, null when it entered. */
   before: { rank: number; value: number } | null;
+  /** Its place and value in the second snapshot, null when it left. */
   after: { rank: number; value: number } | null;
 }
 
@@ -52,6 +56,12 @@ function status(change: number | null, before: unknown, after: unknown): RankCha
  * one entry per game and type, in the order of the types in `after`, each ranked by its rank in
  * `after`, then the games that left by their rank in `before`. A type found in only one snapshot is
  * left out, since IGDB sometimes returns no rows for a type: every game would seem to enter or leave.
+ *
+ * ```ts
+ * const before = [{ popularity_type: 1, game_id: 1942, rank: 3, value: 0.004 }];
+ * const after = [{ popularity_type: 1, game_id: 1942, rank: 1, value: 0.006 }];
+ * rankChanges(before, after); // [{ game_id: 1942, status: "up", change: 2, … }]
+ * ```
  */
 export function rankChanges(before: Iterable<RankChangeRow>, after: Iterable<RankChangeRow>): RankChange[] {
   const old = byType(before);
