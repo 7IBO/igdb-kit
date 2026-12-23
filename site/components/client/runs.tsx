@@ -3,7 +3,11 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { readCreds } from "@/lib/creds";
 import type { Exchange } from "@/lib/exchanges";
+import { UNREACHED } from "@/lib/relay";
+import { fill } from "@/lib/same-rows";
+import { requests } from "@/lib/summary";
 import type { RequestLog } from "../../../packages/igdb-kit/src/index.ts";
+import { JsonView } from "./json";
 import { Seg } from "./seg";
 import { SentList } from "./sent";
 
@@ -11,91 +15,61 @@ type Answer = {
   data?: unknown;
   error?: string | { name: string; message: string };
   calls: RequestLog[];
-  sent?: Exchange[];
+  sent: Exchange[];
   ms?: number;
 };
 
-const ROWS = 40;
-
-/** One example's answer: the requests igdb-kit made, then what it returned. */
+/** One example's answer: the requests igdb-kit made, then what it returned, or what IGDB answered to each. */
 function Out({ a, part }: { a: Answer | "busy"; part?: string }) {
-  const [all, setAll] = useState(false);
   const [view, setView] = useState<"kit" | "raw">("kit");
-  if (a === "busy") return <div className="px-4 py-3 text-sm text-muted-foreground">Running on IGDB…</div>;
-  const lines = a.data === undefined ? [] : JSON.stringify(a.data, null, 2).split("\n");
-  const shown = all ? lines : lines.slice(0, ROWS);
-  const asked = a.calls.filter((c) => !c.cached).length;
+  const [open, setOpen] = useState<number | null>(null);
+  if (a === "busy") return <div className="px-4 py-3 text-sm text-muted-foreground">Running</div>;
+  const raw = view === "raw";
   return (
     <div className="text-sm">
-      <div className="border-b border-border px-4 py-3">
-        <div className="mb-1.5 text-muted-foreground">
-          {a.calls.length === 1 ? "1 request" : `${a.calls.length} requests`}
-          {a.calls.length > asked ? `, ${a.calls.length - asked} from igdb-kit's cache` : ""}
-          {a.ms !== undefined ? ` · ${a.ms} ms in all` : ""}
-          {part && (
-            <>
-              {" · runs "}
-              <code className="font-mono">{part}</code>, the first example of the block
-            </>
-          )}
-        </div>
-        <ol className="m-0 list-none p-0 font-mono text-xs leading-6">
-          {a.calls.map((c, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the requests come in order and never move
-            <li key={i} className="flex gap-3">
-              <span className="w-5 text-right text-muted-foreground">{i + 1}</span>
-              <span className={c.status >= 400 || c.status === 0 ? "text-destructive" : "text-ok"}>
-                {c.cached ? "cache" : c.status}
-              </span>
-              <span className="min-w-0 flex-1 truncate">
-                {c.method} /{c.path}
-                {c.blocks > 1 ? ` (${c.blocks} queries)` : ""}
-                {c.attempt > 1 ? `, try ${c.attempt}` : ""}
-              </span>
-              <span className="text-muted-foreground">
-                {(c.bytes / 1024).toFixed(1)} kB · {c.durationMs} ms
-              </span>
-            </li>
-          ))}
-        </ol>
-      </div>
-      {a.sent && a.sent.length > 0 && !a.error && (
-        <div className="flex items-center gap-3 border-b border-border px-4 py-2">
+      {/* The same head and foot as on a reference page. */}
+      {a.sent.length > 0 && (
+        <div className="panel-head">
           <Seg
             label="Answer"
             options={[
               ["kit", "igdb-kit"],
-              ["raw", "Without igdb-kit"],
+              ["raw", "Raw API"],
             ]}
             value={view}
             onChange={setView}
           />
-          <span className="text-muted-foreground">
-            {view === "kit" ? "What your code gets." : "Each request you would write and join by hand."}
-          </span>
+          <span className={a.error && !raw ? "status bad" : "status"} />
         </div>
       )}
-      {view === "raw" && a.sent && !a.error ? (
-        <SentList sent={a.sent} endpoint={a.sent[0]?.path ?? ""} />
+      {part && (
+        <p className="m-0 px-4 pt-3 text-muted-foreground">
+          The answer to <code className="font-mono">{part}</code>, the first example of the block.
+        </p>
+      )}
+      {raw ? (
+        <SentList
+          sent={a.sent}
+          endpoint={a.sent[0]?.path ?? ""}
+          open={open ?? a.sent.length - 1}
+          onOpen={(i) => setOpen(i ?? -1)}
+        />
       ) : a.error ? (
         <div className="px-4 py-3 text-destructive">
           {typeof a.error === "string" ? a.error : `${a.error.name}: ${a.error.message}`}
         </div>
       ) : (
-        <>
-          <pre className="m-0 max-h-[420px] overflow-auto px-4 py-3 font-mono text-xs leading-5">
-            {shown.join("\n")}
-          </pre>
-          {lines.length > ROWS && (
-            <button
-              type="button"
-              className="mb-2 ml-2 h-8 border-0 bg-transparent px-2 text-sm text-link"
-              onClick={() => setAll(!all)}
-            >
-              {all ? "Show less" : `Show all ${lines.length} lines`}
-            </button>
-          )}
-        </>
+        <div className="run-json">
+          <JsonView data={a.data ?? null} />
+        </div>
+      )}
+      {a.sent.length > 0 && (
+        <div className="panel-foot resp-foot">
+          <span className="note">
+            {requests(a.calls, a.sent.length)}
+            {a.ms !== undefined ? ` · ${a.ms} ms` : ""}
+          </span>
+        </div>
       )}
     </div>
   );
@@ -121,11 +95,11 @@ export function Runs({ root }: { root: React.RefObject<HTMLElement | null> }) {
         });
         const json = await res.json();
         const a: Answer = Array.isArray(json)
-          ? { error: `${json[0]?.status} ${json[0]?.title}: ${json[0]?.cause}`, calls: [] }
-          : json;
+          ? { error: json[0]?.cause, calls: [], sent: [] }
+          : { ...json, sent: fill(json.sent, json.data) };
         setAnswers((x) => ({ ...x, [demo]: a }));
       } catch {
-        setAnswers((x) => ({ ...x, [demo]: { error: "The docs could not be reached.", calls: [] } }));
+        setAnswers((x) => ({ ...x, [demo]: { error: UNREACHED, calls: [], sent: [] } }));
       } finally {
         b.disabled = false;
         b.textContent = "Run again";

@@ -50,7 +50,7 @@ export function Prose({ html }: { html: string }) {
   };
   return (
     <>
-      {/* biome-ignore lint/security/noDangerouslySetInnerHtml: built from the package's own Markdown */}
+      {el}
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: links and notes keep their own keyboard behaviour */}
       <article
         ref={ref}
@@ -66,9 +66,9 @@ export function Prose({ html }: { html: string }) {
         onPointerOut={(e) => {
           if (e.pointerType === "mouse" && (e.target as HTMLElement).closest(".ann")) close();
         }}
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: built from the package's own Markdown
         dangerouslySetInnerHTML={{ __html: html }}
       />
-      {el}
       <Runs root={ref} />
     </>
   );

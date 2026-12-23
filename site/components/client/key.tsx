@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { type Creds, isRefused, RELAY, readCreds, writeCreds } from "@/lib/creds";
+import { type Creds, isRefused, readCreds, writeCreds } from "@/lib/creds";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { Eye, KeyIcon } from "./icons";
 
@@ -86,10 +86,8 @@ export function KeyButton() {
                 {refused ? "Refused by Twitch: your key" : "Your key"}, Client ID{" "}
                 <span className="mono">{creds.id.slice(0, 6)}…</span>
               </>
-            ) : RELAY ? (
-              "The docs key, shared by every visitor"
             ) : (
-              "No key: Try it answers from the sample"
+              "The docs key, shared by every visitor"
             )}
           </span>
         </div>

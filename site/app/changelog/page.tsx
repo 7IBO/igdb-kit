@@ -1,12 +1,11 @@
 import { Doc } from "@/components/doc";
 import { Sidebar } from "@/components/sidebar";
-import { BASE } from "@/lib/base";
 import { changelog, guides } from "@/lib/md";
 
 export const metadata = { title: "Changelog" };
 
 export default async function Page() {
-  const { html, markdown } = await changelog(BASE);
+  const { html, markdown } = await changelog();
   return (
     <div className="lay">
       <Sidebar kind="guides" active="changelog" guides={await guides()} />

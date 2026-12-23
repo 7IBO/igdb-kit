@@ -6,7 +6,6 @@
     "dev": "next dev",
     "build": "bun scripts/prebuild.ts && next build",
     "start": "next start",
-    "capture": "bun scripts/capture.ts",
     "test": "bun test lib"
   },
   "dependencies": {

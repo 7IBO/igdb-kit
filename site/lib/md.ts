@@ -2,7 +2,6 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { Marked } from "marked";
 import { createHighlighter } from "shiki";
-import { IX } from "./base";
 import { DEMOS, demoFor } from "./demos";
 import { allEndpoints } from "./schema";
 
@@ -42,6 +41,8 @@ export const slugOf = (t: string) =>
     .replace(/ +/g, "-");
 
 export const guideOrder = [
+  "compared",
+  "migrating",
   "queries",
   "finding-games",
   "linked-data",
@@ -108,7 +109,7 @@ function annotate(code: string) {
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 /** Markdown to HTML, code highlighted at build, links to other guides kept inside the site. */
-export async function render(md: string, base: string) {
+export async function render(md: string) {
   const h = await highlighter();
   const fns = await functions();
   let inLink = false;
@@ -153,11 +154,11 @@ export async function render(md: string, base: string) {
         const m = /^(\w+)\(/.exec(text.replace(/&#39;/g, "'"));
         const where = m ? fns.get(m[1]) : undefined;
         if (!inLink && where && m)
-          return `<a class="fn" href="${base}/guides/${where}${IX}#fn-${m[1]}"><code${nb}>${text}</code></a>`;
+          return `<a class="fn" href="/guides/${where}#fn-${m[1]}"><code${nb}>${text}</code></a>`;
         // An endpoint named alone, as in `games` or `release_dates`, opens its
         // reference; inside a link it stays plain.
         if (!inLink && allEndpoints.includes(text))
-          return `<a class="fn" href="${base}/reference/${text}${IX}"><code${nb}>${text}</code></a>`;
+          return `<a class="fn" href="/reference/${text}"><code${nb}>${text}</code></a>`;
         return `<code${nb}>${text}</code>`;
       },
       link({ href, tokens }) {
@@ -168,7 +169,7 @@ export async function render(md: string, base: string) {
         const m =
           /^(?:\.\/)?([a-z-]+)\.md(#.*)?$/.exec(href) ??
           (href.startsWith(GH) ? /([a-z-]+)\.md(#.*)?$/.exec(href) : null);
-        if (m) url = `${base}/guides/${m[1]}${IX}${m[2] ?? ""}`;
+        if (m) url = `/guides/${m[1]}${m[2] ?? ""}`;
         // A link that leaves the site says so with an arrow and opens apart.
         if (/^https?:\/\//.test(url))
           return `<a class="ext" href="${url}" target="_blank" rel="noreferrer">${text}<span class="sr"> (opens in a new tab)</span></a>`;
@@ -217,9 +218,9 @@ export function sections(html: string) {
   }));
 }
 
-export async function guide(slug: string, base: string) {
+export async function guide(slug: string) {
   const text = await readFile(`${DOCS}${slug}.md`, "utf8");
-  return { html: await render(text, base), markdown: text };
+  return { html: await render(text), markdown: text };
 }
 
 // The dates of the versions, from npm, read once at build; a build without
@@ -240,7 +241,7 @@ const day = new Intl.DateTimeFormat("en-GB", {
 });
 
 /** The changelog as a reader wants it: dated versions, what was added and what was fixed, no changeset ids. */
-export async function changelog(base: string) {
+export async function changelog() {
   const raw = await readFile(`${PKG}/CHANGELOG.md`, "utf8");
   const dates = await releaseDates();
   const text = raw
@@ -253,14 +254,14 @@ export async function changelog(base: string) {
     .replace(/^### Minor Changes$/gm, '<p class="kind">New</p>')
     .replace(/^### Patch Changes$/gm, '<p class="kind">Fixes and small changes</p>')
     .replace(/^- [0-9a-f]{7}: /gm, "- ");
-  return { html: await render(text, base), markdown: text };
+  return { html: await render(text), markdown: text };
 }
 
-export async function start(base: string) {
+export async function start() {
   const text = await readFile(README, "utf8");
   const from = text.indexOf("## Install");
   const to = text.indexOf("\n## ", text.indexOf("## A quick tour") + 5);
   const body = text.slice(from, to > 0 ? to : undefined);
   const markdown = `# Getting started\n\n${body}`;
-  return { html: await render(markdown, base), markdown };
+  return { html: await render(markdown), markdown };
 }

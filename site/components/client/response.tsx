@@ -1,0 +1,481 @@
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { KitError, Result } from "@/lib/answer";
+import { openKeyMenu } from "@/lib/creds";
+import { KEY_REFUSED, runLive } from "@/lib/relay";
+import { count, plural, requests } from "@/lib/summary";
+import { Braces, Check, Chevron, Copy, Find, Fold } from "./icons";
+import { JsonView, TypeView } from "./json";
+import { Seg } from "./seg";
+import { SentList } from "./sent";
+import { useQ } from "./store";
+import { useTip } from "./tip";
+
+type Query = ReturnType<typeof useQ>["s"];
+
+const METHOD: Record<Query["returns"], string> = {
+  list: "await",
+  first: "first()",
+  count: "count()",
+  total: "withCount()",
+};
+
+// How IGDB's answer differs from igdb-kit's, said in the foot's bubble.
+const RAW_NOTE: Record<Query["returns"], string> = {
+  list: "What IGDB sends: the same rows, with the total in its x-count header.",
+  count: "What IGDB sends: { count }, where count() returns the number.",
+  first: "What IGDB sends: a list of one, where first() returns the row or null.",
+  total:
+    "What IGDB sends: the rows, with the total in its x-count header. withCount() returns { data, total, offset, limit, hasMore }.",
+};
+
+/** Why an answer has no row: a page past the end is not a query without a match. */
+function emptyReason(q: Query, total: number | null) {
+  if (total && q.limit === 0) return `limit 0 returns no row. ${count(total)} match this query.`;
+  if (total && q.offset >= total)
+    return `offset ${count(q.offset)} is past the last row: ${count(total)} match this query.`;
+  return `No ${q.endpoint.replace(/_/g, " ")} match this query. Loosen a condition and try again.`;
+}
+
+/** The rows of an answer in the foot's words: where they stand, and of how many. */
+function rowsSummary(q: Query, res: Result) {
+  if (q.returns === "count") return plural(res.total ?? 0, "match", "matches");
+  if (q.returns === "first") return res.count ? "1 row" : "no row";
+  if (!res.count) return "0 rows";
+  const range = `${count(q.offset + 1)}–${count(q.offset + res.count)}`;
+  return res.total === null ? range : `${range} of ${count(res.total)}`;
+}
+
+/**
+ * IGDB leaves out a field a row has no value for, rather than sending null:
+ * rows of one answer can differ, which reads as a bug unless said.
+ */
+function gapsOf(shown: unknown) {
+  const inner = (shown as { data?: unknown } | null)?.data;
+  const rows = (Array.isArray(shown) ? shown : Array.isArray(inner) ? inner : []) as Record<
+    string,
+    unknown
+  >[];
+  if (rows.length < 2 || typeof rows[0] !== "object") return null;
+  const keys = [...new Set(rows.flatMap((r) => Object.keys(r ?? {})))];
+  const short = rows.filter((r) => keys.some((k) => !(k in (r ?? {}))));
+  if (!short.length) return null;
+  const missing = keys.filter((k) => short.some((r) => !(k in (r ?? {}))));
+  return `${short.length} of ${rows.length} rows have no ${missing.slice(0, 3).join(", ")}${missing.length > 3 ? "…" : ""}: IGDB leaves out a field that has no value.`;
+}
+
+export function ResponsePanel() {
+  const { s, set, ran, run: again, busy, setBusy, src: shape, setSrc, setLastRun } = useQ();
+  // Nothing is shown before Try it: no rows captured at build time, which
+  // read as an answer the visitor did not ask for (settled on 23/12,
+  // Thibault can reopen it).
+  const [res, setRes] = useState<Result | null>(null);
+  // The query the answer on screen came from: once the query changes, the
+  // panel says the answer is for the previous one.
+  const [at, setAt] = useState<Query>(s);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [view, setView] = useState<"json" | "type">("json");
+  const [find, setFind] = useState<string | null>(null);
+  const [match, setMatch] = useState(0);
+  const [found, setFound] = useState(0);
+  const [collapse, setCollapse] = useState(0);
+  const [copied, setCopied] = useState(false);
+  const [open, setOpen] = useState<number | null>(null);
+  const { hov, el } = useTip();
+
+  const sRef = useRef(s);
+  sRef.current = s;
+  const go = useCallback(
+    (q: Query) => {
+      setBusy(true);
+      setFailed(null);
+      runLive(q)
+        .then((r) => {
+          setRes(r);
+          setLastRun({ for: JSON.stringify(q), sent: r.sent });
+          setOpen(r.sent.length - 1);
+          setView("json");
+          setMatch(0);
+          setAt(q);
+        })
+        .catch((e: Error) => {
+          setRes(null);
+          setFailed(e.message || "The request failed.");
+        })
+        .finally(() => setBusy(false));
+    },
+    [setBusy, setLastRun],
+  );
+  useEffect(() => {
+    if (ran) go(sRef.current);
+  }, [ran, go]);
+
+  // One run holds both views: what igdb-kit returned, and what IGDB answered
+  // to each request igdb-kit sent, as a list when there were several.
+  const raw = shape === "raw";
+  const sent = res?.sent ?? [];
+  const many = raw && sent.length > 1;
+  const kitErr = raw ? undefined : res?.kitError;
+  const shown = raw ? (sent[many ? (open ?? -1) : 0]?.data ?? null) : (res?.data ?? null);
+  const text = useMemo(() => (shown === null ? "" : JSON.stringify(shown, null, 2)), [shown]);
+  const gaps = useMemo(() => gapsOf(shown), [shown]);
+  // How the shown answer went: igdb-kit's error in its view, the last
+  // request's status in the raw one (403 for a table of a paid tier).
+  const status = raw ? (sent.at(-1)?.status ?? 200) : kitErr ? (kitErr.status ?? 400) : 200;
+  const bad = status >= 400;
+  const ready = !busy && !failed && res !== null;
+  const stale = res !== null && JSON.stringify(s) !== JSON.stringify(at);
+  const empty = ready && !res.kitError && res.count === 0;
+  const paged = ready && !res.kitError && (at.returns === "list" || at.returns === "total") && res.count > 0;
+  const total = res?.total ?? null;
+  const lastPage =
+    total !== null ? at.offset + (res?.count ?? 0) >= total : (res?.count ?? 0) < Math.max(1, at.limit);
+  const hasJson = ready && view === "json" && !kitErr && (!raw || sent.length > 0);
+
+  // The same foot under both views, in the same order: the rows, then the
+  // requests. The time and size of each request are in its bubble.
+  const calls = kitErr?.before ? "0 requests" : requests(res?.trace ?? [], sent.length);
+  const rows = res && !res.kitError ? rowsSummary(at, res) : "";
+
+  const page = (d: 1 | -1) => {
+    set((q) => ({ ...q, offset: Math.max(0, at.offset + d * at.limit) }));
+    again();
+  };
+  const copy = () =>
+    navigator.clipboard
+      ?.writeText(text)
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      })
+      .catch(() => {});
+  const closeFind = () => {
+    setFind(null);
+    setMatch(0);
+  };
+
+  const details = res && (
+    <>
+      <span className="mb-1 block">
+        {raw ? (
+          RAW_NOTE[at.returns]
+        ) : (
+          <>
+            What <b className="mono">{METHOD[at.returns]}</b> returns: the shape your code gets.
+            {at.returns === "list" && total !== null && (
+              <>
+                {" "}
+                <b className="mono">withCount()</b> adds the total.
+              </>
+            )}
+          </>
+        )}
+      </span>
+      {res.trace.map((t, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: two calls can be the same, and their order never moves
+        <span key={`${t.name}${i}`} className="block">
+          <b className="mono">{t.name}</b> {t.cached ? "from cache" : `${t.ms} ms`}, {t.size}
+          <span className="tip-k">{t.detail}</span>
+        </span>
+      ))}
+      {res.trace.length > 1 && (
+        <span className="block">{res.trace.reduce((n, t) => n + t.ms, 0)} ms in all.</span>
+      )}
+      {paged && (
+        <span className="mt-1 block">
+          {plural(res.count, "row")}
+          {at.sort
+            ? `, by ${at.sort.field} ${at.sort.dir === "asc" ? "ascending" : "descending"}`
+            : ", in IGDB's order"}
+          . limit {at.limit}, offset {at.offset}: page {count(Math.floor(at.offset / at.limit) + 1)}
+          {total !== null ? ` of ${count(Math.ceil(total / at.limit))}` : ""}.
+        </span>
+      )}
+      {gaps && <span className="mt-1 block">{gaps}</span>}
+    </>
+  );
+
+  return (
+    <section className="panel" aria-label="Response">
+      {/* First, so that Tab from a button with a bubble never meets it. */}
+      {el}
+      {/* One row at every width: the view, how it went, the tools of the answer. */}
+      <div className="panel-head resp-head">
+        <Seg
+          label="Answer"
+          options={[
+            ["kit", "igdb-kit"],
+            ["raw", "Raw API"],
+          ]}
+          value={shape}
+          onChange={(v) => {
+            setSrc(v);
+            if (v === "raw") setView("json");
+          }}
+        />
+        {busy ? (
+          <span className="note">Running</span>
+        ) : failed ? (
+          <span className="status bad">Failed</span>
+        ) : !res ? (
+          <span className="note">Not run yet</span>
+        ) : (
+          <span
+            className={bad ? "status bad" : "status"}
+            {...hov(
+              !bad
+                ? "200 OK: IGDB answered"
+                : raw
+                  ? `${status}: IGDB refused the request`
+                  : `igdb-kit threw ${kitErr?.name ?? "an error"}`,
+              false,
+            )}
+          >
+            <span className="sr">{bad ? status : "200 OK"}</span>
+          </span>
+        )}
+        {/* Read out by a screen reader when a run ends: the answer or the error. */}
+        <span className="sr" aria-live="polite">
+          {busy
+            ? "Running"
+            : failed
+              ? `Failed: ${failed}`
+              : kitErr
+                ? `${kitErr.name}: ${kitErr.message}`
+                : res
+                  ? `Answered: ${[rows, calls].filter(Boolean).join(", ")}`
+                  : ""}
+        </span>
+        {stale && !busy && !failed && (
+          <button
+            type="button"
+            className="link-btn stale-btn"
+            {...hov("The query changed since this answer", false)}
+            onClick={again}
+          >
+            Run again
+          </button>
+        )}
+        <span className="push" />
+        {hasJson && (
+          <>
+            {find !== null ? (
+              <span className="find-box">
+                <input
+                  // biome-ignore lint/a11y/noAutofocus: opened by the find button, to type at once
+                  autoFocus
+                  className="ctl sm find"
+                  placeholder="Find in response"
+                  aria-label="Find in response"
+                  value={find}
+                  onChange={(e) => {
+                    setFind(e.target.value);
+                    setMatch(0);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") closeFind();
+                    else if (e.key === "Enter" && !e.ctrlKey && !e.metaKey && found)
+                      setMatch((n) => (n + (e.shiftKey ? found - 1 : 1)) % found);
+                  }}
+                  onBlur={() => !find && closeFind()}
+                />
+                {find && (
+                  <span
+                    className="note"
+                    role="status"
+                    {...hov("Enter for the next one, Shift Enter for the previous", false)}
+                  >
+                    {found ? `${count(match + 1)}/${count(found)}` : "none"}
+                  </span>
+                )}
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Find in response"
+                {...hov("Find in response", false)}
+                onClick={() => setFind("")}
+              >
+                <Find />
+              </button>
+            )}
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={collapse % 2 ? "Expand" : "Collapse all"}
+              {...hov(collapse % 2 ? "Expand" : "Collapse all", false)}
+              onClick={() => setCollapse((n) => n + 1)}
+            >
+              <Fold open={collapse % 2 === 1} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={copied ? "Copied" : "Copy the response"}
+              {...hov(copied ? "Copied" : "Copy the response", false)}
+              onClick={copy}
+            >
+              {copied ? <Check /> : <Copy />}
+            </button>
+          </>
+        )}
+        {!raw && (
+          <button
+            type="button"
+            className="icon-btn"
+            aria-pressed={view === "type"}
+            aria-label="The type igdb-kit returns"
+            {...hov(view === "type" ? "Back to the JSON" : "The TypeScript type igdb-kit returns", false)}
+            onClick={() => setView(view === "type" ? "json" : "type")}
+          >
+            <Braces />
+          </button>
+        )}
+      </div>
+      {view === "type" ? (
+        <TypeView endpoint={s.endpoint} />
+      ) : busy ? (
+        <Skeleton />
+      ) : failed ? (
+        <div className="empty">
+          {failed}
+          <div>
+            <button
+              type="button"
+              className="btn retry"
+              onClick={failed === KEY_REFUSED ? openKeyMenu : again}
+            >
+              {failed === KEY_REFUSED ? "Change key" : "Retry"}
+            </button>
+          </div>
+        </div>
+      ) : !res ? (
+        <div className="empty">Press Try it to run this query on IGDB.</div>
+      ) : (
+        <>
+          {kitErr ? (
+            <KitErrorView error={kitErr} />
+          ) : raw && !sent.length ? (
+            <div className="empty">
+              igdb-kit stopped this query before sending it, and IGDB was not asked.
+            </div>
+          ) : many ? (
+            <SentList
+              sent={sent}
+              endpoint={at.endpoint}
+              bodies={false}
+              lead={false}
+              open={open}
+              onOpen={(i) => {
+                setOpen(i);
+                setMatch(0);
+              }}
+              json={{ find: find ?? "", at: match, onFound: setFound, collapse }}
+            />
+          ) : (
+            <JsonView
+              data={shown}
+              find={find ?? ""}
+              at={match}
+              onFound={setFound}
+              collapse={collapse}
+              endpoint={at.endpoint}
+            />
+          )}
+          {/* Both views show the answer itself ([], null), then why it is empty. */}
+          {empty && <div className="empty">{emptyReason(at, total)}</div>}
+        </>
+      )}
+      {/* Under the answer, as a table says its rows: over it, the bar had no
+          room left for them, and their text was cut at most widths. */}
+      {ready && view === "json" && (
+        <div className="panel-foot resp-foot">
+          <span className="note sum" {...hov(details)}>
+            {[rows, calls].filter(Boolean).join(" · ")}
+          </span>
+          <span className="push" />
+          {paged && !stale && (
+            <span className="pager flex flex-none">
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Previous page"
+                disabled={at.offset === 0}
+                {...hov(
+                  at.offset === 0
+                    ? "This is the first page"
+                    : `Rows ${count(Math.max(0, at.offset - at.limit) + 1)} and on`,
+                  false,
+                )}
+                onClick={() => page(-1)}
+              >
+                <Chevron back />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Next page"
+                disabled={lastPage}
+                {...hov(
+                  lastPage ? "This is the last page" : `Rows ${count(at.offset + at.limit + 1)} and on`,
+                  false,
+                )}
+                onClick={() => page(1)}
+              >
+                <Chevron />
+              </button>
+            </span>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+// What igdb-kit threw before sending anything: the visitor's query is the
+// cause, so it is said as igdb-kit says it, with its suggestions.
+function KitErrorView({ error }: { error: KitError }) {
+  return (
+    <div className="kit-error" role="alert">
+      <p>
+        <b className="mono">{error.name}</b> {error.message}
+      </p>
+      {error.suggestions && error.suggestions.length > 0 && (
+        <p className="note">Did you mean: {error.suggestions.join(", ")}?</p>
+      )}
+      {error.name === "TierError" && (
+        <p className="note">
+          IGDB keeps this table for a paid tier: the free key of a Twitch app, the docs' one included, gets
+          403. igdb-kit throws TierError, so your code can tell it from a wrong query.
+        </p>
+      )}
+      <p className="note">
+        {error.before
+          ? "igdb-kit sent nothing to IGDB. Raw API shows what IGDB answers to the same query written by hand."
+          : "Raw API shows the requests igdb-kit sent before it stopped, and IGDB's answers."}
+      </p>
+    </div>
+  );
+}
+
+// Drawn with the response's own lines at their real size, so nothing moves
+// when the answer replaces it.
+function Skeleton() {
+  const w = [18, 62, 48, 70, 40, 56, 30, 12, 62, 44, 66, 38, 52, 28, 12];
+  return (
+    <div className="json sk-lines" aria-label="Loading the response" role="status">
+      {w.map((x, i) => (
+        <div
+          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed drawing
+          key={i}
+          className="sk"
+          style={{
+            width: `${x}%`,
+            marginLeft: i === 0 || i === w.length - 1 ? 0 : i % 7 === 1 ? "2ch" : "4ch",
+          }}
+        />
+      ))}
+    </div>
+  );
+}

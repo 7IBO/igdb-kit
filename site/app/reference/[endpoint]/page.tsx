@@ -4,8 +4,6 @@ import Link from "next/link";
 import { Playground } from "@/components/playground";
 import { Sidebar } from "@/components/sidebar";
 import { addsOf } from "@/lib/adds";
-import { BASE, IX } from "@/lib/base";
-import { type RefRow, type Result, rowLabel, run, setLoader } from "@/lib/engine";
 import { guides } from "@/lib/md";
 import type { QueryState } from "@/lib/query";
 import {
@@ -19,6 +17,7 @@ import {
   sideGroups,
   title,
 } from "@/lib/schema";
+import { type RefRow, rowLabel } from "@/lib/tables";
 
 export const dynamicParams = false;
 export function generateStaticParams() {
@@ -45,7 +44,7 @@ const GUIDES: Record<string, [string, string][]> = {
 
 function initial(endpoint: string): QueryState {
   // Every page opens on the plainest query: a few of the endpoint's own
-  // fields, no filter, in id order (so the example matches Try it). Filters
+  // fields, no filter, in id order. Filters
   // and options are one click away, never in the way of reading the data.
   if (endpoint === "games") {
     return {
@@ -96,16 +95,6 @@ function initial(endpoint: string): QueryState {
   };
 }
 
-setLoader((p) =>
-  readFile(path.join(process.cwd(), "public", p), "utf8")
-    .then(JSON.parse)
-    .catch(() => null),
-);
-
-// Each page opens with its first query already answered, as the board draws
-// it: the answer is computed here, at build, from the same sample.
-const first = (q: QueryState): Promise<Result> => run(q, false);
-
 // igdb-kit's constants for the reference tables this endpoint's fields hold.
 async function constsOf(list: { name: string; endpoint?: string }[]) {
   const all = JSON.parse(await readFile(path.join(process.cwd(), "public", "consts.json"), "utf8"));
@@ -116,7 +105,7 @@ async function constsOf(list: { name: string; endpoint?: string }[]) {
 
 const guideHref = (g: string) => {
   const [slug, hash] = g.split("#");
-  return `${BASE}/guides/${slug}${IX}${hash ? `#${hash}` : ""}`;
+  return `/guides/${slug}${hash ? `#${hash}` : ""}`;
 };
 
 // A table IGDB does not describe gets one sentence built from what links to
@@ -191,14 +180,14 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
       {rel.renamed.length > 0 && <div className="small-h">Points to, through a field with another name</div>}
       {rel.renamed.map(([t, names]) => (
         <div className="rel" key={t}>
-          <Link href={`${BASE}/reference/${t}${IX}`}>{t}</Link>
+          <Link href={`/reference/${t}`}>{t}</Link>
           <span>{names.join(", ")}</span>
         </div>
       ))}
       {rel.same.length > 0 && <div className="small-h">Points to, through a field of the same name</div>}
       <div className="links">
         {rel.same.map((t) => (
-          <Link key={t} href={`${BASE}/reference/${t}${IX}`}>
+          <Link key={t} href={`/reference/${t}`}>
             {t}
           </Link>
         ))}
@@ -206,7 +195,7 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
       {rel.from.length > 0 && <div className="small-h">Pointed from</div>}
       <div className="links">
         {rel.from.map((p) => (
-          <Link key={p} href={`${BASE}/reference/${p.split(".")[0]}${IX}#field-${p.split(".")[1]}`}>
+          <Link key={p} href={`/reference/${p.split(".")[0]}#field-${p.split(".")[1]}`}>
             {p}
           </Link>
         ))}
@@ -222,11 +211,9 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
       <main className="main" id="main">
         <Playground
           initial={initial(endpoint)}
-          first={await first(initial(endpoint))}
           consts={await constsOf(list)}
           fields={list}
           groups={groupsOf(endpoint, list)}
-          base={BASE}
           relations={
             <>
               {await constantsCard(endpoint)}
@@ -261,7 +248,7 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
                   .
                 </p>
               )}
-              <Link className="adds-all" href={`${BASE}/guides/compared${IX}`}>
+              <Link className="adds-all" href="/guides/compared">
                 Everything igdb-kit does that the raw API leaves to you
               </Link>
             </section>
@@ -269,7 +256,7 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
           head={
             <div className="pagehead">
               <div className="crumbs">
-                <Link href={`${BASE}/reference${IX}`}>API reference</Link> / {group}
+                <Link href="/reference">API reference</Link> / {group}
               </div>
               <h1>{title(endpoint)}</h1>
               <p className="lead">
@@ -284,7 +271,7 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
                     {g.map(([s, l], i) => (
                       <span key={s}>
                         {i ? ", " : ""}
-                        <Link href={`${BASE}/guides/${s}${IX}`}>{l}</Link>
+                        <Link href={`/guides/${s}`}>{l}</Link>
                       </span>
                     ))}
                   </span>

@@ -3,7 +3,6 @@
 // misspelt, a guide renamed), then the search.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BASE, IX } from "@/lib/base";
 
 function distance(a: string, b: string) {
   const d = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -42,15 +41,15 @@ export function Lost({ pages }: { pages: { title: string; path: string }[] }) {
           <ul>
             {near.map((p) => (
               <li key={p.path}>
-                <Link href={`${BASE}${p.path}${IX}`}>{p.title}</Link>
+                <Link href={`${p.path}`}>{p.title}</Link>
               </li>
             ))}
           </ul>
         </>
       )}
       <p>
-        Search with <kbd>Ctrl K</kbd>, or start from <Link href={`${BASE}/guides/queries${IX}`}>Queries</Link>{" "}
-        or the <Link href={`${BASE}/reference${IX}`}>list of every table</Link>.
+        Search with <kbd>Ctrl K</kbd>, or start from <Link href="/guides/queries">Queries</Link> or the{" "}
+        <Link href="/reference">list of every table</Link>.
       </p>
     </div>
   );

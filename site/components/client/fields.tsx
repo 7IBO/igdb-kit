@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { IX } from "@/lib/base";
 import type { FieldInfo } from "@/lib/query";
 import { Seg } from "./seg";
 import { useQ } from "./store";
@@ -10,7 +9,7 @@ import { useTip } from "./tip";
 type Group = { label: string; fields: FieldInfo[] };
 const OPEN = new Set(["Main", "Release and status", "Ratings", "Images and videos", "All fields"]);
 
-function typeOf(f: FieldInfo, base: string, hov: ReturnType<typeof useTip>["hov"]) {
+function typeOf(f: FieldInfo, hov: ReturnType<typeof useTip>["hov"]) {
   if (f.type === "relation") {
     const tip = (
       <>
@@ -23,7 +22,7 @@ function typeOf(f: FieldInfo, base: string, hov: ReturnType<typeof useTip>["hov"
     return (
       <>
         {f.array ? "array of " : ""}
-        <Link className="tl" href={`${base}/reference/${f.endpoint}${IX}`} {...hov(tip, false)}>
+        <Link className="tl" href={`/reference/${f.endpoint}`} {...hov(tip, false)}>
           {f.endpoint}
         </Link>
       </>
@@ -32,7 +31,7 @@ function typeOf(f: FieldInfo, base: string, hov: ReturnType<typeof useTip>["hov"
   return `${f.array ? "array of " : ""}${f.type}`;
 }
 
-export function FieldsCard({ groups, base, total }: { groups: Group[]; base: string; total: number }) {
+export function FieldsCard({ groups, total }: { groups: Group[]; total: number }) {
   const { s } = useQ();
   const { hov, el } = useTip();
   const [text, setText] = useState("");
@@ -51,6 +50,7 @@ export function FieldsCard({ groups, base, total }: { groups: Group[]; base: str
     .filter((g) => g.fields.length);
   return (
     <section className="card" aria-labelledby="f-h" id="fields">
+      {el}
       <h2 id="f-h">Fields</h2>
       <p className="sub">
         All {total} fields, with IGDB&apos;s own description. Fields are chosen in select, above.
@@ -86,7 +86,7 @@ export function FieldsCard({ groups, base, total }: { groups: Group[]; base: str
               {g.fields.map((f) => (
                 <div className="frow" key={f.name} id={`field-${f.name}`}>
                   <span className="n">{f.name}</span>
-                  <span className="ty">{typeOf(f, base, hov)}</span>
+                  <span className="ty">{typeOf(f, hov)}</span>
                   {f.name === "id" ? (
                     <span className="ty">always returned</span>
                   ) : inSel(f.name) ? (
@@ -100,7 +100,6 @@ export function FieldsCard({ groups, base, total }: { groups: Group[]; base: str
           </details>
         );
       })}
-      {el}
     </section>
   );
 }

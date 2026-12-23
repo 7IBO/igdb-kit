@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Doc } from "@/components/doc";
 import { Sidebar } from "@/components/sidebar";
-import { BASE, IX } from "@/lib/base";
 import { guide, guideOrder, guides } from "@/lib/md";
 
 export const dynamicParams = false;
@@ -15,7 +14,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { html, markdown } = await guide(slug, BASE);
+  const { html, markdown } = await guide(slug);
   // The reading order of the sidebar, for "previous" and "next".
   const all = (await guides()).sort((a, b) => guideOrder.indexOf(a.slug) - guideOrder.indexOf(b.slug));
   const at = all.findIndex((g) => g.slug === slug);
@@ -23,7 +22,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   const foot = (
     <nav className="pn" aria-label="Guides">
       {prev ? (
-        <Link href={`${BASE}/guides/${prev.slug}${IX}`} rel="prev">
+        <Link href={`/guides/${prev.slug}`} rel="prev">
           <small>Previous</small>
           {prev.title}
         </Link>
@@ -31,7 +30,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
         <span />
       )}
       {next && (
-        <Link href={`${BASE}/guides/${next.slug}${IX}`} rel="next" className="next">
+        <Link href={`/guides/${next.slug}`} rel="next" className="next">
           <small>Next</small>
           {next.title}
         </Link>

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Sidebar } from "@/components/sidebar";
-import { BASE, IX } from "@/lib/base";
 import { guides } from "@/lib/md";
 import { allEndpoints, leads, mostUsed, sideGroups, title } from "@/lib/schema";
 
@@ -13,7 +12,7 @@ export const metadata = {
 export default async function Page() {
   const row = (e: string) => (
     <li key={e}>
-      <Link href={`${BASE}/reference/${e}${IX}`}>{title(e)}</Link> <code className="nb">{e}</code>
+      <Link href={`/reference/${e}`}>{title(e)}</Link> <code className="nb">{e}</code>
       {leads[e] && <span className="ref-lead"> {leads[e]}</span>}
     </li>
   );

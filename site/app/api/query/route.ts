@@ -5,15 +5,17 @@
 // sending anything is then sent as written, so the raw view shows what IGDB
 // itself says of it.
 import type { RequestLog } from "../../../../packages/igdb-kit/src/index.ts";
-import { type Exchange, SAME_ROWS } from "../../../lib/exchanges";
-import { kitError, refuse, runClient } from "../../../lib/kit-client";
+import { type Exchange, trim } from "../../../lib/exchanges";
+import { inTime, kitError, refuse, runClient } from "../../../lib/kit-client";
 import { kitQuery } from "../../../lib/kit-run";
-import { apicalypse, type QueryState } from "../../../lib/query";
+import { apicalypse, checkState, type QueryState } from "../../../lib/query";
 import { allEndpoints, fields } from "../../../lib/schema";
 
 export async function POST(request: Request) {
-  const { state } = (await request.json()) as { state: QueryState };
-  if (!state || !allEndpoints.includes(state.endpoint))
+  const body = (await request.json().catch(() => null)) as { state?: unknown } | null;
+  const state = checkState(body?.state);
+  if (!state) return refuse(400, "Unreadable query", "The query is not one the builder writes.");
+  if (!allEndpoints.includes(state.endpoint))
     return refuse(400, "Unknown endpoint", "The query names no endpoint of igdb-kit.");
   const list = fields(state.endpoint);
   const field = (n: string) => list.find((f) => f.name === n);
@@ -22,19 +24,21 @@ export async function POST(request: Request) {
   const igdb = runClient(request, log, sent);
   if (igdb instanceof Response) return igdb;
   const t0 = performance.now();
-  try {
-    const data = await kitQuery(igdb, state, field);
-    // IGDB's rows are often igdb-kit's rows as they are: sent once, with
-    // the exchange pointing at them, rather than twice (1.7 MB for a
-    // franchise's every game, 23/12).
-    const rows = JSON.stringify(Array.isArray(data) ? data : ((data as { data?: unknown })?.data ?? null));
-    for (const e of sent) if (JSON.stringify(e.data) === rows) e.data = SAME_ROWS;
-    return Response.json({ data: data ?? null, sent, calls: log, ms: Math.round(performance.now() - t0) });
-  } catch (e) {
-    const before = sent.length === 0;
-    if (before) await sendAsWritten(igdb, state, field);
-    return kitError(e, log, sent, before);
-  }
+  return inTime(async () => {
+    try {
+      const data = await kitQuery(igdb, state, field);
+      return Response.json({
+        data: data ?? null,
+        sent: trim(sent, data),
+        calls: log,
+        ms: Math.round(performance.now() - t0),
+      });
+    } catch (e) {
+      const before = sent.length === 0;
+      if (before) await sendAsWritten(igdb, state, field);
+      return kitError(e, log, trim(sent, null), before);
+    }
+  });
 
   /** The query as a developer would write it by hand, sent to IGDB as it is. */
   async function sendAsWritten(

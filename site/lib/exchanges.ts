@@ -8,13 +8,14 @@
 
 import { cacheKey } from "../../packages/igdb-kit/src/cache.ts";
 import type { CacheStore } from "../../packages/igdb-kit/src/index.ts";
+import { SAME_ROWS } from "./same-rows";
 
 export type Exchange = {
   path: string;
   body: string;
   status: number;
   ms: number;
-  /** IGDB's answer, its first rows only when it is long. */
+  /** IGDB's answer; trim() keeps its first rows only when it is long. */
   data: unknown;
   /** Rows in the answer, before it was cut. */
   rows: number;
@@ -27,8 +28,6 @@ export type Exchange = {
 };
 
 const KEEP_ROWS = 50;
-const cut = (data: unknown) =>
-  Array.isArray(data) && data.length > KEEP_ROWS ? data.slice(0, KEEP_ROWS) : data;
 const rowsOf = (data: unknown) => (Array.isArray(data) ? data.length : data == null ? 0 : 1);
 
 /** The blocks of a multiquery body: `query <path> "<name>" { <body> };` on each line. */
@@ -40,15 +39,31 @@ export function splitMultiquery(body: string) {
 }
 
 /**
+ * The exchanges as the page needs them. IGDB's rows are often igdb-kit's as
+ * they are: those are sent once, the exchange pointing at them, whatever
+ * their number, so the raw view holds every row igdb-kit's does. Any other
+ * long answer (the ids of a lookup) keeps its first rows.
+ */
+export function trim(sent: Exchange[], kit: unknown): Exchange[] {
+  const own = JSON.stringify(Array.isArray(kit) ? kit : ((kit as { data?: unknown } | null)?.data ?? null));
+  return sent.map((e) => {
+    if (!Array.isArray(e.data)) return e;
+    if (JSON.stringify(e.data) === own) return { ...e, data: SAME_ROWS };
+    return e.data.length > KEEP_ROWS ? { ...e, data: e.data.slice(0, KEEP_ROWS) } : e;
+  });
+}
+
+/**
  * What a key remembers of its exchanges, so that an answer from the cache
- * can show the request it stands for. Bounded like the cache it mirrors.
+ * can show the request it stands for. The answer itself stays in the cache,
+ * which bounds its size: kept here too, 500 large answers filled the memory.
  */
 export class ExchangeMemo {
-  private byKey = new Map<string, Exchange>();
+  private byKey = new Map<string, Omit<Exchange, "data">>();
   get(key: string) {
     return this.byKey.get(key);
   }
-  async put(e: Exchange) {
+  async put({ data: _data, ...e }: Exchange) {
     const key = await cacheKey(e.path, e.body);
     this.byKey.delete(key);
     this.byKey.set(key, e);
@@ -57,11 +72,12 @@ export class ExchangeMemo {
 }
 
 /** A fetch that writes each IGDB exchange of one run, and remembers it for the key. */
-export function capturingFetch(memo: ExchangeMemo, out: Exchange[]): typeof fetch {
+export function capturingFetch(memo: ExchangeMemo, out: Exchange[], run?: AbortSignal): typeof fetch {
   return async (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const t0 = Date.now();
-    const res = await fetch(input, init);
+    const signals = [init?.signal, run].filter((s): s is AbortSignal => Boolean(s));
+    const res = await fetch(input, { ...init, signal: signals.length ? AbortSignal.any(signals) : null });
     const m = /api\.igdb\.com\/v4\/(.+)$/.exec(url);
     if (!m) return res;
     const path = m[1] as string;
@@ -84,7 +100,7 @@ export function capturingFetch(memo: ExchangeMemo, out: Exchange[]): typeof fetc
           body: b.body,
           status: res.status,
           ms,
-          data: cut(value),
+          data: value,
           rows: rowsOf(value),
           total: null,
           cached: false,
@@ -100,7 +116,7 @@ export function capturingFetch(memo: ExchangeMemo, out: Exchange[]): typeof fetc
       body,
       status: res.status,
       ms,
-      data: cut(data),
+      data,
       rows: rowsOf(data),
       total: count === null ? null : Number(count),
       cached: false,
@@ -118,11 +134,16 @@ export function replayingCache(store: CacheStore, memo: ExchangeMemo, out: Excha
     get: async (key) => {
       const hit = await store.get(key);
       const e = hit ? memo.get(key) : undefined;
-      if (e) out.push({ ...e, ms: 0, cached: true, grouped: false });
+      if (e && hit)
+        out.push({
+          ...e,
+          data: (JSON.parse(hit) as { data?: unknown }).data ?? null,
+          ms: 0,
+          cached: true,
+          grouped: false,
+        });
       return hit;
     },
     set: (key, value, ttl) => store.set(key, value, ttl),
   };
 }
-
-export { SAME_ROWS } from "./same-rows";

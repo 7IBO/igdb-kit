@@ -283,19 +283,13 @@ h1 {
   font: 13px var(--font-geist-mono);
   color: var(--tx2);
 }
-.meta .verb {
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: var(--s3);
-  color: var(--tx);
-}
 .meta .soft {
   font-family: var(--font-geist-sans);
   color: var(--tx3);
 }
 .cols {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(460px, 42%, 640px);
+  grid-template-columns: minmax(0, 1fr) clamp(460px, 46%, 760px);
   grid-template-areas: "a r" "b r";
   grid-template-rows: auto 1fr;
   column-gap: 32px;
@@ -585,15 +579,6 @@ select.ctl {
   text-align: center;
   font: 13px var(--font-geist-mono);
 }
-.qrow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px 16px;
-  align-items: flex-end;
-}
-.qrow > * > .label {
-  margin-top: 0;
-}
 .where {
   display: grid;
   grid-template-columns: minmax(0, 124px) var(--opw, 84px) minmax(0, 360px) 32px;
@@ -723,9 +708,6 @@ pre.code {
 }
 .t-key {
   color: var(--key);
-}
-.t-v {
-  color: var(--var);
 }
 .trace {
   padding: 12px 12px;
@@ -1286,17 +1268,6 @@ li {
   font: 13px var(--font-geist-mono);
   color: var(--tx2);
 }
-.badge {
-  display: inline-flex;
-  align-items: center;
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 6px;
-  background: var(--s3);
-  color: var(--tx2);
-  font-size: 12px;
-  font-weight: 500;
-}
 .key-btn {
   display: inline-flex;
   align-items: center;
@@ -1341,9 +1312,6 @@ li {
   .cr {
     position: static;
     height: auto;
-  }
-  .cr > .panel:last-child .json {
-    max-height: 70vh;
   }
 }
 .cr > .panel:first-child {
@@ -1548,15 +1516,6 @@ li {
   font-size: 13px;
   color: var(--tx3);
 }
-.sortrow {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  align-items: center;
-}
-.qrow {
-  margin-top: 20px;
-}
 .stepper[aria-disabled] {
   opacity: 0.45;
 }
@@ -1609,8 +1568,15 @@ li {
   border-radius: 6px;
   font-size: 12px;
 }
+.find-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
 .ctl.find {
   width: 160px;
+  min-width: 0;
 }
 .push {
   margin-left: auto;
@@ -1627,19 +1593,11 @@ li {
 .panel[aria-label="Response"] {
   flex: 1;
 }
-.panel-head.ruled {
-  border-bottom: 1px solid var(--line);
-}
 .btn.retry {
   margin-top: 12px;
 }
 .tip-sub {
   margin-top: 6px;
-}
-.sk.sk-name {
-  width: 120px;
-  height: 12px;
-  margin: 4px 0 6px;
 }
 .json .ln[data-more] {
   padding: 4px 0 4px 16px;
@@ -1726,12 +1684,6 @@ h3,
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--line2) transparent;
-}
-.gaps {
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--line);
-  font-size: 12px;
-  color: var(--tx3);
 }
 /* In a narrow form the field takes what the operator leaves; the value and
    its remove button go on the second line. */
@@ -1928,8 +1880,7 @@ pre.code {
 .panel-head .seg,
 .panel-head .icon-btn,
 .panel-head .btn,
-.panel-head .status,
-.panel-head .badge {
+.panel-head .status {
   flex: none;
   white-space: nowrap;
 }
@@ -1938,7 +1889,15 @@ pre.code {
     flex-wrap: wrap;
   }
 }
-.panel-head .note.sum {
+.resp-foot {
+  flex: none;
+  min-height: 40px;
+  padding: 4px 8px 4px 12px;
+}
+.resp-foot .note {
+  font-variant-numeric: tabular-nums;
+}
+.note.sum {
   cursor: help;
   text-decoration: underline dotted var(--tx3);
   text-underline-offset: 4px;
@@ -2150,7 +2109,7 @@ html {
 }
 @media (max-width: 760px) {
   /* The tabs take the first line, the actions the second, on the right. */
-  .panel-head > .seg {
+  .panel-head:not(.resp-head) > .seg {
     order: -1;
     flex: 1 1 100%;
   }
@@ -2195,32 +2154,23 @@ html {
 .cb-out {
   border-top: 1px solid var(--line);
 }
-/* The response bar on one line in a narrow column: the status is its dot,
-   the pager's arrows are narrow, and below 560 px the fold-all button goes
-   (each level of the JSON still folds on its own). */
 .panel {
   container-type: inline-size;
-}
-.pager .icon-btn {
-  width: 24px;
 }
 @container (max-width: 560px) {
   .panel-head {
     gap: 6px;
-  }
-  .panel-head .fold-btn {
-    display: none;
   }
   /* Narrower tabs, so Try it keeps its margin at 1280 px. */
   .panel-head .seg button {
     padding-inline: 10px;
   }
 }
-.raw-note {
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--line);
-  font-size: 12px;
-  color: var(--tx3);
+@container (max-width: 340px) {
+  .resp-head {
+    gap: 2px;
+    padding-inline: 8px;
+  }
 }
 /* What igdb-kit adds to a table, under its title: the reason to read this
    page through the library rather than the raw API. */
@@ -2548,16 +2498,51 @@ pre.code .cl {
   min-height: 0;
   overflow: auto;
 }
-.sent .json {
+.sent .json,
+.cr > .panel:last-child .sent .json {
   max-height: none;
   overflow: visible;
 }
+/* A guide's answer, and any answer on a phone, keeps to a part of the
+   window: a long one otherwise pushed the page's rest 11,000 px away. */
+.cb-out .sent {
+  max-height: min(70vh, 760px);
+  overflow: auto;
+}
 @media (max-width: 900px) {
-  .cr > .panel:last-child .sent {
+  .cr > .panel:last-child > .sent,
+  .cr > .panel:last-child > .json {
     max-height: 70vh;
   }
 }
 /* The name of a reference id, beside it as a comment. */
 .json .t-c {
   color: var(--tx3);
+}
+
+/* A finger needs 44 px: the small buttons keep their size and take the room
+   around them. */
+@media (pointer: coarse) {
+  .icon-btn,
+  .cb-copy,
+  .cb-run,
+  .chip button {
+    position: relative;
+  }
+  .icon-btn::before,
+  .cb-copy::before,
+  .cb-run::before,
+  .chip button::before,
+  .ann::before {
+    content: "";
+    position: absolute;
+    inset: -6px -3px;
+  }
+  .cb-copy::before,
+  .cb-run::before {
+    inset: -10px -2px;
+  }
+  .ann::before {
+    inset: -4px -12px;
+  }
 }

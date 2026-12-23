@@ -19,13 +19,22 @@ const env = (a: string, b: string) => process.env[a] ?? process.env[b] ?? "";
 // for the last 50 keys at most, in this process only.
 type Shared = { tokens: TokenStore; cache: CacheStore; limiter: LocalLimiter; memo: ExchangeMemo };
 const keys = new Map<string, Shared>();
-function clientFor(clientId: string, clientSecret: string, log: RequestLog[], sent: Exchange[]): IGDBClient {
+function clientFor(
+  clientId: string,
+  clientSecret: string,
+  own: boolean,
+  log: RequestLog[],
+  sent: Exchange[],
+  signal: AbortSignal,
+): IGDBClient {
   const key = `${clientId}:${clientSecret}`;
   let k = keys.get(key);
   if (!k) {
     k = {
       tokens: memoryTokenStore(),
-      cache: memoryCache(),
+      // 50 visitors' caches at the library's 50 MB each would fill the
+      // server; the docs key, which most runs share, keeps that size.
+      cache: memoryCache(own ? { maxBytes: 4_000_000 } : {}),
       limiter: new LocalLimiter(),
       memo: new ExchangeMemo(),
     };
@@ -37,9 +46,10 @@ function clientFor(clientId: string, clientSecret: string, log: RequestLog[], se
     clientSecret,
     tokenStore: k.tokens,
     cache: replayingCache(k.cache, k.memo, sent),
-    fetch: capturingFetch(k.memo, sent),
+    fetch: capturingFetch(k.memo, sent, signal),
     limiter: k.limiter,
     cacheTtlMs: 5 * 60_000,
+    retryTimeoutMs: 3000,
     hooks: { onRequest: (info) => log.push(info) },
   });
 }
@@ -56,6 +66,36 @@ function allowed(who: string) {
   runs.set(who, seen);
   if (runs.size > 1000) runs.delete(runs.keys().next().value as string);
   return true;
+}
+
+/**
+ * How long a run may ask IGDB. IGDB gives up on its heaviest queries after
+ * 29 s, and the library then tries them again: the server stayed busy long
+ * after its visitor had left.
+ */
+const RUN_MS = 10_000;
+
+/** The run's answer, or the reason it is too long to wait for. */
+export async function inTime(run: () => Promise<Response>): Promise<Response> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<Response>((done) => {
+    timer = setTimeout(
+      () =>
+        done(
+          refuse(
+            504,
+            "Too long",
+            "IGDB did not answer within 10 seconds. Linked objects on many rows, or a filter through a linked field, take it long: ask for fewer rows or fields.",
+          ),
+        ),
+      RUN_MS,
+    );
+  });
+  try {
+    return await Promise.race([run(), late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export const refuse = (status: number, title: string, cause: string) =>
@@ -76,7 +116,7 @@ export function runClient(request: Request, log: RequestLog[], sent: Exchange[] 
   const who = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   if (!mine && !allowed(who))
     return refuse(429, "Too many runs", "40 runs in 10 minutes on the docs key. Use your own key for more.");
-  return clientFor(id, secret, log, sent);
+  return clientFor(id, secret, mine, log, sent, AbortSignal.timeout(RUN_MS));
 }
 
 /**

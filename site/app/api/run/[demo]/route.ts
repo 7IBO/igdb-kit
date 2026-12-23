@@ -3,8 +3,8 @@
 // as a developer without igdb-kit would send them (lib/exchanges).
 import type { RequestLog } from "../../../../../packages/igdb-kit/src/index.ts";
 import { DEMOS } from "../../../../lib/demos";
-import type { Exchange } from "../../../../lib/exchanges";
-import { kitError, refuse, runClient } from "../../../../lib/kit-client";
+import { type Exchange, trim } from "../../../../lib/exchanges";
+import { inTime, kitError, refuse, runClient } from "../../../../lib/kit-client";
 
 export async function POST(request: Request, { params }: { params: Promise<{ demo: string }> }) {
   const { demo } = await params;
@@ -15,10 +15,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ dem
   const igdb = runClient(request, log, sent);
   if (igdb instanceof Response) return igdb;
   const t0 = performance.now();
-  try {
-    const data = await d.run(igdb);
-    return Response.json({ data, sent, calls: log, ms: Math.round(performance.now() - t0) });
-  } catch (e) {
-    return kitError(e, log, sent);
-  }
+  return inTime(async () => {
+    try {
+      const data = await d.run(igdb);
+      return Response.json({
+        data,
+        sent: trim(sent, data),
+        calls: log,
+        ms: Math.round(performance.now() - t0),
+      });
+    } catch (e) {
+      return kitError(e, log, trim(sent, null));
+    }
+  });
 }

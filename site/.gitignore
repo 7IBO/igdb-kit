@@ -1,8 +1,5 @@
 .next/
-out/
 next-env.d.ts
 public/schema.json
 public/ref.json
 public/consts.json
-public/sample/
-public/covers.json

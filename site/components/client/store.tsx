@@ -1,8 +1,15 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { type RefRow, type Result, refTables, rowLabel } from "@/lib/engine";
 import type { Exchange } from "@/lib/exchanges";
-import { type ConstOf, type Consts, constsOf, type FieldInfo, type QueryState } from "@/lib/query";
+import {
+  type ConstOf,
+  type Consts,
+  checkState,
+  constsOf,
+  type FieldInfo,
+  type QueryState,
+} from "@/lib/query";
+import { type RefRow, refTables, rowLabel } from "@/lib/tables";
 
 type Ctx = {
   s: QueryState;
@@ -10,7 +17,6 @@ type Ctx = {
   fields: FieldInfo[];
   field: (n: string) => FieldInfo | undefined;
   refs: Record<string, RefRow[]> | null;
-  first: Result;
   constOf: ConstOf;
   busy: boolean;
   setBusy: (b: boolean) => void;
@@ -43,13 +49,11 @@ export type LastRun = { for: string; sent: Exchange[] };
 
 export function Provider({
   initial,
-  first,
   consts,
   fields,
   children,
 }: {
   initial: QueryState;
-  first: Result;
   consts: Consts;
   fields: FieldInfo[];
   children: React.ReactNode;
@@ -86,22 +90,25 @@ export function Provider({
   // address bare. Next's history state is kept, or its router loses the page.
   const [read, setRead] = useState(false);
   useEffect(() => {
+    // A word where a number goes would stand in its box as "NaN".
+    const fits = (c: { field: string; op: string }, v: string) => {
+      const f = fields.find((x) => x.name === c.field);
+      const words = c.op === "named" || !f || (f.type === "string" && !f.endpoint) || f.type === "boolean";
+      return words || Number.isFinite(Number(v));
+    };
     try {
       const q = new URLSearchParams(location.search).get("q");
       const got = q ? (JSON.parse(q) as Partial<QueryState>) : null;
-      if (got && typeof got === "object")
+      // An address cut short or edited by hand opens the page's own query.
+      const read = got && checkState({ ...initial, ...got, endpoint: initial.endpoint });
+      if (read)
         setS({
-          ...initial,
-          ...got,
-          endpoint: initial.endpoint,
-          select: Array.isArray(got.select) ? got.select : initial.select,
-          where: Array.isArray(got.where)
-            ? got.where.map((c, i) => ({ ...c, id: i + 1, values: Array.isArray(c.values) ? c.values : [] }))
-            : initial.where,
+          ...read,
+          where: read.where.map((c, i) => ({ ...c, id: i + 1, values: c.values.filter((v) => fits(c, v)) })),
         });
     } catch {}
     setRead(true);
-  }, [initial]);
+  }, [initial, fields]);
   useEffect(() => {
     if (!read) return;
     const url = new URL(location.href);
@@ -127,7 +134,6 @@ export function Provider({
     const constOf = constsOf(consts, field);
     return {
       s,
-      first,
       constOf,
       set: setS,
       fields,
@@ -147,6 +153,6 @@ export function Provider({
       lastRun,
       setLastRun,
     };
-  }, [s, first, consts, fields, refs, ran, busy, errors, setError, tab, setTab, src, setSrc, lastRun]);
+  }, [s, consts, fields, refs, ran, busy, errors, setError, tab, setTab, src, setSrc, lastRun]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }

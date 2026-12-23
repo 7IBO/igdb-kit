@@ -2,7 +2,6 @@ import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
 import { TopBar } from "@/components/client/shell";
-import { BASE, HOME, IX } from "@/lib/base";
 import { functions, guides } from "@/lib/md";
 import { allEndpoints, KIT, title } from "@/lib/schema";
 import "./globals.css";
@@ -19,12 +18,12 @@ export default async function Layout({ children }: { children: React.ReactNode }
   const fns = await functions();
   const gt = new Map(g.map((x) => [x.slug, x.title]));
   const items = [
-    { title: "Getting started", href: HOME, kind: "Start" },
-    ...g.map((x) => ({ title: x.title, name: x.slug, href: `${BASE}/guides/${x.slug}${IX}`, kind: "Guide" })),
+    { title: "Getting started", href: "/", kind: "Start" },
+    ...g.map((x) => ({ title: x.title, name: x.slug, href: `/guides/${x.slug}`, kind: "Guide" })),
     ...g.flatMap((x) =>
       x.heads.map((h) => ({
         title: h.title,
-        href: `${BASE}/guides/${x.slug}${IX}#${h.id}`,
+        href: `/guides/${x.slug}#${h.id}`,
         kind: "Section",
         in: x.title,
       })),
@@ -32,14 +31,14 @@ export default async function Layout({ children }: { children: React.ReactNode }
     ...[...fns].map(([fn, slug]) => ({
       title: `${fn}()`,
       name: fn,
-      href: `${BASE}/guides/${slug}${IX}#fn-${fn}`,
+      href: `/guides/${slug}#fn-${fn}`,
       kind: "Function",
       in: gt.get(slug),
     })),
     ...allEndpoints.map((e) => ({
       title: title(e),
       name: e,
-      href: `${BASE}/reference/${e}${IX}`,
+      href: `/reference/${e}`,
       kind: "Endpoint",
     })),
   ];

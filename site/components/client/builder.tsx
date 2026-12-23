@@ -1,6 +1,5 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { schema } from "@/lib/engine";
 import type { FieldInfo } from "@/lib/query";
 import {
   type Cond,
@@ -14,6 +13,7 @@ import {
   opsFor,
   singular,
 } from "@/lib/query";
+import { schema } from "@/lib/tables";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { Close, Plus } from "./icons";
 import { FieldMenu, RefPicker } from "./picker";
@@ -295,7 +295,6 @@ export function QueryCard() {
   const [more, setMore] = useState(s.offset > 0 || s.returns !== "list");
   const about = (p: string) => {
     let ep = s.endpoint;
-    const whole = p.split(".").length > 2 ? <b className="mono block">{p}</b> : null;
     let f: FieldInfo | undefined;
     for (const part of p.split(".")) {
       if (part === "*")
@@ -312,6 +311,7 @@ export function QueryCard() {
     }
     return (
       <>
+        {p.split(".").length > 2 && <b className="mono block">{p}</b>}
         <span className="tip-k">
           {f?.endpoint ? `${f.endpoint} ${f.array ? "ids" : "id"}` : `${f?.type}${f?.array ? "[]" : ""}`}
         </span>

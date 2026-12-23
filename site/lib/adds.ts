@@ -100,7 +100,7 @@ const BY: Record<string, Add[]> = {
   companies: [
     {
       code: "catalog()",
-      text: "A company's games with their roles, about ten times faster than a filter.",
+      text: "A company's games with their roles, where a filter on its name can time out.",
       guide: G.family,
     },
     {

@@ -32,6 +32,7 @@ export function Seg<T extends string>({
   return (
     <div className="seg" role="radiogroup" aria-label={label} aria-disabled={disabled || undefined}>
       {options.map(([v, l], i) => (
+        // biome-ignore lint/a11y/useSemanticElements: a native radio cannot hold the sliding label's style nor keep one Tab stop here
         <button
           key={v}
           type="button"

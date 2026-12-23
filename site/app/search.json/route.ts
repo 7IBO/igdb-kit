@@ -4,7 +4,6 @@
 // and each section of a guide with its words, for a full-text match.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { BASE, IX } from "@/lib/base";
 import { DOCS, guideOrder, guides, slugOf } from "@/lib/md";
 import { allEndpoints, fields } from "@/lib/schema";
 
@@ -35,7 +34,7 @@ export async function GET() {
   const at = (slug: string) => (guideOrder.includes(slug) ? guideOrder.indexOf(slug) : guideOrder.length);
   for (const g of (await guides()).sort((a, b) => at(a.slug) - at(b.slug))) {
     const text = await readFile(`${DOCS}${g.slug}.md`, "utf8");
-    const href = `${BASE}/guides/${g.slug}${IX}`;
+    const href = `/guides/${g.slug}`;
     // Each section, cut at its second-level heading, with its plain words.
     for (const part of text.split(/^(?=## )/m)) {
       const head = /^## (.+)$/m.exec(part)?.[1]?.replace(/`/g, "").trim();
@@ -65,7 +64,7 @@ export async function GET() {
     for (const f of fields(e))
       out.push({
         title: `${e}.${f.name}`,
-        href: `${BASE}/reference/${e}${IX}#field-${f.name}`,
+        href: `/reference/${e}#field-${f.name}`,
         kind: "Field",
         also: f.description,
       });
@@ -83,7 +82,7 @@ export async function GET() {
       const row = ref[table]?.find((r) => String(r.id) === id);
       out.push({
         title: `${c.name}.${key}`,
-        href: `${BASE}/reference/${table}${IX}#const-${key}`,
+        href: `/reference/${table}#const-${key}`,
         kind: "Constant",
         in: `${table}, id ${id}`,
         also: [row?.name, row?.abbreviation].filter(Boolean).join(" "),

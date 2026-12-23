@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { BASE, HOME, IX } from "@/lib/base";
 import { guideOrder } from "@/lib/md";
 import { allEndpoints, mostUsed, sideGroups, title } from "@/lib/schema";
 import { SideFilter } from "./client/shell";
@@ -25,18 +24,18 @@ export function Sidebar({
       {label}
     </Link>
   );
-  const ep = (e: string) => link(`${BASE}/reference/${e}${IX}`, title(e), `ep:${e}`, `${title(e)} ${e}`);
+  const ep = (e: string) => link(`/reference/${e}`, title(e), `ep:${e}`, `${title(e)} ${e}`);
   return (
     <aside className="side" aria-label="Pages">
       <SideFilter />
       <h4>Start</h4>
-      {link(HOME, "Getting started", "start")}
+      {link("/", "Getting started", "start")}
       {kind === "guides" ? (
         <>
           <h4>Guides</h4>
-          {sorted.map((g) => link(`${BASE}/guides/${g.slug}${IX}`, g.title, `guide:${g.slug}`))}
+          {sorted.map((g) => link(`/guides/${g.slug}`, g.title, `guide:${g.slug}`))}
           <h4>Project</h4>
-          {link(`${BASE}/changelog${IX}`, "Changelog", "changelog")}
+          {link("/changelog", "Changelog", "changelog")}
         </>
       ) : (
         <>

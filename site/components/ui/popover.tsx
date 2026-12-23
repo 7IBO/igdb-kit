@@ -10,9 +10,6 @@ import { cn } from "@/lib/cn";
  */
 export const Popover = P.Root;
 export const PopoverTrigger = P.Trigger;
-export const PopoverClose = P.Close;
-export const PopoverTitle = P.Title;
-export const createPopover = P.createHandle;
 
 /** The overlays' surface: one background, edge, shadow and radius. */
 export const surface =

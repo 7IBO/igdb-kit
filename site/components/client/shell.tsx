@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { BASE, HOME, IX } from "@/lib/base";
 import { Find, Hub, Menu } from "./icons";
 import { KeyButton } from "./key";
 
@@ -42,7 +41,7 @@ const MONO = new Set(["Function", "Method", "Constant", "Field"]);
 // once, when the search first opens: the pages carry only their titles.
 let index: Promise<Item[]> | null = null;
 const loadIndex = () => {
-  index ??= fetch(`${BASE}/search.json`)
+  index ??= fetch("/search.json")
     .then((r) => (r.ok ? r.json() : []))
     .catch(() => {
       index = null;
@@ -90,6 +89,7 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
   }, [side]);
   // A page change closes the search and the phone menu, which stay mounted
   // across client navigations.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the page is what it waits for
   useEffect(() => {
     setOpen(false);
     setText("");
@@ -163,7 +163,7 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
     );
   const [mac, setMac] = useState(false);
   useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform)), []);
-  const ref = path?.startsWith(`${BASE}/reference`);
+  const ref = path?.startsWith("/reference");
   const log = path?.includes("/changelog");
   return (
     <header className="top">
@@ -187,18 +187,18 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
           />,
           document.body,
         )}
-      <Link className="brand" href={HOME}>
+      <Link className="brand" href="/">
         igdb-kit
       </Link>
       <span className="ver">{version}</span>
       <nav aria-label="Sections">
-        <Link href={`${BASE}/guides${IX}`} aria-current={!ref && !log ? "page" : undefined}>
+        <Link href="/guides" aria-current={!ref && !log ? "page" : undefined}>
           Guides
         </Link>
-        <Link href={`${BASE}/reference/games${IX}`} aria-current={ref ? "page" : undefined}>
+        <Link href="/reference/games" aria-current={ref ? "page" : undefined}>
           API reference
         </Link>
-        <Link href={`${BASE}/changelog${IX}`} aria-current={log ? "page" : undefined}>
+        <Link href="/changelog" aria-current={log ? "page" : undefined}>
           Changelog
         </Link>
       </nav>
@@ -258,6 +258,7 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
                 const list = found.map((i, n) => ({ i, n })).filter((x) => x.i.kind === k);
                 if (!list.length) return null;
                 return (
+                  // biome-ignore lint/a11y/useSemanticElements: a group of a listbox, where a fieldset has no place
                   <div key={k} role="group" aria-label={k}>
                     <div className="res-h">{HEAD[k]}</div>
                     {list.map(({ i, n }) => (
@@ -329,7 +330,7 @@ export function SideFilter() {
     const w = t.toLowerCase();
     let seen = 0;
     for (const a of document.querySelectorAll<HTMLElement>(".side [data-name]")) {
-      const hit = !w || a.dataset.name!.includes(w);
+      const hit = !w || a.dataset.name?.includes(w);
       a.style.display = hit ? "" : "none";
       if (hit) seen++;
     }

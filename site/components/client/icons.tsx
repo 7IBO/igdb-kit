@@ -1,3 +1,4 @@
+// biome-ignore-all lint/a11y/noSvgWithoutTitle: every icon is aria-hidden, the button around it has the name
 const P = {
   width: 16,
   height: 16,
@@ -9,12 +10,6 @@ const P = {
   strokeLinejoin: "round" as const,
   "aria-hidden": true,
 };
-export const Lock = () => (
-  <svg {...P} width={14} height={14}>
-    <rect x="5" y="11" width="14" height="10" rx="2" />
-    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-  </svg>
-);
 export const Copy = () => (
   <svg {...P}>
     <rect x="9" y="9" width="12" height="12" rx="2" />

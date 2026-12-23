@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Sidebar } from "@/components/sidebar";
-import { BASE, IX } from "@/lib/base";
 import { guideOrder, guides } from "@/lib/md";
 
 export const metadata = { title: "Guides", description: "The igdb-kit guides, in reading order." };
@@ -17,7 +16,7 @@ export default async function Page() {
           <ol>
             {g.map((x) => (
               <li key={x.slug}>
-                <Link href={`${BASE}/guides/${x.slug}${IX}`}>{x.title}</Link>
+                <Link href={`/guides/${x.slug}`}>{x.title}</Link>
                 {x.heads.length > 0 && (
                   <span className="ref-lead"> {x.heads.map((h) => h.title).join(", ")}</span>
                 )}

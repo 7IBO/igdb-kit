@@ -145,6 +145,34 @@ export const noValue = (op: Op) => op === "isNull" || op === "notNull";
 /** Operators that take one value: switching to one keeps the first value only. */
 export const oneValue = (op: Op) => !isList(op) && !noValue(op) && op !== "between";
 
+/**
+ * A query read from outside (the address, a request), or null when it is
+ * not one the builder writes: a wrong shape answered 500 on the server.
+ * Field names are left to igdb-kit, which says what is wrong with them.
+ */
+export function checkState(x: unknown): QueryState | null {
+  const s = x as Partial<QueryState> | null;
+  const text = (v: unknown, max: number): v is string => typeof v === "string" && v.length <= max;
+  const whole = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
+  if (!s || typeof s !== "object" || !text(s.endpoint, 60)) return null;
+  if (!Array.isArray(s.select) || s.select.length > 100 || !s.select.every((f) => text(f, 200))) return null;
+  if (!Array.isArray(s.where) || s.where.length > 30) return null;
+  for (const c of s.where)
+    if (
+      !c ||
+      !text(c.field, 100) ||
+      !Object.hasOwn(OP_LABEL, String(c.op)) ||
+      !Array.isArray(c.values) ||
+      c.values.length > 500 ||
+      !c.values.every((v) => text(v, 500))
+    )
+      return null;
+  if (s.sort != null && !(text(s.sort.field, 100) && ["asc", "desc"].includes(s.sort.dir))) return null;
+  if (!whole(s.limit) || !whole(s.offset)) return null;
+  if (!["list", "first", "count", "total"].includes(String(s.returns))) return null;
+  return s as QueryState;
+}
+
 const q = (s: string) => JSON.stringify(s);
 const num = (s: string) => (s.trim() === "" || Number.isNaN(Number(s)) ? null : Number(s));
 
@@ -305,6 +333,8 @@ export function apicalypse(s: QueryState, field: (n: string) => FieldInfo | unde
           return `${c.field} < ${vals[0]}`;
         case "lte":
           return `${c.field} <= ${vals[0]}`;
+        default:
+          return c.op satisfies never;
       }
     });
   if (w.length) parts.push(`where ${w.join(" & ")};`);
@@ -385,13 +415,13 @@ export const EMPTY_BODY = "// No body: IGDB counts every row.";
 export function highlight(code: string) {
   const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const re =
-    /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|(?<![.\w])(const|await|new|import|from|return|async|function|fields|where|sort|limit|offset|curl)(?![\w(])|\b(\d+(?:\.\d+)?)\b|([A-Za-z_$][\w$]*)(?=\()|([{}()[\];,.=>&|!~*:<-])/g;
+    /((?<!:)\/\/[^\n]*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|(?<![.\w])(const|await|new|import|from|return|async|function|fields|where|sort|limit|offset|curl)(?![\w(])|\b(\d+(?:\.\d+)?)\b|([A-Za-z_$][\w$]*)(?=\()|([{}()[\];,.=>&|!~*:<-])/g;
   let out = "";
   let last = 0;
   for (const m of code.matchAll(re)) {
     out += esc(code.slice(last, m.index));
-    const [t, str, kw, n, fn] = m;
-    const cls = str ? "t-s" : kw ? "t-k" : n ? "t-n" : fn ? "t-f" : "t-p";
+    const [t, note, str, kw, n, fn] = m;
+    const cls = note ? "t-c" : str ? "t-s" : kw ? "t-k" : n ? "t-n" : fn ? "t-f" : "t-p";
     out += `<span class="${cls}">${esc(t)}</span>`;
     last = (m.index ?? 0) + t.length;
   }

@@ -1,5 +1,4 @@
 import docsFields from "../../packages/igdb-kit/codegen/docs-fields.json";
-import referenceTables from "../../packages/igdb-kit/codegen/reference-tables.json";
 import { endpointNames, endpointSchema } from "../../packages/igdb-kit/src/schema/index.ts";
 import side from "./side.json";
 
@@ -32,9 +31,6 @@ export function rowName(endpoint: string) {
   return titles.get(endpoint) ?? title(endpoint);
 }
 
-/** The 34 tables igdb-kit ships whole, with a constant for each row (Platform.PlayStation5). */
-export const REFERENCE = new Set(Object.keys(referenceTables));
-
 // The large tables a person names rather than numbers. Others with a name
 // (alternative names, videos, websites) are read through their game.
 const NAMED_TABLES = new Set(["games", "franchises", "collections", "keywords", "game_engines", "companies"]);
@@ -49,11 +45,6 @@ export function fields(endpoint: string): Field[] {
     deprecated: Boolean(f.deprecated),
     ...(f.endpoint && NAMED_TABLES.has(f.endpoint) ? { named: true } : {}),
   }));
-}
-
-export function typeLabel(f: Field) {
-  if (f.type === "relation") return `${f.array ? "array of " : ""}${f.endpoint}`;
-  return `${f.array ? "array of " : ""}${f.type}`;
 }
 
 export const mostUsed = [

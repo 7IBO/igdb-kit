@@ -2,8 +2,8 @@
 import { Popover as P } from "@base-ui/react/popover";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { type RefRow, rowLabel, schema } from "@/lib/engine";
 import { article, type FieldInfo, singular } from "@/lib/query";
+import { type RefRow, rowLabel, schema } from "@/lib/tables";
 import { menu } from "../ui/menu";
 import { surface } from "../ui/popover";
 import { Check, Chevron, Close, Find } from "./icons";
@@ -97,6 +97,7 @@ export function RefPicker({
   };
   return (
     <div className="anchor">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the input inside is the control */}
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: a click beside the tags reaches the input, which the keyboard reaches by Tab */}
       <div
         className="val"
@@ -368,6 +369,7 @@ export function FieldMenu({
     find.current?.focus();
   };
   const curKey = cur?.key;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the bubble follows the highlighted row only
   useEffect(() => {
     const row = ref.current?.querySelector(`[data-i="${active}"]`);
     row?.scrollIntoView({ block: "nearest" });
@@ -397,7 +399,6 @@ export function FieldMenu({
         )}
       </>,
     );
-    // biome-ignore lint/correctness/useExhaustiveDependencies: the bubble follows the highlighted row only
   }, [active, curKey, path.length]);
   const keys = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
@@ -463,6 +464,7 @@ export function FieldMenu({
           const has = taken.includes(r.path);
           const inStar = covered(r);
           return (
+            // biome-ignore lint/a11y/noStaticElementInteractions: the pointer only moves the highlight; the row's button is the control
             <div
               key={r.key}
               className="flex items-center rounded-md data-[active]:bg-accent"
