@@ -46,3 +46,11 @@ export const sheet = {
   empty: "px-2 py-3 text-sm text-muted-foreground",
   foot: "flex-none border-t border-border px-4 py-3 text-[13px] leading-[18px] text-muted-foreground",
 };
+
+/** The size of the popover a field menu is in. */
+export const fieldMenu =
+  "flex max-h-[min(440px,var(--available-height))] w-[min(360px,calc(100vw-16px))] flex-col overflow-hidden";
+
+/** The size of the card of an id. */
+export const linkCard =
+  "flex max-h-[min(440px,var(--available-height))] w-[min(340px,calc(100vw-16px))] flex-col overflow-hidden";

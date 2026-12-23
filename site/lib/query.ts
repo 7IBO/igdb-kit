@@ -25,6 +25,14 @@ export type FieldInfo = {
   bytes?: number;
 };
 
+/** A field's type as the menus show it: a link names its table. */
+export const typeHint = (f: FieldInfo) =>
+  f.type === "kit"
+    ? "igdb-kit filter"
+    : f.endpoint
+      ? `${f.endpoint}${f.array ? " ids" : " id"}`
+      : `${f.type}${f.array ? "[]" : ""}`;
+
 export type Op =
   | "eq"
   | "ne"
