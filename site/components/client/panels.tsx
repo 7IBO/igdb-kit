@@ -31,6 +31,18 @@ export function CodePanel() {
             ? curlCode(s, body)
             : fetchCode(s, body);
   const blocked = Object.values(errors).find(Boolean);
+  // Ctrl+Enter (⌘+Enter on a Mac) runs the query from anywhere on the page,
+  // as in most API playgrounds.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !blocked && !busy) {
+        e.preventDefault();
+        go();
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [blocked, busy, go]);
   const copy = async (text: string, what: "code" | "ai") => {
     try {
       await navigator.clipboard.writeText(text);
@@ -79,9 +91,15 @@ export function CodePanel() {
         <button
           type="button"
           className="btn primary"
-          disabled={Boolean(blocked) || busy}
+          // aria-disabled, not disabled: a disabled button drops the focus to
+          // the page, and a keyboard user then starts again from the top.
+          aria-disabled={Boolean(blocked) || busy}
           aria-busy={busy}
-          onClick={go}
+          aria-keyshortcuts="Control+Enter"
+          title="Ctrl Enter"
+          onClick={() => {
+            if (!blocked && !busy) go();
+          }}
         >
           <Play /> {busy ? "Running" : "Try it"}
         </button>
@@ -149,6 +167,18 @@ export function ResponsePanel() {
   const sent = live ? res?.sent : undefined;
   const many = shape === "raw" && sent !== undefined && sent.length > 1;
   const kitErr = live && shape === "kit" ? res?.kitError : undefined;
+  // The dot says how the shown answer went: igdb-kit's error in its view, the
+  // last request's status in the raw one (403 for a table of a paid tier).
+  const lastSent = res?.sent?.at(-1);
+  const answered = !live
+    ? 0
+    : shape === "kit"
+      ? res?.kitError
+        ? (res.kitError.status ?? 400)
+        : 200
+      : (lastSent?.status ?? 200);
+  const answeredWhat =
+    shape === "kit" ? `igdb-kit threw ${res?.kitError?.name ?? "an error"}` : "IGDB refused the request";
   const one = shape === "raw" && sent?.length === 1 ? sent[0] : undefined;
   const shown = !res
     ? null
@@ -327,6 +357,10 @@ export function ResponsePanel() {
           <span className="note">Running</span>
         ) : failed ? (
           <span className="status bad">Failed</span>
+        ) : live && answered >= 400 ? (
+          <span className="status bad" {...hov(`${answered}: ${answeredWhat}`, false)}>
+            <span className="sr">{answered}</span>
+          </span>
         ) : live ? (
           <span className="status" {...hov("200 OK: IGDB answered", false)}>
             <span className="sr">200 OK</span>
@@ -336,6 +370,18 @@ export function ResponsePanel() {
         ) : (
           <span className="note">Not run yet</span>
         )}
+        {/* Read out by a screen reader when a run ends: the answer or the error. */}
+        <span className="sr" aria-live="polite">
+          {busy
+            ? "Running"
+            : failed
+              ? `Failed: ${failed}`
+              : kitErr
+                ? `${kitErr.name}: ${kitErr.message}`
+                : live
+                  ? `Answered: ${summary}`
+                  : ""}
+        </span>
         {/* An answer to an older query is not described: "Run again" says it. */}
         {!busy && !failed && res && hasRows && !stale && (
           <span className="note sum min-w-0 truncate" {...hov(details)}>

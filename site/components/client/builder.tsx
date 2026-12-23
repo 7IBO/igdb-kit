@@ -175,8 +175,9 @@ function WhereRow({ c }: { c: Cond }) {
   const update = (patch: Partial<Cond>) =>
     set((q) => ({ ...q, where: q.where.map((x) => (x.id === c.id ? { ...x, ...patch } : x)) }));
   const onError = useCallback((e: string | null) => setError(c.id, e), [c.id, setError]);
+  const row = useRef<HTMLDivElement>(null);
   return (
-    <div className="where">
+    <div className="where" ref={row}>
       <Select
         label="Field"
         mono
@@ -190,6 +191,14 @@ function WhereRow({ c }: { c: Cond }) {
           const nf = field(v)!;
           update({ field: nf.name, op: opsFor(nf)[0], values: [] });
           setError(c.id, null);
+          // Next comes the value: the list gives the focus back to its
+          // button first, so the move waits for it.
+          setTimeout(() => {
+            const cell = row.current?.querySelector(".vcell");
+            (
+              cell?.querySelector<HTMLElement>("input") ?? cell?.querySelector<HTMLElement>("button")
+            )?.focus();
+          }, 80);
         }}
       />
       <Select
@@ -219,7 +228,9 @@ function WhereRow({ c }: { c: Cond }) {
         type="button"
         className="icon-btn"
         aria-label={`Remove the condition on ${c.field}`}
-        onClick={() => {
+        onClick={(e) => {
+          const add = e.currentTarget.parentElement?.parentElement?.querySelector<HTMLElement>(".add-cond");
+          setTimeout(() => add?.focus(), 0);
           set((q) => ({ ...q, where: q.where.filter((x) => x.id !== c.id) }));
           setError(c.id, null);
         }}
@@ -336,7 +347,15 @@ export function QueryCard() {
                   <button
                     type="button"
                     aria-label={`Remove ${p}`}
-                    onClick={() => set((q) => ({ ...q, select: q.select.filter((x) => x !== p) }))}
+                    onClick={(e) => {
+                      // The focus goes to the next chip's ×, or to "+ Field",
+                      // rather than back to the top of the page.
+                      const box = e.currentTarget.closest(".chips");
+                      const all = [...(box?.querySelectorAll<HTMLElement>(".chip button, .add") ?? [])];
+                      const next = all[all.indexOf(e.currentTarget) + 1];
+                      set((q) => ({ ...q, select: q.select.filter((x) => x !== p) }));
+                      setTimeout(() => next?.focus(), 0);
+                    }}
                   >
                     <Close />
                   </button>
@@ -402,7 +421,7 @@ export function QueryCard() {
           {s.where.map((c) => (
             <WhereRow key={c.id} c={c} />
           ))}
-          <button type="button" className="add" onClick={addCond}>
+          <button type="button" className="add add-cond" onClick={addCond}>
             <Plus /> {s.where.length ? "Condition" : "Filter"}
           </button>
         </div>

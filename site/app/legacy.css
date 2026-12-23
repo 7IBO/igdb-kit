@@ -2510,3 +2510,34 @@ pre.code .cl {
 .frow .ty {
   overflow-wrap: anywhere;
 }
+.toc-m {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .toc-m {
+    display: block;
+    margin: 0 0 20px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-size: 14px;
+  }
+  .toc-m summary {
+    min-height: 44px;
+    padding: 0 14px;
+    line-height: 44px;
+    color: var(--tx2);
+    cursor: pointer;
+  }
+  .toc-m a {
+    display: block;
+    padding: 10px 14px;
+    border-top: 1px solid var(--line);
+    color: var(--tx);
+  }
+}
+/* 16 px on a phone, where 14 px makes a long guide hard to read. */
+@media (max-width: 760px) {
+  .prose {
+    font-size: 16px;
+  }
+}

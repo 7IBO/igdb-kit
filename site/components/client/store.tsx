@@ -88,17 +88,34 @@ export function Provider({
   useEffect(() => {
     try {
       const q = new URLSearchParams(location.search).get("q");
-      const got = q ? (JSON.parse(q) as QueryState) : null;
-      if (got && got.endpoint === initial.endpoint && Array.isArray(got.select) && Array.isArray(got.where))
-        setS({ ...initial, ...got });
+      const got = q ? (JSON.parse(q) as Partial<QueryState>) : null;
+      if (got && typeof got === "object")
+        setS({
+          ...initial,
+          ...got,
+          endpoint: initial.endpoint,
+          select: Array.isArray(got.select) ? got.select : initial.select,
+          where: Array.isArray(got.where)
+            ? got.where.map((c, i) => ({ ...c, id: i + 1, values: Array.isArray(c.values) ? c.values : [] }))
+            : initial.where,
+        });
     } catch {}
     setRead(true);
   }, [initial]);
   useEffect(() => {
     if (!read) return;
     const url = new URL(location.href);
-    if (JSON.stringify(s) === JSON.stringify(initial)) url.searchParams.delete("q");
-    else url.searchParams.set("q", JSON.stringify(s));
+    // Only what differs from the page's query, conditions without their
+    // inner ids and without the ones still empty: a short address.
+    const diff: Record<string, unknown> = {};
+    for (const k of Object.keys(s) as (keyof QueryState)[])
+      if (k !== "endpoint" && JSON.stringify(s[k]) !== JSON.stringify(initial[k])) diff[k] = s[k];
+    if (diff.where)
+      diff.where = s.where
+        .filter((c) => c.field && (c.values.length || ["isNull", "notNull"].includes(c.op)))
+        .map(({ id: _id, ...c }) => c);
+    if (Object.keys(diff).length) url.searchParams.set("q", JSON.stringify(diff));
+    else url.searchParams.delete("q");
     if (url.href !== location.href) history.replaceState(history.state, "", url);
   }, [s, initial, read]);
   const value = useMemo<Ctx>(() => {

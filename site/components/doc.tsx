@@ -15,6 +15,9 @@ export function Doc({
   foot?: React.ReactNode;
 }) {
   const toc = sections(html);
+  const h1 = html.indexOf("</h1>");
+  const p = h1 < 0 ? -1 : html.indexOf("</p>", h1);
+  const cut = p < 0 ? 0 : p + 4;
   return (
     <div className="doc">
       <div>
@@ -22,7 +25,24 @@ export function Doc({
           <span className="crumbs flat">{crumb}</span>
           <CopyPage text={markdown} />
         </div>
-        <Prose html={html} />
+        {/* Under 1100 px the column beside the text goes: its links fold
+            under the title and its first paragraph. */}
+        {toc.length > 1 && cut > 0 ? (
+          <>
+            <Prose html={html.slice(0, cut)} />
+            <details className="toc-m">
+              <summary>On this page</summary>
+              {toc.map((t) => (
+                <a key={t.id} href={`#${t.id}`}>
+                  {t.title}
+                </a>
+              ))}
+            </details>
+            <Prose html={html.slice(cut)} />
+          </>
+        ) : (
+          <Prose html={html} />
+        )}
         {foot}
       </div>
       {toc.length > 1 && (

@@ -21,15 +21,15 @@ const HEAD: Record<string, string> = {
   Section: "In the guides",
   Text: "In the text of the guides",
 };
-const SAID: Record<string, string> = {
-  pagination: "offset",
-  paginate: "offset",
-  page: "offset",
-  "total count": "withcount",
-  migrate: "moving to igdb-kit",
-  migration: "moving to igdb-kit",
-  enum: "constant",
-  enums: "constant",
+const SAID: Record<string, string[]> = {
+  pagination: ["offset", "withcount", "iterate"],
+  paginate: ["offset", "withcount", "iterate"],
+  page: ["offset", "withcount"],
+  "total count": ["withcount"],
+  migrate: ["moving to igdb-kit"],
+  migration: ["moving to igdb-kit"],
+  enum: ["constant"],
+  enums: ["constant"],
 };
 /** Letter by letter, for a typo: "relese" is in first_release_date. */
 const loose = (name: string, w: string) => {
@@ -117,7 +117,8 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
   // An exact name first, then names that start with the text, then the rest;
   // the endpoint's own name (release_dates) matches as well as its title.
   const rank = (i: Item) => {
-    const t = i.title.toLowerCase();
+    // "count" is count() exactly: the brackets do not count.
+    const t = i.title.toLowerCase().replace(/\(\)$/, "");
     const n = i.name ?? "";
     if (t === w || n === w || n === `${w}s`) return 0;
     if (t.startsWith(w) || n.startsWith(w)) return 1;
@@ -128,7 +129,7 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
   // Words a developer types that the docs say otherwise.
   const said = SAID[w];
   const matches = (i: Item): boolean => {
-    if (said && matchesWord(i, said)) return true;
+    if (said?.some((x) => matchesWord(i, x))) return true;
     return matchesWord(i, w);
   };
   const matchesWord = (i: Item, w: string): boolean => {
