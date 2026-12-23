@@ -162,7 +162,7 @@ await igdb.games.select("name").catch(() => []);         // a query is a promise
 IGDB filters a search differently from any other query, and gives no error. Measured on the 375 games of `search("zelda")`:
 
 - `ne()` and `notIn()` on a field that holds one value also leave out the rows where it is empty: `g.rating.ne(80)` gives 52 games instead of 375. Write `or(g.rating.isNull(), g.rating.ne(80))` instead to keep them. `mainGames()` keeps the games without a status this way.
-- A condition two links away, such as `g.involved_companies.company.name.eq("Nintendo")`, loses rows, often all of them. Filter on the link itself, by name: `g.involved_companies.company.named("Nintendo")`. For another field, such as the company's country, read the ids of the linked rows first and filter on them.
+- A condition two links away, such as `g.involved_companies.company.name.eq("Nintendo")`, loses rows, often all of them. Filter on the link itself, by name: `g.involved_companies.company.named("Nintendo")`. For another field, such as the company's country, read the ids of those companies first, then filter on them: `g.involved_companies.company.in(...ids)`.
 
 `findByIds()` returns one row per id, where the id first appears, and skips the ids IGDB does not have: ids gathered from many rows, such as the covers of a set of games, can go to an upsert as they are. It asks for at most 500 ids per query, batched; for a long list, [`sync({ ids })`](local-copy.md#tables-without-updated_at) reads the rows page by page instead of holding them all.
 
