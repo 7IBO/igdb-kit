@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { type Named, namesLike } from "@/lib/names";
-import { type RefRow, rowLabel } from "@/lib/tables";
+import { labelKey, type RefRow, rowLabel } from "@/lib/tables";
 import { TokenField } from "./tokens";
 
 const fold = (t: string) =>
@@ -14,9 +14,13 @@ const fold = (t: string) =>
 
 /** The names a row answers to, as igdb-kit matches them: name, abbreviation, the parts of "Name (ABBR)". */
 function texts(r: RefRow) {
-  const all = [rowLabel(r), ...(typeof r.abbreviation === "string" ? r.abbreviation.split(",") : [])].map(
-    fold,
-  );
+  const key = labelKey(r);
+  const all = [
+    rowLabel(r),
+    ...(key ? [r[key] as string] : []),
+    ...(typeof r.abbreviation === "string" ? r.abbreviation.split(",") : []),
+    ...(r.by ? [`${r.by} ${rowLabel(r)}`] : []),
+  ].map(fold);
   const parts = all.flatMap(
     (t) =>
       /^(.+?)\s*\((.+)\)$/
@@ -40,11 +44,13 @@ export function resolve(rows: RefRow[], name: string) {
 }
 
 export function short(r: RefRow) {
+  if (r.by) return `${r.by} ${rowLabel(r)}`;
   return (typeof r.abbreviation === "string" && r.abbreviation) || rowLabel(r);
 }
 
-/** Rows proposed at once: past that, typing one more letter is faster than reading. */
-const LISTED = 30;
+/** Beside a name: its short form, or who gives this age rating. */
+const hintOf = (r: RefRow) =>
+  r.by ?? (typeof r.abbreviation === "string" && r.abbreviation !== rowLabel(r) ? r.abbreviation : undefined);
 
 /** The rows of a table igdb-kit ships, chosen by name; the query holds their ids. */
 export function RefPicker({
@@ -70,12 +76,25 @@ export function RefPicker({
     if (t.some((x) => x.includes(` ${w}`))) return 1;
     return 2;
   };
-  const matches = rows
-    .filter((r) => !w || texts(r).some((t) => t.includes(w)))
-    .map((r) => ({ r, n: w ? score(r) : 0 }))
-    .sort((a, b) => a.n - b.n)
-    .map((x) => x.r)
-    .slice(0, LISTED + values.length);
+  // Rows come from A to Z. A long table opens on its most used ones, under a heading that says so.
+  const top = rows.filter((r) => r.top).toSorted((a, b) => (a.top ?? 0) - (b.top ?? 0));
+  const groups: { name?: string; rows: RefRow[] }[] = w
+    ? [
+        {
+          rows: rows
+            .filter((r) => texts(r).some((t) => t.includes(w)))
+            .map((r) => ({ r, n: score(r) }))
+            .sort((a, b) => a.n - b.n)
+            .map((x) => x.r),
+        },
+      ]
+    : top.length
+      ? [
+          { name: "Most used", rows: top },
+          { name: "From A to Z", rows },
+        ]
+      : [{ rows }];
+  const found = groups.some((g) => g.rows.length);
   useEffect(() => onError(err ? `No ${noun} named "${err.name}"` : null), [err, noun, onError]);
   const add = (ids: number[]) => {
     onChange([...values, ...ids.map(String).filter((id) => !values.includes(id))]);
@@ -99,19 +118,21 @@ export function RefPicker({
         setText(t);
         setErr(null);
       }}
-      choices={matches.map((r) => ({
-        value: String(r.id),
-        label: rowLabel(r),
-        hint:
-          typeof r.abbreviation === "string" && r.abbreviation !== rowLabel(r) ? r.abbreviation : undefined,
-        on: values.includes(String(r.id)),
-      }))}
+      choices={groups.flatMap((g) =>
+        g.rows.map((r) => ({
+          value: String(r.id),
+          label: rowLabel(r),
+          hint: hintOf(r),
+          on: values.includes(String(r.id)),
+          group: g.name,
+        })),
+      )}
       onAdd={(v) => add([Number(v)])}
       onRemove={(v) => onChange(values.filter((x) => x !== v))}
       onEnter={() => {
         const r = resolve(rows, text);
         if (r.ids.length) add(r.ids);
-        else if (!matches.length) setErr({ name: text.trim(), suggestions: r.suggestions });
+        else if (!found) setErr({ name: text.trim(), suggestions: r.suggestions });
         return r.ids.length > 0;
       }}
       empty={`No ${noun} holds "${text.trim()}".`}
@@ -132,6 +153,9 @@ export function RefPicker({
     />
   );
 }
+
+/** Names proposed at once: past that, typing one more letter is faster than reading. */
+const LISTED = 30;
 
 /** Letters before IGDB is asked: two are in half the names. */
 const ENOUGH = 3;

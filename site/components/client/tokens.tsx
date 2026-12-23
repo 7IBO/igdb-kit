@@ -1,7 +1,7 @@
 "use client";
 import { Drawer as D } from "@base-ui/react/drawer";
 import { Popover as P } from "@base-ui/react/popover";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { usePhone } from "@/lib/phone";
 import { article } from "@/lib/query";
@@ -10,7 +10,21 @@ import { SheetContent, surface } from "../ui/popover";
 import { Check, Close, Find, Plus } from "./icons";
 
 export type Token = { value: string; label: string; title?: string };
-export type Choice = { value: string; label: string; hint?: string; on?: boolean };
+export type Choice = {
+  value: string;
+  label: string;
+  hint?: string;
+  on?: boolean;
+  /** The heading it stands under: a name can stand under two, "Most used" and its place from A to Z. */
+  group?: string;
+};
+
+const Head = ({ of, after }: { of: Choice; after?: Choice }) =>
+  of.group && of.group !== after?.group ? (
+    <div className={menu.head} role="presentation">
+      {of.group}
+    </div>
+  ) : null;
 
 /**
  * A field that holds several names, each a tag, chosen in a list that
@@ -101,21 +115,23 @@ export function TokenField({
               />
             </div>
             <div className={sheet.list} role="listbox" aria-multiselectable aria-label={`${noun} names`}>
-              {choices.map((c) => (
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={Boolean(c.on)}
-                  key={c.value}
-                  className={sheet.row}
-                  onClick={() => (c.on ? onRemove(c.value) : onAdd(c.value))}
-                >
-                  <span className={sheet.text}>
-                    <span className="wrap-break-word">{c.label}</span>
-                    {c.hint && <span className={sheet.desc}>{c.hint}</span>}
-                  </span>
-                  <span className={sheet.mark}>{c.on && <Check />}</span>
-                </button>
+              {choices.map((c, i) => (
+                <Fragment key={`${c.group}/${c.value}`}>
+                  <Head of={c} after={choices[i - 1]} />
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={Boolean(c.on)}
+                    className={sheet.row}
+                    onClick={() => (c.on ? onRemove(c.value) : onAdd(c.value))}
+                  >
+                    <span className={sheet.text}>
+                      <span className="wrap-break-word">{c.label}</span>
+                      {c.hint && <span className={sheet.desc}>{c.hint}</span>}
+                    </span>
+                    <span className={sheet.mark}>{c.on && <Check />}</span>
+                  </button>
+                </Fragment>
               ))}
               {choices.length === 0 && empty && <div className={sheet.empty}>{empty}</div>}
             </div>
@@ -130,6 +146,12 @@ export function TokenField({
   const add = (c: Choice) => {
     onAdd(c.value);
     setActive(0);
+  };
+  /** The arrows' row, brought into the list's view: the pointer's is there already. */
+  const move = (to: number) => {
+    const at = Math.max(0, Math.min(to, rows.length - 1));
+    setActive(at);
+    document.getElementById(`${id}-${at}`)?.scrollIntoView({ block: "nearest" });
   };
   return (
     <div className="anchor">
@@ -164,11 +186,11 @@ export function TokenField({
             if (e.key === "ArrowDown") {
               e.preventDefault();
               setOpen(true);
-              setActive((a) => Math.min(a + 1, rows.length - 1));
+              move(active + 1);
             }
             if (e.key === "ArrowUp") {
               e.preventDefault();
-              setActive((a) => Math.max(a - 1, 0));
+              move(active - 1);
             }
             if (e.key === "Escape") setOpen(false);
             if (e.key === "Enter") {
@@ -214,26 +236,28 @@ export function TokenField({
                   aria-label={`${noun} names`}
                 >
                   {rows.map((c, i) => (
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      role="option"
-                      aria-selected={i === active}
-                      id={`${id}-${i}`}
-                      data-active={i === active ? "" : undefined}
-                      className={menu.row}
-                      key={c.value}
-                      onMouseEnter={() => setActive(i)}
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        add(c);
-                      }}
-                    >
-                      <span className={menu.label} title={c.label}>
-                        {c.label}
-                      </span>
-                      {c.hint && <small className={menu.hint}>{c.hint}</small>}
-                    </button>
+                    <Fragment key={`${c.group}/${c.value}`}>
+                      <Head of={c} after={rows[i - 1]} />
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        role="option"
+                        aria-selected={i === active}
+                        id={`${id}-${i}`}
+                        data-active={i === active ? "" : undefined}
+                        className={menu.row}
+                        onMouseEnter={() => setActive(i)}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          add(c);
+                        }}
+                      >
+                        <span className={menu.label} title={c.label}>
+                          {c.label}
+                        </span>
+                        {c.hint && <small className={menu.hint}>{c.hint}</small>}
+                      </button>
+                    </Fragment>
                   ))}
                 </div>
               )}

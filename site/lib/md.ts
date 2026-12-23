@@ -6,7 +6,7 @@ import { breaks } from "./breaks";
 import { DEMOS, demoFor } from "./demos";
 import { EXAMPLES } from "./examples.gen";
 import { functionPages, type Guide, topicText } from "./functions";
-import { CHANGELOG_FILE, releaseDates } from "./releases";
+import { BROUGHT, CHANGELOG_FILE, releaseDates } from "./releases";
 import { allEndpoints } from "./schema";
 
 const PKG = path.join(process.cwd(), "..", "packages", "igdb-kit");
@@ -308,15 +308,14 @@ const day = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-const month = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
-
 /** What a changeset writes over the changes that break code: under 1.0 they come in a minor version. */
 const BREAKS = /\bBreaking(?: changes?)?(?:, in types only)?:/;
 
 /**
  * The changelog as a reader wants it: dated versions, what was added and what
  * was fixed, no changeset ids. Its menu has a line for each minor version, its
- * patches with it: twenty-one numbers in a row told nothing apart (23/12).
+ * patches with it, and what it brought. The versions that break code are named
+ * once, above: four yellow words in the menu hid the numbers (23/12).
  */
 export async function changelog() {
   const raw = await readFile(CHANGELOG_FILE, "utf8");
@@ -325,8 +324,14 @@ export async function changelog() {
     .split(/^## (?=\d)/m)
     .slice(1)
     .map((text) => ({ version: text.slice(0, text.search(/\s/)), breaks: BREAKS.test(text) }));
+  const minors = Map.groupBy(versions, (x) => x.version.split(".").slice(0, 2).join("."));
+  const broke = [...minors].flatMap(([minor, all]) => {
+    const at = all.find((x) => x.breaks);
+    return at ? [`[${minor}](#v${at.version})`] : [];
+  });
+  const intro = `Breaking changes came in ${new Intl.ListFormat("en-GB").format(broke)}. Before 1.0, they come in a minor version, never in a patch.`;
   const text = raw
-    .replace(/^# .+$/m, "# Changelog")
+    .replace(/^# .+$/m, broke.length ? `# Changelog\n\n${intro}` : "# Changelog")
     .replace(/^## (\d+\.\d+\.\d+)$/gm, (_, v) => {
       const breaks = versions.some((x) => x.version === v && x.breaks);
       const said = [
@@ -339,17 +344,12 @@ export async function changelog() {
     .replace(/^### Minor Changes$/gm, '<p class="kind">New</p>')
     .replace(/^### Patch Changes$/gm, '<p class="kind">Fixes and small changes</p>')
     .replace(/^- [0-9a-f]{7}: /gm, "- ");
-  const minors = Map.groupBy(versions, (x) => x.version.split(".").slice(0, 2).join("."));
-  const toc = [...minors].map(([title, all]) => {
-    const latest = all[0]?.version ?? title;
-    return {
-      id: `v${latest}`,
-      title,
-      note: dates[latest] && month.format(new Date(dates[latest])),
-      mark: all.some((x) => x.breaks) ? "Breaking" : undefined,
-      covers: all.map((x) => `v${x.version}`),
-    };
-  });
+  const toc = [...minors].map(([minor, all]) => ({
+    id: `v${all[0]?.version ?? minor}`,
+    lead: minor,
+    title: BROUGHT[minor] ?? "",
+    covers: all.map((x) => `v${x.version}`),
+  }));
   return { html: await render(text), markdown: text, toc };
 }
 

@@ -4,7 +4,9 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import tables from "../../packages/igdb-kit/codegen/reference-tables.json";
+import { createLabels, en } from "../../packages/igdb-kit/src/i18n/index.ts";
 import { allEndpoints, fields, USED } from "../lib/schema.ts";
+import { rowLabel } from "../lib/tables.ts";
 import { functions, runnable } from "./functions.ts";
 
 const pub = fileURLToPath(new URL("../public/", import.meta.url));
@@ -28,20 +30,6 @@ for (const e of allEndpoints) {
   ]);
 }
 await writeFile(`${pub}schema.json`, JSON.stringify(schema));
-// In the order games use them: by id, the list of platforms opened on Linux
-// and the Nintendo 64. The rows no recent game uses keep IGDB's order, last.
-const place = (table: string, id: number) => {
-  const at = USED[table]?.indexOf(id) ?? -1;
-  return at < 0 ? Number.MAX_SAFE_INTEGER : at;
-};
-const ref = Object.fromEntries(
-  Object.entries(tables as unknown as Record<string, { id: number }[]>).map(([t, rows]) => [
-    t,
-    rows.toSorted((a, b) => place(t, a.id) - place(t, b.id)),
-  ]),
-);
-await writeFile(`${pub}ref.json`, JSON.stringify(ref));
-
 // The generated constants of each reference table (Platform.PlayStation5),
 // read from igdb-kit's generated schema, so that the code shown uses them as
 // igdb-kit's conventions ask: { platforms: { name: "Platform", keys: { 167: "PlayStation5" } } }.
@@ -57,6 +45,39 @@ for (const m of src.matchAll(
   consts[m[1]] = { name: m[2], keys };
 }
 await writeFile(`${pub}consts.json`, JSON.stringify(consts));
+
+// The rows from A to Z, wherever they are listed: by use or by id, a reader
+// saw no order at all (23/12). A name is the one igdb-kit's label() gives,
+// "Worldwide" where IGDB writes "worldwide".
+const az = new Intl.Collator("en", { numeric: true, ignorePunctuation: true });
+const labels = createLabels([en]);
+/** Rows past which a list opens on the most used: 219 platforms, against 23 genres. */
+const LONG = 40;
+const TOP = 12;
+const ref = Object.fromEntries(
+  Object.entries(tables as unknown as Record<string, ({ id: number } & Record<string, unknown>)[]>).map(
+    ([t, rows]) => {
+      const most = rows.length > LONG ? (USED[t]?.slice(0, TOP) ?? []) : [];
+      const named = rows.map((row) => {
+        const label = labels.label(t as "genres", row.id, "en");
+        const key = consts[t]?.keys[row.id] ?? "";
+        const by = t.startsWith("age_rating_c") && /^([A-Z]+)_/.exec(key)?.[1];
+        const top = most.indexOf(row.id);
+        return {
+          ...row,
+          ...(label && label !== rowLabel(row) ? { label } : {}),
+          // Five organizations have a "Violence", three a "12".
+          ...(by ? { by } : {}),
+          ...(top >= 0 ? { top: top + 1 } : {}),
+        };
+      });
+      const word = (row: { id: number }) => consts[t]?.keys[row.id] ?? rowLabel(row);
+      return [t, named.toSorted((a, b) => az.compare(word(a), word(b)))];
+    },
+  ),
+);
+await writeFile(`${pub}ref.json`, JSON.stringify(ref));
+
 // The day of each version on npm, for the changelog. A
 // build without the network shows the versions without their day.
 const time = await fetch("https://registry.npmjs.org/igdb-kit", {
@@ -67,6 +88,7 @@ const time = await fetch("https://registry.npmjs.org/igdb-kit", {
   .catch(() => ({}));
 await writeFile(`${pub}npm.json`, JSON.stringify(time));
 const fns = functions();
+if (!fns.length) throw new Error("No function read from igdb-kit's source: its pages would be empty");
 await writeFile(`${pub}functions.json`, JSON.stringify(fns));
 await writeFile(fileURLToPath(new URL("../lib/examples.gen.ts", import.meta.url)), runnable());
 console.log(

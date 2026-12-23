@@ -6,7 +6,9 @@ import { Breaks } from "@/components/breaks";
 import { Playground } from "@/components/playground";
 import { Sidebar } from "@/components/sidebar";
 import { Trail } from "@/components/trail";
+import { Values } from "@/components/values";
 import { addsOf } from "@/lib/adds";
+import { valuesOf } from "@/lib/enums";
 import { guides } from "@/lib/md";
 import { opensOn } from "@/lib/opens";
 import type { QueryState } from "@/lib/query";
@@ -22,7 +24,7 @@ import {
 } from "@/lib/schema";
 import { endpointDescription, endpointTitle, leadOf } from "@/lib/seo";
 import { pageMeta } from "@/lib/site";
-import { type RefRow, rowLabel } from "@/lib/tables";
+import type { RefRow } from "@/lib/tables";
 
 export const dynamicParams = false;
 export function generateStaticParams() {
@@ -80,49 +82,19 @@ async function constantsCard(endpoint: string) {
     | { name: string; keys: Record<string, string> }
     | undefined;
   if (!consts) return null;
-  const rows = ((await read("ref.json"))[endpoint] ?? []) as RefRow[];
-  const label = new Map(rows.map((r) => [String(r.id), rowLabel(r)]));
-  const ids = Object.keys(consts.keys).sort((a, b) => Number(a) - Number(b));
+  const rows = valuesOf(((await read("ref.json"))[endpoint] ?? []) as RefRow[], consts.keys);
   return (
     <section className="card consts" aria-labelledby="c-h">
       <h2 id="c-h">Constants</h2>
       <p className="sub">
         Write{" "}
         <code className="mono name">
-          <Breaks>{`${consts.name}.${consts.keys[ids[0] as string]}`}</Breaks>
+          <Breaks>{`${consts.name}.${rows[0]?.key}`}</Breaks>
         </code>{" "}
-        in place of its id: typed, and with no request. The other tables' values are in{" "}
-        <Link href="/reference/enums">Enums</Link>.
+        in place of its id: typed, and with no request. A click on a constant copies it. The other tables'
+        values are in <Link href="/reference/enums">Enums</Link>.
       </p>
-      <table>
-        <thead>
-          <tr>
-            {/* Said once: written on every row, it took the column's width twice over on a phone. */}
-            <th>
-              <code className="mono">
-                <Breaks>{consts.name}</Breaks>
-              </code>
-            </th>
-            <th>Id</th>
-            <th>IGDB name</th>
-          </tr>
-        </thead>
-        <tbody>
-          {ids.map((id) => (
-            <tr key={id} id={`const-${consts.keys[id]}`}>
-              <td>
-                <code className="mono">
-                  <Breaks>{`.${consts.keys[id]}`}</Breaks>
-                </code>
-              </td>
-              <td className="mono">{id}</td>
-              <td>
-                <Breaks>{label.get(id) ?? ""}</Breaks>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <Values of={consts.name} rows={rows} anchors />
     </section>
   );
 }

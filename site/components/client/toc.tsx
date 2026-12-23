@@ -5,10 +5,8 @@ import { Breaks } from "../breaks";
 export type Section = {
   id: string;
   title: string;
-  /** Beside the title, at the end of its line: the month of a version. */
-  note?: string;
-  /** What a reader must not miss there. */
-  mark?: string;
+  /** Before the title, in a column of its own: the number of a version. */
+  lead?: string;
   /** The headings this line stands for, when it holds several: a version's patches. */
   covers?: string[];
 };
@@ -16,11 +14,10 @@ export type Section = {
 const Lines = ({ of, at }: { of: Section[]; at?: string }) =>
   of.map((s) => (
     <a key={s.id} href={`#${s.id}`} aria-current={at === s.id ? "location" : undefined}>
+      {s.lead && <span className="toc-lead">{s.lead}</span>}
       <span>
         <Breaks>{s.title}</Breaks>
       </span>
-      {s.mark && <span className="toc-mark">{s.mark}</span>}
-      {s.note && <span className="toc-note">{s.note}</span>}
     </a>
   ));
 

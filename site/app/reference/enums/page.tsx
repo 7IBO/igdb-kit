@@ -3,6 +3,7 @@ import { Breaks } from "@/components/breaks";
 import { Doc } from "@/components/doc";
 import { Sidebar } from "@/components/sidebar";
 import { Trail } from "@/components/trail";
+import { Values } from "@/components/values";
 import { type Enum, enums } from "@/lib/enums";
 import { guides, render } from "@/lib/md";
 import { ENUMS } from "@/lib/seo";
@@ -10,13 +11,13 @@ import { pageMeta } from "@/lib/site";
 
 export const metadata = pageMeta("/reference/enums", ENUMS.title, ENUMS.description);
 
-/** Past this many, an enum shows its first values and leads to its table for the rest. */
+/** Past this many, an enum shows its most used values, or its first ones, and leads to its table for the rest. */
 const WHOLE = 40;
-const FIRST = 24;
+const FIRST = 12;
 
 const intro = (count: number, values: number) => `# Enums
 
-IGDB keeps its fixed values in tables, by id. igdb-kit exports ${count} of them as typed constants, ${values.toLocaleString("en-US")} values in all: write the name, the id goes out, with no request to look it up.
+IGDB keeps its fixed values in tables, by id. igdb-kit exports ${count} of them as typed constants, ${values.toLocaleString("en-US")} values in all: write the name, the id goes out, with no request to look it up. Click a constant to copy it.
 
 \`\`\`ts
 import { GameType, Platform } from "igdb-kit";
@@ -26,12 +27,15 @@ await igdb.games
   .where((g) => g.platforms.any(Platform.PlayStation5))
   .where((g) => g.game_type.eq(GameType.MainGame));
 \`\`\`
+
+The names are the ones \`label()\` gives to show a value to a reader, in English here and in eight other languages: see [Languages and labels](/functions/languages#label).
 `;
 
 const fieldHref = (path: string) => `/reference/${path.split(".")[0]}#field-${path.split(".")[1]}`;
 
 function Card({ of }: { of: Enum }) {
-  const shown = of.values.length > WHOLE ? of.values.slice(0, FIRST) : of.values;
+  const count = of.values.length;
+  const shown = count <= WHOLE ? of.values : of.top.length ? of.top : of.values.slice(0, FIRST);
   const fields = of.used.slice(0, 3);
   return (
     <section className="mt-8" aria-labelledby={of.name}>
@@ -51,20 +55,13 @@ function Card({ of }: { of: Enum }) {
           </span>
         ))}
         {of.used.length > 3 && ` and ${of.used.length - 3} more`}.
+        {shown.length < count &&
+          ` Here, ${of.top.length ? `the ${shown.length} most used` : `the first ${shown.length}`} of ${count}.`}
       </p>
-      <ul className="enum-v">
-        {shown.map((v) => (
-          <li key={v.id} title={v.label}>
-            <code>
-              <Breaks>{v.key}</Breaks>
-            </code>
-            <span>{v.id}</span>
-          </li>
-        ))}
-      </ul>
-      {shown.length < of.values.length && (
+      <Values of={of.name} rows={shown} />
+      {shown.length < count && (
         <p className="mt-3">
-          <Link href={`/reference/${of.table}#c-h`}>All {of.values.length} values</Link>
+          <Link href={`/reference/${of.table}#c-h`}>All {count} values, from A to Z</Link>
         </p>
       )}
     </section>
@@ -100,7 +97,7 @@ export default async function Page() {
           crumb="API reference"
           html={await render(text)}
           markdown={markdown}
-          toc={all.map((e) => ({ id: e.name, title: e.name, note: String(e.values.length) }))}
+          toc={all.map((e) => ({ id: e.name, title: e.name }))}
         >
           <div className="prose">
             {groups.map((g) => (

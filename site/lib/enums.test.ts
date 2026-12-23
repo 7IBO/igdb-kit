@@ -17,3 +17,17 @@ test("the enums page holds every enum of igdb-kit once, with the ids the package
     expect(e.used.length).toBeGreaterThan(0);
   }
 });
+
+test("the values of an enum read from A to Z, under the names of igdb-kit's labels", async () => {
+  const all = (await enums()).flatMap((g) => g.enums);
+  const az = new Intl.Collator("en", { numeric: true, ignorePunctuation: true });
+  for (const e of all) {
+    const keys = e.values.map((v) => v.key);
+    expect(keys).toEqual(keys.toSorted(az.compare));
+  }
+  const values = (name: string) => all.find((e) => e.name === name);
+  expect(values("ReleaseDateRegion")?.values.find((v) => v.key === "Worldwide")?.label).toBe("Worldwide");
+  expect(values("Genre")?.values.map((v) => v.label)).toContain("Role-playing (RPG)");
+  expect(values("Platform")?.top.map((v) => v.key)).toContain("PlayStation5");
+  expect(values("Genre")?.top).toEqual([]);
+});

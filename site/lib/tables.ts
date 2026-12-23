@@ -62,7 +62,16 @@ export function schema() {
   return schemaP;
 }
 
-export type RefRow = { id: number; [k: string]: unknown };
+export type RefRow = {
+  id: number;
+  /** igdb-kit's name for it, where IGDB's has a typo or no capital. */
+  label?: string;
+  /** Who gives this age rating: PEGI. */
+  by?: string;
+  /** Its place among the most used of a long table, from 1. */
+  top?: number;
+  [k: string]: unknown;
+};
 let refP: Promise<Record<string, RefRow[]>> | null = null;
 export function refTables() {
   refP ??= load("ref.json") as Promise<Record<string, RefRow[]>>;
@@ -87,7 +96,8 @@ const LABELS = [
 ];
 /** The field that names a row of a reference table: image_types has a name, website_types a type. */
 export const labelKey = (r: RefRow) => LABELS.find((k) => typeof r[k] === "string");
-export function rowLabel(r: RefRow) {
+export function rowLabel(r: RefRow): string {
+  if (r.label) return r.label;
   const k = labelKey(r);
   return k ? (r[k] as string) : String(r.id);
 }

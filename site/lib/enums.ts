@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import type { Value } from "@/components/values";
 import { allEndpoints, fields, leads } from "./schema";
 import { type RefRow, rowLabel } from "./tables";
 
@@ -11,8 +12,10 @@ export type Enum = {
   about: string;
   /** The fields that hold its values: games.platforms, the ones on games first. */
   used: string[];
-  /** Its values, the ones games use most first where igdb-kit's data says it. */
-  values: { key: string; id: number; label: string }[];
+  /** Its values, from A to Z. */
+  values: Value[];
+  /** The most used of a long one, which its page of enums shows alone. */
+  top: Value[];
 };
 
 /** The order a reader looks for them in: by what they describe. A test keeps every enum in one group. */
@@ -40,6 +43,13 @@ const GROUPS: [string, string[]][] = [
 const read = (file: string) =>
   readFile(path.join(process.cwd(), "public", file), "utf8").then((text) => JSON.parse(text));
 
+/** The rows of a reference table that igdb-kit names. */
+export const valuesOf = (rows: RefRow[], keys: Record<string, string>): Value[] =>
+  rows.flatMap((row) => {
+    const key = keys[row.id];
+    return key ? [{ key, id: row.id, label: rowLabel(row) }] : [];
+  });
+
 /** The enums igdb-kit exports, by group. */
 export async function enums(): Promise<{ label: string; enums: Enum[] }[]> {
   const consts: Record<string, { name: string; keys: Record<string, string> }> = await read("consts.json");
@@ -51,15 +61,16 @@ export async function enums(): Promise<{ label: string; enums: Enum[] }[]> {
         used.set(field.endpoint, [...(used.get(field.endpoint) ?? []), `${endpoint}.${field.name}`]);
   const one = (table: string): Enum => {
     const { name, keys } = consts[table] ?? { name: table, keys: {} };
+    const own = rows[table] ?? [];
+    const values = valuesOf(own, keys);
+    const top = own.filter((r) => r.top).toSorted((a, b) => (a.top ?? 0) - (b.top ?? 0));
     return {
       name,
       table,
       about: leads[table] ?? "",
       used: used.get(table) ?? [],
-      values: (rows[table] ?? []).flatMap((row) => {
-        const key = keys[row.id];
-        return key ? [{ key, id: row.id, label: rowLabel(row) }] : [];
-      }),
+      values,
+      top: valuesOf(top, keys),
     };
   };
   return GROUPS.map(([label, tables]) => ({ label, enums: tables.map(one) }));

@@ -31,7 +31,7 @@ export default async function Page() {
           crumb="igdb-kit"
           html={`<h1>Functions</h1><p>${lead}</p>`}
           markdown={markdown}
-          toc={topics.map((t) => ({ id: t.slug, title: t.title, note: String(t.list.length) }))}
+          toc={topics.map((t) => ({ id: t.slug, title: t.title }))}
         >
           <div className="prose">
             {topics.map((t) => (
