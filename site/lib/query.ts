@@ -37,6 +37,8 @@ export type Cond = { id: number; field: string; op: Op; values: string[] };
 export type Returns = "list" | "first" | "count" | "total";
 export type QueryState = {
   endpoint: string;
+  /** Words to look for, on the tables IGDB can search: the rows come by relevance. */
+  search?: string;
   select: string[];
   where: Cond[];
   sort: { field: string; dir: "asc" | "desc" } | null;
@@ -119,7 +121,48 @@ export const OP_HELP: Record<Op, string> = {
   notNull: "Has a value.",
 };
 
+/**
+ * igdb-kit's own filters, offered with the fields of a condition: what a
+ * person asks of games first, and IGDB has no field for. Their type is
+ * "kit"; the others (releasedIn, supportsLanguage, playableTogether) take
+ * more than one kind of value and are in the guides.
+ */
+export const KIT_FILTERS: Record<string, FieldInfo[]> = {
+  games: [
+    {
+      name: "developedBy",
+      type: "kit",
+      array: false,
+      named: true,
+      deprecated: false,
+      description:
+        "The games a studio developed, by its full name. igdb-kit looks the name up, then filters on its id.",
+    },
+    {
+      name: "publishedBy",
+      type: "kit",
+      array: false,
+      named: true,
+      deprecated: false,
+      description:
+        "The games a company published, in any region, by its full name. igdb-kit looks the name up, then filters on its id.",
+    },
+    {
+      name: "mainGames",
+      type: "kit",
+      array: false,
+      deprecated: false,
+      description:
+        "Full games only, as a catalog lists them: no DLC, mod, bundle or edition, no adult game, none cancelled.",
+    },
+  ],
+};
+// What mainGames() writes, held to the library's own by a test.
+const MAIN_GAMES =
+  "game_type = (0,2,4,8,9,10,11) & version_parent = null & themes != (42) & game_status != (5,6,7)";
+
 export function opsFor(f: FieldInfo): Op[] {
+  if (f.type === "kit") return [f.named ? "named" : "notNull"];
   // A large table (franchises, companies) is chosen by name: nobody knows
   // its ids, and igdb-kit looks the names up. A reference table needs no
   // such step, its names are in the picker and its ids are constants.
@@ -187,11 +230,17 @@ export function broughtBy(select: string[], path: string): string | null {
 export const slim = (select: string[]) =>
   select.filter((p, i) => select.indexOf(p) === i && broughtBy(select, p) === null);
 
-/** A field chosen in the menu: out when it was in, else in the place of what it brings. */
+/**
+ * A field chosen in the menu: out when it was in, else in the place of what
+ * it brings. A link chosen for its ids alone takes the place of the fields
+ * chosen inside it, since an answer cannot hold both.
+ */
 export function pickField(select: string[], path: string): string[] {
   if (select.includes(path)) return select.filter((p) => p !== path);
-  const at = select.findIndex((p) => broughtBy([path], p) !== null);
-  return slim(at < 0 ? [...select, path] : select.toSpliced(at, 0, path));
+  const inside = (p: string) => p.startsWith(`${path}.`);
+  const at = select.findIndex((p) => inside(p) || broughtBy([path], p) !== null);
+  const rest = select.filter((p) => !inside(p));
+  return slim(at < 0 ? [...rest, path] : rest.toSpliced(Math.min(at, rest.length), 0, path));
 }
 
 /**
@@ -219,10 +268,13 @@ export function checkState(x: unknown): QueryState | null {
   if (s.sort != null && !(text(s.sort.field, 100) && ["asc", "desc"].includes(s.sort.dir))) return null;
   if (!whole(s.limit) || !whole(s.offset)) return null;
   if (!["list", "first", "count", "total"].includes(String(s.returns))) return null;
+  if (s.search !== undefined && !text(s.search, 200)) return null;
   return { ...(s as QueryState), select: slim(s.select) };
 }
 
 const q = (s: string) => JSON.stringify(s);
+/** The sort a query sends: none for a count, nor with search, whose rows come by relevance. */
+export const sortOf = (s: QueryState) => (s.returns === "count" || s.search ? null : s.sort);
 const num = (s: string) => (s.trim() === "" || Number.isNaN(Number(s)) ? null : Number(s));
 
 /** A value as igdb-kit takes it: a quoted name, a number, a date string. */
@@ -292,11 +344,13 @@ export function kitCode(s: QueryState, field: (n: string) => FieldInfo | undefin
       lines.push("  )");
     }
   }
+  if (s.search) lines.push(`  .search(${q(s.search)})`);
   // Named after the table, as in the guides: g for games, r for release_dates.
   const row = s.endpoint[0];
   const conds = s.where.filter(filled).map((c) => {
     const vals = c.values.map((v) => value(c, v));
-    const head = `    ${row}.${c.field}.${c.op}(`;
+    const own = field(c.field)?.type === "kit";
+    const head = `    ${row}.${c.field}${own ? "" : `.${c.op}`}(`;
     // Past 56 characters the call goes one value a line, so that a phone
     // reads it without scrolling sideways.
     if (head.length + vals.join(", ").length > 56 && vals.length > 1) {
@@ -316,7 +370,8 @@ export function kitCode(s: QueryState, field: (n: string) => FieldInfo | undefin
       "  )",
     );
   }
-  if (s.sort && s.returns !== "count") lines.push(`  .sort(${q(s.sort.field)}, ${q(s.sort.dir)})`);
+  const sort = sortOf(s);
+  if (sort) lines.push(`  .sort(${q(sort.field)}, ${q(sort.dir)})`);
   if (s.returns === "list" || s.returns === "total") lines.push(`  .limit(${s.limit})`);
   if (s.offset && s.returns !== "count") lines.push(`  .offset(${s.offset})`);
   if (s.returns === "first") lines.push("  .first()");
@@ -334,8 +389,19 @@ export function apicalypse(s: QueryState, field: (n: string) => FieldInfo | unde
   // and with no field at all, the rows hold their id alone.
   const asked = s.select.filter((f) => f !== "id");
   if (s.returns !== "count" && asked.length) parts.push(`fields ${asked.join(",")};`);
-  const w = s.where.filter(filled).map((c) => {
+  const conds = s.where.filter(filled);
+  // One of igdb-kit's filters writes several conditions, held together.
+  const held = (text: string) => (conds.length > 1 ? `(${text})` : text);
+  const w = conds.map((c) => {
     const f = field(c.field);
+    if (f?.type === "kit") {
+      if (c.field === "mainGames") return held(MAIN_GAMES);
+      const each = c.values.map((v) => `involved_companies.company.name ~ ${q(v)}`);
+      const names = each.length > 1 ? `(${each.join(" | ")})` : each[0];
+      return held(
+        `${names} & involved_companies.${c.field === "developedBy" ? "developer" : "publisher"} = true`,
+      );
+    }
     const vals = c.values.map((v) => (f?.type === "string" ? q(v) : v));
     const list = vals.join(",");
     switch (c.op) {
@@ -383,8 +449,10 @@ export function apicalypse(s: QueryState, field: (n: string) => FieldInfo | unde
         return c.op satisfies never;
     }
   });
+  if (s.search) parts.push(`search ${q(s.search)};`);
   if (w.length) parts.push(`where ${w.join(" & ")};`);
-  if (s.sort && s.returns !== "count") parts.push(`sort ${s.sort.field} ${s.sort.dir};`);
+  const sort = sortOf(s);
+  if (sort) parts.push(`sort ${sort.field} ${sort.dir};`);
   if (s.returns !== "count") {
     parts.push(`limit ${s.returns === "first" ? 1 : s.limit};`);
     if (s.offset) parts.push(`offset ${s.offset};`);

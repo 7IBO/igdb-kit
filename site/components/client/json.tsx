@@ -1,17 +1,21 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Note } from "@/lib/explain";
 import {
   above,
+  fieldPath,
   findIn,
   foldLarge,
   foldRows,
   indexOf,
   type JsonLine,
   linesOf,
+  rowId,
   sizeOf,
   widest,
 } from "@/lib/json-lines";
 import { constants, labelKey, type RefRow, refTables, rowLabel, schema } from "@/lib/tables";
+import { Drawn } from "./drawn";
 import { Chevron } from "./icons";
 
 // IGDB's CDN serves every image by its id, with no key. Each table gets the
@@ -52,6 +56,7 @@ function Cover({ id, size }: { id: string; size: string }) {
   );
 }
 
+import { mainField } from "@/lib/links";
 import type { Consts, FieldInfo } from "@/lib/query";
 import { useQ } from "./store";
 import { useTip } from "./tip";
@@ -148,24 +153,49 @@ function useBlocks(box: React.RefObject<HTMLDivElement | null>, blocks: number) 
   return { near, height };
 }
 
-export function JsonView({
+/** An id of the answer chosen by the reader: where it is, and the link that holds it. */
+export type LinkAt = { at: Element; path: string; field: string; note: React.ReactNode };
+
+type Explain = (endpoint: string | undefined, field: string, v: unknown) => Note | null;
+
+type JsonProps = JsonTools & {
+  data: unknown;
+  /** Opens the fields of a link shown as an id. Left out where the query is fixed, as in a guide. */
+  onLink?: (link: LinkAt | null) => void;
+  /** The path to open and bring in view as the answer comes. */
+  reveal?: string | null;
+  /** The table the rows come from, for the fields' types; left out where they come from several. */
+  endpoint?: string;
+};
+
+export function JsonView(props: JsonProps) {
+  return (
+    <Drawn data={props.data}>
+      <JsonTree {...props} />
+    </Drawn>
+  );
+}
+
+function JsonTree({
   data,
   find = "",
   at = 0,
   onFound,
   collapse = 0,
   endpoint,
-}: JsonTools & {
-  data: unknown;
-  /** The table the rows come from, for the fields' types; left out where they come from several. */
-  endpoint?: string;
-}) {
+  onLink,
+  reveal = null,
+}: JsonProps) {
   const label = useNames();
   const [all, setAll] = useState<Record<string, FieldInfo[]> | null>(null);
   // Folded before the first line is drawn, not after: a franchise's every
   // game drew 350,000 elements, then folded them, and the page froze for
   // the time in between.
-  const [folds, setFolds] = useState(() => ({ data, collapse, shut: foldLarge(data) }));
+  const [folds, setFolds] = useState(() => {
+    const shut = foldLarge(data);
+    if (reveal) for (const p of [...above(reveal), reveal]) shut.delete(p);
+    return { data, collapse, shut };
+  });
   let { shut } = folds;
   if (folds.data !== data || folds.collapse !== collapse) {
     // Used at once: the lines below are made from these folds, not from the
@@ -183,8 +213,10 @@ export function JsonView({
   // The image opens beside its value, so width, height and url stay in view.
   const side = useTip("right");
   const box = useRef<HTMLDivElement>(null);
+  const [explain, setExplain] = useState<Explain | null>(null);
   useEffect(() => {
     schema().then(setAll);
+    import("@/lib/explain").then((m) => setExplain(() => m.explain));
   }, []);
   const field = useCallback(
     (ep: string | undefined, key: string) => (ep ? all?.[ep]?.find((f) => f.name === key) : undefined),
@@ -212,10 +244,25 @@ export function JsonView({
   const blocks = long ? Math.ceil(lines.length / BLOCK) : 0;
   const { near, height } = useBlocks(box, blocks);
   const width = useMemo(() => (long ? `${widest(lines) + 4}ch` : undefined), [lines, long]);
-  const hereAt = useMemo(() => (here ? lines.findIndex((l) => l.path === here) : -1), [lines, here]);
+  // The line to bring in view: the match shown, or the link just completed.
+  // A member of a short list is on its list's line.
+  const target = here ?? reveal;
+  const isTarget = useCallback(
+    (l: JsonLine) =>
+      target !== null &&
+      l.kind !== "close" &&
+      (l.path === target || (l.kind === "list" && target.startsWith(`${l.path}.`))),
+    [target],
+  );
+  const hereAt = useMemo(() => (target ? lines.findIndex(isTarget) : -1), [lines, target, isTarget]);
   useEffect(() => {
-    if (here) box.current?.querySelector("[data-here]")?.scrollIntoView({ block: "center" });
-  }, [here]);
+    const line = target && box.current?.querySelector("[data-here]");
+    if (!line || !box.current) return;
+    // The answer scrolls to it; the page moves only if the line is off the screen.
+    const [r, b] = [line.getBoundingClientRect(), box.current.getBoundingClientRect()];
+    box.current.scrollTop += r.top - b.top - (box.current.clientHeight - r.height) / 2;
+    line.scrollIntoView({ block: "nearest" });
+  }, [target]);
 
   const mark = (t: string) => {
     if (!find) return t;
@@ -230,69 +277,96 @@ export function JsonView({
     );
   };
 
-  // "$.data.0.cover.image_type" is the field cover.image_type of a row.
-  const fieldPath = (path: string) =>
-    path
-      .replace(/^\$(\.data)?/, "")
-      .split(".")
-      .filter((p) => p && !/^\d+$/.test(p))
-      .join(".");
+  /** A value underlined because its bubble says more; on an id, a click opens its table's fields. */
+  const explained = (key: string, text: React.ReactNode, bubble: React.ReactNode, link?: () => void) => {
+    const props = hov(bubble, false);
+    if (!link)
+      return (
+        <span key={key} className="hv" {...props} tabIndex={-1}>
+          {text}
+        </span>
+      );
+    return (
+      <button key={key} type="button" className="hv" {...props} tabIndex={-1} onClick={link}>
+        {text}
+      </button>
+    );
+  };
+  const openLink = (at: Element | null, path: string, note: React.ReactNode) => {
+    close();
+    if (at) onLink?.({ at, path, field: fieldPath(path), note });
+  };
+
   const scalar = (v: unknown, at: JsonLine["field"], path: string) => {
+    const f = at ? field(at.endpoint, at.key) : undefined;
+    const note = at ? explain?.(at.endpoint, at.key, v) : null;
+    const said = note && (
+      <>
+        <b>{note.title}</b>
+        {note.code && <span className="tip-k">igdb-kit: {note.code}</span>}
+      </>
+    );
     if (typeof v === "string") {
       const s = <span className="t-s">{mark(JSON.stringify(v))}</span>;
-      if (at?.key !== "image_id") return s;
-      return (
-        <span
-          className="hv"
-          {...side.hov(
-            <>
-              <b>image_id</b>, the image on IGDB&apos;s CDN
-              <Cover id={v} size={imageSize(at.endpoint)} />
-            </>,
-            false,
-          )}
-          tabIndex={-1}
-        >
-          {s}
-        </span>
-      );
+      if (at?.key === "image_id")
+        return (
+          <span
+            className="hv"
+            {...side.hov(
+              <>
+                <b>image_id</b>, the image on IGDB&apos;s CDN
+                <Cover id={v} size={imageSize(at.endpoint)} />
+              </>,
+              false,
+            )}
+            tabIndex={-1}
+          >
+            {s}
+          </span>
+        );
+      return said ? explained(path, s, said) : s;
     }
-    if (typeof v === "number") {
-      const n = <span className="t-n">{mark(String(v))}</span>;
-      const f = at ? field(at.endpoint, at.key) : undefined;
+    if (typeof v !== "number") return <span className="t-k">{mark(String(v))}</span>;
+    const n = <span className="t-n">{mark(String(v))}</span>;
+    if (f?.endpoint) {
       // Only the reference tables are loaded with names (lib/tables).
-      const row = f?.endpoint ? label(f.endpoint, v) : null;
-      const time = f ? f.type === "timestamp" : DATE.test(at?.key ?? "") && v > 100000000;
-      if (!row && !time) return n;
+      const row = label(f.endpoint, v);
+      if (!row && !onLink) return n;
+      const link = fieldPath(path);
+      const own = f.endpoint === endpoint && link.includes(".") && rowId(data, path) === v;
       // In a bubble, not written after the number: JSON has no comments, and
       // an answer shown is the answer sent (settled on 23/12).
-      return (
-        <span
-          className="hv"
-          {...hov(
-            row ? (
-              <>
-                <b>{row.name}</b>
-                {row.constant && <span className="tip-k">igdb-kit: {row.constant}</span>}
-                <span className="tip-k">
-                  To have it in the answer, select {fieldPath(path)}.{row.by}
-                </span>
-              </>
-            ) : (
-              <>
-                <b>{day(v)}</b>
-                <span className="tip-k">Unix time, in seconds. igdb-kit: toDate({v})</span>
-              </>
-            ),
-            false,
-          )}
-          tabIndex={-1}
-        >
-          {n}
-        </span>
+      const what = (
+        <>
+          <b>{row?.name ?? (own ? "This row itself" : `A row of ${f.endpoint}, by its id`)}</b>
+          {row?.constant && <span className="tip-k block">igdb-kit: {row.constant}</span>}
+        </>
+      );
+      return explained(
+        path,
+        n,
+        <>
+          {what}
+          <span className="tip-k">
+            {onLink
+              ? `Click to have its fields in the answer, as ${link}.${mainField(f.endpoint)}`
+              : `To have it in the answer, select ${link}.${row?.by}`}
+          </span>
+        </>,
+        // The list holds the link, not its member: "$.0.genres" for "$.0.genres.1".
+        onLink && (() => openLink(document.activeElement, path.replace(/\.\d+$/, ""), what)),
       );
     }
-    return <span className="t-k">{mark(String(v))}</span>;
+    if (f ? f.type === "timestamp" : DATE.test(at?.key ?? "") && v > 100000000)
+      return explained(
+        path,
+        n,
+        <>
+          <b>{day(v)}</b>
+          <span className="tip-k">Unix time, in seconds. igdb-kit: toDate({v})</span>
+        </>,
+      );
+    return said ? explained(path, n, said) : n;
   };
 
   const name = (l: JsonLine) => {
@@ -304,6 +378,27 @@ export function JsonView({
       </>
     );
     const f = field(l.endpoint, l.key);
+    // A folded list of ids has no id to click: its name opens the fields.
+    const link =
+      onLink &&
+      f?.endpoint &&
+      l.kind === "shut" &&
+      Array.isArray(l.value) &&
+      l.value.every((x) => typeof x === "number");
+    if (link)
+      return explained(
+        "key",
+        k,
+        <>
+          <b>{l.key}</b> array of {f.endpoint}
+          <br />
+          {f.description}
+          <span className="tip-k">
+            Click to have their fields in the answer, as {fieldPath(l.path)}.{mainField(f.endpoint as string)}
+          </span>
+        </>,
+        () => openLink(document.activeElement, l.path, null),
+      );
     if (!f?.description) return k;
     return (
       // The field's description is in the Fields card too: no Tab stop on
@@ -334,7 +429,7 @@ export function JsonView({
       <div
         className="ln"
         key={l.kind === "close" ? `${l.path})` : l.path}
-        data-here={l.path === here && l.kind !== "close" ? "" : undefined}
+        data-here={isTarget(l) ? "" : undefined}
       >
         {folds ? (
           <button
@@ -350,30 +445,46 @@ export function JsonView({
         ) : (
           <span className="fold" />
         )}
-        <span style={{ width: `${l.depth * 2}ch`, flex: "none" }} />
-        {name(l)}
-        {l.kind === "value" ? (
-          <>
-            {scalar(l.value, l.field, l.path)}
-            <span className="t-p">{comma}</span>
-          </>
-        ) : (
-          <span className="t-p">
-            {l.kind === "open"
-              ? start
-              : l.kind === "close"
-                ? `${end}${comma}`
-                : l.kind === "empty"
-                  ? `${start}${end}${comma}`
-                  : `${start} … ${end}${comma}`}
-          </span>
-        )}
-        {l.kind === "shut" && (
-          <span className="note">
-            {" "}
-            {size} {size === 1 ? unit : `${unit}s`}
-          </span>
-        )}
+        {/* One run of text, its indent included: a part selected by hand
+            pastes as the JSON it is. */}
+        <span>
+          {"  ".repeat(l.depth)}
+          {name(l)}
+          {l.kind === "value" ? (
+            <>
+              {scalar(l.value, l.field, l.path)}
+              <span className="t-p">{comma}</span>
+            </>
+          ) : l.kind === "list" ? (
+            <>
+              <span className="t-p">[</span>
+              {(l.value as number[]).map((x, n) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: the members of an answer never move
+                <span key={n}>
+                  {n > 0 && <span className="t-p">, </span>}
+                  {scalar(x, l.field, `${l.path}.${n}`)}
+                </span>
+              ))}
+              <span className="t-p">]{comma}</span>
+            </>
+          ) : (
+            <span className="t-p">
+              {l.kind === "open"
+                ? start
+                : l.kind === "close"
+                  ? `${end}${comma}`
+                  : l.kind === "empty"
+                    ? `${start}${end}${comma}`
+                    : `${start} … ${end}${comma}`}
+            </span>
+          )}
+          {l.kind === "shut" && (
+            <span className="note">
+              {" "}
+              {size} {size === 1 ? unit : `${unit}s`}
+            </span>
+          )}
+        </span>
       </div>
     );
   };
@@ -395,7 +506,15 @@ export function JsonView({
       {el}
       {side.el}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the arrows move between the fold buttons inside */}
-      <div className="json mono" onScroll={close} onKeyDown={step} ref={box}>
+      <div
+        className="json mono"
+        onScroll={() => {
+          close();
+          onLink?.(null);
+        }}
+        onKeyDown={step}
+        ref={box}
+      >
         {long
           ? Array.from({ length: blocks }, (_, b) => {
               const from = b * BLOCK;
@@ -446,8 +565,10 @@ export function TypeView({ endpoint }: { endpoint: string }) {
     lines.push(
       <div className="ln" key={lines.length}>
         <span className="fold" />
-        <span style={{ width: `${depth * 2}ch`, flex: "none" }} />
-        {parts}
+        <span>
+          {"  ".repeat(depth)}
+          {parts}
+        </span>
       </div>,
     );
   // The description of each field opens on its name, as in the JSON view,

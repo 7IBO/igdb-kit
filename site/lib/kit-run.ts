@@ -4,9 +4,8 @@
 // library's own (toRequest), for the tabs that show the raw API.
 import type { IGDBClient } from "../../packages/igdb-kit/src/index.ts";
 import { and } from "../../packages/igdb-kit/src/index.ts";
-import { type FieldInfo, filled, noValue, type QueryState } from "./query";
+import { type FieldInfo, filled, noValue, type QueryState, sortOf } from "./query";
 
-type Filter = Record<string, (...v: unknown[]) => unknown>;
 // biome-ignore lint/suspicious/noExplicitAny: the query is built from a state checked against the schema
 type AnyQuery = any;
 
@@ -23,19 +22,24 @@ export function kitQuery(igdb: IGDBClient, s: QueryState, field: (n: string) => 
   if (!q) throw new Error(`igdb-kit has no endpoint ${s.endpoint}`);
   const sel = s.select.filter((x) => x !== "id");
   if (sel.length) q = q.select(...sel);
+  if (s.search) q = q.search(s.search);
   const conds = s.where.filter(filled);
   if (conds.length)
-    q = q.where((g: Record<string, Filter>) => {
+    q = q.where((g: AnyQuery) => {
       const built = conds.map((c) => {
-        const filter = g[c.field];
-        const method = filter?.[c.op];
-        if (!method) throw new Error(`igdb-kit has no ${c.op}() on ${c.field}`);
         const f = field(c.field);
-        return method.apply(filter, noValue(c.op) ? [] : c.values.map((v) => value(f, v, c.op === "named")));
+        const values = noValue(c.op) ? [] : c.values.map((v) => value(f, v, c.op === "named"));
+        // developedBy() is a filter of the row itself; the rest are methods
+        // of a field, reached through its links: involved_companies.company.
+        if (f?.type === "kit") return g[c.field](...values);
+        const filter = c.field.split(".").reduce((x: AnyQuery, part) => x?.[part], g);
+        if (!filter?.[c.op]) throw new Error(`igdb-kit has no ${c.op}() on ${c.field}`);
+        return filter[c.op](...values);
       });
       return built.length === 1 ? built[0] : and(...(built as Parameters<typeof and>));
     });
-  if (s.sort && s.returns !== "count") q = q.sort(s.sort.field, s.sort.dir);
+  const sort = sortOf(s);
+  if (sort) q = q.sort(sort.field, sort.dir);
   if (s.returns === "list" || s.returns === "total") q = q.limit(s.limit);
   if (s.offset && s.returns !== "count") q = q.offset(s.offset);
   if (s.returns === "first") return q.first();

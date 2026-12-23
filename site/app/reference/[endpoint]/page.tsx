@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Playground } from "@/components/playground";
 import { Sidebar } from "@/components/sidebar";
 import { addsOf } from "@/lib/adds";
+import { mainField } from "@/lib/links";
 import { guides } from "@/lib/md";
 import type { QueryState } from "@/lib/query";
 import {
@@ -14,6 +15,7 @@ import {
   mostUsed,
   relations,
   rowName,
+  searchable,
   sideGroups,
   title,
 } from "@/lib/schema";
@@ -83,7 +85,13 @@ function initial(endpoint: string): QueryState {
     ...f
       .map((x) => x.name)
       .filter((n) => !["id", "checksum", "created_at", "updated_at"].includes(n) && !show.includes(n)),
-  ].slice(0, 4);
+  ]
+    .slice(0, 4)
+    // A linked field shows what it points to, not its number (lib/links).
+    .map((n) => {
+      const link = f.find((x) => x.name === n)?.endpoint;
+      return link ? `${n}.${mainField(link)}` : n;
+    });
   return {
     endpoint,
     select: pick,
@@ -214,6 +222,7 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
           consts={await constsOf(list)}
           fields={list}
           groups={groupsOf(endpoint, list)}
+          searchable={searchable(endpoint)}
           relations={
             <>
               {await constantsCard(endpoint)}

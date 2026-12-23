@@ -11,6 +11,7 @@ export function Playground({
   consts,
   fields,
   groups,
+  searchable,
   relations,
   head,
   adds,
@@ -19,6 +20,8 @@ export function Playground({
   consts: Consts;
   fields: FieldInfo[];
   groups: { label: string; fields: FieldInfo[] }[];
+  /** Whether IGDB searches the table by words. */
+  searchable: boolean;
   relations: React.ReactNode;
   /** The page's title block, in the left column so the code and its answer start at the top. */
   head: React.ReactNode;
@@ -26,7 +29,7 @@ export function Playground({
   adds?: React.ReactNode;
 }) {
   return (
-    <Provider initial={initial} consts={consts} fields={fields}>
+    <Provider initial={initial} consts={consts} fields={fields} searchable={searchable}>
       <div className="cols">
         <div className="ca">
           {head}

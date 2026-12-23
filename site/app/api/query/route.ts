@@ -9,7 +9,7 @@ import { type Exchange, trim } from "../../../lib/exchanges";
 import { inTime, kitError, refuse, runClient } from "../../../lib/kit-client";
 import { kitQuery } from "../../../lib/kit-run";
 import { apicalypse, checkState, type QueryState } from "../../../lib/query";
-import { allEndpoints, fields } from "../../../lib/schema";
+import { allEndpoints, fieldOf } from "../../../lib/schema";
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as { state?: unknown } | null;
@@ -17,8 +17,7 @@ export async function POST(request: Request) {
   if (!state) return refuse(400, "Unreadable query", "The query is not one the builder writes.");
   if (!allEndpoints.includes(state.endpoint))
     return refuse(400, "Unknown endpoint", "The query names no endpoint of igdb-kit.");
-  const list = fields(state.endpoint);
-  const field = (n: string) => list.find((f) => f.name === n);
+  const field = (n: string) => fieldOf(state.endpoint, n);
   const log: RequestLog[] = [];
   const sent: Exchange[] = [];
   const igdb = runClient(request, log, sent);

@@ -10,7 +10,7 @@ export type TableOf = (endpoint: string | undefined, field: string) => string | 
 export type JsonLine = {
   /** "$.0.cover.id": where the value stands in the answer. */
   path: string;
-  kind: "open" | "shut" | "empty" | "close" | "value";
+  kind: "open" | "shut" | "empty" | "close" | "value" | "list";
   key: string | null;
   value: unknown;
   depth: number;
@@ -27,11 +27,19 @@ export const LARGE = 1500;
 const isBox = (v: unknown): v is object => typeof v === "object" && v !== null;
 export const sizeOf = (v: object) => (Array.isArray(v) ? v.length : Object.keys(v).length);
 
+/** A short list of numbers, ids nearly always, reads on one line: [6, 48, 167]. */
+export const isShortList = (v: unknown): v is number[] =>
+  Array.isArray(v) &&
+  v.length > 0 &&
+  v.length <= 20 &&
+  v.every((x) => typeof x === "number") &&
+  v.join(", ").length <= 40;
+
 /** True when the answer has more lines than `LARGE`; stops counting there. */
 function isLarge(data: unknown) {
   let lines = 0;
   const count = (v: unknown) => {
-    if (++lines > LARGE || !isBox(v)) return;
+    if (++lines > LARGE || !isBox(v) || isShortList(v)) return;
     for (const x of Object.values(v)) {
       if (lines > LARGE) return;
       count(x);
@@ -60,7 +68,7 @@ export function foldLarge(data: unknown): Set<string> {
   const walk = (v: object, path: string, inRow: boolean) => {
     const list = Array.isArray(v);
     for (const [k, x] of Object.entries(v)) {
-      if (!isBox(x)) continue;
+      if (!isBox(x) || isShortList(x)) continue;
       const p = `${path}.${k}`;
       // The members of a list stay open: opening the list is asking for them.
       if (inRow && !list && sizeOf(x)) shut.add(p);
@@ -106,6 +114,10 @@ export function linesOf(
     const field = key !== null ? { key, endpoint: ep } : owner;
     if (!isBox(value)) {
       out.push({ ...line, kind: "value", field });
+      return;
+    }
+    if (isShortList(value)) {
+      out.push({ ...line, kind: "list", field });
       return;
     }
     const entries = Object.entries(value);
@@ -167,12 +179,27 @@ export function above(path: string): string[] {
   return parts.slice(1).map((_, i) => parts.slice(0, i + 1).join("."));
 }
 
+/** The fields of a path in the answer: "$.data.0.cover.image_type" is cover.image_type of a row. */
+export const fieldPath = (path: string) =>
+  path
+    .replace(/^\$(\.data(?=\.\d))?/, "")
+    .split(".")
+    .filter((p) => p && !/^\d+$/.test(p))
+    .join(".");
+
+/** The id of the row a path is in, to tell a link back to it: cover.game is the game itself. */
+export function rowId(data: unknown, path: string): unknown {
+  const { rows, at } = rowsOf(data);
+  const row = Array.isArray(rows) ? rows[Number(path.slice(at.length + 1).split(".")[0])] : rows;
+  return isBox(row) ? (row as { id?: unknown }).id : undefined;
+}
+
 /** The length in characters of the longest line, to keep the sideways scroll still while lines come and go. */
 export function widest(lines: JsonLine[]): number {
   let max = 0;
   for (const l of lines) {
     const key = l.key === null ? 0 : l.key.length + 4;
-    const value = l.kind === "value" ? String(l.value).length + 3 : 20;
+    const value = l.kind === "value" ? String(l.value).length + 3 : l.kind === "list" ? 44 : 20;
     max = Math.max(max, l.depth * 2 + key + value);
   }
   return max;

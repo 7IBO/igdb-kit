@@ -1,5 +1,16 @@
 import { expect, test } from "bun:test";
-import { above, findIn, foldLarge, foldRows, indexOf, LARGE, linesOf } from "./json-lines";
+import {
+  above,
+  fieldPath,
+  findIn,
+  foldLarge,
+  foldRows,
+  indexOf,
+  isShortList,
+  LARGE,
+  linesOf,
+  rowId,
+} from "./json-lines";
 
 const table = (ep: string | undefined, f: string) =>
   ep === "games" && f === "engines"
@@ -12,17 +23,41 @@ const text = (data: unknown, shut = new Set<string>()) =>
     .map((l) => {
       const list = Array.isArray(l.value);
       const [a, b] = list ? ["[", "]"] : ["{", "}"];
-      const v = { open: a, close: b, empty: a + b, shut: `${a}…${b}`, value: JSON.stringify(l.value) }[
-        l.kind
-      ];
+      const v = {
+        open: a,
+        close: b,
+        empty: a + b,
+        shut: `${a}…${b}`,
+        value: JSON.stringify(l.value),
+        list: `[${list ? (l.value as number[]).join(", ") : ""}]`,
+      }[l.kind];
       const key = l.key !== null && l.kind !== "close" ? `${JSON.stringify(l.key)}: ` : "";
       return "  ".repeat(l.depth) + key + v + (l.last || l.kind === "open" ? "" : ",");
     })
     .join("\n");
 
 test("the lines are the answer's JSON, character for character", () => {
-  const data = { data: [{ id: 1, list: [1, 2], none: [], o: {}, a: null, b: "x\n" }, 3], total: 2 };
+  const data = { data: [{ id: 1, list: ["a"], none: [], o: {}, a: null, b: "x\n" }, 3], total: 2 };
   expect(text(data)).toBe(JSON.stringify(data, null, 2));
+});
+
+test("a short list of numbers is on one line, and the text stays the answer's JSON", () => {
+  const long = Array.from({ length: 21 }, (_, i) => i);
+  const data = [{ id: 1, platforms: [6, 48, 167], long, deep: { ids: [1] } }];
+  expect(text(data)).toContain('"platforms": [6, 48, 167],');
+  expect(text(data)).toContain('"long": [\n');
+  expect(JSON.parse(text(data))).toEqual(data);
+  expect(isShortList([])).toBe(false);
+  expect(isShortList([1, "a"])).toBe(false);
+  expect(isShortList(Array.from({ length: 8 }, () => 1234567))).toBe(false);
+});
+
+test("a place in the answer gives its field and its row", () => {
+  expect(fieldPath("$.0.cover.image_type")).toBe("cover.image_type");
+  expect(fieldPath("$.data.2.platforms.1")).toBe("platforms");
+  expect(fieldPath("$.0.engines.0.companies.3.data")).toBe("engines.companies.data");
+  expect(rowId([{ id: 5 }, { id: 9, cover: { game: 9 } }], "$.1.cover.game")).toBe(9);
+  expect(rowId({ data: [{ id: 5 }], total: 1 }, "$.data.0.cover")).toBe(5);
 });
 
 // Ten engines' companies with every game each made, as in the answer that froze the page.
@@ -53,8 +88,11 @@ test("a small answer opens whole, and the same rows fold the same in withCount()
 });
 
 test("each key knows its table, and the ids of a list are their list's", () => {
-  const l = linesOf([{ engines: [{ companies: [7] }] }], () => false, "games", table);
-  expect(l.find((x) => x.value === 7)?.field).toEqual({ key: "companies", endpoint: "engines" });
+  const of = (companies: unknown[]) =>
+    linesOf([{ engines: [{ companies }] }], () => false, "games", table).map((l) => l.field);
+  const field = { key: "companies", endpoint: "engines" };
+  expect(of([7])).toContainEqual(field);
+  expect(of([7, null])).toContainEqual(field);
 });
 
 test("find counts every place, folded or not", () => {

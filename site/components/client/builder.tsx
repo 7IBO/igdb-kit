@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { FieldInfo } from "@/lib/query";
+import { cn } from "@/lib/cn";
 import {
   type Cond,
   isList,
@@ -17,16 +17,20 @@ import {
   splitList,
   valueError,
 } from "@/lib/query";
-import { schema } from "@/lib/tables";
+import { control } from "../ui/menu";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
-import { Close, Plus } from "./icons";
-import { FieldMenu, RefPicker } from "./picker";
+import { FieldMenu } from "./field-menu";
+import { Close, Down, Plus } from "./icons";
+import { RefPicker } from "./picker";
 import { Seg, Stepper } from "./seg";
 import { Select } from "./select";
 import { useQ } from "./store";
 import { useTip } from "./tip";
 
 let nextId = 100;
+/** A bubble on hover and focus only, for a button whose click does something else. */
+const tipOf = ({ onClick: _click, tabIndex: _tab, ...rest }: ReturnType<ReturnType<typeof useTip>["hov"]>) =>
+  rest;
 
 const SHORTCUTS: Record<string, [string, string[]][]> = {
   games: [
@@ -159,10 +163,84 @@ function ValueEditor({
 
 /** A field's type as the menus show it: a link names its table. */
 const typeHint = (f: { type: string; array: boolean; endpoint?: string }) =>
-  f.endpoint ? `${f.endpoint}${f.array ? " ids" : " id"}` : `${f.type}${f.array ? "[]" : ""}`;
+  f.type === "kit"
+    ? "igdb-kit filter"
+    : f.endpoint
+      ? `${f.endpoint}${f.array ? " ids" : " id"}`
+      : `${f.type}${f.array ? "[]" : ""}`;
+
+/** The field of a condition: one of the table's, one of a table it links to, or a filter of igdb-kit. */
+function FieldButton({ value, onChange }: { value: string; onChange: (path: string) => void }) {
+  const { s, fields, field } = useQ();
+  const [open, setOpen] = useState(!value);
+  const { show, el, close } = useTip();
+  const f = field(value);
+  return (
+    <>
+      <Popover
+        open={open}
+        onOpenChange={(o) => {
+          close();
+          setOpen(o);
+        }}
+      >
+        <PopoverTrigger
+          aria-label={`Field: ${value || "none"}`}
+          className={cn(
+            control,
+            "group flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 text-left in-[.qf]:shadow-none in-[.qf]:hover:bg-secondary",
+          )}
+          onPointerEnter={(e) => {
+            if (e.pointerType === "mouse" && f && !open)
+              show(
+                e,
+                <>
+                  {value.includes(".") && <b className="mono block">{value}</b>}
+                  <span className="tip-k">{typeHint(f)}</span>
+                  {f.description || "No description in IGDB's docs."}
+                </>,
+              );
+          }}
+          onPointerLeave={close}
+        >
+          {/* A path is cut at its start: its last name says what is compared. */}
+          <span className={cn("truncate", value ? "font-mono" : "text-muted-foreground")}>
+            {value ? `${shortPath(value)}${f?.type === "kit" ? "()" : ""}` : "Field"}
+          </span>
+          <Down className="flex-none text-muted-foreground transition-transform group-data-popup-open:rotate-180" />
+        </PopoverTrigger>
+        <PopoverContent aria-label="Field of the condition" className={fieldMenu}>
+          <FieldMenu
+            mode="where"
+            endpoint={s.endpoint}
+            fields={fields}
+            taken={value ? [value] : []}
+            onClose={() => setOpen(false)}
+            onPick={(p) => {
+              setOpen(false);
+              if (p !== value) onChange(p);
+            }}
+          />
+        </PopoverContent>
+      </Popover>
+      {el}
+    </>
+  );
+}
+
+/** The size of the popover a field menu is in. */
+export const fieldMenu =
+  "flex max-h-[min(440px,var(--available-height))] w-[min(360px,calc(100vw-16px))] flex-col overflow-hidden";
+
+/** A deep path by its last two names, "*" not being one: "…companies.developed.*". */
+const shortPath = (p: string) => {
+  const parts = p.split(".");
+  const n = p.endsWith(".*") ? 3 : 2;
+  return parts.length > n ? `…${parts.slice(-n).join(".")}` : p;
+};
 
 function WhereRow({ c }: { c: Cond }) {
-  const { set, fields, field, setError } = useQ();
+  const { set, field, setError } = useQ();
   const f = field(c.field);
   const ops = f ? opsFor(f) : [];
   const update = (patch: Partial<Cond>) =>
@@ -171,20 +249,15 @@ function WhereRow({ c }: { c: Cond }) {
   const row = useRef<HTMLDivElement>(null);
   return (
     <div className="where" ref={row}>
-      <Select
-        label="Field"
-        mono
-        placeholder="Field"
-        openFirst={!c.field}
+      <FieldButton
         value={c.field}
-        options={fields
-          .filter((x) => !x.deprecated)
-          .map((x) => ({ value: x.name, label: x.name, hint: typeHint(x), desc: x.description }))}
         onChange={(v) => {
-          const nf = field(v)!;
-          update({ field: nf.name, op: opsFor(nf)[0], values: [] });
+          const nf = field(v);
+          if (!nf) return;
+          const op = opsFor(nf)[0] ?? "eq";
+          update({ field: v, op, values: [] });
           setError(c.id, null);
-          // Next comes the value: the list gives the focus back to its
+          // Next comes the value: the menu gives the focus back to its
           // button first, so the move waits for it.
           setTimeout(() => {
             const cell = row.current?.querySelector(".vcell");
@@ -194,21 +267,26 @@ function WhereRow({ c }: { c: Cond }) {
           }, 80);
         }}
       />
-      <Select
-        label="Operator"
-        placeholder="Operator"
-        value={f ? c.op : ""}
-        options={ops.map((o) => ({
-          value: o,
-          label: OP_LABEL[o],
-          desc: `${OP_HELP[o]}${f?.type === "number" && !noValue(o) ? " Whole numbers only: IGDB refuses decimals here." : ""} igdb-kit: ${o}(). Apicalypse: ${OP_API[o]}.`,
-        }))}
-        onChange={(v) => {
-          const op = v as Op;
-          update({ op, values: noValue(op) ? [] : oneValue(op) ? c.values.slice(0, 1) : c.values });
-          setError(c.id, null);
-        }}
-      />
+      {/* developedBy("…") is the whole condition: no operator to choose. */}
+      {f?.type === "kit" ? (
+        <span className="no-op" aria-hidden />
+      ) : (
+        <Select
+          label="Operator"
+          placeholder="Operator"
+          value={f ? c.op : ""}
+          options={ops.map((o) => ({
+            value: o,
+            label: OP_LABEL[o],
+            desc: `${OP_HELP[o]}${f?.type === "number" && !noValue(o) ? " Whole numbers only: IGDB refuses decimals here." : ""} igdb-kit: ${o}(). Apicalypse: ${OP_API[o]}.`,
+          }))}
+          onChange={(v) => {
+            const op = v as Op;
+            update({ op, values: noValue(op) ? [] : oneValue(op) ? c.values.slice(0, 1) : c.values });
+            setError(c.id, null);
+          }}
+        />
+      )}
       <div className="vcell">
         <ValueEditor
           key={`${c.field}-${c.op}`}
@@ -247,6 +325,11 @@ const ROW_HELP: Record<string, string[]> = {
     ".where((g) => and(g.rating.gte(80), …))",
     "where rating >= 80 & …;",
   ],
+  search: [
+    "Words to look for, the best match first. searchAll() goes further: every language, mods and editions left out.",
+    '.search("zelda")',
+    'search "zelda";',
+  ],
   sort: ["The order of the rows.", '.sort("rating", "desc")', "sort rating desc;"],
   limit: ["How many rows, 500 at most.", ".limit(10)", "limit 10;"],
   offset: ["How many rows to skip first.", ".offset(20)", "offset 20;"],
@@ -268,8 +351,10 @@ const rowHelp = (k: string) => {
 };
 
 export function QueryCard() {
-  const { s, set, fields, read } = useQ();
-  const [menu, setMenu] = useState(false);
+  const { s, set, fields, field, read, searchable } = useQ();
+  // The field menu, open on the table's own fields ("") or on a chip's table.
+  const [menu, setMenu] = useState<string | null>(null);
+  const { hov, el } = useTip();
   const sortable = fields.filter((f) => !f.array && f.type !== "relation" && !f.deprecated);
   const shortcuts = SHORTCUTS[s.endpoint] ?? [];
   const addCond = () => {
@@ -277,12 +362,6 @@ export function QueryCard() {
     // enters the query, or the code, until it is filled in.
     set((q) => ({ ...q, where: [...q.where, { id: nextId++, field: "", op: "eq", values: [] }] }));
   };
-  // Each picked field says what it is on hover, as in the field menu.
-  const [all, setAll] = useState<Record<string, FieldInfo[]> | null>(null);
-  useEffect(() => {
-    schema().then(setAll);
-  }, []);
-  const { hov, el } = useTip();
   // Offset and the result's shape stay folded until asked for, or while one
   // of them is set.
   const [more, setMore] = useState(false);
@@ -290,32 +369,34 @@ export function QueryCard() {
   useEffect(() => {
     if (read && (s.offset > 0 || s.returns !== "list")) setMore(true);
   }, [read]);
+  // Each picked field says what it is on hover, as in the field menu.
   const about = (p: string) => {
-    let ep = s.endpoint;
-    let f: FieldInfo | undefined;
-    for (const part of p.split(".")) {
-      if (part === "*")
-        return (
-          <>
-            <b className="mono">{p}</b>
-            <br />
-            Every field of {ep}.
-          </>
-        );
-      f = (ep === s.endpoint && f === undefined ? fields : (all?.[ep] ?? [])).find((x) => x.name === part);
-      if (!f) return <b className="mono">{p}</b>;
-      ep = f.endpoint ?? ep;
-    }
+    const link = p.endsWith(".*") ? field(p.slice(0, -2)) : undefined;
+    const f = field(p);
     return (
       <>
         {p.split(".").length > 2 && <b className="mono block">{p}</b>}
-        <span className="tip-k">
-          {f?.endpoint ? `${f.endpoint} ${f.array ? "ids" : "id"}` : `${f?.type}${f?.array ? "[]" : ""}`}
-        </span>
-        {f?.description || "No description in IGDB's docs."}
+        {link ? (
+          `Every field of ${link.endpoint}.`
+        ) : f ? (
+          <>
+            <span className="tip-k">{typeHint(f)}</span>
+            {f.description || "No description in IGDB's docs."}
+          </>
+        ) : (
+          p
+        )}
+        {/* The table a chip can change its choice in. */}
+        {linkOf(p) && (
+          <span className="tip-k mt-1.5 block">Click to choose other fields of {linkOf(p)}.</span>
+        )}
       </>
     );
   };
+  /** The link a chip is about: cover of cover.image_id, platforms of platforms. */
+  const linkOf = (p: string) =>
+    field(p)?.endpoint ? p : p.includes(".") ? p.slice(0, p.lastIndexOf(".")) : "";
+  const chips = useRef<HTMLDivElement>(null);
   return (
     <section className="card" aria-labelledby="q-h">
       {el}
@@ -323,13 +404,35 @@ export function QueryCard() {
         Query
       </h2>
       <div className="qf">
+        {searchable && (
+          <>
+            <div className="qf-l">
+              <span className="hv-k" {...hov(rowHelp("search"))}>
+                search
+              </span>
+            </div>
+            <div className="qf-c">
+              <input
+                className="ctl search-in"
+                aria-label="Search words"
+                placeholder={s.endpoint === "games" ? "Words of a title, as zelda" : "Words of a name"}
+                maxLength={200}
+                value={s.search ?? ""}
+                onChange={(e) => {
+                  const text = e.target.value;
+                  set((q) => ({ ...q, search: text || undefined }));
+                }}
+              />
+            </div>
+          </>
+        )}
         <div className="qf-l">
           <span className="hv-k" {...hov(rowHelp("select"))}>
             select
           </span>
         </div>
         <div className="qf-c">
-          <div className="chips anchor">
+          <div className="chips anchor" ref={chips}>
             <span className="chip locked" title="Always returned">
               id
             </span>
@@ -338,15 +441,21 @@ export function QueryCard() {
               .map((p) => (
                 <span className="chip" key={p}>
                   {/* A deep path shows its last two names; the bubble has it whole. */}
-                  <span className="chip-name" {...hov(about(p))}>
-                    {/* "*" is no name: franchises.games.* keeps its two names. */}
-                    {p.replace(/\.\*$/, "").split(".").length > 2
-                      ? `…${p
-                          .split(".")
-                          .slice(p.endsWith(".*") ? -3 : -2)
-                          .join(".")}`
-                      : p}
-                  </span>
+                  {linkOf(p) ? (
+                    <button
+                      type="button"
+                      className="chip-name"
+                      aria-label={`${p}: choose other fields of ${linkOf(p)}`}
+                      {...tipOf(hov(about(p)))}
+                      onClick={() => setMenu(linkOf(p))}
+                    >
+                      {shortPath(p)}
+                    </button>
+                  ) : (
+                    <span className="chip-name" {...hov(about(p))}>
+                      {shortPath(p)}
+                    </span>
+                  )}
                   <button
                     type="button"
                     aria-label={`Remove ${p}`}
@@ -354,7 +463,9 @@ export function QueryCard() {
                       // The focus goes to the next chip's ×, or to "+ Field",
                       // rather than back to the top of the page.
                       const box = e.currentTarget.closest(".chips");
-                      const all = [...(box?.querySelectorAll<HTMLElement>(".chip button, .add") ?? [])];
+                      const all = [
+                        ...(box?.querySelectorAll<HTMLElement>(".chip button:not(.chip-name), .add") ?? []),
+                      ];
                       const next = all[all.indexOf(e.currentTarget) + 1];
                       set((q) => ({ ...q, select: q.select.filter((x) => x !== p) }));
                       setTimeout(() => next?.focus(), 0);
@@ -364,24 +475,25 @@ export function QueryCard() {
                   </button>
                 </span>
               ))}
-            <Popover open={menu} onOpenChange={setMenu}>
+            <Popover open={menu !== null} onOpenChange={(o) => setMenu(o ? "" : null)}>
               <PopoverTrigger className="add">
                 <Plus /> Field
               </PopoverTrigger>
-              <PopoverContent
-                aria-label="Add a field"
-                className="flex max-h-[min(440px,var(--available-height))] w-[min(360px,calc(100vw-16px))] flex-col overflow-hidden"
-              >
-                <FieldMenu
-                  endpoint={s.endpoint}
-                  fields={fields}
-                  taken={s.select}
-                  onClose={() => setMenu(false)}
-                  onPick={(p) => {
+              {/* Placed on the box: "+ Field" and the chips move as fields
+                  come and go, and the menu stays still. */}
+              <PopoverContent anchor={chips} aria-label="Add a field" className={fieldMenu}>
+                {menu !== null && (
+                  <FieldMenu
+                    key={menu}
+                    start={menu}
+                    endpoint={s.endpoint}
+                    fields={fields}
+                    taken={s.select}
+                    onClose={() => setMenu(null)}
                     // A chosen field picked again comes out: the menu toggles, as its checks say.
-                    set((q) => ({ ...q, select: pickField(q.select, p) }));
-                  }}
-                />
+                    onPick={(p) => set((q) => ({ ...q, select: pickField(q.select, p) }))}
+                  />
+                )}
               </PopoverContent>
             </Popover>
           </div>
@@ -412,9 +524,9 @@ export function QueryCard() {
           // chosen in them, so every condition's value still starts on one line.
           style={
             {
-              "--fw": `${Math.min(280, Math.max(96, 8 * Math.max(1, ...s.where.map((c) => c.field.length)) + 52))}px`,
+              "--fw": `${Math.min(280, Math.max(96, 8 * Math.max(1, ...s.where.map((c) => shortPath(c.field).length + (field(c.field)?.type === "kit" ? 2 : 0))) + 52))}px`,
               // A row with no field yet shows "Operator", 8 characters.
-              "--opw": `${8 * Math.max(1, ...s.where.map((c) => (c.field ? OP_LABEL[c.op].length : 8))) + 56}px`,
+              "--opw": `${8 * Math.max(1, ...s.where.map((c) => (!c.field ? 8 : field(c.field)?.type === "kit" ? 0 : OP_LABEL[c.op].length))) + 56}px`,
             } as React.CSSProperties
           }
         >
@@ -422,7 +534,7 @@ export function QueryCard() {
             <WhereRow key={c.id} c={c} />
           ))}
           <button type="button" className="add add-cond" onClick={addCond}>
-            <Plus /> {s.where.length ? "Condition" : "Filter"}
+            <Plus /> Condition
           </button>
         </div>
 
@@ -436,11 +548,17 @@ export function QueryCard() {
             label="Sort by"
             mono
             // As wide as the field chosen, like the fields of the conditions.
-            style={{ width: Math.min(280, Math.max(96, 8 * (s.sort?.field ?? "No sort").length + 52)) }}
-            value={s.sort?.field ?? ""}
+            style={{
+              width: Math.min(
+                280,
+                Math.max(96, 8 * (s.search ? "Relevance" : (s.sort?.field ?? "No sort")).length + 52),
+              ),
+            }}
+            value={s.search ? "" : (s.sort?.field ?? "")}
             options={[
-              { value: "", label: "No sort", mono: false },
-              ...sortable.map((f) => ({
+              // IGDB takes no sort with search.
+              { value: "", label: s.search ? "Relevance" : "No sort", mono: false },
+              ...(s.search ? [] : sortable).map((f) => ({
                 value: f.name,
                 label: f.name,
                 hint: typeHint(f),
@@ -453,7 +571,7 @@ export function QueryCard() {
           />
           <Seg
             label="Direction"
-            disabled={!s.sort}
+            disabled={!s.sort || Boolean(s.search)}
             options={[
               ["asc", "Asc"],
               ["desc", "Desc"],

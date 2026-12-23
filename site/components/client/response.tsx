@@ -2,11 +2,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KitError, Result } from "@/lib/answer";
 import { openKeyMenu } from "@/lib/creds";
+import { pickField } from "@/lib/query";
 import { KEY_REFUSED, runLive } from "@/lib/relay";
 import { count, plural, requests } from "@/lib/summary";
+import { Popover, PopoverContent } from "../ui/popover";
+import { fieldMenu } from "./builder";
 import { Calls } from "./calls";
+import { FieldMenu } from "./field-menu";
 import { Braces, Check, Chevron, Copy, Find, Fold } from "./icons";
-import { JsonView, TypeView } from "./json";
+import { JsonView, type LinkAt, TypeView } from "./json";
 import { Seg } from "./seg";
 import { SentList } from "./sent";
 import { useQ } from "./store";
@@ -66,7 +70,7 @@ function gapsOf(shown: unknown) {
 }
 
 export function ResponsePanel() {
-  const { s, set, ran, run: again, busy, setBusy, src: shape, setSrc, setLastRun } = useQ();
+  const { s, set, fields, ran, run: again, busy, setBusy, src: shape, setSrc, setLastRun } = useQ();
   // Nothing is shown before Try it: no rows captured at build time, which
   // read as an answer the visitor did not ask for (settled on 23/12,
   // Thibault can reopen it).
@@ -84,6 +88,13 @@ export function ResponsePanel() {
   const [open, setOpen] = useState<number | null>(null);
   const { hov, el } = useTip();
 
+  // An id of the answer opens the fields of its table: what is picked goes
+  // in the query, which runs again as the menu closes, and the answer comes
+  // back at the same place.
+  const [link, setLink] = useState<(LinkAt & { select: string }) | null>(null);
+  const next = useRef<string | null>(null);
+  const [reveal, setReveal] = useState<string | null>(null);
+
   const sRef = useRef(s);
   sRef.current = s;
   const go = useCallback(
@@ -93,6 +104,8 @@ export function ResponsePanel() {
       runLive(q)
         .then((r) => {
           setRes(r);
+          setReveal(next.current);
+          next.current = null;
           setLastRun({ for: JSON.stringify(q), sent: r.sent });
           setOpen(r.sent.length - 1);
           setView("json");
@@ -138,6 +151,15 @@ export function ResponsePanel() {
   const calls = kitErr?.before ? "0 requests" : requests(res?.trace ?? [], sent.length);
   const rows = res && !res.kitError ? rowsSummary(at, res) : "";
 
+  const openLink = (l: LinkAt | null) =>
+    l ? setLink({ ...l, select: JSON.stringify(s.select) }) : link && closeLink();
+  const closeLink = () => {
+    if (link && link.select !== JSON.stringify(sRef.current.select)) {
+      next.current = link.path;
+      again();
+    }
+    setLink(null);
+  };
   const page = (d: 1 | -1) => {
     set((q) => ({ ...q, offset: Math.max(0, at.offset + d * at.limit) }));
     again();
@@ -371,12 +393,29 @@ export function ResponsePanel() {
               onFound={setFound}
               collapse={collapse}
               endpoint={at.endpoint}
+              onLink={openLink}
+              reveal={reveal}
             />
           )}
           {/* Both views show the answer itself ([], null), then why it is empty. */}
           {empty && <div className="empty">{emptyReason(at, total)}</div>}
         </>
       )}
+      <Popover open={link !== null} onOpenChange={(o) => !o && closeLink()}>
+        <PopoverContent anchor={link?.at} aria-label="Fields of the link" className={fieldMenu}>
+          {link && (
+            <FieldMenu
+              start={link.field}
+              note={link.note}
+              endpoint={s.endpoint}
+              fields={fields}
+              taken={s.select}
+              onClose={closeLink}
+              onPick={(p) => set((q) => ({ ...q, select: pickField(q.select, p) }))}
+            />
+          )}
+        </PopoverContent>
+      </Popover>
       {/* Under the answer, as a table says its rows: over it, the bar had no
           room left for them, and their text was cut at most widths. */}
       {ready && view === "json" && (

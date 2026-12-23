@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Exchange } from "@/lib/exchanges";
+import { fieldAt, type Schema } from "@/lib/links";
 import {
   type ConstOf,
   type Consts,
@@ -8,15 +9,19 @@ import {
   constsOf,
   type FieldInfo,
   filled,
+  KIT_FILTERS,
   type QueryState,
   valueError,
 } from "@/lib/query";
-import { type RefRow, refTables, rowLabel } from "@/lib/tables";
+import { constants, type RefRow, refTables, rowLabel, schema } from "@/lib/tables";
 
 type Ctx = {
   s: QueryState;
   set: (fn: (s: QueryState) => QueryState) => void;
   fields: FieldInfo[];
+  /** Whether IGDB searches the table by words. */
+  searchable: boolean;
+  /** A field of the table, of a table it links to ("release_dates.platform"), or one of igdb-kit's filters. */
   field: (n: string) => FieldInfo | undefined;
   refs: Record<string, RefRow[]> | null;
   constOf: ConstOf;
@@ -44,22 +49,20 @@ export type Tab = "kit" | "apicalypse" | "curl" | "fetch";
 const C = createContext<Ctx | null>(null);
 export const useQ = () => useContext(C)!;
 
-// Tables igdb-kit names by "name" (and a platform by its abbreviation).
-import { NAMED } from "@/lib/named";
-
 export type { Consts };
-export { NAMED };
 export type LastRun = { for: string; sent: Exchange[] };
 
 export function Provider({
   initial,
   consts,
   fields,
+  searchable,
   children,
 }: {
   initial: QueryState;
   consts: Consts;
   fields: FieldInfo[];
+  searchable: boolean;
   children: React.ReactNode;
 }) {
   const [s, setS] = useState(initial);
@@ -86,40 +89,51 @@ export function Provider({
     (id: number, e: string | null) => setErrors((x) => (x[id] === e ? x : { ...x, [id]: e })),
     [],
   );
+  // The other tables' fields and constants, for a condition through a link.
+  const [all, setAll] = useState<Schema | null>(null);
+  const [allConsts, setAllConsts] = useState<Consts>(consts);
   useEffect(() => {
     refTables().then(setRefs);
+    schema().then(setAll);
+    constants().then((c) => c && setAllConsts((own) => ({ ...c, ...own })));
   }, []);
   // The query lives in the address (?q=), so a query can be shared, kept in
   // a ticket, or found again after a reload. The page's own query leaves the
   // address bare. Next's history state is kept, or its router loses the page.
   const [read, setRead] = useState(false);
   useEffect(() => {
+    let got: Partial<QueryState> | null = null;
     try {
       const q = new URLSearchParams(location.search).get("q");
-      const got = q ? (JSON.parse(q) as Partial<QueryState>) : null;
-      // An address cut short or edited by hand opens the page's own query.
-      const read = got && checkState({ ...initial, ...got, endpoint: initial.endpoint });
-      if (read) {
-        const wrong: Record<number, string | null> = {};
-        const where = read.where.map((c, i) => {
-          const f = fields.find((x) => x.name === c.field);
-          // A date is written by hand as igdb-kit takes it, 2020-01-01.
-          const values = c.values.map((v) =>
-            f?.type === "timestamp" && /^\d{4}-\d{2}-\d{2}/.test(v) && !Number.isNaN(Date.parse(v))
-              ? String(Math.floor(Date.parse(v) / 1000))
-              : v,
-          );
-          // A value that does not fit is left out and said: the condition
-          // gone without a word, the query asked for more than the link did.
-          wrong[i + 1] = values.map((v) => valueError(f, c.op, v)).find(Boolean) ?? null;
-          return { ...c, id: i + 1, values: values.filter((v) => !valueError(f, c.op, v)) };
-        });
-        setErrors(wrong);
-        setS({ ...read, where });
-      }
+      got = q ? (JSON.parse(q) as Partial<QueryState>) : null;
     } catch {}
-    setRead(true);
-  }, [initial, fields]);
+    // An address cut short or edited by hand opens the page's own query.
+    const state = got && checkState({ ...initial, ...got, endpoint: initial.endpoint });
+    if (!state) return setRead(true);
+    const open = (find: (n: string) => FieldInfo | undefined) => {
+      const wrong: Record<number, string | null> = {};
+      const where = state.where.map((c, i) => {
+        const f = find(c.field);
+        // A date is written by hand as igdb-kit takes it, 2020-01-01.
+        const values = c.values.map((v) =>
+          f?.type === "timestamp" && /^\d{4}-\d{2}-\d{2}/.test(v) && !Number.isNaN(Date.parse(v))
+            ? String(Math.floor(Date.parse(v) / 1000))
+            : v,
+        );
+        // A value that does not fit is left out and said: the condition
+        // gone without a word, the query asked for more than the link did.
+        wrong[i + 1] = values.map((v) => valueError(f, c.op, v)).find(Boolean) ?? null;
+        return { ...c, id: i + 1, values: values.filter((v) => !valueError(f, c.op, v)) };
+      });
+      setErrors(wrong);
+      setS({ ...state, where, ...(searchable ? {} : { search: undefined }) });
+      setRead(true);
+    };
+    // A condition through a link needs the linked table's fields to be read.
+    if (state.where.some((c) => c.field.includes(".")))
+      schema().then((x) => open((n) => fieldAt(x ?? {}, initial.endpoint, n)));
+    else open((n) => fields.find((f) => f.name === n));
+  }, [initial, fields, searchable]);
   useEffect(() => {
     if (!read) return;
     const url = new URL(location.href);
@@ -127,25 +141,30 @@ export function Provider({
     // inner ids and without the ones still empty: a short address.
     const diff: Record<string, unknown> = {};
     for (const k of Object.keys(s) as (keyof QueryState)[])
-      if (k !== "endpoint" && JSON.stringify(s[k]) !== JSON.stringify(initial[k])) diff[k] = s[k];
+      if (k !== "endpoint" && (s[k] || initial[k]) && JSON.stringify(s[k]) !== JSON.stringify(initial[k]))
+        diff[k] = s[k];
     if (diff.where) diff.where = s.where.filter((c) => c.field && filled(c)).map(({ id: _id, ...c }) => c);
     if (Object.keys(diff).length) url.searchParams.set("q", JSON.stringify(diff));
     else url.searchParams.delete("q");
     if (url.href !== location.href) history.replaceState(history.state, "", url);
   }, [s, initial, read]);
   const value = useMemo<Ctx>(() => {
-    const field = (n: string) => fields.find((f) => f.name === n);
+    const field = (n: string) =>
+      fields.find((f) => f.name === n) ??
+      KIT_FILTERS[initial.endpoint]?.find((f) => f.name === n) ??
+      (all ? fieldAt(all, initial.endpoint, n) : undefined);
     const label = (endpoint: string, id: number) => {
       const r = refs?.[endpoint]?.find((x) => x.id === id);
       return r ? rowLabel(r) : null;
     };
-    const constOf = constsOf(consts, field);
+    const constOf = constsOf(allConsts, field);
     return {
       s,
       read,
       constOf,
       set: setS,
       fields,
+      searchable,
       field,
       refs,
       label,
@@ -162,6 +181,24 @@ export function Provider({
       lastRun,
       setLastRun,
     };
-  }, [s, read, consts, fields, refs, ran, busy, errors, setError, tab, setTab, src, setSrc, lastRun]);
+  }, [
+    s,
+    read,
+    allConsts,
+    all,
+    initial.endpoint,
+    searchable,
+    fields,
+    refs,
+    ran,
+    busy,
+    errors,
+    setError,
+    tab,
+    setTab,
+    src,
+    setSrc,
+    lastRun,
+  ]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }

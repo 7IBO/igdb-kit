@@ -25,6 +25,8 @@ test("a deeper path stays beside a star, which gives ids there", () => {
 test("the menu puts a field in the place of what it brings", () => {
   expect(pickField(["name", "forks", "slug"], "forks.name")).toEqual(["name", "forks.name", "slug"]);
   expect(pickField(["forks.name", "forks.slug"], "forks.*")).toEqual(["forks.*"]);
+  expect(pickField(["name", "forks.name", "slug", "forks.slug"], "forks")).toEqual(["name", "forks", "slug"]);
+  expect(pickField(["forks.*"], "forks.name")).toEqual(["forks.*"]);
   expect(pickField(["name", "slug"], "name")).toEqual(["slug"]);
   expect(pickField(["name"], "slug")).toEqual(["name", "slug"]);
   expect(broughtBy(["cover.image_type.name"], "cover.image_type")).toBe("cover.image_type.name");

@@ -4,8 +4,8 @@
 import { expect, test } from "bun:test";
 import { createIGDB } from "../../packages/igdb-kit/src/index.ts";
 import { kitQuery } from "./kit-run";
-import { apicalypse, type FieldInfo, noValue, type Op, opsFor, type QueryState } from "./query";
-import { allEndpoints, fields } from "./schema";
+import { apicalypse, type FieldInfo, KIT_FILTERS, noValue, type Op, opsFor, type QueryState } from "./query";
+import { allEndpoints, fieldOf, fields, searchable } from "./schema";
 
 const igdb = createIGDB({ clientId: "test", clientSecret: "test" });
 const returns = ["list", "first", "count", "total"] as const;
@@ -52,4 +52,44 @@ test("every field and operator gives igdb-kit's own Apicalypse", () => {
   expect(wrong).toEqual([]);
   // A schema read empty would pass without a single query.
   expect(n).toBeGreaterThan(5000);
+});
+
+const text = (s: QueryState) => {
+  const field = (n: string) => fieldOf(s.endpoint, n);
+  return [apicalypse(s, field), kitQuery(igdb, s, field).toRequest().body.replace(/; /g, ";\n")];
+};
+const base = { select: ["name"], sort: null, limit: 10, offset: 0, returns: "list" as const };
+
+test("so does every filter through a linked field, one link away", () => {
+  let n = 0;
+  const wrong: string[] = [];
+  for (const endpoint of allEndpoints)
+    for (const link of fields(endpoint).filter((f) => f.endpoint && !f.deprecated))
+      for (const f of fields(link.endpoint as string).filter((x) => !x.deprecated))
+        for (const op of opsFor(f)) {
+          const where = [{ id: 1, field: `${link.name}.${f.name}`, op, values: values(f, op) }];
+          const [site, kit] = text({ ...base, endpoint, select: ["id"], where });
+          n++;
+          if (site !== kit) wrong.push(`${endpoint}.${link.name}.${f.name} ${op}: ${kit}`);
+        }
+  expect(wrong).toEqual([]);
+  expect(n).toBeGreaterThan(10000);
+});
+
+test("so do igdb-kit's own filters and search()", () => {
+  const cond = (field: string, ...v: string[]) => {
+    const f = fieldOf("games", field) as FieldInfo;
+    return { id: 1, field, op: opsFor(f)[0] as Op, values: v };
+  };
+  for (const f of KIT_FILTERS.games ?? []) {
+    const lists = f.named ? [["Nintendo"], ["Nintendo Co., Ltd.", 'A "B"']] : [[]];
+    for (const v of lists) {
+      const where = [cond("rating"), cond(f.name, ...v)].map((c, i) => (i ? c : { ...c, values: ["80"] }));
+      const [site, kit] = text({ ...base, endpoint: "games", where, search: 'zel"da' });
+      expect(site).toBe(kit);
+    }
+  }
+  expect(allEndpoints.filter(searchable).sort()).toEqual(
+    ["characters", "collections", "games", "platforms", "search", "themes"].sort(),
+  );
 });

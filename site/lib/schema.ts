@@ -1,5 +1,7 @@
 import docsFields from "../../packages/igdb-kit/codegen/docs-fields.json";
+import { endpoints } from "../../packages/igdb-kit/src/generated/schema.ts";
 import { endpointNames, endpointSchema } from "../../packages/igdb-kit/src/schema/index.ts";
+import { KIT_FILTERS } from "./query";
 import side from "./side.json";
 
 export type Field = {
@@ -35,8 +37,11 @@ export function rowName(endpoint: string) {
 // (alternative names, videos, websites) are read through their game.
 const NAMED_TABLES = new Set(["games", "franchises", "collections", "keywords", "game_engines", "companies"]);
 
+const read = new Map<string, Field[]>();
 export function fields(endpoint: string): Field[] {
-  return endpointSchema(endpoint as never).fields.map((f) => ({
+  const known = read.get(endpoint);
+  if (known) return known;
+  const list = endpointSchema(endpoint as never).fields.map((f) => ({
     name: f.name,
     type: f.type,
     array: Boolean(f.array),
@@ -45,7 +50,27 @@ export function fields(endpoint: string): Field[] {
     deprecated: Boolean(f.deprecated),
     ...(f.endpoint && NAMED_TABLES.has(f.endpoint) ? { named: true } : {}),
   }));
+  read.set(endpoint, list);
+  return list;
 }
+
+/** The field a condition names, through links too, or one of igdb-kit's own filters. */
+export function fieldOf(endpoint: string, path: string): Field | undefined {
+  const own = KIT_FILTERS[endpoint]?.find((f) => f.name === path);
+  if (own) return own;
+  let ep: string | undefined = endpoint;
+  let f: Field | undefined;
+  for (const part of path.split(".")) {
+    f = ep && allEndpoints.includes(ep) ? fields(ep).find((x) => x.name === part) : undefined;
+    if (!f) return undefined;
+    ep = f.endpoint;
+  }
+  return f;
+}
+
+/** Whether IGDB searches this table by words (search()). */
+export const searchable = (endpoint: string) =>
+  Boolean((endpoints as Record<string, { searchable: boolean }>)[endpoint]?.searchable);
 
 export const mostUsed = [
   "games",
