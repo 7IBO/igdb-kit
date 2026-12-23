@@ -53,7 +53,9 @@ for (const [entry, file] of Object.entries(ENTRIES)) {
 
 test("what is left out is still exported", async () => {
   const all = new Set(
-    (await Promise.all(Object.values(ENTRIES).map((f) => import(join(root, f))))).flatMap((m) => Object.keys(m)),
+    (await Promise.all(Object.values(ENTRIES).map((f) => import(join(root, f))))).flatMap((m) =>
+      Object.keys(m),
+    ),
   );
   for (const n of Object.keys(LEFT_OUT)) expect(all.has(n)).toBe(true);
 });

@@ -44,7 +44,7 @@ family?.series; // [{ collection: { id: 62, name: "The Witcher" }, games: [{ gam
 family?.parent; // { id, relation: "edition" | "dlc"..., title } for an edition or a DLC, null here
 
 const zelda = await igdb.games.select("name").series(106, { subseries: true }); // 62 games, 2 requests
-const fromSoftware = await igdb.games.select("name").catalog(1012, { roles: ["developer"] }); // 148 games
+const fromSoftware = await igdb.games.select("name").catalog(1012, { roles: ["developer"] }); // about 160 games
 const ubisoft = await igdb.games.select("name").catalog(104, { includeSubsidiaries: true }); // its studios too
 ```
 

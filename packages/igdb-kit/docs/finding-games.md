@@ -21,7 +21,7 @@ for (const hit of hits) {
 }
 ```
 
-IGDB returns the most recently indexed matches first, so last week's mods come before the original (153 of the 381 game matches for "zelda" are mods). `searchAll` corrects that:
+IGDB returns the most recently indexed matches first, so last week's mods come before the original (160 of the 390 game matches for "zelda" were mods in December 2026). `searchAll` corrects that:
 
 - It leaves out mods, DLCs, bundles, packs, updates and editions by default (`gameTypes`, whose default is `MAIN_GAME_TYPES`, and `includeEditions`).
 - It reads every match (500 per request, up to `maxRows`, 2000 by default) and ranks them: exact name, then names starting with the term, then names containing its words, then alternative names; ties go to the most rated games. Accents, punctuation and case do not count, kana voicing marks do ("ポケモン" is not "ボケモン"). `order: "igdb"` keeps IGDB's order in a single request.

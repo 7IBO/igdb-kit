@@ -50,7 +50,7 @@ What IGDB's API gives you, what you write yourself without igdb-kit, and what ig
 
 | You need | With the raw API | With igdb-kit |
 |---|---|---|
-| Search by text | `search` returns the most recently indexed first: for "zelda", 153 of 381 game matches are mods | `searchAll()` leaves out mods, DLCs and editions, ranks exact names first ([Finding games](finding-games.md#by-text-searchall)) |
+| Search by text | `search` returns the most recently indexed first: for "zelda", 4 in 10 game matches are mods | `searchAll()` leaves out mods, DLCs and editions, ranks exact names first ([Finding games](finding-games.md#by-text-searchall)) |
 | Titles in other languages | IGDB's index found 26 of 67 localized titles tested | `searchAll()` also reads alternative and localized titles: 56 of 67 ([Finding games](finding-games.md#titles-in-other-languages)) |
 | A Steam or GOG library | Query `external_games` by source and uid, then the games | `findByExternalIds(ExternalGameSource.Steam, ids)`: a `Map` by store id ([Finding games](finding-games.md#by-store-id-findbyexternalids)) |
 | A store title without an id | Search, then compare titles, platforms and years yourself | `games.match({ name, platforms, year })`: candidates with a score ([Finding games](finding-games.md#by-title-gamesmatch)) |
@@ -62,7 +62,7 @@ What IGDB's API gives you, what you write yourself without igdb-kit, and what ig
 |---|---|---|
 | A game's editions, DLCs, bundles, series | Six queries on `version_parent`, `parent_game`, `bundles`, `collections`... and their merge | `family(id)`: one multiquery ([Linked data](linked-data.md#related-games-family-series-catalog)) |
 | A series | Read `collections`, sub-series and memberships | `series(id, { subseries: true })` |
-| A company's games | Filter on `involved_companies.company.name`: 10 to 25 seconds, sometimes a timeout | `catalog(id)`: about ten times faster, with each game's roles |
+| A company's games | Filter on `involved_companies.company.name`: 1 to 3 seconds for a small studio, a timeout after 27 for Nintendo or Ubisoft | `catalog(id)`: 0.2 second for a small studio, 2 for Nintendo's 3,000 games, each with its roles |
 | Rows of several games | One query per game, or a filter per table | `findByGames(ids)`: a `Map` by game ([Linked data](linked-data.md#rows-that-point-to-games-findbygames-and-findby)) |
 | A whole page in one call | Several queries, assembled by hand | Views: a game and its linked rows, typed ([Linked data](linked-data.md#views)) |
 

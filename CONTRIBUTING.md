@@ -27,7 +27,7 @@ The weekly "Update IGDB schema" pull request is finished the same day by followi
 ```sh
 cd site
 bun install
-NEXT_PUBLIC_RELAY=1 bun run build   # without NEXT_PUBLIC_RELAY, Try it is off
+bun run build
 bun run start                       # http://localhost:3000
 bun run test                        # the site's unit tests
 ```
