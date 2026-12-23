@@ -387,6 +387,9 @@ describe("timestamps", () => {
     expect(() => w((g) => g.rating.gte(89.5))).toThrow(
       "IGDB takes whole numbers only in a filter, got 89.5 for rating",
     );
+    expect(() => w((g) => g.rating.lte(89.5))).toThrow(/filter on 89 for a minimum or 90 for a maximum/);
+    for (const op of ["any", "all", "none", "exactly"] as const)
+      expect(() => w((g) => g.genres[op](1.5))).toThrow(/whole numbers only/);
     expect(() => w((g) => g.rating.in(80, 89.5))).toThrow(/whole numbers only/);
     expect(() => w((g) => g.hypes.gt(1.5))).toThrow(/whole numbers only/);
 
@@ -405,7 +408,7 @@ describe("timestamps", () => {
     const primitives = (fn: Parameters<typeof igdb.popularity_primitives.where>[0]) =>
       igdb.popularity_primitives.where(fn).toApicalypse();
     expect(() => primitives((p) => p.value.gte(1))).toThrow(
-      /cannot filter on popularity_primitives.value: sort by it/,
+      /cannot filter on popularity_primitives.value: filter on popularity_type, sort by value/,
     );
     expect(primitives((p) => p.value.notNull())).toBe("where value != null;");
   });

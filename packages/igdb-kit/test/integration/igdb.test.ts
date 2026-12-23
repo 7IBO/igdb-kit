@@ -624,6 +624,7 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
     const [named] = await igdb.characters
       .select("akas")
       .where((c) => c.akas.notNull())
+      .sort("id")
       .limit(1);
     const aka = named?.akas?.[0] ?? "";
     const counts = await igdb.batch({
@@ -635,18 +636,20 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
       checksum: igdb.games.where((g) => g.checksum.eq(witcher.checksum ?? "")).count(),
       cover: igdb.games.where((g) => g.cover.checksum.in(witcher.cover?.checksum ?? "")).count(),
       others: igdb.games.where((g) => g.checksum.ne(witcher.checksum ?? "")).count(),
+      valued: igdb.popularity_primitives.where((p) => p.value.notNull()).count(),
+    });
+    const akas = await igdb.batch({
       any: igdb.characters.where((c) => c.akas.any(aka, "no such name")).count(),
       none: igdb.characters.where((c) => c.akas.none(aka)).count(),
-      characters: igdb.characters.count(),
-      valued: igdb.popularity_primitives.where((p) => p.value.notNull()).count(),
+      all: igdb.characters.count(),
     });
     expect(counts.either).toBe(counts.eighty + counts.ninety);
     expect(counts.neither).toBe(counts.all - counts.either);
     expect(counts.checksum).toBe(1);
     expect(counts.cover).toBe(1);
     expect(counts.others).toBe(counts.all - 1);
-    expect(counts.any).toBeGreaterThan(0);
-    expect(counts.none).toBe(counts.characters - counts.any);
+    expect(akas.any).toBeGreaterThan(0);
+    expect(akas.none).toBe(akas.all - akas.any);
     expect(counts.valued).toBeGreaterThan(100_000);
   });
 

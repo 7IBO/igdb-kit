@@ -205,7 +205,7 @@
     "docs-fields": "bun scripts/docs-fields.ts",
     "schema-changes": "bun scripts/schema-changes.ts",
     "typecheck": "tsc --noEmit",
-    "test": "bun test test/unit",
+    "test": "bun test test/unit --parallel",
     "test:integration": "bun test test/integration",
     "test:redis": "bun test test/redis",
     "test:types": "tsc --noEmit -p test/types",
@@ -214,9 +214,9 @@
     "prepublishOnly": "bun run build"
   },
   "devDependencies": {
-    "ioredis": "6.1.0",
+    "ioredis": "6.1.1",
     "redis": "6.4.0",
-    "tsdown": "0.23.7"
+    "tsdown": "0.23.9"
   },
   "repository": {
     "type": "git",
