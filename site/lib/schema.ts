@@ -184,10 +184,10 @@ export function relations(endpoint: string) {
 
 /** What a table holds, where its name does not say it: over its page, in the list and in search results. */
 export const leads: Record<string, string> = {
-  games: "Video games, with their releases, ratings, images and links to every other table.",
+  games: "Video games, with their releases, ratings, images, companies and stores.",
   platforms: "Consoles, computers and other devices games run on.",
   companies: "Developers and publishers, with their logos and the games they made.",
-  search: "One search across games, characters, collections, companies, platforms and themes.",
+  search: "One search across games, characters, collections, platforms and themes.",
   covers: "The cover art of each game, by image id.",
   release_dates: "One row per game, platform and region release.",
   genres: "The genres a game belongs to.",
@@ -195,7 +195,8 @@ export const leads: Record<string, string> = {
   age_rating_categories: "Every rating a board can give: E and M from ESRB, 7 and 18 from PEGI.",
   age_rating_content_description_types:
     "The two kinds of age rating reasons: content and interactive elements.",
-  age_rating_content_descriptions: "The older reasons behind an age rating. New ones are in the v2 table.",
+  age_rating_content_descriptions:
+    "The older reasons behind an age rating. The v2 endpoint has the new ones.",
   age_rating_content_descriptions_v2:
     "The reasons behind an age rating, such as blood, in each board's words.",
   age_rating_organizations: "The boards that rate games: ESRB, PEGI, CERO, USK and others.",

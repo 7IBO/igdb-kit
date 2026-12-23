@@ -113,7 +113,7 @@ const ABOUT = `Made by igdb-kit from IGDB's protobuf file and API docs. Not made
 
 \`fields name, cover.image_id; where rating > 80 & platforms = (48,167); sort rating desc; limit 500; offset 0;\`
 
-- Without \`fields\`, the rows hold their ids alone. A dot reads a linked row, \`*\` every field.
+- Without \`fields\`, the rows hold their ids alone. A dot follows a relation, \`*\` takes every field.
 - \`limit\` is 10 by default and 500 at most.
 - In \`where\`: \`&\` is and, \`|\` is or, \`= (1,2)\` any of them, \`= [1,2]\` all of them, \`!= (1,2)\` none, \`= null\` empty, \`~ *"zelda"*\` contains.
 - \`search "zelda";\` cannot be sorted.

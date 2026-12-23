@@ -6,8 +6,8 @@ import type { FieldPath, Prettify, SelectResult } from "./types";
 import { Condition, literal, MAIN_GAME_TYPES, type WhereFields, whereProxy } from "./where";
 
 /**
- * Kinds of entity the `search` endpoint indexes. It also has rows for people, an entity the API no
- * longer exposes, and no company at all, even though the schema has a `company` field.
+ * What the `search` endpoint indexes. It also has rows for people, which the API no longer has an
+ * endpoint for, and no company at all, even though the schema has a `company` field.
  */
 export type SearchKind = "game" | "character" | "collection" | "platform" | "theme";
 
@@ -34,7 +34,7 @@ export type SearchHit<
 > = K extends SearchKind
   ? Prettify<
       {
-        /** What was found; the entity itself is under the same name: `hit.game`. */
+        /** What was found; its row is under the same name: `hit.game`. */
         kind: K;
         /** Id of the game, character, collection, platform or theme. */
         id: number;
@@ -67,8 +67,8 @@ export interface SearchAllOptions {
   includeEditions?: boolean | undefined;
   /**
    * Filters the games, on paths relative to the game, as in `select`:
-   * `{ game: (g) => g.platforms.named("Switch") }`. The named filters of `igdb.games.where()`, such
-   * as `mainGames()`, are not available here. Under a search, IGDB leaves out the rows where the
+   * `{ game: (g) => g.platforms.named("Switch") }`. The filters made for games, such as
+   * `mainGames()`, are not available here. Under a search, IGDB leaves out the rows where the
    * field of a `ne()` or `notIn()` is empty, and most games have no status: write
    * `or(g.game_status.isNull(), g.game_status.ne(GameStatus.Cancelled))`.
    */
@@ -85,10 +85,9 @@ export interface SearchAllOptions {
   maxRows?: number | undefined;
   /**
    * Also finds games by their alternative and localized titles, such as "Wiedźmin 3" or "ウィッチャー",
-   * which IGDB's search often misses: 26 of 67 localized titles found without it, 56 with it. One
-   * more request. `"auto"` (default) sends it when the term has letters of another script than
-   * Latin, or when fewer than `limit` hits match by name; `true` always, `false` never. Only with
-   * `relevance` and the `game` kind; accents must be exact.
+   * which IGDB's search often misses. One more request. `"auto"` (default) sends it when the term
+   * has letters of another script than Latin, or when fewer than `limit` hits match by name; `true`
+   * always, `false` never. Only with `relevance` and the `game` kind; accents must be exact.
    */
   alternativeTitles?: boolean | "auto" | undefined;
 }

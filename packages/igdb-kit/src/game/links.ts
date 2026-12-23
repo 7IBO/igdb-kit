@@ -158,8 +158,8 @@ const wikipediaCodes: Record<string, string> = {
 
 /**
  * The game's Wikipedia article in the language of the locale, else in English, among its websites
- * of any type (IGDB files some under another type); null when it has neither. In October 2026,
- * about 4% of IGDB's Wikipedia links were in another language than English, most of them Japanese.
+ * of any type (IGDB files some under another type); null when it has neither. Few of IGDB's
+ * Wikipedia links are in another language than English, most of these in Japanese.
  *
  * ```ts
  * const game = await igdb.games
@@ -222,13 +222,13 @@ export interface VideoLinksInput {
   videos?: readonly VideoRow[] | undefined;
 }
 
-/** What a video shows, from its name: 71% of IGDB's videos are trailers, 26% gameplay. */
+/** What a video shows, from its name: a trailer or gameplay, for nearly all of IGDB's. */
 export type VideoKind = "trailer" | "gameplay" | "teaser" | "intro" | "other";
 
 export interface VideoLink {
   /** What the video shows, read from its name. */
   kind: VideoKind;
-  /** IGDB's name ("Launch Trailer", "Gameplay Video"), in English; null on 2.4% of videos. */
+  /** IGDB's name ("Launch Trailer", "Gameplay Video"), in English; null when IGDB has none. */
   name: string | null;
   /** The YouTube id. */
   video_id: string;

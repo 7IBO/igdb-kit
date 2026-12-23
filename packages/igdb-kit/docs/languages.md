@@ -1,6 +1,6 @@
 # Languages
 
-IGDB writes in English. The other languages are spread over several tables: titles by region, covers by region, names with a comment that says their language. Give a function the visitor's locale, `"fr-FR"` or just `"fr"`, and it picks the right row.
+IGDB writes in English. The other languages are spread over several endpoints: titles by region, covers by region, names with a comment that says their language. Give a function the visitor's locale, `"fr-FR"` or just `"fr"`, and it picks the right row.
 
 | To show | Use |
 |---|---|
@@ -38,7 +38,7 @@ A locale without a country takes its likely one: `"fr"` is France, `"en"` the Un
 
 ## Genres, themes and other labels
 
-`igdb-kit/i18n` has the labels of 27 tables, such as `genres`, `themes`, `game_modes` and `release_date_statuses`, in nine languages. English is built in, and an app ships only the other ones it imports:
+`igdb-kit/i18n` has the labels of 27 endpoints, such as `genres`, `themes`, `game_modes` and `release_date_statuses`, in nine languages. English is built in, and an app ships only the other ones it imports:
 
 ```ts
 import { Genre } from "igdb-kit";

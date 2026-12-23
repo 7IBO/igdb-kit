@@ -118,7 +118,7 @@ export interface StoreLink {
   url: string;
   /** `websites.trusted`; `null` for a link that only comes from `external_games`. */
   trusted: boolean | null;
-  /** The IGDB table the link comes from. */
+  /** The IGDB endpoint the link comes from. */
   source: "website" | "external_game";
   /** True when IGDB has no URL and it was built from the store id (Steam, Google Play, Amazon). */
   built: boolean;
@@ -387,8 +387,8 @@ const otherLanguages: Record<string, readonly string[]> = {
  *
  * PlayStation (`/en-us/concept/…` to `/fr-fr/concept/…`), Xbox and Microsoft (`/en-US/` to
  * `/fr-FR/`), Epic (`/en-US/p/…` to `/fr/p/…`) and GOG (`/en/game/…` to `/fr/game/…`). Other
- * addresses come back as they are. 99.5% of IGDB's PlayStation links and 99.3% of its Xbox links
- * are in `en-us`.
+ * addresses come back as they are. IGDB's own PlayStation and Xbox links nearly all lead to the
+ * page in American English.
  *
  * PlayStation, Xbox and Microsoft addresses change only for a language spoken in the locale's
  * country (`fr-FR` and `fr-CA`, not `fr-US`), Epic and GOG only for a language they offer. A

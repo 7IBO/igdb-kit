@@ -95,5 +95,5 @@ A renamed method or option, or a replaced way to pass options, keeps working for
 
 ## Next
 
-- [Functions](https://igdb-kit.7ibo.dev/functions): each one with its options and what it returns
+- [Functions](../functions.md): each one with its options and what it returns
 - [Queries](queries.md): these rules at work, from `select()` to `limit()`

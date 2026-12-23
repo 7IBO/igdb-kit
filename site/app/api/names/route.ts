@@ -25,7 +25,7 @@ export async function GET(request: Request) {
   const endpoint = q.get("endpoint") ?? "";
   const like = q.get("like")?.trim() ?? "";
   const ids = (q.get("ids") ?? "").split(",").filter((x) => /^\d+$/.test(x));
-  // The field that names them can depend on the link they were met through.
+  // The field that names them can depend on the relation they were met through.
   const main = q.get("field") ?? mainField(endpoint);
   if (
     !allEndpoints.includes(endpoint) ||
@@ -33,7 +33,7 @@ export async function GET(request: Request) {
     !mainFields(endpoint).includes(main) ||
     !fieldOf(endpoint, main)
   )
-    return refuse(400, "Unknown table", "This table's rows have no name to read.");
+    return refuse(400, "Unknown endpoint", "The rows of this endpoint have no name to read.");
   if (like ? !NAMED_TABLES.has(endpoint) || like.length > 80 : !ids.length || ids.length > MOST_IDS)
     return refuse(400, "Nothing to read", `Give 1 to ${MOST_IDS} ids, or a part of a name.`);
 

@@ -1,6 +1,6 @@
 # Queries
 
-Each of IGDB's 91 tables is a query on the client: `igdb.games`, `igdb.platforms`, `igdb.release_dates`. You say which fields, which rows, in what order and how many:
+Each of IGDB's 91 endpoints is a query on the client: `igdb.games`, `igdb.platforms`, `igdb.release_dates`. You say which fields, which rows, in what order and how many:
 
 ```ts
 import { Platform } from "igdb-kit";
@@ -12,7 +12,7 @@ const games = await igdb.games
   .limit(20);
 ```
 
-Nothing is sent before `await`. The [API reference](https://igdb-kit.7ibo.dev/reference) lists the tables and their fields.
+Nothing is sent before `await`. The [API reference](https://igdb-kit.7ibo.dev/reference) lists the endpoints and their fields.
 
 ## Selecting fields
 
@@ -25,9 +25,9 @@ Nothing is sent before `await`. The [API reference](https://igdb-kit.7ibo.dev/re
 | `"cover.image_id"` | `cover?: { id: number; image_id?: string }` |
 | `"involved_companies.company.name"` | each company, with its name |
 | `"platforms.*"` | each platform, with all its fields |
-| `"*"` | all the fields of the game, and the ids of what it is linked to |
+| `"*"` | all the fields of the game, its relations as ids |
 
-A dot follows a link to another table, in the same request. Every field but `id` can be missing, since IGDB leaves out what it does not know: hence the `?`.
+A dot follows a relation to another endpoint, in the same request. Every field but `id` can be missing, since IGDB leaves out what it does not know: hence the `?`.
 
 `exclude()` takes some fields away:
 
@@ -83,7 +83,7 @@ Your editor lists the operators of a field after its dot. All of them are in [Co
 
 ### By name
 
-`Platform.PlayStation5` or `Genre.Adventure`: igdb-kit names the values of IGDB's short tables ([Enums](../functions.md#enums)). For the long ones (companies, franchises, keywords), or for a name that a user typed, there is `named()`:
+`Platform.PlayStation5` or `Genre.Adventure`: igdb-kit names IGDB's fixed values ([Enums](../functions.md#enums)). For the others (companies, franchises, keywords), or for a name that a user typed, there is `named()`:
 
 ```ts
 igdb.games.where((g) => g.platforms.named("PS5", "Switch"));
@@ -96,7 +96,7 @@ igdb-kit asks IGDB for the id, keeps it for a day, and filters on it. A name tha
 
 | Filter | Keeps |
 |---|---|
-| `g.mainGames()` | full games: no DLC, mod, bundle or edition |
+| `g.mainGames()` | full games, and expansions such as Blood and Wine: no DLC, mod, bundle or edition |
 | `g.developedBy("FromSoftware")` | the games of a studio, by its whole name or its id |
 | `g.publishedBy("Nintendo")` | the games of a publisher |
 | `g.releasedIn({ platforms: Platform.NintendoSwitch, from: "2026-01-01" })` | those released on a platform, in a region, between two dates |
@@ -120,13 +120,13 @@ const dates = upcoming.map((r) => r.date && toDate(r.date));
 
 ### Traps
 
-- **Two conditions on the same link hold for one row.** `and(g.developedBy(908), g.publishedBy(50))` looks for one company that did both, and finds nothing. Send two queries.
-- **A name two links away is slow.** A filter on `involved_companies.company.name` took from 2 to 27 seconds, when IGDB gives up. `developedBy()` and `named()` look the id up first, then filter on it.
+- **Two conditions on the same relation hold for one row.** `and(g.developedBy(908), g.publishedBy(50))` looks for one company that did both, and finds nothing. Send two queries.
+- **A name two relations away is slow.** A filter on `involved_companies.company.name` took from 2 to 27 seconds, when IGDB gives up. `developedBy()` and `named()` look the id up first, then filter on it.
 - **IGDB filters on whole numbers.** `g.rating.gte(89.5)` throws: filter on 89, then compare the rows.
 
 ## Order and number
 
-`sort()` takes one field of the table itself. For the best games, leave out those with few votes:
+`sort()` takes one field of the endpoint itself. For the best games, leave out those with few votes:
 
 ```ts
 import { and } from "igdb-kit";

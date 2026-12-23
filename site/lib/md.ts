@@ -177,7 +177,7 @@ export async function render(
             plainLists(c.tokens);
             const head = token.header[at]?.text;
             for (const t of c.tokens as Code[]) {
-              if (head === "Table") t.table = true;
+              if (head === "Endpoint") t.table = true;
               // The code of another library, or of the raw API: its `.where()` is not igdb-kit's.
               if (head === "Before" || head === "Apicalypse") t.plain = true;
             }

@@ -52,12 +52,12 @@ export interface MultiplayerInput {
 }
 
 /**
- * Multiplayer support on one platform. Player counts are `null` when unknown: IGDB stores 0 or
- * nothing for "not filled in" (on 64% to 80% of rows depending on the field), never "none". Flags
- * are `null` when not selected or not filled in.
+ * Multiplayer support on one platform. Player counts are `null` when unknown, as they often are:
+ * IGDB stores 0 or nothing for "not filled in", never for "none". Flags are `null` when not selected
+ * or not filled in.
  */
 export interface Multiplayer {
-  /** `Platform` id; `null` for a row that applies to every platform (18% of rows). */
+  /** `Platform` id; `null` for a row that applies to every platform. */
   platform: number | null;
   /** Most players in online multiplayer. */
   onlineMax: number | null;
@@ -82,9 +82,9 @@ export interface Multiplayer {
 }
 
 /**
- * Multiplayer support per platform from `multiplayer_modes`, which only 5.7% of main games have:
- * an empty list means unknown, not single-player. With a platform, its row, else the row that
- * applies to every platform, else null.
+ * Multiplayer support per platform from `multiplayer_modes`, which few games have: an empty list
+ * means unknown, not single-player. With a platform, its row, else the row that applies to every
+ * platform, else null.
  *
  * ```ts
  * const game = await igdb.games

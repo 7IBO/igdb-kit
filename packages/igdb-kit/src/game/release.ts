@@ -194,10 +194,9 @@ function byDate(a: ReleaseDetails, b: ReleaseDetails): number {
  * releases.map((r) => [r.region, r.human]); // [[8, "Mar 03, 2017"], [10, "Oct 25, 2022"]]
  * ```
  *
- * It is for a platform whose date changes with the region, as for 18% of the 1,000 most popular
- * games. Each is chosen as {@link releaseDate} does within its region, worldwide rows being a
- * region of their own. A region with only cancelled or offline dates is left out unless `statuses`
- * asks for them.
+ * It is for a game that came out on other dates in other regions. Each is chosen as
+ * {@link releaseDate} does within its region, worldwide rows being a region of their own. A region
+ * with only cancelled or offline dates is left out unless `statuses` asks for them.
  */
 export function regionalReleases<G extends object>(
   game: G & Requires<G, ReleaseDateFields>,

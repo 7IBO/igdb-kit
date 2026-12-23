@@ -99,9 +99,9 @@ const regionLanguages: Record<number, string> = { [Region.Korea]: "ko-KR", [Regi
  * localization(game, "ja-JP")?.name; // "The Legend of Zelda 2: リンクの冒険"
  * ```
  *
- * Null when there is none, as for 89% of games, and it can have no `name`: 8% of them only carry a
- * regional `cover`. For a title, use `localizedName()`, which falls back to the other names, and
- * for box art `localizedCover()`.
+ * Null when there is none, as for most games, and it can have no `name` but only a regional `cover`.
+ * For a title, use `localizedName()`, which falls back to the other names, and for box art
+ * `localizedCover()`.
  */
 export function localization<G extends object>(
   game: G & Requires<G, LocalizationFields>,
@@ -138,9 +138,9 @@ export function localization<G extends object>(
  * the selection.
  *
  * Alternative names are checked against the script of their language: a "Japanese title" in Latin
- * letters, as 28% of those without a variant are, is skipped for Japanese, and so are Latin names
- * for Chinese, Korean, Russian, Greek, Arabic, Hebrew, Thai or Hindi. Only a name marked "original"
- * is trusted as it is, since some official titles are in Latin letters ("BIOHAZARD").
+ * letters is skipped for Japanese, and so are Latin names for Chinese, Korean, Russian, Greek,
+ * Arabic, Hebrew, Thai or Hindi. Only a name marked "original" is trusted as it is, since some
+ * official titles are in Latin letters ("BIOHAZARD").
  *
  * Romanizations, abbreviations, unofficial, working and former titles are skipped, and so are
  * translations, unless written in the language's own script ("Korean title - translated" is usually

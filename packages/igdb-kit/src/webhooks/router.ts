@@ -2,7 +2,7 @@ import { type EndpointName, endpoints } from "../generated/schema";
 import type { WebhookOperation } from "./api";
 import { type WebhookEntity, type WebhookEvent, webhookHandler } from "./receive";
 
-/** What a handler of `.on(endpoint, operation, …)` receives: the entity, or `{ id }` for a delete. */
+/** What a handler of `.on(endpoint, operation, …)` receives: the row, or `{ id }` for a delete. */
 export type WebhookData<N extends EndpointName, O extends WebhookOperation> = O extends "delete"
   ? { id: number }
   : WebhookEntity<N>;
@@ -137,7 +137,7 @@ export class WebhookRouter {
 
 /**
  * A router of IGDB deliveries by endpoint and operation, each handler typed by both: a create or an
- * update gets the entity with every field, relations as ids, a delete its `{ id }`.
+ * update gets the row with every field, relations as ids, a delete its `{ id }`.
  *
  * ```ts
  * const hooks = webhookRouter({ secret: process.env.IGDB_WEBHOOK_SECRET! })

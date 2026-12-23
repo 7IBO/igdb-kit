@@ -82,9 +82,9 @@ export interface LanguagesOptions {
  *   .map((l) => l.language.native_name); // ["Polski", "Deutsch", "English (US)", ...]
  * ```
  *
- * IGDB lists only what is supported, so a kind of support the game has no data for at all is `null`
- * rather than false: 58% of the games with language data have no audio row, 51% no subtitles row.
- * Empty when IGDB has no language data, as for 39% of main games.
+ * IGDB lists only what is supported. A kind of support that no row of the game mentions, as often
+ * for audio and subtitles, is `null` rather than false. The list is empty when IGDB has no language
+ * data, which is common too.
  */
 export function languages<G extends object>(
   game: G & Requires<G, LanguageFields>,
@@ -133,7 +133,7 @@ export interface LanguageSupport {
   language: number | null;
   /**
    * Voice-over in the language. `null` (unknown) when IGDB has no audio data at all for the game,
-   * as for 37% of the 1,000 most popular games with language data.
+   * which is common.
    */
   audio: boolean | null;
   /** Same rule as `audio`. */

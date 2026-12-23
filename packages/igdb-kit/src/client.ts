@@ -165,8 +165,8 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    * ```
    *
    * Hits are ranked by how well their name matches, where IGDB returns the rows added last first.
-   * Mods, DLCs and editions are left out of the games by default. Case, accents and punctuation do
-   * not count; the voicing marks of kana do.
+   * Mods, DLCs and editions are left out of the games by default, expansions stay. Case, accents and
+   * punctuation do not count; the voicing marks of kana do.
    *
    * One request on `search` per 500 matches, and one more for the titles in other languages; never
    * batched. An empty term gives `[]` without a request.
@@ -244,15 +244,15 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    *   },
    * });
    * await gamePage.findById(1942); // one multiquery
-   * await gamePage.where((g) => g.rating.gte(90)).limit(20); // games, then all their links at once
+   * await gamePage.where((g) => g.rating.gte(90)).limit(20); // the games, then all their rows
    * ```
    *
    * A view reads like a query and sends nothing before `await`: `where`, `search`, `sort`, `limit`
    * and `offset`, then `first()`, `findById()`, `findByIds()`, `count()`, `withCount()` or
-   * `iterate()`. By id, the games and the linked rows leave together, in one multiquery for a game
-   * with six links. A list needs the ids of its games first, so it takes a second round.
+   * `iterate()`. By id, the games and their rows leave together, in one multiquery for a game with
+   * six keys. A list needs the ids of its games first, so it takes a second round.
    *
-   * A key cannot have the name of a field of games: name the link to `collection_memberships`
+   * A key cannot have the name of a field of games: name the rows of `collection_memberships`
    * `memberships`, not `collections`. A query whose rows point to games by another field than `game`
    * says which with `linkedBy()`.
    */
@@ -261,12 +261,12 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
     definition: {
       /** The games' own fields, as in `select()`. */
       select?: readonly FieldPath<Game, P>[];
-      /** What to attach to each game: a query per key, which finds its rows by their link to games. */
+      /** What to attach to each game: a query per key, which finds the rows that point to it. */
       with?: W & NoGameFields;
     },
   ): View<SelectResult<Game, P>, W>;
   /**
-   * Replaces the ids under `key` in each row by the entities `target` returns, in one batched call.
+   * Replaces the ids under `key` in each row by the rows `target` returns, in one batched call.
    *
    * ```ts
    * const games = await igdb.games.select("name", "platforms").findByIds([1942]);
@@ -278,14 +278,14 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    * witcher?.platforms?.[0]; // { id: 169, name: "Xbox Series X|S" }
    * ```
    *
-   * Reference tables (platforms, genres, themes, languages…) are loaded whole and cached for a day,
+   * Reference endpoints (platforms, genres, themes, languages…) are read whole and cached for a day,
    * so they usually cost nothing. The rows can be your own, from a database: only the ids under
    * `key` are read.
    *
-   * Each entity is one object, shared by the rows that hold its id, and an id IGDB deleted is
+   * A row that several others point to is the same object in each, and an id IGDB deleted is
    * dropped. A key IGDB fills with values, not ids (`tags`, `hypes`, `first_release_date`), throws.
-   * For a reference table, `cache(ttlMs)` on `target` changes the day, and `cache(false)` reads by
-   * id.
+   * For a reference endpoint, `cache(ttlMs)` on `target` changes the day, and `cache(false)` reads
+   * by id.
    */
   expand<T extends object, K extends IdKeys<T>, N extends EndpointName, E>(
     rows: readonly T[],

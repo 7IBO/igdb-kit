@@ -63,10 +63,10 @@ export interface GameAgeRating<R = AgeRatingRow> {
   minimumAge: number | null;
   /**
    * Content descriptors (`Violence`, `In-Game Purchases`), when `rating_content_descriptions.description`
-   * is selected. IGDB has them on 41% of ratings: an empty list does not mean "no sensitive content".
+   * is selected. Most ratings have none: an empty list does not mean "no sensitive content".
    */
   descriptors: string[];
-  /** IGDB's free text, on about 3% of ratings (PEGI, ACB and GRAC only), when selected. */
+  /** IGDB's free text, when selected: rare, and only from PEGI, ACB and GRAC. */
   synopsis: string | null;
   /** The `age_ratings` row as selected. */
   row: R;
@@ -129,9 +129,8 @@ const categories: Record<number, [organization: number, label: string, minimumAg
  * ```
  *
  * With `{ locale }`, its own organization comes first, then ESRB and PEGI (USK, PEGI, ESRB in
- * Germany; CERO, ESRB, PEGI in Japan). That finds a rating for 53 to 55% of the 1,000 most popular
- * games, where the local organization alone finds 28 to 52%. Null when none did: 79% of all games
- * have no rating.
+ * Germany; CERO, ESRB, PEGI in Japan), which finds a rating for more games. Null when none rated the
+ * game, as for most of IGDB.
  *
  * When an organization rated a game twice, the strictest rating wins. It reads the content
  * descriptors as text, which `age_ratings.*` leaves as ids: select {@link ageRatingFields}, or add

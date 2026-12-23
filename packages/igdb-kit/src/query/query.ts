@@ -122,9 +122,9 @@ export interface QueryRequest {
   hasSearch: boolean;
   /** Selected fields, used to estimate the response size. */
   fields: readonly string[];
-  /** Expected number of entities (the `limit`, 10 by default; 0 for a count). */
+  /** Expected number of rows (the `limit`, 10 by default; 0 for a count). */
   limit: number;
-  /** Most entities the response can hold: the `limit`, 10 by default (0 for a count). */
+  /** Most rows the response can hold: the `limit`, 10 by default (0 for a count). */
   maxRows?: number | undefined;
   /** How long to cache the response: set by `cache()`, else the client's `cacheTtlMs`. 0 disables. */
   cacheTtlMs?: number | undefined;
@@ -153,7 +153,7 @@ export interface QueryRunner {
    * and what such a page should weigh, from the sizes learned so far.
    */
   pageSize?(endpoint: EndpointName, fields: readonly string[]): { rows: number; bytes: number };
-  /** Dictionaries whose labels `named()` also matches on reference tables. */
+  /** Dictionaries whose labels `named()` also matches on reference endpoints. */
   labels?: readonly LabelDictionary[] | undefined;
 }
 
@@ -386,8 +386,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
 
   /**
    * Filters with a typed builder (`g => g.rating.gte(80)`) or a raw Apicalypse condition. On `games`,
-   * the builder also has named filters: `g.developedBy(908)`, `g.publishedBy(50)`, `g.releasedIn({...})`.
-   * Called again, it adds its condition to the first.
+   * the builder also has filters of its own: `g.developedBy(908)`, `g.publishedBy(50)`,
+   * `g.releasedIn({...})`. Called again, it adds its condition to the first.
    *
    * ```ts
    * await igdb.games
@@ -396,8 +396,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * // [{ id: 119171, name: "Baldur's Gate III" }]
    * ```
    *
-   * Conditions on one link hold for a single of its rows: `and(g.developedBy(908), g.publishedBy(50))`
-   * asks for one company that is both, and matches nothing. A condition two links away
+   * Conditions on one relation hold for a single row: `and(g.developedBy(908), g.publishedBy(50))`
+   * asks for one company that is both, and matches nothing. A condition two relations away
    * (`involved_companies.company.name`) can take IGDB 27 seconds, after which it gives up: look the
    * id up first, as `named()` and `developedBy()` do.
    *
@@ -456,11 +456,11 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * Full-text search, on searchable endpoints only and never with `sort()`: IGDB returns the rows by
    * relevance, except those of the `search` endpoint, highest id first.
    *
-   * IGDB filters a search differently, without an error (measured on the 375 games of "zelda"):
+   * IGDB filters a search differently, without an error:
    * - `ne()` or `notIn()` on a field that holds one value also leaves out the rows where it is
    *   empty: write `or(g.rating.isNull(), g.rating.ne(80))` instead to keep them;
-   * - a condition two links away (`involved_companies.company.name`) loses rows, often all of them:
-   *   filter on the link itself, `g.involved_companies.company.named("Nintendo")`.
+   * - a condition two relations away (`involved_companies.company.name`) loses rows, often all of
+   *   them: filter on the relation itself, `g.involved_companies.company.named("Nintendo")`.
    *
    * ```ts
    * await igdb.games.select("name").search("elden ring").limit(2);
@@ -545,7 +545,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   }
 
   /**
-   * The entity with this id, or null. The query's `offset` and `sort` do not apply.
+   * The row with this id, or null. The query's `offset` and `sort` do not apply.
    *
    * ```ts
    * await igdb.games.select("name").findById(1942);
@@ -574,8 +574,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   }
 
   /**
-   * The entity with this id; throws `NotFoundError` when it does not exist (or the `where` excludes
-   * it).
+   * The row with this id; throws `NotFoundError` when it does not exist (or the `where` excludes it).
    *
    * ```ts
    * const { name } = await igdb.games.select("name").findByIdOrThrow(1942);
@@ -658,7 +657,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * points to it. The query's fields and `where` apply to the rows, its `sort` and `limit` to each
    * id's rows.
    *
-   * Any relation or `..._id` field works, including the 95 of IGDB's links that have no field back:
+   * Any relation or `..._id` field works, including the 95 relations that have no field back:
    * on games, `"version_parent"` gives the editions, `"parent_game"` the DLCs, mods and remakes,
    * `"bundles"` the games in a bundle; `igdb.companies.findBy("parent", ids)` gives the
    * subsidiaries. A row that points to several of the ids is under each, and the sort field need
@@ -676,8 +675,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   }
 
   /**
-   * The field that links this query's rows to games in a view (`with`) and in `findByGames()`, when
-   * it is not the endpoint's own `game` field: `igdb.games.select("name", "version_title")
+   * The field of this query's rows that points to games, for a view (`with`) and `findByGames()`,
+   * when it is not the endpoint's own `game` field: `igdb.games.select("name", "version_title")
    * .linkedBy("version_parent")` lists a game's editions, `linkedBy("parent_game")` its DLCs, mods
    * and other children, `linkedBy("bundles")` the content of a bundle.
    *
@@ -722,7 +721,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   }
 
   /**
-   * Number of entities matching the `where` (and `search`).
+   * Number of rows matching the `where` (and `search`).
    *
    * ```ts
    * await igdb.games.where((g) => g.platforms.named("PS5")).count(); // 15170
@@ -761,7 +760,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
 
   /**
    * Iterates over every match with an id cursor (`where id > last; sort id asc`), `pageSize` (1 to
-   * 500, default 500) at a time, fewer when the selected rows are heavy. Stable even if entities are
+   * 500, default 500) at a time, fewer when the selected rows are heavy. Stable even if rows are
    * added meanwhile, and fast at any depth unlike `offset`.
    *
    * ```ts
@@ -809,8 +808,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * order, at `background` priority, so interactive queries pass first.
    *
    * With `ids`, a page asks for its rows by id instead: the first alone, then up to `concurrency`
-   * at once. An empty `ids` gives nothing, without a request. In a loop over table names, `since`
-   * is accepted when every table of the list has an `updated_at`.
+   * at once. An empty `ids` gives nothing, without a request. In a loop over endpoint names,
+   * `since` is accepted when every endpoint of the list has an `updated_at`.
    *
    * A sync that stopped halfway goes on from the last id it saved, with the same `since`:
    *
@@ -1653,7 +1652,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
  */
 export class GameLinkedQuery<N extends GameLinkedEndpoint, R = { id: number }> extends Query<N, R> {
   /**
-   * The rows linked to each of these games, such as their `release_dates`, `websites`,
+   * The rows that point to each of these games, such as their `release_dates`, `websites`,
    * `game_time_to_beats` or `characters`, as a map from game id to rows.
    *
    * ```ts
@@ -1669,9 +1668,9 @@ export class GameLinkedQuery<N extends GameLinkedEndpoint, R = { id: number }> e
    * to each game's rows: `select("human").sort("date").limit(1)` gives each game's first release
    * date.
    *
-   * It follows the field `game` (or `game_id`) of the rows, or their array `games`. A row linked to
-   * several of the games is under each of them. Ids are split by 500 and every page of 500 rows is
-   * read, sent together in multiqueries. The sort field need not be selected.
+   * It follows the field `game` (or `game_id`) of the rows, or their array `games`. A row that
+   * points to several of the games is under each of them. Ids are split by 500 and every page of
+   * 500 rows is read, sent together in multiqueries. The sort field need not be selected.
    *
    * `covers.findByGames()` gives the main cover and the alternative, square and historical ones,
    * which `image_type` tells apart. The covers of a region belong to a localized title, not to the

@@ -95,7 +95,7 @@ export function imageSrcSet(
   return `${imageUrl(imageId, size, { format })} 1x, ${imageUrl(imageId, size, { format, retina: true })} 2x`;
 }
 
-/** `image_types` id of each `artwork_types` id: the two tables number some types differently. */
+/** `image_types` id of each `artwork_types` id: the two endpoints number some types differently. */
 const IMAGE_TYPE_OF_ARTWORK_TYPE: Record<number, number> = {
   1: 1,
   2: 2,
@@ -141,8 +141,8 @@ interface ArtworkTypeInput {
  * ```
  *
  * IGDB replaced `artwork_type` with `image_type` but fills `image_type` on about half of the
- * artworks and `artwork_type` on nearly all, and the two tables number some types differently: 8 is
- * "Infographic" in one and "Main cover" in the other. Null when the artwork has neither, or an
+ * artworks and `artwork_type` on nearly all, and the two endpoints number some types differently: 8
+ * is "Infographic" in one and "Main cover" in the other. Null when the artwork has neither, or an
  * `artwork_type` added to IGDB after this version.
  *
  * IGDB announced in August 2026 that covers and logos leave `artworks` for `covers` and `logos`,

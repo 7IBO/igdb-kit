@@ -46,7 +46,7 @@ const genres = await igdb.genres.select("name").limit(50).cache(24 * 3600_000); 
 
 For a day, the same query gets this answer without a request. Answers stay in memory, 1,000 of them at most.
 
-To keep every answer, give `cacheTtlMs` to `createIGDB()`. `cache(false)` then leaves one query out. In Next.js, use `"use cache"` instead ([Next.js](nextjs.md#a-game-asked-once-a-day)).
+To keep every answer, give `cacheTtlMs` to `createIGDB()`. `cache(false)` then leaves one query out. In Next.js, use `"use cache"` instead: [A game, asked once a day](nextjs.md#a-game-asked-once-a-day).
 
 ## Errors
 
@@ -70,7 +70,7 @@ Too many requests, a failure of IGDB's servers or of the network: igdb-kit sends
 | `QueryError` | The query is wrong: a `limit` above 500, a field that does not exist |
 | `NotFoundError` | `findByIdOrThrow()` found nothing, or no row has the name given to `named()`: `suggestions` lists close ones |
 | `AuthError` | Twitch or IGDB refuses your key |
-| `TierError` | Your key does not open this table |
+| `TierError` | Your key does not open this endpoint |
 | `QueryTimeoutError` | IGDB gave up on the query after 27 seconds |
 | `PayloadTooLargeError` | The answer would pass 10 MB: `suggestedLimit` gives a `limit` that fits |
 | `RateLimitError` | IGDB still answers 429 after 30 seconds |
@@ -88,5 +88,5 @@ const games = await igdb.games
 ## Next
 
 - [In production](production.md): several servers, a serverless app, the browser, and what to watch
-- [Queries](queries.md#reading-results): thousands of rows, a page at a time
+- [Queries, reading results](queries.md#reading-results): thousands of rows, a page at a time
 - [Local copy](local-copy.md): IGDB in your own database, when 4 requests a second are not enough

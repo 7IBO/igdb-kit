@@ -48,7 +48,7 @@ export const TOPIC: Record<string, { title: string; description: string }> = {
   rows: {
     title: "findById(), count(), iterate(), sync()",
     description:
-      "How to read IGDB rows with igdb-kit: one by id, many by ids, those linked to games, a total, every page of a table, only what changed since.",
+      "How to read IGDB rows with igdb-kit: one by id, many by ids, those of a list of games, a total, every page of an endpoint, only what changed since.",
   },
   games: {
     title: "popular(), releases(), family(), match()",
@@ -118,7 +118,7 @@ export const TOPIC: Record<string, { title: string; description: string }> = {
   webhooks: {
     title: "IGDB webhooks: webhookRouter()",
     description:
-      "Register IGDB webhooks, keep them in line with your code, verify and route each delivery by table and operation.",
+      "Register IGDB webhooks, keep them in line with your code, verify and route each delivery by endpoint and operation.",
   },
   "proxy-mcp": {
     title: "igdbProxy(), createMcpServer()",
@@ -128,7 +128,7 @@ export const TOPIC: Record<string, { title: string; description: string }> = {
   schema: {
     title: "endpointSchema(), jsonSchema()",
     description:
-      "IGDB's 91 endpoints as data: their fields, types and links, or a JSON Schema for each, to create tables or check stored rows.",
+      "IGDB's 91 endpoints as data: their fields, types and relations, or a JSON Schema for each, to create tables or check stored rows.",
   },
 };
 
@@ -187,7 +187,7 @@ export const GUIDE: Record<string, { title: string; description: string }> = {
   "local-copy": {
     title: "Sync IGDB to your own database",
     description:
-      "Copy IGDB tables to your database with sync(), then only what changed: webhooks, deletions, tables without updated_at, and the schema.",
+      "Copy IGDB to your database with sync(), then only what changed: webhooks, deletions, endpoints without updated_at, and the schema.",
   },
   mcp: {
     title: "IGDB with an AI: MCP server, llms.txt",
@@ -222,7 +222,7 @@ export const GUIDE: Record<string, { title: string; description: string }> = {
   queries: {
     title: "Typed IGDB queries in TypeScript",
     description:
-      "Select, filter, sort and page any IGDB endpoint with exact result types: relations by name, dates, named filters, count and iterate, no Apicalypse by hand.",
+      "Select, filter, sort and page any IGDB endpoint with exact result types: relations by name, dates, filters for games, count and iterate, no Apicalypse by hand.",
   },
   "raw-api": {
     title: "IGDB API without a library: curl, Python",

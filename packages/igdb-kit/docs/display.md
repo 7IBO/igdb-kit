@@ -127,7 +127,7 @@ imageUrl(logo?.image_id, "logo_med", { format: "webp" }); // a jpg would paint i
 
 ## What IGDB does not know
 
-79% of the games have no age rating, and 94% no number of players. A function then gives `null` or an empty list, and `imageUrl()` gives `undefined`: show each block of the page only when it holds something.
+Most games have no age rating, and few have a number of players. A function then gives `null` or an empty list, and `imageUrl()` gives `undefined`: show each block of the page only when it holds something.
 
 `null` never means “no”. `supportsLanguage()` gives `false` when IGDB lists other languages for the game, and `null` when it lists none.
 

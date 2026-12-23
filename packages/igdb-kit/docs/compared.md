@@ -20,7 +20,7 @@ You can call IGDB without igdb-kit, from any language: [The raw API](raw-api.md)
 | The type of an answer | Written by hand, for each query | Read from [the fields you select](queries.md#selecting-fields) |
 | No mistake in a field's name | An error, once the query runs | It does not compile |
 | A filter | `name ~ *"zelda"*` | `g.name.contains("zelda")` |
-| An id: PlayStation 5 is 167 | Read IGDB's tables, and copy it | [34 enums](queries.md#by-name), such as `Platform` |
+| An id: PlayStation 5 is 167 | Look for it in `platforms`, and copy it | [34 enums](queries.md#by-name), such as `Platform` |
 | A name: “The Witcher” | A first request, for its id | `g.franchises.named("The Witcher")` |
 | A date | A number of seconds | [`"2026-01-01"`](queries.md#dates), or a `Date` |
 | A field that IGDB replaced | `category = 0` gives nothing, and no error | It does not compile, and [says which one to use](raw-api.md#replaced-fields) |
@@ -37,8 +37,8 @@ You can call IGDB without igdb-kit, from any language: [The raw API](raw-api.md)
 | A game from its title in a store | Search, then compare the titles | [`match()`](finding-games.md#a-title-alone), with a score |
 | Its DLCs, editions and series | Six queries | [`family()`](linked-data.md#dlcs-editions-and-series), in one request |
 | The games of a studio | 3 seconds for FromSoftware, no answer for Nintendo | [`catalog()`](linked-data.md#the-games-of-a-series-or-a-studio): 0.1 and 1.6 seconds |
-| The most played | A table of scores, then the games | [`popular()`](popularity.md) |
-| A release calendar | A table with several dates for a game | [`releases()`](releases.md), one line for a game |
+| The most played | Read the scores, then the games | [`popular()`](popularity.md) |
+| A release calendar | Several dates for each game, to put in order | [`releases()`](releases.md), one line for a game |
 | A date, a studio or a store to show | Pick the right rows, and name their values | [The functions of a game page](display.md) |
 | Another language than English | Your own translations | [Nine languages](languages.md) |
 | A copy in your database | Read what changed, look for what was deleted | [`sync()`](local-copy.md), then `removed()` |
@@ -46,7 +46,7 @@ You can call IGDB without igdb-kit, from any language: [The raw API](raw-api.md)
 
 ## What it asks of you
 
-- **To install**: Node.js 20 or later, or Bun. No other package comes with it.
+- **To install**: Node.js 20 or later, or Bun. No other package comes with it, and its license is MIT.
 - **To load**: 36 KB compressed, on your server. In a browser, `imageUrl()` alone takes less than 1 KB, and all the functions of [A game page](display.md) 15 KB.
 - **To leave**: `toApicalypse()` gives the text of any query, ready for the raw API. `igdb.raw()` does the reverse, and sends yours as it is.
 

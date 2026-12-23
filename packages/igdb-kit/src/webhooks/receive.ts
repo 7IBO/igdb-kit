@@ -3,7 +3,7 @@ import { readBodyCapped } from "../core/util";
 import { type EndpointName, type Endpoints, endpoints } from "../generated/schema";
 import type { SelectResult } from "../query/types";
 
-/** What IGDB sends for a created or updated entity: every field, relations as ids. */
+/** What IGDB sends for a created or updated row: every field, relations as ids. */
 export type WebhookEntity<N extends EndpointName> = SelectResult<Endpoints[N], "*">;
 
 /** One delivery received from IGDB, typed by endpoint and operation. */
@@ -110,7 +110,7 @@ export interface WebhookHandlerOptions<N extends EndpointName> {
   /** Called for each verified delivery. IGDB retries when this throws (the handler answers 500). */
   onEvent: (event: WebhookEvent<N>) => unknown;
   /**
-   * Largest delivery body read, in bytes; a larger one is answered 413. Default 1 MB (an entity
+   * Largest delivery body read, in bytes; a larger one is answered 413. Default 1 MB (a row
    * weighs a few KB).
    */
   maxBodyBytes?: number | undefined;

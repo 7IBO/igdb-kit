@@ -112,7 +112,7 @@ export interface DuplicateOptions {
   /**
    * Games sharing one name or store id above this count are left out of that group, since a
    * name such as "Tetris" or "Snake" names many games: default 50. Their other groups still count.
-   * A group costs its size squared over two comparisons: 1,225 at 50.
+   * The time a group takes grows with the square of its size.
    */
   maxGroup?: number | undefined;
   /**
@@ -171,8 +171,8 @@ interface Prepared<G> {
  * ```
  *
  * No request: pass the games read with `duplicateFields()`. Duplicates lie far apart in IGDB, so
- * read the whole catalogue with `sync()`. On two samples of about 4,000 games (November 2026),
- * every pair at 0.85 or more was one game, and about half of those between 0.7 and 0.85.
+ * read the whole catalogue with `sync()`. Checked by hand, every pair at 0.85 or more was one game,
+ * and about half of those between 0.7 and 0.85.
  *
  * Every full game, about 650 pages of 500:
  *

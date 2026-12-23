@@ -177,7 +177,7 @@ export class Webhooks {
   }
 
   /**
-   * Asks IGDB to send entity `entityId` to the webhook now. Returns IGDB's report.
+   * Asks IGDB to send the row `entityId` to the webhook now. Returns IGDB's report.
    *
    * ```ts
    * const report = await igdb.webhooks.test("games", hook.id, 1942);

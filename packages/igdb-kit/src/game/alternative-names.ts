@@ -258,9 +258,9 @@ export function parseAlternativeName(comment: string | null | undefined): Altern
  * short.map((t) => t.name); // ["GTA 5", "GTA V", "GTAV", "GTA5"]
  * ```
  *
- * They come in IGDB's order, without the names of executable files (41% of all rows). For the title
- * to show a user, `localizedName()` picks among them, without abbreviations, unofficial, working
- * and former titles.
+ * They come in IGDB's order, without the names of executable files that IGDB keeps among them. For
+ * the title to show a user, `localizedName()` picks among them, without abbreviations, unofficial,
+ * working and former titles.
  *
  * `locale` is the language a name is written in, for an app that stores the titles of every
  * language: a "Russian title" in Latin letters has the `language` `"ru"` and the `locale` null.

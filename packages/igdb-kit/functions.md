@@ -11,7 +11,7 @@ Every function of igdb-kit in a line, by what it is for. The options, what a cal
 - `createIGDB()`: Creates the client.
 - `batch()`: Runs several queries, views and tasks together, and returns each result under its key with its own type.
 - `searchAll()`: Searches games, characters, collections, platforms and themes at once, and returns typed hits, told apart by `kind`.
-- `expand()`: Replaces the ids under `key` in each row by the entities `target` returns, in one batched call.
+- `expand()`: Replaces the ids under `key` in each row by the rows `target` returns, in one batched call.
 - `defineView()`: Defines games with data from other endpoints attached, each under its key.
 - `popularitySnapshot()`: Today's PopScore rows, one ranked array per type, for a history of your own.
 - `raw()`: Sends a raw Apicalypse body to a path (`games`, `games/count`, `multiquery`).
@@ -28,7 +28,7 @@ Every endpoint of the client is a query. Each method gives a new query and chang
 - `limit()`: Number of results, 0 to 500.
 - `offset()`: Skips this many results, to read a page.
 - `cache()`: Caches the response for `ttlMs` in the client's `cache` store (memory by default), or disables caching for this query with `false`.
-- `linkedBy()`: The field that links this query's rows to games in a view (`with`) and in `findByGames()`, when it is not the endpoint's own `game` field.
+- `linkedBy()`: The field of this query's rows that points to games, for a view (`with`) and `findByGames()`, when it is not the endpoint's own `game` field.
 - `execute()`: Sends the query, with options for this call alone.
 - `toApicalypse()`: The Apicalypse body this query sends.
 - `defineSelection()`: Names a reusable set of fields, checked like `select()`, so a "card" shape can be shared between queries, views and your own types.
@@ -40,12 +40,12 @@ What ends a query on any endpoint. `await` alone gives the rows, 10 by default.
 
 - `first()`: The first result, or null.
 - `firstOrThrow()`: The first result; throws `NotFoundError` when nothing matches.
-- `findById()`: The entity with this id, or null.
-- `findByIdOrThrow()`: The entity with this id; throws `NotFoundError` when it does not exist (or the `where` excludes it).
+- `findById()`: The row with this id, or null.
+- `findByIdOrThrow()`: The row with this id; throws `NotFoundError` when it does not exist (or the `where` excludes it).
 - `findByIds()`: The rows with these ids, in the order given.
 - `findBy()`: The rows whose `field` points to each of these ids, such as the editions of games, their DLCs or the subsidiaries of companies, as a map from id to rows.
-- `findByGames()`: The rows linked to each of these games, such as their `release_dates`, `websites`, `game_time_to_beats` or `characters`, as a map from game id to rows.
-- `count()`: Number of entities matching the `where` (and `search`).
+- `findByGames()`: The rows that point to each of these games, such as their `release_dates`, `websites`, `game_time_to_beats` or `characters`, as a map from game id to rows.
+- `count()`: Number of rows matching the `where` (and `search`).
 - `withCount()`: The page and the total number of matches in one call (from the `x-count` header).
 - `iterate()`: Iterates over every match with an id cursor (`where id > last; sort id asc`), `pageSize` (1 to 500, default 500) at a time, fewer when the selected rows are heavy.
 - `sync()`: Every match, page by page, to copy an endpoint into your own storage.
@@ -120,11 +120,11 @@ What a locale picks in IGDB, the languages of a game, and IGDB's labels in the u
 - `languageName()`: The name of a language in the user's language.
 - `countryName()`: The name of a country from an ISO 3166-1 code, numeric as IGDB stores them (`companies.country`, `external_games.countries`: 250) or alpha-2 (`"FR"`).
 - `resolveLocale()`: What IGDB data a locale (`"fr-FR"`, `"ja"`, `"zh-Hant"`, `"pt_BR"`) picks.
-- `createLabels()`: Labels of IGDB's reference tables in the user's language.
+- `createLabels()`: Labels of IGDB's fixed values in the user's language.
 - `label()`: The label of a row in the user's language, from its id or from the row itself.
 - `description()`: The description of a release status or collection type, as `label()` does labels.
-- `entries()`: Every id of a table with its label, in IGDB's id order.
-- `en`: English labels of IGDB's reference tables, with IGDB's typos and lowercase names fixed.
+- `entries()`: Every id of an endpoint with its label, in IGDB's id order.
+- `en`: English labels of IGDB's fixed values, with IGDB's typos and lowercase names fixed.
 
 ### Images and logos
 
@@ -171,7 +171,7 @@ How long a game takes, with how many players, and the versions of a console. Fro
 - `timeToBeat()`, with `timeToBeatFields()`: The playtime to show from a `game_time_to_beats` row.
 - `playtimes()`: The three averages of a `game_time_to_beats` row, for a page that shows them side by side.
 - `formatPlaytime()`: A playtime in seconds as a localized duration.
-- `multiplayer()`, with `multiplayerFields()`: Multiplayer support per platform from `multiplayer_modes`, which only 5.7% of main games have.
+- `multiplayer()`, with `multiplayerFields()`: Multiplayer support per platform from `multiplayer_modes`, which few games have.
 - `platformVersions()`, with `platformVersionFields()`: The versions of a platform (PlayStation 4, Slim, Pro; Switch, Lite, OLED) with their release dates, earliest first, undated last.
 
 ### Related games
@@ -226,7 +226,7 @@ Registering webhooks with `igdb.webhooks`, and receiving what IGDB sends. From `
 - `register()`: Registers a webhook.
 - `list()`: Every webhook of your Twitch app, those IGDB deactivated included.
 - `get()`: One webhook by its id, or null.
-- `test()`: Asks IGDB to send entity `entityId` to the webhook now.
+- `test()`: Asks IGDB to send the row `entityId` to the webhook now.
 - `delete()`: Removes a webhook.
 - `webhookRouter()`: A router of IGDB deliveries by endpoint and operation, each handler typed by both.
 - `on()`: Handles one endpoint's creates, updates or deletes, or several operations at once.
@@ -251,8 +251,8 @@ IGDB's endpoints and fields as data, with no request. Mostly from `igdb-kit`, bu
 - `endpointNames`: Every endpoint name, sorted.
 - `jsonSchema()`: The JSON Schema of one row of an endpoint as IGDB returns it without expansion.
 - `gameLink()`: The field linking an endpoint's rows to games, read from the schema.
-- `REFERENCE_ENDPOINTS`: Small reference tables that rarely change (measured October 2026: 220 platforms, 28 languages, 23 genres, 3 regions…, all under 500 rows).
-- `REFERENCE_TTL_MS`: How long `expand()` keeps a reference table when its query sets no `cache()`.
+- `REFERENCE_ENDPOINTS`: Reference endpoints.
+- `REFERENCE_TTL_MS`: How long `expand()` keeps a reference endpoint when its query sets no `cache()`.
 - `SEARCH_KINDS`: The kinds `searchAll()` can return.
 - `MAX_BLOCKS`: IGDB accepts at most 10 queries per multiquery.
 

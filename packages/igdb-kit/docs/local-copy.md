@@ -1,12 +1,12 @@
 # Local copy
 
-IGDB answers 4 requests a second, enough for a site that shows a page at a time. With a copy in your own database you can write your own search, sort on anything, and answer when IGDB does not. IGDB encourages it ([Terms](raw-api.md#terms)). Its commercial partners can also download whole tables as dumps, which igdb-kit does not read.
+IGDB answers 4 requests a second, enough for a site that shows a page at a time. With a copy in your own database you can write your own search, sort on anything, and answer when IGDB does not. IGDB encourages it ([Terms](raw-api.md#terms)). Its commercial partners can also download it whole, as dumps that igdb-kit does not read.
 
-igdb-kit reads the tables, and you save them. Below, `db` is your own code.
+igdb-kit reads the endpoints, and you save their rows. Below, `db` is your own code.
 
 ## The first copy
 
-`sync()` reads a whole table, a page after the other:
+`sync()` reads a whole endpoint, a page after the other:
 
 ```ts
 for await (const games of igdb.games.select("*").sync()) {
@@ -14,7 +14,7 @@ for await (const games of igdb.games.select("*").sync()) {
 }
 ```
 
-| Table | Rows |
+| Endpoint | Rows |
 |---|---|
 | `games` | 397,000: with every field, a minute and a half and 770 MB |
 | `covers` | 367,000 |
@@ -24,9 +24,9 @@ for await (const games of igdb.games.select("*").sync()) {
 | `screenshots` | 1,813,000 |
 | `platforms`, `genres`, `themes` | 220, 23 and 22 |
 
-A link is an id: `cover: 480513` is a row of `covers`, a table to copy too. Select the fields you use rather than `"*"`, and the copy is faster and lighter.
+A relation is an id: `cover: 480513` is a row of `covers`, to copy too. Select the fields you use rather than `"*"`, and the copy is faster and lighter.
 
-For several tables, loop over their names:
+For several endpoints, loop over their names:
 
 ```ts
 for (const name of ["platforms", "genres", "games", "covers"] as const) {
@@ -56,9 +56,9 @@ await db.saveRun(startedAt);
 
 About 14,000 games change in a day: 27 requests and 7 seconds. The ten minutes are there because the dates follow IGDB's clock, not yours, and a row read twice is only saved twice.
 
-### Tables without a date
+### Endpoints without a date
 
-23 tables have no `updated_at`, such as `covers`, `screenshots`, `websites` and `alternative_names`: `since` does not compile on them. Read the rows of the games that changed:
+23 endpoints have no `updated_at`, such as `covers`, `screenshots`, `websites` and `alternative_names`: `since` does not compile on them. Read the rows of the games that changed:
 
 ```ts
 const ids = changedGames.flatMap((game) => game.cover ?? []);
@@ -68,7 +68,7 @@ for await (const covers of igdb.covers.select("*").sync({ ids })) {
 }
 ```
 
-A game gets a new date when it gets a new cover, screenshot or website. IGDB does not say whether it does when one of them is edited: read these tables whole once a week too.
+A game gets a new date when it gets a new cover, screenshot or website. IGDB does not say whether it does when one of them is edited: read these endpoints whole once a week too.
 
 ## What was deleted
 
@@ -81,7 +81,7 @@ const gone = await igdb.games.removed(await db.gameIds());
 
 `replacement` is the game that took its place. IGDB gives no reason for most deletions: both are then `null`.
 
-Run it on each table you copy, once a week for example. 5,000 ids go in one request.
+Run it on each endpoint you copy, once a week for example. 5,000 ids go in one request.
 
 ## Webhooks
 
@@ -109,7 +109,7 @@ Call `ensure()` each time your server starts. IGDB turns a webhook off after 5 f
 
 ## Create the tables
 
-`igdb-kit/schema` describes each table, without a request:
+`igdb-kit/schema` describes each endpoint, without a request:
 
 ```ts
 import { endpointSchema } from "igdb-kit/schema";
@@ -120,11 +120,11 @@ fields[1]; // { name: "age_ratings", type: "relation", endpoint: "age_ratings", 
 linkedFrom[0]; // { endpoint: "alternative_names", field: "game", array: false }
 ```
 
-`fields` gives the columns and their types, and `linkedFrom` the columns of other tables to index. `endpointNames` lists the 91 tables. In another language, read [openapi.json](https://igdb-kit.7ibo.dev/openapi.json).
+`fields` gives the columns and their types, and `linkedFrom` the columns to index in your other tables. `endpointNames` lists the 91 endpoints. In another language, read [openapi.json](https://igdb-kit.7ibo.dev/openapi.json).
 
 ## Show a stored game
 
-The functions of [A game page](display.md) read your rows as they read IGDB's answers. Put the linked rows in the field that held their ids:
+The functions of [A game page](display.md) read your rows as they read IGDB's answers. Put the rows in the field that held their ids:
 
 ```ts
 import { releaseDate, storeLinks } from "igdb-kit/game";
@@ -142,5 +142,5 @@ storeLinks(game, { locale: "fr-FR" });
 ## Next
 
 - [In production](production.md): several servers, and what to watch
-- [Popularity](popularity.md#what-climbs-what-falls): a ranking kept each day
+- [Popularity, what climbs](popularity.md#what-climbs-what-falls): a ranking kept each day
 - [Queries](queries.md): the filters that a copy can start from

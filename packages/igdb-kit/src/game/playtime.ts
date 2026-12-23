@@ -32,7 +32,7 @@ export interface Playtime {
   seconds: number;
   /** Which of the three averages it is: main story, with extras, 100%. */
   kind: PlaytimeKind;
-  /** Number of submissions behind the averages (1 for 72% of rows), `null` when not selected. */
+  /** Number of submissions behind the averages, often one; `null` when not selected. */
   count: number | null;
 }
 
@@ -43,9 +43,9 @@ export interface TimeToBeatOptions {
 
 /**
  * The playtime to show from a `game_time_to_beats` row: the first kind of `prefer` that IGDB has
- * (default `normally`, then `hastily`, then `completely`). Null without a row (97% of games have
- * none: fetch it with `game_time_to_beats where game_id = …`) or without any time in it.
- * The three averages come from different submissions, so `hastily` can exceed `normally`.
+ * (default `normally`, then `hastily`, then `completely`). Null without a row, as for most games, or
+ * without any time in it. The three averages come from different submissions, so `hastily` can
+ * exceed `normally`.
  *
  * ```ts
  * const row = await igdb.game_time_to_beats
@@ -81,7 +81,7 @@ export interface Playtimes {
   normally: number | null;
   /** 100%, in seconds; `null` when IGDB has no time. */
   completely: number | null;
-  /** Number of submissions behind the averages (1 for 72% of rows), `null` when IGDB has none. */
+  /** Number of submissions behind the averages, often one; `null` when IGDB has none. */
   count: number | null;
 }
 
@@ -99,8 +99,8 @@ export interface Playtimes {
  *
  * A time IGDB has not filled in (missing or 0) is `null`, and so is the answer without a row or
  * without any time in it. The averages come from different submissions, so they are not in order
- * (`hastily` can exceed `normally`), and 72% of rows rest on one submission: compare `count` to
- * leave thin averages out.
+ * (`hastily` can exceed `normally`), and most rest on one submission: compare `count` to leave thin
+ * averages out.
  */
 export function playtimes<R extends object>(
   row: (R & Requires<R, TimeToBeatFields>) | null | undefined,

@@ -71,17 +71,17 @@ export interface ParentGame<P> {
   relation: ParentRelation;
   /** The parent as selected: an id, or an object with the fields selected under it. */
   game: P;
-  /** `version_title` of an edition ("Complete Edition"), when selected; missing on 1.5% of editions. */
+  /** `version_title` of an edition ("Complete Edition"), when selected; `null` when IGDB has none. */
   title: string | null;
 }
 
 type ParentOf<G, K extends string> = G extends { readonly [P in K]?: infer V } ? NonNullable<V> : never;
 
 /**
- * The game this one belongs to, or null for a standalone game. An edition (`version_parent`, set
- * on 2% of games, Witcher 3 Complete Edition for instance) wins over `parent_game` (DLCs, mods,
- * remakes, ports...: 15% of games), which IGDB sets together on 201 games. A parent deleted from
- * IGDB disappears from an expanded relation, so it reads as no parent.
+ * The game this one belongs to, or null for a standalone game. When IGDB sets both, an edition
+ * (`version_parent`, as on Witcher 3 Complete Edition) wins over `parent_game` (DLCs, mods, remakes,
+ * ports...). A parent deleted from IGDB disappears from an expanded relation, so it reads as no
+ * parent.
  *
  * ```ts
  * const dlc = await igdb.games
@@ -128,9 +128,9 @@ export type GameKind = "main_game" | "bundle" | ParentRelation;
  * gameKind(game); // "edition": The Witcher 3 Complete Edition, typed as a bundle
  * ```
  *
- * A game with a `version_parent` is an `edition` whatever its `game_type`: 12% of editions, Gold,
- * GOTY and Complete ones among them, are typed as bundles. Otherwise the kind comes from
- * `game_type`; a missing one, or a type added to IGDB after this version, is `other`.
+ * A game with a `version_parent` is an `edition` whatever its `game_type`, since IGDB types some
+ * Gold, GOTY and Complete editions as bundles. Otherwise the kind comes from `game_type`; a missing
+ * one, or a type added to IGDB after this version, is `other`.
  *
  * For a label in the user's language, use `label("game_types", …)` from `igdb-kit/i18n`, which has
  * no word for an edition. {@link parentGame} gives the game it belongs to.
@@ -211,8 +211,8 @@ export type RelatedGames<G> = {
  * so a remake lists nothing back: the original lists it in `remakes`.
  *
  * What the game's fields cannot show: its editions (`version_parent` points the other way, and the
- * parent lists none in 85% of cases), its mods, episodes, seasons, packs and updates, and the
- * content of a bundle. These need a query of the games that point to it, which `family()` does.
+ * parent rarely lists them), its mods, episodes, seasons, packs and updates, and the content of a
+ * bundle. These need a query of the games that point to it, which `family()` does.
  */
 export function relatedGames<G extends object>(game: G & Requires<G, RelatedGameFields>): RelatedGames<G> {
   const input = game as ParentGameInput & { readonly [K in RelatedList]?: readonly Ref[] | undefined };
@@ -333,8 +333,8 @@ export function franchiseFields(...fields: string[]): readonly string[] {
 
 export interface GameFranchises<F> {
   /**
-   * The main franchise: `franchise`, which IGDB sets on 1,348 games only, else the game's only
-   * franchise. Null when the game has none, or several and none of them is the main one.
+   * The main franchise: `franchise`, which IGDB rarely sets, else the game's only franchise. Null
+   * when the game has none, or several and none of them is the main one.
    */
   main: F | null;
   /** The other franchises, in IGDB's order. */
@@ -342,11 +342,10 @@ export interface GameFranchises<F> {
 }
 
 /**
- * The franchises of a game, the main one apart. IGDB sets `franchise` on 1,348 games and
- * `franchises` on 29,259 (the main one is always among them), so reading `franchise` alone misses
- * almost every franchise. A franchise is a commercial universe, wider than a series (`collections`):
- * the Mario franchise has 949 games, the Super Mario series 123, and Super Smash Bros. is in the
- * Zelda franchise.
+ * The franchises of a game, the main one apart. IGDB rarely sets `franchise`, so reading it alone
+ * misses almost every franchise: they are all in `franchises`, the main one too. A franchise is a
+ * commercial universe, wider than a series (`collections`): Super Smash Bros. is in the Zelda
+ * franchise.
  *
  * ```ts
  * const game = await igdb.games

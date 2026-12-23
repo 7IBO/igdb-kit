@@ -38,6 +38,6 @@ A window costs one count, `ceil(dates / 500)` pages read in parallel and `ceil(g
 
 ## Next
 
-- [A game page](display.md#the-date): the date of one game, for the visitor's country and in their language
+- [A game page, the date](display.md#the-date): the date of one game, for the visitor's country and in their language
 - [Popularity](popularity.md): which of these games people want to play
 - [Local copy](local-copy.md): every date in your own database, to page through years

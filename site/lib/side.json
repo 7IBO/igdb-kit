@@ -9,6 +9,7 @@
         "covers",
         "artworks",
         "screenshots",
+        "logos",
         "game_videos",
         "release_dates",
         "websites",
@@ -33,7 +34,8 @@
         "collections",
         "collection_memberships",
         "collection_relations",
-        "popularity_primitives"
+        "popularity_primitives",
+        "reports"
       ]
     ],
     ["Companies", ["companies", "company_logos", "company_websites", "company_type_histories"]],
@@ -75,7 +77,7 @@
     ],
     ["Characters", ["characters", "character_mug_shots"]],
     [
-      "Reference tables",
+      "Fixed values",
       [
         "age_rating_categories",
         "age_rating_content_description_types",
@@ -100,7 +102,6 @@
         "image_types",
         "language_support_types",
         "languages",
-        "logos",
         "network_types",
         "platform_types",
         "popularity_types",
@@ -108,7 +109,6 @@
         "release_date_regions",
         "release_date_statuses",
         "report_types",
-        "reports",
         "website_types"
       ]
     ]

@@ -3,7 +3,7 @@
 | You have | Use |
 |---|---|
 | A text that someone types | `searchAll()` |
-| Ids or links from Steam, GOG, Epic or Xbox | `findByExternalIds()` |
+| Ids or links from Steam, GOG, Epic, Xbox or Twitch | `findByExternalIds()` |
 | Ids from PlayStation | [PlayStation ids](playstation.md) |
 | A title from a store or a list, without an id | `match()` |
 
@@ -26,7 +26,7 @@ Without `kinds`, it also gives characters, series, platforms and themes: `kind` 
 
 IGDB's own `search` mixes mods and DLCs with the games, and gives them in an order of its own. `searchAll()` changes three things:
 
-- **Mods, DLCs and editions are left out.** `gameTypes` and `includeEditions` bring them back.
+- **Mods, DLCs and editions are left out.** Expansions stay, such as Blood and Wine. `gameTypes` and `includeEditions` change that.
 - **The closest names come first**: the exact name, then the names that start with the text. Among equals, the game with the most votes.
 - **Titles in other languages count.** “Pokémon Épée” finds Pokémon Sword: the hit has `matched: "alternative_name"`, and the title it was found by in `alternative_name`.
 
@@ -100,6 +100,7 @@ Give all the ids at once, even a whole Steam library: igdb-kit splits them into 
 | GOG | `GOG` | `1207664643`, not in the address |
 | Epic | `EpicGamesStore` | 32 letters and digits, not in the address |
 | PlayStation | `PlaystationStoreUS` | `204794`, the [concept](playstation.md) |
+| Twitch | `Twitch` | `115977`, the `game_id` of a stream |
 
 `parseStoreUrl()` reads the id in a link that someone pastes:
 

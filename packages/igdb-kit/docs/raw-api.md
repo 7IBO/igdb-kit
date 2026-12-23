@@ -151,7 +151,7 @@ What a filter can say:
 ## Read the answer
 
 - A field with no value is missing from the row.
-- A field that leads to other rows gives their ids until you ask for one of theirs: `genres` gives `[12, 31]`, `genres.name` gives the names too.
+- A relation, a field that leads to other rows, gives their ids until you ask for one of their fields: `genres` gives `[12, 31]`, `genres.name` gives the names too.
 - The number of rows that match is in the `x-count` header. For the number alone, send the `where` to `/games/count`.
 - Past 500 rows, sort by id and ask for `where id > 1942;`, with the last id you got.
 - `/multiquery` answers up to ten queries in one request.

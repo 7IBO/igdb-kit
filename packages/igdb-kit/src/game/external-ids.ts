@@ -31,8 +31,8 @@ export interface ExternalId {
   source: number;
   /**
    * The game's id in that source, as IGDB writes it and `findByExternalIds()` takes it: a Steam
-   * appid, a GOG product id, a Microsoft Store product id or, for 7% of the Microsoft ids,
-   * `"xbox360"` and an Xbox 360 Marketplace uuid.
+   * appid, a GOG product id, a Microsoft Store product id or, for some Microsoft ids, `"xbox360"`
+   * and an Xbox 360 Marketplace uuid.
    */
   uid: string;
   /** IGDB's link to the product, when selected; null when IGDB has none. */
@@ -40,8 +40,8 @@ export interface ExternalId {
   /**
    * The store id `uid` holds, written as `parseStoreUrl()` writes it: a Steam app, a GOG product, a
    * Microsoft Store or Xbox 360 Marketplace product, an Epic id or a PlayStation Store concept.
-   * Null for the other sources and for a uid of another form, such as the dashed uuids of 1,419
-   * Epic ids, which go with its older `www.epicgames.com/store` links.
+   * Null for the other sources and for a uid of another form, such as the dashed uuids of some Epic
+   * ids, which go with its older `www.epicgames.com/store` links.
    */
   storeId: StoreId | null;
 }
@@ -72,9 +72,9 @@ function storeIdOf(source: number, uid: string): StoreId | null {
 
 /**
  * The ids of a game in other services (stores, Twitch, GiantBomb...), one per product, in IGDB's
- * order. A game can have several ids in one source (versions, regions, older products): 1,830 games
- * have two or three Steam appids. The other way, an id belongs to one game only within its source,
- * so `findByExternalIds()` is never ambiguous.
+ * order. A game can have several ids in one source, even on Steam (versions, regions, older
+ * products). The other way, an id belongs to one game only within its source, so
+ * `findByExternalIds()` is never ambiguous.
  *
  * What IGDB cannot link: PlayStation trophies (its PlayStation ids are store concept ids, never
  * CUSA, PPSA or NPWR), and Nintendo, Ubisoft, EA and Battle.net, which are not sources. Its YouTube

@@ -88,8 +88,8 @@ export function gameLink(endpoint: EndpointName): string | undefined {
 type Row = Record<string, unknown> & { id: number };
 
 /**
- * Rows of `query` linked to each of `gameIds`, through the field `linkedBy()` set or the endpoint's
- * own link to games. See {@link findByLink}.
+ * Rows of `query` that point to each of `gameIds`, by the field `linkedBy()` set or the endpoint's
+ * own. See {@link findByLink}.
  */
 export async function findByGames<R>(
   query: Query<EndpointName, R>,
@@ -99,7 +99,7 @@ export async function findByGames<R>(
   const link = query.state.link ?? gameLink(query.endpoint);
   if (link === undefined) {
     throw new QueryError(
-      `findByGames() needs an endpoint linked to games, not ${query.endpoint}: name the field with linkedBy()`,
+      `findByGames() needs an endpoint that points to games, not ${query.endpoint}: name the field with linkedBy()`,
     );
   }
   return findByLink(query, link, gameIds, options, "findByGames()");
@@ -107,8 +107,8 @@ export async function findByGames<R>(
 
 /**
  * Rows of `query` whose field `link` points to each of `ids`, with the query's fields and `where`.
- * Every requested id is in the map, with an empty array when nothing points to it. A row linked to
- * several of the ids (a character in two games) is the same object under each. The query's `sort`
+ * Every requested id is in the map, with an empty array when nothing points to it. A row that points
+ * to several of the ids (a character in two games) is the same object under each. The query's `sort`
  * and `limit` apply to each id's rows; without `sort`, rows are in id order. The link and sort
  * fields are requested when not selected, and left out of the rows. With a single id, `link` can be
  * a nested path (`collection.games`): every row is that id's.

@@ -599,7 +599,7 @@ const first = (paragraph: string) =>
 
 /** What a call gives, in words when its type is a class a reader never names. */
 const GIVES: Record<string, string> = {
-  "Expanded[]": "the rows, each id under `key` replaced by its entity.",
+  "Expanded[]": "the rows, each id under `key` replaced by its row.",
   RelatedGames:
     "`parent`, as `parentGame()` gives it, and a list for each relation: `dlcs`, `expansions`, `standalone_expansions`, `remakes`, `remasters`, `expanded_games`, `ports`, `forks` and `bundles`.",
   "R | null": "the row, or `null`.",

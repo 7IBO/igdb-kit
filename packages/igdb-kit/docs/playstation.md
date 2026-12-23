@@ -45,7 +45,7 @@ const [best] = await igdb.games
 best; // { game: { id: 119133, name: "Elden Ring" }, score: 0.95, title: "Elden Ring", matched: "name" }
 ```
 
-[Finding games](finding-games.md#a-title-alone) says how to read the score.
+[Finding games, a title alone](finding-games.md#a-title-alone) says how to read the score.
 
 ## Next
 

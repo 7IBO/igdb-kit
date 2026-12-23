@@ -218,7 +218,7 @@ export interface ArrayFilter<T extends Scalar> extends NullFilter {
   exactly(...values: T[]): Condition;
 }
 
-/** On a relation to an entity with a name: platforms, genres, themes, franchises, companies... */
+/** On a relation to rows with a name: platforms, genres, themes, franchises, companies... */
 export interface NamedFilter {
   /**
    * The relation points to one of the rows with these names, written in full:
@@ -235,11 +235,11 @@ export interface NamedFilter {
    * as you write the code, its enum (`Platform.PlayStation5`) is checked by TypeScript and sends no
    * request more.
    *
-   * The client looks the names up before the query and filters on their ids: a reference table
-   * (platforms, genres, themes, game modes…) is read whole and cached for a day, any other is one
-   * cached request per name. On a reference table accents do not count either, and the client's
-   * `labels` match: with `labels: [fr]`, `g.genres.named("Jeu de rôle")`. A part in parentheses can
-   * then name several rows: "Logo du jeu" is the three game logos of `artwork_types`.
+   * The client looks the names up before the query and filters on their ids: a reference
+   * endpoint (platforms, genres, themes, game modes…) is read whole and cached for a day, any other
+   * takes one cached request per name. On a reference endpoint accents do not count either, and the
+   * client's `labels` match: with `labels: [fr]`, `g.genres.named("Jeu de rôle")`. A part in
+   * parentheses can then name several rows: "Logo du jeu" is the three game logos of `artwork_types`.
    */
   named(...names: string[]): Condition;
 }
@@ -394,7 +394,7 @@ export interface ReleasedInOptions extends ReleaseFilter {
 }
 
 /**
- * Named filters on games, on the root of `where(g => ...)`. IGDB matches every condition on one array
+ * Filters made for games, on the root of `where(g => ...)`. IGDB matches every condition on one array
  * of relations (`involved_companies`, `release_dates`) against the same entry, in the whole `where`:
  * `developedBy(908)` only matches games where company 908 is itself a developer. The flip side is that
  * two such filters joined with `and` must hold for one entry: `and(g.developedBy(908), g.publishedBy(50))`
@@ -465,9 +465,8 @@ export interface GameFilters {
    * ```
    *
    * `kind` keeps one kind of support: `supportsLanguage("fr", "audio")` gives the games with a
-   * French voice-over, 11,579 of the 61,635 in French. Like the other named filters it holds for
-   * one `language_supports` row:
-   * `and(g.supportsLanguage("fr", "audio"), g.supportsLanguage("fr", "subtitles"))` matches no
+   * French voice-over. Like the other filters made for games it holds for one `language_supports`
+   * row: `and(g.supportsLanguage("fr", "audio"), g.supportsLanguage("fr", "subtitles"))` matches no
    * game.
    */
   supportsLanguage(language: number | readonly number[] | Locale, kind?: LanguageSupportKind): Condition;
@@ -485,17 +484,16 @@ export interface GameFilters {
    * ```
    *
    * These are the {@link MAIN_GAME_TYPES}, expansions included, without the editions (Gold, GOTY:
-   * `version_parent`) and the Erotic theme: 326,261 games, 82% of IGDB. 24% of them have no release
-   * date, which `includeUndated: false` leaves out. A game without a status, as 92% are, or without
-   * themes stays.
+   * `version_parent`) and the Erotic theme. One in four has no release date: `includeUndated: false`
+   * leaves those out. A game without a status, as most are, or without themes stays.
    */
   mainGames(options?: MainGamesOptions): Condition;
   /**
    * Games that several people can play together, from `multiplayer_modes`, where every condition
    * holds for one row: `playableTogether({ platforms: Platform.NintendoSwitch, players: 4, mode:
    * "local" })` is four players on one Switch, competitive or co-op. A row without a platform
-   * applies to every platform. Only 5.7% of main games have multiplayer data, so a game left out is
-   * not single-player for sure.
+   * applies to every platform. Few games have multiplayer data, so a game left out is not
+   * single-player for sure.
    *
    * ```ts
    * const party = await igdb.games
@@ -511,7 +509,7 @@ export interface GameFilters {
 export interface MainGamesOptions {
   /** Keep games without a release date. Default true. */
   includeUndated?: boolean | undefined;
-  /** Keep games with the Erotic theme (3% of games). Default false. */
+  /** Keep games with the Erotic theme. Default false. */
   includeAdult?: boolean | undefined;
   /** Keep editions (`version_parent`): Gold, Deluxe, GOTY editions. Default false. */
   includeEditions?: boolean | undefined;

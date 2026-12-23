@@ -22,7 +22,7 @@ const ENTRIES: Record<string, string> = {
 };
 
 const LEFT_OUT: Record<string, string> = {
-  AgeRatingContentDescriptionCategoryEnum: "a legacy enum IGDB replaced by a reference table",
+  AgeRatingContentDescriptionCategoryEnum: "a legacy enum IGDB replaced by an endpoint",
   AwardCategoryVotingTypeEnum: "an enum of the generated schema, read through its type",
   GameVersionFeatureCategoryEnum: "the same",
   GameVersionFeatureValueIncludedFeatureEnum: "the same",
@@ -32,7 +32,9 @@ const LEFT_OUT: Record<string, string> = {
   Single: "the same",
   SingleOrThrow: "the same",
   WithCount: "the same",
-  View: "the type of a view, made by igdb.view()",
+  View: "the type of a view, made by defineView()",
+  entities: "the schema behind endpointSchema(), which the guides show",
+  endpoints: "the same",
   removedFields: "what throws on a replaced field, said in Queries",
   timestampFields: "what takes a date, said in Queries",
   listKinds: "the fields whose lists are written in another form, said in Queries",

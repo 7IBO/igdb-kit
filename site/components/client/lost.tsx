@@ -45,7 +45,7 @@ export function Lost({ pages }: { pages: { title: string; path: string }[] }) {
           Search the docs{last && <> for “{last.replace(/[-_]/g, " ")}”</>}
         </button>
         , or start from <Link href="/guides/queries">Queries</Link> or the{" "}
-        <Link href="/reference">list of every table</Link>.
+        <Link href="/reference">list of every endpoint</Link>.
       </p>
     </div>
   );

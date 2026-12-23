@@ -7,7 +7,7 @@
 A fully typed [IGDB](https://api-docs.igdb.com/) API client for Node.js and Bun, and for the browser through your own proxy.
 
 - **Exact result types.** The type of every response is inferred from the fields you select, and field paths are checked at compile time and again before the request leaves.
-- **Generated from the official schema.** All 91 endpoints, with descriptions, named ids for reference tables (`Platform.PlayStation5`) and none of the fields IGDB stopped filling.
+- **Generated from the official schema.** All 91 endpoints, with descriptions, the ids of its fixed values by name (`Platform.PlayStation5`) and none of the fields IGDB replaced.
 - **Requests handled for you.** A shared rate limit that backs off after a 429, tokens renewed before they expire, and concurrent queries grouped into multiqueries automatically.
 - **Helpers for real pages.** Search in every language, match store titles, family and series of a game, popularity, release calendar, and display helpers that follow the user's locale.
 
@@ -119,7 +119,7 @@ game.genres?.map((genre) => label("genres", genre, "fr"));    // ["Jeu de rôle 
 | [Release calendar](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/releases.md) | `releases()`, date precision, regions and statuses |
 | [Popularity](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/popularity.md) | `popular()`, `weightedPopular()`, `popularitySnapshot()`, `rankChanges()` |
 | [Languages](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/languages.md) | Everything that follows a locale, `resolveLocale()`, translated labels in `igdb-kit/i18n` |
-| [Queries](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/queries.md) | Selecting fields, filters, relations by name, named filters on games, reference ids, dates, reading and paging results |
+| [Queries](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/queries.md) | Selecting fields, filters, relations by name, the ids of fixed values, dates, reading and paging results |
 | [Linked data](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/linked-data.md) | `findByGames()`, `findBy()`, `family()`, `series()`, `catalog()`, views, `expand()`, reusable selections |
 | [Local copy](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/local-copy.md) | `sync()`, webhooks, `removed()`, `igdb-kit/schema` |
 | [Limits, errors and cache](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/client.md) | What IGDB allows and how igdb-kit keeps to it, `batch()`, `cache()`, each error and its cause |

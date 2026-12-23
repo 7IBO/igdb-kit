@@ -335,7 +335,7 @@ const both = (kit: string, api: string): [string, string][] => [
   ["Apicalypse", api],
 ];
 const ROW_HELP: Record<string, [what: string, code: [string, string][]]> = {
-  endpoint: ["The table the rows come from.", both("igdb.games", "POST /v4/games")],
+  endpoint: ["The endpoint the rows come from.", both("igdb.games", "POST /v4/games")],
   select: [
     "The fields each row brings back. id always comes.",
     both('.select("name", "cover.image_id")', "fields name,cover.image_id;"),

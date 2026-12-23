@@ -131,4 +131,4 @@ export default function Page() {
 
 - [A game page](display.md): the date for the visitor's country, the stores, the age rating, the best image
 - [Finding games](finding-games.md): a search box, with `searchAll()` in a route of your app
-- [In production](production.md#serverless): on Vercel, one token for every instance
+- [In production, serverless](production.md#serverless): on Vercel, one token for every instance

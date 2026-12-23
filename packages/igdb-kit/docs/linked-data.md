@@ -1,20 +1,20 @@
 # Linked data
 
-IGDB spreads a game over many tables: its cover is in `covers`, its playtime in `game_time_to_beats`. How to read them depends on which side holds the link:
+IGDB spreads a game over many endpoints: its cover is in `covers`, its playtime in `game_time_to_beats`. A field that leads from one to the other is a relation, and how to read it depends on the side that has it:
 
 | You want | Use |
 |---|---|
-| What the game links to: its cover, its platforms, its genres | A dot in `select()`: `"cover.image_id"` |
-| What links to the game: its playtime, its characters, its events | `findByGames()` |
+| What the game points to: its cover, its platforms, its genres | A dot in `select()`: `"cover.image_id"` |
+| What points to the game: its playtime, its characters, its events | `findByGames()` |
 | Its DLCs, its editions, its series | `family()` |
 | The games of a series, of a studio | `series()`, `catalog()` |
 | Several of these in one answer | `defineView()` |
 
 The dot is in [Selecting fields](queries.md#selecting-fields). The rest is here.
 
-## Rows that link to a game
+## Rows that point to a game
 
-A game has no field for its playtime: `game_time_to_beats` has one for the game. `findByGames()` reads such a table for a list of games:
+A game has no field for its playtime: `game_time_to_beats` has one for the game. `findByGames()` reads these rows for a list of games:
 
 ```ts
 const times = await igdb.game_time_to_beats
@@ -24,7 +24,7 @@ const times = await igdb.game_time_to_beats
 times.get(1942); // [{ id: 432, normally: 258675 }]: in seconds, about 72 hours
 ```
 
-The games are asked together: one request here for two games, and one for 500. A game that nothing links to has an empty list.
+The games are asked together: one request here for two games, and one for 500. A game that nothing points to has an empty list.
 
 `sort()` and `limit()` count for each game. This gives the first release of each one:
 
@@ -36,7 +36,7 @@ const first = await igdb.release_dates
   .findByGames([1942, 1020]);
 ```
 
-`findBy()` does the same with any other link, such as the studios that Ubisoft owns:
+`findBy()` does the same with any other relation, such as the studios that Ubisoft owns:
 
 ```ts
 const studios = await igdb.companies.select("name").findBy("parent", [104]);
@@ -78,7 +78,7 @@ A franchise is wider than a series: `g.franchises.named("The Legend of Zelda")` 
 
 ## All in one answer
 
-A view puts linked rows beside each game, under the names you choose:
+A view puts these rows beside each game, under the names you choose:
 
 ```ts
 const gamePage = igdb.defineView("games", {
@@ -96,7 +96,7 @@ witcher?.characters[0]; // { id: 1453, name: "Geralt of Rivia" }
 witcher?.editions.length; // 3
 ```
 
-`linkedBy()` names the field that links, when it is not `game`.
+`linkedBy()` names the field that points to the game, when it is not `game`.
 
 A view reads like a query, with `where()`, `search()`, `sort()`, `limit()` and `withCount()`. A list then takes a second round of requests: the games first, then their rows.
 
@@ -116,10 +116,10 @@ const full = await igdb.expand(rows, "platforms", igdb.platforms.select("name"))
 full[0]?.platforms; // [{ id: 48, name: "PlayStation 4" }, { id: 6, name: "PC (Microsoft Windows)" }]
 ```
 
-IGDB's short tables (platforms, genres, themes) are read once a day: the next calls send nothing.
+The short endpoints (platforms, genres, themes) are read whole, once a day: the next calls send nothing.
 
 ## Next
 
 - [A game page](display.md): turn these rows into a date, a studio, a playtime
 - [Queries](queries.md): the filters and the traps
-- [Local copy](local-copy.md): the same tables in your own database
+- [Local copy](local-copy.md): the same rows in your own database

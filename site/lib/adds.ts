@@ -16,7 +16,7 @@ const G = {
   store: "finding-games#ids-from-a-store",
   match: "finding-games#a-title-alone",
   family: "linked-data#dlcs-editions-and-series",
-  byGames: "linked-data#rows-that-link-to-a-game",
+  byGames: "linked-data#rows-that-point-to-a-game",
   popular: "popularity",
   releases: "releases",
   display: "display",
@@ -48,7 +48,7 @@ const BY: Record<string, Add[]> = {
       text: "A release calendar, by region and platform.",
       guide: G.releases,
     },
-    { code: "mainGames()", text: "Full games only, in one filter.", guide: G.games },
+    { code: "mainGames()", text: "Full games in one filter: no DLC, mod or edition.", guide: G.games },
     {
       code: "igdb-kit/game",
       text: "Date, studios, stores and images to show.",
@@ -58,12 +58,12 @@ const BY: Record<string, Add[]> = {
   search: [
     {
       code: "searchAll()",
-      text: "All tables, ranked, no mods.",
+      text: "Games, series and characters, ranked, no mods.",
       guide: G.search,
     },
     {
       code: "alternativeTitles",
-      text: "Titles in other languages: 56 of 67 found, against 26.",
+      text: "Titles in other languages, each with its language.",
       guide: G.search,
     },
   ],
@@ -196,7 +196,7 @@ export const addsOf = (endpoint: string): Add[] => [...(BY[endpoint] ?? []), ...
 
 const RELATED = "linked-data#the-games-of-a-series-or-a-studio";
 const EDITIONS = "linked-data#dlcs-editions-and-series";
-const BY_GAME = "linked-data#rows-that-link-to-a-game";
+const BY_GAME = "linked-data#rows-that-point-to-a-game";
 const LINKS = "display#studios-and-stores";
 const FROM_A_STORE = ["finding-games#ids-from-a-store", "playstation"];
 const NAMES = ["languages#genres-themes-and-other-labels", "queries#by-name"];

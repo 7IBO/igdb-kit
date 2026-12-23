@@ -49,7 +49,7 @@ export class View<R, W extends ViewLinks> implements PromiseLike<ViewRow<R, W>[]
     }
   }
 
-  /** Filters the games, as `Query.where`, named filters (`developedBy()`…) included. */
+  /** Filters the games, as `Query.where`, with the filters made for games (`developedBy()`…). */
   where(condition: string | ((fields: WhereRoot<"games">) => Condition)): View<R, W> {
     return new View(this.base.where(condition), this.links);
   }
@@ -97,7 +97,7 @@ export class View<R, W extends ViewLinks> implements PromiseLike<ViewRow<R, W>[]
     return new Task(async (execute) => (await this.limit(1).execute(execute))[0] ?? null);
   }
 
-  /** Number of games matching the view's `where` (and `search`), as `Query.count`; links are not read. */
+  /** Number of games matching the view's `where` (and `search`), as `Query.count`; the linked rows are not read. */
   count(): Count {
     return this.base.count();
   }
