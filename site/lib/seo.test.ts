@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { Glob } from "bun";
 import { TOPICS } from "./functions";
 import { guideOrder, guides } from "./guides";
 import { allEndpoints, leads } from "./schema";
@@ -32,6 +33,15 @@ test("every page has a title and a description of its own, of a length search re
   expect(wrong.map((p) => `${p.path} ${p.title.length} ${p.description.length}`)).toEqual([]);
   expect(new Set(pages.map((p) => p.title)).size).toBe(pages.length);
   expect(new Set(pages.map((p) => p.description)).size).toBe(pages.length);
+});
+
+test("every page has its share image beside it", () => {
+  // A page states its own openGraph, which drops the image of a folder above, a route group's
+  // parent included: the home page lost its card that way (23/12).
+  const app = `${import.meta.dir}/../app`;
+  const beside = (name: string) =>
+    [...new Glob(`**/${name}.tsx`).scanSync(app)].map((f) => f.replace(`${name}.tsx`, "")).sort();
+  expect(beside("opengraph-image")).toEqual(beside("page"));
 });
 
 test("every guide is described, and none that is gone", async () => {
