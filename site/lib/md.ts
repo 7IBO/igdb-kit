@@ -3,7 +3,7 @@ import { createHighlighter } from "shiki";
 import { breaks } from "./breaks";
 import { DEMOS, demoFor } from "./demos";
 import { EXAMPLES } from "./examples.gen";
-import { functionPages, topicText } from "./functions";
+import { functionPages, listed, topicText } from "./functions";
 import { guidePath, guideText, slugOf, taught } from "./guides";
 import { allEndpoints } from "./schema";
 import { SITE } from "./site";
@@ -92,12 +92,18 @@ const noteHtml = (n: CodeNote, before: string) => {
 };
 // On a phone a long line goes on under itself, two characters in, and a call
 // breaks before a dot: "norma" ended one line and "lly" began the next (23/12).
+// A long name in a long call, findByExternalIds(ExternalGameSource, goes to the
+// next line whole: the two together left an empty line, then were cut in a word.
 const indentOf = (line = "") => (/^ */.exec(line)?.[0].length ?? 0) + 2;
 const atDots = (html: string) =>
-  html.replace(
-    />([^<"'`]*)</g,
-    (_, t: string) => `>${t.replace(/(?<=[\w)\]])\.(?=[A-Za-z_]|$)/g, "<wbr>.").replace(/^\./, "<wbr>.")}<`,
-  );
+  html
+    .replace(
+      />([^<"'`]*)</g,
+      (_, t: string) => `>${t.replace(/(?<=[\w)\]])\.(?=[A-Za-z_]|$)/g, "<wbr>.").replace(/^\./, "<wbr>.")}<`,
+    )
+    .replace(/(\w{8,})(?:<\/span><span[^>]*>)?\((?=(\w+))/g, (call, name: string, first: string) =>
+      name.length + first.length > 28 ? `${call}<wbr>` : call,
+    );
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 type Code = Extract<Token, { type: "codespan" }> & { plain?: boolean; defined?: boolean };
@@ -153,9 +159,11 @@ export async function render(
   };
   const marked = new Marked({
     walkTokens(token) {
-      if (token.type === "table")
-        for (const c of [...token.header, ...token.rows.flat()]) plainLists(c.tokens);
-      else if ("tokens" in token && token.tokens) plainLists(token.tokens);
+      if (token.type === "table") {
+        for (const c of token.rows.flat()) plainLists(c.tokens);
+        // The head of a column says what it holds, and leads nowhere.
+        for (const c of token.header) for (const t of c.tokens) (t as Code).plain = true;
+      } else if ("tokens" in token && token.tokens) plainLists(token.tokens);
       // An item that opens on a name in bold is its definition, wherever the part named it before.
       if (token.type === "list_item") {
         const [first] = (token.tokens?.[0] as Tokens.Text | undefined)?.tokens ?? [];
@@ -219,6 +227,9 @@ export async function render(
         const [, name = "", key] = /^([A-Z]\w+)(?:\.(\w+))?$/.exec(text) ?? [];
         const table = enums.get(name);
         if (table) return once(`/reference/${table}#${key ?? "enum"}`, shown);
+        // An error or a constant named alone, as `QueryError`, has its page too.
+        const own = /^[A-Z]\w+$/.test(text) ? pages.get(text) : undefined;
+        if (own) return once(own, shown);
         // An endpoint named alone, as `release_dates`, opens its reference.
         // One word is more often the field or the option of that name: the
         // option `regions`, where Europe is 1, opened the table where it is 4.
@@ -236,8 +247,8 @@ export async function render(
           /^(?:\.\/)?([a-z-]+)\.md(#.*)?$/.exec(href) ??
           (href.startsWith(GH) ? /([a-z-]+)\.md(#.*)?$/.exec(href) : null);
         if (m) url = `${guidePath(m[1] as string)}${m[2] ?? ""}`;
-        // The package's list of functions is a page here.
-        if (url === "/functions.md") url = "/functions";
+        // The package's list of functions is several pages here.
+        if (/^\/functions\.md(#|$)/.test(url)) url = listed(url.split("#")[1]);
         led.add(url);
         // A link that leaves the site, or opens a file of text, says so with an arrow and opens apart.
         if (/^https?:\/\/|^\/[^#]*\.\w+$/.test(url))
@@ -263,6 +274,10 @@ export async function render(
     },
   });
   let html = await marked.parse(md);
+  // The library's name stays whole on its line, in a text and in an import.
+  html = html
+    .replace(/(?<=>[^<]*)(?<![\w/@])igdb-kit(?![\w/-])(?=[^<]*<(?!\/code))/g, '<span class="nb">$&</span>')
+    .replace(/<span style="([^"]*)">(?=\s*"igdb-kit[\w/-]*"<)/g, '<span class="nb" style="$1">');
   // A signature takes the colours of the examples under it. Alone it is no
   // TypeScript: read as a function's first line, its names and types are told apart.
   html = html.replace(/(<p class="call"><code>)([^<]*)(?=<\/code>)/g, (_, open: string, call: string) => {

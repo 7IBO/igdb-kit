@@ -235,6 +235,10 @@ export interface NamedFilter {
    *   .where((g) => g.platforms.named("PS5", "Nintendo Switch"))
    *   .count(); // 37596
    * ```
+   *
+   * When you know the value as you write the code, its enum (`Platform.PlayStation5`) is checked by
+   * TypeScript and sends no request more. With `labels`, a part in parentheses can name several rows:
+   * "Logo du jeu" is the three game logos of `artwork_types`.
    */
   named(...names: string[]): Condition;
 }
@@ -425,6 +429,9 @@ export interface GameFilters {
    *   .count();
    * // 1934
    * ```
+   *
+   * With `developedBy()` in the same `where`, both ask for one company: for the games one made and
+   * another published, send two queries and keep the ids they share.
    */
   publishedBy(...companies: number[] | string[]): Condition;
   /**

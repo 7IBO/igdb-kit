@@ -147,7 +147,9 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    * Searches games, characters, collections, platforms and themes at once, through the `search`
    * endpoint, and returns typed hits narrowed by `kind`. Mods, DLCs and editions are left out of game
    * hits by default, and hits are ranked by how well their name matches (IGDB itself returns the most
-   * recently indexed first). One request per 500 matches; never batched.
+   * recently indexed first). Case, accents and punctuation do not count to rank a name; the voicing
+   * marks of kana do. One request per 500 matches, and one more for the titles in other languages;
+   * never batched. An empty term gives `[]` without a request.
    *
    * ```ts
    * const hits = await igdb.searchAll("zelda", {

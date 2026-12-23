@@ -126,4 +126,4 @@ Without that line, Next.js starts the query while it prepares the page and never
 
 - [A game page](display.md): the date for the visitor's country, the stores, the age rating, the best image
 - [Finding games](finding-games.md): a search box, with `searchAll()` in a route of your app
-- [Client](client.md#serverless): on Vercel, one token and one rate limit for every instance
+- [In production](production.md#serverless): on Vercel, one token for every instance

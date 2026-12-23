@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
-import { exampleErrors, functions } from "../scripts/functions.ts";
+import { exampleErrors, functions, notImported } from "../scripts/functions.ts";
 import { functionsFile } from "../scripts/functions-file.ts";
 import { appErrors, appFiles } from "../scripts/guide-app.ts";
 import { type Entry, LEFT_OUT, summary, TOPICS, topicText } from "./functions";
@@ -71,9 +71,11 @@ test("the examples of the guides and of the README compile", async () => {
   const told = guides.map((g) =>
     g.key === "local-copy.md" ? { ...g, given: "declare const name: EndpointName;" } : g,
   );
-  const wrong = exampleErrors([...told, { key: "README", doc: await packageFile("README.md") }]);
+  const whole = [...told, { key: "README", doc: await packageFile("README.md") }];
+  const wrong = exampleErrors(whole);
   // Before and after in one block: two games of the same name.
   expect(wrong.filter((e) => !/^migrating\.md: Cannot redeclare .*'game'/.test(e))).toEqual([]);
+  expect(notImported(whole)).toEqual([]);
 });
 
 test("the files a guide gives make an app that compiles", async () => {

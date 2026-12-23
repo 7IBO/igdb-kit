@@ -39,6 +39,8 @@ export async function generateMetadata({ params }: { params: Promise<{ endpoint:
 const GUIDES: Record<string, string[]> = {
   games: ["display", "finding-games", "queries"],
   search: ["finding-games"],
+  external_games: ["finding-games#ids-from-a-store", "playstation"],
+  external_game_sources: ["finding-games#ids-from-a-store", "playstation"],
   release_dates: ["releases"],
   popularity_primitives: ["popularity"],
 };

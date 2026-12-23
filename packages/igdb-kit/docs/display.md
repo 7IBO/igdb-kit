@@ -109,6 +109,7 @@ imageSrcSet("coaarl", "cover_big"); // both, for the srcset of an <img>
 A banner and a logo take one request with the game:
 
 ```ts
+import { imageUrl } from "igdb-kit";
 import { bestImage, bestImageFields, bestLogo, logoFields } from "igdb-kit/game";
 
 const { game, logos } = await igdb.batch({

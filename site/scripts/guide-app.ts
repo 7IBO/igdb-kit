@@ -23,11 +23,17 @@ const options: ts.CompilerOptions = {
     "@/*": [`${ROOT}*`],
     "igdb-kit": [`${KIT}/index.ts`],
     "igdb-kit/*": [`${KIT}/*/index.ts`, `${KIT}/*.ts`],
+    // The packages a guide installs beside igdb-kit, which its own tests have.
+    redis: [`${KIT}/../node_modules/redis`],
   },
 };
 /** What Next.js writes from the folders of the app: the names between brackets are the page's parameters. */
 const NEXT = `type Names<R extends string> = R extends \`\${string}[\${infer N}]\${infer Rest}\` ? N | Names<Rest> : never;
 declare type PageProps<R extends string> = { params: Promise<{ [K in Names<R>]: string }> };`;
+
+/** The app's client, for a guide that starts from it instead of giving it again. */
+const CLIENT = `import { createIGDB } from "igdb-kit";
+export const igdb = createIGDB({ clientId: "", clientSecret: "" });`;
 
 /** The files of a guide, by their path in the app. */
 export const appFiles = (md: string) =>
@@ -40,6 +46,7 @@ export function appErrors(md: string): string[] {
   const files = new Map([...appFiles(md)].map(([at, code]) => [ROOT + at, code]));
   if (!files.size) return [];
   files.set(`${ROOT}next.d.ts`, NEXT);
+  if (!files.has(`${ROOT}lib/igdb.ts`)) files.set(`${ROOT}lib/igdb.ts`, CLIENT);
   const host = ts.createCompilerHost(options);
   const { fileExists, readFile, getSourceFile } = host;
   host.directoryExists = undefined;

@@ -66,9 +66,18 @@ export const SAID: [typed: string[], titles: string[]][] = [
   [["migrate", "migration"], ["Moving to igdb-kit"]],
   [["upgrade", "breaking changes", "release notes", "what's new", "versions"], ["Changelog"]],
   // Running
-  [["cors", "browser", "frontend", "client side"], ["In the browser: proxy"]],
-  [["vercel"], ["Next.js", "Several processes: Redis"]],
-  [["netlify", "lambda", "edge", "serverless", "deploy"], ["Several processes: Redis"]],
+  [
+    ["cors", "browser", "frontend", "client side"],
+    ["From the browser", "igdbProxy()"],
+  ],
+  [["vercel"], ["Next.js", "Serverless"]],
+  [["netlify", "lambda", "edge", "serverless", "cloudflare workers"], ["Serverless"]],
+  [["deploy", "production", "go live", "launch"], ["In production"]],
+  [
+    ["redis", "several servers", "cluster"],
+    ["Several servers", "redisLimiter()"],
+  ],
+  [["logs", "logging", "monitoring", "metrics", "alert"], ["What to watch"]],
   [
     ["database", "dump", "store games", "download games", "copy games", "mirror", "backup", "sql", "csv"],
     ["Local copy", "sync()"],
@@ -97,8 +106,12 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["PayloadTooLargeError", "Limits and errors"],
   ],
   [
-    ["429", "rate limit", "too many requests", "requests per second", "throttle", "quota"],
-    ["RateLimitError", "How requests are sent", "Limits and errors"],
+    ["429", "too many requests"],
+    ["RateLimitError", "What IGDB allows", "Limits and errors"],
+  ],
+  [
+    ["rate limit", "requests per second", "throttle", "quota", "limits"],
+    ["What IGDB allows", "RateLimitError", "Limits and errors"],
   ],
   [["500", "502", "503"], ["NetworkError"]],
   [
@@ -138,15 +151,15 @@ export const SAID: [typed: string[], titles: string[]][] = [
   ],
   [
     ["autocomplete", "search bar", "typeahead", "fuzzy search", "search by name", "exact name"],
-    ["Finding games", "searchAll()"],
+    ["A search box", "searchAll()"],
   ],
   [
     ["steam id", "steam appid", "appid", "twitch id", "twitch game id", "store id", "external id"],
-    ["findByExternalIds()", "externalIds()"],
+    ["findByExternalIds()", "Ids from a store", "externalIds()"],
   ],
   [
-    ["psn", "playstation id", "ppsa", "cusa"],
-    ["findByExternalIds()", "By store id: findByExternalIds()"],
+    ["psn", "playstation id", "ppsa", "cusa", "concept id", "title id", "np communication id", "npwr"],
+    ["PlayStation ids"],
   ],
   [["without dlc", "exclude dlc", "only games", "mods"], ["mainGames()"]],
   // Showing

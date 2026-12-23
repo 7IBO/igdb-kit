@@ -5,7 +5,7 @@ import { addsOf } from "./adds";
 import { counts } from "./advice";
 import { changelogText } from "./changelog";
 import { ENUMS_INTRO, type Enum, enumOf, enums } from "./enums";
-import { TOPICS, topicEntries, topicText } from "./functions";
+import { listed, TOPICS, topicEntries, topicText } from "./functions";
 import { grouped, guideOrder, guidePath, guides, guideText, packageFile, taught } from "./guides";
 import { opening } from "./opens";
 import { apicalypse, constsOf, kitCode, type QueryState } from "./query";
@@ -35,7 +35,8 @@ const whole = (href: string) => {
       onSite,
     )?.[1];
   if (guide && guideOrder.includes(guide)) return `${SITE}${mdPath(guidePath(guide))}${at}`;
-  if (guide === "igdb" || guide === "functions") return `${SITE}/${guide}.md`;
+  if (guide === "igdb") return `${SITE}/igdb.md`;
+  if (guide === "functions") return `${SITE}${mdPath(listed(hash))}`;
   // The README is on GitHub and npm alone: its install and first query are Getting started here.
   if (/^(\.\.\/)?README\.md$/.test(onSite)) return `${GITHUB}README.md`;
   if (/^(\.\.\/)?CHANGELOG\.md$/.test(onSite)) return `${SITE}/changelog.md`;

@@ -540,6 +540,21 @@ const importErrors = (told: Told[]) =>
     ),
   );
 
+/** An example that imports from igdb-kit and uses another name of it: copied as it is, it does not run. */
+export const notImported = (told: Told[]) =>
+  examples(told).flatMap(({ key, code, own, used, from }) => {
+    if (!/ from "igdb-kit/.test(code)) return [];
+    const imported = new Set(
+      [...code.matchAll(/^import (?:type )?\{([^}]+)\}/gm)].flatMap(([, names = ""]) =>
+        names.split(",").map((n) => n.replace(/\btype\b| as .*/g, "").trim()),
+      ),
+    );
+    const bare = own.replace(/\/\/.*$/gm, "").replace(/"[^"\n]*"/g, '""');
+    return used
+      .filter((n) => !imported.has(n) && new RegExp(`(?<![.\\w])${n}\\b(?!\\s*:)`).test(bare))
+      .map((n) => `${key}: ${n}, of ${from.get(n)}`);
+  });
+
 /** What is wrong in the examples, each compiled against the library as a reader would. */
 export function exampleErrors(told = comments()): string[] {
   const wrong = compiled(told).flatMap(({ key, file, said }) =>

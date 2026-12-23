@@ -16,25 +16,25 @@ What IGDB's API gives you, what you write yourself without igdb-kit, and what ig
 
 | You need | With the raw API | With igdb-kit |
 |---|---|---|
-| A token | POST to Twitch with your client id and secret, store the token, renew it before it expires, retry on 401 | `createIGDB({ clientId, clientSecret })`; the token is fetched and renewed for you ([Client](client.md)) |
-| The rate limit | IGDB allows 4 requests a second and 8 open at once, answers 429 above, with no `Retry-After` | A shared limiter at 4 a second and 8 open, that backs off after a 429; Redis shares it across processes ([Client](client.md)) |
-| Fewer requests | Write a multiquery by hand (10 blocks at most), split it, read each block's result by name | Queries sent in the same tick are grouped into multiqueries automatically ([Client](client.md)) |
-| Retries | Detect timeouts and 5xx, retry with backoff, never retry a refused body | Retries with backoff, typed errors (`RateLimitError`, `PayloadTooLargeError`, `QueryTimeoutError`...) ([Client](client.md)) |
-| A cache | Build a key from the body, store the rows, expire them | `cache` option, memory or Redis, reference tables cached for a day ([Client](client.md)) |
-| The browser | Never ship the client secret; write a server route | `igdb-kit/proxy`: a server route the browser client talks to ([Client](client.md)) |
+| A token | POST to Twitch with your client id and secret, store the token, renew it before it expires, retry on 401 | `createIGDB({ clientId, clientSecret })`; the token is fetched and renewed for you |
+| The rate limit | IGDB allows 4 requests a second and 8 open at once, answers 429 above, with no `Retry-After` | A shared limiter at 4 a second and 8 open, that backs off after a 429; Redis shares it across processes ([Limits](client.md#what-igdb-allows)) |
+| Fewer requests | Write a multiquery by hand (10 blocks at most), split it, read each block's result by name | Queries sent in the same tick are grouped into multiqueries automatically ([Send queries together](client.md#send-queries-together)) |
+| Retries | Detect timeouts and 5xx, retry with backoff, never retry a refused body | Retries with backoff, typed errors (`RateLimitError`, `PayloadTooLargeError`, `QueryTimeoutError`...) ([Errors](client.md#errors)) |
+| A cache | Build a key from the body, store the rows, expire them | `cache` option, memory or Redis, reference tables cached for a day ([Keep an answer](client.md#keep-an-answer)) |
+| The browser | Never ship the client secret; write a server route | `igdb-kit/proxy`: a server route the browser client talks to ([From the browser](production.md#from-the-browser)) |
 
 ## Queries and types
 
 | You need | With the raw API | With igdb-kit |
 |---|---|---|
-| Know what comes back | Write the type of every response by hand, and keep it in step with `fields` | The result type is inferred from the fields you select, nested relations included ([Queries](queries.md#types)) |
+| Know what comes back | Write the type of every response by hand, and keep it in step with `fields` | The result type is inferred from the fields you select, nested relations included ([Queries](queries.md#selecting-fields)) |
 | Avoid wrong fields | A typo in `fields` or `where` comes back as an error, or as an empty result | Field paths are checked at compile time, and again before the request leaves ([Queries](queries.md#selecting-fields)) |
 | Write filters | Write Apicalypse strings: `platforms = (167,48) & rating >= 80` | `g.platforms.any(Platform.PlayStation5).and(g.rating.gte(80))`; each field offers only the operators of its type ([Queries](queries.md#filtering)) |
-| Filter by name | Look the id up first, then filter on it | `g.franchises.named("The Witcher")`, `developedBy("CD Projekt RED")`, or a name a user typed (`g.genres.named("RPG")`); for a table with constants, the constant needs no lookup ([Queries](queries.md#relations-by-name)) |
-| Readable ids | `game_type = 0`, `platforms = 48` | `GameType.MainGame`, `Platform.PlayStation5`, and 32 other tables of named ids ([Queries](queries.md#reference-ids)) |
+| Filter by name | Look the id up first, then filter on it | `g.franchises.named("The Witcher")`, `developedBy("CD Projekt RED")`, or a name a user typed (`g.genres.named("RPG")`); for a table with constants, the constant needs no lookup ([Queries](queries.md#by-name)) |
+| Readable ids | `game_type = 0`, `platforms = 48` | `GameType.MainGame`, `Platform.PlayStation5`, and 32 other tables of named ids ([Queries](queries.md#by-name)) |
 | Dates | Unix seconds; a `Date.now()` in milliseconds silently matches nothing | A `Date`, `"2026-01-01"` or seconds; milliseconds throw ([Queries](queries.md#dates)) |
-| Replaced fields | `where category = 0` still runs and matches nothing | Fields IGDB stopped filling are left out of the types, and throw with their replacement ([Queries](queries.md#replaced-fields-and-slow-filters)) |
-| Common game filters | Combine `game_type`, `version_parent`, `themes`, `game_status`, `release_dates`... yourself | `mainGames()`, `releasedIn()`, `supportsLanguage()`, `playableTogether()` ([Queries](queries.md#named-filters-on-games)) |
+| Replaced fields | `where category = 0` still runs and matches nothing | Fields IGDB stopped filling are left out of the types, and throw with their replacement ([Queries](raw-api.md#replaced-fields)) |
+| Common game filters | Combine `game_type`, `version_parent`, `themes`, `game_status`, `release_dates`... yourself | `mainGames()`, `releasedIn()`, `supportsLanguage()`, `playableTogether()` ([Queries](queries.md#filters-made-for-games)) |
 
 ## Reading results
 
@@ -50,11 +50,11 @@ What IGDB's API gives you, what you write yourself without igdb-kit, and what ig
 
 | You need | With the raw API | With igdb-kit |
 |---|---|---|
-| Search by text | `search` returns the most recently indexed first: for "zelda", 4 in 10 game matches are mods | `searchAll()` leaves out mods, DLCs and editions, ranks exact names first ([Finding games](finding-games.md#by-text-searchall)) |
-| Titles in other languages | IGDB's index found 26 of 67 localized titles tested | `searchAll()` also reads alternative and localized titles: 56 of 67 ([Finding games](finding-games.md#titles-in-other-languages)) |
-| A Steam or GOG library | Query `external_games` by source and uid, then the games | `findByExternalIds(ExternalGameSource.Steam, ids)`: a `Map` by store id ([Finding games](finding-games.md#by-store-id-findbyexternalids)) |
-| A store title without an id | Search, then compare titles, platforms and years yourself | `games.match({ name, platforms, year })`: candidates with a score ([Finding games](finding-games.md#by-title-gamesmatch)) |
-| Duplicate games | Not in the API | `duplicateCandidates()` ([Finding games](finding-games.md#duplicate-games-duplicatecandidates)) |
+| Search by text | `search` returns the most recently indexed first: for "zelda", 4 in 10 game matches are mods | `searchAll()` leaves out mods, DLCs and editions, ranks exact names first ([Finding games](finding-games.md#a-search-box)) |
+| Titles in other languages | IGDB's index found 26 of 67 localized titles tested | `searchAll()` also reads alternative and localized titles: 56 of 67 ([Finding games](finding-games.md#a-search-box)) |
+| A Steam or GOG library | Query `external_games` by source and uid, then the games | `findByExternalIds(ExternalGameSource.Steam, ids)`: a `Map` by store id ([Finding games](finding-games.md#ids-from-a-store)) |
+| A store title without an id | Search, then compare titles, platforms and years yourself | `games.match({ name, platforms, year })`: candidates with a score ([Finding games](finding-games.md#a-title-alone)) |
+| Duplicate games | Not in the API | `duplicateCandidates()` ([Related games](../functions.md#related-games)) |
 
 ## Linked data
 

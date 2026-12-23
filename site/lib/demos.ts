@@ -74,6 +74,16 @@ export const DEMOS: Record<string, Demo> = {
         .limit(10)
         .execute(),
   },
+  best: {
+    find: "const best = await igdb.games",
+    run: (igdb) =>
+      igdb.games
+        .select("name", "total_rating")
+        .where((g) => and(g.mainGames(), g.total_rating_count.gte(500)))
+        .sort("total_rating", "desc")
+        .limit(20)
+        .execute(),
+  },
   "game-page": {
     find: "const release = releaseDate(game, { locale });\n\nconst page = {",
     part: "page",
@@ -106,17 +116,30 @@ export const DEMOS: Record<string, Demo> = {
     find: 'igdb.searchAll("witcher"',
     run: (igdb) =>
       igdb.searchAll("witcher", {
-        kinds: ["game", "character", "collection"],
-        select: { game: ["cover.image_id", "first_release_date"], character: ["mug_shot.image_id"] },
-        limit: 10,
+        kinds: ["game"],
+        limit: 5,
+        select: { game: ["slug", "cover.image_id"] },
       }),
+  },
+  "search-known": {
+    find: 'const known = await igdb.searchAll("souls"',
+    part: "known",
+    run: async (igdb) => {
+      const known = await igdb.searchAll("souls", {
+        kinds: ["game"],
+        limit: 100,
+        select: { game: ["total_rating_count"] },
+      });
+      known.sort((a, b) => (b.game.total_rating_count ?? 0) - (a.game.total_rating_count ?? 0));
+      return known;
+    },
   },
   "search-zelda": {
     find: 'const onSwitch = await igdb.searchAll("zelda"',
     run: (igdb) =>
       igdb.searchAll("zelda", {
         kinds: ["game"],
-        where: { game: (g) => g.platforms.named("Switch").and(g.first_release_date.gte(new Date(2017, 0))) },
+        where: { game: (g) => g.platforms.any(Platform.NintendoSwitch) },
       }),
   },
   steam: {
@@ -126,6 +149,15 @@ export const DEMOS: Record<string, Demo> = {
         await igdb.games
           .select("name", "cover.image_id")
           .findByExternalIds(ExternalGameSource.Steam, ["292030", "570"]),
+      ),
+  },
+  concepts: {
+    find: 'findByExternalIds(ExternalGameSource.PlaystationStoreUS, ["201930", "204794"])',
+    run: async (igdb) =>
+      Object.fromEntries(
+        await igdb.games
+          .select("name", "game_type", "version_parent")
+          .findByExternalIds(ExternalGameSource.PlaystationStoreUS, ["201930", "204794"]),
       ),
   },
   match: {

@@ -23,7 +23,7 @@ export const igdb = createIGDB({
 });
 ```
 
-Code that fetched `id.twitch.tv/oauth2/token`, stored the token and retried on 401 goes away. Several processes or a serverless app share the token, the limit and the cache through Redis ([Client](client.md#several-processes-redis)).
+Code that fetched `id.twitch.tv/oauth2/token`, stored the token and retried on 401 goes away. Several processes or a serverless app share the token, the limit and the cache through Redis ([In production](production.md#several-servers)).
 
 ## A query at a time
 
@@ -77,7 +77,7 @@ How each part of a body is written ([Queries](queries.md)):
 | `sort rating desc; limit 10; offset 20;` | `.sort("rating", "desc").limit(10).offset(20)` |
 | `POST /games/count` | `.count()` |
 | the `x-count` header | `.withCount()` |
-| `POST /multiquery` | nothing: queries started together are grouped, or `igdb.batch({ ... })` ([Client](client.md#batching)) |
+| `POST /multiquery` | nothing: queries started together are grouped, or `igdb.batch({ ... })` ([Send queries together](client.md#send-queries-together)) |
 
 ## From fetch
 
@@ -100,8 +100,8 @@ const game = await igdb.games.select("name").findById(id); // the row, or null
 
 - The headers, the token and the 429 handling are the client's.
 - A value put into the body by hand (`where id = ${id}`) becomes a typed argument: no quoting, no injection of a name with a quote in it.
-- The response type written by hand is inferred from `select()` ([Queries](queries.md#types)).
-- `res.ok` checks become typed errors: `QueryError`, `RateLimitError`, `NetworkError`... ([Client](client.md#errors)).
+- The response type written by hand is inferred from `select()` ([Queries](queries.md#selecting-fields)).
+- `res.ok` checks become typed errors: `QueryError`, `RateLimitError`, `NetworkError`... ([Errors](client.md#errors)).
 
 ## From igdb-api-node and apicalypse
 
@@ -147,8 +147,8 @@ Instructions for an assistant asked to move a codebase to igdb-kit. The guides s
 1. Find every call: search for `api.igdb.com`, `igdb-api-node`, `apicalypse`, `oauth2/token` and `Client-ID`. List them with their file before changing anything.
 2. Add one client module (above), reading the two credentials from the environment, and delete the token code only once nothing calls it.
 3. Move each call in two commits if the codebase has tests: first `igdb.raw(path, body)` with the same body, which keeps the behaviour; then the typed query. Run the tests between the two.
-4. Write a typed query from the body with the table of [A query at a time](#a-query-at-a-time). Use a constant for a reference table (`Platform`, `GameType`, `Genre`...: the 34 tables of [Reference ids](queries.md#reference-ids)) and `named()` only for a name the code does not know in advance or a table without constants.
+4. Write a typed query from the body with the table of [A query at a time](#a-query-at-a-time). Use a constant for a reference table (`Platform`, `GameType`, `Genre`...: the 34 tables of [Reference ids](queries.md#by-name)) and `named()` only for a name the code does not know in advance or a table without constants.
 5. Keep what each call returns to its callers: `first()` and `findById()` return the row instead of a list of one, `count()` a number. Change the callers, or keep the old shape at the call site.
-6. A field that does not compile was probably replaced by IGDB (`category`, `region`): the error names its replacement ([Replaced fields](queries.md#replaced-fields-and-slow-filters)). Do not silence it with a string `where()`.
+6. A field that does not compile was probably replaced by IGDB (`category`, `region`): the error names its replacement ([Replaced fields](raw-api.md#replaced-fields)). Do not silence it with a string `where()`.
 7. Leave the requests a feature needs to igdb-kit's own calls where one exists: `searchAll()`, `findByExternalIds()`, `match()`, `family()`, `popular()`, `releases()` ([igdb-kit and the raw API](compared.md) lists them).
 8. Run the type check, the tests, then one real query per moved call with the app's credentials.

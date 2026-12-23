@@ -183,7 +183,7 @@ Editions, DLCs, remakes and franchises, read on the rows you already have. From 
 - `relatedGames()`, with `relatedGameFields()`: The games a game relates to, from its own fields, with no request.
 - `groupByParent()`: Groups the editions and ports of a list of games (a company's catalog, search results, a player's library) under their original, with no request.
 - `franchisesOf()`, with `franchiseFields()`: The franchises of a game, the main one apart.
-- `duplicateCandidates()`, with `duplicateFields()`: Pairs of games that are likely the same game entered twice in IGDB, or a port entered as a game of its own, best first.
+- `duplicateCandidates()`, with `duplicateFields()`: Pairs of games that are likely the same game entered twice in IGDB, or a port entered as a game of its own, best first, for a person to check.
 
 ## On a server
 

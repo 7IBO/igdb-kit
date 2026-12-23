@@ -53,13 +53,14 @@ export type SearchHit<
   : never;
 
 export interface SearchAllOptions {
-  /** Kinds to return. Default: all of them. */
+  /** Kinds to return. Default: all of them. IGDB's search has no company: filter `companies` by name. */
   kinds?: readonly SearchKind[] | undefined;
   /** Number of hits, 1 to 500. Default 10. */
   limit?: number | undefined;
   /**
    * Game types to keep, one id or several, or `"all"`. Default {@link MAIN_GAME_TYPES}, which leaves
-   * out mods, DLCs and the like. Fan games are main games in IGDB and cannot be told apart.
+   * out mods, DLCs and the like, and keeps expansions. Fan games are main games in IGDB and cannot be
+   * told apart.
    */
   gameTypes?: number | readonly number[] | "all" | undefined;
   /** Also keep editions of a game (`version_parent` set, such as a "Complete Edition"). Default false. */
@@ -69,7 +70,8 @@ export interface SearchAllOptions {
    * `{ game: (g) => g.platforms.named("Switch") }`. It applies to the alternative and localized
    * titles too. The named filters of `igdb.games.where()`, such as `mainGames()`, are not available
    * here; `gameTypes` and `includeEditions` do part of what `mainGames()` does. Under a search, IGDB
-   * leaves out the rows where the field of a `ne()` or `notIn()` is empty: see `search()`.
+   * leaves out the rows where the field of a `ne()` or `notIn()` is empty, and most games have no
+   * status: write `or(g.game_status.isNull(), g.game_status.ne(GameStatus.Cancelled))`.
    */
   where?: { game?: ((game: WhereFields<Game>) => Condition) | undefined } | undefined;
   /**

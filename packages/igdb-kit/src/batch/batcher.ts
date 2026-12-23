@@ -29,7 +29,8 @@ export interface BatcherOptions {
   /**
    * Target size of one multiquery response, and of the pages `findByIds()`, `iterate()` and `sync()`
    * read. IGDB rejects responses above 10 MB (413), after spending seconds building them, so batches
-   * stay well under. Default 4 MB.
+   * stay well under. A game with its media, companies, release dates and websites weighs about 20 KB:
+   * a page holds about 200 of them. Default 4 MB.
    */
   maxBatchBytes?: number | undefined;
   /**

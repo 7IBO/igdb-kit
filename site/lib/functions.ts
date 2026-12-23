@@ -1,3 +1,4 @@
+import { slugOf } from "./guides";
 import { exported } from "./written";
 
 export type Member = {
@@ -67,7 +68,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "client",
         title: "Client",
         lead: "`createIGDB()` gives the client: a query for each endpoint (`igdb.games`, `igdb.platforms`) and the methods below.",
-        read: ["client#options", "client#how-requests-are-sent"],
+        read: ["client", "production#what-to-watch"],
         items: [
           "createIGDB",
           "IGDBClient.batch",
@@ -236,7 +237,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "links",
         title: "Stores and links",
         lead: "The store pages, sites, videos and store ids of a game.",
-        read: ["display#studios-and-stores"],
+        read: ["display#studios-and-stores", "finding-games#ids-from-a-store"],
         items: [
           "storeLinks storeLinkFields",
           "localizeStoreUrl",
@@ -273,10 +274,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "relations",
         title: "Related games",
         lead: "Editions, DLCs, remakes and franchises, read on the rows you already have.",
-        read: [
-          "linked-data#related-games-family-series-catalog",
-          "finding-games#duplicate-games-duplicatecandidates",
-        ],
+        read: ["linked-data#related-games-family-series-catalog"],
         items: [
           "gameKind gameKindFields",
           "parentGame parentGameFields",
@@ -315,7 +313,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "stores",
         title: "Cache, tokens and rate limit",
         lead: "Where the client keeps its answers, its token and its place in IGDB's quota: in memory by default, in Redis when several processes share them.",
-        read: ["client#caching", "client#several-processes-redis"],
+        read: ["client#keep-an-answer", "production#several-servers"],
         items: [
           "memoryCache",
           "memoryTokenStore",
@@ -350,7 +348,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "proxy-mcp",
         title: "Proxy and MCP server",
         lead: "IGDB for a browser through your own server, and for an assistant.",
-        read: ["client#in-the-browser-proxy", "mcp"],
+        read: ["production#from-the-browser", "mcp"],
         items: ["igdbProxy", "createMcpServer", "serveLines", "MCP_PROTOCOL_VERSIONS"],
       },
       {
@@ -418,6 +416,12 @@ const idOf = (item: string) =>
   item.endsWith(".*") ? groupOf(item).toLowerCase().replace(/ /g, "-") : (item.split(".").at(-1) ?? item);
 const callable = (e?: Entry) => e?.kind === "function" || e?.kind === "method";
 
+/** functions.md holds every page of functions, one under each title, then the enums: where a link to a part of it leads here. */
+export function listed(part = "") {
+  const topic = allTopics.find((t) => slugOf(t.title) === part);
+  return topic ? `/functions/${topic.slug}` : part === "enums" ? "/reference/enums" : "/functions";
+}
+
 /** Where each function and method is described: `releaseDate` → /functions/releases#releaseDate. */
 export async function functionPages() {
   const all = await exported();
@@ -434,6 +438,24 @@ export async function functionPages() {
         else put(one.replace(/^Webhooks\./, "webhooks.").replace(/^[A-Z]\w*\./, ""), href);
       }
   return out;
+}
+
+/** The operators of a condition, each told in the table of its kind: gte() under Numbers. */
+export async function operators() {
+  const all = await exported();
+  const pages = await functionPages();
+  const names = new Map<string, { title: string; href: string; in: string; text: string }>();
+  for (const t of allTopics)
+    for (const item of t.items.filter((i) => i.endsWith(".*")))
+      for (const e of all.filter((x) => `${x.of}.*` === item))
+        if (!names.has(e.name))
+          names.set(e.name, {
+            title: `${e.name}()`,
+            href: pages.get(e.name) ?? `/functions/${t.slug}`,
+            in: t.title,
+            text: flat(e.doc),
+          });
+  return names;
 }
 
 const plainType = (t: string) =>
@@ -517,14 +539,17 @@ const list = (names: string[]) =>
   names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 const oneOf = (values: string[]) => `One of ${values.map((v) => code(`"${v}"`)).join(", ")}`;
 
-/** A comment in the order a reader needs it: what it does, an example, then the rest. */
+/**
+ * A comment in the order a reader needs it: what it does, an example, then the
+ * rest, where another example stays after the sentence that opens it.
+ */
 function told(doc: string) {
-  const blocks = doc.match(/```[\s\S]*?```/g) ?? [];
-  const text = doc.replace(/```[\s\S]*?```/g, "").trim();
-  const [head = "", ...rest] = text.split(/\n\s*\n/);
+  const [example] = doc.match(/```[\s\S]*?```/) ?? [];
+  const parts = (example ? doc.replace(example, "\n\n") : doc).split(/(```[\s\S]*?```)|\n\s*\n/);
+  const [head = "", ...rest] = parts.map((x) => (x ?? "").trim()).filter(Boolean);
   const lead = first(head);
-  const more = [flat(head).slice(lead.length).trim(), ...rest.map((x) => x.trim())].filter(Boolean);
-  return { lead, blocks, more };
+  const more = [flat(head).slice(lead.length).trim(), ...rest].filter(Boolean);
+  return { lead, blocks: example ? [example] : [], more };
 }
 const flat = (t: string) => t.replace(/\s+/g, " ").trim();
 /** The first sentence: a period inside code, or after "e.g", does not end it. */

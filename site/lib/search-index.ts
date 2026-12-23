@@ -3,7 +3,7 @@
 // every table and the name it had before, every value of an enum with its
 // abbreviation, each section with its words) is a file loaded the first time
 // the search opens.
-import { TOPICS, topicEntries } from "@/lib/functions";
+import { operators, TOPICS, topicEntries } from "@/lib/functions";
 import { guides, guideText, slugOf } from "@/lib/guides";
 import { allEndpoints, fields, replaced, title } from "@/lib/schema";
 import type { Item } from "@/lib/search";
@@ -104,6 +104,11 @@ export async function entries(): Promise<Item[]> {
         also: e.text.replace(/`/g, ""),
       });
     }
+  }
+  // An operator is in the table of its kind, which a guide need not name.
+  for (const [name, o] of await operators()) {
+    methods.delete(name);
+    out.push({ title: o.title, href: o.href, kind: "Function", in: o.in, also: o.text.replace(/`/g, "") });
   }
   out.push(...methods.values());
   for (const e of allEndpoints)

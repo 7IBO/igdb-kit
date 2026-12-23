@@ -10,13 +10,12 @@ type Add = { code: string; text: string; guide: string; href?: string };
 
 const G = {
   read: "queries#reading-results",
-  named: "queries#relations-by-name",
+  named: "queries#by-name",
   dates: "queries#dates",
-  games: "queries#named-filters-on-games",
-  search: "finding-games#by-text-searchall",
-  langs: "finding-games#titles-in-other-languages",
-  store: "finding-games#by-store-id-findbyexternalids",
-  match: "finding-games#by-title-gamesmatch",
+  games: "queries#filters-made-for-games",
+  search: "finding-games#a-search-box",
+  store: "finding-games#ids-from-a-store",
+  match: "finding-games#a-title-alone",
   family: "linked-data#related-games-family-series-catalog",
   byGames: "linked-data#rows-that-point-to-games-findbygames-and-findby",
   popular: "popularity",
@@ -66,7 +65,7 @@ const BY: Record<string, Add[]> = {
     {
       code: "alternativeTitles",
       text: "Titles in other languages: 56 of 67 found, against 26.",
-      guide: G.langs,
+      guide: G.search,
     },
   ],
   external_games: [
@@ -145,10 +144,10 @@ const BY: Record<string, Add[]> = {
   artworks: [{ code: "bestImage()", text: "The game's hero image, else its cover.", guide: G.images }],
   logos: [{ code: "bestLogo()", text: "The logo for a dark or a light page.", guide: G.images }],
   game_localizations: [
-    { code: "searchAll()", text: "Finds games by their localized titles.", guide: G.langs },
+    { code: "searchAll()", text: "Finds games by their localized titles.", guide: G.search },
     { code: "igdb-kit/i18n", text: "The title in the user's language.", guide: G.i18n },
   ],
-  alternative_names: [{ code: "searchAll()", text: "Finds games by these names too.", guide: G.langs }],
+  alternative_names: [{ code: "searchAll()", text: "Finds games by these names too.", guide: G.search }],
   game_time_to_beats: [
     { code: "findByGames()", text: "Times of many games, in one call.", guide: G.byGames },
   ],

@@ -35,7 +35,7 @@ const games = await igdb.games
 ## What people build
 
 - A search box, in any language: `igdb.searchAll("zelda")`. [Finding games](docs/finding-games.md)
-- Games from their Steam, GOG or Epic ids: `igdb.games.select("name").findByExternalIds(ExternalGameSource.Steam, ["292030"])`. [Finding games](docs/finding-games.md)
+- Games from their Steam, GOG or Epic ids: `igdb.games.select("name").findByExternalIds(ExternalGameSource.Steam, ["292030"])`. [Finding games](docs/finding-games.md), and [PlayStation ids](docs/playstation.md)
 - Games from store titles: `igdb.games.select("name").match({ name: "DARK SOULS™ III", platforms: ["PS4"] })`. [Finding games](docs/finding-games.md)
 - A game page, with its date, studios, stores and images: the helpers of `igdb-kit/game`. [A game page](docs/display.md)
 - A release calendar: `igdb.games.select("name").releases({ from: "2027-01-01", to: "2027-02-01" })`. [Release calendar](docs/releases.md)
@@ -53,14 +53,16 @@ const games = await igdb.games
 - [The raw API](docs/raw-api.md): IGDB without igdb-kit, from the key to the errors, in any language
 - [With an AI](docs/mcp.md): a line for `AGENTS.md`, the docs in Markdown, and `npx igdb-kit mcp`, IGDB's data for an assistant
 - [A game page](docs/display.md): one query to a page, with its date, studios, stores, score, images and logo
-- [Finding games](docs/finding-games.md): by text, by store id, by title, and duplicates
+- [Finding games](docs/finding-games.md): a search box, ids from a store, a title alone
+- [PlayStation ids](docs/playstation.md): from a concept or a title id (PPSA, CUSA) to the game
 - [Release calendar](docs/releases.md): `releases()`, date precision, regions and statuses
 - [Popularity](docs/popularity.md): rankings, and what climbed or fell between two days
 - [Languages](docs/languages.md): everything that follows a locale, and IGDB's labels in nine languages
 - [Queries](docs/queries.md): fields, filters, relations by name, named ids, dates, reading and paging
 - [Linked data](docs/linked-data.md): what points to a game, families, series, catalogs, reusable selections
 - [Local copy](docs/local-copy.md): `sync()`, webhooks, deletions, tables from the schema
-- [Client, batching and servers](docs/client.md): options, rate limit, cache, Redis, browser proxy, errors
+- [Limits, errors and cache](docs/client.md): what IGDB allows, `batch()`, how to keep an answer, each error and its cause
+- [In production](docs/production.md): several servers with Redis, serverless, a proxy for the browser, what to watch
 - [Moving to igdb-kit](docs/migrating.md): from fetch, igdb-api-node or apicalypse, one query at a time, with steps for an assistant doing the move
 - [Conventions](docs/conventions.md): the rules on names, options, dates and missing values that the whole library follows
 

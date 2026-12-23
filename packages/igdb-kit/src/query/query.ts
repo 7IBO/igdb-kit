@@ -387,7 +387,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   /**
    * Filters with a typed builder (`g => g.rating.gte(80)`) or a raw Apicalypse condition. On `games`,
    * the builder also has named filters: `g.developedBy(908)`, `g.publishedBy(50)`, `g.releasedIn({...})`.
-   * A raw condition also works on a query typed over several endpoints, such as `igdb[name]` in a loop.
+   * Called again, it adds its condition to the first.
    *
    * ```ts
    * await igdb.games
@@ -395,6 +395,19 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    *   .where((g) => and(g.mainGames(), g.rating.gte(95), g.rating_count.gte(1000)));
    * // [{ id: 119171, name: "Baldur's Gate III" }]
    * ```
+   *
+   * Conditions on one link hold for a single of its rows: `and(g.developedBy(908), g.publishedBy(50))`
+   * asks for one company that is both, and matches nothing. A condition two links away
+   * (`involved_companies.company.name`) can take IGDB 27 seconds, after which it gives up: look the
+   * id up first, as `named()` and `developedBy()` do.
+   *
+   * IGDB refuses three filters in every form, so they throw a `QueryError` before the request: a
+   * decimal, on the ratings too (`g.rating.gte(89.5)`: filter on 89, then compare the rows);
+   * `popularity_primitives.value`, but for `isNull()` and `notNull()`; a part of a `checksum`.
+   *
+   * A raw condition is sent as it is, unchecked: a field that IGDB replaced, such as `category`,
+   * then matches nothing, without an error. It also works on a query typed over several endpoints,
+   * such as `igdb[name]` in a loop.
    */
   where(condition: string): this;
   where(condition: (fields: WhereRoot<N>) => Condition): this;
@@ -424,8 +437,10 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * ```ts
    * await igdb.games
    *   .select("name", "total_rating")
-   *   .where((g) => g.total_rating_count.gte(50))
-   *   .sort("total_rating", "desc");
+   *   .where((g) => and(g.mainGames(), g.total_rating_count.gte(500)))
+   *   .sort("total_rating", "desc")
+   *   .limit(3);
+   * // [{ id: 1103, name: "Super Metroid", total_rating: 96.1… }, …]
    * ```
    */
   sort(field: ScalarKeys<Endpoints[N]>, direction: "asc" | "desc" = "asc"): this {
@@ -747,6 +762,9 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    *   console.log(game.id, game.name);
    * }
    * ```
+   *
+   * Rows come in the order of their id, and any other `sort()` throws: sort them once read. A page
+   * IGDB finds too heavy, or too long to build, is asked again at half its size.
    */
   async *iterate(
     options: ExecuteOptions & {
@@ -1134,7 +1152,13 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
   /**
    * The games behind store ids, such as Steam app ids: `findByExternalIds(ExternalGameSource.Steam,
    * ["292030"])`. Returns a map from each found id to its game, with the selected fields; ids IGDB
-   * does not know, or whose game this query's `where` excludes, are missing.
+   * does not know, or whose game this query's `where` excludes, are missing. Give any number of ids,
+   * as texts or numbers: they are read 100 at a time, grouped in as few requests as IGDB allows.
+   *
+   * A Microsoft Store product is under `Microsoft` or, for some games such as Hollow Knight:
+   * Silksong, only under `XboxGamePassUltimateCloud`: look it up in both. An Xbox 360 game's uuid is
+   * under `XboxMarketplace` as it is, and under `Microsoft` after `"xbox360"`. PlayStation ids are
+   * the store's concepts, under `PlaystationStoreUS`.
    *
    * ```ts
    * const { Steam } = ExternalGameSource;
@@ -1522,13 +1546,15 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * and localized titles, ignores trademark signs, punctuation, accents and case (kana keep their
    * voicing marks: ガ is not カ), reads "VII" as "7", and also tries the title without its edition
    * or platform label (`" - GOTY Edition"`, `"(PS5)"`). `platforms` and `year` lower the games that
-   * disagree. A score of 1 is a sure match
-   * unless the next candidate also has it: remakes and ports often share a name, which `platforms`
-   * and `year` tell apart. The query's `limit` (default 5) caps the candidates; its fields and
-   * `where` apply to the games, and `sort`, `search` and `offset` throw. Two to four requests: the
-   * searches and a multiquery at once, then, unless only the fields `match()` reads are selected
-   * (`name`, `game_type`, `version_parent`, `first_release_date`, `platforms`, `total_rating_count`)
-   * and there is no `where`, the candidates.
+   * disagree. A score of 1 is a sure match unless the next candidate also has it: remakes and ports
+   * often share a name, which `platforms` and `year` tell apart. Equal scores go to full games before
+   * DLCs and packs, to games before their editions, then to the most rated.
+   *
+   * The query's `limit` (default 5) caps the candidates; its fields and `where` apply to the games,
+   * and `sort`, `search` and `offset` throw. Two to four requests: the searches and a multiquery at
+   * once, then, unless only the fields `match()` reads are selected (`name`, `game_type`,
+   * `version_parent`, `first_release_date`, `platforms`, `total_rating_count`) and there is no
+   * `where`, the candidates.
    *
    * ```ts
    * const [best] = await igdb.games

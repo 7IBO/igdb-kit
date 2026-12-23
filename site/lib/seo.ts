@@ -150,9 +150,9 @@ export const CHANGELOG = {
  */
 export const GUIDE: Record<string, { title: string; description: string }> = {
   client: {
-    title: "IGDB rate limit, batching and cache",
+    title: "IGDB rate limits, errors and cache",
     description:
-      "How igdb-kit keeps to IGDB's 4 requests per second: shared limiter, retries after a 429, multiqueries, cache, Redis for several servers, browser proxy.",
+      "What the IGDB API allows, from 4 requests a second to 500 rows an answer, how igdb-kit keeps to it, how to keep an answer, and what each error means.",
   },
   compared: {
     title: "igdb-kit and the raw IGDB API compared",
@@ -172,7 +172,7 @@ export const GUIDE: Record<string, { title: string; description: string }> = {
   "finding-games": {
     title: "Search games with the IGDB API",
     description:
-      "Search IGDB by text in every language, by Steam, GOG, Epic or Xbox id, or from a store title with a score, and find duplicate games.",
+      "A search box over IGDB's games in every language, games from their Steam, GOG, Epic or Xbox ids, and from a store title with a score.",
   },
   languages: {
     title: "IGDB game titles in other languages",
@@ -204,10 +204,20 @@ export const GUIDE: Record<string, { title: string; description: string }> = {
     description:
       "Show IGDB games in Next.js with igdb-kit: the Twitch key on the server, one client, a page for each game cached for a day, and its cover with next/image.",
   },
+  playstation: {
+    title: "PlayStation ids and IGDB games",
+    description:
+      "Find the IGDB game of a PlayStation concept id, and go from a title id (PPSA, CUSA) to its concept: what IGDB holds of Sony's ids and what it does not.",
+  },
   popularity: {
     title: "IGDB popularity and trending games",
     description:
       "Rank games by IGDB's PopScore with popular() and weightedPopular(), store snapshots, and see what climbed or fell with rankChanges().",
+  },
+  production: {
+    title: "IGDB in production: servers, browser",
+    description:
+      "Share one IGDB token and rate limit between servers with Redis, run on serverless functions, query from the browser through a proxy, and watch the key.",
   },
   queries: {
     title: "Typed IGDB queries in TypeScript",

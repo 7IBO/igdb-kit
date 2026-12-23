@@ -100,7 +100,7 @@ game.genres?.map((genre) => label("genres", genre, "fr"));    // ["Jeu de rôle 
 
 **Keep a local copy** up to date with `sync()`, webhooks and `removed()`, and generate its tables from `igdb-kit/schema` ([Local copy](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/local-copy.md)).
 
-**Run it on servers**: explicit `batch()`, caching, Redis to share the token and the rate limit across processes, and a proxy for the browser ([Client, batching and servers](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/client.md)).
+**Run it on servers**: `batch()`, a cache, typed errors ([Limits, errors and cache](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/client.md)), Redis to share the token and the rate limit across processes, and a proxy for the browser ([In production](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/production.md)).
 
 **Give it to an assistant**: `npx igdb-kit mcp` is an MCP server with your Twitch credentials, for Claude Code, Claude Desktop or Cursor ([With an AI](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/mcp.md)).
 
@@ -114,14 +114,16 @@ game.genres?.map((genre) => label("genres", genre, "fr"));    // ["Jeu de rôle 
 | [The raw API](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/raw-api.md) | IGDB without igdb-kit, in any language: key, token, queries, images, limits and errors, with curl and Python |
 | [With an AI](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/mcp.md) | A line for `AGENTS.md`, the docs in Markdown, and `npx igdb-kit mcp`, IGDB's data for an assistant |
 | [A game page](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/display.md) | One query and the functions of `igdb-kit/game`: the date, studios, stores, score, images and logo to show |
-| [Finding games](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/finding-games.md) | `searchAll()`, titles in other languages, `findByExternalIds()`, `games.match()`, `duplicateCandidates()` |
+| [Finding games](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/finding-games.md) | A search box with `searchAll()`, ids from a store with `findByExternalIds()`, a title alone with `match()` |
+| [PlayStation ids](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/playstation.md) | From a concept or a title id (PPSA, CUSA) to the game |
 | [Release calendar](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/releases.md) | `releases()`, date precision, regions and statuses |
 | [Popularity](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/popularity.md) | `popular()`, `weightedPopular()`, `popularitySnapshot()`, `rankChanges()` |
 | [Languages](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/languages.md) | Everything that follows a locale, `resolveLocale()`, translated labels in `igdb-kit/i18n` |
 | [Queries](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/queries.md) | Selecting fields, filters, relations by name, named filters on games, reference ids, dates, reading and paging results |
 | [Linked data](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/linked-data.md) | `findByGames()`, `findBy()`, `family()`, `series()`, `catalog()`, views, `expand()`, reusable selections |
 | [Local copy](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/local-copy.md) | `sync()`, webhooks, `removed()`, `igdb-kit/schema` |
-| [Client, batching and servers](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/client.md) | Rate limit and tokens, options, hooks, `batch()`, caching, Redis, browser proxy, errors |
+| [Limits, errors and cache](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/client.md) | What IGDB allows and how igdb-kit keeps to it, `batch()`, `cache()`, each error and its cause |
+| [In production](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/production.md) | Several servers with Redis, serverless functions, a proxy for the browser, logs and alerts |
 | [Moving to igdb-kit](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/migrating.md) | From fetch, igdb-api-node or apicalypse, one query at a time; steps for an AI assistant doing the move |
 | [Conventions](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/conventions.md) | The naming, laziness, options, dates and missing values rules the whole API follows |
 | [Functions](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/functions.md) | Every function in a line, by what it is for, and the enums |
