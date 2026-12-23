@@ -252,6 +252,14 @@ export abstract class Executable<T> implements PromiseLike<T> {
   /**
    * The Apicalypse body this query sends. Company names (`developedBy("Nintendo")`) show as name
    * filters, which IGDB accepts; the client looks them up and sends their ids instead.
+   *
+   * ```ts
+   * igdb.games
+   *   .select("name")
+   *   .where((g) => g.rating.gte(90))
+   *   .limit(5)
+   *   .toApicalypse(); // "fields name; where rating >= 90; limit 5;"
+   * ```
    */
   toApicalypse(): string {
     return this.toRequest().body;
