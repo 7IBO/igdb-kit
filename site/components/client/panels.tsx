@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RELAY, readCreds } from "@/lib/creds";
 import { BASE, type KitError, type Result, rawOf, run } from "@/lib/engine";
-import { apicalypse, curlCode, fetchCode, highlight, kitCode, noValue } from "@/lib/query";
+import { apicalypse, curlCode, fetchCode, highlight, kitCode, sentCode } from "@/lib/query";
 import { runLive, type Shape } from "@/lib/relay";
 import { Braces, Check, Chevron, Copy, Find, Fold, Lines, Play } from "./icons";
 import { JsonView, TypeView } from "./json";
@@ -12,19 +12,24 @@ import { useQ } from "./store";
 import { useTip } from "./tip";
 
 export function CodePanel() {
-  const { s, field, constOf, run: go, errors, busy, tab, setTab } = useQ();
+  const { s, field, constOf, run: go, errors, busy, tab, setTab, lastRun } = useQ();
   const { hov, el } = useTip();
   const [copied, setCopied] = useState<"code" | "ai" | null>(null);
   const body = apicalypse(s, field);
-  const empty = s.where.filter((c) => !noValue(c.op) && c.values.length === 0).length;
+  // After a Try it of this very query that took several requests, the raw
+  // tabs show those requests; before, a call igdb-kit splits says so.
+  const real = lastRun && lastRun.for === JSON.stringify(s) && lastRun.sent.length > 1 ? lastRun.sent : null;
+  const named = s.where.some((c) => c.op === "named" && c.values.length);
   const code =
     tab === "kit"
       ? kitCode(s, field, constOf)
-      : tab === "apicalypse"
-        ? body
-        : tab === "curl"
-          ? curlCode(s, body)
-          : fetchCode(s, body);
+      : real
+        ? sentCode(tab, real)
+        : tab === "apicalypse"
+          ? body
+          : tab === "curl"
+            ? curlCode(s, body)
+            : fetchCode(s, body);
   const blocked = Object.values(errors).find(Boolean);
   const copy = async (text: string, what: "code" | "ai") => {
     try {
@@ -86,14 +91,14 @@ export function CodePanel() {
         <code dangerouslySetInnerHTML={{ __html: hanging(code) }} />
       </pre>
       {/* Said only when there is something to say: the head holds the actions. */}
-      {(blocked || empty > 0) && (
+      {(blocked || (named && tab !== "kit" && !real)) && (
         <div className="panel-foot">
           {blocked ? (
             <span className="note err">{blocked}</span>
           ) : (
             <span className="note">
-              {empty === 1 ? "A condition has" : `${empty} conditions have`} no value yet: left out of the
-              code.
+              The same filter in one request, on the names. igdb-kit sends two: the ids of the names first,
+              then this filter on those ids. Try it shows both.
             </span>
           )}
         </div>
@@ -124,7 +129,7 @@ const RAW_NOTE: Partial<Record<string, string>> = {
 };
 
 export function ResponsePanel() {
-  const { s, set, first, ran, run: again, busy, setBusy, src, setSrc } = useQ();
+  const { s, set, first, ran, run: again, busy, setBusy, src, setSrc, setLastRun } = useQ();
   // What igdb-kit returns first; what IGDB's API sends on demand, or when a
   // code tab without igdb-kit is chosen.
   const shape: Shape = src;
@@ -191,6 +196,7 @@ export function ResponsePanel() {
         .then((r) => {
           setRes(r);
           setLive(true);
+          setLastRun(r.sent ? { for: JSON.stringify(q), sent: r.sent } : null);
           setView("json");
           setRanFor(JSON.stringify(q));
         })
@@ -200,7 +206,7 @@ export function ResponsePanel() {
         })
         .finally(() => setBusy(false));
     },
-    [setBusy],
+    [setBusy, setLastRun],
   );
   useEffect(() => {
     if (ran) go(sRef.current);
@@ -212,17 +218,18 @@ export function ResponsePanel() {
   // Where the answer stands in the whole list: its rows, of how many, in
   // which order. The query it came from, not the builder's current one.
   const at = JSON.parse(ranFor) as typeof s;
-  const listed = res && !counted && at.returns !== "first" && res.count > 0;
+  // The raw view's total is IGDB's x-count header; with several requests
+  // there is no one total, and no range.
+  const total = shape === "raw" && sent ? (one?.total ?? null) : (res?.total ?? null);
+  const listed = res && !counted && at.returns !== "first" && res.count > 0 && !many;
   const fmt = (n: number) => n.toLocaleString("en-US");
   // An awaited query and first() return rows without a total: only
   // withCount(), and IGDB's x-count header on the raw answer, give one.
   const knownTotal = at.returns === "total" || shape === "raw";
   const range = listed
-    ? `${fmt(at.offset + 1)}–${fmt(at.offset + res.count)}${knownTotal ? ` of ${fmt(res.total)}` : ""}`
+    ? `${fmt(at.offset + 1)}–${fmt(at.offset + res.count)}${knownTotal && total !== null ? ` of ${fmt(total)}` : ""}`
     : "";
-  const lastPage = knownTotal
-    ? at.offset + (res?.count ?? 0) >= (res?.total ?? 0)
-    : (res?.count ?? 0) < at.limit;
+  const lastPage = knownTotal ? at.offset + (res?.count ?? 0) >= (total ?? 0) : (res?.count ?? 0) < at.limit;
   const METHOD: Record<string, string> = {
     list: "await",
     first: "first()",
@@ -283,7 +290,7 @@ export function ResponsePanel() {
             ? `, by ${at.sort.field} ${at.sort.dir === "asc" ? "ascending" : "descending"}`
             : ", in IGDB's order"}
           . limit {at.limit}, offset {at.offset}: page {fmt(Math.floor(at.offset / at.limit) + 1)}
-          {knownTotal ? ` of ${fmt(Math.ceil(res.total / at.limit))}` : ""}.{" "}
+          {knownTotal && total !== null ? ` of ${fmt(Math.ceil(total / at.limit))}` : ""}.{" "}
           {live && shape === "raw"
             ? "IGDB sends the total in the x-count header, beside the rows."
             : "To read them all, igdb-kit's iterate() pages by id."}

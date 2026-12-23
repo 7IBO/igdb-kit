@@ -341,6 +341,31 @@ export function fetchCode(s: QueryState, body: string) {
   ].join("\n");
 }
 
+/**
+ * The requests a run really sent, written for a code tab: one block each, in
+ * order, so a call that took two requests shows both, not a one-request
+ * stand-in with another meaning.
+ */
+export function sentCode(tab: "apicalypse" | "curl" | "fetch", sent: { path: string; body: string }[]) {
+  return sent
+    .map((r, i) => {
+      const head = `${tab === "curl" ? "#" : "//"} ${i + 1}. POST /${r.path}`;
+      const s = {
+        endpoint: r.path.replace(/\/count$/, ""),
+        returns: r.path.endsWith("/count") ? "count" : "list",
+      };
+      const body = r.body.replace(/; /g, ";\n");
+      const code =
+        tab === "apicalypse"
+          ? body
+          : tab === "curl"
+            ? curlCode(s as QueryState, body)
+            : fetchCode(s as QueryState, body).replace(/\b(res|data)\b/g, `$1${i + 1}`);
+      return `${head}\n${code}`;
+    })
+    .join("\n\n");
+}
+
 /** A small highlighter for TypeScript, shell and Apicalypse, enough for the code panel. */
 export function highlight(code: string) {
   const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");

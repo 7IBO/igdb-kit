@@ -1197,8 +1197,7 @@ li {
 .prose :not(pre) > code {
   overflow-wrap: break-word;
 }
-.prose code.nb,
-.prose a:has(> code.nb) {
+.prose code.nb {
   white-space: nowrap;
 }
 .doc > * {
@@ -2406,4 +2405,8 @@ pre.code .cl {
 }
 .consts td:first-child code {
   color: var(--tx);
+}
+.consts code {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }

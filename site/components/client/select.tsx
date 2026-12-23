@@ -44,6 +44,13 @@ export function Select({
   const side = useTip("right");
   const current = options.find((o) => o.value === value);
   const long = options.length > 10;
+  // What is typed in the find box: an exact name goes first, then names
+  // that start with it, so "franchises" picks franchises, not franchise.
+  const [q, setQ] = useState("");
+  const t = q.trim().toLowerCase();
+  const rank = (o: Option) =>
+    !t ? 2 : o.label.toLowerCase() === t ? 0 : o.label.toLowerCase().startsWith(t) ? 1 : 2;
+  const shown = t ? [...options].sort((a, b) => rank(a) - rank(b)) : options;
   const described = options.some((o) => o.desc);
   // The chosen field says what it is when the pointer rests on the button.
   const { show, el, close } = useTip();
@@ -68,6 +75,7 @@ export function Select({
       onOpenChange={(o) => {
         close();
         setOpen(o);
+        if (!o) setQ("");
         if (!o) side.close();
       }}
       items={options}
@@ -129,13 +137,14 @@ export function Select({
               <div className={menu.find}>
                 <Find />
                 <S.Input
+                  onChange={(e) => setQ(e.currentTarget.value)}
                   placeholder={`Find a ${label.toLowerCase()}`}
                   aria-label={`Find a ${label.toLowerCase()}`}
                 />
               </div>
             )}
             <S.List className={cn(menu.list, "min-h-0 flex-1")} data-keep-tip>
-              {options.map((o) => (
+              {shown.map((o) => (
                 <S.Item
                   key={o.value}
                   data-v={o.value}

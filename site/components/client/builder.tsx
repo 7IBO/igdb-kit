@@ -394,7 +394,8 @@ export function QueryCard() {
           style={
             {
               "--fw": `${Math.min(280, Math.max(96, 8 * Math.max(1, ...s.where.map((c) => c.field.length)) + 52))}px`,
-              "--opw": `${8 * Math.max(1, ...s.where.map((c) => OP_LABEL[c.op].length)) + 56}px`,
+              // A row with no field yet shows "Operator", 8 characters.
+              "--opw": `${8 * Math.max(1, ...s.where.map((c) => (c.field ? OP_LABEL[c.op].length : 8))) + 56}px`,
             } as React.CSSProperties
           }
         >

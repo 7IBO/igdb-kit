@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { type RefRow, type Result, refTables, rowLabel } from "@/lib/engine";
+import type { Exchange } from "@/lib/exchanges";
 import { type ConstOf, type Consts, constsOf, type FieldInfo, type QueryState } from "@/lib/query";
 
 type Ctx = {
@@ -25,6 +26,8 @@ type Ctx = {
   /** The answer shown: what igdb-kit returns, or what IGDB's API sends. Choosing a code tab picks it too. */
   src: Src;
   setSrc: (s: Src) => void;
+  lastRun: LastRun | null;
+  setLastRun: (r: LastRun | null) => void;
 };
 export type Src = "kit" | "raw";
 export type Tab = "kit" | "apicalypse" | "curl" | "fetch";
@@ -37,6 +40,7 @@ import { NAMED } from "@/lib/named";
 export { NAMED };
 
 export type { Consts };
+export type LastRun = { for: string; sent: Exchange[] };
 
 export function Provider({
   initial,
@@ -58,6 +62,9 @@ export function Provider({
   const [errors, setErrors] = useState<Record<number, string | null>>({});
   const [tab, setTabState] = useState<Tab>("kit");
   const [src, setSrcState] = useState<Src>("kit");
+  // The requests the last Try it sent, and the query they were for: the code
+  // tabs show them when that query is still the one on screen.
+  const [lastRun, setLastRun] = useState<LastRun | null>(null);
   // The code and the answer beside it speak of the same thing: igdb-kit's
   // code with igdb-kit's answer, a raw tab with IGDB's, whichever is chosen.
   const setTab = useCallback((t: Tab) => {
@@ -101,7 +108,9 @@ export function Provider({
       setTab,
       src,
       setSrc,
+      lastRun,
+      setLastRun,
     };
-  }, [s, first, consts, fields, refs, ran, busy, errors, setError, tab, setTab, src, setSrc]);
+  }, [s, first, consts, fields, refs, ran, busy, errors, setError, tab, setTab, src, setSrc, lastRun]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }

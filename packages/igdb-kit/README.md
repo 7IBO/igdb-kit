@@ -109,6 +109,7 @@ game.genres?.map((genre) => label("genres", genre, "fr"));    // ["Jeu de rôle 
 | Page | Covers |
 |---|---|
 | [igdb-kit and the raw API](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/compared.md) | What you write yourself against IGDB's API, line by line, and what igdb-kit does instead |
+| [Moving to igdb-kit](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/migrating.md) | From fetch, igdb-api-node or apicalypse, one query at a time; steps for an AI assistant doing the move |
 | [Queries](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/queries.md) | Selecting fields, filters, relations by name, named filters on games, reference ids, dates, reading and paging results |
 | [Finding games](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/finding-games.md) | `searchAll()`, titles in other languages, `findByExternalIds()`, `games.match()`, `duplicateCandidates()` |
 | [Linked data](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/linked-data.md) | `findByGames()`, `findBy()`, `family()`, `series()`, `catalog()`, views, `expand()`, reusable selections |

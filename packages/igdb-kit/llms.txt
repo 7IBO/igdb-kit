@@ -7,6 +7,7 @@ The types in `dist/*.d.ts` describe every IGDB endpoint and field. The guides be
 ## Docs
 
 - [igdb-kit and the raw API](docs/compared.md): What you write yourself against IGDB's API, line by line, and what igdb-kit does instead
+- [Moving to igdb-kit](docs/migrating.md): From fetch, igdb-api-node or apicalypse, one query at a time; steps for an AI assistant doing the move
 - [Queries](docs/queries.md): Selecting fields, filters, relations by name, named filters on games, reference ids, dates, reading and paging results
 - [Finding games](docs/finding-games.md): `searchAll()`, titles in other languages, `findByExternalIds()`, `games.match()`, `duplicateCandidates()`
 - [Linked data](docs/linked-data.md): `findByGames()`, `findBy()`, `family()`, `series()`, `catalog()`, views, `expand()`, reusable selections
