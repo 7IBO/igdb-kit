@@ -2,12 +2,16 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { readCreds } from "@/lib/creds";
+import type { Exchange } from "@/lib/exchanges";
 import type { RequestLog } from "../../../packages/igdb-kit/src/index.ts";
+import { Seg } from "./seg";
+import { SentList } from "./sent";
 
 type Answer = {
   data?: unknown;
   error?: string | { name: string; message: string };
   calls: RequestLog[];
+  sent?: Exchange[];
   ms?: number;
 };
 
@@ -16,6 +20,7 @@ const ROWS = 40;
 /** One example's answer: the requests igdb-kit made, then what it returned. */
 function Out({ a, part }: { a: Answer | "busy"; part?: string }) {
   const [all, setAll] = useState(false);
+  const [view, setView] = useState<"kit" | "raw">("kit");
   if (a === "busy") return <div className="px-4 py-3 text-sm text-muted-foreground">Running on IGDB…</div>;
   const lines = a.data === undefined ? [] : JSON.stringify(a.data, null, 2).split("\n");
   const shown = all ? lines : lines.slice(0, ROWS);
@@ -54,7 +59,25 @@ function Out({ a, part }: { a: Answer | "busy"; part?: string }) {
           ))}
         </ol>
       </div>
-      {a.error ? (
+      {a.sent && a.sent.length > 0 && !a.error && (
+        <div className="flex items-center gap-3 border-b border-border px-4 py-2">
+          <Seg
+            label="Answer"
+            options={[
+              ["kit", "igdb-kit"],
+              ["raw", "Without igdb-kit"],
+            ]}
+            value={view}
+            onChange={setView}
+          />
+          <span className="text-muted-foreground">
+            {view === "kit" ? "What your code gets." : "Each request you would write and join by hand."}
+          </span>
+        </div>
+      )}
+      {view === "raw" && a.sent && !a.error ? (
+        <SentList sent={a.sent} endpoint={a.sent[0]?.path ?? ""} />
+      ) : a.error ? (
         <div className="px-4 py-3 text-destructive">
           {typeof a.error === "string" ? a.error : `${a.error.name}: ${a.error.message}`}
         </div>

@@ -64,7 +64,7 @@ export function Stepper({
   decimals,
   disabled,
 }: {
-  value: number;
+  value: number | null;
   onChange: (n: number) => void;
   min?: number;
   max?: number;

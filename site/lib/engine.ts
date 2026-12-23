@@ -1,6 +1,7 @@
 // Preview only. Runs a query on a sample of real IGDB rows captured on
 // 22/12/2026, in the browser, so that Try it works without a relay. The real
 // site sends the Apicalypse body to /api/try and shows IGDB's answer.
+import type { Exchange } from "./exchanges";
 import type { Cond, FieldInfo, QueryState } from "./query";
 import { noValue } from "./query";
 
@@ -192,8 +193,21 @@ export type Result = {
   total: number;
   missing: string[];
   bytes: number;
-  /** The Apicalypse igdb-kit sent, when the docs server ran the query. */
-  body?: string;
+  /** The requests igdb-kit sent to IGDB, with IGDB's answers, when the docs server ran the query. */
+  sent?: Exchange[];
+  /** What igdb-kit threw before sending anything; `sent` then holds the query sent as written. */
+  kitError?: KitError;
+};
+
+export type KitError = {
+  name: string;
+  message: string;
+  status?: number;
+  /** igdb-kit sent nothing to IGDB. */
+  before: boolean;
+  /** The query's fault (QueryError, NotFoundError), not IGDB's or the network's. */
+  query: boolean;
+  suggestions?: string[];
 };
 
 // The preview answers from the sample in a few milliseconds; it waits as long
@@ -236,8 +250,8 @@ export async function run(s: QueryState, wait = true): Promise<Result> {
   }
   const page = s.returns === "first" ? list.slice(0, 1) : list.slice(s.offset, s.offset + s.limit);
   const missing = new Set<string>();
-  // With no field, IGDB answers with fields *: every field of the row.
-  const select = s.select.length ? s.select : Object.keys(page[0] ?? { id: 0 });
+  // With no field asked, IGDB sends the id alone.
+  const select = s.select.filter((f) => f !== "id");
   const data = await Promise.all(
     page.map(async (r) => {
       const out: Record<string, unknown> = { id: r.id };

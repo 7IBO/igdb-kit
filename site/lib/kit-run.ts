@@ -11,8 +11,8 @@ type Filter = Record<string, (...v: unknown[]) => unknown>;
 type AnyQuery = any;
 
 /** A value as igdb-kit's filter of that field takes it. */
-function value(f: FieldInfo | undefined, v: string): unknown {
-  if (f?.type === "string" && !f.endpoint) return v;
+function value(f: FieldInfo | undefined, v: string, named = false): unknown {
+  if (named || (f?.type === "string" && !f.endpoint)) return v;
   if (f?.type === "boolean") return v === "true";
   return Number(v);
 }
@@ -31,7 +31,7 @@ export function kitQuery(igdb: IGDBClient, s: QueryState, field: (n: string) => 
         const method = filter?.[c.op];
         if (!method) throw new Error(`igdb-kit has no ${c.op}() on ${c.field}`);
         const f = field(c.field);
-        return method.apply(filter, noValue(c.op) ? [] : c.values.map((v) => value(f, v)));
+        return method.apply(filter, noValue(c.op) ? [] : c.values.map((v) => value(f, v, c.op === "named")));
       });
       return built.length === 1 ? built[0] : and(...(built as Parameters<typeof and>));
     });

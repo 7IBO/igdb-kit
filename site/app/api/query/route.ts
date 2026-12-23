@@ -1,42 +1,48 @@
-// Try it on a reference page: the builder's query run by igdb-kit's client.
-// The igdb-kit view answers what the library returns; the raw view sends the
-// library's own Apicalypse (toRequest) as it is, for the tabs that show it.
+// Try it on a reference page: the builder's query run once by igdb-kit's
+// client. The answer carries both views: what the library returns, and the
+// requests it really sent to IGDB with IGDB's answers (lib/exchanges), so
+// switching view never asks IGDB again. A query igdb-kit refuses before
+// sending anything is then sent as written, so the raw view shows what IGDB
+// itself says of it.
 import type { RequestLog } from "../../../../packages/igdb-kit/src/index.ts";
+import type { Exchange } from "../../../lib/exchanges";
 import { kitError, refuse, runClient } from "../../../lib/kit-client";
 import { kitQuery } from "../../../lib/kit-run";
-import type { QueryState } from "../../../lib/query";
+import { apicalypse, type QueryState } from "../../../lib/query";
 import { allEndpoints, fields } from "../../../lib/schema";
 
 export async function POST(request: Request) {
-  const { state, view } = (await request.json()) as { state: QueryState; view: "kit" | "raw" };
+  const { state } = (await request.json()) as { state: QueryState };
   if (!state || !allEndpoints.includes(state.endpoint))
     return refuse(400, "Unknown endpoint", "The query names no endpoint of igdb-kit.");
   const list = fields(state.endpoint);
   const field = (n: string) => list.find((f) => f.name === n);
   const log: RequestLog[] = [];
-  const igdb = runClient(request, log);
+  const sent: Exchange[] = [];
+  const igdb = runClient(request, log, sent);
   if (igdb instanceof Response) return igdb;
   const t0 = performance.now();
   try {
-    const q = kitQuery(igdb, state, field);
-    const req = q.toRequest();
-    if (view === "raw") {
-      const { data, total } = await igdb.raw(req.path, req.body, { withCount: true });
-      return Response.json({
-        data,
-        http: { path: req.path, body: req.body, total },
-        calls: log,
-        ms: Math.round(performance.now() - t0),
-      });
-    }
-    const data = await q.execute();
-    return Response.json({
-      data: data ?? null,
-      http: { path: req.path, body: req.body },
-      calls: log,
-      ms: Math.round(performance.now() - t0),
-    });
+    const data = await kitQuery(igdb, state, field);
+    return Response.json({ data: data ?? null, sent, calls: log, ms: Math.round(performance.now() - t0) });
   } catch (e) {
-    return kitError(e, log);
+    const before = sent.length === 0;
+    if (before) await sendAsWritten(igdb, state, field);
+    return kitError(e, log, sent, before);
+  }
+
+  /** The query as a developer would write it by hand, sent to IGDB as it is. */
+  async function sendAsWritten(
+    client: Exclude<ReturnType<typeof runClient>, Response>,
+    s: QueryState,
+    f: typeof field,
+  ) {
+    const path = s.returns === "count" ? `${s.endpoint}/count` : s.endpoint;
+    const body = apicalypse(s, f).replace(/\n/g, " ");
+    try {
+      await client.raw(path, body);
+    } catch {
+      // IGDB's refusal is in `sent`, written by the client's fetch.
+    }
   }
 }

@@ -78,14 +78,22 @@ function ValueEditor({
     );
   if (f.type === "timestamp") {
     const secs = (d: string) => (d ? String(Math.floor(Date.parse(`${d}T00:00:00Z`) / 1000)) : "");
+    // Typed as igdb-kit takes it, year first: the same text in the field
+    // and in the code, whatever the browser's language.
     const date = (i: number, label: string) => (
       <input
-        type="date"
-        aria-label={`${c.field} ${label}`}
-        value={toDate(c.values[i] ?? "")}
+        className="date"
+        aria-label={`${c.field} ${label}, year-month-day`}
+        placeholder="2024-01-01"
+        inputMode="numeric"
+        maxLength={10}
+        defaultValue={toDate(c.values[i] ?? "")}
         onChange={(e) => {
+          const t = e.target.value.trim();
+          const ok = /^\d{4}-\d{2}-\d{2}$/.test(t) && !Number.isNaN(Date.parse(`${t}T00:00:00Z`));
+          onError(t && !ok ? `"${t}" is not a date: write it year-month-day, as 2024-01-01` : null);
           const v = [...c.values];
-          v[i] = secs(e.target.value);
+          v[i] = ok ? secs(t) : "";
           onChange(v[0] ? v.slice(0, c.op === "between" ? 2 : 1) : []);
         }}
       />
@@ -106,7 +114,7 @@ function ValueEditor({
     return (
       <Stepper
         label={c.field}
-        value={Number(c.values[0] ?? 0)}
+        value={c.values[0] === undefined ? null : Number(c.values[0])}
         min={-Infinity}
         decimals={f.type === "number"}
         step={f.name.includes("rating") && !f.name.includes("count") ? 5 : 1}
@@ -116,17 +124,28 @@ function ValueEditor({
   }
   // A link to a table igdb-kit ships no names for takes ids, checked as
   // numbers, never free text.
-  const ids = Boolean(f.endpoint) || (isList(c.op) && (f.type === "integer" || f.type === "number"));
+  // named() takes names, which igdb-kit turns into ids before sending.
+  const names = c.op === "named";
+  const ids =
+    !names && (Boolean(f.endpoint) || (isList(c.op) && (f.type === "integer" || f.type === "number")));
   return (
     <div className="val">
       <input
         aria-label={`${c.field} value`}
-        placeholder={ids ? (isList(c.op) ? "ids, separated by commas" : "an id") : "value"}
+        placeholder={
+          names
+            ? "names, separated by commas"
+            : ids
+              ? isList(c.op)
+                ? "ids, separated by commas"
+                : "an id"
+              : "value"
+        }
         inputMode={ids ? "numeric" : undefined}
         defaultValue={c.values.join(", ")}
         onChange={(e) => {
           const list =
-            ids || isList(c.op)
+            ids || names || isList(c.op)
               ? e.target.value
                   .split(",")
                   .map((x) => x.trim())
@@ -161,6 +180,8 @@ function WhereRow({ c }: { c: Cond }) {
       <Select
         label="Field"
         mono
+        placeholder="Field"
+        openFirst={!c.field}
         value={c.field}
         options={fields
           .filter((x) => !x.deprecated)
@@ -173,7 +194,8 @@ function WhereRow({ c }: { c: Cond }) {
       />
       <Select
         label="Operator"
-        value={c.op}
+        placeholder="Operator"
+        value={f ? c.op : ""}
         options={ops.map((o) => ({
           value: o,
           label: OP_LABEL[o],
@@ -247,23 +269,9 @@ export function QueryCard() {
   const sortable = fields.filter((f) => !f.array && f.type !== "relation" && !f.deprecated);
   const shortcuts = SHORTCUTS[s.endpoint] ?? [];
   const addCond = () => {
-    // The next field not filtered yet, starting with the ones people filter
-    // on most; it starts with the value its editor shows, so that what is on
-    // screen is what the code says.
-    const used = new Set(s.where.map((c) => c.field));
-    const pref = ["rating", "total_rating", "first_release_date", "platforms", "genres", "game_type", "name"];
-    const f =
-      [...pref.map((n) => fields.find((x) => x.name === n)), ...fields].find(
-        (x) => x && x.name !== "id" && !x.deprecated && !used.has(x.name),
-      ) ?? fields[0];
-    const op = opsFor(f)[0];
-    const values =
-      (f.type === "number" || f.type === "integer") && !isList(op)
-        ? [/rating$/.test(f.name) ? "80" : "0"]
-        : f.type === "boolean"
-          ? ["true"]
-          : [];
-    set((q) => ({ ...q, where: [...q.where, { id: nextId++, field: f.name, op, values }] }));
+    // A new condition is a blank line that asks for its field: nothing
+    // enters the query, or the code, until it is filled in.
+    set((q) => ({ ...q, where: [...q.where, { id: nextId++, field: "", op: "eq", values: [] }] }));
   };
   // Each picked field says what it is on hover, as in the field menu.
   const [all, setAll] = useState<Record<string, FieldInfo[]> | null>(null);

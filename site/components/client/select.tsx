@@ -23,6 +23,8 @@ export function Select({
   mono,
   className,
   style,
+  placeholder = "None",
+  openFirst,
 }: {
   value: string;
   options: Option[];
@@ -31,9 +33,13 @@ export function Select({
   mono?: boolean;
   className?: string;
   style?: React.CSSProperties;
+  /** Shown while nothing is chosen. */
+  placeholder?: string;
+  /** Opens the list as it appears: a new row asks for its first choice. */
+  openFirst?: boolean;
 }) {
   const pop = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(openFirst));
   // The highlighted option says what it is in a bubble beside its row.
   const side = useTip("right");
   const current = options.find((o) => o.value === value);
@@ -86,8 +92,13 @@ export function Select({
         }}
         onPointerLeave={close}
       >
-        <span className={cn("truncate", (current?.mono ?? mono) && "font-mono")}>
-          {current?.label ?? "None"}
+        <span
+          className={cn(
+            "truncate",
+            current ? (current.mono ?? mono) && "font-mono" : "text-muted-foreground",
+          )}
+        >
+          {current?.label ?? placeholder}
         </span>
         <Down className="flex-none text-muted-foreground transition-transform group-data-popup-open:rotate-180" />
       </S.Trigger>

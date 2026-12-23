@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Playground } from "@/components/playground";
 import { Sidebar } from "@/components/sidebar";
 import { BASE, IX } from "@/lib/base";
-import { type Result, run, setLoader } from "@/lib/engine";
+import { type RefRow, type Result, rowLabel, run, setLoader } from "@/lib/engine";
 import { addsOf } from "@/lib/adds";
 import { guides } from "@/lib/md";
 import type { QueryState } from "@/lib/query";
@@ -127,6 +127,53 @@ function lead(endpoint: string, from: string[]) {
   return owners.length ? `One row per ${row}, read through ${owners.join(", ")}.` : `One row per ${row}.`;
 }
 
+// A reference table's rows, each with the constant igdb-kit generates for
+// it: what to write in code instead of its id.
+async function constantsCard(endpoint: string) {
+  const read = (f: string) => readFile(path.join(process.cwd(), "public", f), "utf8").then(JSON.parse);
+  const consts = (await read("consts.json"))[endpoint] as
+    | { name: string; keys: Record<string, string> }
+    | undefined;
+  if (!consts) return null;
+  const rows = ((await read("ref.json"))[endpoint] ?? []) as RefRow[];
+  const label = new Map(rows.map((r) => [String(r.id), rowLabel(r)]));
+  const ids = Object.keys(consts.keys).sort((a, b) => Number(a) - Number(b));
+  return (
+    <section className="card consts" aria-labelledby="c-h">
+      <h2 id="c-h">Constants</h2>
+      <p className="sub">
+        igdb-kit names every row of {endpoint}: write{" "}
+        <code className="mono">
+          {consts.name}.{consts.keys[ids[0] as string]}
+        </code>{" "}
+        rather than its id. TypeScript checks it and completes it, and no request looks it up.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Constant</th>
+            <th>Id</th>
+            <th>Name in IGDB</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ids.map((id) => (
+            <tr key={id}>
+              <td>
+                <code className="mono">
+                  {consts.name}.{consts.keys[id]}
+                </code>
+              </td>
+              <td className="mono">{id}</td>
+              <td>{label.get(id) ?? ""}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 export default async function Page({ params }: { params: Promise<{ endpoint: string }> }) {
   const { endpoint } = await params;
   const list = fields(endpoint);
@@ -180,7 +227,45 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
           fields={list}
           groups={groupsOf(endpoint, list)}
           base={BASE}
-          relations={relationsCard}
+          relations={
+            <>
+              {await constantsCard(endpoint)}
+              {relationsCard}
+            </>
+          }
+          adds={
+            <section className="adds" aria-label="What igdb-kit adds">
+              <h2 className="adds-h">What igdb-kit adds to {endpoint}</h2>
+              <ul>
+                {adds.slice(0, 4).map((a) => (
+                  <li key={a.code}>
+                    <Link href={guideHref(a.guide)}>
+                      <code className="mono">{a.code}</code>
+                    </Link>{" "}
+                    {a.text}
+                  </li>
+                ))}
+              </ul>
+              {adds.length > 4 && (
+                // The rest by name only, so the form stays near the top.
+                <p className="adds-more">
+                  Also{" "}
+                  {adds.slice(4).map((a, i) => (
+                    <span key={a.code}>
+                      {i ? ", " : ""}
+                      <Link href={guideHref(a.guide)} title={a.text}>
+                        <code className="mono">{a.code}</code>
+                      </Link>
+                    </span>
+                  ))}
+                  .
+                </p>
+              )}
+              <Link className="adds-all" href={`${BASE}/guides/compared${IX}`}>
+                Everything igdb-kit does that the raw API leaves to you
+              </Link>
+            </section>
+          }
           head={
             <div className="pagehead">
               <div className="crumbs">API reference / {group}</div>
@@ -203,37 +288,6 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
                   </span>
                 )}
               </div>
-              <section className="adds" aria-label="What igdb-kit adds">
-                <h2 className="adds-h">What igdb-kit adds to {endpoint}</h2>
-                <ul>
-                  {adds.slice(0, 4).map((a) => (
-                    <li key={a.code}>
-                      <Link href={guideHref(a.guide)}>
-                        <code className="mono">{a.code}</code>
-                      </Link>{" "}
-                      {a.text}
-                    </li>
-                  ))}
-                </ul>
-                {adds.length > 4 && (
-                  // The rest by name only, so the form stays near the top.
-                  <p className="adds-more">
-                    Also{" "}
-                    {adds.slice(4).map((a, i) => (
-                      <span key={a.code}>
-                        {i ? ", " : ""}
-                        <Link href={guideHref(a.guide)} title={a.text}>
-                          <code className="mono">{a.code}</code>
-                        </Link>
-                      </span>
-                    ))}
-                    .
-                  </p>
-                )}
-                <Link className="adds-all" href={`${BASE}/guides/compared${IX}`}>
-                  Everything igdb-kit does that the raw API leaves to you
-                </Link>
-              </section>
             </div>
           }
         />

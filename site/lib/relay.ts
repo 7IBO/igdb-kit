@@ -1,23 +1,24 @@
 // Try it on the real site: the builder's state goes to the docs server
-// (app/api/query), which runs it with igdb-kit's client, on the docs key or
-// the visitor's own. "kit" answers what igdb-kit returns; "raw" what IGDB
-// answers to the library's own Apicalypse, for the tabs that show it.
+// (app/api/query), which runs it once with igdb-kit's client, on the docs
+// key or the visitor's own. One answer holds both views: what igdb-kit
+// returns, and the requests it sent to IGDB with IGDB's answers.
 import type { RequestLog } from "../../packages/igdb-kit/src/index.ts";
 import { readCreds } from "./creds";
-import type { Result } from "./engine";
+import type { KitError, Result } from "./engine";
+import type { Exchange } from "./exchanges";
 import type { QueryState } from "./query";
 
 export type Shape = "kit" | "raw";
 
 type Answer = {
   data: unknown;
-  http: { path: string; body: string; total?: number | null };
+  sent: Exchange[];
   calls: RequestLog[];
   ms: number;
-  error?: { name: string; message: string; status?: number };
+  error?: KitError;
 };
 
-export async function runLive(s: QueryState, shape: Shape): Promise<Result> {
+export async function runLive(s: QueryState): Promise<Result> {
   const creds = readCreds();
   const res = await fetch("/api/query", {
     method: "POST",
@@ -25,22 +26,23 @@ export async function runLive(s: QueryState, shape: Shape): Promise<Result> {
       "Content-Type": "application/json",
       ...(creds ? { "x-igdb-client-id": creds.id, "x-igdb-client-secret": creds.secret } : {}),
     },
-    body: JSON.stringify({ state: s, view: shape }),
+    body: JSON.stringify({ state: s }),
   });
   const text = await res.text();
   const json = text ? JSON.parse(text) : null;
   if (Array.isArray(json)) throw new Error(`${json[0]?.status} ${json[0]?.title}: ${json[0]?.cause}`);
   const a = json as Answer;
-  // igdb-kit's own error, as it throws it: its class and its message.
-  if (a.error) throw new Error(`${a.error.name}: ${a.error.message}`);
+  // IGDB's or the network's error fails the run; one igdb-kit raised about
+  // the query is an answer of its own, beside what IGDB says of it.
+  if (a.error && !a.error.query) throw new Error(`${a.error.name}: ${a.error.message}`);
   const who = creds ? "your key" : "the docs key";
   const d = a.data as { data?: unknown[]; total?: number } | unknown[] | number | null;
   const rows = Array.isArray(d) ? d : d && typeof d === "object" && Array.isArray(d.data) ? d.data : null;
   const total =
     typeof d === "number"
       ? d
-      : (a.http.total ??
-        (d && typeof d === "object" && "total" in d ? d.total : undefined) ??
+      : ((d && typeof d === "object" && "total" in d ? d.total : undefined) ??
+        (a.sent.length === 1 ? a.sent[0]?.total : null) ??
         rows?.length ??
         0);
   const trace = a.calls.map((c) => ({
@@ -57,7 +59,8 @@ export async function runLive(s: QueryState, shape: Shape): Promise<Result> {
     count: rows ? rows.length : d == null ? 0 : 1,
     total,
     missing: [],
-    bytes: JSON.stringify(a.data).length,
-    body: a.http.body,
+    bytes: JSON.stringify(a.data ?? null).length,
+    sent: a.sent,
+    kitError: a.error,
   } as Result;
 }

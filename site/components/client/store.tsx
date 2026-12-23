@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { type RefRow, type Result, refTables, rowLabel } from "@/lib/engine";
-import type { ConstOf, FieldInfo, QueryState } from "@/lib/query";
+import { type ConstOf, type Consts, constsOf, type FieldInfo, type QueryState } from "@/lib/query";
 
 type Ctx = {
   s: QueryState;
@@ -36,7 +36,7 @@ import { NAMED } from "@/lib/named";
 
 export { NAMED };
 
-export type Consts = Record<string, { name: string; keys: Record<string, string> }>;
+export type { Consts };
 
 export function Provider({
   initial,
@@ -57,10 +57,16 @@ export function Provider({
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<number, string | null>>({});
   const [tab, setTabState] = useState<Tab>("kit");
-  const [src, setSrc] = useState<Src>("kit");
+  const [src, setSrcState] = useState<Src>("kit");
+  // The code and the answer beside it speak of the same thing: igdb-kit's
+  // code with igdb-kit's answer, a raw tab with IGDB's, whichever is chosen.
   const setTab = useCallback((t: Tab) => {
     setTabState(t);
-    setSrc(t === "kit" ? "kit" : "raw");
+    setSrcState(t === "kit" ? "kit" : "raw");
+  }, []);
+  const setSrc = useCallback((v: Src) => {
+    setSrcState(v);
+    setTabState((t) => (v === "kit" ? "kit" : t === "kit" ? "apicalypse" : t));
   }, []);
   const setError = useCallback(
     (id: number, e: string | null) => setErrors((x) => (x[id] === e ? x : { ...x, [id]: e })),
@@ -75,11 +81,7 @@ export function Provider({
       const r = refs?.[endpoint]?.find((x) => x.id === id);
       return r ? rowLabel(r) : null;
     };
-    const constOf: ConstOf = (f, id) => {
-      const t = consts[f];
-      const key = t?.keys[id];
-      return t && key ? { name: t.name, key } : null;
-    };
+    const constOf = constsOf(consts, field);
     return {
       s,
       first,
@@ -100,6 +102,6 @@ export function Provider({
       src,
       setSrc,
     };
-  }, [s, first, consts, fields, refs, ran, busy, errors, setError, tab, setTab, src]);
+  }, [s, first, consts, fields, refs, ran, busy, errors, setError, tab, setTab, src, setSrc]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }

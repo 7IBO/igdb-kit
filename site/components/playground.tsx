@@ -15,6 +15,7 @@ export function Playground({
   base,
   relations,
   head,
+  adds,
 }: {
   initial: QueryState;
   first: Result;
@@ -25,6 +26,8 @@ export function Playground({
   relations: React.ReactNode;
   /** The page's title block, in the left column so the code and its answer start at the top. */
   head: React.ReactNode;
+  /** What igdb-kit adds to the table: under the form on a wide screen, under the answer on a phone. */
+  adds?: React.ReactNode;
 }) {
   return (
     <Provider initial={initial} first={first} consts={consts} fields={fields}>
@@ -38,6 +41,7 @@ export function Playground({
           <ResponsePanel />
         </div>
         <div className="cb">
+          {adds}
           <FieldsCard groups={groups} base={`${base}`} total={fields.length} />
           {relations}
         </div>

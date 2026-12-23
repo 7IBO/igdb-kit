@@ -8,6 +8,8 @@ export type FieldInfo = {
   endpoint?: string;
   description: string;
   deprecated: boolean;
+  /** A link to a large table with names: offered igdb-kit's named(). */
+  named?: boolean;
 };
 
 export type Op =
@@ -86,7 +88,7 @@ export const OP_API: Record<Op, string> = {
   all: "= [a, b]",
   none: "!= (a, b)",
   exactly: "= {a, b}",
-  named: "= (ids of the names)",
+  named: '.name ~ "x", then = (ids)',
   in: "= (a, b)",
   notIn: "!= (a, b)",
   isNull: "= null",
@@ -109,7 +111,8 @@ export const OP_HELP: Record<Op, string> = {
   all: "Holds all of the values.",
   none: "Holds none of the values.",
   exactly: "Holds these values and no other.",
-  named: "Points to a row with one of these names.",
+  named:
+    "Points to a row with one of these names. igdb-kit looks the names up first, then filters on their ids.",
   in: "Equal to one of the values.",
   notIn: "Equal to none of the values.",
   isNull: "Has no value.",
@@ -117,8 +120,13 @@ export const OP_HELP: Record<Op, string> = {
 };
 
 export function opsFor(f: FieldInfo): Op[] {
-  if (f.type === "relation" && f.array) return ["any", "all", "none", "exactly", "notNull", "isNull"];
-  if (f.type === "relation") return ["in", "notIn", "eq", "ne", "notNull", "isNull"];
+  // A large table (franchises, companies) is chosen by name: nobody knows
+  // its ids, and igdb-kit looks the names up. A reference table needs no
+  // such step, its names are in the picker and its ids are constants.
+  const byName: Op[] = f.named ? ["named"] : [];
+  if (f.type === "relation" && f.array)
+    return [...byName, "any", "all", "none", "exactly", "notNull", "isNull"];
+  if (f.type === "relation") return [...byName, "in", "notIn", "eq", "ne", "notNull", "isNull"];
   // An array is tested on its members, whatever their type.
   if (f.array) return ["any", "all", "none", "exactly", "notNull", "isNull"];
   if (f.type === "string")
@@ -140,21 +148,43 @@ const q = (s: string) => JSON.stringify(s);
 const num = (s: string) => (s.trim() === "" || Number.isNaN(Number(s)) ? null : Number(s));
 
 /** A value as igdb-kit takes it: a quoted name, a number, a date string. */
-function kitValue(f: FieldInfo | undefined, v: string) {
+function kitValue(f: FieldInfo | undefined, v: string, op?: Op) {
+  if (op === "named") return q(v);
   if (f?.type === "string") return q(v);
   if (f?.type === "boolean") return v === "true" ? "true" : "false";
-  if (f?.type === "timestamp") return /^\d+$/.test(v) ? v : q(v);
+  // A date igdb-kit reads as text, one of its gifts over the raw API; a
+  // time of day stays in seconds.
+  if (f?.type === "timestamp") {
+    if (!/^\d+$/.test(v)) return q(v);
+    const n = Number(v);
+    return n % 86400 === 0 ? q(new Date(n * 1000).toISOString().slice(0, 10)) : v;
+  }
   return num(v) === null ? q(v) : v;
 }
 
 /** The constant igdb-kit generates for an id of a reference table, or null. */
 export type ConstOf = (field: string, id: string) => { name: string; key: string } | null;
 
+/** igdb-kit's constants, by reference table: `platforms` is `Platform`, its keys by id. */
+export type Consts = Record<string, { name: string; keys: Record<string, string> }>;
+
+/**
+ * The constants of a field's values. They are kept by table, so a field
+ * takes those of the table it points to (`game_type` those of `game_types`).
+ */
+export function constsOf(consts: Consts, field: (n: string) => FieldInfo | undefined): ConstOf {
+  return (f, id) => {
+    const t = consts[field(f)?.endpoint ?? f] ?? consts[f];
+    const key = t?.keys[id];
+    return t && key ? { name: t.name, key } : null;
+  };
+}
+
 export function kitCode(s: QueryState, field: (n: string) => FieldInfo | undefined, constOf: ConstOf) {
   const used = new Set<string>();
   const value = (c: Cond, v: string) => {
     const k = constOf(c.field, v);
-    if (!k) return kitValue(field(c.field), v);
+    if (!k || c.op === "named") return kitValue(field(c.field), v, c.op);
     used.add(k.name);
     return `${k.name}.${k.key}`;
   };
@@ -223,7 +253,10 @@ export function kitCode(s: QueryState, field: (n: string) => FieldInfo | undefin
 /** The Apicalypse body sent to IGDB: values of linked fields are already ids. */
 export function apicalypse(s: QueryState, field: (n: string) => FieldInfo | undefined) {
   const parts: string[] = [];
-  if (s.returns !== "count") parts.push(`fields ${s.select.length ? s.select.join(",") : "*"};`);
+  // As igdb-kit writes it: IGDB always sends the id, so it is not asked for,
+  // and with no field at all, the rows hold their id alone.
+  const asked = s.select.filter((f) => f !== "id");
+  if (s.returns !== "count" && asked.length) parts.push(`fields ${asked.join(",")};`);
   const w = s.where
     .filter((c) => noValue(c.op) || c.values.length)
     .map((c) => {
@@ -241,8 +274,13 @@ export function apicalypse(s: QueryState, field: (n: string) => FieldInfo | unde
           return `${c.field} ~ ${q(c.values[0] ?? "")}*`;
         case "endsWith":
           return `${c.field} ~ *${q(c.values[0] ?? "")}`;
+        case "named": {
+          // What toRequest() writes: the names, matched on the linked table.
+          // igdb-kit sends ids instead, once it has looked them up.
+          const each = c.values.map((v) => `${c.field}.name ~ ${q(v)}`);
+          return each.length > 1 ? `(${each.join(" | ")})` : (each[0] ?? "");
+        }
         case "any":
-        case "named":
         case "in":
           return `${c.field} = (${list})`;
         case "all":

@@ -1,12 +1,13 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RELAY, readCreds } from "@/lib/creds";
-import { BASE, type Result, rawOf, run } from "@/lib/engine";
+import { BASE, type KitError, type Result, rawOf, run } from "@/lib/engine";
 import { apicalypse, curlCode, fetchCode, highlight, kitCode, noValue } from "@/lib/query";
 import { runLive, type Shape } from "@/lib/relay";
 import { Braces, Check, Chevron, Copy, Find, Fold, Lines, Play } from "./icons";
 import { JsonView, TypeView } from "./json";
 import { Seg } from "./seg";
+import { SentList } from "./sent";
 import { useQ } from "./store";
 import { useTip } from "./tip";
 
@@ -82,7 +83,7 @@ export function CodePanel() {
       </div>
       <pre className="code">
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by highlight() */}
-        <code dangerouslySetInnerHTML={{ __html: highlight(code) }} />
+        <code dangerouslySetInnerHTML={{ __html: hanging(code) }} />
       </pre>
       {/* Said only when there is something to say: the head holds the actions. */}
       {(blocked || empty > 0) && (
@@ -102,6 +103,18 @@ export function CodePanel() {
   );
 }
 
+// A line too long for the panel wraps under its own start, two characters
+// in, as a formatter would indent it, never back at the left edge.
+function hanging(code: string) {
+  return code
+    .split("\n")
+    .map((l) => {
+      const n = (l.match(/^ */)?.[0].length ?? 0) + 2;
+      return `<span class="cl" style="padding-left:${n}ch;text-indent:-${n}ch">${highlight(l) || " "}</span>`;
+    })
+    .join("");
+}
+
 const RAW_NOTE: Partial<Record<string, string>> = {
   list: "The same rows igdb-kit gives when the query is awaited; IGDB adds the total in its x-count header.",
   count: "IGDB sends { count }; igdb-kit's count() returns the number.",
@@ -115,9 +128,6 @@ export function ResponsePanel() {
   // What igdb-kit returns first; what IGDB's API sends on demand, or when a
   // code tab without igdb-kit is chosen.
   const shape: Shape = src;
-  const shapeRef = useRef(shape);
-  shapeRef.current = shape;
-  const [liveShape, setLiveShape] = useState<Shape>("kit");
   const [res, setRes] = useState<Result | null>(first);
   // Until Try it runs, the panel shows the rows captured when the site was
   // built, labelled as an example: no status, no timing, nothing that reads
@@ -128,9 +138,20 @@ export function ResponsePanel() {
   const [ranFor, setRanFor] = useState(() => JSON.stringify(s));
   const stale = JSON.stringify(s) !== ranFor;
   const ranReturns = (JSON.parse(ranFor) as typeof s).returns;
-  // The example captured at build is igdb-kit's shape; the raw tabs show
-  // what IGDB sends for it.
-  const shown = !res ? null : !live && shape === "raw" ? rawOf(ranReturns, res.data) : res.data;
+  // One run holds both views. Before any run, the raw view is the example
+  // in IGDB's shape; after one, it is what IGDB answered to each request
+  // igdb-kit sent, and a list of them when there were several.
+  const sent = live ? res?.sent : undefined;
+  const many = shape === "raw" && sent !== undefined && sent.length > 1;
+  const kitErr = live && shape === "kit" ? res?.kitError : undefined;
+  const one = shape === "raw" && sent?.length === 1 ? sent[0] : undefined;
+  const shown = !res
+    ? null
+    : shape === "kit"
+      ? res.data
+      : sent
+        ? (one?.data ?? null)
+        : rawOf(ranReturns, res.data);
   const rowsOf = (d: unknown) =>
     Array.isArray(d)
       ? d
@@ -158,7 +179,6 @@ export function ResponsePanel() {
   sRef.current = s;
   const go = useCallback(
     (q: typeof s) => {
-      const as = shapeRef.current;
       setBusy(true);
       setFailed(null);
       // The real relay answers in under a second; past ten seconds the
@@ -166,15 +186,11 @@ export function ResponsePanel() {
       const late = new Promise<never>((_, no) =>
         setTimeout(() => no(new Error("IGDB did not answer within 10 seconds.")), 10000),
       );
-      const ask =
-        RELAY || readCreds()
-          ? runLive(q, as)
-          : run(q).then((r) => (as === "raw" ? { ...r, data: rawOf(q.returns, r.data) } : r));
+      const ask = RELAY || readCreds() ? runLive(q) : run(q);
       Promise.race([ask, late])
         .then((r) => {
           setRes(r);
           setLive(true);
-          setLiveShape(as);
           setView("json");
           setRanFor(JSON.stringify(q));
         })
@@ -189,13 +205,6 @@ export function ResponsePanel() {
   useEffect(() => {
     if (ran) go(sRef.current);
   }, [ran, go]);
-  // A change of tab after a run asks again in the other shape, for the
-  // same query: the answer on screen always matches the code beside it.
-  const ranRef = useRef(ranFor);
-  ranRef.current = ranFor;
-  useEffect(() => {
-    if (live && liveShape !== shape) go(JSON.parse(ranRef.current));
-  }, [shape, live, liveShape, go]);
   const text = useMemo(() => (shown === null ? "" : JSON.stringify(shown, null, 2)), [shown]);
   const { hov, el } = useTip();
   const counted = ranReturns === "count";
@@ -207,7 +216,7 @@ export function ResponsePanel() {
   const fmt = (n: number) => n.toLocaleString("en-US");
   // An awaited query and first() return rows without a total: only
   // withCount(), and IGDB's x-count header on the raw answer, give one.
-  const knownTotal = at.returns === "total" || (live ? liveShape : shape) === "raw";
+  const knownTotal = at.returns === "total" || shape === "raw";
   const range = listed
     ? `${fmt(at.offset + 1)}–${fmt(at.offset + res.count)}${knownTotal ? ` of ${fmt(res.total)}` : ""}`
     : "";
@@ -238,7 +247,6 @@ export function ResponsePanel() {
         live && !listed && res.trace.some((t) => t.detail?.startsWith("Served from the docs cache"))
           ? "from cache"
           : "",
-        gaps ? "some fields left out" : "",
       ]
         .filter(Boolean)
         .join(" · ")
@@ -246,7 +254,7 @@ export function ResponsePanel() {
   const details = res ? (
     <>
       {/* The call that gave this answer, kept out of the narrow bar. */}
-      {live && liveShape === "kit" && (
+      {live && shape === "kit" && (
         <span className="mb-1 block">
           {at.returns === "list" ? (
             <>The query awaited gives the rows, the shape your code gets.</>
@@ -276,7 +284,7 @@ export function ResponsePanel() {
             : ", in IGDB's order"}
           . limit {at.limit}, offset {at.offset}: page {fmt(Math.floor(at.offset / at.limit) + 1)}
           {knownTotal ? ` of ${fmt(Math.ceil(res.total / at.limit))}` : ""}.{" "}
-          {live && liveShape === "raw"
+          {live && shape === "raw"
             ? "IGDB sends the total in the x-count header, beside the rows."
             : "To read them all, igdb-kit's iterate() pages by id."}
         </span>
@@ -326,7 +334,7 @@ export function ResponsePanel() {
           </span>
         )}
         {/* Said in the bar, not in a banner over the answer. */}
-        {stale && !busy && hasRows && (
+        {stale && live && !busy && hasRows && (
           <button
             type="button"
             className="link-btn stale-btn"
@@ -438,7 +446,15 @@ export function ResponsePanel() {
         )}
       </div>
       {/* Where the two answers differ, said once above the raw one. */}
-      {shape === "raw" && RAW_NOTE[ranReturns] && <div className="raw-note">{RAW_NOTE[ranReturns]}</div>}
+      {shape === "raw" && !many && !one?.status.toString().startsWith("4") && RAW_NOTE[ranReturns] && (
+        <div className="raw-note">{RAW_NOTE[ranReturns]}</div>
+      )}
+      {shape === "raw" && one && one.status >= 400 && (
+        <div className="raw-note">
+          igdb-kit stopped this query before sending it. Written by hand and sent as is, IGDB answers{" "}
+          {one.status}:
+        </div>
+      )}
       {el}
       {busy && view === "json" && <Skeleton />}
       {!busy && failed && view === "json" && (
@@ -451,21 +467,53 @@ export function ResponsePanel() {
           </div>
         </div>
       )}
-      {!busy && !failed && res && hasRows && view === "json" && (
-        <>
-          <JsonView key={ranFor} data={shown} find={find ?? ""} collapse={collapse} endpoint={s.endpoint} />
-        </>
+      {!busy && !failed && res && view === "json" && many && sent && (
+        <SentList key={ranFor} sent={sent} endpoint={s.endpoint} />
+      )}
+      {!busy && !failed && res && view === "json" && kitErr && <KitErrorView error={kitErr} />}
+      {!busy && !failed && res && (hasRows || one) && view === "json" && !many && !kitErr && (
+        <JsonView key={ranFor} data={shown} find={find ?? ""} collapse={collapse} endpoint={s.endpoint} />
+      )}
+      {!busy && !failed && res && view === "json" && shape === "raw" && sent?.length === 0 && (
+        <div className="empty">igdb-kit stopped this query before sending it, and IGDB was not asked.</div>
       )}
       {view === "type" && <TypeView endpoint={s.endpoint} />}
-      {!busy && !failed && !hasRows && view === "json" && (
-        <div className="empty">
-          {live
-            ? `No ${s.endpoint.replace(/_/g, " ")} match this query. Loosen a condition and try again.`
-            : "No example for this query yet. Press Try it to run it, or open Type to see the shape of the answer."}
-        </div>
-      )}
+      {!busy &&
+        !failed &&
+        !hasRows &&
+        !kitErr &&
+        !one &&
+        !many &&
+        !(shape === "raw" && sent?.length === 0) &&
+        view === "json" && (
+          <div className="empty">
+            {live
+              ? `No ${s.endpoint.replace(/_/g, " ")} match this query. Loosen a condition and try again.`
+              : "No example for this query yet. Press Try it to run it, or open Type to see the shape of the answer."}
+          </div>
+        )}
       {!RELAY && <link rel="prefetch" href={`${BASE}/sample/${s.endpoint}.json`} />}
     </section>
+  );
+}
+
+// What igdb-kit threw before sending anything: the visitor's query is the
+// cause, so it is said as igdb-kit says it, with its suggestions.
+function KitErrorView({ error }: { error: KitError }) {
+  return (
+    <div className="kit-error" role="alert">
+      <p>
+        <b className="mono">{error.name}</b> {error.message}
+      </p>
+      {error.suggestions && error.suggestions.length > 0 && (
+        <p className="note">Did you mean: {error.suggestions.join(", ")}?</p>
+      )}
+      <p className="note">
+        {error.before
+          ? "igdb-kit sent nothing to IGDB. Raw API shows what IGDB answers to the same query written by hand."
+          : "Raw API shows the requests igdb-kit sent before it stopped, and IGDB's answers."}
+      </p>
+    </div>
   );
 }
 
