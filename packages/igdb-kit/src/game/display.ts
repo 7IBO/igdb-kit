@@ -304,8 +304,8 @@ export interface EventTime {
  * ```ts
  * const event = await igdb.events
  *   .select("name", "start_time", "end_time", "time_zone")
- *   .findByIdOrThrow(1);
- * eventTime(event, { locale: "fr-FR", timeZone: "Europe/Paris" }).text; // "10 juin 2026, 19:00 UTC+2"
+ *   .findByIdOrThrow(1121); // Day of the Devs 2026, in Los Angeles
+ * eventTime(event, { locale: "fr-FR", timeZone: "Europe/Paris" }).text; // "6 juin 2026, 00:00 UTC+2"
  * ```
  */
 export function eventTime<E extends object>(

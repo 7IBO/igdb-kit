@@ -173,10 +173,11 @@ interface Prepared<G> {
  *
  * ```ts
  * const games = await igdb.games
- *   .select(...duplicateFields())
- *   .where('name = ("Hades")')
- *   .execute();
- * duplicateCandidates(games); // [{ games: [a, b], score: 0.95, reasons: ["name", "year", ...], conflicts: [] }]
+ *   .select("name", ...duplicateFields())
+ *   .where((g) => g.developedBy("FromSoftware"))
+ *   .limit(500);
+ * duplicateCandidates(games).map((d) => d.games.map((g) => g.name));
+ * // [["King's Field", "King's Field II"]]: score 0.7, by their alternative names
  * ```
  */
 export function duplicateCandidates<G extends { id: number }>(
