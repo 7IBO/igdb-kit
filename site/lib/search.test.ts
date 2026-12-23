@@ -7,6 +7,16 @@ import { entries, pages } from "./search-index";
 const pool: Item[] = [...(await pages()), ...(await entries())];
 const names = (text: string) => find(pool, text).map((i) => i.title);
 
+test("two results of a kind are never one for the list that shows them", () => {
+  // Its key: when it was the address alone, lt() stayed above limit() from the letter before (23/12).
+  const seen = new Map<string, number>();
+  for (const i of pool) {
+    const key = `${i.kind}: ${i.title} ${i.href}`;
+    seen.set(key, (seen.get(key) ?? 0) + 1);
+  }
+  expect([...seen].filter(([, n]) => n > 1).map(([key]) => key)).toEqual([]);
+});
+
 test("the name typed comes first", () => {
   for (const [text, first] of [
     ["and", "and()"],

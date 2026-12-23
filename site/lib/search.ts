@@ -53,19 +53,10 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["Send a request", "openapi.json"],
   ],
   [["swagger", "openapi", "json schema"], ["openapi.json"]],
+  [["free", "pricing", "terms", "legal", "attribution", "commercial", "commercial use"], ["Terms"]],
   [
-    [
-      "free",
-      "pricing",
-      "license",
-      "licence",
-      "terms",
-      "legal",
-      "attribution",
-      "commercial",
-      "commercial use",
-    ],
-    ["Terms"],
+    ["license", "licence", "mit", "open source"],
+    ["What it asks of you", "Terms"],
   ],
   [["chatgpt", "claude", "cursor", "copilot", "ai", "llm", "llms.txt", "agents.md"], ["With an AI"]],
   [["migrate", "migration"], ["Moving to igdb-kit"]],
@@ -77,6 +68,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["axios", "fetch"],
     ["Send a request", "From fetch"],
   ],
+  [["reference", "endpoints", "tables", "fields", "data model"], ["All endpoints"]],
   [["upgrade", "breaking changes", "release notes", "what's new", "versions"], ["Changelog"]],
   // Running
   [
@@ -92,7 +84,19 @@ export const SAID: [typed: string[], titles: string[]][] = [
   ],
   [["logs", "logging", "monitoring", "metrics", "alert"], ["What to watch"]],
   [
-    ["database", "dump", "store games", "download games", "copy games", "mirror", "backup", "sql", "csv"],
+    [
+      "database",
+      "dump",
+      "store games",
+      "download games",
+      "copy games",
+      "every game",
+      "export",
+      "mirror",
+      "backup",
+      "sql",
+      "csv",
+    ],
     ["Local copy", "sync()"],
   ],
   [
@@ -135,10 +139,13 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["RateLimitError", "What IGDB allows", "Limits and errors"],
   ],
   [
-    ["rate limit", "requests per second", "throttle", "quota", "limits"],
+    ["rate limit", "requests per second", "throttle", "quota"],
     ["What IGDB allows", "RateLimitError", "Limits and errors"],
   ],
-  [["500", "502", "503"], ["NetworkError"]],
+  // The number of rows as well as the number of requests.
+  [["limit"], ["limit()", "What IGDB allows", "Limits and errors"]],
+  [["500"], ["NetworkError", "limit()"]],
+  [["502", "503"], ["NetworkError"]],
   [
     ["empty", "empty array", "empty list", "no results", "returns nothing", "[]"],
     ["Limits and errors", "Replaced fields"],
@@ -172,7 +179,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
   ],
   [
     ["n+1", "one query per game", "many games at once", "bulk"],
-    ["Rows that link to a game", "findByGames()", "Send queries together"],
+    ["Rows that point to a game", "findByGames()", "Send queries together"],
   ],
   [
     ["dlc", "dlcs", "expansion", "expansions", "edition", "editions", "remake", "remakes", "remaster"],

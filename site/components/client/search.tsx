@@ -75,9 +75,16 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
     setText("");
   }, []);
   useBackCloses(open, close);
-  // A page change closes the window, which stays mounted across navigations.
+  // A page change closes the window, which stays mounted across navigations. A result of the page
+  // already open changes none: it closes the window itself, and the page's own goes to its top.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the page is what it waits for
   useEffect(close, [path]);
+  const chosen = (href: string) => {
+    const [page, part] = href.split("#");
+    if (page !== path) return;
+    close();
+    if (!part) window.scrollTo(0, 0);
+  };
   useEffect(() => {
     if (open) loadIndex().then((all) => setMore(all));
   }, [open]);
@@ -154,7 +161,7 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
-                placeholder={phone ? "Search the docs" : "Search guides, tables, fields, methods, enums"}
+                placeholder={phone ? "Search the docs" : "Search guides, endpoints, fields, functions, enums"}
                 value={text}
                 aria-controls="search-res"
                 aria-activedescendant={found[active] ? `sr-${active}` : undefined}
@@ -171,7 +178,10 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
                     e.preventDefault();
                     setActive((a) => Math.max(a - 1, 0));
                   }
-                  if (e.key === "Enter" && found[active]) router.push(found[active].href);
+                  if (e.key === "Enter" && found[active]) {
+                    router.push(found[active].href);
+                    chosen(found[active].href);
+                  }
                   // With no word selected in the field, there is nothing else to copy.
                   const { selectionStart: from, selectionEnd: to } = e.currentTarget;
                   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c" && from === to)
@@ -199,14 +209,21 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
                     <div className="res-h">{HEAD[k]}</div>
                     {list.map(({ i, n }) => (
                       <div
-                        key={i.href}
+                        // Nine operators open one part: by its address alone, a result of the letter before stayed.
+                        key={`${i.title} ${i.href}`}
                         role="none"
                         className="res-row"
                         data-active={n === active && (marks.length || !phone) ? "" : undefined}
                         onMouseMove={() => setActive(n)}
                         ref={n === active ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
                       >
-                        <Link id={`sr-${n}`} role="option" aria-selected={n === active} href={i.href}>
+                        <Link
+                          id={`sr-${n}`}
+                          role="option"
+                          aria-selected={n === active}
+                          href={i.href}
+                          onNavigate={() => chosen(i.href)}
+                        >
                           <span className={MONO.has(i.kind) ? "mono" : undefined}>{hit(i.title, marks)}</span>
                           {i.kind === "Endpoint" && i.name && <small className="mono">{i.name}</small>}
                           {i.in && <small>{i.kind === "Enum" ? hit(i.in, marks) : i.in}</small>}
@@ -240,8 +257,8 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
               })}
               {found.length === 0 && (
                 <div className="empty">
-                  Nothing matches “{text}”. Try a table, a field or a method, like covers, first_release_date
-                  or withCount.
+                  Nothing matches “{text}”. Try an endpoint, a field or a method, like covers,
+                  first_release_date or withCount.
                 </div>
               )}
             </div>

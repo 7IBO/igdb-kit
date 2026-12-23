@@ -31,6 +31,7 @@ export async function pages(): Promise<Item[]> {
         })),
     ),
     { title: "All functions", name: "functions helpers methods", href: "/functions", kind: "Start" },
+    { title: "All endpoints", name: "api reference", href: "/reference", kind: "Start" },
     { title: "Changelog", name: "versions releases breaking changes", href: "/changelog", kind: "Start" },
     { title: "openapi.json", name: "openapi swagger specification", href: "/openapi.json", kind: "Start" },
     { title: "Enums", name: "enums constants values ids", href: "/reference/enums", kind: "Endpoint" },
@@ -43,13 +44,19 @@ export async function pages(): Promise<Item[]> {
   ];
 }
 
+/** The words of a guide's Markdown, its code as written: `total_rating`, `a > 80`, `*"zelda"*`. */
 const plain = (md: string) =>
   md
     .replace(/```[\s\S]*?```/g, " ")
     // The line of dashes under a table's headers says nothing.
     .replace(/^\|[\s|:-]+\|$/gm, " ")
+    .replace(/^(#+|>|-|\d+\.) /gm, "")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .replace(/[`*_>#|]/g, " ")
+    .replace(/\*\*/g, "")
+    // The lines of a table go, a bar to read is written `\|`.
+    .replace(/(?<!\\)\|/g, " ")
+    .replace(/\\\|/g, "|")
+    .replace(/`/g, "")
     .replace(/\s+/g, " ")
     .trim();
 
