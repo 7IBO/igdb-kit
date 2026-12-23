@@ -53,8 +53,8 @@ A raw condition also works on a query typed over several endpoints, such as `igd
 
 Each field only offers the operators that fit its type, and enum fields only accept their values. Three filters have the right type and are still refused by IGDB in every form: the typed builder throws a `QueryError` before the request.
 
-- a decimal, on the ratings too: for `g.rating.gte(89.5)`, filter on `g.rating.gte(89)`, then compare the rows you read;
-- `popularity_primitives.value`: filter on `popularity_type`, since each metric has its own scale, `.sort("value", "desc")` and page with `limit()` and `offset()`, or use [`popular()`](popularity.md);
+- a decimal, on the ratings too: for a minimum of 89.5, filter on `g.rating.gte(89)`, for a maximum on `g.rating.lte(90)`, then compare the rows you read;
+- `popularity_primitives.value`, but for `isNull()` and `notNull()`: filter on `popularity_type`, since each metric has its own scale, `.sort("value", "desc")` and page with `limit()` and `offset()`, or use [`popular()`](popularity.md);
 - a part of a `checksum`: `eq()`, `ne()`, `in()` and `notIn()` compare it in full.
 
 ### Relations by name

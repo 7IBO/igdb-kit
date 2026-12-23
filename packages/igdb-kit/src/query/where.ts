@@ -279,7 +279,7 @@ function kindOps(path: string, kind: FieldKind | undefined): Record<string, (...
 const whole = (path: string) => (value: Value) => {
   if (typeof value === "number" && Number.isFinite(value) && !Number.isInteger(value))
     throw new QueryError(
-      `IGDB takes whole numbers only in a filter, got ${value} for ${path}: filter on a whole number, then compare the rows you read`,
+      `IGDB takes whole numbers only in a filter, got ${value} for ${path}: filter on ${Math.floor(value)} for a minimum or ${Math.ceil(value)} for a maximum, then compare the rows you read`,
     );
   return value;
 };
