@@ -7,6 +7,7 @@ import { usePhone } from "@/lib/phone";
 import { article } from "@/lib/query";
 import { menu, sheet } from "../ui/menu";
 import { SheetContent, surface } from "../ui/popover";
+import { Clear } from "./clear";
 import { Check, Close, Find, Plus } from "./icons";
 
 export type Token = { value: string; label: string; title?: string };
@@ -113,6 +114,7 @@ export function TokenField({
                   onEnter();
                 }}
               />
+              <Clear of={text} onClear={() => onText("")} />
             </div>
             <div className={sheet.list} role="listbox" aria-multiselectable aria-label={`${noun} names`}>
               {choices.map((c, i) => (

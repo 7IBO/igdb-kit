@@ -62,6 +62,9 @@ export function schema() {
   return schemaP;
 }
 
+/** The order of a list of names: "PlayStation 2" before "PlayStation 10", "_3DO" among the figures. */
+export const az = new Intl.Collator("en", { numeric: true, ignorePunctuation: true });
+
 export type RefRow = {
   id: number;
   /** igdb-kit's name for it, where IGDB's has a typo or no capital. */

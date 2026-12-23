@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import tables from "../../packages/igdb-kit/codegen/reference-tables.json";
 import { createLabels, en } from "../../packages/igdb-kit/src/i18n/index.ts";
 import { allEndpoints, fields, USED } from "../lib/schema.ts";
-import { rowLabel } from "../lib/tables.ts";
+import { az, rowLabel } from "../lib/tables.ts";
 import { functions, runnable } from "./functions.ts";
 
 const pub = fileURLToPath(new URL("../public/", import.meta.url));
@@ -46,10 +46,9 @@ for (const m of src.matchAll(
 }
 await writeFile(`${pub}consts.json`, JSON.stringify(consts));
 
-// The rows from A to Z, wherever they are listed: by use or by id, a reader
-// saw no order at all (23/12). A name is the one igdb-kit's label() gives,
-// "Worldwide" where IGDB writes "worldwide".
-const az = new Intl.Collator("en", { numeric: true, ignorePunctuation: true });
+// The rows from A to Z: a list of names alone, like a condition's, shows no
+// other order. A name is the one igdb-kit's label() gives, "Worldwide" where
+// IGDB writes "worldwide".
 const labels = createLabels([en]);
 /** Rows past which a list opens on the most used: 219 platforms, against 23 genres. */
 const LONG = 40;

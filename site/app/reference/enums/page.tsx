@@ -1,21 +1,20 @@
 import Link from "next/link";
 import { Breaks } from "@/components/breaks";
+import { Values } from "@/components/client/values";
 import { Doc } from "@/components/doc";
 import { Sidebar } from "@/components/sidebar";
 import { Trail } from "@/components/trail";
-import { Values } from "@/components/values";
-import { type Enum, enums } from "@/lib/enums";
+import { type Enum, enums, LONG } from "@/lib/enums";
 import { guides, render } from "@/lib/md";
 import { ENUMS } from "@/lib/seo";
 import { pageMeta } from "@/lib/site";
 
 export const metadata = pageMeta("/reference/enums", ENUMS.title, ENUMS.description);
 
-/** Past this many, an enum shows its most used values, or its first ones, and leads to its table for the rest. */
-const WHOLE = 40;
+/** What a long enum shows here, its most used values or its first ones: its table has the rest. */
 const FIRST = 12;
 
-const intro = (count: number, values: number) => `# Enums
+const intro = (count: number, values: number, translated: number) => `# Enums
 
 IGDB keeps its fixed values in tables, by id. igdb-kit exports ${count} of them as typed constants, ${values.toLocaleString("en-US")} values in all: write the name, the id goes out, with no request to look it up. Click a constant to copy it.
 
@@ -28,20 +27,20 @@ await igdb.games
   .where((g) => g.game_type.eq(GameType.MainGame));
 \`\`\`
 
-The names are the ones \`label()\` gives to show a value to a reader, in English here and in eight other languages: see [Languages and labels](/functions/languages#label).
+${translated} of them also have names to show in an app, in nine languages: choose one at the top of a table. They are what [\`label("genres", Genre.Shooter, "fr")\`](/functions/languages#label) returns.
 `;
 
 const fieldHref = (path: string) => `/reference/${path.split(".")[0]}#field-${path.split(".")[1]}`;
 
 function Card({ of }: { of: Enum }) {
   const count = of.values.length;
-  const shown = count <= WHOLE ? of.values : of.top.length ? of.top : of.values.slice(0, FIRST);
+  const shown = count <= LONG ? of.values : of.top.length ? of.top : of.values.slice(0, FIRST);
   const fields = of.used.slice(0, 3);
   return (
-    <section className="mt-8" aria-labelledby={of.name}>
-      <h3 id={of.name} className="mono">
+    <section aria-labelledby={of.name}>
+      <h2 id={of.name} className="mono">
         <Breaks>{of.name}</Breaks>
-      </h3>
+      </h2>
       <p className="mt-1 text-secondary-foreground">
         {of.about} In{" "}
         {fields.map((f, i) => (
@@ -58,7 +57,13 @@ function Card({ of }: { of: Enum }) {
         {shown.length < count &&
           ` Here, ${of.top.length ? `the ${shown.length} most used` : `the first ${shown.length}`} of ${count}.`}
       </p>
-      <Values of={of.name} rows={shown} />
+      <Values
+        of={of.name}
+        table={of.table}
+        rows={shown}
+        by={shown.length < count ? undefined : "id"}
+        translated={of.translated}
+      />
       {shown.length < count && (
         <p className="mt-3">
           <Link href={`/reference/${of.table}#c-h`}>All {count} values, from A to Z</Link>
@@ -69,19 +74,14 @@ function Card({ of }: { of: Enum }) {
 }
 
 export default async function Page() {
-  const groups = await enums();
-  const all = groups.flatMap((g) => g.enums);
+  const all = await enums();
   const text = intro(
     all.length,
     all.reduce((n, e) => n + e.values.length, 0),
+    all.filter((e) => e.translated).length,
   );
-  const markdown = `${text}\n${groups
-    .map(
-      (g) =>
-        `## ${g.label}\n\n${g.enums
-          .map((e) => `### ${e.name}\n\n${e.values.map((v) => `- ${e.name}.${v.key} = ${v.id}`).join("\n")}`)
-          .join("\n\n")}`,
-    )
+  const markdown = `${text}\n${all
+    .map((e) => `## ${e.name}\n\n${e.values.map((v) => `- ${e.name}.${v.key} = ${v.id}`).join("\n")}`)
     .join("\n\n")}\n`;
   return (
     <div className="lay">
@@ -100,13 +100,8 @@ export default async function Page() {
           toc={all.map((e) => ({ id: e.name, title: e.name }))}
         >
           <div className="prose">
-            {groups.map((g) => (
-              <section key={g.label}>
-                <h2>{g.label}</h2>
-                {g.enums.map((e) => (
-                  <Card key={e.name} of={e} />
-                ))}
-              </section>
+            {all.map((e) => (
+              <Card key={e.name} of={e} />
             ))}
           </div>
         </Doc>

@@ -4,6 +4,7 @@ import { readCreds } from "@/lib/creds";
 import type { Exchange } from "@/lib/exchanges";
 import { CLOSED, fieldAt, type Schema } from "@/lib/links";
 import {
+  type Cond,
   type ConstOf,
   type Consts,
   checkState,
@@ -22,6 +23,8 @@ type Ctx = {
   fields: FieldInfo[];
   /** Whether IGDB searches the table by words. */
   searchable: boolean;
+  /** The tables that link to this one, which has no field for them, each with its page. */
+  pointing: Pointed[];
   /** A field of the table, of a table it links to ("release_dates.platform"), or one of igdb-kit's filters. */
   field: (n: string) => FieldInfo | undefined;
   refs: Record<string, RefRow[]> | null;
@@ -50,6 +53,10 @@ type Ctx = {
   lastRun: LastRun | null;
   setLastRun: (r: LastRun | null) => void;
 };
+const ON_LIST: Partial<Record<Cond["op"], Cond["op"]>> = { in: "any", notIn: "none" };
+const ON_ONE: Partial<Record<Cond["op"], Cond["op"]>> = { any: "in", none: "notIn" };
+
+export type Pointed = { table: string; href: string };
 export type Src = "kit" | "raw";
 export type Tab = "kit" | "apicalypse" | "curl" | "fetch";
 const C = createContext<Ctx | null>(null);
@@ -65,12 +72,14 @@ export function Provider({
   consts,
   fields,
   searchable,
+  pointing,
   children,
 }: {
   initial: QueryState;
   consts: Consts;
   fields: FieldInfo[];
   searchable: boolean;
+  pointing: Pointed[];
   children: React.ReactNode;
 }) {
   const [s, setS] = useState(initial);
@@ -149,8 +158,9 @@ export function Provider({
         // A value that does not fit is left out and said: the condition
         // gone without a word, the query asked for more than the link did.
         wrong[i + 1] = values.map((v) => valueError(f, c.op, v)).find(Boolean) ?? null;
-        // "in" on a list is "any": written by hand, the form had no name for it.
-        const op = f?.array && c.op === "in" ? "any" : f?.array && c.op === "notIn" ? "none" : c.op;
+        // "in" on a list is "any", and "any" on one value is "in": written by
+        // hand, the form had no name for it.
+        const op = (f && (f.array ? ON_LIST : ON_ONE)[c.op]) ?? c.op;
         return { ...c, op, id: i + 1, values: values.filter((v) => !valueError(f, op, v)) };
       });
       setErrors(wrong);
@@ -199,6 +209,7 @@ export function Provider({
       },
       fields,
       searchable,
+      pointing,
       field,
       refs,
       label,
@@ -224,6 +235,7 @@ export function Provider({
     all,
     initial.endpoint,
     searchable,
+    pointing,
     fields,
     refs,
     ran,

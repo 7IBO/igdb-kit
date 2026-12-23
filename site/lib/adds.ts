@@ -2,9 +2,11 @@
 // on its reference page, each line with the guide section that shows it.
 // The lines come from the guides; a table not listed gets the common lines.
 import { IMAGES } from "./images";
+import { rowsHref } from "./links";
 import { fields } from "./schema";
 
-export type Add = { code: string; text: string; guide: string };
+/** `href` leads elsewhere than to a guide: to the query itself, ready to run. */
+export type Add = { code: string; text: string; guide: string; href?: string };
 
 const G = {
   read: "queries#reading-results",
@@ -125,6 +127,19 @@ const BY: Record<string, Add[]> = {
       code: 'named("PS5")',
       text: "Games by platform, by its name.",
       guide: G.named,
+    },
+  ],
+  platform_families: [
+    {
+      code: "findBy()",
+      text: "The platforms of every family, in one request.",
+      guide: G.byGames,
+    },
+    {
+      code: "g.platforms.platform_family",
+      text: "Games on any PlayStation, in one condition.",
+      guide: G.games,
+      href: rowsHref({ table: "games", field: "platforms.platform_family", list: false }, 1),
     },
   ],
   genres: [{ code: 'named("RPG")', text: "Games by genre, by its name.", guide: G.named }],

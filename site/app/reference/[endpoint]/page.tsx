@@ -3,12 +3,13 @@ import path from "node:path";
 import Link from "next/link";
 import { Fragment } from "react";
 import { Breaks } from "@/components/breaks";
+import { Values } from "@/components/client/values";
 import { Playground } from "@/components/playground";
 import { Sidebar } from "@/components/sidebar";
 import { Trail } from "@/components/trail";
-import { Values } from "@/components/values";
 import { addsOf } from "@/lib/adds";
-import { valuesOf } from "@/lib/enums";
+import { translated, valuesOf } from "@/lib/enums";
+import { rowsHref } from "@/lib/links";
 import { guides } from "@/lib/md";
 import { opensOn } from "@/lib/opens";
 import type { QueryState } from "@/lib/query";
@@ -76,27 +77,38 @@ const guideHref = (g: string) => {
 
 // A reference table's rows, each with the constant igdb-kit generates for
 // it: what to write in code instead of its id.
-async function constantsCard(endpoint: string) {
+async function constantsOf(endpoint: string) {
   const read = (f: string) => readFile(path.join(process.cwd(), "public", f), "utf8").then(JSON.parse);
   const consts = (await read("consts.json"))[endpoint] as
     | { name: string; keys: Record<string, string> }
     | undefined;
   if (!consts) return null;
-  const rows = valuesOf(((await read("ref.json"))[endpoint] ?? []) as RefRow[], consts.keys);
-  return (
+  const rows = ((await read("ref.json"))[endpoint] ?? []) as RefRow[];
+  const { values, by } = valuesOf(rows, consts.keys);
+  const top = rows.find((r) => r.top === 1)?.id;
+  const sample = values.find((v) => v.id === top) ?? values[0];
+  const card = (
     <section className="card consts" aria-labelledby="c-h">
       <h2 id="c-h">Constants</h2>
       <p className="sub">
         Write{" "}
         <code className="mono name">
-          <Breaks>{`${consts.name}.${rows[0]?.key}`}</Breaks>
+          <Breaks>{`${consts.name}.${sample?.key}`}</Breaks>
         </code>{" "}
         in place of its id: typed, and with no request. A click on a constant copies it. The other tables'
         values are in <Link href="/reference/enums">Enums</Link>.
       </p>
-      <Values of={consts.name} rows={rows} anchors />
+      <Values
+        of={consts.name}
+        table={endpoint}
+        rows={values}
+        by={by}
+        translated={translated(endpoint)}
+        anchors
+      />
     </section>
   );
+  return { sample, card };
 }
 
 export default async function Page({ params }: { params: Promise<{ endpoint: string }> }) {
@@ -105,6 +117,11 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
   const consts = JSON.parse(await readFile(path.join(process.cwd(), "public", "consts.json"), "utf8"));
   const adds = addsOf(endpoint, consts[endpoint]?.name);
   const rel = relations(endpoint);
+  const { sample, card } = (await constantsOf(endpoint)) ?? {};
+  const pointing = [...new Map(rel.oneWay.map((p) => [p.table, p])).values()].map((p) => ({
+    table: p.table,
+    href: sample ? rowsHref(p, sample.id) : `/reference/${p.table}#field-${p.field}`,
+  }));
   const group = sideGroups.find((g) => g.endpoints.includes(endpoint))?.label ?? "All endpoints";
   const g = GUIDES[endpoint];
   const relationsCard = (
@@ -137,13 +154,18 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
         ))}
       </div>
       {rel.from.length > 0 && <div className="small-h">Linked from</div>}
-      <div className="links">
-        {rel.from.map((p) => (
-          <Link key={p} href={`/reference/${p.split(".")[0]}#field-${p.split(".")[1]}`}>
-            <Breaks>{p}</Breaks>
+      {rel.from.map((p) => (
+        <div className="rel" key={`${p.table}.${p.field}`}>
+          <Link href={`/reference/${p.table}#field-${p.field}`}>
+            <Breaks>{`${p.table}.${p.field}`}</Breaks>
           </Link>
-        ))}
-      </div>
+          {sample && p.table !== "search" && (
+            <Link className="sans" href={rowsHref(p, sample.id)}>
+              Try it with {sample.label}
+            </Link>
+          )}
+        </div>
+      ))}
       {!rel.renamed.length && !rel.same.length && !rel.from.length && (
         <div className="empty">No table links to or from {endpoint}.</div>
       )}
@@ -165,10 +187,11 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
           fields={list}
           groups={groupsOf(endpoint, list)}
           searchable={searchable(endpoint)}
+          pointing={pointing}
           counted={COUNTED}
           relations={
             <>
-              {await constantsCard(endpoint)}
+              {card}
               {relationsCard}
             </>
           }
@@ -178,7 +201,7 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
               <ul>
                 {adds.slice(0, 4).map((a) => (
                   <li key={a.code}>
-                    <Link href={guideHref(a.guide)}>
+                    <Link href={a.href ?? guideHref(a.guide)}>
                       <code className="mono">{a.code}</code>
                     </Link>{" "}
                     {a.text}
@@ -192,7 +215,7 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
                   {adds.slice(4).map((a, i) => (
                     <span key={a.code}>
                       {i ? ", " : ""}
-                      <Link href={guideHref(a.guide)} title={a.text}>
+                      <Link href={a.href ?? guideHref(a.guide)} title={a.text}>
                         <code className="mono">{a.code}</code>
                       </Link>
                     </span>

@@ -10,7 +10,9 @@ import { setOf } from "@/lib/sets";
 import { schema } from "@/lib/tables";
 import { Breaks } from "../breaks";
 import { menu, sheet } from "../ui/menu";
+import { Clear } from "./clear";
 import { Check, Chevron, Find } from "./icons";
+import { PointsHere } from "./points-here";
 import { useQ } from "./store";
 import { useTip } from "./tip";
 
@@ -381,6 +383,13 @@ export function FieldMenu({
             setActive(0);
           }}
         />
+        <Clear
+          of={text}
+          onClear={() => {
+            setText("");
+            setActive(0);
+          }}
+        />
       </div>
       <div
         className={phone ? sheet.list : cn(menu.list, "min-h-0 flex-1")}
@@ -473,6 +482,7 @@ export function FieldMenu({
           </div>
         )}
       </div>
+      {!inside && <PointsHere className={phone ? sheet.foot : menu.foot} />}
       {el}
     </div>
   );

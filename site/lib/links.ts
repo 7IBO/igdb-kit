@@ -7,6 +7,15 @@ import type { FieldInfo } from "./query";
 
 export type Schema = Record<string, FieldInfo[]>;
 
+/** A field of another table that holds ids of this one: platform_family of platforms, for platform_families. */
+export type Pointing = { table: string; field: string; list: boolean };
+
+/** The page of the other table, asked for the rows linked to one id. */
+export const rowsHref = ({ table, field, list }: Pointing, id: number) =>
+  `/reference/${table}?q=${encodeURIComponent(
+    JSON.stringify({ where: [{ field, op: list ? "any" : "eq", values: [String(id)] }] }),
+  )}`;
+
 // The tables whose rows no `name` field names, or where another field is
 // the one people read: a video's name is "Trailer".
 const MAIN: Record<string, string> = {

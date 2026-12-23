@@ -4,6 +4,8 @@ import { useState } from "react";
 import { counts } from "@/lib/advice";
 import type { FieldInfo } from "@/lib/query";
 import { Breaks } from "../breaks";
+import { Clear } from "./clear";
+import { PointsHere } from "./points-here";
 import { Seg } from "./seg";
 import { useQ } from "./store";
 import { useTip } from "./tip";
@@ -64,13 +66,16 @@ export function FieldsCard({
         {total} fields, in IGDB&apos;s words. Shares counted on {counted}.
       </p>
       <div className="fhead">
-        <input
-          className="ctl"
-          placeholder="Filter fields and descriptions"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          aria-label="Filter fields"
-        />
+        <span className="clear-in">
+          <input
+            className="ctl"
+            placeholder="Filter fields and descriptions"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            aria-label="Filter fields"
+          />
+          <Clear of={text} onClear={() => setText("")} />
+        </span>
         <Seg
           label="Show"
           options={[
@@ -113,6 +118,7 @@ export function FieldsCard({
           </details>
         );
       })}
+      <PointsHere className="sub mt-4 mb-0" />
     </section>
   );
 }

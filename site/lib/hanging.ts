@@ -7,6 +7,8 @@ import { highlight } from "./query";
 const wordBreaks = (html: string) =>
   html
     .replace(/(\w{3,})\.(?=\w{3,})(?![^<]*>)/g, "$1<wbr>.")
+    // The same dot in code, where it has a colour: PlatformFamily.PlayStation.
+    .replace(/(\w{3,})(<span class="t-p">\.<\/span>)(?=\w{3,}|<span class="t-f">)/g, "$1<wbr>$2")
     // The one name wider than a phone's line: rating_content_descriptions.
     .replace(/(\w{12,}_)(?=\w{10,})(?![^<]*>)/g, "$1<wbr>")
     // A quoted name keeps its comma, and goes to the next line whole while it fits there.

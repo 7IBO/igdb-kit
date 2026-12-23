@@ -9,6 +9,9 @@ export type Advice = {
 };
 
 export const ADVICE: Record<string, Advice> = {
+  "platforms.platform_family": {
+    say: "Set on 84 of 220 platforms: PC and Mac have none, and Linux holds Android and Google Stadia.",
+  },
   "games.franchise": {
     say: "Rarely set, and always in franchises too.",
     use: "franchises",

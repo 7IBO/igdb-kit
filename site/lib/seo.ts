@@ -229,7 +229,7 @@ export const endpointTitle = (e: string) =>
 /** A table IGDB does not describe gets one sentence built from what links to it. */
 export function leadOf(endpoint: string): string {
   if (leads[endpoint]) return leads[endpoint];
-  const from = [...new Set(relations(endpoint).from.map((p) => p.split(".")[0]))].slice(0, 3);
+  const from = [...new Set(relations(endpoint).from.map((p) => p.table))].slice(0, 3);
   const row = rowName(endpoint).toLowerCase();
   return from.length ? `One row per ${row}, read through ${from.join(", ")}.` : `One row per ${row}.`;
 }

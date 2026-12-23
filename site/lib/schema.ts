@@ -4,6 +4,7 @@ import { endpointNames, endpointSchema } from "../../packages/igdb-kit/src/schem
 import fill from "../data/fill.json";
 import { ADVICE } from "./advice";
 import { gameGroups } from "./groups";
+import type { Pointing } from "./links";
 import { KIT_FILTERS } from "./query";
 import side from "./side.json";
 
@@ -168,12 +169,15 @@ export function relations(endpoint: string) {
     .filter(([t, names]) => names.length === 1 && names[0] === t)
     .map(([t]) => t)
     .sort();
-  const from: string[] = [];
+  const from: Pointing[] = [];
   for (const other of allEndpoints) {
     if (other === endpoint) continue;
-    for (const f of fields(other)) if (f.endpoint === endpoint) from.push(`${other}.${f.name}`);
+    for (const f of fields(other))
+      if (f.endpoint === endpoint) from.push({ table: other, field: f.name, list: f.array });
   }
-  return { renamed, same, from };
+  // Search answers rows of every table, by words: nothing is looked up there by id.
+  const oneWay = from.filter((p) => !byTarget.has(p.table) && p.table !== "search");
+  return { renamed, same, from, oneWay };
 }
 
 /** What a table holds, where its name does not say it: over its page, in the list and in search results. */

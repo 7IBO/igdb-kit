@@ -71,6 +71,20 @@ export const Down = ({ className = "chev" }: { className?: string }) => (
     <path d="m6 9 6 6 6-6" />
   </svg>
 );
+/** Beside the title of a column a click sorts: an arrow on the one in order, both ways on the others. */
+export const SortedBy = ({ way }: { way?: "up" | "down" }) => (
+  <svg {...P} width={12} height={12} strokeWidth={2} data-way={way}>
+    <path
+      d={
+        way === "up"
+          ? "M12 19V5m-6 6 6-6 6 6"
+          : way === "down"
+            ? "M12 5v14m6-6-6 6-6-6"
+            : "m8 9 4-4 4 4M8 15l4 4 4-4"
+      }
+    />
+  </svg>
+);
 export const Eye = ({ off = false }: { off?: boolean }) => (
   <svg {...P}>
     <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />

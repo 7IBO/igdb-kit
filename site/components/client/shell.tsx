@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { followKeyboard, useBackCloses, usePhone } from "@/lib/phone";
+import { Clear } from "./clear";
 import { Find, Hub, Menu } from "./icons";
 import { KeyButton } from "./key";
 
@@ -134,8 +135,18 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
       }
       if (e.key === "Escape") setSide(false);
     };
+    const asked = (e: Event) => {
+      setText((e as CustomEvent<string>).detail);
+      setActive(0);
+      setSide(false);
+      setOpen(true);
+    };
     window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    window.addEventListener(ASKED, asked);
+    return () => {
+      window.removeEventListener("keydown", key);
+      window.removeEventListener(ASKED, asked);
+    };
   }, []);
   const w = text.toLowerCase();
   // An exact name first, then names that start with the text, then the rest;
@@ -303,6 +314,13 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
                   if (e.key === "Enter" && found[active]) router.push(found[active].href);
                 }}
               />
+              <Clear
+                of={text}
+                onClear={() => {
+                  setText("");
+                  setActive(0);
+                }}
+              />
               <Dialog.Close className="btn dlg-x">Cancel</Dialog.Close>
             </div>
             <div className="res" id="search-res" role="listbox" aria-label="Results">
@@ -362,6 +380,10 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
   );
 }
 
+const ASKED = "igdb-kit-docs-search";
+/** Opens the search with these words: the side menu's filter looks in its own section only. */
+const searchFor = (words: string) => window.dispatchEvent(new CustomEvent(ASKED, { detail: words }));
+
 export function SideFilter() {
   const [t, setT] = useState("");
   const box = useRef<HTMLInputElement>(null);
@@ -408,11 +430,12 @@ export function SideFilter() {
         onKeyDown={(e) => e.key === "Escape" && setT("")}
       />
       {!t && <kbd>/</kbd>}
+      <Clear of={t} onClear={() => setT("")} />
       {none && (
         <p className="side-none">
-          Nothing matches “{t}”.{" "}
-          <button type="button" className="link-btn" onClick={() => setT("")}>
-            Clear
+          Nothing here matches “{t}”.{" "}
+          <button type="button" className="link-btn" onClick={() => searchFor(t)}>
+            Search all the docs
           </button>
         </p>
       )}

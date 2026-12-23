@@ -266,6 +266,14 @@ export async function render(md: string, { names = false, example = demoFor } = 
     },
   });
   let html = await marked.parse(md);
+  // A signature takes the colours of the examples under it. Alone it is no
+  // TypeScript: read as a function's first line, its names and types are told apart.
+  html = html.replace(/(<p class="call"><code>)([^<]*)(?=<\/code>)/g, (_, open: string, call: string) => {
+    const said = call.replace(/&lt;/g, "<").replace(/&amp;/g, "&");
+    const line = h.codeToHtml(`function ${said}`, { lang: "ts", theme: "github-dark-default" });
+    const inner = /<span class="line">([\s\S]*)<\/span><\/code>/.exec(line)?.[1] ?? call;
+    return open + inner.replace(/^<span[^>]*>function<\/span>(<span[^>]*>) /, "$1");
+  });
   // A list item that opens on a function in bold is its definition: the
   // signature on a line of its own, the text under it, an anchor to link to.
   // "**`developedBy()` and `publishedBy()`**" defines both, anchored on the first.

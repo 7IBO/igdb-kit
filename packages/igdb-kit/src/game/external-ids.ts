@@ -42,7 +42,7 @@ export interface ExternalId {
    * Microsoft Store product (also under `XboxGamePassUltimateCloud`), an Xbox 360 Marketplace product
    * (under `XboxMarketplace`, or under `Microsoft` after `"xbox360"`), an Epic id or a PlayStation
    * Store concept. Null for the other sources and for a uid of another form, such as the dashed
-   * uuids of 1,419 Epic ids, which go with its older www.epicgames.com/store links.
+   * uuids of 1,419 Epic ids, which go with its older `www.epicgames.com/store` links.
    */
   storeId: StoreId | null;
 }

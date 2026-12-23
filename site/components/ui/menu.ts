@@ -19,6 +19,7 @@ export const menu = {
     "[&_input]:h-full [&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:text-sm [&_input]:text-foreground [&_input]:outline-none",
   desc: "line-clamp-3 min-h-[54px] flex-none border-t border-border px-3 py-2 text-xs leading-normal text-secondary-foreground",
   empty: "p-3 text-sm text-muted-foreground",
+  foot: "flex-none border-t border-border px-3 py-2 text-xs leading-normal text-muted-foreground",
 };
 
 /** A control of the form: 32 px, the field surface, a ring on hover and focus. */
@@ -43,4 +44,5 @@ export const sheet = {
   desc: "line-clamp-2 font-sans text-[13px] leading-[18px] text-muted-foreground",
   mark: "inline-flex w-4 flex-none text-link [&_svg]:size-4",
   empty: "px-2 py-3 text-sm text-muted-foreground",
+  foot: "flex-none border-t border-border px-4 py-3 text-[13px] leading-[18px] text-muted-foreground",
 };

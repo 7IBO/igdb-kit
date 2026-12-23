@@ -4,7 +4,7 @@ import { QueryCard } from "./client/builder";
 import { CodePanel } from "./client/code";
 import { FieldsCard } from "./client/fields";
 import { ResponsePanel } from "./client/response";
-import { type Consts, Provider } from "./client/store";
+import { type Consts, type Pointed, Provider } from "./client/store";
 
 export function Playground({
   initial,
@@ -12,6 +12,7 @@ export function Playground({
   fields,
   groups,
   searchable,
+  pointing,
   relations,
   head,
   adds,
@@ -23,6 +24,8 @@ export function Playground({
   groups: { label: string; fields: FieldInfo[] }[];
   /** Whether IGDB searches the table by words. */
   searchable: boolean;
+  /** The tables that link to this one, which has no field for them, each with its page. */
+  pointing: Pointed[];
   relations: React.ReactNode;
   /** The page's title block, in the left column so the code and its answer start at the top. */
   head: React.ReactNode;
@@ -32,7 +35,7 @@ export function Playground({
   counted: string;
 }) {
   return (
-    <Provider initial={initial} consts={consts} fields={fields} searchable={searchable}>
+    <Provider initial={initial} consts={consts} fields={fields} searchable={searchable} pointing={pointing}>
       <div className="cols">
         <div className="ca">
           {head}

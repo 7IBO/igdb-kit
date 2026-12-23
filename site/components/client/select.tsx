@@ -6,7 +6,8 @@ import { cn } from "@/lib/cn";
 import { usePhone } from "@/lib/phone";
 import { control, menu, sheet } from "../ui/menu";
 import { SheetContent, surface } from "../ui/popover";
-import { Check, Down, Find } from "./icons";
+import { Clear } from "./clear";
+import { Check, Close, Down, Find } from "./icons";
 import { Ink, Snippet } from "./snippet";
 import { useTip } from "./tip";
 
@@ -115,6 +116,7 @@ function SelectSheet({
               placeholder={`Find a ${noun}`}
               aria-label={`Find a ${noun}`}
             />
+            <Clear of={q} onClear={() => setQ("")} />
           </div>
         )}
         <div className={sheet.list} role="listbox" aria-label={label}>
@@ -267,6 +269,9 @@ function SelectMenu({
                   placeholder={`Find a ${noun}`}
                   aria-label={`Find a ${noun}`}
                 />
+                <S.Clear className="clear" onClick={() => setQ("")}>
+                  <Close />
+                </S.Clear>
               </div>
             )}
             <S.List className={cn(menu.list, "min-h-0 flex-1")} data-keep-tip>

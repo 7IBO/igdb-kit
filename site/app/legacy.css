@@ -1266,9 +1266,6 @@ li {
     display: none;
   }
 }
-.filter-box {
-  position: relative;
-}
 .filter-box kbd {
   position: absolute;
   right: 8px;
@@ -1693,6 +1690,57 @@ li {
 @media (max-width: 1100px) {
   .side-back {
     display: block;
+  }
+}
+/* The heading over the first group goes while the menu is filtered, and its space with it. */
+.side[data-filtering] .filter-box {
+  margin-bottom: 8px;
+}
+/* The cross that empties a search box, at its right end. */
+.clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-right: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--tx3);
+  cursor: pointer;
+}
+.clear:hover {
+  background: var(--s3);
+  color: var(--tx);
+}
+.clear-in,
+.filter-box {
+  position: relative;
+}
+:is(.clear-in, .filter-box) > .clear {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  margin: 0;
+}
+:is(.clear-in, .filter-box) > input {
+  padding-right: 32px;
+}
+.clear-in {
+  display: inline-block;
+  max-width: 100%;
+}
+@media (pointer: coarse) {
+  .clear {
+    position: relative;
+  }
+  .clear::before {
+    content: "";
+    position: absolute;
+    inset: -10px;
   }
 }
 .side-none {
@@ -2649,7 +2697,7 @@ pre.code .cs,
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.values button {
+.values [data-copy] {
   padding: 0;
   border: 0;
   background: none;
@@ -2664,22 +2712,44 @@ pre.code .cs,
   overflow-wrap: break-word;
   white-space: normal;
 }
+/* The titles that sort a table: the words of a title, a finger's height around them. */
+.values-by {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.values-by::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+[aria-sort] > .values-by,
+.values-by:hover {
+  color: var(--tx);
+}
 /* What a click does, said beside the name under the pointer, then that it was done. */
-.values button::after {
+.values [data-copy]::after {
   margin-left: 8px;
   font-size: 12px;
   color: var(--tx3);
 }
-.values button[data-copied]::after {
+.values [data-copied]::after {
   content: "Copied";
 }
 @media (hover: hover) {
-  .values button:hover code {
+  .values [data-copy]:hover code {
     text-decoration: underline;
     text-decoration-color: var(--tx3);
     text-underline-offset: 3px;
   }
-  .values tr:hover button:not([data-copied])::after {
+  .values tr:hover [data-copy]:not([data-copied])::after {
     content: "Copy";
   }
 }
