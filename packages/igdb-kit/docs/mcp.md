@@ -13,16 +13,13 @@ read node_modules/igdb-kit/llms.txt, then the guide it names for the task.
 
 An assistant without your project reads them here:
 
-| Address | What it holds |
+| File | What it holds |
 |---|---|
-| [llms.txt](https://igdb-kit.7ibo.dev/llms.txt) | The rules to know first, ten common tasks, and the list of every page |
-| Any page with `.md` after its address | The same page in Markdown, such as [guides/releases.md](https://igdb-kit.7ibo.dev/guides/releases.md). **Copy page** copies it |
-| [llms-full.txt](https://igdb-kit.7ibo.dev/llms-full.txt) | Every guide in one file |
-| [functions.md](https://igdb-kit.7ibo.dev/functions.md) | Every function of igdb-kit in a line, by what it is for |
+| [llms.txt](../llms.txt) | The rules to know first, ten common tasks, and the list of every guide |
+| [functions.md](../functions.md) | Every function of igdb-kit in a line, by what it is for |
 | [igdb.md](../igdb.md) | IGDB's API without igdb-kit: how to write a query, each endpoint with its fields, the ids of the fixed values |
-| [openapi.json](https://igdb-kit.7ibo.dev/openapi.json) | IGDB's API in OpenAPI 3.1, for Postman or a client generator |
 
-`igdb.md` is for a project in another language. The package holds `llms.txt`, `functions.md` and `igdb.md` too.
+`igdb.md` is for a project in another language. The package holds the three files too.
 
 ## To read IGDB: the MCP server
 

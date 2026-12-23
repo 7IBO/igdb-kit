@@ -120,7 +120,7 @@ fields[1]; // { name: "age_ratings", type: "relation", endpoint: "age_ratings", 
 linkedFrom[0]; // { endpoint: "alternative_names", field: "game", array: false }
 ```
 
-`fields` gives the columns and their types, and `linkedFrom` the columns to index in your other tables. `endpointNames` lists the 91 endpoints. In another language, read [openapi.json](https://igdb-kit.7ibo.dev/openapi.json).
+`fields` gives the columns and their types, and `linkedFrom` the columns to index in your other tables. `endpointNames` lists the 91 endpoints. In another language, read [igdb.md](../igdb.md).
 
 ## Show a stored game
 

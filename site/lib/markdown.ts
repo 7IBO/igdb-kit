@@ -40,6 +40,7 @@ const whole = (href: string) => {
     )?.[1];
   if (guide && guideOrder.includes(guide)) return `${SITE}${mdPath(guidePath(guide))}${at}`;
   if (guide === "igdb") return `${SITE}/igdb.md`;
+  if (onSite === "../llms.txt") return `${SITE}/llms.txt`;
   if (guide === "functions") return `${SITE}${mdPath(listed(hash))}`;
   // The README is on GitHub and npm alone: its install and first query are Getting started here.
   if (/^(\.\.\/)?README\.md$/.test(onSite)) return `${GITHUB}README.md`;

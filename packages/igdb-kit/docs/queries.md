@@ -12,7 +12,7 @@ const games = await igdb.games
   .limit(20);
 ```
 
-Nothing is sent before `await`. The [API reference](https://igdb-kit.7ibo.dev/reference) lists the endpoints and their fields.
+Nothing is sent before `await`. [igdb.md](../igdb.md) lists the endpoints and their fields.
 
 ## Selecting fields
 
