@@ -1,0 +1,137 @@
+/* The text of a guide. */
+
+.prose {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--tx-body);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.prose > :first-child {
+  margin-top: 0;
+}
+.prose h1 {
+  margin-bottom: 12px;
+}
+.prose h2 {
+  margin: 36px 0 12px;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--tx);
+}
+.prose h3 {
+  margin: 24px 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--tx);
+}
+.prose p,
+.prose li {
+  text-wrap: pretty;
+}
+.prose ul,
+.prose ol {
+  padding-left: 20px;
+}
+/* Inline code reads as text in another face, not as a row of boxes. */
+.prose code {
+  font-size: 0.9em;
+  color: var(--tx);
+}
+.prose .tw {
+  overflow-x: auto;
+  margin: 12px 0;
+}
+.prose table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+.prose th,
+.prose td {
+  text-align: left;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  overflow-wrap: normal;
+}
+@media (max-width: 700px) {
+  /* A target of 24 pixels that stays in its line: an inline-block left « ( »
+   alone before it (23/12). */
+  .prose td a,
+  .prose li > a {
+    padding-block: 4px;
+  }
+}
+.prose .breaks {
+  font-weight: 400;
+  color: var(--warn);
+  margin-left: 12px;
+  font-size: 13px;
+}
+/* Whole on its line, with the bracket before it and the comma after it: an
+   inline-block left « ( » alone at the end of a line. lib/md.ts gives it to
+   30 characters at most, which hold on a 320 px screen. */
+.prose .nb {
+  white-space: nowrap;
+}
+.prose li {
+  text-wrap: pretty;
+}
+.prose th {
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  /* A table of a guide stacks on a phone: each row a block, each cell beside
+   the name of its column, so nothing scrolls sideways. Over the cell, the
+   name took a line of its own: a comparison of 25 rows was 125 lines. */
+  .prose .tw table,
+  .prose .tw tbody,
+  .prose .tw tr,
+  .prose .tw td {
+    display: block;
+  }
+  .prose .tw thead {
+    display: none;
+  }
+  .prose .tw tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .prose .tw td {
+    padding: 2px 0;
+    border: 0;
+  }
+  .prose .tw td[data-label]:not([data-label=""], :first-child) {
+    position: relative;
+    padding-left: calc(var(--label) + 10px);
+  }
+  .prose .tw td[data-label]:not([data-label=""], :first-child)::before {
+    position: absolute;
+    left: 0;
+    content: attr(data-label);
+    color: var(--tx3);
+  }
+  .prose .tw td:first-child {
+    font-weight: 500;
+    color: var(--tx);
+  }
+  .prose .tw td:empty {
+    display: none;
+  }
+}
+.prose h2 > a {
+  color: inherit;
+}
+@media (max-width: 760px) {
+  /* 16 px on a phone, where 14 px makes a long guide hard to read. */
+  .prose {
+    font-size: 16px;
+  }
+}
+.ref-lead {
+  color: var(--tx2);
+}
+.ref-ix ul {
+  padding-left: 18px;
+}

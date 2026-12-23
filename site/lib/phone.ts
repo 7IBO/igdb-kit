@@ -2,7 +2,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 const QUERY = "(max-width: 760px)";
-/** The width under which the menu beside a page is a drawer, as in legacy.css. */
+/** The width under which the menu beside a page is a drawer, as in app/styles/menu.css. */
 export const DRAWER = "(max-width: 1100px)";
 const watch = (on: () => void) => {
   const m = matchMedia(QUERY);

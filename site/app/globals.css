@@ -1,11 +1,29 @@
-/* Tailwind 4 without its preflight: the site keeps its own base (legacy.css),
-   so adding the library changes nothing on screen. The theme maps shadcn's
-   names onto the site's tokens; the colours, fonts and radii stay ours
-   (settled on 22/12, Thibault can reopen it). */
+/* Tailwind 4 without its preflight: the site keeps its own base
+   (styles/base.css). The theme maps shadcn's names onto the site's tokens;
+   the colours, fonts and radii stay ours (settled on 22/12, Thibault can
+   reopen it). */
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
-@import "./legacy.css" layer(components);
+/* From the whole to the part. The order counts: a file may adjust what one
+   above it sets, as the form does with controls and the changelog with prose. */
+@import "./styles/base.css" layer(components);
+@import "./styles/controls.css" layer(components);
+@import "./styles/shell.css" layer(components);
+@import "./styles/menu.css" layer(components);
+@import "./styles/page.css" layer(components);
+@import "./styles/prose.css" layer(components);
+@import "./styles/guide-code.css" layer(components);
+@import "./styles/functions.css" layer(components);
+@import "./styles/changelog.css" layer(components);
+@import "./styles/fields.css" layer(components);
+@import "./styles/enums.css" layer(components);
+@import "./styles/query.css" layer(components);
+@import "./styles/answer.css" layer(components);
+@import "./styles/key.css" layer(components);
+@import "./styles/bubbles.css" layer(components);
+@import "./styles/sheet.css" layer(components);
+@import "./styles/search.css" layer(components);
 
 @theme inline {
   --color-background: var(--bg);

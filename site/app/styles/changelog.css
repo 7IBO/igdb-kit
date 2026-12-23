@@ -1,0 +1,58 @@
+/* The changelog: a sentence for each change, its details behind it. */
+
+.prose p.date {
+  margin: -6px 0 8px;
+  font-size: 13px;
+  color: var(--tx3);
+}
+.prose h2 .date {
+  margin-left: 12px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--tx3);
+  white-space: nowrap;
+}
+.prose h2:has(.date) {
+  text-wrap: wrap;
+}
+/* The changes of a version: a sentence each, the details behind it. */
+.prose .log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.prose .log > li {
+  margin: 0;
+  padding: 6px 0 6px 20px;
+}
+.prose .log > li:has(> .fold) {
+  padding: 0;
+}
+.prose .log .fold {
+  margin: 0;
+}
+.log .fold > summary {
+  align-items: baseline;
+  width: auto;
+  padding: 6px 0;
+  min-height: 0;
+  color: inherit;
+}
+.prose .log .fold > :not(summary) {
+  margin-left: 20px;
+}
+.prose .log .fold > summary + * {
+  margin-top: 4px;
+}
+.prose .log .fold > :last-child:not(summary) {
+  margin-bottom: 16px;
+}
+.prose .log .fold ul {
+  list-style: disc;
+}
+@media (max-width: 760px) {
+  .prose .log > li:not(:has(> .fold)),
+  .log .fold > summary {
+    padding-block: 9px;
+  }
+}

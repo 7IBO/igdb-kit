@@ -1,0 +1,520 @@
+/* The panels beside the form: the code, then the answer. */
+
+.panel {
+  border-radius: 12px;
+  background: var(--s1);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  container-type: inline-size;
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.panel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px;
+  border-top: 1px solid var(--line);
+}
+.cr > .panel:first-child {
+  flex: none;
+  max-height: 50%;
+}
+.cr > .panel:first-child pre.code {
+  overflow: auto;
+  min-height: 0;
+}
+.cr > .panel:last-child {
+  flex: 1 1 auto;
+  min-height: 240px;
+}
+.cr > .panel:last-child .json {
+  flex: 1 1 auto;
+  max-height: none;
+  min-height: 0;
+}
+.panel-head .find-box .note {
+  flex: none;
+  overflow: visible;
+}
+@media (max-width: 760px) {
+  /* On a phone the find box has a line of its own, under the tools. */
+  .resp-head .find-box {
+    order: 1;
+    flex: 1 1 100%;
+  }
+  .resp-head .ctl.find {
+    flex: 1;
+  }
+}
+.panel[aria-label="Response"] {
+  flex: 1;
+}
+.panel-head .seg,
+.panel-head .icon-btn,
+.panel-head .btn,
+.panel-head .status {
+  flex: none;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .panel-head {
+    flex-wrap: wrap;
+  }
+}
+.resp-foot {
+  flex: none;
+  min-height: 40px;
+  padding: 4px 8px 4px 12px;
+}
+.resp-foot .note {
+  font-variant-numeric: tabular-nums;
+}
+.panel-head .note {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 760px) {
+  /* The tabs take the first line, the actions the second, on the right. */
+  .panel-head:not(.resp-head) > .seg {
+    order: -1;
+    flex: 1 1 100%;
+  }
+  .panel-head > .seg + .push,
+  .panel-head > .push {
+    flex: 1;
+  }
+}
+@container (max-width: 560px) {
+  .panel-head {
+    gap: 6px;
+  }
+  /* Narrower tabs, so Try it keeps its margin at 1280 px. */
+  .panel-head .seg button {
+    padding-inline: 10px;
+  }
+}
+@container (max-width: 340px) {
+  .resp-head {
+    gap: 2px;
+    padding-inline: 8px;
+  }
+}
+/* Under a quarter of a second nothing changes: most answers are there by then. */
+.panel .json {
+  transition: opacity 150ms ease-out;
+}
+.panel[data-filling] .json {
+  opacity: 0.5;
+  transition-delay: 250ms;
+}
+@keyframes wait {
+  to {
+    background: var(--s3);
+  }
+}
+@media (max-width: 900px) {
+  .panel {
+    /* 64 px from the top, the bar's 56 and a gap: the page already keeps 72. */
+    overflow: clip;
+    scroll-margin-top: -8px;
+  }
+  /* The tools stay at hand along a long answer. */
+  .resp-head {
+    position: sticky;
+    top: 56px;
+    z-index: 3;
+    background: var(--s1);
+  }
+}
+pre.code {
+  margin: 0;
+  padding: 16px 16px;
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.t-k {
+  color: var(--k);
+}
+.t-s {
+  color: var(--str);
+}
+.t-n {
+  color: var(--num);
+}
+.t-p {
+  color: var(--pun);
+}
+.t-f {
+  color: var(--fn);
+}
+.t-key {
+  color: var(--key);
+}
+.t-c {
+  color: var(--tx3);
+}
+.t-kw {
+  color: var(--k);
+}
+.t-ty {
+  color: var(--fn);
+}
+.hv-k {
+  cursor: help;
+  border-radius: 4px;
+}
+.hv-k:focus-visible .t-key {
+  text-decoration: underline dashed var(--tx3);
+  text-underline-offset: 3px;
+}
+@media (hover: hover) {
+  .hv-k:hover .t-key {
+    text-decoration: underline dashed var(--tx3);
+    text-underline-offset: 3px;
+  }
+}
+.type-foot code {
+  font: 13px var(--font-geist-mono);
+  color: var(--tx2);
+  overflow-wrap: anywhere;
+}
+/* One block per line of code, so a wrapped line keeps its indent. */
+pre.code .cl {
+  display: block;
+}
+pre.code .cs,
+.ink .cs {
+  display: inline-block;
+  max-width: 100%;
+  text-indent: 0;
+}
+/* What went wrong with an answer, beside its tabs. One that went well says
+   nothing: a dot alone there was not understood (23/12). */
+.status {
+  font-size: 13px;
+  color: var(--err);
+}
+.note {
+  font-size: 12px;
+  color: var(--tx3);
+}
+.empty {
+  padding: 24px 16px;
+  color: var(--tx3);
+  font-size: 13px;
+}
+.note.err {
+  color: var(--err);
+}
+.stale {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--link) 8%, transparent);
+  font-size: 13px;
+  color: var(--tx2);
+}
+.note.sum {
+  cursor: help;
+  text-decoration: underline dotted var(--tx3);
+  text-underline-offset: 4px;
+}
+.stale-btn {
+  flex: none;
+  white-space: nowrap;
+  font-size: 12px;
+}
+/* igdb-kit's error, raised before anything left: the query's fault, said
+   as the library says it. */
+.kit-error {
+  padding: 16px;
+  font-size: 13px;
+  color: var(--tx2);
+}
+.kit-error p {
+  margin: 0 0 6px;
+}
+.kit-error b {
+  color: var(--err);
+}
+.resp-miss {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  flex: none;
+  padding: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--tx2);
+  font-size: 13px;
+}
+.resp-miss p {
+  flex: 1 1 240px;
+  margin: 0;
+}
+.json {
+  margin: 0;
+  padding: 12px 12px 16px 4px;
+  overflow: auto;
+  font-size: 13px;
+  line-height: 1.6;
+  max-height: min(70vh, 760px);
+}
+.json .ln {
+  display: flex;
+  white-space: pre;
+}
+/* A long value scrolls the answer sideways: shrunk, it ran over its key. */
+.json .ln > * {
+  flex: none;
+}
+.json [data-block] {
+  min-width: var(--w);
+}
+.json .fold {
+  width: 18px;
+  flex: none;
+  border: 0;
+  background: none;
+  color: var(--tx3);
+  cursor: pointer;
+  padding: 0;
+  font-size: 12px;
+}
+button.hv {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.json button.hv {
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .json button.hv:hover {
+    text-decoration-color: currentcolor;
+  }
+}
+.json .hv {
+  text-decoration: underline dashed var(--tx3);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+.json mark {
+  background: var(--hl);
+  color: inherit;
+  border-radius: 4px;
+}
+.sk {
+  height: 10px;
+  border-radius: 4px;
+  background: var(--s3);
+}
+.sk-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 16px;
+}
+@media (hover: hover) {
+  .json .fold:hover {
+    color: var(--tx);
+  }
+}
+@media (max-width: 760px) {
+  .json .fold {
+    width: 24px;
+    height: 24px;
+  }
+  .json .ln {
+    min-height: 24px;
+  }
+}
+.json .ln[data-more] {
+  padding: 4px 0 4px 16px;
+}
+@media (pointer: coarse) {
+  /* The next line has its own fold: the area is as high as the line. */
+  .json .fold::before {
+    height: 100%;
+  }
+  .json .ln {
+    min-height: 28px;
+  }
+  .json .fold {
+    height: 28px;
+  }
+  .json button.hv::before {
+    width: 100%;
+    height: 28px;
+  }
+}
+/* An id leads to a row, so it reads as a link; a date or an image, which
+   only says more, keeps its dashes (23/12: both looked the same, and a tap
+   opened a menu on one and a bubble on the other). */
+.json .hv-link {
+  text-decoration: underline solid color-mix(in srgb, var(--link) 60%, transparent);
+}
+.json .hv-link .t-n {
+  color: var(--link);
+}
+.json-more {
+  flex: none;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--link);
+  font: 13px var(--font-geist-sans);
+  cursor: pointer;
+}
+.json [data-wait] {
+  border-radius: 4px;
+  animation: wait 900ms ease-in-out 150ms infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .json [data-wait] {
+    animation: none;
+    background: var(--s3);
+  }
+}
+@media (max-width: 900px) {
+  .json .ln {
+    scroll-margin-block: 56px 24px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+/* The requests igdb-kit made, in order. A long line scrolls the list
+   sideways: the requests and their queries stay in place, and the one being
+   read stays on top of its answer. */
+.sent ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  width: max-content;
+  min-width: 100%;
+}
+.sent li {
+  border-bottom: 1px solid var(--line);
+}
+.sent-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  color: var(--tx);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  top: 0;
+  z-index: 1;
+  background: var(--s1);
+}
+@media (hover: hover) {
+  .sent-head:hover {
+    background: var(--s2);
+  }
+}
+.sent-head .n {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--s4);
+  color: var(--tx2);
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+}
+/* The request, and how it was answered: under it, or at the end of the line
+   where the list is wide enough for the longest path. Side by side at every
+   width, a long path left the facts 9 px on a phone (23/12). */
+.sent-head .what {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sent-head .note {
+  font-variant-numeric: tabular-nums;
+}
+.sent {
+  container-type: inline-size;
+}
+@container (min-width: 620px) {
+  .sent-head .what {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+  }
+}
+.sent-body .code {
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+.sent-body > .note {
+  padding: 6px 12px;
+}
+/* Several requests: the list scrolls in the answer's place, as the JSON of
+   one request does, and the JSON inside it is not a second scroll box. */
+.cr > .panel:last-child .sent {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+.sent .json,
+.cr > .panel:last-child .sent .json {
+  max-height: none;
+  overflow: visible;
+}
+.sent-head,
+.sent-body > .code,
+.sent-body > .note {
+  position: sticky;
+  left: 0;
+  width: 100cqw;
+}
+@media (max-width: 900px) {
+  .cr > .panel:last-child > .sent,
+  .cr > .panel:last-child > .json,
+  .cb-out .sent,
+  .json {
+    max-height: none;
+    overflow: visible;
+  }
+  /* A long value goes to the next line, under its key's name: read sideways,
+     a summary was 2,000 px wide on a 360 px screen (23/12). */
+  .sent ol {
+    width: auto;
+  }
+  .json .ln > :last-child {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-left: calc(var(--in, 0) * 2ch + 2ch);
+    text-indent: calc(var(--in, 0) * -2ch - 2ch);
+  }
+  .json [data-block] {
+    min-width: 0;
+  }
+}

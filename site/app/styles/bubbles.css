@@ -1,0 +1,177 @@
+/* What opens beside a word: a bubble, the card of an id, the code in them. */
+
+/* The bubble of a value, a note or a field (tip.tsx): its arrow sits on
+   the side Base UI placed it. */
+.tip-arrow {
+  width: 8px;
+  height: 8px;
+  background: var(--pop);
+  transform: rotate(45deg);
+}
+.tip-arrow[data-side="top"] {
+  bottom: -4px;
+  box-shadow: 1px 1px 0 var(--pop-line);
+}
+.tip-arrow[data-side="bottom"] {
+  top: -4px;
+  box-shadow: -1px -1px 0 var(--pop-line);
+}
+.tip-arrow[data-side="right"] {
+  left: -4px;
+  box-shadow: -1px 1px 0 var(--pop-line);
+}
+.tip-arrow[data-side="left"] {
+  right: -4px;
+  box-shadow: 1px -1px 0 var(--pop-line);
+}
+.tip b {
+  color: var(--tx);
+  font-weight: 500;
+}
+.tip .tip-k {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 12px;
+  color: var(--tx3);
+}
+/* Facts to look up: the labels in a column, the values in the next. */
+.kv {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+}
+.kv-k {
+  color: var(--tx3);
+}
+.kv-v small {
+  display: block;
+  color: var(--tx3);
+  font-size: 12px;
+}
+.tip b + .kv {
+  margin-top: 4px;
+}
+.tip code,
+.tip .mono {
+  font: 12px var(--font-geist-mono);
+  color: var(--tx);
+  overflow-wrap: anywhere;
+}
+.tip img {
+  display: block;
+  width: 132px;
+  border-radius: 6px;
+  margin-top: 8px;
+}
+.lc-say:empty {
+  display: none;
+}
+/* The card of an id: what it is, then the way to have it in the answer. */
+.lc {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  font-size: 13px;
+}
+.lc-say {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  align-items: baseline;
+  margin: 0;
+  padding: 12px 16px 8px;
+}
+.lc-say b {
+  font-weight: 500;
+}
+.lc-rows {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0 8px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.lc-rows li {
+  display: flex;
+  gap: 12px;
+  padding: 6px 8px;
+  border-radius: 6px;
+}
+.lc-rows li[data-on] {
+  background: var(--row);
+}
+.lc-id {
+  flex: none;
+  min-width: 5ch;
+  color: var(--num);
+}
+.lc-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+  color: var(--tx);
+}
+.lc-name small {
+  color: var(--tx3);
+  font-size: 12px;
+}
+.lc-sk {
+  width: 60%;
+  margin-block: 5px;
+}
+.lc-more {
+  flex: none;
+  margin: 0;
+  padding: 4px 16px;
+}
+.lc-img {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: 4px 16px;
+  overflow: hidden;
+}
+.lc-img img {
+  max-width: 100%;
+  max-height: 180px;
+  width: auto;
+}
+.lc-do {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px 16px;
+}
+.lc-code {
+  flex: 1 1 100%;
+  overflow-wrap: anywhere;
+}
+/* Code in a bubble, at its foot: where it comes from, then the call. */
+.snip {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 12px;
+  margin: 8px -12px 0;
+  padding: 8px 12px 0;
+  border-top: 1px solid var(--line);
+  color: var(--tx3);
+}
+.snip:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+/* A card has its buttons between its lines of code: no rule there. */
+.lc .snip {
+  margin: 4px 0 0;
+  padding: 0;
+  border-top: 0;
+}
+.snip .ink {
+  padding-left: 2ch;
+  text-indent: -2ch;
+}

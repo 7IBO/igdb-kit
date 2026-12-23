@@ -1,0 +1,157 @@
+/* A page of the reference: its head, its two columns, its cards. */
+
+.lead {
+  margin: 12px 0 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--tx2);
+  max-width: 620px;
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin: 16px 0 32px;
+  font: 13px var(--font-geist-mono);
+  color: var(--tx2);
+}
+.meta .soft {
+  font-family: var(--font-geist-sans);
+  color: var(--tx3);
+}
+.cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(460px, 46%, 760px);
+  grid-template-areas: "a r" "b r";
+  grid-template-rows: auto 1fr;
+  column-gap: 32px;
+  row-gap: 40px;
+  align-items: start;
+  margin: 0 auto;
+  max-width: 1480px;
+}
+.ca {
+  grid-area: a;
+}
+.cb {
+  grid-area: b;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+.card {
+  border-radius: 12px;
+  background: var(--s1);
+  border: 1px solid var(--line);
+  padding: 20px;
+}
+.card h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.card .sub {
+  margin: 4px 0 16px;
+  color: var(--tx2);
+  font-size: 13px;
+}
+.card > .fgroup:last-child > .rels {
+  padding-bottom: 0;
+}
+.card > .note {
+  margin: 12px 0 0;
+}
+@media (max-width: 900px) {
+  .cols {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "a" "r" "b";
+  }
+}
+@media (max-width: 760px) {
+  .meta a {
+    display: inline-block;
+    min-height: 24px;
+    line-height: 24px;
+  }
+}
+/* The code and its answer stay in view while the query changes, as in the
+   reference docs this one is measured against. */
+.cr {
+  grid-area: r;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: sticky;
+  top: 76px;
+  height: calc(100dvh - 92px);
+  min-height: 0;
+}
+.ca > .pagehead {
+  margin-bottom: 24px;
+}
+@media (max-width: 900px) {
+  .cr {
+    position: static;
+    height: auto;
+  }
+}
+.pagehead {
+  max-width: 1480px;
+  margin: 0 auto;
+}
+/* What igdb-kit adds to a table, under its title: the reason to read this
+   page through the library rather than the raw API. */
+.meta:has(+ .adds) {
+  margin-bottom: 16px;
+}
+.adds {
+  margin: 0 0 32px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--tx2);
+}
+.adds-h {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--tx);
+}
+.adds ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 6px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.adds li {
+  line-height: 1.5;
+}
+.adds li a {
+  color: var(--link);
+}
+.adds-all {
+  display: inline-block;
+  margin-top: 10px;
+  color: var(--tx3);
+}
+@media (hover: hover) {
+  .adds-all:hover {
+    color: var(--tx);
+  }
+}
+.adds-more {
+  margin: 8px 0 0;
+  line-height: 1.6;
+}
+.adds-more a {
+  color: var(--link);
+}
+.cb > .adds {
+  margin: 0;
+}

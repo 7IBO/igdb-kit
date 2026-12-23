@@ -1,0 +1,228 @@
+/* The values of an enum, and the list of enums. */
+
+/* The page of an enum opens on its values. What says which enum it is, and
+   the value asked for, stays under the header while they scroll. */
+.enum {
+  margin-bottom: 24px;
+}
+.enum-top {
+  position: sticky;
+  z-index: 1;
+  top: 56px;
+  margin: -20px -20px 0;
+  padding: 20px 20px 12px;
+  border-radius: 12px 12px 0 0;
+  background: var(--s1);
+}
+.enum-top .sub {
+  margin-bottom: 0;
+}
+/* The rows fade as they go under it. */
+.enum-top::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 12px;
+  background: linear-gradient(var(--s1), transparent);
+  pointer-events: none;
+}
+.enum-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.enum-head h2 .mono {
+  font-size: 18px;
+}
+.enum-head a {
+  font-size: 13px;
+  color: var(--tx3);
+}
+.enum .fhead {
+  position: relative;
+  z-index: 1;
+  margin: 4px 0 0;
+}
+/* The values of an enum: what to write instead of an id. */
+.values {
+  width: 100%;
+  margin: 12px 0 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  line-height: 20px;
+  table-layout: fixed;
+}
+.values :is(th, td) {
+  padding: 6px 12px 6px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  text-align: left;
+  vertical-align: top;
+  color: var(--tx2);
+}
+.values th {
+  border-top: 0;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--tx3);
+}
+.values :is(th, td):nth-child(1) {
+  width: 50%;
+}
+.values :is(th, td):nth-child(3) {
+  width: 48px;
+  padding-right: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* In its card, the rows reach past the text: the one the query asks for is
+   marked from edge to edge. */
+.enum .values {
+  width: calc(100% + 24px);
+  margin: 4px -12px 0;
+}
+.enum .values td {
+  background: var(--of-row, none);
+}
+.enum .values :is(th, td):first-child {
+  width: 48%;
+  padding-left: 12px;
+}
+.enum .values :is(th, td):last-child {
+  width: 72px;
+  padding-right: 12px;
+}
+.values [data-copy] {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tx);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.values code {
+  padding: 0;
+  background: none;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+.values[data-asks] tbody tr {
+  cursor: pointer;
+}
+.values tr[aria-current] {
+  --of-row: var(--s4);
+}
+.values tr[aria-current] > td,
+.values tr[aria-current] + tr > td {
+  border-color: transparent;
+}
+.values tr[aria-current] > td {
+  color: var(--tx);
+}
+.values tr[aria-current] > td:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.values tr[aria-current] > td:last-child {
+  border-radius: 0 6px 6px 0;
+}
+/* A value the address names is shown with what is above it, not under the header. */
+.values tr[id] {
+  scroll-margin-top: 40vh;
+}
+@media (hover: hover) {
+  .values[data-asks] tbody tr:hover:not([aria-current]) {
+    --of-row: var(--s2);
+  }
+}
+/* The enums, a line each. On a phone, what one names goes under it. */
+.values.enums :is(th, td):nth-child(1) {
+  width: 240px;
+}
+.values.enums :is(th, td):nth-child(3) {
+  width: 56px;
+}
+@media (max-width: 640px) {
+  .enum .values :is(th, td):last-child {
+    width: 52px;
+  }
+  .values.enums tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    border-top: 1px solid var(--line);
+  }
+  .values.enums thead tr {
+    border-top: 0;
+  }
+  .values.enums :is(th, td):is(:nth-child(1), :nth-child(3)) {
+    width: auto;
+    padding-bottom: 2px;
+    border: 0;
+  }
+  .values.enums td:nth-child(2) {
+    grid-area: 2 / 1 / 3 / 3;
+    padding: 0 0 8px;
+    border: 0;
+  }
+  .values.enums th:nth-child(2) {
+    display: none;
+  }
+}
+/* The titles that sort a table: the words of a title, a finger's height around them. */
+.values-by {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.values-by::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+[aria-sort] > .values-by,
+.values-by:hover {
+  color: var(--tx);
+}
+/* What a click does, said beside the name or the id under the pointer, then that it was done. */
+.values [data-copy]::after {
+  margin-left: 8px;
+  font: 12px / 20px var(--font-geist-sans);
+  color: var(--tx3);
+}
+.values td:last-child [data-copy]::after {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 8px);
+  margin: 0;
+}
+/* The id has no room beside it: the word takes its place, for as long as it is said. */
+.values td:last-child [data-copied]::after {
+  right: 0;
+  padding-left: 8px;
+  background: var(--of-row, var(--s1));
+}
+.values [data-copied]::after {
+  content: "Copied";
+}
+@media (hover: hover) {
+  .values [data-copy]:hover code {
+    text-decoration: underline;
+    text-decoration-color: var(--tx3);
+    text-underline-offset: 3px;
+  }
+  .values td:hover [data-copy]:not([data-copied])::after {
+    content: "Copy";
+  }
+}
