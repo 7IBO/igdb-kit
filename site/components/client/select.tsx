@@ -1,9 +1,11 @@
 "use client";
+import { Drawer as D } from "@base-ui/react/drawer";
 import { Select as S } from "@base-ui/react/select";
 import { useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { control, menu } from "../ui/menu";
-import { surface } from "../ui/popover";
+import { usePhone } from "@/lib/phone";
+import { control, menu, sheet } from "../ui/menu";
+import { SheetContent, surface } from "../ui/popover";
 import { Check, Down, Find } from "./icons";
 import { useTip } from "./tip";
 
@@ -15,18 +17,11 @@ export type Option = { value: string; label: string; hint?: string; mono?: boole
  * to close. A list over 10 options gets a find field; fields carry IGDB's
  * description, shown under the list for the row under the pointer.
  */
-export function Select({
-  value,
-  options,
-  onChange,
-  label,
-  noun = label.toLowerCase(),
-  mono,
-  className,
-  style,
-  placeholder = "None",
-  openFirst,
-}: {
+export function Select(props: SelectProps) {
+  return usePhone() ? <SelectSheet {...props} /> : <SelectMenu {...props} />;
+}
+
+type SelectProps = {
   value: string;
   options: Option[];
   onChange: (v: string) => void;
@@ -40,7 +35,117 @@ export function Select({
   placeholder?: string;
   /** Opens the list as it appears: a new row asks for its first choice. */
   openFirst?: boolean;
-}) {
+};
+
+/** On a phone: the options in a sheet, each with what it does, which a bubble says elsewhere. */
+function SelectSheet({
+  value,
+  options,
+  onChange,
+  label,
+  noun = label.toLowerCase(),
+  mono,
+  className,
+  style,
+  placeholder = "None",
+  openFirst,
+}: SelectProps) {
+  const [open, setOpen] = useState(Boolean(openFirst));
+  const [q, setQ] = useState("");
+  const t = q.trim().toLowerCase();
+  const current = options.find((o) => o.value === value);
+  const long = options.length > 10;
+  const shown = t
+    ? options
+        .filter((o) => o.label.toLowerCase().includes(t))
+        .sort(
+          (a, b) => Number(b.label.toLowerCase().startsWith(t)) - Number(a.label.toLowerCase().startsWith(t)),
+        )
+    : options;
+  return (
+    <D.Root
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (!o) setQ("");
+      }}
+    >
+      <D.Trigger
+        aria-label={`${label}: ${current?.label ?? "none"}`}
+        className={cn(
+          control,
+          "flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 text-left in-[.qf]:shadow-none",
+          className,
+        )}
+        style={style}
+      >
+        <span
+          className={cn(
+            "truncate",
+            current ? (current.mono ?? mono) && "font-mono" : "text-muted-foreground",
+          )}
+        >
+          {current?.label ?? placeholder}
+        </span>
+        <Down className="flex-none text-muted-foreground" />
+      </D.Trigger>
+      <SheetContent title={label} tall={long}>
+        {long && (
+          <div className={cn(menu.find, "h-12")}>
+            <Find />
+            <input
+              type="search"
+              enterKeyHint="done"
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={`Find a ${noun}`}
+              aria-label={`Find a ${noun}`}
+            />
+          </div>
+        )}
+        <div className={sheet.list} role="listbox" aria-label={label}>
+          {shown.map((o) => (
+            <button
+              type="button"
+              role="option"
+              aria-selected={o.value === value}
+              key={o.value}
+              className={sheet.row}
+              onClick={() => {
+                onChange(o.value);
+                setOpen(false);
+              }}
+            >
+              <span className={sheet.text}>
+                <span className={cn("wrap-break-word", (o.mono ?? mono) && "font-mono")}>{o.label}</span>
+                {(o.desc || o.hint) && <span className={sheet.desc}>{o.desc || o.hint}</span>}
+              </span>
+              <span className={sheet.mark}>{o.value === value && <Check />}</span>
+            </button>
+          ))}
+          {shown.length === 0 && <div className={menu.empty}>Nothing matches.</div>}
+        </div>
+      </SheetContent>
+    </D.Root>
+  );
+}
+
+function SelectMenu({
+  value,
+  options,
+  onChange,
+  label,
+  noun = label.toLowerCase(),
+  mono,
+  className,
+  style,
+  placeholder = "None",
+  openFirst,
+}: SelectProps) {
   const pop = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(Boolean(openFirst));
   // The highlighted option says what it is in a bubble beside its row.
@@ -65,8 +170,7 @@ export function Select({
       onItemHighlighted={(v) => {
         const o = options.find((x) => x.value === v);
         const row = pop.current?.querySelector(`[data-v="${CSS.escape(String(v))}"]`);
-        // On a phone the bubble would sit over the list it describes.
-        if (!o?.desc || !row || matchMedia("(max-width: 760px)").matches) return side.close();
+        if (!o?.desc || !row) return side.close();
         side.show(
           { currentTarget: row },
           <>

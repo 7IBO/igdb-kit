@@ -55,16 +55,21 @@ function clientFor(
 }
 
 // At most 40 runs a visitor in 10 minutes on the docs key: an example can
-// take several requests, and the key is shared.
-const runs = new Map<string, number[]>();
-function allowed(who: string) {
+// take several requests, and the key is shared. The names of an answer's ids
+// and the ones proposed while typing have their own count, one small request
+// each: they never use up the runs.
+const MOST = { runs: 40, names: 120 };
+export type Use = keyof typeof MOST;
+const seenBy: Record<Use, Map<string, number[]>> = { runs: new Map(), names: new Map() };
+function allowed(who: string, use: Use) {
+  const all = seenBy[use];
   const now = Date.now();
-  const seen = (runs.get(who) ?? []).filter((t) => now - t < 10 * 60_000);
-  if (seen.length >= 40) return false;
+  const seen = (all.get(who) ?? []).filter((t) => now - t < 10 * 60_000);
+  if (seen.length >= MOST[use]) return false;
   seen.push(now);
-  runs.delete(who);
-  runs.set(who, seen);
-  if (runs.size > 1000) runs.delete(runs.keys().next().value as string);
+  all.delete(who);
+  all.set(who, seen);
+  if (all.size > 1000) all.delete(all.keys().next().value as string);
   return true;
 }
 
@@ -105,7 +110,12 @@ export const refuse = (status: number, title: string, cause: string) =>
  * The client of a run, on the visitor's key or the docs key, or the answer
  * that refuses it (no key, too many runs on the docs key).
  */
-export function runClient(request: Request, log: RequestLog[], sent: Exchange[] = []): IGDBClient | Response {
+export function runClient(
+  request: Request,
+  log: RequestLog[],
+  sent: Exchange[] = [],
+  use: Use = "runs",
+): IGDBClient | Response {
   const own = request.headers.get("x-igdb-client-id");
   const ownSecret = request.headers.get("x-igdb-client-secret");
   const mine = Boolean(own && ownSecret);
@@ -114,7 +124,7 @@ export function runClient(request: Request, log: RequestLog[], sent: Exchange[] 
   if (!id || !secret)
     return refuse(503, "No key", "The docs have no Twitch key. Enter your own in the key menu, at the top.");
   const who = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (!mine && !allowed(who))
+  if (!mine && !allowed(who, use))
     return refuse(429, "Too many runs", "40 runs in 10 minutes on the docs key. Use your own key for more.");
   return clientFor(id, secret, mine, log, sent, AbortSignal.timeout(RUN_MS));
 }

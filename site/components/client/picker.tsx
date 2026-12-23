@@ -1,12 +1,8 @@
 "use client";
-import { Popover as P } from "@base-ui/react/popover";
-import { useEffect, useRef, useState } from "react";
-import { cn } from "@/lib/cn";
-import { article } from "@/lib/query";
+import { useEffect, useState } from "react";
+import { type Named, namesLike } from "@/lib/names";
 import { type RefRow, rowLabel } from "@/lib/tables";
-import { menu } from "../ui/menu";
-import { surface } from "../ui/popover";
-import { Close } from "./icons";
+import { TokenField } from "./tokens";
 
 const fold = (t: string) =>
   t
@@ -47,6 +43,10 @@ export function short(r: RefRow) {
   return (typeof r.abbreviation === "string" && r.abbreviation) || rowLabel(r);
 }
 
+/** Rows proposed at once: past that, typing one more letter is faster than reading. */
+const LISTED = 30;
+
+/** The rows of a table igdb-kit ships, chosen by name; the query holds their ids. */
 export function RefPicker({
   rows,
   values,
@@ -61,9 +61,7 @@ export function RefPicker({
   onError: (e: string | null) => void;
 }) {
   const [text, setText] = useState("");
-  const [open, setOpen] = useState(false);
   const [err, setErr] = useState<{ name: string; suggestions: string[] } | null>(null);
-  const [active, setActive] = useState(0);
   const w = fold(text);
   // Names that start with the text first, then a word that does, then the rest.
   const score = (r: RefRow) => {
@@ -73,201 +71,138 @@ export function RefPicker({
     return 2;
   };
   const matches = rows
-    .filter((r) => !values.includes(String(r.id)) && (!w || texts(r).some((t) => t.includes(w))))
+    .filter((r) => !w || texts(r).some((t) => t.includes(w)))
     .map((r) => ({ r, n: w ? score(r) : 0 }))
     .sort((a, b) => a.n - b.n)
     .map((x) => x.r)
-    .slice(0, 30);
-  const box = useRef<HTMLDivElement>(null);
+    .slice(0, LISTED + values.length);
   useEffect(() => onError(err ? `No ${noun} named "${err.name}"` : null), [err, noun, onError]);
-  const add = (id: number) => {
-    onChange([...values, String(id)]);
+  const add = (ids: number[]) => {
+    onChange([...values, ...ids.map(String).filter((id) => !values.includes(id))]);
     setText("");
     setErr(null);
   };
-  const commit = () => {
-    if (!text.trim()) return;
-    const r = resolve(rows, text);
-    if (r.ids.length) {
-      onChange([...values, ...r.ids.map(String).filter((id) => !values.includes(id))]);
-      setText("");
-      setErr(null);
-    } else setErr({ name: text.trim(), suggestions: r.suggestions });
+  return (
+    <TokenField
+      id={`rp-${noun.replace(/ /g, "-")}`}
+      noun={noun}
+      tags={values.map((v) => {
+        const r = rows.find((x) => x.id === Number(v));
+        return {
+          value: v,
+          label: r ? short(r) : v,
+          title: r ? `${rowLabel(r)}, id ${v}` : `id ${v}`,
+        };
+      })}
+      text={text}
+      onText={(t) => {
+        setText(t);
+        setErr(null);
+      }}
+      choices={matches.map((r) => ({
+        value: String(r.id),
+        label: rowLabel(r),
+        hint:
+          typeof r.abbreviation === "string" && r.abbreviation !== rowLabel(r) ? r.abbreviation : undefined,
+        on: values.includes(String(r.id)),
+      }))}
+      onAdd={(v) => add([Number(v)])}
+      onRemove={(v) => onChange(values.filter((x) => x !== v))}
+      onEnter={() => {
+        const r = resolve(rows, text);
+        if (r.ids.length) add(r.ids);
+        else if (!matches.length) setErr({ name: text.trim(), suggestions: r.suggestions });
+        return r.ids.length > 0;
+      }}
+      empty={`No ${noun} holds "${text.trim()}".`}
+      // One line per name; the id, which the code uses, shows for the row
+      // under the pointer or the arrows.
+      foot={(c) => (
+        <>
+          {c.label}, id <span className="font-mono">{c.value}</span>. Enter adds it.
+        </>
+      )}
+      error={
+        err && (
+          <div className="err-line" role="alert">
+            No {noun} named &quot;{err.name}&quot;. Pick one from the list.
+          </div>
+        )
+      }
+    />
+  );
+}
+
+/** Letters before IGDB is asked: two are in half the names. */
+const ENOUGH = 3;
+
+/**
+ * Names of a table too large to ship (games, companies, series), proposed
+ * by IGDB while typing. named() matches a whole name: typed by hand,
+ * "Mario" finds the series Mario and never Mario Bros., with nothing said.
+ */
+export function NamePicker({
+  endpoint,
+  noun,
+  values,
+  onChange,
+}: {
+  endpoint: string;
+  noun: string;
+  values: string[];
+  onChange: (v: string[]) => void;
+}) {
+  const [text, setText] = useState("");
+  const [found, setFound] = useState<{ text: string; rows: Named[] | null }>({ text: "", rows: [] });
+  const w = text.trim();
+  useEffect(() => {
+    if (w.length < ENOUGH) return;
+    let off = false;
+    // A pause in the typing: each read is a request to IGDB.
+    const t = setTimeout(() => {
+      namesLike(endpoint, w)
+        .then((rows) => !off && setFound({ text: w, rows }))
+        .catch(() => !off && setFound({ text: w, rows: null }));
+    }, 300);
+    return () => {
+      off = true;
+      clearTimeout(t);
+    };
+  }, [endpoint, w]);
+  const ready = found.text === w && w.length >= ENOUGH;
+  // Several rows can bear one name, and named() takes them all.
+  const names = ready ? [...new Set(found.rows?.map((r) => r.name))].slice(0, LISTED) : [];
+  const has = (n: string) => values.some((v) => fold(v) === fold(n));
+  const add = (n: string) => {
+    if (!has(n)) onChange([...values, n]);
+    setText("");
   };
   return (
-    <div className="anchor">
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: the input inside is the control */}
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: a click beside the tags reaches the input, which the keyboard reaches by Tab */}
-      <div
-        className="val"
-        ref={box}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) e.currentTarget.querySelector("input")?.focus();
-        }}
-      >
-        {values.map((v) => {
-          const r = rows.find((x) => x.id === Number(v));
-          return (
-            <span className="tag" key={v} title={r ? `${rowLabel(r)}, id ${v}` : `id ${v}`}>
-              {r ? short(r) : v}
-              <button
-                type="button"
-                aria-label={`Remove ${r ? rowLabel(r) : v}`}
-                onClick={() => onChange(values.filter((x) => x !== v))}
-              >
-                <Close />
-              </button>
-            </span>
-          );
-        })}
-        <input
-          value={text}
-          placeholder={values.length ? "" : `Type ${article(noun)} ${noun} name`}
-          aria-label={`Add ${article(noun)} ${noun}`}
-          onFocus={() => setOpen(true)}
-          onBlur={() => setTimeout(() => setOpen(false), 150)}
-          role="combobox"
-          spellCheck={false}
-          autoComplete="off"
-          aria-expanded={open && matches.length > 0}
-          aria-controls={`rp-${noun}`}
-          aria-activedescendant={open && matches[active] ? `rp-${noun}-${matches[active].id}` : undefined}
-          onChange={(e) => {
-            setText(e.target.value);
-            setErr(null);
-            setOpen(true);
-            setActive(0);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              setOpen(true);
-              setActive((a) => Math.min(a + 1, matches.length - 1));
-            }
-            if (e.key === "ArrowUp") {
-              e.preventDefault();
-              setActive((a) => Math.max(a - 1, 0));
-            }
-            if (e.key === "Escape") {
-              setOpen(false);
-            }
-            if (e.key === "Enter" && open && matches[active] && !text.trim()) {
-              e.preventDefault();
-              add(matches[active].id);
-              return;
-            }
-            if (
-              e.key === "Enter" &&
-              open &&
-              matches[active] &&
-              text.trim() &&
-              !resolve(rows, text).ids.length
-            ) {
-              e.preventDefault();
-              add(matches[active].id);
-              return;
-            }
-            if (e.key === "Enter") {
-              e.preventDefault();
-              commit();
-            }
-            if (e.key === "Backspace" && !text && values.length) onChange(values.slice(0, -1));
-          }}
-        />
-      </div>
-      {err && (
-        <div className="err-line" role="alert">
-          No {noun} named &quot;{err.name}&quot;.{" "}
-          {err.suggestions.length ? (
-            <>
-              Close names:{" "}
-              {err.suggestions.map((s, i) => (
-                <span key={s}>
-                  {i ? ", " : ""}
-                  <button
-                    type="button"
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      const r = resolve(rows, s);
-                      if (r.ids[0] !== undefined) add(r.ids[0]);
-                    }}
-                  >
-                    {s}
-                  </button>
-                </span>
-              ))}
-            </>
-          ) : (
-            "Pick one from the list."
-          )}
-        </div>
-      )}
-      {/* Base UI places the list under the field, or above it when there is
-          no room; the field keeps the focus while the arrows move in it. */}
-      <P.Root
-        open={open && matches.length > 0 && !err}
-        onOpenChange={(o, d) => !o && d.reason === "escape-key" && setOpen(false)}
-      >
-        <P.Portal>
-          <P.Positioner
-            anchor={box}
-            side="bottom"
-            align="start"
-            sideOffset={6}
-            collisionPadding={{ top: 64, right: 8, bottom: 8, left: 8 }}
-            className="z-50"
-          >
-            <P.Popup
-              initialFocus={false}
-              finalFocus={false}
-              className={cn(
-                surface,
-                "flex max-h-[min(360px,var(--available-height))] w-[max(var(--anchor-width),260px)] max-w-[calc(100vw-16px)] flex-col overflow-hidden",
-              )}
-            >
-              <div
-                className={cn(menu.list, "min-h-0 flex-1")}
-                role="listbox"
-                id={`rp-${noun}`}
-                aria-label={`${noun} names`}
-              >
-                {matches.map((r, i) => (
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    role="option"
-                    aria-selected={i === active}
-                    id={`rp-${noun}-${r.id}`}
-                    data-active={i === active ? "" : undefined}
-                    className={menu.row}
-                    key={r.id}
-                    onMouseEnter={() => setActive(i)}
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      add(r.id);
-                    }}
-                  >
-                    <span className={menu.label} title={rowLabel(r)}>
-                      {rowLabel(r)}
-                    </span>
-                    {typeof r.abbreviation === "string" && r.abbreviation !== rowLabel(r) ? (
-                      <small className={menu.hint}>{r.abbreviation}</small>
-                    ) : null}
-                  </button>
-                ))}
-              </div>
-              {/* One line per name; the id, which the code uses, shows for the
-                  row under the pointer or the arrows. */}
-              {matches[active] && (
-                <div className="flex-none border-t border-border px-3 py-2 text-xs text-secondary-foreground">
-                  {rowLabel(matches[active])}, id <span className="font-mono">{matches[active].id}</span>.
-                  Enter adds it.
-                </div>
-              )}
-            </P.Popup>
-          </P.Positioner>
-        </P.Portal>
-      </P.Root>
-    </div>
+    <TokenField
+      id={`np-${endpoint}`}
+      noun={noun}
+      tags={values.map((v) => ({ value: v, label: v }))}
+      text={text}
+      onText={setText}
+      choices={names.map((n) => ({ value: n, label: n, on: has(n) }))}
+      onAdd={add}
+      onRemove={(v) => onChange(values.filter((x) => fold(x) !== fold(v)))}
+      onEnter={() => {
+        const exact = names.find((n) => fold(n) === fold(w));
+        // With no list to choose from (offline, over the limit), the name is
+        // taken as typed: igdb-kit says so if it finds no row.
+        if (exact || (ready && found.rows === null)) add(exact ?? w);
+        return Boolean(exact) || (ready && found.rows === null);
+      }}
+      empty={
+        w.length < ENOUGH
+          ? `Type ${ENOUGH} letters to see the names IGDB holds.`
+          : !ready
+            ? "Reading the names"
+            : found.rows === null
+              ? "IGDB did not answer. Press Enter to take the name as typed."
+              : `IGDB has no ${noun} whose name holds "${w}".`
+      }
+    />
   );
 }

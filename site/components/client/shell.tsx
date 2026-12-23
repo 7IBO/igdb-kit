@@ -2,8 +2,9 @@
 import { Dialog } from "@base-ui/react/dialog";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { followKeyboard, useBackCloses } from "@/lib/phone";
 import { Find, Hub, Menu } from "./icons";
 import { KeyButton } from "./key";
 
@@ -79,14 +80,36 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [side, setSide] = useState(false);
+  const burger = useRef<HTMLButtonElement>(null);
   // The phone menu is the page's sidebar, opened in place: a backdrop under
-  // it closes it, as do Escape and a page change.
+  // it closes it, as do Escape, Android's Back and a page change. The page
+  // behind stays still and out of the keyboard's way while it is open.
   useEffect(() => {
-    const s = document.querySelector(".side");
-    if (side) s?.setAttribute("data-open", "");
-    else s?.removeAttribute("data-open");
-    document.documentElement.toggleAttribute("data-side", side);
+    const s = document.querySelector<HTMLElement>(".side");
+    if (!side || !s) return;
+    const main = document.getElementById("main");
+    s.setAttribute("data-open", "");
+    document.documentElement.setAttribute("data-side", "");
+    main?.setAttribute("inert", "");
+    s.tabIndex = -1;
+    s.focus({ preventScroll: true });
+    s.querySelector(".side-nav ~ a[aria-current], details a[aria-current]")?.scrollIntoView({
+      block: "center",
+    });
+    return () => {
+      s.removeAttribute("data-open");
+      document.documentElement.removeAttribute("data-side");
+      main?.removeAttribute("inert");
+      if (s.contains(document.activeElement)) burger.current?.focus({ preventScroll: true });
+    };
   }, [side]);
+  const closeSide = useCallback(() => setSide(false), []);
+  useBackCloses(side, closeSide);
+  const closeSearch = useCallback(() => {
+    setOpen(false);
+    setText("");
+  }, []);
+  useBackCloses(open, closeSearch);
   // A page change closes the search and the phone menu, which stay mounted
   // across client navigations.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the page is what it waits for
@@ -119,7 +142,14 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
   const rank = (i: Item) => {
     // "count" is count() exactly: the brackets do not count.
     const t = i.title.toLowerCase().replace(/\(\)$/, "");
-    const n = i.name ?? "";
+    // A field by its own name: "franchise" is games.franchise before it is
+    // every field of the table franchises.
+    const n = i.kind === "Field" ? t.slice(t.indexOf(".") + 1) : (i.name ?? "");
+    if (i.kind === "Field") {
+      const main = t.startsWith("games.") ? 0 : 0.5;
+      if (n === w) return main;
+      return n.startsWith(w) ? 1 + main : t.startsWith(w) ? 2 : 3;
+    }
     if (t === w || n === w || n === `${w}s`) return 0;
     if (t.startsWith(w) || n.startsWith(w)) return 1;
     return 2;
@@ -170,6 +200,7 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
       <button
         type="button"
         className="icon-btn menu-btn"
+        ref={burger}
         aria-label="Menu"
         aria-expanded={side}
         onClick={() => setSide((x) => !x)}
@@ -203,7 +234,9 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
         </Link>
       </nav>
       <span className="grow" />
-      {ref && <KeyButton />}
+      {/* Drawn on every page and shown by the styles where a table can be
+          tried: the page of a wrong address does not know it at build. */}
+      <KeyButton />
       <button type="button" className="search-btn" onClick={() => setOpen(true)} aria-label="Search">
         <Find />
         <span>Search</span>
@@ -225,6 +258,7 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
           <Dialog.Backdrop className="fixed inset-0 z-[60] bg-black/60" />
           <Dialog.Popup
             initialFocus={input}
+            ref={followKeyboard}
             aria-label="Search"
             className="dlg fixed top-[12vh] left-1/2 z-[61] -translate-x-1/2 outline-none max-[760px]:top-2"
           >
@@ -232,6 +266,12 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
               <Find />
               <input
                 ref={input}
+                type="search"
+                enterKeyHint="go"
+                autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 placeholder="Search guides, tables, fields, methods, constants"
                 value={text}
                 aria-controls="search-res"
@@ -252,6 +292,7 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
                   if (e.key === "Enter" && found[active]) router.push(found[active].href);
                 }}
               />
+              <Dialog.Close className="link-btn dlg-x">Cancel</Dialog.Close>
             </div>
             <div className="res" id="search-res" role="listbox" aria-label="Results">
               {KINDS.map((k) => {

@@ -5,23 +5,42 @@ import type { Consts, FieldInfo } from "./query";
 
 const load = (path: string): Promise<unknown> => fetch(`/${path}`).then((r) => (r.ok ? r.json() : null));
 
+type Row = [
+  string,
+  string,
+  number,
+  string,
+  string,
+  number,
+  number,
+  [number, number] | 0,
+  string,
+  string,
+  [number, number] | 0,
+];
 let schemaP: Promise<Record<string, FieldInfo[]>> | null = null;
 export function schema() {
   schemaP ??= load("schema.json")
-    .then((raw) => raw as Record<string, [string, string, number, string, string, number, number][]>)
+    .then((raw) => raw as Record<string, Row[]>)
     .then((raw) =>
       Object.fromEntries(
         Object.entries(raw).map(([e, list]) => [
           e,
-          list.map(([name, type, array, endpoint, description, deprecated, named]) => ({
-            name,
-            type,
-            array: array === 1,
-            endpoint: endpoint || undefined,
-            description,
-            deprecated: deprecated === 1,
-            named: named === 1,
-          })),
+          list.map(
+            ([name, type, array, endpoint, description, deprecated, named, filled, advice, use, usual]) => ({
+              name,
+              type,
+              array: array === 1,
+              endpoint: endpoint || undefined,
+              description,
+              deprecated: deprecated === 1,
+              named: named === 1,
+              filled: filled || undefined,
+              advice: advice || undefined,
+              use: use || undefined,
+              usual: usual || undefined,
+            }),
+          ),
         ]),
       ),
     );

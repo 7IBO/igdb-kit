@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import {
   type Cond,
+  choose,
   isList,
   joinList,
   noValue,
@@ -13,7 +14,6 @@ import {
   opApi,
   opNote,
   opsFor,
-  pickField,
   singular,
   splitList,
   valueError,
@@ -23,7 +23,7 @@ import { control } from "../ui/menu";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { FieldMenu } from "./field-menu";
 import { Close, Down, Plus } from "./icons";
-import { RefPicker } from "./picker";
+import { NamePicker, RefPicker } from "./picker";
 import { Seg, Stepper } from "./seg";
 import { Select } from "./select";
 import { useQ } from "./store";
@@ -131,29 +131,30 @@ function ValueEditor({
       />
     );
   }
+  // named() takes names, which igdb-kit turns into ids before sending.
+  if (c.op === "named" && f.endpoint)
+    return (
+      <NamePicker
+        endpoint={f.endpoint}
+        noun={singular(f.endpoint).replace(/_/g, " ")}
+        values={c.values}
+        onChange={onChange}
+      />
+    );
   // A link to a table igdb-kit ships no names for takes ids, checked as
   // numbers, never free text.
-  // named() takes names, which igdb-kit turns into ids before sending.
-  const names = c.op === "named";
-  const ids =
-    !names && (Boolean(f.endpoint) || (isList(c.op) && (f.type === "integer" || f.type === "number")));
+  const ids = Boolean(f.endpoint) || (isList(c.op) && (f.type === "integer" || f.type === "number"));
   return (
     <div className="val">
       <input
         aria-label={`${c.field} value`}
         placeholder={
-          names
-            ? "names, separated by commas"
-            : ids
-              ? isList(c.op)
-                ? `${f.endpoint ? "ids" : "numbers"}, separated by commas`
-                : "an id"
-              : "value"
+          ids ? (isList(c.op) ? `${f.endpoint ? "ids" : "numbers"}, separated by commas` : "an id") : "value"
         }
         inputMode={ids ? "numeric" : undefined}
-        defaultValue={ids || names || isList(c.op) ? joinList(c.values) : c.values[0]}
+        defaultValue={ids || isList(c.op) ? joinList(c.values) : c.values[0]}
         onChange={(e) => {
-          const list = ids || names || isList(c.op) ? splitList(e.target.value) : [e.target.value];
+          const list = ids || isList(c.op) ? splitList(e.target.value) : [e.target.value];
           const bad = ids ? list.map((x) => valueError(f, c.op, x)).find(Boolean) : null;
           onError(bad ?? null);
           onChange(bad ? [] : list);
@@ -211,7 +212,7 @@ function FieldButton({ value, onChange }: { value: string; onChange: (path: stri
           </span>
           <Down className="flex-none text-muted-foreground transition-transform group-data-popup-open:rotate-180" />
         </PopoverTrigger>
-        <PopoverContent aria-label="Field of the condition" className={fieldMenu}>
+        <PopoverContent title="Field of the condition" tall className={fieldMenu}>
           <FieldMenu
             mode="where"
             endpoint={s.endpoint}
@@ -220,7 +221,7 @@ function FieldButton({ value, onChange }: { value: string; onChange: (path: stri
             onClose={() => setOpen(false)}
             onPick={(p) => {
               setOpen(false);
-              if (p !== value) onChange(p);
+              if (typeof p === "string" && p !== value) onChange(p);
             }}
           />
         </PopoverContent>
@@ -233,6 +234,10 @@ function FieldButton({ value, onChange }: { value: string; onChange: (path: stri
 /** The size of the popover a field menu is in. */
 export const fieldMenu =
   "flex max-h-[min(440px,var(--available-height))] w-[min(360px,calc(100vw-16px))] flex-col overflow-hidden";
+
+/** The size of the card of an id. */
+export const linkCard =
+  "flex max-h-[min(440px,var(--available-height))] w-[min(340px,calc(100vw-16px))] flex-col overflow-hidden";
 
 /** A deep path by its last two names, "*" not being one: "…companies.developed.*". */
 const shortPath = (p: string) => {
@@ -256,11 +261,14 @@ function WhereRow({ c }: { c: Cond }) {
         onChange={(v) => {
           const nf = field(v);
           if (!nf) return;
-          const op = opsFor(nf)[0] ?? "eq";
+          // An id is asked for by its value, never "at least 1942".
+          const op = nf.name === "id" ? "eq" : (opsFor(nf)[0] ?? "eq");
           update({ field: v, op, values: [] });
           setError(c.id, null);
           // Next comes the value: the menu gives the focus back to its
           // button first, so the move waits for it.
+          // On a phone it would open the keyboard, over the condition itself.
+          if (matchMedia("(pointer: coarse)").matches) return;
           setTimeout(() => {
             const cell = row.current?.querySelector(".vcell");
             (
@@ -354,7 +362,7 @@ const rowHelp = (k: string) => {
 };
 
 export function QueryCard() {
-  const { s, set, fields, field, read, searchable } = useQ();
+  const { s, set, fields, field, read, refused, searchable } = useQ();
   // The field menu, open on the table's own fields ("") or on a chip's table.
   const [menu, setMenu] = useState<string | null>(null);
   const { hov, el } = useTip();
@@ -406,6 +414,12 @@ export function QueryCard() {
       <h2 id="q-h" className="sr">
         Query
       </h2>
+      {refused && (
+        <p className="err-line" role="status">
+          The query in this address could not be read: it was cut short, or changed by hand. This is the
+          page&apos;s own query.
+        </p>
+      )}
       <div className="qf">
         {searchable && (
           <>
@@ -484,7 +498,13 @@ export function QueryCard() {
               </PopoverTrigger>
               {/* Placed on the box: "+ Field" and the chips move as fields
                   come and go, and the menu stays still. */}
-              <PopoverContent anchor={chips} aria-label="Add a field" className={fieldMenu}>
+              <PopoverContent
+                anchor={chips}
+                title={menu ? `Fields of ${menu.split(".").pop()}` : "Add a field"}
+                done="Done"
+                tall
+                className={fieldMenu}
+              >
                 {menu !== null && (
                   <FieldMenu
                     key={menu}
@@ -494,7 +514,7 @@ export function QueryCard() {
                     taken={s.select}
                     onClose={() => setMenu(null)}
                     // A chosen field picked again comes out: the menu toggles, as its checks say.
-                    onPick={(p) => set((q) => ({ ...q, select: pickField(q.select, p) }))}
+                    onPick={(p) => set((q) => ({ ...q, select: choose(q.select, p) }))}
                   />
                 )}
               </PopoverContent>

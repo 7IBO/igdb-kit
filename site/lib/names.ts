@@ -1,0 +1,56 @@
+// The names of rows, asked of the docs server (app/api/names) and kept for
+// the page: an id already named is never asked again.
+import { readCreds } from "./creds";
+
+export type Named = { id: number; name: string };
+
+/** Names that hold a text, the closest first: the exact one, those that start with it, a word that does. */
+export function closest(rows: Named[], text: string): Named[] {
+  const w = text.trim().toLowerCase();
+  const rank = (n: string) => (n === w ? 0 : n.startsWith(w) ? 1 : n.includes(` ${w}`) ? 2 : 3);
+  return rows
+    .map((r, i) => ({ r, i, n: rank(r.name.toLowerCase()) }))
+    .sort((a, b) => a.n - b.n || a.i - b.i)
+    .map((x) => x.r);
+}
+
+const KEPT = 2000;
+const known = new Map<string, string | null>();
+const keep = (key: string, name: string | null) => {
+  if (known.size >= KEPT) known.delete(known.keys().next().value as string);
+  known.set(key, name);
+};
+
+async function ask(params: Record<string, string>): Promise<Named[]> {
+  const creds = readCreds();
+  const res = await fetch(`/api/names?${new URLSearchParams(params)}`, {
+    headers: creds ? { "x-igdb-client-id": creds.id, "x-igdb-client-secret": creds.secret } : {},
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`names: ${res.status}`);
+  return (await res.json()) as Named[];
+}
+
+/** What these rows are called; null for one IGDB gives no name to. */
+export async function rowNames(endpoint: string, ids: number[]): Promise<Map<number, string | null>> {
+  const missing = ids.filter((id) => !known.has(`${endpoint}:${id}`));
+  if (missing.length) {
+    const rows = await ask({ endpoint, ids: missing.join(",") });
+    for (const id of missing) keep(`${endpoint}:${id}`, rows.find((r) => r.id === id)?.name ?? null);
+  }
+  return new Map(ids.map((id) => [id, known.get(`${endpoint}:${id}`) ?? null]));
+}
+
+const typed = new Map<string, Named[]>();
+/** The rows whose name holds a text, the closest first. */
+export async function namesLike(endpoint: string, text: string): Promise<Named[]> {
+  const w = text.trim().toLowerCase();
+  const key = `${endpoint}:${w}`;
+  let rows = typed.get(key);
+  if (!rows) {
+    rows = await ask({ endpoint, like: w });
+    if (typed.size >= 100) typed.delete(typed.keys().next().value as string);
+    typed.set(key, rows);
+  }
+  return rows;
+}

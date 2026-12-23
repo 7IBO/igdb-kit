@@ -25,8 +25,10 @@ type Ctx = {
   field: (n: string) => FieldInfo | undefined;
   refs: Record<string, RefRow[]> | null;
   constOf: ConstOf;
-  /** Whether the query of the address, if any, was taken. */
+  /** Whether the address was read for a query. */
   read: boolean;
+  /** Set when the address held a query the page could not read. */
+  refused: boolean;
   busy: boolean;
   setBusy: (b: boolean) => void;
   /** The name igdb-kit's named() takes for an id of a linked table, or null. */
@@ -101,15 +103,20 @@ export function Provider({
   // a ticket, or found again after a reload. The page's own query leaves the
   // address bare. Next's history state is kept, or its router loses the page.
   const [read, setRead] = useState(false);
+  const [refused, setRefused] = useState(false);
   useEffect(() => {
     let got: Partial<QueryState> | null = null;
+    const q = new URLSearchParams(location.search).get("q");
     try {
-      const q = new URLSearchParams(location.search).get("q");
       got = q ? (JSON.parse(q) as Partial<QueryState>) : null;
     } catch {}
-    // An address cut short or edited by hand opens the page's own query.
+    // An address cut short or edited by hand opens the page's own query, and
+    // says so: the reader took that query for the one they were sent.
     const state = got && checkState({ ...initial, ...got, endpoint: initial.endpoint });
-    if (!state) return setRead(true);
+    if (!state) {
+      setRefused(Boolean(q));
+      return setRead(true);
+    }
     const open = (find: (n: string) => FieldInfo | undefined) => {
       const wrong: Record<number, string | null> = {};
       const where = state.where.map((c, i) => {
@@ -123,7 +130,9 @@ export function Provider({
         // A value that does not fit is left out and said: the condition
         // gone without a word, the query asked for more than the link did.
         wrong[i + 1] = values.map((v) => valueError(f, c.op, v)).find(Boolean) ?? null;
-        return { ...c, id: i + 1, values: values.filter((v) => !valueError(f, c.op, v)) };
+        // "in" on a list is "any": written by hand, the form had no name for it.
+        const op = f?.array && c.op === "in" ? "any" : f?.array && c.op === "notIn" ? "none" : c.op;
+        return { ...c, op, id: i + 1, values: values.filter((v) => !valueError(f, op, v)) };
       });
       setErrors(wrong);
       setS({ ...state, where, ...(searchable ? {} : { search: undefined }) });
@@ -161,8 +170,12 @@ export function Provider({
     return {
       s,
       read,
+      refused,
       constOf,
-      set: setS,
+      set: (fn) => {
+        setRefused(false);
+        setS(fn);
+      },
       fields,
       searchable,
       field,
@@ -184,6 +197,7 @@ export function Provider({
   }, [
     s,
     read,
+    refused,
     allConsts,
     all,
     initial.endpoint,

@@ -15,6 +15,7 @@ export function Playground({
   relations,
   head,
   adds,
+  counted,
 }: {
   initial: QueryState;
   consts: Consts;
@@ -27,6 +28,8 @@ export function Playground({
   head: React.ReactNode;
   /** What igdb-kit adds to the table: under the form on a wide screen, under the answer on a phone. */
   adds?: React.ReactNode;
+  /** The day IGDB's rows were counted. */
+  counted: string;
 }) {
   return (
     <Provider initial={initial} consts={consts} fields={fields} searchable={searchable}>
@@ -41,7 +44,7 @@ export function Playground({
         </div>
         <div className="cb">
           {adds}
-          <FieldsCard groups={groups} total={fields.length} />
+          <FieldsCard groups={groups} total={fields.length} counted={counted} />
           {relations}
         </div>
       </div>

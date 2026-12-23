@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { counts } from "@/lib/advice";
 import type { FieldInfo } from "@/lib/query";
 import { Breaks } from "../breaks";
 import { Seg } from "./seg";
@@ -32,7 +33,16 @@ function typeOf(f: FieldInfo, hov: ReturnType<typeof useTip>["hov"]) {
   return `${f.array ? "array of " : ""}${f.type}`;
 }
 
-export function FieldsCard({ groups, total }: { groups: Group[]; total: number }) {
+export function FieldsCard({
+  groups,
+  total,
+  counted,
+}: {
+  groups: Group[];
+  total: number;
+  /** The day IGDB's rows were counted: "23 December 2026". */
+  counted: string;
+}) {
   const { s } = useQ();
   const { hov, el } = useTip();
   const [text, setText] = useState("");
@@ -54,7 +64,9 @@ export function FieldsCard({ groups, total }: { groups: Group[]; total: number }
       {el}
       <h2 id="f-h">Fields</h2>
       <p className="sub">
-        All {total} fields, with IGDB&apos;s own description. Fields are chosen in select, above.
+        All {total} fields, with IGDB&apos;s own description. Rows were counted on {counted}. A link comes as
+        ids until select asks for one of its fields: <span className="mono">genres</span> gives{" "}
+        <span className="mono">[12, 31]</span>, <span className="mono">genres.name</span> gives objects.
       </p>
       <div className="fhead">
         <input
@@ -97,6 +109,9 @@ export function FieldsCard({ groups, total }: { groups: Group[]; total: number }
                   ) : null}
                   {f.deprecated && <span className="dep">deprecated</span>}
                   {f.description && <p>{f.description}</p>}
+                  {(f.advice || counts(f, s.endpoint)) && (
+                    <p className="fmore">{[f.advice, counts(f, s.endpoint)].filter(Boolean).join(" ")}</p>
+                  )}
                 </div>
               ))}
             </div>

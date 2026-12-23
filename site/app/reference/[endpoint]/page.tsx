@@ -11,6 +11,7 @@ import { guides } from "@/lib/md";
 import type { QueryState } from "@/lib/query";
 import {
   allEndpoints,
+  COUNTED,
   fields,
   groupsOf,
   leads,
@@ -239,6 +240,7 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
           fields={list}
           groups={groupsOf(endpoint, list)}
           searchable={searchable(endpoint)}
+          counted={COUNTED}
           relations={
             <>
               {await constantsCard(endpoint)}

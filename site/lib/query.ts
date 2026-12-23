@@ -1,6 +1,8 @@
 // The state of the query builder, and the code it turns into. Shared by the
 // builder, the code panel and the preview's engine.
 
+import { setsOf } from "./sets";
+
 export type FieldInfo = {
   name: string;
   type: string;
@@ -10,6 +12,13 @@ export type FieldInfo = {
   deprecated: boolean;
   /** A link to a large table with names: offered igdb-kit's named(). */
   named?: boolean;
+  /** How many of the table's rows IGDB fills it on, of how many. */
+  filled?: [number, number];
+  /** What IGDB's docs leave out, and the field to take instead when there is a better one. */
+  advice?: string;
+  use?: string;
+  /** A list of games: how many rows it holds on a well-known game, usually and at most. */
+  usual?: [number, number];
 };
 
 export type Op =
@@ -272,8 +281,35 @@ export function pickField(select: string[], path: string): string[] {
  * not one the builder writes: a wrong shape answered 500 on the server.
  * Field names are left to igdb-kit, which says what is wrong with them.
  */
+/** A link written by hand holds [167] as often as ["167"]: both are the same condition. */
+function plainValues(x: unknown): unknown {
+  const s = x as { where?: unknown } | null;
+  if (!s || typeof s !== "object" || !Array.isArray(s.where)) return x;
+  const text = (v: unknown) => (typeof v === "number" || typeof v === "boolean" ? String(v) : v);
+  const where = s.where.map((c) => {
+    if (!c || typeof c !== "object" || !("values" in c)) return c;
+    return { ...c, values: Array.isArray(c.values) ? c.values.map(text) : c.values };
+  });
+  return { ...s, where };
+}
+
+/** Several fields brought in at once, never taking one out: igdb-kit's list for a link. */
+export const addFields = (select: string[], paths: readonly string[]) =>
+  paths.reduce<string[]>(
+    (have, p) => (have.includes(p) || broughtBy(have, p) ? have : pickField(have, p)),
+    select,
+  );
+
+/** A choice of the menu: one field, or igdb-kit's list for a link, in or out as a whole. */
+export const choose = (select: string[], choice: string | readonly string[]) =>
+  typeof choice === "string"
+    ? pickField(select, choice)
+    : choice.every((p) => select.includes(p))
+      ? select.filter((p) => !choice.includes(p))
+      : addFields(select, choice);
+
 export function checkState(x: unknown): QueryState | null {
-  const s = x as Partial<QueryState> | null;
+  const s = plainValues(x) as Partial<QueryState> | null;
   const text = (v: unknown, max: number): v is string => typeof v === "string" && v.length <= max;
   const whole = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
   if (!s || typeof s !== "object" || !text(s.endpoint, 60)) return null;
@@ -366,6 +402,23 @@ export function constsOf(consts: Consts, field: (n: string) => FieldInfo | undef
   };
 }
 
+/** igdb-kit's field lists the query holds whole. */
+const setsIn = (s: QueryState) =>
+  setsOf(s.endpoint).filter((x) => x.paths.every((p) => s.select.includes(p)));
+
+/** The fields as code: a list igdb-kit ships is written by its name, where its first field stood. */
+function spelled(s: QueryState): string[] {
+  const sets = setsIn(s);
+  const out: string[] = [];
+  for (const p of s.select) {
+    if (p === "id") continue;
+    const set = sets.find((x) => x.paths.includes(p));
+    const text = set ? `...${set.call}` : q(p);
+    if (!out.includes(text)) out.push(text);
+  }
+  return out;
+}
+
 export function kitCode(s: QueryState, field: (n: string) => FieldInfo | undefined, constOf: ConstOf) {
   const used = new Set<string>();
   const value = (c: Cond, v: string) => {
@@ -380,7 +433,7 @@ export function kitCode(s: QueryState, field: (n: string) => FieldInfo | undefin
   const head = `const ${name} = await igdb.${s.endpoint}`;
   const lines: string[] = [];
   if (s.returns !== "count") {
-    const sel = s.select.filter((x) => x !== "id").map(q);
+    const sel = spelled(s);
     // One line while it reads in one glance, then names packed into lines
     // of at most 52 characters, so that a phone reads it without scrolling.
     if (sel.join(", ").length <= 48) {
@@ -433,8 +486,15 @@ export function kitCode(s: QueryState, field: (n: string) => FieldInfo | undefin
   if (s.returns === "count") lines.push("  .count()");
   if (s.returns === "total") lines.push("  .withCount()");
   lines[lines.length - 1] += ";";
-  const imports = used.size ? [`import { ${[...used].sort().join(", ")} } from "igdb-kit";`, ""] : [];
-  return [...imports, head, ...lines].join("\n");
+  const from = (names: Iterable<string>, path: string) => {
+    const list = [...names].sort();
+    return list.length ? [`import { ${list.join(", ")} } from "${path}";`] : [];
+  };
+  const imports = [
+    ...from(used, "igdb-kit"),
+    ...from(s.returns === "count" ? [] : setsIn(s).map((x) => x.call.replace(/\(.*/, "")), "igdb-kit/game"),
+  ];
+  return [...imports, ...(imports.length ? [""] : []), head, ...lines].join("\n");
 }
 
 /** The Apicalypse body sent to IGDB: values of linked fields are already ids. */

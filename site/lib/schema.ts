@@ -1,6 +1,9 @@
 import docsFields from "../../packages/igdb-kit/codegen/docs-fields.json";
 import { endpoints } from "../../packages/igdb-kit/src/generated/schema.ts";
 import { endpointNames, endpointSchema } from "../../packages/igdb-kit/src/schema/index.ts";
+import fill from "../data/fill.json";
+import { ADVICE } from "./advice";
+import { gameGroups } from "./groups";
 import { KIT_FILTERS } from "./query";
 import side from "./side.json";
 
@@ -13,6 +16,13 @@ export type Field = {
   deprecated: boolean;
   /** A link to a large table with names (franchises, companies): igdb-kit's named() looks them up. */
   named?: boolean;
+  /** How many of the table's rows IGDB fills it on, of how many (data/fill.json). */
+  filled?: [number, number];
+  /** A list of games: how many rows it holds on a well-known game, usually and at most. */
+  usual?: [number, number];
+  /** What IGDB's docs leave out, and the field to take instead when there is a better one. */
+  advice?: string;
+  use?: string;
 };
 
 import pkg from "../../packages/igdb-kit/package.json";
@@ -35,13 +45,27 @@ export function rowName(endpoint: string) {
 
 // The large tables a person names rather than numbers. Others with a name
 // (alternative names, videos, websites) are read through their game.
-const NAMED_TABLES = new Set(["games", "franchises", "collections", "keywords", "game_engines", "companies"]);
+export const NAMED_TABLES = new Set([
+  "games",
+  "franchises",
+  "collections",
+  "keywords",
+  "game_engines",
+  "companies",
+]);
 
+const tables = fill.tables as unknown as Record<
+  string,
+  { rows: number; filled: Record<string, number>; usual?: Record<string, [number, number]> }
+>;
+/** The day the rows were counted. */
+export const COUNTED = fill.measured;
 const read = new Map<string, Field[]>();
 export function fields(endpoint: string): Field[] {
   const known = read.get(endpoint);
   if (known) return known;
-  const list = endpointSchema(endpoint as never).fields.map((f) => ({
+  const t = tables[endpoint];
+  const all = endpointSchema(endpoint as never).fields.map((f) => ({
     name: f.name,
     type: f.type,
     array: Boolean(f.array),
@@ -49,7 +73,17 @@ export function fields(endpoint: string): Field[] {
     description: f.description ?? "",
     deprecated: Boolean(f.deprecated),
     ...(f.endpoint && NAMED_TABLES.has(f.endpoint) ? { named: true } : {}),
+    ...(t && t.filled[f.name] !== undefined
+      ? { filled: [t.filled[f.name], t.rows] as [number, number] }
+      : {}),
+    ...(t?.usual?.[f.name] ? { usual: t.usual[f.name] } : {}),
+    ...(ADVICE[`${endpoint}.${f.name}`]
+      ? { advice: ADVICE[`${endpoint}.${f.name}`].say, use: ADVICE[`${endpoint}.${f.name}`].use }
+      : {}),
   }));
+  // A field with a better one comes after it, wherever fields are listed.
+  const list = all.filter((f) => !f.use);
+  for (const f of all.filter((x) => x.use)) list.splice(list.findIndex((x) => x.name === f.use) + 1, 0, f);
   read.set(endpoint, list);
   return list;
 }
@@ -94,52 +128,6 @@ export const sideGroups = (side as unknown as { groups: [string, string[]][] }).
 const grouped = new Set([...mostUsed, ...sideGroups.flatMap((g) => g.endpoints)]);
 const rest = allEndpoints.filter((e) => !grouped.has(e));
 if (rest.length) sideGroups.push({ label: "Other", endpoints: rest });
-
-export const gameGroups: [string, string[]][] = [
-  ["Main", ["id", "name", "slug", "summary", "storyline", "url", "version_title"]],
-  ["Release and status", ["first_release_date", "release_dates", "game_status", "game_type"]],
-  [
-    "Ratings",
-    [
-      "rating",
-      "rating_count",
-      "aggregated_rating",
-      "aggregated_rating_count",
-      "total_rating",
-      "total_rating_count",
-      "hypes",
-    ],
-  ],
-  ["Images and videos", ["cover", "artworks", "screenshots", "videos"]],
-  ["Platforms and companies", ["platforms", "involved_companies", "game_engines"]],
-  ["Genres and themes", ["genres", "themes", "keywords", "game_modes", "player_perspectives", "tags"]],
-  ["Series and franchises", ["franchise", "franchises", "collections"]],
-  [
-    "Related games",
-    [
-      "parent_game",
-      "version_parent",
-      "dlcs",
-      "expansions",
-      "standalone_expansions",
-      "expanded_games",
-      "bundles",
-      "remakes",
-      "remasters",
-      "ports",
-      "forks",
-      "similar_games",
-    ],
-  ],
-  [
-    "Languages and regions",
-    ["alternative_names", "game_localizations", "language_supports", "age_ratings", "multiplayer_modes"],
-  ],
-  [
-    "Links and ids",
-    ["websites", "external_games", "executables", "award_entries", "checksum", "created_at", "updated_at"],
-  ],
-];
 
 export function groupsOf(endpoint: string, list: Field[]) {
   if (endpoint !== "games") return [{ label: "All fields", fields: list }];

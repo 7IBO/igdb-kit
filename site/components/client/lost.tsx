@@ -3,6 +3,7 @@
 // misspelt, a guide renamed), then the search.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 
 function distance(a: string, b: string) {
   const d = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -19,7 +20,12 @@ function distance(a: string, b: string) {
 }
 
 export function Lost({ pages }: { pages: { title: string; path: string }[] }) {
-  const path = usePathname() ?? "";
+  // The page is written once, at build, for every wrong address: the address
+  // itself is known in the browser only, and read any sooner React threw the
+  // whole page away to draw it again.
+  const typed = usePathname() ?? "";
+  const [path, setPath] = useState("");
+  useEffect(() => setPath(typed), [typed]);
   const last = path.split("/").filter(Boolean).pop()?.toLowerCase() ?? "";
   const near = last
     ? pages
@@ -32,9 +38,7 @@ export function Lost({ pages }: { pages: { title: string; path: string }[] }) {
   return (
     <div className="prose lost">
       <h1>No page here</h1>
-      <p>
-        <code className="nb">{path}</code> is not a page of the igdb-kit docs.
-      </p>
+      <p>{path ? <code className="nb">{path}</code> : "This address"} is not a page of the igdb-kit docs.</p>
       {near.length > 0 && (
         <>
           <p>Were you looking for:</p>

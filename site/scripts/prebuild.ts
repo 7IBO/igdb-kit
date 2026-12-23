@@ -19,6 +19,10 @@ for (const e of allEndpoints) {
     f.description,
     f.deprecated ? 1 : 0,
     f.named ? 1 : 0,
+    f.filled ?? 0,
+    f.advice ?? "",
+    f.use ?? "",
+    f.usual ?? 0,
   ]);
 }
 await writeFile(`${pub}schema.json`, JSON.stringify(schema));

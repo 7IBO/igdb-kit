@@ -86,7 +86,10 @@ test("only a query the builder writes is read", () => {
     { ...ok, limit: -1 },
     { ...ok, returns: "all" },
     { ...ok, where: [{ field: "name", op: "drop", values: [] }] },
-    { ...ok, where: [{ field: "name", op: "eq", values: [1] }] },
+    { ...ok, where: [{ field: "name", op: "eq", values: [{}] }] },
   ])
     expect(checkState(bad)).toBeNull();
+  // An address written by hand holds the number as a number.
+  const byHand = { ...ok, where: [{ field: "rating", op: "gte", values: [80] }] };
+  expect(checkState(byHand)?.where[0]?.values).toEqual(["80"]);
 });

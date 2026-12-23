@@ -1,18 +1,24 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { counts, RARE, share } from "@/lib/advice";
 import { cn } from "@/lib/cn";
+import { gameGroups } from "@/lib/groups";
 import { linksOf, mainField, type Schema, starSize } from "@/lib/links";
+import { usePhone } from "@/lib/phone";
 import { broughtBy, type FieldInfo, KIT_FILTERS, singular } from "@/lib/query";
+import { setOf } from "@/lib/sets";
 import { schema } from "@/lib/tables";
-import { menu } from "../ui/menu";
+import { Breaks } from "../breaks";
+import { menu, sheet } from "../ui/menu";
 import { Check, Chevron, Find } from "./icons";
 import { useQ } from "./store";
 import { useTip } from "./tip";
 
 type Row = {
   key: string;
-  /** What the row picks. */
+  /** What the row picks: a field, or the fields of igdb-kit's list for a link. */
   path: string;
+  all?: readonly string[];
   label: string;
   /** The end of the path, in grey: "platforms" picks platforms.name. */
   rest?: string;
@@ -22,7 +28,17 @@ type Row = {
   more?: string;
   /** The linked table it opens. */
   into?: { prefix: string; endpoint: string };
+  /** What its counts say before it is chosen: "On 0.3% of games." */
+  counts?: string | null;
+  /** The part of the rows that hold it, when it is small. */
+  rare?: string;
+  /** The heading it stands under. */
+  group?: string;
 };
+
+const GROUP = new Map(
+  gameGroups.flatMap(([label, names], g) => names.map((n, i) => [n, { label, at: g * 100 + i }])),
+);
 
 const ids = (f: { endpoint?: string; array: boolean }) =>
   f.array ? `${f.endpoint} ids` : `${singular(f.endpoint ?? "")} id`;
@@ -41,7 +57,6 @@ export function FieldMenu({
   fields,
   taken,
   start = "",
-  note,
   onPick,
   onClose,
 }: {
@@ -52,13 +67,12 @@ export function FieldMenu({
   taken: string[];
   /** Opens on the table of this link: "cover.image_type". */
   start?: string;
-  /** What the id it was opened from stands for. */
-  note?: React.ReactNode;
-  onPick: (path: string) => void;
+  onPick: (choice: string | readonly string[]) => void;
   /** Escape closes the menu even while a row's bubble is open. */
   onClose: () => void;
 }) {
   const { refs } = useQ();
+  const phone = usePhone();
   const [text, setText] = useState("");
   const [all, setAll] = useState<Schema | null>(null);
   // Null until the reader moves: then it is the table `start` names.
@@ -101,13 +115,46 @@ export function FieldMenu({
     return loose(n) ? 4 : 5;
   };
 
+  // igdb-kit's list for the link the menu is in, or for one of the fields.
+  const set = select && path.length === 1 ? setOf(endpoint, link) : undefined;
+  const grouped = here.endpoint === "games" && !w;
   const rowOf = (f: FieldInfo): Row => {
     const own = `${here.prefix}${f.name}`;
-    const base = { key: f.name, label: f.name, desc: f.description };
-    if (f.type === "kit") return { ...base, path: own, label: `${f.name}()`, type: "igdb-kit filter" };
+    const rare = f.filled && f.filled[0] / f.filled[1] < RARE ? share(...f.filled) : undefined;
+    const base = {
+      key: f.name,
+      label: f.name,
+      // What IGDB's docs get wrong or leave out is told in their place.
+      desc: f.advice ?? f.description,
+      counts: counts(f, here.endpoint),
+      rare: rare && `${rare} of ${here.endpoint.replace(/_/g, " ")}`,
+      group: grouped ? (GROUP.get(f.name)?.label ?? "Other") : undefined,
+    };
+    if (f.type === "kit")
+      return {
+        ...base,
+        path: own,
+        label: `${f.name}()`,
+        type: "igdb-kit filter",
+        group: grouped ? "igdb-kit's filters" : undefined,
+      };
     if (!f.endpoint) return { ...base, path: own, type: `${f.type}${f.array ? "[]" : ""}` };
     const into = { prefix: `${own}.`, endpoint: f.endpoint };
     if (!select) return { ...base, path: own, type: ids(f), into };
+    const list = inside ? undefined : setOf(endpoint, f.name);
+    // Through a table of its own, one field says little: eighteen languages,
+    // and no word of which are spoken. igdb-kit's list says what each row is.
+    if (list)
+      return {
+        ...base,
+        path: own,
+        all: list.paths,
+        rest: ` ${list.paths.length} fields`,
+        desc: f.advice ?? `${list.gives.replace(/^./, (c) => c.toUpperCase())}.`,
+        type: f.endpoint,
+        into,
+        more: `Picks ${list.call}, igdb-kit's list for ${list.reader}. Open it (›) to choose its fields one by one.`,
+      };
     const main = mainField(f.endpoint);
     return {
       ...base,
@@ -138,6 +185,19 @@ export function FieldMenu({
       ];
     const size = all ? starSize(all, here.endpoint) : { fields: 0, ids: 0 };
     return [
+      ...(set
+        ? [
+            {
+              key: "=set",
+              path: link,
+              all: set.paths,
+              label: set.call,
+              type: "igdb-kit's list",
+              desc: `${set.gives.replace(/^./, (c) => c.toUpperCase())}.`,
+              more: `${set.reader} reads it.`,
+            },
+          ]
+        : []),
       {
         key: "*",
         path: `${here.prefix}*`,
@@ -163,9 +223,19 @@ export function FieldMenu({
   };
   const main = inside && select ? mainField(here.endpoint) : "";
   const kit = !inside && !select ? (KIT_FILTERS[endpoint] ?? []) : [];
+  const place = (f: FieldInfo, i: number) => {
+    if (!grouped) return i;
+    return kit.includes(f) ? i - 100 : (GROUP.get(f.name)?.at ?? 10_000 + i);
+  };
   const found = [...kit, ...list]
-    .map((f, i) => ({ f, i, n: w ? rank(f) : f.name === main.split(".")[0] ? 0 : 1 }))
-    .filter((x) => !w || x.n < 5)
+    // Typed "franchise", the field everyone wants is franchises: the one it
+    // advises against comes after it.
+    .map((f, i) => ({
+      f,
+      i: place(f, i),
+      n: w ? rank(f) + (f.use && rank(f) < 5 ? 1.5 : 0) : f.name === main.split(".")[0] ? 0 : 1,
+    }))
+    .filter((x) => !w || rank(x.f) < 5)
     .sort((a, b) => a.n - b.n || a.i - b.i)
     .map((x) => rowOf(x.f));
   const rows: Row[] =
@@ -173,16 +243,18 @@ export function FieldMenu({
       ? waiting
         ? []
         : found
-      : main && main !== "*"
+      : main && main !== "*" && !set
         ? [...found.slice(0, 1), ...wholes(), ...found.slice(1)]
         : [...wholes(), ...found];
   const cur = rows[Math.min(active, rows.length - 1)];
 
   /** Chosen, brought by another choice, or a link with something chosen inside. */
   const state = (r: Row) => {
-    if (taken.includes(r.path)) return "on";
+    if (r.all?.every((p) => taken.includes(p))) return "on";
+    if (!r.all && taken.includes(r.path)) return "on";
+    if (r.key === "=set") return "off";
     if (!select) return "off";
-    if (r.key !== "=ids" && broughtBy(taken, r.path)) return "brought";
+    if (!r.all && r.key !== "=ids" && broughtBy(taken, r.path)) return "brought";
     if (r.into && taken.some((t) => `${t}.` === r.into?.prefix || t.startsWith(r.into?.prefix ?? "")))
       return "part";
     return "off";
@@ -192,7 +264,9 @@ export function FieldMenu({
     setMoved(to);
     setText("");
     setActive(0);
-    find.current?.focus();
+    // On a phone the focus opens the keyboard, over the fields just asked for.
+    if (!phone) find.current?.focus();
+    ref.current?.querySelector("[role=listbox]")?.scrollTo(0, 0);
   };
   const open = (r: Row) => r.into && move([...path, r.into]);
   const back = () => move(path.slice(0, -1));
@@ -202,7 +276,7 @@ export function FieldMenu({
     const named = r.into && (refs?.[r.into.endpoint] || list.find((f) => f.name === r.key)?.named);
     const bare = r.into && !select && !named;
     if (bare || state(r) === "brought") open(r);
-    else onPick(r.path);
+    else onPick(r.all ?? r.path);
   };
 
   const curKey = cur?.key;
@@ -211,7 +285,7 @@ export function FieldMenu({
     const row = ref.current?.querySelector(`[data-i="${active}"]`);
     row?.scrollIntoView({ block: "nearest" });
     // On a phone the bubble would sit over the list it describes.
-    if (!row || !cur || matchMedia("(max-width: 760px)").matches) return close();
+    if (!row || !cur || phone) return close();
     const more = by
       ? `Already in the answer with ${by}${cur.into ? ": open it (›) for its rows in full." : "."}`
       : cur.more;
@@ -220,10 +294,11 @@ export function FieldMenu({
       <>
         <span className="tip-k">{cur.type}</span>
         {cur.desc || "No description in IGDB's docs."}
+        {cur.counts && <span className="mt-1.5 block">{cur.counts}</span>}
         {more && <span className="tip-k mt-1.5 block">{more}</span>}
       </>,
     );
-  }, [active, curKey, here.prefix, by, rows.length]);
+  }, [active, curKey, here.prefix, by, rows.length, phone]);
   const keys = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
       e.preventDefault();
@@ -253,16 +328,16 @@ export function FieldMenu({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the keys act on the list from its search field
     <div className="flex min-h-0 flex-1 flex-col" ref={ref} onKeyDown={keys}>
-      {note && (
-        <div className="flex-none border-b border-border px-3 py-2 text-xs text-secondary-foreground">
-          {note}
-        </div>
-      )}
       {inside && (
-        <div className="flex h-9 flex-none items-center gap-1.5 border-b border-border px-2 text-xs text-secondary-foreground">
+        <div
+          className={cn(
+            "crumb flex flex-none items-center gap-1.5 border-b border-border text-secondary-foreground",
+            phone ? "h-11 px-1 text-[13px]" : "h-9 px-2 text-xs",
+          )}
+        >
           <button
             type="button"
-            className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-secondary-foreground hover:bg-secondary hover:text-foreground"
+            className="inline-flex size-6 max-[760px]:size-11 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-secondary-foreground hover:bg-secondary hover:text-foreground"
             onClick={back}
             aria-label="Back"
           >
@@ -274,10 +349,16 @@ export function FieldMenu({
           </span>
         </div>
       )}
-      <div className={menu.find}>
+      <div className={cn(menu.find, phone && "h-12")}>
         <Find />
         <input
           ref={find}
+          type="search"
+          enterKeyHint="done"
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           placeholder={`Fields of ${here.endpoint}`}
           aria-label="Find a field"
           value={text}
@@ -287,59 +368,89 @@ export function FieldMenu({
           }}
         />
       </div>
-      <div className={cn(menu.list, "min-h-0 flex-1")} role="listbox" aria-label="Fields" data-keep-tip>
+      <div
+        className={phone ? sheet.list : cn(menu.list, "min-h-0 flex-1")}
+        role="listbox"
+        aria-label="Fields"
+        data-keep-tip
+      >
         {rows.map((r, i) => {
           const at = state(r);
           return (
-            // biome-ignore lint/a11y/noStaticElementInteractions: the pointer only moves the highlight; the row's button is the control
-            <div
-              key={r.key}
-              className="flex items-center rounded-md data-[active]:bg-accent"
-              data-i={i}
-              data-active={i === active ? "" : undefined}
-              onMouseEnter={() => setActive(i)}
-            >
-              <button
-                type="button"
-                role="option"
-                aria-selected={at === "on" || at === "brought"}
-                aria-label={`${r.label}${r.rest ?? ""}`}
-                className={cn(menu.row, "flex-1 hover:bg-transparent data-highlighted:bg-transparent")}
-                tabIndex={-1}
-                onClick={() => pick(r)}
+            <Fragment key={r.key}>
+              {r.group && r.group !== rows[i - 1]?.group && (
+                <div className={menu.head} role="presentation">
+                  {r.group}
+                </div>
+              )}
+              {/* biome-ignore lint/a11y/noStaticElementInteractions: the pointer only moves the highlight; the row's button is the control */}
+              <div
+                className="flex items-center rounded-md data-[active]:bg-accent"
+                data-i={i}
+                data-active={i === active && !phone ? "" : undefined}
+                onMouseEnter={() => setActive(i)}
               >
-                {/* One anatomy for every row: the name, then a fixed column for
-                    the check, then the way into a linked table. Its type or
-                    table and what it holds are in the bubble beside the row. A
-                    click on a chosen field takes it out again. */}
-                <span className={cn(menu.label, "font-mono font-normal")}>
-                  {r.label}
-                  {r.rest && (
-                    <span
-                      className={cn("text-muted-foreground", r.rest.startsWith(" ") && "font-sans text-xs")}
-                    >
-                      {r.rest}
-                    </span>
-                  )}
-                </span>
-                <span className={cn(menu.mark, at !== "on" && "opacity-40")}>
-                  {at !== "off" && <Check />}
-                </span>
-              </button>
-              {r.into ? (
                 <button
                   type="button"
-                  className="mr-0.5 inline-flex size-7 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted-foreground hover:text-foreground"
+                  role="option"
+                  aria-selected={at === "on" || at === "brought"}
+                  aria-label={`${r.label}${r.rest ?? ""}`}
+                  className={
+                    phone
+                      ? sheet.row
+                      : cn(menu.row, "flex-1 hover:bg-transparent data-highlighted:bg-transparent")
+                  }
                   tabIndex={-1}
-                  aria-label={`Fields of ${r.label}`}
-                  onClick={() => open(r)}
+                  onClick={() => pick(r)}
                 >
-                  <Chevron />
+                  {/* One anatomy for every row: the name, then a fixed column
+                      for the check, then the way into a linked table. What it
+                      holds is in the bubble beside the row, or under the name
+                      on a phone. A click on a chosen field takes it out. */}
+                  <span className={phone ? sheet.text : menu.label}>
+                    <span className={cn("font-mono font-normal", phone && "wrap-break-word")}>
+                      {phone ? <Breaks>{r.label}</Breaks> : r.label}
+                      {r.rest && (
+                        <span
+                          className={cn(
+                            "text-muted-foreground",
+                            r.rest.startsWith(" ") && "font-sans text-xs",
+                          )}
+                        >
+                          {r.rest}
+                        </span>
+                      )}
+                    </span>
+                    {phone && (r.counts || r.desc) && (
+                      <span className={sheet.desc}>
+                        {r.counts && <span className="text-secondary-foreground">{r.counts} </span>}
+                        {r.desc}
+                      </span>
+                    )}
+                  </span>
+                  {r.rare && !phone && <small className={menu.hint}>{r.rare}</small>}
+                  <span className={cn(phone ? sheet.mark : menu.mark, at !== "on" && "opacity-40")}>
+                    {at !== "off" && <Check />}
+                  </span>
                 </button>
-              ) : (
-                <span className="mr-0.5 size-7 flex-none" aria-hidden />
-              )}
-            </div>
+                {r.into ? (
+                  <button
+                    type="button"
+                    className={cn(
+                      "inline-flex flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted-foreground hover:text-foreground",
+                      phone ? "size-11 self-stretch" : "mr-0.5 size-7",
+                    )}
+                    tabIndex={-1}
+                    aria-label={`Fields of ${r.label}`}
+                    onClick={() => open(r)}
+                  >
+                    <Chevron />
+                  </button>
+                ) : (
+                  <span className={cn("flex-none", phone ? "w-11" : "mr-0.5 size-7")} aria-hidden />
+                )}
+              </div>
+            </Fragment>
           );
         })}
         {rows.length === 0 && (

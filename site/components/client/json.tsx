@@ -14,50 +14,13 @@ import {
   sizeOf,
   widest,
 } from "@/lib/json-lines";
+import { usePhone } from "@/lib/phone";
+import type { Consts, FieldInfo } from "@/lib/query";
+import { count } from "@/lib/summary";
 import { constants, labelKey, type RefRow, refTables, rowLabel, schema } from "@/lib/tables";
+import { Cover, imageSize } from "./cover";
 import { Drawn } from "./drawn";
 import { Chevron } from "./icons";
-
-// IGDB's CDN serves every image by its id, with no key. Each table gets the
-// size made for it, and the image keeps its own proportions: a 3:1 logo in
-// a cover's 3:4 box came out stretched.
-const SIZE: Record<string, string> = {
-  covers: "t_cover_big",
-  artworks: "t_screenshot_med",
-  screenshots: "t_screenshot_med",
-  company_logos: "t_logo_med",
-  platform_logos: "t_logo_med",
-  game_engine_logos: "t_logo_med",
-  character_mug_shots: "t_thumb",
-};
-const imageSize = (ep: string | undefined) => SIZE[ep ?? ""] ?? "t_cover_big";
-
-function Cover({ id, size }: { id: string; size: string }) {
-  const [state, setState] = useState<"load" | "ok" | "bad">("load");
-  const logo = size === "t_logo_med";
-  return (
-    <>
-      {state === "load" && <div className="sk sk-cover" role="status" aria-label="Loading the image" />}
-      {state === "bad" && <div className="tip-sub">IGDB has no image with this id.</div>}
-      <img
-        src={`https://images.igdb.com/igdb/image/upload/${size}/${id}.jpg`}
-        alt=""
-        className={`mt-2 block h-auto max-h-[180px] w-auto max-w-[240px] rounded-md object-contain ${logo ? "bg-white p-2" : ""}`}
-        style={state === "ok" ? undefined : { display: "none" }}
-        onLoad={() => setState("ok")}
-        onError={() => setState("bad")}
-      />
-      {state === "ok" && (
-        <div className="tip-sub mt-1.5 font-mono">
-          imageUrl("{id}", "{size.replace(/^t_/, "")}")
-        </div>
-      )}
-    </>
-  );
-}
-
-import { mainField } from "@/lib/links";
-import type { Consts, FieldInfo } from "@/lib/query";
 import { useQ } from "./store";
 import { useTip } from "./tip";
 
@@ -118,6 +81,8 @@ export type JsonTools = {
 const BLOCK = 60;
 /** Up to this many lines everything is drawn, and a mouse selection takes it all. */
 const WHOLE = 400;
+/** Lines a phone shows of a long answer before the rest is asked for: about a screen. */
+const FIRST = 24;
 
 /**
  * The blocks of a long answer to draw: those on screen and one on each
@@ -160,8 +125,17 @@ function useBlocks(box: React.RefObject<HTMLDivElement | null>, blocks: number, 
   return { near, height, tall };
 }
 
-/** An id of the answer chosen by the reader: where it is, and the link that holds it. */
-export type LinkAt = { at: Element; path: string; field: string; note: React.ReactNode };
+/** An id of the answer chosen by the reader: where it is, the link that holds it, and all its ids. */
+export type LinkAt = {
+  at: Element;
+  path: string;
+  /** The link as select writes it: "cover.image_type". */
+  field: string;
+  /** The table it leads to. */
+  endpoint: string;
+  ids: number[];
+  id: number | null;
+};
 
 type Explain = (endpoint: string | undefined, field: string, v: unknown) => Note | null;
 
@@ -247,7 +221,19 @@ function JsonTree({
       ),
     [data, shut, openFor, endpoint, field],
   );
-  const long = lines.length > WHOLE;
+  // On a phone the answer is part of the page: a box that scrolls inside it
+  // caught the finger, and held the page still until its own end. A long
+  // one stops after a screen, and the rest is one tap away.
+  const phone = usePhone();
+  const [whole, setWhole] = useState(reveal !== null);
+  const [drawnFor, setDrawnFor] = useState(data);
+  if (drawnFor !== data) {
+    setDrawnFor(data);
+    setWhole(reveal !== null);
+  }
+  const cuts = phone && lines.length > FIRST * 1.5;
+  const cut = cuts && !whole && !finding;
+  const long = !cut && lines.length > WHOLE;
   const blocks = long ? Math.ceil(lines.length / BLOCK) : 0;
   const { near, height, tall } = useBlocks(box, blocks, lines);
   const width = useMemo(() => (long ? `${widest(lines) + 4}ch` : undefined), [lines, long]);
@@ -266,9 +252,13 @@ function JsonTree({
     const line = target && box.current?.querySelector("[data-here]");
     if (!line || !box.current) return;
     // The answer scrolls to it; the page moves only if the line is off the screen.
-    const [r, b] = [line.getBoundingClientRect(), box.current.getBoundingClientRect()];
-    box.current.scrollTop += r.top - b.top - (box.current.clientHeight - r.height) / 2;
-    line.scrollIntoView({ block: "nearest" });
+    // On a phone the page itself does, with the bar and the panel's head over its top.
+    const own = box.current.scrollHeight > box.current.clientHeight + 1;
+    if (own) {
+      const [r, b] = [line.getBoundingClientRect(), box.current.getBoundingClientRect()];
+      box.current.scrollTop += r.top - b.top - (box.current.clientHeight - r.height) / 2;
+    }
+    line.scrollIntoView({ block: own ? "nearest" : "center" });
   }, [target]);
 
   const mark = (t: string) => {
@@ -284,7 +274,7 @@ function JsonTree({
     );
   };
 
-  /** A value underlined because its bubble says more; on an id, a click opens its table's fields. */
+  /** A value underlined because its bubble says more; an id is underlined as a link, and opens its card. */
   const explained = (key: string, text: React.ReactNode, bubble: React.ReactNode, link?: () => void) => {
     const props = hov(bubble, false);
     if (!link)
@@ -294,17 +284,18 @@ function JsonTree({
         </span>
       );
     return (
-      <button key={key} type="button" className="hv" {...props} tabIndex={-1} onClick={link}>
+      <button key={key} type="button" className="hv hv-link" {...props} tabIndex={-1} onClick={link}>
         {text}
       </button>
     );
   };
-  const openLink = (at: Element | null, path: string, note: React.ReactNode) => {
+  const openLink = (path: string, endpoint: string, ids: number[], id: number | null) => {
+    const at = document.activeElement;
     close();
-    if (at) onLink?.({ at, path, field: fieldPath(path), note });
+    if (at) onLink?.({ at, path, field: fieldPath(path), endpoint, ids, id });
   };
 
-  const scalar = (v: unknown, at: JsonLine["field"], path: string) => {
+  const scalar = (v: unknown, at: JsonLine["field"], path: string, list?: number[]) => {
     const f = at ? field(at.endpoint, at.key) : undefined;
     const note = at ? explain?.(at.endpoint, at.key, v) : null;
     const said = note && (
@@ -355,13 +346,18 @@ function JsonTree({
         <>
           {what}
           <span className="tip-k">
-            {onLink
-              ? `Click to have its fields in the answer, as ${link}.${mainField(f.endpoint)}`
-              : `To have it in the answer, select ${link}.${row?.by}`}
+            {!onLink
+              ? `To have it in the answer, select ${link}.${row?.by}`
+              : own
+                ? `Linked back from ${link.split(".").at(-2)}.`
+                : "Click to see what it is, and to have it in the answer"}
           </span>
         </>,
         // The list holds the link, not its member: "$.0.genres" for "$.0.genres.1".
-        onLink && (() => openLink(document.activeElement, path.replace(/\.\d+$/, ""), what)),
+        // A row that links back to itself has nothing to open.
+        onLink && !own
+          ? () => openLink(path.replace(/\.\d+$/, ""), f.endpoint as string, list ?? [v], v)
+          : undefined,
       );
     }
     if (f ? f.type === "timestamp" : DATE.test(at?.key ?? "") && v > 100000000)
@@ -378,33 +374,43 @@ function JsonTree({
 
   const name = (l: JsonLine) => {
     if (l.key === null || l.kind === "close") return null;
+    const word = <span className="t-key">{mark(JSON.stringify(l.key))}</span>;
+    const colon = <span className="t-p">: </span>;
     const k = (
       <>
-        <span className="t-key">{mark(JSON.stringify(l.key))}</span>
-        <span className="t-p">: </span>
+        {word}
+        {colon}
       </>
     );
     const f = field(l.endpoint, l.key);
-    // A folded list of ids has no id to click: its name opens the fields.
-    const link =
-      onLink &&
-      f?.endpoint &&
-      l.kind === "shut" &&
-      Array.isArray(l.value) &&
-      l.value.every((x) => typeof x === "number");
+    // The name opens the same card as its ids: under a finger, "5" is 8 px
+    // wide, and a folded list has no id to touch.
+    const ids =
+      typeof l.value === "number"
+        ? [l.value]
+        : Array.isArray(l.value) && l.value.every((x) => typeof x === "number")
+          ? (l.value as number[])
+          : [];
+    const itself =
+      f?.endpoint === endpoint && fieldPath(l.path).includes(".") && rowId(data, l.path) === l.value;
+    const link = onLink && f?.endpoint && ids.length > 0 && !itself;
     if (link)
-      return explained(
-        "key",
-        k,
+      return (
         <>
-          <b>{l.key}</b> array of {f.endpoint}
-          <br />
-          {f.description}
-          <span className="tip-k">
-            Click to have their fields in the answer, as {fieldPath(l.path)}.{mainField(f.endpoint as string)}
-          </span>
-        </>,
-        () => openLink(document.activeElement, l.path, null),
+          {explained(
+            "key",
+            word,
+            <>
+              <b>{l.key}</b> {f.array ? "array of " : ""}
+              {f.endpoint}
+              <br />
+              {f.description}
+              <span className="tip-k">Click to see what {ids.length > 1 ? "they are" : "it is"}</span>
+            </>,
+            () => openLink(l.path, f.endpoint as string, ids, null),
+          )}
+          {colon}
+        </>
       );
     if (!f?.description) return k;
     return (
@@ -470,7 +476,7 @@ function JsonTree({
                 // biome-ignore lint/suspicious/noArrayIndexKey: the members of an answer never move
                 <span key={n}>
                   {n > 0 && <span className="t-p">, </span>}
-                  {scalar(x, l.field, `${l.path}.${n}`)}
+                  {scalar(x, l.field, `${l.path}.${n}`, l.value as number[])}
                 </span>
               ))}
               <span className="t-p">]{comma}</span>
@@ -544,8 +550,21 @@ function JsonTree({
                 </div>
               );
             })
-          : lines.map(draw)}
+          : (cut ? lines.slice(0, FIRST) : lines).map(draw)}
       </div>
+      {cuts && !finding && (
+        <button
+          type="button"
+          className="json-more"
+          onClick={() => {
+            // Folded back from its end, the answer left the reader far below it.
+            if (!cut) box.current?.closest(".panel, .cb-out")?.scrollIntoView({ block: "start" });
+            setWhole(cut);
+          }}
+        >
+          {cut ? `Show all ${count(lines.length)} lines` : "Show less"}
+        </button>
+      )}
     </>
   );
 }

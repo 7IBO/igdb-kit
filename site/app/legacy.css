@@ -54,8 +54,10 @@ a {
   color: var(--link);
   text-decoration: none;
 }
-a:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  a:hover {
+    text-decoration: underline;
+  }
 }
 code,
 pre,
@@ -115,9 +117,11 @@ button {
   background: var(--s3);
   color: var(--tx);
 }
-.top nav a:hover {
-  text-decoration: none;
-  color: var(--tx);
+@media (hover: hover) {
+  .top nav a:hover {
+    text-decoration: none;
+    color: var(--tx);
+  }
 }
 .top > .grow {
   flex: 1;
@@ -154,9 +158,11 @@ button {
   color: var(--tx2);
   cursor: pointer;
 }
-.icon-btn:hover {
-  background: var(--s3);
-  color: var(--tx);
+@media (hover: hover) {
+  .icon-btn:hover {
+    background: var(--s3);
+    color: var(--tx);
+  }
 }
 .menu-btn {
   display: none;
@@ -237,11 +243,13 @@ button {
 .side details > a[aria-current] {
   box-shadow: inset 1px 0 0 var(--tx2);
 }
-.side a:hover,
-.side summary:hover {
-  background: var(--s2);
-  color: var(--tx);
-  text-decoration: none;
+@media (hover: hover) {
+  .side a:hover,
+  .side summary:hover {
+    background: var(--s2);
+    color: var(--tx);
+    text-decoration: none;
+  }
 }
 .side a[aria-current] {
   background: var(--s3);
@@ -451,8 +459,10 @@ select.ctl {
   font-weight: 500;
   cursor: pointer;
 }
-.btn:hover {
-  background: var(--s4);
+@media (hover: hover) {
+  .btn:hover {
+    background: var(--s4);
+  }
 }
 .btn.primary {
   background: var(--tx);
@@ -466,9 +476,11 @@ select.ctl {
   background: transparent;
   color: var(--tx2);
 }
-.btn.ghost:hover {
-  background: var(--s3);
-  color: var(--tx);
+@media (hover: hover) {
+  .btn.ghost:hover {
+    background: var(--s3);
+    color: var(--tx);
+  }
 }
 .seg {
   display: inline-flex;
@@ -535,9 +547,11 @@ select.ctl {
   color: var(--tx3);
   cursor: pointer;
 }
-.chip button:hover {
-  background: var(--s4);
-  color: var(--tx);
+@media (hover: hover) {
+  .chip button:hover {
+    background: var(--s4);
+    color: var(--tx);
+  }
 }
 .search-in {
   width: 100%;
@@ -556,9 +570,11 @@ select.ctl {
   font-size: 13px;
   cursor: pointer;
 }
-.add:hover {
-  background: var(--s3);
-  color: var(--tx);
+@media (hover: hover) {
+  .add:hover {
+    background: var(--s3);
+    color: var(--tx);
+  }
 }
 .stepper {
   display: inline-flex;
@@ -577,9 +593,11 @@ select.ctl {
   cursor: pointer;
   border-radius: 6px;
 }
-.stepper button:hover {
-  background: var(--s3);
-  color: var(--tx);
+@media (hover: hover) {
+  .stepper button:hover {
+    background: var(--s3);
+    color: var(--tx);
+  }
 }
 .stepper input {
   width: 52px;
@@ -651,9 +669,11 @@ select.ctl {
   color: var(--tx3);
   cursor: pointer;
 }
-.where .tag button:hover {
-  background: var(--s4);
-  color: var(--tx);
+@media (hover: hover) {
+  .where .tag button:hover {
+    background: var(--s4);
+    color: var(--tx);
+  }
 }
 .err-line {
   margin: -2px 0 12px;
@@ -759,8 +779,10 @@ button.hv {
 .json button.hv {
   cursor: pointer;
 }
-.json button.hv:hover {
-  text-decoration-color: currentcolor;
+@media (hover: hover) {
+  .json button.hv:hover {
+    text-decoration-color: currentcolor;
+  }
 }
 .json .hv {
   text-decoration: underline dashed var(--tx3);
@@ -947,10 +969,15 @@ button.hv {
   border-radius: 6px;
   color: var(--tx);
 }
-.dlg .res a:hover,
 .dlg .res a[data-active] {
   background: var(--row);
   text-decoration: none;
+}
+@media (hover: hover) {
+  .dlg .res a:hover {
+    background: var(--row);
+    text-decoration: none;
+  }
 }
 .dlg .res small {
   color: var(--tx3);
@@ -1082,22 +1109,32 @@ input {
     box-shadow 0.15s,
     opacity 0.15s;
 }
-.seg button:hover:not([aria-checked="true"]):not(:disabled) {
-  color: var(--tx);
-  background: var(--s4);
+@media (hover: hover) {
+  .seg button:hover:not([aria-checked="true"]):not(:disabled) {
+    color: var(--tx);
+    background: var(--s4);
+  }
 }
-.btn.primary:hover:not(:disabled) {
-  background: var(--tx-body);
+@media (hover: hover) {
+  .btn.primary:hover:not(:disabled) {
+    background: var(--tx-body);
+  }
 }
-.json .fold:hover {
-  color: var(--tx);
+@media (hover: hover) {
+  .json .fold:hover {
+    color: var(--tx);
+  }
 }
-.top nav a:hover {
-  background: var(--s2);
+@media (hover: hover) {
+  .top nav a:hover {
+    background: var(--s2);
+  }
 }
-.search-btn:hover {
-  color: var(--tx2);
-  box-shadow: inset 0 0 0 1px var(--line2);
+@media (hover: hover) {
+  .search-btn:hover {
+    color: var(--tx2);
+    box-shadow: inset 0 0 0 1px var(--line2);
+  }
 }
 .top .brand {
   display: inline-flex;
@@ -1146,9 +1183,11 @@ li {
   color: var(--tx3);
   box-shadow: inset 1px 0 0 var(--line);
 }
-.toc a:hover {
-  color: var(--tx);
-  text-decoration: none;
+@media (hover: hover) {
+  .toc a:hover {
+    color: var(--tx);
+    text-decoration: none;
+  }
 }
 @media (max-width: 1100px) {
   .doc {
@@ -1257,10 +1296,15 @@ li {
   cursor: help;
   border-radius: 4px;
 }
-.hv-k:hover .t-key,
 .hv-k:focus-visible .t-key {
   text-decoration: underline dashed var(--tx3);
   text-underline-offset: 3px;
+}
+@media (hover: hover) {
+  .hv-k:hover .t-key {
+    text-decoration: underline dashed var(--tx3);
+    text-underline-offset: 3px;
+  }
 }
 .type-foot {
   padding: 12px 16px 16px;
@@ -1285,10 +1329,15 @@ li {
   font-size: 13px;
   cursor: pointer;
 }
-.key-btn:hover,
 .key-btn[aria-expanded="true"] {
   background: var(--s3);
   color: var(--tx);
+}
+@media (hover: hover) {
+  .key-btn:hover {
+    background: var(--s3);
+    color: var(--tx);
+  }
 }
 @media (max-width: 760px) {
   .key-txt {
@@ -1440,9 +1489,11 @@ li {
     color 0.15s,
     background-color 0.15s;
 }
-.cb-copy:hover {
-  background: var(--s3);
-  color: var(--tx);
+@media (hover: hover) {
+  .cb-copy:hover {
+    background: var(--s3);
+    color: var(--tx);
+  }
 }
 .ann {
   position: relative;
@@ -1463,10 +1514,15 @@ li {
     background 0.12s,
     color 0.12s;
 }
-.ann:hover,
 .ann:focus-visible {
   background: var(--link);
   color: var(--bg);
+}
+@media (hover: hover) {
+  .ann:hover {
+    background: var(--link);
+    color: var(--bg);
+  }
 }
 .prose a.fn {
   text-decoration: none;
@@ -1475,8 +1531,10 @@ li {
   color: var(--link);
   box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--link) 40%, transparent);
 }
-.prose a.fn:hover code {
-  background: var(--s3);
+@media (hover: hover) {
+  .prose a.fn:hover code {
+    background: var(--s3);
+  }
 }
 .prose li.def {
   list-style: none;
@@ -1509,9 +1567,11 @@ li {
   text-decoration-color: color-mix(in srgb, var(--link) 45%, transparent);
   text-underline-offset: 3px;
 }
-.prose a.fn:hover code {
-  background: none;
-  text-decoration-color: var(--link);
+@media (hover: hover) {
+  .prose a.fn:hover code {
+    background: none;
+    text-decoration-color: var(--link);
+  }
 }
 .prose p.kind {
   margin: 12px 0 4px;
@@ -1553,8 +1613,10 @@ li {
   font: inherit;
   cursor: pointer;
 }
-.link-btn:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .link-btn:hover {
+    text-decoration: underline;
+  }
 }
 .side-back {
   display: none;
@@ -1730,8 +1792,10 @@ h3,
   font: inherit;
   cursor: pointer;
 }
-.qf .chip button.chip-name:hover {
-  text-decoration-color: currentcolor;
+@media (hover: hover) {
+  .qf .chip button.chip-name:hover {
+    text-decoration-color: currentcolor;
+  }
 }
 /* A name with a definition says so: dotted, as the values of the answer. */
 .chip-name {
@@ -1848,9 +1912,11 @@ h3,
   color: var(--tx3);
   cursor: pointer;
 }
-.key-eye:hover {
-  background: var(--s3);
-  color: var(--tx);
+@media (hover: hover) {
+  .key-eye:hover {
+    background: var(--s3);
+    color: var(--tx);
+  }
 }
 .key-fine {
   margin: 0 0 16px;
@@ -2029,9 +2095,11 @@ pre.code {
   font-size: 13px;
   color: var(--tx2);
 }
-.qf .add:hover {
-  background: transparent;
-  color: var(--tx);
+@media (hover: hover) {
+  .qf .add:hover {
+    background: transparent;
+    color: var(--tx);
+  }
 }
 .qf-c > .add {
   height: 32px;
@@ -2044,8 +2112,10 @@ pre.code {
 .qf .shortcuts .btn {
   color: var(--tx3);
 }
-.qf .shortcuts .btn:hover {
-  color: var(--tx);
+@media (hover: hover) {
+  .qf .shortcuts .btn:hover {
+    color: var(--tx);
+  }
 }
 /* A condition keeps the columns of sort: field, operator, value, remove, on
    one line when the form is wide enough. */
@@ -2103,10 +2173,12 @@ pre.code {
   background: var(--s2);
   box-shadow: none;
 }
-.qf .ctl:hover,
-.qf .where .val:hover,
-.qf .stepper:hover {
-  box-shadow: inset 0 0 0 1px var(--line2);
+@media (hover: hover) {
+  .qf .ctl:hover,
+  .qf .where .val:hover,
+  .qf .stepper:hover {
+    box-shadow: inset 0 0 0 1px var(--line2);
+  }
 }
 .qf-more {
   color: var(--tx3);
@@ -2138,9 +2210,11 @@ pre.code {
 .stepper button:last-child {
   box-shadow: inset 1px 0 0 var(--line);
 }
-.stepper button:hover:not(:disabled) {
-  background: var(--s3);
-  color: var(--tx);
+@media (hover: hover) {
+  .stepper button:hover:not(:disabled) {
+    background: var(--s3);
+    color: var(--tx);
+  }
 }
 .stepper button:disabled {
   opacity: 0.35;
@@ -2267,8 +2341,10 @@ html {
   margin-top: 10px;
   color: var(--tx3);
 }
-.adds-all:hover {
-  color: var(--tx);
+@media (hover: hover) {
+  .adds-all:hover {
+    color: var(--tx);
+  }
 }
 .adds-more {
   margin: 8px 0 0;
@@ -2344,8 +2420,10 @@ html {
   text-align: left;
   cursor: pointer;
 }
-.sent-head:hover {
-  background: var(--s2);
+@media (hover: hover) {
+  .sent-head:hover {
+    background: var(--s2);
+  }
 }
 .sent-head .n {
   flex: none;
@@ -2499,9 +2577,11 @@ pre.code .cl {
   border-radius: 10px;
   color: var(--tx);
 }
-.pn a:not(.edit):hover {
-  border-color: var(--tx3);
-  text-decoration: none;
+@media (hover: hover) {
+  .pn a:not(.edit):hover {
+    border-color: var(--tx3);
+    text-decoration: none;
+  }
 }
 .pn .next {
   text-align: right;
@@ -2603,8 +2683,11 @@ pre.code .cl {
 }
 @media (max-width: 900px) {
   .cr > .panel:last-child > .sent,
-  .cr > .panel:last-child > .json {
-    max-height: 70vh;
+  .cr > .panel:last-child > .json,
+  .cb-out .sent,
+  .json {
+    max-height: none;
+    overflow: visible;
   }
   /* A long value goes to the next line, under its key's name: read sideways,
      a summary was 2,000 px wide on a 360 px screen (23/12). */
@@ -2664,4 +2747,345 @@ pre.code .cl {
   .json button.hv::before {
     content: none;
   }
+}
+
+/* An id leads to a row, so it reads as a link; a date or an image, which
+   only says more, keeps its dashes (23/12: both looked the same, and a tap
+   opened a menu on one and a bubble on the other). */
+.json .hv-link {
+  text-decoration: underline solid color-mix(in srgb, var(--link) 60%, transparent);
+}
+.json .hv-link .t-n {
+  color: var(--link);
+}
+.json-more {
+  flex: none;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--link);
+  font: 13px var(--font-geist-sans);
+  cursor: pointer;
+}
+.resp-miss {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  flex: none;
+  padding: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--tx2);
+  font-size: 13px;
+}
+.resp-miss p {
+  flex: 1 1 240px;
+  margin: 0;
+}
+.panel[data-filling] .json {
+  opacity: 0.5;
+}
+@media (max-width: 900px) {
+  .panel {
+    overflow: clip;
+    /* 64 px from the top, the bar's 56 and a gap: the page already keeps 72. */
+    scroll-margin-top: -8px;
+  }
+  .json .ln {
+    scroll-margin-block: 56px 24px;
+  }
+  /* The tools stay at hand along a long answer. */
+  .resp-head {
+    position: sticky;
+    top: 56px;
+    z-index: 3;
+    background: var(--s1);
+  }
+}
+
+/* The card of an id: what it is, then the way to have it in the answer. */
+.lc {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  font-size: 13px;
+}
+.lc-say {
+  flex: none;
+  margin: 0;
+  padding: 12px 16px 8px;
+  color: var(--tx2);
+}
+.lc-rows {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0 8px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.lc-rows li {
+  display: flex;
+  gap: 12px;
+  padding: 6px 8px;
+  border-radius: 6px;
+}
+.lc-rows li[data-on] {
+  background: var(--row);
+}
+.lc-id {
+  flex: none;
+  min-width: 5ch;
+  color: var(--num);
+}
+.lc-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+  color: var(--tx);
+}
+.lc-name small {
+  color: var(--tx3);
+  font-size: 12px;
+}
+.lc-sk {
+  width: 60%;
+  margin-block: 5px;
+}
+.lc-more {
+  flex: none;
+  margin: 0;
+  padding: 4px 16px;
+}
+.lc-img {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: 4px 16px;
+  overflow: hidden;
+}
+.lc-img img {
+  max-width: 100%;
+  max-height: 180px;
+  width: auto;
+}
+.lc-do {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px 16px;
+}
+.lc-code {
+  flex: 1 1 100%;
+  overflow-wrap: anywhere;
+}
+
+/* What opens over the page on a phone: a sheet from the bottom, above the
+   keyboard (lib/phone sets --kb and --room). */
+.sheet-back {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.6);
+  transition: opacity 200ms ease-out;
+}
+.sheet-back[data-starting-style],
+.sheet-back[data-ending-style] {
+  opacity: 0;
+}
+.sheet-view {
+  position: fixed;
+  inset: 0;
+  z-index: 61;
+  display: flex;
+  align-items: flex-end;
+}
+.sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: calc(var(--room, 100dvh) - 48px);
+  margin-bottom: var(--kb, 0px);
+  padding-bottom: env(safe-area-inset-bottom);
+  border-radius: 16px 16px 0 0;
+  background: var(--pop);
+  box-shadow: var(--pop-shadow);
+  color: var(--tx);
+  font-size: 14px;
+  outline: none;
+  overflow: hidden;
+  touch-action: none;
+  transform: translateY(var(--drawer-swipe-movement-y, 0px));
+  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.sheet[data-starting-style],
+.sheet[data-ending-style] {
+  transform: translateY(100%);
+}
+.sheet[data-swiping] {
+  transition: none;
+}
+/* One height while its list is filtered: it moved under the finger. */
+.sheet-tall {
+  height: min(620px, calc(var(--room, 100dvh) - 48px));
+}
+.sheet-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 8px 8px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.sheet-title {
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.sheet-done {
+  margin-right: 4px;
+}
+.sheet-x {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -4px 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--tx2);
+}
+.sheet-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+/* While typing, 283 px are left on a 780 px phone: they go to the find box
+   and the list, and Done stays beside the box. */
+.sheet[data-typing] {
+  max-height: calc(var(--room, 100dvh) - 8px);
+}
+.sheet-tall[data-typing] {
+  height: calc(var(--room, 100dvh) - 8px);
+}
+.sheet-tall[data-typing] .sheet-head {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  min-height: 48px;
+  padding: 0 4px 0 0;
+  border: 0;
+}
+.sheet-tall[data-typing] .sheet-title,
+.sheet-tall[data-typing] .crumb {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.sheet-tall[data-typing] input[type="search"] {
+  margin-right: 72px;
+}
+/* The browser's own cross in a search field is grey on grey here. */
+input[type="search"]::-webkit-search-cancel-button {
+  appearance: none;
+}
+.sheet .key-pop {
+  width: auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sheet .lc-rows li {
+  padding-block: 9px;
+}
+.sheet .lc-do .btn {
+  flex: 1 1 auto;
+  justify-content: center;
+  height: 44px;
+}
+.sheet .lc,
+.sheet .lc-code {
+  font-size: 14px;
+}
+.val-add {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  min-width: 44px;
+  min-height: 36px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--tx3);
+  font: 14px var(--font-geist-sans);
+  text-align: left;
+}
+
+/* The phone menu and the search keep the page behind them still. */
+html[data-side] {
+  overflow: hidden;
+}
+.side:focus {
+  outline: none;
+}
+.side,
+.dlg .res {
+  overscroll-behavior: contain;
+}
+.dlg-x {
+  display: none;
+}
+.fmore {
+  color: var(--tx2);
+}
+@media (max-width: 760px) {
+  .dlg {
+    max-height: calc(var(--room, 100dvh) - 16px);
+    display: flex;
+    flex-direction: column;
+    width: calc(100vw - 16px);
+  }
+  .dlg-in {
+    flex: none;
+  }
+  .dlg .res {
+    max-height: none;
+    min-height: 0;
+  }
+  .dlg .res a {
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    min-height: 44px;
+    padding-block: 8px;
+  }
+  /* What says more than a guide's name goes under the result, whole. */
+  .dlg .res a small + small:not(.res-snip) {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+  .dlg-x {
+    display: inline-flex;
+    align-items: center;
+    align-self: stretch;
+    padding: 0 4px;
+    font-size: 14px;
+  }
+}
+body:not(:has(.cols)) .key-btn {
+  display: none;
 }

@@ -1,17 +1,19 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { share } from "@/lib/advice";
 import type { KitError, Result } from "@/lib/answer";
 import { openKeyMenu } from "@/lib/creds";
-import { pickField, searchNote } from "@/lib/query";
+import { choose, type FieldInfo, searchNote } from "@/lib/query";
 import { KEY_REFUSED, runLive } from "@/lib/relay";
 import { count, plural, requests } from "@/lib/summary";
-import { Facts } from "../breaks";
+import { Breaks, Facts } from "../breaks";
 import { Popover, PopoverContent } from "../ui/popover";
-import { fieldMenu } from "./builder";
+import { fieldMenu, linkCard } from "./builder";
 import { Calls } from "./calls";
 import { FieldMenu } from "./field-menu";
 import { Braces, Check, Chevron, Copy, Find, Fold } from "./icons";
 import { JsonView, type LinkAt, TypeView } from "./json";
+import { LinkCard } from "./link-card";
 import { Seg } from "./seg";
 import { SentList } from "./sent";
 import { useQ } from "./store";
@@ -73,8 +75,39 @@ function gapsOf(shown: unknown) {
   return `${short.length} of ${rows.length} rows have no ${missing.slice(0, 3).join(", ")}${missing.length > 3 ? "…" : ""}: IGDB leaves out a field that has no value.`;
 }
 
+/**
+ * The last answers, by table: coming back to a page with Back brought its
+ * query and lost the answer it had. In memory only, five tables at most.
+ */
+const answers = new Map<string, { res: Result; at: Query }>();
+const KEPT = 5;
+const same = (q: Query) => JSON.stringify({ ...q, where: q.where.map(({ id: _id, ...c }) => c) });
+
+/** Fields asked for that no row of the answer has, with what IGDB's counts say of them. */
+function absent(q: Query, data: unknown, field: ReturnType<typeof useQ>["field"]) {
+  const inner = (data as { data?: unknown } | null)?.data;
+  const rows = Array.isArray(data) ? data : Array.isArray(inner) ? inner : data ? [data] : [];
+  if (!rows.length || typeof rows[0] !== "object") return [];
+  return [...new Set(q.select.map((p) => p.split(".")[0] as string))]
+    .filter((n) => n !== "*" && n !== "id" && !rows.some((r) => n in (r as object)))
+    .flatMap((n) => field(n) ?? []);
+}
+
 export function ResponsePanel() {
-  const { s, set, fields, field, ran, run: again, busy, setBusy, src: shape, setSrc, setLastRun } = useQ();
+  const {
+    s,
+    set,
+    fields,
+    field,
+    read,
+    ran,
+    run: again,
+    busy,
+    setBusy,
+    src: shape,
+    setSrc,
+    setLastRun,
+  } = useQ();
   // Nothing is shown before Try it: no rows captured at build time, which
   // read as an answer the visitor did not ask for (settled on 23/12,
   // Thibault can reopen it).
@@ -92,12 +125,24 @@ export function ResponsePanel() {
   const [open, setOpen] = useState<number | null>(null);
   const { hov, el } = useTip();
 
-  // An id of the answer opens the fields of its table: what is picked goes
-  // in the query, which runs again as the menu closes, and the answer comes
-  // back at the same place.
-  const [link, setLink] = useState<(LinkAt & { select: string }) | null>(null);
+  // An id of the answer opens what it stands for, then the way to have it in
+  // the answer: the query runs again with it, and the answer comes back at
+  // the same place.
+  const [link, setLink] = useState<(LinkAt & { select: string; choosing?: boolean }) | null>(null);
   const next = useRef<string | null>(null);
   const [reveal, setReveal] = useState<string | null>(null);
+  const panel = useRef<HTMLElement>(null);
+
+  // Back on the page: the answer it had, when the query is still its own.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, for the query the page opens with
+  useEffect(() => {
+    const kept = read && !res ? answers.get(s.endpoint) : undefined;
+    if (!kept || same(kept.at) !== same(s)) return;
+    setRes(kept.res);
+    setAt(s);
+    setOpen(kept.res.sent.length - 1);
+    setLastRun({ for: JSON.stringify(s), sent: kept.res.sent });
+  }, [read]);
 
   const sRef = useRef(s);
   sRef.current = s;
@@ -105,9 +150,19 @@ export function ResponsePanel() {
     (q: Query) => {
       setBusy(true);
       setFailed(null);
+      // Stacked under the form, the answer came below the screen, and Try it
+      // seemed to do nothing. An id completed in place stays where it is.
+      if (!next.current && matchMedia("(max-width: 900px)").matches)
+        panel.current?.scrollIntoView({
+          block: "start",
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        });
       runLive(q)
         .then((r) => {
           setRes(r);
+          answers.delete(q.endpoint);
+          answers.set(q.endpoint, { res: r, at: q });
+          if (answers.size > KEPT) answers.delete(answers.keys().next().value as string);
           setReveal(next.current);
           next.current = null;
           setLastRun({ for: JSON.stringify(q), sent: r.sent });
@@ -117,6 +172,7 @@ export function ResponsePanel() {
           setAt(q);
         })
         .catch((e: Error) => {
+          next.current = null;
           setRes(null);
           setFailed(e.message || "The request failed.");
         })
@@ -137,11 +193,18 @@ export function ResponsePanel() {
   const shown = raw ? (sent[many ? (open ?? -1) : 0]?.data ?? null) : (res?.data ?? null);
   const text = useMemo(() => (shown === null ? "" : JSON.stringify(shown, null, 2)), [shown]);
   const gaps = useMemo(() => gapsOf(shown), [shown]);
+  const missing = useMemo(
+    () => (res && !res.kitError && at.returns !== "count" ? absent(at, res.data, field) : []),
+    [res, at, field],
+  );
   // How the shown answer went: igdb-kit's error in its view, the last
   // request's status in the raw one (403 for a table of a paid tier).
   const status = raw ? (sent.at(-1)?.status ?? 200) : kitErr ? (kitErr.status ?? 400) : 200;
   const bad = status >= 400;
-  const ready = !busy && !failed && res !== null;
+  // An answer completed from one of its ids stays on screen while it runs
+  // again: the page was shortened under the finger, then grew back.
+  const filling = busy && next.current !== null && res !== null;
+  const ready = (!busy || filling) && !failed && res !== null;
   const stale = res !== null && JSON.stringify(s) !== JSON.stringify(at);
   const empty = ready && !res.kitError && res.count === 0;
   const paged = ready && !res.kitError && (at.returns === "list" || at.returns === "total") && res.count > 0;
@@ -163,6 +226,12 @@ export function ResponsePanel() {
       again();
     }
     setLink(null);
+  };
+  const addLink = (choice: string | readonly string[]) => {
+    next.current = link?.path ?? null;
+    set((q) => ({ ...q, select: choose(q.select, choice) }));
+    setLink(null);
+    again();
   };
   const page = (d: 1 | -1) => {
     set((q) => ({ ...q, offset: Math.max(0, at.offset + d * at.limit) }));
@@ -217,7 +286,7 @@ export function ResponsePanel() {
   );
 
   return (
-    <section className="panel" aria-label="Response">
+    <section className="panel" aria-label="Response" ref={panel} data-filling={filling ? "" : undefined}>
       {/* First, so that Tab from a button with a bubble never meets it. */}
       {el}
       {/* One row at every width: the view, what went wrong if anything did, the tools of the answer. */}
@@ -352,7 +421,7 @@ export function ResponsePanel() {
       </div>
       {view === "type" ? (
         <TypeView endpoint={s.endpoint} />
-      ) : busy ? (
+      ) : busy && !filling ? (
         <Skeleton />
       ) : failed ? (
         <div className="empty">
@@ -402,21 +471,56 @@ export function ResponsePanel() {
           )}
           {/* Both views show the answer itself ([], null), then why it is empty. */}
           {empty && <div className="empty">{emptyReason(at, total, field)}</div>}
+          {missing.length > 0 && !empty && (
+            <Missing
+              of={missing}
+              table={at.endpoint}
+              rows={res.count}
+              onUse={(from, to) => {
+                set((q) => ({
+                  ...q,
+                  // franchise.name gives way to franchises.name, in its place.
+                  select: [
+                    ...new Set(
+                      q.select.map((p) =>
+                        p === from || p.startsWith(`${from}.`) ? `${to}${p.slice(from.length)}` : p,
+                      ),
+                    ),
+                  ],
+                }));
+                again();
+              }}
+            />
+          )}
         </>
       )}
       <Popover open={link !== null} onOpenChange={(o) => !o && closeLink()}>
-        <PopoverContent anchor={link?.at} aria-label="Fields of the link" className={fieldMenu}>
-          {link && (
-            <FieldMenu
-              start={link.field}
-              note={link.note}
-              endpoint={s.endpoint}
-              fields={fields}
-              taken={s.select}
-              onClose={closeLink}
-              onPick={(p) => set((q) => ({ ...q, select: pickField(q.select, p) }))}
-            />
-          )}
+        <PopoverContent
+          key={link?.choosing ? "fields" : "card"}
+          anchor={link?.at}
+          title={link?.field.split(".").pop() ?? ""}
+          done={link?.choosing ? "Done" : undefined}
+          tall={link?.choosing}
+          className={link?.choosing ? fieldMenu : linkCard}
+        >
+          {link &&
+            (link.choosing ? (
+              <FieldMenu
+                start={link.field}
+                endpoint={s.endpoint}
+                fields={fields}
+                taken={s.select}
+                onClose={closeLink}
+                onPick={(p) => set((q) => ({ ...q, select: choose(q.select, p) }))}
+              />
+            ) : (
+              <LinkCard
+                link={link}
+                endpoint={s.endpoint}
+                onAdd={addLink}
+                onChoose={() => setLink({ ...link, choosing: true })}
+              />
+            ))}
         </PopoverContent>
       </Popover>
       {/* Under the answer, as a table says its rows: over it, the bar had no
@@ -462,6 +566,47 @@ export function ResponsePanel() {
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * A field asked for and in no row: IGDB leaves out what is empty, so nothing
+ * in the answer says the field was right, only that few rows have it.
+ */
+function Missing({
+  of,
+  table,
+  rows,
+  onUse,
+}: {
+  of: FieldInfo[];
+  table: string;
+  rows: number;
+  onUse: (from: string, to: string) => void;
+}) {
+  const better = of.find((f) => f.use);
+  const f = better ?? (of[0] as FieldInfo);
+  const names = of.slice(0, 3).map((x) => x.name);
+  return (
+    <div className="resp-miss">
+      <p>
+        {rows > 1 ? `None of these ${rows} rows has` : "This row has no"}{" "}
+        <b className="mono">
+          <Breaks>{names.join(", ")}</Breaks>
+        </b>
+        {of.length > 3 && ` and ${of.length - 3} more`}: IGDB leaves out a field that has no value.
+        {f.filled &&
+          of.length === 1 &&
+          !better &&
+          ` It is filled on ${share(...f.filled)} of ${table.replace(/_/g, " ")}.`}
+        {better && ` ${better.advice}`}
+      </p>
+      {better?.use && (
+        <button type="button" className="btn sm" onClick={() => onUse(better.name, better.use as string)}>
+          Use {better.use}
+        </button>
+      )}
+    </div>
   );
 }
 
