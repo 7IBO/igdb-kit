@@ -1,10 +1,8 @@
 import Link from "next/link";
 import { Breaks } from "@/components/breaks";
 import { Doc } from "@/components/doc";
-import { Sidebar } from "@/components/sidebar";
 import { Trail } from "@/components/trail";
 import { ENUMS_INTRO, enums } from "@/lib/enums";
-import { guides } from "@/lib/guides";
 import { render } from "@/lib/md";
 import { ENUMS } from "@/lib/seo";
 import { pageMeta } from "@/lib/site";
@@ -15,14 +13,13 @@ export const metadata = pageMeta("/reference/enums", ENUMS.title, ENUMS.descript
 export default async function Page() {
   const all = await enums();
   return (
-    <div className="lay">
+    <>
       <Trail
         of={[
           ["API reference", "/reference"],
           ["Enums", "/reference/enums"],
         ]}
       />
-      <Sidebar kind="reference" active="enums" guides={await guides()} />
       <main className="main" id="main">
         <Doc crumb="API reference" path="/reference/enums" html={await render(ENUMS_INTRO)} toc={[]}>
           <table className="values enums">
@@ -49,6 +46,6 @@ export default async function Page() {
           </table>
         </Doc>
       </main>
-    </div>
+    </>
   );
 }

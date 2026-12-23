@@ -207,7 +207,18 @@ input {
   height: calc(100dvh - 56px);
   overflow-y: auto;
   border-right: 1px solid var(--line);
-  padding: 16px 12px 40px;
+  padding: 0 12px 40px;
+  scroll-padding: 56px 0 8px;
+}
+/* The menu keeps its place from a page to the next, so its first line may be far: the filter
+   stays over the list, and with it the four sections where the bar has no room for them. */
+.side-top {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  margin: 0 -12px -8px;
+  padding: 16px 12px 8px;
+  background: var(--bg);
 }
 .main {
   flex: 1 1 0;
@@ -1153,6 +1164,9 @@ button.hv {
     display: flex;
     gap: 4px;
     margin-bottom: 12px;
+  }
+  .side {
+    scroll-padding-top: 108px;
   }
   .side .side-nav a {
     flex: 1 1 auto;

@@ -3,6 +3,7 @@ import { TopBar } from "@/components/client/shell";
 import { KIT } from "@/lib/schema";
 import { pages } from "@/lib/search-index";
 import { HOME } from "@/lib/seo";
+import { showLine } from "@/lib/show-line";
 import { NAME, OPEN, SITE } from "@/lib/site";
 import { mono, sans } from "./fonts";
 import "./globals.css";
@@ -23,6 +24,11 @@ export default async function Layout({ children }: { children: React.ReactNode }
         </a>
         <TopBar version={KIT.version} items={await pages()} />
         {children}
+        {/* Before the first paint: the menu opens on the line of the page, with no jump once React runs. */}
+        <script
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: our own function, as text
+          dangerouslySetInnerHTML={{ __html: `(${showLine})(document.querySelector(".side"))` }}
+        />
       </body>
     </html>
   );

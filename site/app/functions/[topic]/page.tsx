@@ -1,9 +1,7 @@
 import { Doc } from "@/components/doc";
 import { PrevNext } from "@/components/prev-next";
-import { Sidebar } from "@/components/sidebar";
 import { Trail } from "@/components/trail";
 import { TOPICS, topicOf } from "@/lib/functions";
-import { guides } from "@/lib/guides";
 import { functionTopic } from "@/lib/md";
 import { TOPIC } from "@/lib/seo";
 import { pageMeta } from "@/lib/site";
@@ -24,14 +22,13 @@ export default async function Page({ params }: { params: Promise<{ topic: string
   const at = all.findIndex((t) => t.slug === topic);
   const page = (t: (typeof all)[number] | undefined) => t && { title: t.title, href: `/functions/${t.slug}` };
   return (
-    <div className="lay">
+    <>
       <Trail
         of={[
           ["Functions", "/functions"],
           [topicOf(topic)?.title ?? topic, `/functions/${topic}`],
         ]}
       />
-      <Sidebar kind="functions" active={`fn:${topic}`} guides={await guides()} />
       <main className="main" id="main">
         <Doc
           crumb="Functions"
@@ -40,6 +37,6 @@ export default async function Page({ params }: { params: Promise<{ topic: string
           foot={<PrevNext label="Functions" prev={page(all[at - 1])} next={page(all[at + 1])} />}
         />
       </main>
-    </div>
+    </>
   );
 }

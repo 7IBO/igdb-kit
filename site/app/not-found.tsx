@@ -1,5 +1,5 @@
 import { Lost } from "@/components/client/lost";
-import { Sidebar } from "@/components/sidebar";
+import { Frame } from "@/components/sidebar";
 import { TOPICS } from "@/lib/functions";
 import { guides } from "@/lib/guides";
 import { allEndpoints, title } from "@/lib/schema";
@@ -17,11 +17,10 @@ export default async function NotFound() {
     ...allEndpoints.map((e) => ({ title: `${title(e)} (${e})`, path: `/reference/${e}` })),
   ];
   return (
-    <div className="lay">
-      <Sidebar kind="guides" active="" guides={g} />
+    <Frame kind="guides">
       <main className="main" id="main">
         <Lost pages={pages} />
       </main>
-    </div>
+    </Frame>
   );
 }

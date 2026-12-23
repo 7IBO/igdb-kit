@@ -4,11 +4,9 @@ import type { EnumOf, Opening } from "@/components/client/store";
 import { LinkedFrom } from "@/components/linked-from";
 import { PageTop } from "@/components/page-top";
 import { Playground } from "@/components/playground";
-import { Sidebar } from "@/components/sidebar";
 import { Trail } from "@/components/trail";
 import { addsOf, guideHref, guidesFrom } from "@/lib/adds";
 import { enumOf, heldIn } from "@/lib/enums";
-import { guides } from "@/lib/guides";
 import { rowsHref } from "@/lib/links";
 import { opening } from "@/lib/opens";
 import { groupsOf, ordered } from "@/lib/order";
@@ -81,14 +79,13 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
   const group = sideGroups.find((g) => g.endpoints.includes(endpoint))?.label ?? "All endpoints";
   const read = await guidesFrom(endpoint);
   return (
-    <div className="lay">
+    <>
       <Trail
         of={[
           ["API reference", "/reference"],
           [title(endpoint), `/reference/${endpoint}`],
         ]}
       />
-      <Sidebar kind="reference" active={`ep:${endpoint}`} guides={await guides()} />
       <main className="main" id="main">
         <Playground
           endpoint={endpoint}
@@ -164,6 +161,6 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
           }
         />
       </main>
-    </div>
+    </>
   );
 }
