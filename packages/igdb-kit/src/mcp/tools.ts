@@ -216,7 +216,7 @@ export const TOOLS: Tool[] = [
     name: "query",
     title: "Apicalypse query",
     description:
-      'Any read on one endpoint, in IGDB\'s Apicalypse syntax, for what the other tools do not cover: `fields name,rating; where rating > 90 & platforms = (167); sort rating desc; limit 20;`, or `search "text";` on searchable endpoints. 500 rows at most per call. describe_endpoint gives the fields. Returns the rows and the total number of matches.',
+      'Any read on one endpoint, in IGDB\'s Apicalypse syntax, for what the other tools do not cover: `fields name,rating; where rating > 90 & platforms = (167); sort rating desc; limit 20;`, or `search "text";` on searchable endpoints. With search, IGDB drops the rows where a field compared with != is empty: write `(field = null | field != 1)`, with the parentheses, to keep them. It also loses rows on a condition two links away. 500 rows at most per call. describe_endpoint gives the fields. Returns the rows and the total number of matches.',
     inputSchema: {
       type: "object",
       properties: {

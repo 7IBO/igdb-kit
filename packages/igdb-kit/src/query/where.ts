@@ -314,7 +314,7 @@ export interface GameFilters {
   /**
    * Full games, as a catalog lists them: the {@link MAIN_GAME_TYPES} (no DLCs, mods, bundles,
    * episodes, packs or updates), no editions (Gold, GOTY: `version_parent`), no Erotic theme, and
-   * not offline, cancelled or rumored. 312,206 games, 82% of IGDB; 24% of them have no release date,
+   * not offline, cancelled or rumored. 326,261 games, 82% of IGDB; 24% of them have no release date,
    * which `includeUndated: false` leaves out. `game_status` is empty on 92% of games, and those
    * stay, as do games without themes.
    */
@@ -428,8 +428,10 @@ const gameFilters: Record<keyof GameFilters, (...args: never[]) => Condition> = 
     const parts = [`game_type = ${ids(MAIN_GAME_TYPES, "game type")}`];
     if (!options.includeEditions) parts.push("version_parent = null");
     if (!options.includeAdult) parts.push(`themes != (${Theme.Erotic})`);
-    // A top-level `!=` keeps the games without a status (92%): 312,206 games, measured.
-    parts.push(`game_status != (${GameStatus.Offline},${GameStatus.Cancelled},${GameStatus.Rumored})`);
+    // 92% of games have no status, and stay. IGDB keeps them under a plain `!=`, but not once the
+    // query has a search: "zelda" gave 18 games instead of 123. Said in full, both count them.
+    const gone = `${GameStatus.Offline},${GameStatus.Cancelled},${GameStatus.Rumored}`;
+    parts.push(`(game_status = null | game_status != (${gone}))`);
     if (options.includeUndated === false) parts.push("first_release_date != null");
     if (options.requireCover) parts.push("cover != null");
     return new Condition(parts.join(" & "), true);
