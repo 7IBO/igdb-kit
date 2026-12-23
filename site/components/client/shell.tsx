@@ -5,10 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { followKeyboard, useBackCloses, usePhone } from "@/lib/phone";
-import type { Versions } from "@/lib/releases";
 import { Find, Hub, Menu } from "./icons";
 import { KeyButton } from "./key";
-import { VersionMenu } from "./version-menu";
 
 type Item = { title: string; href: string; kind: string; name?: string; in?: string; also?: string };
 const KINDS = ["Start", "Guide", "Endpoint", "Function", "Method", "Constant", "Field", "Section", "Text"];
@@ -77,7 +75,7 @@ function hit(t: string, w: string) {
   );
 }
 
-export function TopBar({ versions, items }: { versions: Versions; items: Item[] }) {
+export function TopBar({ version, items }: { version: string; items: Item[] }) {
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -224,7 +222,11 @@ export function TopBar({ versions, items }: { versions: Versions; items: Item[] 
       <Link className="brand" href="/">
         igdb-kit
       </Link>
-      <VersionMenu {...versions} />
+      {/* One set of docs, the latest: the version leads to what it changed. It
+          becomes a menu with the second one, a line per minor and no more. */}
+      <Link className="ver" href="/changelog" aria-label={`v${version}, changelog`}>
+        v{version}
+      </Link>
       <nav aria-label="Sections">
         <Link href="/guides" aria-current={!ref && !log ? "page" : undefined}>
           Guides

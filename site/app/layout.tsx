@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { TopBar } from "@/components/client/shell";
 import { functions, guides } from "@/lib/md";
-import { versions } from "@/lib/releases";
-import { allEndpoints, title } from "@/lib/schema";
+import { allEndpoints, KIT, title } from "@/lib/schema";
 import { HOME } from "@/lib/seo";
 import { NAME, OPEN, SITE } from "@/lib/site";
 import { mono, sans } from "./fonts";
@@ -50,7 +49,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
         <a className="skip" href="#main">
           Skip to content
         </a>
-        <TopBar versions={await versions()} items={items} />
+        <TopBar version={KIT.version} items={items} />
         {children}
       </body>
     </html>
