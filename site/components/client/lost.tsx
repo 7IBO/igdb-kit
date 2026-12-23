@@ -4,20 +4,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-
-function distance(a: string, b: string) {
-  const d = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    let prev = d[0];
-    d[0] = i;
-    for (let j = 1; j <= b.length; j++) {
-      const t = d[j];
-      d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
-      prev = t;
-    }
-  }
-  return d[b.length];
-}
+import { apart } from "@/lib/search";
+import { searchFor } from "./search";
 
 export function Lost({ pages }: { pages: { title: string; path: string }[] }) {
   // The page is written once, at build, for every wrong address: the address
@@ -27,10 +15,11 @@ export function Lost({ pages }: { pages: { title: string; path: string }[] }) {
   const [path, setPath] = useState("");
   useEffect(() => setPath(typed), [typed]);
   const last = path.split("/").filter(Boolean).pop()?.toLowerCase() ?? "";
+  const far = Math.max(2, Math.floor(last.length / 3));
   const near = last
     ? pages
-        .map((p) => ({ p, d: distance(last, p.path.split("/").pop() ?? "") }))
-        .filter((x) => x.d <= Math.max(2, Math.floor(last.length / 3)))
+        .map((p) => ({ p, d: apart(last, p.path.split("/").pop() ?? "", far) }))
+        .filter((x) => x.d <= far)
         .sort((a, b) => a.d - b.d)
         .slice(0, 3)
         .map((x) => x.p)
@@ -52,7 +41,10 @@ export function Lost({ pages }: { pages: { title: string; path: string }[] }) {
         </>
       )}
       <p>
-        Search with <kbd>Ctrl K</kbd>, or start from <Link href="/guides/queries">Queries</Link> or the{" "}
+        <button type="button" className="link-btn" onClick={() => searchFor(last.replace(/[-_]/g, " "))}>
+          Search the docs{last && <> for “{last.replace(/[-_]/g, " ")}”</>}
+        </button>
+        , or start from <Link href="/guides/queries">Queries</Link> or the{" "}
         <Link href="/reference">list of every table</Link>.
       </p>
     </div>

@@ -828,7 +828,7 @@ button.hv {
 .json mark {
   background: var(--hl);
   color: inherit;
-  border-radius: 2px;
+  border-radius: 4px;
 }
 /* What went wrong with an answer, beside its tabs. One that went well says
    nothing: a dot alone there was not understood (23/12). */
@@ -1581,11 +1581,11 @@ li {
   user-select: none;
 }
 .cn code {
-  font: 12.5px var(--font-geist-mono);
+  font: 13px var(--font-geist-mono);
   color: var(--tx2);
 }
 .cn-v {
-  font: 12.5px / 20px var(--font-geist-mono);
+  font: 13px / 20px var(--font-geist-mono);
 }
 .cn-up .cn {
   margin-left: var(--in);
@@ -1802,9 +1802,6 @@ li {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
-}
-.tip-sub {
-  margin-top: 6px;
 }
 .json .ln[data-more] {
   padding: 4px 0 4px 16px;
@@ -2023,7 +2020,7 @@ h3,
 }
 .key-in {
   width: 100%;
-  height: 36px;
+  height: 32px;
   margin-bottom: 12px;
   font-size: 13px;
 }
@@ -2044,8 +2041,8 @@ h3,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   border: 0;
   border-radius: 6px;
   background: none;
@@ -2568,10 +2565,10 @@ html {
   flex: none;
   width: 20px;
   height: 20px;
-  border-radius: 10px;
+  border-radius: 50%;
   background: var(--s4);
   color: var(--tx2);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 20px;
   text-align: center;
 }
@@ -2868,9 +2865,22 @@ pre.code .cs,
   row-gap: 2px;
   padding-block: 6px;
 }
+/* The name whole; where it stands gives way to it. */
+.dlg .res a > span {
+  flex: none;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.dlg .res a small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .dlg .res a small.res-snip {
   flex-basis: 100%;
   margin-left: 0;
+  white-space: normal;
   line-height: 1.45;
 }
 .ref-lead {
@@ -2896,7 +2906,7 @@ pre.code .cs,
   gap: 2px;
   padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 8px;
   color: var(--tx);
 }
 @media (hover: hover) {
@@ -3379,7 +3389,10 @@ input[type="search"]::-webkit-search-cancel-button {
   height: 44px;
 }
 .sheet .key-eye {
-  top: 8px;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
 }
 .sheet .lc-rows li {
   padding-block: 8px;
@@ -3455,10 +3468,13 @@ html[data-side] {
     min-height: 44px;
     padding-block: 8px;
   }
-  /* What says more than a guide's name goes under the result, whole. */
-  .dlg .res a small + small:not(.res-snip) {
-    flex-basis: 100%;
+  /* At the right of the name, or under it from the left when it has no room. */
+  .dlg .res a {
+    justify-content: space-between;
+  }
+  .dlg .res a small {
     margin-left: 0;
+    white-space: normal;
   }
   .dlg-x {
     display: inline-flex;

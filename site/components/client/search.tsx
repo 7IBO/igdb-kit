@@ -1,0 +1,231 @@
+"use client";
+import { Dialog } from "@base-ui/react/dialog";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { followKeyboard, useBackCloses, usePhone } from "@/lib/phone";
+import { find, type Item, marked } from "@/lib/search";
+import { Clear } from "./clear";
+import { Find } from "./icons";
+
+const HEAD: Record<string, string> = {
+  Start: "Start",
+  Guide: "Guides",
+  Endpoint: "API reference",
+  Function: "Functions",
+  Method: "Methods",
+  Constant: "Constants",
+  Field: "Fields",
+  Section: "In the guides",
+  Text: "In the text of the guides",
+};
+/** What says why it came when its title does not: a guide's text, a description. */
+const TOLD = new Set(["Text", "Function", "Field"]);
+const hits = (t: string, marks: string[]) => marks.some((m) => t.toLowerCase().includes(m));
+const letters = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
+/** A constant's place, after its name in IGDB where the constant does not already say it: PS5, not Twitch. */
+const besides = (i: Item) =>
+  i.also && !letters(i.title).endsWith(letters(i.also)) ? `${i.also} · ${i.in}` : i.in;
+const MONO = new Set(["Function", "Method", "Constant", "Field"]);
+// The full index (methods, fields, constants, the guides' words) is fetched
+// once, when the search first opens: the pages carry only their titles.
+let index: Promise<Item[]> | null = null;
+const loadIndex = () => {
+  index ??= fetch("/search.json")
+    .then((r) => (r.ok ? r.json() : []))
+    .catch(() => {
+      index = null;
+      return [];
+    });
+  return index;
+};
+/** Words around the first match in a text, so a result says why it came. */
+function around(text: string, marks: string[]) {
+  const t = text.toLowerCase();
+  const w = marks.find((m) => t.includes(m));
+  if (!w) return "";
+  const i = t.indexOf(w);
+  const from = Math.max(0, text.lastIndexOf(" ", Math.max(0, i - 40)) + 1);
+  const to = text.indexOf(" ", i + w.length + 60);
+  return `${from ? "…" : ""}${text.slice(from, to < 0 ? undefined : to)}${to < 0 ? "" : "…"}`.replace(
+    /[….]+…$/,
+    "…",
+  );
+}
+function hit(t: string, marks: string[]) {
+  if (!marks.length) return t;
+  const any = new RegExp(`(${marks.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi");
+  // Every second piece is a match.
+  // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of one text, in order
+  return t.split(any).map((x, i) => (i % 2 ? <mark key={i}>{x}</mark> : x));
+}
+
+const ASKED = "igdb-kit-docs-search";
+/** Opens the search with these words: the side menu's filter looks in its own section only. */
+export const searchFor = (words: string) => window.dispatchEvent(new CustomEvent(ASKED, { detail: words }));
+
+/** The search: its button in the header and its window, on every page. */
+export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void }) {
+  const path = usePathname();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [active, setActive] = useState(0);
+  const [more, setMore] = useState<Item[]>([]);
+  const input = useRef<HTMLInputElement>(null);
+  const phone = usePhone();
+  const close = useCallback(() => {
+    setOpen(false);
+    setText("");
+  }, []);
+  useBackCloses(open, close);
+  // A page change closes the window, which stays mounted across navigations.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the page is what it waits for
+  useEffect(close, [path]);
+  useEffect(() => {
+    if (open) loadIndex().then((all) => setMore(all));
+  }, [open]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setOpen(true);
+      }
+    };
+    const asked = (e: Event) => {
+      setText((e as CustomEvent<string>).detail);
+      setActive(0);
+      onOpen();
+      setOpen(true);
+    };
+    window.addEventListener("keydown", key);
+    window.addEventListener(ASKED, asked);
+    return () => {
+      window.removeEventListener("keydown", key);
+      window.removeEventListener(ASKED, asked);
+    };
+  }, [onOpen]);
+  const [mac, setMac] = useState(false);
+  useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform)), []);
+  const marks = marked(text);
+  const names = new Set(items.map((i) => i.title));
+  const found = find([...items, ...more.filter((m) => !(m.kind === "Method" && names.has(m.title)))], text);
+  // In the order found: the kind that holds the closest name is the first.
+  const kinds = [...new Set(found.map((i) => i.kind))];
+  return (
+    <>
+      <button type="button" className="search-btn" onClick={() => setOpen(true)} aria-label="Search">
+        <Find />
+        <span>Search</span>
+        <kbd>{mac ? "⌘ K" : "Ctrl K"}</kbd>
+      </button>
+      {/* Base UI's dialog: the page under it takes no click, focus or
+          scroll, Escape and the backdrop close it, focus comes back. */}
+      <Dialog.Root
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o);
+          if (!o) setText("");
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Backdrop className="fixed inset-0 z-[60] bg-[var(--veil)]" />
+          <Dialog.Popup
+            initialFocus={input}
+            ref={followKeyboard}
+            aria-label="Search"
+            className="dlg fixed top-[12vh] left-1/2 z-[61] -translate-x-1/2 outline-none max-[760px]:top-0"
+          >
+            <div className="dlg-in">
+              <Find />
+              <input
+                ref={input}
+                type="search"
+                enterKeyHint="go"
+                autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder={phone ? "Search the docs" : "Search guides, tables, fields, methods, constants"}
+                value={text}
+                aria-controls="search-res"
+                aria-activedescendant={found[active] ? `sr-${active}` : undefined}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  setActive(0);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    setActive((a) => Math.min(a + 1, found.length - 1));
+                  }
+                  if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setActive((a) => Math.max(a - 1, 0));
+                  }
+                  if (e.key === "Enter" && found[active]) router.push(found[active].href);
+                }}
+              />
+              <Clear
+                of={text}
+                onClear={() => {
+                  setText("");
+                  setActive(0);
+                }}
+              />
+              <Dialog.Close className="btn dlg-x">Cancel</Dialog.Close>
+            </div>
+            <div className="res" id="search-res" role="listbox" aria-label="Results">
+              {kinds.map((k) => {
+                const list = found.map((i, n) => ({ i, n })).filter((x) => x.i.kind === k);
+                return (
+                  // biome-ignore lint/a11y/useSemanticElements: a group of a listbox, where a fieldset has no place
+                  <div key={k} role="group" aria-label={k}>
+                    <div className="res-h">{HEAD[k]}</div>
+                    {list.map(({ i, n }) => (
+                      <Link
+                        key={i.href}
+                        id={`sr-${n}`}
+                        role="option"
+                        aria-selected={n === active}
+                        href={i.href}
+                        data-active={n === active && (marks.length || !phone) ? "" : undefined}
+                        onMouseMove={() => setActive(n)}
+                        ref={n === active ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
+                      >
+                        <span className={MONO.has(i.kind) ? "mono" : undefined}>{hit(i.title, marks)}</span>
+                        {i.kind === "Endpoint" && i.name && <small className="mono">{i.name}</small>}
+                        {i.in && <small>{i.kind === "Constant" ? hit(besides(i) ?? "", marks) : i.in}</small>}
+                        {TOLD.has(i.kind) && i.also && (i.kind === "Text" || !hits(i.title, marks)) && (
+                          <small className="res-snip">{hit(around(i.also, marks), marks)}</small>
+                        )}
+                      </Link>
+                    ))}
+                  </div>
+                );
+              })}
+              {found.length === 0 && (
+                <div className="empty">
+                  Nothing matches “{text}”. Try a table, a field or a method, like covers, first_release_date
+                  or withCount.
+                </div>
+              )}
+            </div>
+            <div className="dlg-foot">
+              <span>
+                <kbd>↑</kbd>
+                <kbd>↓</kbd> to move
+              </span>
+              <span>
+                <kbd>Enter</kbd> to open
+              </span>
+              <span>
+                <kbd>Esc</kbd> to close
+              </span>
+            </div>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </>
+  );
+}
