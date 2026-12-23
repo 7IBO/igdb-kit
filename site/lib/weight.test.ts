@@ -15,7 +15,7 @@ const q = (endpoint: string, select: string[], limit = 10): QueryState => ({
   returns: "list",
 });
 
-test("the estimate is of the size measured on IGDB on 23/12", () => {
+test("the estimate is of the size measured on IGDB", () => {
   const near = (s: QueryState, kb: number) => {
     const n = weightOf(all, s) / 1024;
     expect([s.select, n > kb / 4 && n < kb * 4]).toEqual([s.select, true]);

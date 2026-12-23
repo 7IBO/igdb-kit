@@ -1,6 +1,6 @@
 // What IGDB's one line does not say of the fields people mix up or read
 // wrong: said after it, never in its place (a wrong line is corrected in
-// igdb-kit's codegen). Each was read on IGDB's own rows on 23/12/2026.
+// igdb-kit's codegen). Each was read on IGDB's own rows, in December 2026.
 
 import { singular } from "./singular";
 

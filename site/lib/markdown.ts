@@ -50,7 +50,7 @@ const whole = (href: string) => {
 };
 
 /** A text's links as someone away from the site needs them. Code stays as it is. */
-export const abroad = (md: string) =>
+const abroad = (md: string) =>
   md
     .split(/(```[\s\S]*?```|`[^`\n]*`)/)
     .map((part, i) =>

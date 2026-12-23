@@ -55,7 +55,7 @@ export const MEANT: Record<string, { path: string; only?: string[]; sort?: Query
   release_date_regions: [{ path: "release_dates.release_region" }],
   website_types: [{ path: "websites.type" }],
 };
-/** The value a page opens on, where the first of its list says little or is on few rows (counted on 23/12). */
+/** The value a page opens on, where the first of its list says little or is on few rows. */
 export const PICKED: Record<string, string> = {
   age_rating_categories: "PEGI_18",
   company_sizes: "Employees5000Plus",

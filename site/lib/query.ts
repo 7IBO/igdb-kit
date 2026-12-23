@@ -117,8 +117,8 @@ export function checkState(x: unknown): QueryState | null {
 
 /**
  * What to say of a search whose conditions IGDB does not filter as it does
- * without one, or null. It gives no error. Measured on 23/12 on the 375 games
- * of "zelda", against the same games read by their ids:
+ * without one, or null. It gives no error. Measured in December 2026 on the
+ * 375 games of "zelda", against the same games read by their ids:
  * - a condition two links away loses rows or all of them, on 8 paths of 9:
  *   the company named "Nintendo" gives nothing, by its id every row;
  * - "not equal" on a field of one value leaves out the rows where it is empty.

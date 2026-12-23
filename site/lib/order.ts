@@ -1,7 +1,7 @@
 // The order a reader needs the fields of a table in, wherever they are
 // listed. IGDB's own is from A to Z, then what it added since: companies
-// opened on change_date, set on 2% of them, and gave their name in ninth
-// place. Nearly half of all rows were the same six fields, on every table.
+// open on change_date, set on 2% of them, and give their name in ninth
+// place. Nearly half of all rows are the same six fields, on every table.
 import { RARE } from "./advice";
 import { gameGroups } from "./groups";
 import { IMAGES } from "./images";
@@ -47,7 +47,7 @@ export function ordered(endpoint: string): Field[] {
   return list;
 }
 
-export type Groups = { own: { label: string; fields: Field[] }[]; shared: Field[] };
+type Groups = { own: { label: string; fields: Field[] }[]; shared: Field[] };
 /** The same, in groups: by what they are for on games, the table's own then the shared ones elsewhere. */
 export function groupsOf(endpoint: string): Groups {
   const all = ordered(endpoint);

@@ -1,5 +1,5 @@
 // The fields of games by what they are for, in the Fields card and in the
-// menus: alphabetical, the fourteen links from a game to other games were
+// menus: from A to Z, the fourteen links from a game to other games are
 // spread among fifty names.
 export const gameGroups: [string, string[]][] = [
   ["Main", ["name", "summary", "storyline", "version_title"]],

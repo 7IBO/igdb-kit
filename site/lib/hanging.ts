@@ -3,7 +3,7 @@ import { highlight } from "./code";
 // A line too long for its box wraps under its own start, two characters
 // in, as a formatter would indent it, never back at the left edge.
 // A long path breaks before a dot: with nowhere to break but its indent, it
-// left an empty line above itself, then was cut inside a word (23/12).
+// leaves an empty line above itself, then is cut inside a word.
 const wordBreaks = (html: string) =>
   html
     .replace(/(\w{3,})\.(?=\w{3,})(?![^<]*>)/g, "$1<wbr>.")

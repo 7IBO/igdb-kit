@@ -52,8 +52,7 @@ function useRowNames(endpoint: string, field: string, ids: number[]) {
 
 /**
  * What an id of the answer stands for, and the way to have it in the answer.
- * A tap on an id asks "what is 24?": the menu of fields it opened before
- * answered another question, with the keyboard over it (23/12).
+ * A tap on an id asks "what is 24?", which the menu of fields does not answer.
  */
 export function LinkCard({
   link,

@@ -43,8 +43,8 @@ type Kind = keyof typeof KINDS;
 
 /**
  * The changes of a list, each on the sentence its changeset opens on (a test
- * of igdb-kit asks for it) and the rest a click away: whole, they were 8,600
- * words, 62 screens of a phone (23/12).
+ * of igdb-kit asks for it) and the rest a click away: whole, they are 8,600
+ * words, 62 screens of a phone.
  */
 function lines(list: string) {
   const items = list
@@ -63,7 +63,7 @@ function lines(list: string) {
  * The changelog as a reader wants it: dated versions, what was added and what
  * was fixed. Its menu has a line for each minor version, its patches with it,
  * and what it brought. The versions that break code are named once, above:
- * four yellow words in the menu hid the numbers (23/12).
+ * marked in the menu, they hide the numbers.
  */
 export async function changelog() {
   const { text, dateOf, breaks, minors } = await read();

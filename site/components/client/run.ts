@@ -10,8 +10,8 @@ import { type Place, placeIn } from "./json-place";
 import { useQ } from "./store";
 
 /**
- * The last answers, by table: coming back to a page with Back brought its
- * query and lost the answer it had. In memory only, five tables at most.
+ * The last answers, by table: Back gives a page its query again, and this its
+ * answer. In memory only, five tables at most.
  */
 const answers = new Map<string, { res: Result; at: QueryState }>();
 const KEPT = 5;
@@ -20,8 +20,8 @@ const same = (q: QueryState) => JSON.stringify({ ...q, where: q.where.map(({ id:
 /** `onAnswer` hears of each answer as it comes on screen, one brought back included. */
 export function useRun(panel: React.RefObject<HTMLElement | null>, onAnswer: (r: Result) => void) {
   const { s, read, linked, ran, setBusy, setLastRun, blocked } = useQ();
-  // Before Try it, the type the query returns, which follows the form: rows
-  // captured at build time read as an answer the visitor did not ask for.
+  // Null before Try it, when the panel shows the type the query returns: rows
+  // kept from the build would read as an answer the visitor did not ask for.
   const [res, setRes] = useState<Result | null>(null);
   // The query the answer on screen came from: once the query changes, the
   // panel says the answer is for the previous one.
@@ -49,8 +49,8 @@ export function useRun(panel: React.RefObject<HTMLElement | null>, onAnswer: (r:
     setFailed(null);
     setHeavy(false);
     setWaits(next.current);
-    // Stacked under the form, the answer came below the screen, and Try it
-    // seemed to do nothing. An id completed in place stays where it is.
+    // Stacked under the form, the answer comes below the screen, and Try it
+    // seems to do nothing. An id completed in place stays where it is.
     if (!opening && !next.current && matchMedia("(max-width: 900px)").matches)
       panel.current?.scrollIntoView({
         block: "start",

@@ -179,7 +179,7 @@ function section(
       out.push(`${list(names)} are those of ${code(`${from.of}()`)}.`);
     } else {
       seen.push({ of: e.name, has: new Map(p.members.map((m) => [m.name, m.doc])) });
-      // signal, priority and batch came back under ten methods, 94 words each time.
+      // signal, priority and batch come back under ten methods, 94 words each time.
       const shared = p.members.filter((m) => e.name !== "execute" && said.common.get(m.name) === m.doc);
       const own = p.members.filter((m) => !shared.includes(m));
       const main = MAIN[e.name];

@@ -5,7 +5,7 @@
 import { countryName } from "../../packages/igdb-kit/src/game/display.ts";
 import { formatPlaytime } from "../../packages/igdb-kit/src/game/playtime.ts";
 import { IMAGES, imageCode } from "./images";
-import { inCode } from "./singular";
+import { onRow } from "./singular";
 
 export type Note = {
   title: string;
@@ -20,7 +20,7 @@ const GAME = "igdb-kit/game";
 
 /**
  * Fields IGDB still sends for `*` and has replaced: none is in its proto, so
- * igdb-kit types none. The only five of its 88 open tables (23/12).
+ * igdb-kit types none. The only five of its 88 open tables, in December 2026.
  */
 const RETIRED: Record<string, string> = {
   "external_games.category": "external_game_source",
@@ -42,18 +42,18 @@ export function explain(endpoint: string | undefined, field: string, v: unknown)
     };
   if (field === "country" && typeof v === "number") {
     const name = countryName(v, "en");
-    return name ? { title: name, code: [GAME, `countryName(${inCode(endpoint, field)}, "en")`] } : null;
+    return name ? { title: name, code: [GAME, `countryName(${onRow(endpoint, field)}, "en")`] } : null;
   }
   if (["hastily", "normally", "completely"].includes(field) && typeof v === "number") {
     const time = formatPlaytime(v, { locale: "en" });
-    return time ? { title: time, code: [GAME, `formatPlaytime(${inCode(endpoint, field)})`] } : null;
+    return time ? { title: time, code: [GAME, `formatPlaytime(${onRow(endpoint, field)})`] } : null;
   }
   if (field === "m" && typeof v === "number" && v >= 1 && v <= 12)
     return { title: month.format(Date.UTC(2024, v - 1, 1)) };
   if (field === "video_id" && typeof v === "string")
     return { title: `youtube.com/watch?v=${v}`, code: [GAME, "videoLinks(game)"] };
-  // "What does imageUrl() add?" (23/12): IGDB's address is of one size and
-  // no browser opens it as it is, so both are said, then what the call gives.
+  // What does imageUrl() add? IGDB's address is of one size and no browser
+  // opens it as it is, so both are said, then what the call gives.
   if (field === "url" && typeof v === "string" && v.startsWith("//images.")) {
     const of = IMAGES[endpoint ?? ""] ?? { size: "1080p", px: [1920, 1080], as: "image" };
     return {

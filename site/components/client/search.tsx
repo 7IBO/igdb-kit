@@ -209,7 +209,7 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
                     <div className="res-h">{HEAD[k]}</div>
                     {list.map(({ i, n }) => (
                       <div
-                        // Nine operators open one part: by its address alone, a result of the letter before stayed.
+                        // Nine operators open one part: by its address alone, a result of the letter before stays.
                         key={`${i.title} ${i.href}`}
                         role="none"
                         className="res-row"

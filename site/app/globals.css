@@ -1,7 +1,6 @@
 /* Tailwind 4 without its preflight: the site keeps its own base
    (styles/base.css). The theme maps shadcn's names onto the site's tokens;
-   the colours, fonts and radii stay ours (settled on 22/12, Thibault can
-   reopen it). */
+   the colours, fonts and radii stay ours. */
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);

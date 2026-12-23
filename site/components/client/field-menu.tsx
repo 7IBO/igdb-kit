@@ -187,8 +187,7 @@ export function FieldMenu({
       rest: " every field",
       desc: `${size.fields} fields${size.ids ? `, ${size.ids} of them as ids` : ""}`,
     };
-    // The whole row of the page's own table too: it was only offered inside
-    // a link, and nothing said how to have it at the top (23/12).
+    // The whole row of the page's own table, as inside a link.
     if (!inside)
       return select ? [{ ...every, type: `the whole ${singular(endpoint).replace(/_/g, " ")}` }] : [];
     const f = (path.length > 1 ? all?.[path.at(-2)?.endpoint ?? ""] : fields)?.find(

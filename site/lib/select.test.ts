@@ -1,5 +1,5 @@
 // A field and what it opens are one choice: IGDB gives a path one shape
-// (checked on 23/12: forks with forks.* answers forks.* byte for byte).
+// (forks with forks.* answers forks.* byte for byte).
 import { expect, test } from "bun:test";
 import { checkState, type FieldInfo, type Op, searchNote } from "./query";
 import { broughtBy, pickField, slim } from "./select";

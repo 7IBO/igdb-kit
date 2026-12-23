@@ -9,7 +9,7 @@ export function singular(endpoint: string) {
 }
 
 /** A field as an app writes it: game.first_release_date, or row.date where the table's name is long. */
-export const inCode = (endpoint: string | undefined, field: string) =>
+export const onRow = (endpoint: string | undefined, field: string) =>
   `${endpoint && !endpoint.includes("_") ? singular(endpoint) : "row"}.${field}`;
 
 /** "a" or "an" before a word. */

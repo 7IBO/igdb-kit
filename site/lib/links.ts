@@ -1,8 +1,7 @@
 // A linked field holds ids. What a person wants of it is nearly always the
 // field that names its row: genres.name, cover.image_id, the company of an
-// involved company. The menus offer that one first (settled on 23/12,
-// Thibault can reopen it): picking "genres" gave [12, 31], and the way to
-// the names was two levels down.
+// involved company. The menus offer that one first: "genres" alone gives
+// [12, 31], and the way to the names is two levels down.
 import type { FieldInfo } from "./query";
 
 export type Schema = Record<string, FieldInfo[]>;
@@ -68,7 +67,7 @@ const MAIN: Record<string, string> = {
   websites: "url",
 };
 
-/** Tables a free key gets a 403 on, the docs' key included (23/12). */
+/** Tables a free key gets a 403 on, the docs' key included. */
 export const CLOSED = new Set([
   "content_safety_rating_dimensions",
   "content_safety_ratings",
@@ -76,7 +75,7 @@ export const CLOSED = new Set([
 ]);
 
 // From one side of a table that joins two others, the first field is the way
-// back: the awards of GTA V said "Grand Theft Auto V" 13 times (23/12).
+// back: with it, the awards of GTA V say "Grand Theft Auto V" 13 times.
 const FROM: Record<string, string> = {
   "collections.as_child_relations": "parent_collection.name",
   "events.award_ceremony": "award_series.name",

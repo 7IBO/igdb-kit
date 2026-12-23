@@ -60,7 +60,7 @@
 .sheet[data-typing]::before {
   display: none;
 }
-/* One height while its list is filtered: it moved under the finger. */
+/* One height while its list is filtered, or it moves under the finger. */
 .sheet-tall {
   height: min(620px, calc(var(--room, 100dvh) - 48px));
 }

@@ -298,7 +298,7 @@ export function endpointDescription(e: string): string {
   return `${start}${list}${end}`;
 }
 const TECHNICAL = new Set(["id", "checksum", "created_at", "updated_at", "slug"]);
-/** What people look for in the large tables: by how full they are, games came out as "name, url, game_type". */
+/** What people look for in the large tables: by how full they are, games would give "name, url, game_type". */
 const SOUGHT: Record<string, string[]> = {
   companies: ["name", "logo", "developed", "published", "country", "parent"],
   events: ["name", "start_time", "games", "videos", "live_stream_url"],

@@ -131,7 +131,7 @@
 }
 @media (max-width: 760px) {
   /* A table's name in code is its title with underscores: on a phone the
-   title alone leaves the line whole. */
+     title alone leaves the line whole. */
   .dlg .res a small.mono {
     display: none;
   }

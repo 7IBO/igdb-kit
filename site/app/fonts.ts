@@ -1,6 +1,6 @@
 // Geist, from the geist package's files. Its own export swaps the fonts in
-// when they arrive: on a slow phone the lines wrapped again and the page
-// moved under the reader (CLS 0.12 on Queries, for 0.1 at most). "optional"
+// when they arrive: on a slow phone the lines wrap again and the page moves
+// under the reader (CLS 0.12 on Queries, for 0.1 at most). "optional"
 // keeps the system font for that first page, and Geist from the next one,
 // once it is in the browser's cache.
 import localFont from "next/font/local";

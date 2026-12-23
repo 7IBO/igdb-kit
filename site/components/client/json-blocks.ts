@@ -19,7 +19,7 @@ export const FIRST = 24;
 export function useBlocks(box: React.RefObject<HTMLDivElement | null>, blocks: number, lines: JsonLine[]) {
   const [near, setNear] = useState<[number, number]>([0, 1]);
   // On a phone a long value takes several lines: a block drawn once keeps
-  // the height it had, or the answer moved as it left the screen.
+  // the height it had, or the answer moves as it leaves the screen.
   // biome-ignore lint/correctness/useExhaustiveDependencies: other lines have other heights
   const tall = useMemo(() => new Map<number, number>(), [lines]);
   const [height, setHeight] = useState(20.8);

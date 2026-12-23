@@ -8,7 +8,7 @@ const pool: Item[] = [...(await pages()), ...(await entries())];
 const names = (text: string) => find(pool, text).map((i) => i.title);
 
 test("two results of a kind are never one for the list that shows them", () => {
-  // Its key: when it was the address alone, lt() stayed above limit() from the letter before (23/12).
+  // Its key: with the address alone, lt() stays above limit() from the letter before.
   const seen = new Map<string, number>();
   for (const i of pool) {
     const key = `${i.kind}: ${i.title} ${i.href}`;

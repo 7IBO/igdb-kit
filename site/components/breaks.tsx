@@ -28,9 +28,9 @@ export function Facts({ of }: { of: string[] }) {
 }
 
 /**
- * Facts to look up rather than read: a label, then its value, one to a line.
- * A bubble said them in five sentences, and nothing led the eye to the one
- * that had changed (23/12). A line with no label carries on the one above.
+ * Facts to look up rather than read: a label, then its value, one to a line,
+ * where a sentence hides the one that changed. A line with no label carries
+ * on the one above.
  */
 export function Sheet({ of }: { of: ([string, React.ReactNode] | null | false | undefined)[] }) {
   return (

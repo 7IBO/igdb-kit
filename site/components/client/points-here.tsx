@@ -10,7 +10,7 @@ const SHOWN = 2;
 /**
  * Said where a field is looked for and is not there: platform_families lists
  * no platform, each platform names its family. The links ask the other table,
- * the way IGDB keeps them (23/12).
+ * the way IGDB keeps them.
  */
 export function PointsHere({
   endpoint,

@@ -9,8 +9,8 @@ import { searchFor } from "./search";
 import { Sections } from "./sections";
 
 /** A page of the menu; `also`: what the filter finds it by, its label aside. */
-export type SideLink = { href: string; label: string; also?: string };
-export type SideGroup = { label: string; links: SideLink[] };
+type SideLink = { href: string; label: string; also?: string };
+type SideGroup = { label: string; links: SideLink[] };
 /** What stands under a heading: pages, groups that fold, or shortcuts to pages a group holds too. */
 export type SidePart = SideGroup & { groups?: SideGroup[]; again?: boolean };
 
@@ -20,9 +20,9 @@ const tops = new Map<string, number>();
 
 /**
  * The menu beside a page. The layout of its section holds it, so it stays from
- * a page to the next with its place, its open groups and its filter: it was
- * the page's own, and started again at each click (23/12). It moves only when
- * the line of the page is out of sight.
+ * a page to the next with its place, its open groups and its filter: drawn by
+ * the page, it starts again at each click. It moves only when the line of the
+ * page is out of sight.
  */
 export function SideMenu({ kind, parts }: { kind: string; parts: SidePart[] }) {
   const path = usePathname();

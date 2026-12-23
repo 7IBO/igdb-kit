@@ -37,7 +37,7 @@ test("every page has a title and a description of its own, of a length search re
 
 test("every page has its share image beside it", () => {
   // A page states its own openGraph, which drops the image of a folder above, a route group's
-  // parent included: the home page lost its card that way (23/12).
+  // parent included.
   const app = `${import.meta.dir}/../app`;
   const beside = (name: string) =>
     [...new Glob(`**/${name}.tsx`).scanSync(app)].map((f) => f.replace(`${name}.tsx`, "")).sort();

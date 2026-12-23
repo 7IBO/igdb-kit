@@ -3,8 +3,8 @@
 // thumbnail, with no https: in front.
 //
 // Only sizes that keep the whole image: screenshot_med cuts 4:3 screenshots
-// to 16:9 and thumb cuts to a square, so that the frame drawn from a row's
-// width and height was not the image that came (measured on 12 of each, 23/12).
+// to 16:9 and thumb cuts to a square, so that the image that comes does not
+// fit the frame drawn from the row's width and height.
 type ImageTable = {
   size: string;
   px: [number, number];
@@ -65,7 +65,7 @@ export function sizeIn(row: unknown): Size | undefined {
 /**
  * Whether a logo would vanish on the dark bubble: parts of it are dark, next
  * to none is light, and it has no background of its own. `px` is RGBA. Half
- * of IGDB's transparent logos are so (23/12).
+ * of IGDB's transparent logos are so.
  */
 export function tooDark(px: ArrayLike<number>): boolean {
   let clear = 0;

@@ -56,8 +56,8 @@
   overflow-wrap: normal;
 }
 @media (max-width: 700px) {
-  /* A target of 24 pixels that stays in its line: an inline-block left « ( »
-   alone before it (23/12). */
+  /* A target of 24 pixels that stays in its line: an inline-block leaves a
+     bracket alone before it. */
   .prose td a,
   .prose li > a {
     padding-block: 4px;
@@ -83,8 +83,8 @@
 }
 @media (max-width: 640px) {
   /* A table of a guide stacks on a phone: each row a block, each cell beside
-   the name of its column, so nothing scrolls sideways. Over the cell, the
-   name took a line of its own: a comparison of 25 rows was 125 lines. */
+     the name of its column, so nothing scrolls sideways. Over the cell, the
+     name takes a line of its own: a comparison of 25 rows is 125 lines. */
   .prose .tw table,
   .prose .tw tbody,
   .prose .tw tr,

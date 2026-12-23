@@ -10,9 +10,9 @@ import { useQ } from "./store";
 import type { Hov } from "./tip";
 
 /**
- * Under the answer, as a table says its rows: over it, the bar had no room
- * left for them, and their text was cut at most widths. The same under both
- * views, the detail in a bubble, and the way to the next rows.
+ * Under the answer, as a table says its rows: the bar over it has no room
+ * left for them. The same under both views, the detail in a bubble, and the
+ * way to the next rows.
  */
 export function AnswerFoot({
   res,

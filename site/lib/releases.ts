@@ -5,15 +5,15 @@ export const CHANGELOG_FILE = path.join(process.cwd(), "..", "packages", "igdb-k
 
 /**
  * The day of each version, as scripts/prebuild.ts read it from npm. Never a
- * fetch here: Next keeps its answer from one build to the next, and 0.12.5
- * had no day an hour after its release (23/12).
+ * fetch here: Next keeps its answer from one build to the next, and a version
+ * just released has no day.
  */
 export const releaseDates = (): Promise<Record<string, string>> => published().catch(() => ({}));
 
 /**
  * What each minor version brought, in a few words, for the menu of the
- * changelog: twelve numbers in a column told nothing apart (23/12). A test
- * asks for the words of every version but the latest.
+ * changelog: numbers alone in a column tell nothing apart. A test asks for
+ * the words of every version but the latest.
  */
 export const BROUGHT: Record<string, string> = {
   "0.12": "Duplicate games, awards",

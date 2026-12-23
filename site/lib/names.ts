@@ -42,7 +42,7 @@ async function ask(params: Record<string, string>): Promise<Named[]> {
 /**
  * What these rows are called: "" for one with no name, null for one that is
  * gone. IGDB deletes a row and leaves its id in the lists that held it: 169
- * of 500 external_games of the best known games (23/12).
+ * of 500 external_games of the best known games.
  */
 export async function rowNames(
   endpoint: string,

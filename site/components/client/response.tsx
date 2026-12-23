@@ -48,7 +48,7 @@ export function ResponsePanel() {
   // request's status in the raw one (403 for a table of a paid tier).
   const status = raw ? (sent.at(-1)?.status ?? 200) : kitErr ? (kitErr.status ?? 400) : 200;
   // The answer stays on screen while the query runs again: emptied for the
-  // 200 ms IGDB takes, the page jumped and the reader lost their place.
+  // 200 ms IGDB takes, the page jumps and the reader loses their place.
   const filling = busy && res !== null && !res.kitError;
   const ready = (!busy || filling) && !failed && res !== null;
   const stale = res !== null && JSON.stringify(s) !== JSON.stringify(at);

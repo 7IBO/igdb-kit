@@ -24,7 +24,7 @@ export function requests(calls: { cached: boolean }[], queries = calls.length) {
 /**
  * How IGDB answered one request: its rows, out of how many when it holds
  * more, then the time it took or what spared it. The total is IGDB's x-count
- * header: said beside as many rows, it repeated them (23/12).
+ * header: said beside as many rows, it would repeat them.
  */
 export function answered(e: Exchange) {
   const how = e.cached ? "from cache" : e.grouped ? "in the multiquery" : `${count(e.ms)} ms`;

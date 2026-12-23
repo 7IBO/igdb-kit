@@ -9,9 +9,9 @@ import { Close } from "../client/icons";
 /**
  * What opens over the page: a popover beside its button on a wide screen
  * (flips above when there is no room below, shifts inside the window), a
- * sheet from the bottom on a phone. Hung on a small button, a popover had
- * 0 to 195 px left above the keyboard, and moved with the page (measured
- * on 23/12). Both close on Escape, on a press outside and on Android's Back.
+ * sheet from the bottom on a phone: hung on a small button there, a popover
+ * has 0 to 195 px left above the keyboard, and moves with the page. Both close
+ * on Escape, on a press outside and on Android's Back.
  */
 const OnPhone = createContext(false);
 
@@ -46,7 +46,7 @@ export function SheetContent({
   title: React.ReactNode;
   /** Said on the way out when choices were made in the sheet; else a cross. Grey: white is for what a sheet does. */
   done?: string;
-  /** Keeps one height while its list is filtered: it moved under the finger. */
+  /** Keeps one height while its list is filtered, or it moves under the finger. */
   tall?: boolean;
   className?: string;
   children: React.ReactNode;

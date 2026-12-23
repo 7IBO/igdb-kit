@@ -75,8 +75,8 @@ function allowed(who: string, use: Use) {
 
 /**
  * How long a run may ask IGDB. IGDB gives up on its heaviest queries after
- * 29 s, and the library then tries them again: the server stayed busy long
- * after its visitor had left.
+ * 29 s, and the library then tries them again: the server would stay busy
+ * long after its visitor left.
  */
 const RUN_MS = 10_000;
 

@@ -185,10 +185,10 @@ export function Provider({
               : v,
           );
           // A value that does not fit is left out and said: the condition
-          // gone without a word, the query asked for more than the link did.
+          // gone without a word, the query asks for more than the link did.
           wrong[i + 1] = values.map((v) => valueError(f, c.op, v)).find(Boolean) ?? null;
           // "in" on a list is "any", and "any" on one value is "in": written by
-          // hand, the form had no name for it.
+          // hand, the form has no name for it.
           const op = (f && (f.array ? ON_LIST : ON_ONE)[c.op]) ?? c.op;
           return { ...c, op, id: i + 1, values: values.filter((v) => !valueError(f, op, v)) };
         });
@@ -203,7 +203,7 @@ export function Provider({
     },
     [openings],
   );
-  // Before the first paint, or the page showed its own query for an instant.
+  // Before the first paint, or the page shows its own query for an instant.
   useLayoutEffect(() => open(asked(new URL(location.href), queries, of)), [open, queries, of]);
   const now = useRef(s);
   now.current = s;

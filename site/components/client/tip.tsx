@@ -64,9 +64,9 @@ export function useTip(where: "top" | "right" | "row" = "top") {
           anchor={tip?.at}
           side={side}
           sideOffset={side === "right" ? 12 : 10}
-          // Beside a menu row, Base UI's shift along the row read the menu's
-          // own layer and left the bubble 9 px low: it stays on the row.
-          // Elsewhere it shifts, or a wide bubble left the screen (23/12).
+          // Beside a menu row, Base UI's shift along the row reads the menu's
+          // own layer and leaves the bubble 9 px low: it stays on the row.
+          // Elsewhere it shifts, or a wide bubble leaves the screen.
           collisionAvoidance={where === "row" ? { side: "flip", align: "none" } : undefined}
           collisionPadding={{ top: 64, right: 8, bottom: 8, left: 8 }}
           className="z-50"

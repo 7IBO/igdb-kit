@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript-5.9";
 
 // TypeScript names files with slashes on every system: compared with a path
-// of Windows, no function was found there.
+// of Windows, no function is found.
 export const SRC = fileURLToPath(new URL("../../packages/igdb-kit/src/", import.meta.url)).replaceAll(
   "\\",
   "/",

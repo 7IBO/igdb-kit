@@ -89,8 +89,8 @@ function foldOver(data: unknown, max: number) {
 /**
  * What a large answer opens with folded: the lists and objects of a row
  * that would fill a screen on their own. A cover stays open, a game's 279
- * keywords are one line until they are asked for. Until 23/12 every link
- * was folded past 1,500 lines, and an answer opened on nothing but folds.
+ * keywords are one line until they are asked for. Every link folded, an
+ * answer opens on nothing but folds.
  */
 export function foldLarge(data: unknown): Set<string> {
   if (!isLarge(data)) return new Set();

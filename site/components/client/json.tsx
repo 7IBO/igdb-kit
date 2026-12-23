@@ -75,8 +75,8 @@ function JsonTree({
   const [folds, setFolds] = useState(() => ({ data, collapse, shut: foldLarge(data), kept: false }));
   let { shut, kept } = folds;
   if (folds.data !== data || folds.collapse !== collapse) {
-    // The same rows with one more field: what the reader opened stays open.
-    // Every fold was set anew, and the line they had touched was gone (23/12).
+    // The same rows with one more field: what the reader opened stays open,
+    // or the line they touched is gone.
     kept = folds.data !== data && sameRows(folds.data, data);
     // Used at once: the lines below are made from these folds, not from the
     // ones of the answer before, which fit none of its paths.
@@ -286,8 +286,8 @@ function JsonTree({
   };
   return (
     <>
-      {/* Before what they explain: after it, Tab met the bubble's own guard
-          and the focus went back to the top of the page. */}
+      {/* Before what they explain: after it, Tab meets the bubble's own guard
+          and the focus goes back to the top of the page. */}
       {el}
       {side.el}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the arrows move between the fold buttons inside */}

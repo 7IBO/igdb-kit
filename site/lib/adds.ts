@@ -171,8 +171,8 @@ const BY: Record<string, Add[]> = {
 };
 
 /**
- * imageUrl() on a table of images and on every table that links to one: for a
- * company, the logo is what it is first asked for, and nothing said how (23/12).
+ * imageUrl() on a table of images and on every table that links to one: a
+ * company is first asked for its logo.
  */
 function imageOf(endpoint: string): Add[] {
   const link = fields(endpoint).find((f) => f.endpoint && IMAGES[f.endpoint] && !f.deprecated && !f.array);
@@ -190,7 +190,7 @@ function imageOf(endpoint: string): Add[] {
 
 /**
  * What igdb-kit adds to an endpoint. What it adds to them all, first() or
- * iterate(), is told once in the guides: it stood on 45 pages (23/12).
+ * iterate(), is told once in the guides, not on 45 pages.
  */
 export const addsOf = (endpoint: string): Add[] => [...(BY[endpoint] ?? []), ...imageOf(endpoint)];
 

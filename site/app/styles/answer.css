@@ -203,7 +203,7 @@ pre.code .cs,
   text-indent: 0;
 }
 /* What went wrong with an answer, beside its tabs. One that went well says
-   nothing: a dot alone there was not understood (23/12). */
+   nothing: a dot alone there means nothing to a reader. */
 .status {
   font-size: 13px;
   color: var(--err);
@@ -277,7 +277,7 @@ pre.code .cs,
   display: flex;
   white-space: pre;
 }
-/* A long value scrolls the answer sideways: shrunk, it ran over its key. */
+/* A long value scrolls the answer sideways: shrunk, it runs over its key. */
 .json .ln > * {
   flex: none;
 }
@@ -364,8 +364,8 @@ button.hv {
   }
 }
 /* An id leads to a row, so it reads as a link; a date or an image, which
-   only says more, keeps its dashes (23/12: both looked the same, and a tap
-   opened a menu on one and a bubble on the other). */
+   only says more, keeps its dashes: a tap opens a card on one and a bubble
+   on the other. */
 .json .hv-link {
   text-decoration: underline solid color-mix(in srgb, var(--link) 60%, transparent);
 }
@@ -446,8 +446,8 @@ button.hv {
   text-align: center;
 }
 /* The request, and how it was answered: under it, or at the end of the line
-   where the list is wide enough for the longest path. Side by side at every
-   width, a long path left the facts 9 px on a phone (23/12). */
+   where the list is wide enough for the longest path. Side by side on a
+   phone, a long path leaves the facts 9 px. */
 .sent-head .what {
   flex: 1;
   min-width: 0;
@@ -504,7 +504,7 @@ button.hv {
     overflow: visible;
   }
   /* A long value goes to the next line, under its key's name: read sideways,
-     a summary was 2,000 px wide on a 360 px screen (23/12). */
+     a summary is 2,000 px wide on a 360 px screen. */
   .sent ol {
     width: auto;
   }

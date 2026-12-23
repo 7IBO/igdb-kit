@@ -4,7 +4,7 @@ import { allEndpoints, leads } from "./schema";
 import { endpointDescription } from "./seo";
 import { exported } from "./written";
 
-/** A reader met three words for one thing (23/12): each has one, IGDB's or the code's. */
+/** One word for one thing, IGDB's or the code's: these are the others. */
 const REFUSED: [RegExp, use: string][] = [
   [/\breference tables?\b|\bIGDB's (short |fixed )?tables?\b|\b\d+ tables\b/i, "endpoint, or fixed values"],
   [/\bentit(y|ies)\b(?! types?\b)/i, "row"],

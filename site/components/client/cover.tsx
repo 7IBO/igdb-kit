@@ -80,7 +80,7 @@ export function Cover({
           />
         )}
       </div>
-      {/* There from the start: a line that came with the image moved the bubble once more. */}
+      {/* There from the start: a line that comes with the image moves the bubble once more. */}
       <Snippet of={[["igdb-kit", imageCode(`${of.as}.image_id`, of)]]} />
     </>
   );

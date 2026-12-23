@@ -6,7 +6,7 @@ import type { Note } from "@/lib/explain";
 import { sizeIn } from "@/lib/images";
 import { beside, fieldPath, type JsonLine, rowId } from "@/lib/json-lines";
 import type { FieldInfo } from "@/lib/query";
-import { inCode } from "@/lib/singular";
+import { onRow } from "@/lib/singular";
 import { constants, labelKey, type RefRow, refTables, rowLabel } from "@/lib/tables";
 import { Ahead, Cover } from "./cover";
 import { Snippet } from "./snippet";
@@ -161,7 +161,7 @@ export function sayValue(say: Say, v: unknown, at: JsonLine["field"], path: stri
       path,
       n,
       // In a bubble, not written after the number: JSON has no comments, and
-      // an answer shown is the answer sent (settled on 23/12).
+      // an answer shown is the answer sent.
       <>
         <b>{row?.name ?? (own ? "This row itself" : <span className="mono">{f.endpoint}</span>)}</b>
         {open && (
@@ -196,7 +196,7 @@ export function sayValue(say: Say, v: unknown, at: JsonLine["field"], path: stri
       n,
       <>
         <b>{day(v)}</b>
-        <Snippet of={[["igdb-kit", `toDate(${inCode(at?.endpoint, at?.key ?? "")})`]]} />
+        <Snippet of={[["igdb-kit", `toDate(${onRow(at?.endpoint, at?.key ?? "")})`]]} />
       </>,
     );
   return said ? explained(hov, path, n, said) : n;

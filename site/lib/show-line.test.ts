@@ -24,7 +24,7 @@ test.each([
 });
 
 test("no page draws its menu: the layout of its section holds it", async () => {
-  // Drawn by the page, it was a new one at each click: back at its top, its groups folded, its filter empty.
+  // Drawn by the page, it is a new one at each click: back at its top, its groups folded, its filter empty.
   const app = `${import.meta.dir}/../app`;
   const pages = [...new Glob("**/page.tsx").scanSync(app)];
   const texts = await Promise.all(pages.map((p) => Bun.file(`${app}/${p}`).text()));

@@ -197,8 +197,8 @@
 }
 @container (max-width: 560px) {
   /* In a narrow form the field has the first line, beside its remove, and the
-   operator the second, beside its value: side by side, the operator left the
-   field 60 px of its name on a phone (23/12). */
+     operator the second, beside its value: side by side, the operator leaves
+     the field 60 px for its name on a phone. */
   .qf .where {
     grid-template-columns: var(--opw, 112px) minmax(0, 1fr) 32px;
     justify-content: stretch;
@@ -235,7 +235,7 @@
   }
 }
 /* No edge at rest; one under the pointer; the ring of every field once it has
-   the focus, which this rule hid when it weighed as much as the ring's own. */
+   the focus, which this rule hides if it weighs as much as the ring's own. */
 :where(.qf) .ctl,
 :where(.qf) .where .val,
 :where(.qf) .stepper {

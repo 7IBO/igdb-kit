@@ -45,9 +45,9 @@ type CodeNote = { line: number; text: string; above: boolean };
 
 /**
  * A comment leaves the code and is set beside it in the text's own face:
- * at the end of its line when there is room, else under it. Numbered
- * bubbles held them until 23/12: nine of them to open, one by one, to learn
- * what nine lines return. The code still copies as it runs, without them.
+ * at the end of its line when there is room, else under it, never in a
+ * bubble: nine of them to open, one by one, to learn what nine lines return.
+ * The code still copies as it runs, without them.
  */
 function annotate(code: string) {
   const notes: CodeNote[] = [];
@@ -96,9 +96,10 @@ const noteHtml = (n: CodeNote, before: string) => {
   return `<span class="cn${value ? " cn-v" : ""}"><span class="cn-s">${before}// </span>${text}</span>`;
 };
 // On a phone a long line goes on under itself, two characters in, and a call
-// breaks before a dot: "norma" ended one line and "lly" began the next (23/12).
+// breaks before a dot, or "norma" ends one line and "lly" begins the next.
 // A long name in a long call, findByExternalIds(ExternalGameSource, goes to the
-// next line whole: the two together left an empty line, then were cut in a word.
+// next line whole: kept together, the two leave an empty line, then are cut in
+// a word.
 const indentOf = (line = "") => (/^ */.exec(line)?.[0].length ?? 0) + 2;
 const atDots = (html: string) =>
   html
@@ -122,7 +123,7 @@ type Code = Extract<Token, { type: "codespan" }> & {
 };
 /**
  * Four names in a row or more are a list to read, not places to go: they keep
- * no link. A sentence that named 23 tables was a wall of blue (23/12).
+ * no link, or a sentence that names 23 tables is a wall of blue.
  */
 function plainLists(of: Token[]) {
   let run: Code[] = [];
@@ -162,8 +163,8 @@ export async function render(
   const pages = await functionPages();
   const enums = await enumTables();
   let inLink = false;
-  // A name leads to its page once in each part, where it comes first: guides
-  // counted 852 links, up to 38 in a paragraph (23/12).
+  // A name leads to its page once in each part, where it comes first: linked
+  // each time, a paragraph has up to 38 links.
   let led = new Set<string>();
   const once = (href: string, code: string) => {
     if (inLink || led.has(href)) return code;
@@ -217,7 +218,7 @@ export async function render(
                 `<span class="line cn-up" style="--in:${indentOf(lines[i]) - 2}ch">${noteHtml(x, " ".repeat(indentOf(lines[i]) - 2))}\n</span>`,
             );
           const beside = mine.filter((x) => !x.above).map((x) => noteHtml(x, " "));
-          // Each line ends on a real line break: without one, a page read as text gave the code on a single line.
+          // Each line ends on a real line break: without one, a page read as text gives the code on a single line.
           return `${up.join("")}<span class="line" style="--in:${l === "text" ? 0 : indentOf(lines[i])}ch">${atDots(inner) || " "}${beside.join("")}\n</span>`;
         });
         // An example the docs can run gets Try it, and a place for its answer.
@@ -317,7 +318,7 @@ export async function render(
   );
   // A wide table scrolls inside its own box, never the page.
   // On a phone each row stacks, every cell beside its column's name. With two
-  // columns the name says nothing more: "Use" came back twelve times in a page.
+  // columns the name says nothing more: "Use" comes back twelve times in a page.
   return html.replace(/<table>[\s\S]*?<\/table>/g, (t) => {
     const heads = [...t.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]+>/g, ""));
     if (heads.length < 3) return `<div class="tw">${t}</div>`;

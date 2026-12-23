@@ -168,7 +168,7 @@ select.ctl {
     0 0 0 2px color-mix(in srgb, var(--link) 35%, transparent);
 }
 /* A name wider than the box takes a second line, and its pill grows with it:
-   at one height it ran over "+ Field" (23/12). */
+   at one height it runs over "+ Field". */
 .chip {
   display: inline-flex;
   align-items: center;
@@ -507,7 +507,7 @@ select.ctl {
 }
 @media (pointer: coarse) {
   /* On a touch screen every button answers a 44 px finger, the look unchanged:
-   the hit area grows past the box, centred on it. */
+     the hit area grows past the box, centred on it. */
   button,
   [role="tab"],
   .top a {
@@ -525,9 +525,9 @@ select.ctl {
     transform: translate(-50%, -50%);
   }
   /* Buttons side by side share the room between them: 44 px each would run
-   over the next one. Their area is placed by its edges, so the centring of
-   the rule for every button is undone: left on, it moved the area 22 px to
-   the left, and a finger on the find button folded the answer (23/12). */
+     over the next one. Their area is placed by its edges, so the centring of
+     the rule for every button is undone: left on, it moves the area 22 px to
+     the left, and a finger on the find button folds the answer. */
   .icon-btn::before,
   .cb-copy::before,
   .cb-run::before,
