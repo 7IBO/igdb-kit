@@ -1,8 +1,8 @@
 import { Lost } from "@/components/client/lost";
 import { Frame } from "@/components/sidebar";
-import { TOPICS } from "@/lib/functions";
 import { guides } from "@/lib/guides";
 import { allEndpoints, title } from "@/lib/schema";
+import { TOPICS } from "@/lib/topics";
 
 export const metadata = { title: "No page here" };
 

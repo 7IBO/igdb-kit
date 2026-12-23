@@ -1,10 +1,10 @@
 import { Doc } from "@/components/doc";
 import { PrevNext } from "@/components/prev-next";
 import { Trail } from "@/components/trail";
-import { TOPICS, topicOf } from "@/lib/functions";
 import { functionTopic } from "@/lib/md";
 import { TOPIC } from "@/lib/seo";
 import { pageMeta } from "@/lib/site";
+import { TOPICS, topicOf } from "@/lib/topics";
 
 const all = TOPICS.flatMap((g) => g.topics);
 

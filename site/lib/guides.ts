@@ -3,7 +3,7 @@
 // what it holds is its line of llms.txt.
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import type { Taught } from "./functions";
+import type { Taught } from "./function-text";
 
 const PKG = path.join(process.cwd(), "..", "packages", "igdb-kit");
 export const DOCS = `${PKG}/docs/`;

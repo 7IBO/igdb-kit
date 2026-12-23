@@ -6,7 +6,8 @@ import { counts, told } from "./advice";
 import { changelogText } from "./changelog";
 import { apicalypse, constsOf, kitCode } from "./code";
 import { ENUMS_INTRO, type Enum, enumOf, enums, type Held, heldIn } from "./enums";
-import { listed, TOPICS, topicEntries, topicText } from "./functions";
+import { topicText } from "./function-text";
+import { listed, topicEntries } from "./functions";
 import { grouped, guideOrder, guidePath, guides, guideText, packageFile, taught } from "./guides";
 import { opening } from "./opens";
 import { groupsOf } from "./order";
@@ -25,6 +26,7 @@ import {
 import { leadOf } from "./seo";
 import { article, singular } from "./singular";
 import { mdPath, SITE } from "./site";
+import { TOPICS } from "./topics";
 import { constants } from "./written";
 
 const GITHUB = "https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/";

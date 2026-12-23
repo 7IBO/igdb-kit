@@ -3,8 +3,9 @@
 // reading node_modules, or a reader on GitHub, finds the others here.
 // `bun scripts/functions-file.ts` writes it, a test holds it to the comments.
 import { enums } from "../lib/enums";
-import { TOPICS, topicEntries, topicModules } from "../lib/functions";
+import { topicEntries, topicModules } from "../lib/functions";
 import { packageFile } from "../lib/guides";
+import { TOPICS } from "../lib/topics";
 
 export async function functionsFile() {
   const groups = await Promise.all(

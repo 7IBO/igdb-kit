@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { TOPICS } from "./functions";
 import { guideOrder, guidePath, guideText } from "./guides";
 import { functionTopic, guide, render } from "./md";
+import { TOPICS } from "./topics";
 
 const linked = (html: string) => [...html.matchAll(/<a[^>]*href="([^"]+)"/g)].map(([, href = ""]) => href);
 

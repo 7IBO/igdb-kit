@@ -3,8 +3,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { DEMOS, demoFor } from "./demos";
 import { EXAMPLES } from "./examples.gen";
-import { TOPICS } from "./functions";
 import { functionTopic } from "./md";
+import { TOPICS } from "./topics";
 
 const blocks = (md: string) => [...md.matchAll(/```ts\n([\s\S]*?)```/g)].map(([, code = ""]) => code);
 const DOCS = path.join(import.meta.dir, "../../packages/igdb-kit/docs");

@@ -3,10 +3,11 @@
 // every table and the name it had before, every value of an enum with its
 // abbreviation, each section with its words) is a file loaded the first time
 // the search opens.
-import { operators, TOPICS, topicEntries } from "@/lib/functions";
+import { operators, topicEntries } from "@/lib/functions";
 import { guides, guideText, slugOf } from "@/lib/guides";
 import { allEndpoints, fields, replaced, title } from "@/lib/schema";
 import type { Item } from "@/lib/search";
+import { TOPICS } from "@/lib/topics";
 import { enums } from "./enums";
 
 /** The pages, and the sections of the guides. */

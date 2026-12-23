@@ -1,6 +1,6 @@
-import { TOPICS } from "@/lib/functions";
 import { grouped, guides } from "@/lib/guides";
 import { allEndpoints, mostUsed, sideGroups, title } from "@/lib/schema";
+import { TOPICS } from "@/lib/topics";
 import { SideMenu, type SidePart } from "./client/side-menu";
 
 export type Kind = "guides" | "functions" | "reference";

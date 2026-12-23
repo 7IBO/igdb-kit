@@ -1,6 +1,6 @@
-import { TOPICS, topicOf } from "@/lib/functions";
 import { card } from "@/lib/og";
 import { TOPIC } from "@/lib/seo";
+import { TOPICS, topicOf } from "@/lib/topics";
 
 export { contentType, size } from "@/lib/og";
 export const alt = "Functions of igdb-kit, the typed IGDB API client";

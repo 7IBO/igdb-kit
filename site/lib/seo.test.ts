@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 import { Glob } from "bun";
-import { TOPICS } from "./functions";
 import { guideOrder, guides } from "./guides";
 import { allEndpoints, leads } from "./schema";
 import {
@@ -16,6 +15,7 @@ import {
   TOPIC,
 } from "./seo";
 import { NAME } from "./site";
+import { TOPICS } from "./topics";
 
 const pages = [
   { path: "/", ...HOME },

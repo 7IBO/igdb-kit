@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Doc } from "@/components/doc";
-import { TOPICS, topicEntries } from "@/lib/functions";
+import { topicEntries } from "@/lib/functions";
 import { inline } from "@/lib/md";
 import { FUNCTIONS } from "@/lib/seo";
 import { pageMeta } from "@/lib/site";
+import { TOPICS } from "@/lib/topics";
 
 export const metadata = pageMeta("/functions", FUNCTIONS.title, FUNCTIONS.description);
 

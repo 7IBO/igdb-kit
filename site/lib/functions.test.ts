@@ -3,8 +3,10 @@ import { readdirSync } from "node:fs";
 import { exampleErrors, functions, notImported } from "../scripts/functions.ts";
 import { functionsFile } from "../scripts/functions-file.ts";
 import { appErrors, appFiles } from "../scripts/guide-app.ts";
-import { type Entry, LEFT_OUT, summary, TOPICS, topicText } from "./functions";
+import { topicText } from "./function-text";
+import { type Entry, summary } from "./functions";
 import { DOCS, guides, guideText, packageFile, taught } from "./guides";
+import { LEFT_OUT, TOPICS } from "./topics";
 
 const all = functions();
 const key = (e: Entry) => (e.of ? `${e.of}.${e.name}` : e.name);
