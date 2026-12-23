@@ -2744,8 +2744,15 @@ pre.code .cl {
   .json .fold::before {
     height: 100%;
   }
+  .json .ln {
+    min-height: 28px;
+  }
+  .json .fold {
+    height: 28px;
+  }
   .json button.hv::before {
-    content: none;
+    width: 100%;
+    height: 28px;
   }
 }
 
