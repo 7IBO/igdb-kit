@@ -55,6 +55,12 @@ A raw condition also works on a query typed over several endpoints, such as `igd
 
 Each field only offers the operators that fit its type, and enum fields only accept their values.
 
+Three things IGDB does not filter, which throw a `QueryError` before any request:
+
+- a decimal: `g.rating.gte(89.5)`. IGDB takes whole numbers only, on the ratings too;
+- `popularity_primitives.value`: sort by it with `.sort("value", "desc")` and stop reading where you want;
+- a part of a `checksum`: `eq()`, `ne()`, `in()` and `notIn()` compare it in full.
+
 ### Relations by name
 
 When the value is known as you write the code, use its constant (`g.platforms.any(Platform.PlayStation5)`): it is checked by TypeScript and sends no request more. `named()` is for the rest: a large table igdb-kit has no constants for (franchises, collections, keywords, companies), or a name that comes from a user.
