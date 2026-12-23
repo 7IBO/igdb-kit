@@ -50,7 +50,9 @@ const tables = {
 
 function client() {
   const fake = fakeIgdb(tables);
-  return { igdb: testClient(fake.fetch), calls: fake.calls };
+  // match() awaits before its platform lookup reaches the batcher: a window wider than the 2 ms
+  // default keeps that lookup in the batch the tests expect when parallel workers load the CPU.
+  return { igdb: testClient(fake.fetch, { batchWindowMs: 20 }), calls: fake.calls };
 }
 
 const summary = (matches: { game: { id: number }; score: number; matched: string; title: string }[]) =>
