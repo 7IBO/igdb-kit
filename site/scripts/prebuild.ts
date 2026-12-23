@@ -1,12 +1,14 @@
 // Writes the files the browser reads on demand: the whole schema (for linked
 // fields in select) and the reference tables shipped with igdb-kit.
 
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import tables from "../../packages/igdb-kit/codegen/reference-tables.json";
 import { allEndpoints, fields } from "../lib/schema.ts";
 
 const pub = fileURLToPath(new URL("../public/", import.meta.url));
+// Every file of it is written here, so git holds no such folder.
+await mkdir(pub, { recursive: true });
 const schema: Record<string, unknown[]> = {};
 for (const e of allEndpoints) {
   schema[e] = fields(e).map((f) => [

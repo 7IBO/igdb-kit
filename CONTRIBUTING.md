@@ -31,3 +31,5 @@ bun run build
 bun run start                       # http://localhost:3000
 bun run test                        # the site's unit tests
 ```
+
+On Vercel (project `igdb-kit`, root directory `site`, settings in `site/vercel.json`), a push deploys nothing: a preview or a release is started by hand, on a chosen commit. The build needs only `site/`'s own install.
