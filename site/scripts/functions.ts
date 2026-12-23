@@ -1,12 +1,13 @@
 // Reads what igdb-kit exports from its source, TSDoc included, for the pages
 // of its functions: written by hand they would drift from the code. The site's
 // own TypeScript has no compiler API any more, hence the 5.9 beside it.
-import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript-5.9";
 import type { Entry, Member, Param } from "../lib/functions.ts";
 
-const SRC = fileURLToPath(new URL("../../packages/igdb-kit/src/", import.meta.url));
+// TypeScript names files with slashes on every system: compared with a path
+// of Windows, no function was found there.
+const SRC = fileURLToPath(new URL("../../packages/igdb-kit/src/", import.meta.url)).replaceAll("\\", "/");
 const ENTRIES: Record<string, string> = {
   "igdb-kit": "index.ts",
   "igdb-kit/game": "game/index.ts",
@@ -292,7 +293,7 @@ function entry(symbol: ts.Symbol, name: string, from: string, of?: string): Entr
   if (!first) return undefined;
   const about = doc(symbol);
   if (about.internal) return undefined;
-  const file = path.relative(SRC, first.getSourceFile().fileName);
+  const file = first.getSourceFile().fileName.slice(SRC.length);
   const base = {
     name,
     from,
