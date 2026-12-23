@@ -361,16 +361,6 @@ select.ctl {
   background: var(--s3);
   color: var(--tx);
 }
-@media (pointer: coarse) {
-  .clear {
-    position: relative;
-  }
-  .clear::before {
-    content: "";
-    position: absolute;
-    inset: -10px;
-  }
-}
 .find-box {
   display: inline-flex;
   align-items: center;
@@ -507,7 +497,8 @@ select.ctl {
 }
 @media (pointer: coarse) {
   /* On a touch screen every button answers a 44 px finger, the look unchanged:
-     the hit area grows past the box, centred on it. */
+     the hit area grows past the box, by what it lacks on each side. One
+     property alone, so that a rule that sets it places the whole area. */
   button,
   [role="tab"],
   .top a {
@@ -518,20 +509,13 @@ select.ctl {
   .top a::before {
     content: "";
     position: absolute;
-    left: 50%;
-    top: 50%;
-    width: max(100%, 44px);
-    height: max(100%, 44px);
-    transform: translate(-50%, -50%);
+    inset: min(0px, (100% - 44px) / 2);
   }
   /* Buttons side by side share the room between them: 44 px each would run
-     over the next one. Their area is placed by its edges, so the centring of
-     the rule for every button is undone: left on, it moves the area 22 px to
-     the left, and a finger on the find button folds the answer. */
+     over the next one. */
   .icon-btn::before,
   .cb-copy::before,
-  .cb-run::before,
-  .chip button::before {
+  .cb-run::before {
     inset: -10px -2px;
   }
   /* A finger at the end of a chip's name opens it: the area of its remove

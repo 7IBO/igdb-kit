@@ -350,7 +350,7 @@ button.hv {
 @media (pointer: coarse) {
   /* The next line has its own fold: the area is as high as the line. */
   .json .fold::before {
-    height: 100%;
+    inset-block: 0;
   }
   .json .ln {
     min-height: 28px;
@@ -359,8 +359,7 @@ button.hv {
     height: 28px;
   }
   .json button.hv::before {
-    width: 100%;
-    height: 28px;
+    inset: calc((100% - 28px) / 2) 0;
   }
 }
 /* An id leads to a row, so it reads as a link; a date or an image, which
