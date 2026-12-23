@@ -10,7 +10,7 @@ import { inCode } from "@/lib/singular";
 import { constants, labelKey, type RefRow, refTables, rowLabel } from "@/lib/tables";
 import { Ahead, Cover } from "./cover";
 import { Snippet } from "./snippet";
-import type { useTip } from "./tip";
+import type { Hov } from "./tip";
 
 // A guide's answers can come from several tables: their dates are told by name.
 const DATE = /(_date|_at|^date|^start_time|^end_time)$/;
@@ -68,8 +68,6 @@ export type LinkAt = {
 };
 
 export type Explain = (endpoint: string | undefined, field: string, v: unknown) => Note | null;
-
-type Hov = ReturnType<typeof useTip>["hov"];
 
 /** What an answer knows of its fields and rows, to say its names and its values. */
 export type Say = {

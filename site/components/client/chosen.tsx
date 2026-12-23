@@ -9,9 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { FieldMenu } from "./field-menu";
 import { Close, Plus } from "./icons";
 import { useQ } from "./store";
-import type { useTip } from "./tip";
-
-type Hov = ReturnType<typeof useTip>["hov"];
+import type { Hov } from "./tip";
 
 /** A bubble on hover and focus only, for a button whose click does something else. */
 const tipOf = ({ onClick: _click, tabIndex: _tab, ...rest }: ReturnType<Hov>) => rest;

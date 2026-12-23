@@ -8,7 +8,7 @@ import { Breaks, Words } from "../breaks";
 import { Clear } from "./clear";
 import { Seg } from "./seg";
 import { useQ } from "./store";
-import { useTip } from "./tip";
+import { type Hov, useTip } from "./tip";
 
 type Group = { label: string; fields: FieldInfo[] };
 export type FieldsOf = {
@@ -22,7 +22,7 @@ const OPEN = new Set(["Main", "Release and status", "Ratings", "Images and video
 /** Fields a reader takes in at a glance: under this many, no filter. */
 const FEW = 8;
 
-function typeOf(f: FieldInfo, hov: ReturnType<typeof useTip>["hov"]) {
+function typeOf(f: FieldInfo, hov: Hov) {
   if (f.type === "relation") {
     const tip = (
       <>

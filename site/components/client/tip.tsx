@@ -89,3 +89,6 @@ export function useTip(where: "top" | "right" | "row" = "top") {
   );
   return { hov, show, el, close: () => setTip(null) };
 }
+
+/** What opens the bubble from an element: its handlers, given the text. */
+export type Hov = ReturnType<typeof useTip>["hov"];
