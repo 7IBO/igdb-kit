@@ -9,6 +9,9 @@ const SECTIONS = "guides|functions|reference|changelog";
 
 const config: NextConfig = {
   images: { unoptimized: true },
+  // The repository's CLAUDE.md says where Next.js's own docs are: no AGENTS.md written beside it.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   reactCompiler: true,
   outputFileTracingRoot: root,
   turbopack: { root },
