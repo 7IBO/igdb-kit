@@ -4,7 +4,7 @@
 // gives it, and what comes out when the call changes the value. Loaded with the first answer, not with the page.
 import { countryName } from "../../packages/igdb-kit/src/game/display.ts";
 import { formatPlaytime } from "../../packages/igdb-kit/src/game/playtime.ts";
-import { IMAGES } from "./images";
+import { IMAGES, imageCode } from "./images";
 
 export type Note = { title: string; code?: string; gives?: string };
 
@@ -40,12 +40,11 @@ export function explain(endpoint: string | undefined, field: string, v: unknown)
   // "What does imageUrl() add?" (23/12): IGDB's address is of one size and
   // no browser opens it as it is, so both are said, then what comes out.
   if (field === "url" && typeof v === "string" && v.startsWith("//images.")) {
-    const { size, px, as } = IMAGES[endpoint ?? ""] ?? { size: "1080p", px: [1920, 1080], as: "image" };
+    const of = IMAGES[endpoint ?? ""] ?? { size: "1080p", px: [1920, 1080], as: "image" };
     return {
       title: "90 × 90 px, without https:",
-      code: `imageUrl(${as}.url, "${size}")`,
-      gives:
-        size === "thumb" ? "https://…, or 720p, 1080p" : `https://…, ${px[0]} × ${px[1]} px, up to 1080p`,
+      code: imageCode(`${of.as}.url`, of),
+      gives: `https://…, ${of.px[0]} × ${of.px[1]} px, up to 1080p`,
     };
   }
   // A plain number for IGDB: no field is reached through it, unlike "game".

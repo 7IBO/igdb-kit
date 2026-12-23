@@ -85,7 +85,7 @@ export function FieldMenu({
   const find = useRef<HTMLInputElement>(null);
   // The highlighted field says what it is in a bubble beside its row, so
   // the list keeps one line per field and no footer.
-  const { show, el, close } = useTip("right");
+  const { show, el, close } = useTip("row");
   useEffect(() => {
     schema().then(setAll);
   }, []);

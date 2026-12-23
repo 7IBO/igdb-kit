@@ -28,6 +28,8 @@ type Ctx = {
   constOf: ConstOf;
   /** Whether the address was read for a query. */
   read: boolean;
+  /** Whether the address held a query, and it was read. */
+  linked: boolean;
   /** Set when the address held a query the page could not read. */
   refused: boolean;
   busy: boolean;
@@ -117,6 +119,7 @@ export function Provider({
   // a ticket, or found again after a reload. The page's own query leaves the
   // address bare. Next's history state is kept, or its router loses the page.
   const [read, setRead] = useState(false);
+  const [linked, setLinked] = useState(false);
   const [refused, setRefused] = useState(false);
   useEffect(() => {
     let got: Partial<QueryState> | null = null;
@@ -150,6 +153,7 @@ export function Provider({
       });
       setErrors(wrong);
       setS({ ...state, where, ...(searchable ? {} : { search: undefined }) });
+      setLinked(true);
       setRead(true);
     };
     // A condition through a link needs the linked table's fields to be read.
@@ -184,6 +188,7 @@ export function Provider({
     return {
       s,
       read,
+      linked,
       refused,
       constOf,
       set: (fn) => {
@@ -211,6 +216,7 @@ export function Provider({
   }, [
     s,
     read,
+    linked,
     refused,
     allConsts,
     all,

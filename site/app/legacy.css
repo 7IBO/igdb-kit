@@ -1228,7 +1228,14 @@ li {
 .prose :not(pre) > code {
   overflow-wrap: break-word;
 }
+/* Whole on its line, and cut only when wider than the line itself. */
 .prose code.nb {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.prose td code.nb {
+  overflow-wrap: normal;
   white-space: nowrap;
 }
 .doc > * {

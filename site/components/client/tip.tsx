@@ -2,6 +2,7 @@
 import { Popover as P } from "@base-ui/react/popover";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
+import { usePhone } from "@/lib/phone";
 import { surface } from "../ui/popover";
 
 type Tip = { at: Element; html: React.ReactNode } | null;
@@ -13,7 +14,11 @@ type Tip = { at: Element; html: React.ReactNode } | null;
  * It opens on a mouse hover, a tap or the keyboard's focus; a scroll, a
  * tap elsewhere, Escape or the pointer leaving closes it.
  */
-export function useTip(side: "top" | "right" = "top") {
+export function useTip(where: "top" | "right" | "row" = "top") {
+  // "row" is beside a row of a menu, "right" beside any other word: over it on
+  // a phone, where nothing holds beside it.
+  const phone = usePhone();
+  const side = where === "top" || (where === "right" && phone) ? "top" : "right";
   const [tip, setTip] = useState<Tip>(null);
   useEffect(() => {
     if (!tip) return;
@@ -61,7 +66,8 @@ export function useTip(side: "top" | "right" = "top") {
           sideOffset={side === "right" ? 12 : 10}
           // Beside a menu row, Base UI's shift along the row read the menu's
           // own layer and left the bubble 9 px low: it stays on the row.
-          collisionAvoidance={side === "right" ? { side: "flip", align: "none" } : undefined}
+          // Elsewhere it shifts, or a wide bubble left the screen (23/12).
+          collisionAvoidance={where === "row" ? { side: "flip", align: "none" } : undefined}
           collisionPadding={{ top: 64, right: 8, bottom: 8, left: 8 }}
           className="z-50"
         >

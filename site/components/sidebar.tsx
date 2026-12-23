@@ -14,17 +14,13 @@ export function Sidebar({
   guides: { slug: string; title: string }[];
 }) {
   const sorted = [...guides].sort((a, b) => guideOrder.indexOf(a.slug) - guideOrder.indexOf(b.slug));
-  const link = (href: string, label: string, key: string, name = label) => (
-    <Link
-      key={key}
-      href={href}
-      data-name={name.toLowerCase()}
-      aria-current={active === key ? "page" : undefined}
-    >
+  const link = (href: string, label: string, key: string, name = label, here = active === key) => (
+    <Link key={key} href={href} data-name={name.toLowerCase()} aria-current={here ? "page" : undefined}>
       {label}
     </Link>
   );
   const ep = (e: string) => link(`/reference/${e}`, title(e), `ep:${e}`, `${title(e)} ${e}`);
+  const shortcut = (e: string) => link(`/reference/${e}`, title(e), `ep:${e}`, title(e), false);
   return (
     <aside className="side" aria-label="Pages">
       {/* The bar's three sections, where a phone has no room for them: without
@@ -53,10 +49,11 @@ export function Sidebar({
         </>
       ) : (
         <>
-          {/* Shortcuts: each is in its own group too, and a filter searches the groups alone. */}
+          {/* Shortcuts: each is in its own group too, where the open page is marked, once and
+              among its neighbours. A filter searches the groups alone. */}
           <div className="side-most">
             <h4>Most used</h4>
-            {mostUsed.filter((e) => allEndpoints.includes(e)).map(ep)}
+            {mostUsed.filter((e) => allEndpoints.includes(e)).map(shortcut)}
           </div>
           <h4>All endpoints</h4>
           {sideGroups.map((g) => (

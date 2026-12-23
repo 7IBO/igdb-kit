@@ -5,4 +5,4 @@
  * browser cut release_dates or 121 anywhere (23/12).
  */
 export const breaks = (name: string) =>
-  name.split(/(?<=[_/(,])(?=[^_/(,)])|(?<=\w)(?=\.\w)|(?<=[a-z0-9])(?=[A-Z][a-z])/);
+  name.split(/(?<=[_/(,])(?=[^_/(,)])|(?<=\w)(?=\.\w)|(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/);

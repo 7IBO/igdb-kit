@@ -240,6 +240,13 @@ export function rowId(data: unknown, path: string): unknown {
   return isBox(row) ? (row as { id?: unknown }).id : undefined;
 }
 
+/** The object a value sits in, to read what goes with it: an image's width beside its id. */
+export const beside = (data: unknown, path: string): unknown =>
+  path
+    .split(".")
+    .slice(1, -1)
+    .reduce<unknown>((v, k) => (isBox(v) ? (v as Record<string, unknown>)[k] : undefined), data);
+
 /** The length in characters of the longest line, to keep the sideways scroll still while lines come and go. */
 export function widest(lines: JsonLine[]): number {
   let max = 0;

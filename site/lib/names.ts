@@ -1,8 +1,10 @@
 // The names of rows, asked of the docs server (app/api/names) and kept for
 // the page: an id already named is never asked again.
 import { readCreds } from "./creds";
+import type { Size } from "./images";
 
-export type Named = { id: number; name: string };
+/** `size` comes with the rows of an image table: its width and height. */
+export type Named = { id: number; name: string; size?: Size };
 
 /** Names sent for a text, the closest first. */
 export const MOST_NAMES = 30;
@@ -19,6 +21,9 @@ export function closest(rows: Named[], text: string): Named[] {
 
 const KEPT = 2000;
 const known = new Map<string, string | null>();
+const sizes = new Map<string, Size>();
+/** The width and height of an image named here, by its image_id. */
+export const sizeNamed = (image: string | null | undefined) => sizes.get(image ?? "");
 const keep = (key: string, name: string | null) => {
   if (known.size >= KEPT) known.delete(known.keys().next().value as string);
   known.set(key, name);
@@ -50,6 +55,8 @@ export async function rowNames(
   if (missing.length) {
     const rows = await ask({ endpoint, field, ids: missing.join(",") });
     for (const id of missing) keep(key(id), rows.find((r) => r.id === id)?.name ?? null);
+    if (sizes.size > KEPT) sizes.clear();
+    for (const r of rows) if (r.size) sizes.set(r.name, r.size);
   }
   return new Map(ids.map((id) => [id, known.get(key(id)) ?? null]));
 }

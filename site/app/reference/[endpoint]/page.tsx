@@ -98,7 +98,9 @@ async function constantsCard(endpoint: string) {
           <tr>
             {/* Said once: written on every row, it took the column's width twice over on a phone. */}
             <th>
-              <code className="mono">{consts.name}</code>
+              <code className="mono">
+                <Breaks>{consts.name}</Breaks>
+              </code>
             </th>
             <th>Id</th>
             <th>IGDB name</th>
@@ -113,7 +115,9 @@ async function constantsCard(endpoint: string) {
                 </code>
               </td>
               <td className="mono">{id}</td>
-              <td>{label.get(id) ?? ""}</td>
+              <td>
+                <Breaks>{label.get(id) ?? ""}</Breaks>
+              </td>
             </tr>
           ))}
         </tbody>

@@ -28,6 +28,12 @@ export function useWeight(always = false) {
   }, [ask, all, s, always]);
 }
 
+/** Whether a query is one the page warns about before it runs. */
+export async function isHeavy(s: QueryState) {
+  const all = candidate(s) ? await schema() : null;
+  return !!all && weightOf(all, s) >= HEAVY;
+}
+
 type Weight = NonNullable<ReturnType<typeof useWeight>>;
 
 /** The two ways to a lighter answer, one touch each: the linked rows by their names, or fewer rows. */

@@ -1,8 +1,10 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Note } from "@/lib/explain";
+import { sizeIn } from "@/lib/images";
 import {
   above,
+  beside,
   fieldPath,
   findIn,
   foldLarge,
@@ -21,7 +23,7 @@ import type { Consts, FieldInfo } from "@/lib/query";
 import { count } from "@/lib/summary";
 import { constants, labelKey, type RefRow, refTables, rowLabel, schema } from "@/lib/tables";
 import { Sheet } from "../breaks";
-import { Cover } from "./cover";
+import { Ahead, Cover } from "./cover";
 import { Drawn } from "./drawn";
 import { Chevron } from "./icons";
 import { useQ } from "./store";
@@ -396,21 +398,19 @@ function JsonTree({
     );
     if (typeof v === "string") {
       const s = <span className="t-s">{mark(JSON.stringify(v))}</span>;
-      if (at?.key === "image_id")
+      if (at?.key === "image_id") {
+        const size = sizeIn(beside(data, path));
         return (
           <span
             className="hv"
-            {...side.hov(
-              <>
-                <Cover id={v} table={at.endpoint} />
-              </>,
-              false,
-            )}
+            {...side.hov(<Cover id={v} table={at.endpoint} size={size} />, false)}
             tabIndex={-1}
           >
             {s}
+            {!size && <Ahead id={v} table={at.endpoint} />}
           </span>
         );
+      }
       return said ? explained(path, s, said) : s;
     }
     if (typeof v !== "number") return <span className="t-k">{mark(String(v))}</span>;

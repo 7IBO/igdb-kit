@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { mainField } from "@/lib/links";
-import { rowNames } from "@/lib/names";
+import { rowNames, sizeNamed } from "@/lib/names";
 import { usePhone } from "@/lib/phone";
 import { setOf } from "@/lib/sets";
 import { count, plural } from "@/lib/summary";
@@ -81,6 +81,7 @@ export function LinkCard({
   const last = main.split(".").pop() as string;
   const image = last === "image_id";
   const what = main === "name" || /\.name$/.test(main) ? (many ? "their names" : "the name") : last;
+  const picture = names && (names.get(link.ids[0] as number) ?? "");
   const gone = names && !failed ? ids.filter((id) => names.get(id) === null).length : 0;
   const added = set ? (set.call ?? short(set.paths, link.field)) : `${link.field}.${main}`;
   return (
@@ -127,7 +128,7 @@ export function LinkCard({
       {link.ids.length > SHOWN && <p className="note lc-more">and {count(link.ids.length - SHOWN)} more</p>}
       {image && !many && (
         <div className="lc-img">
-          <Cover id={names && (names.get(link.ids[0] as number) ?? "")} table={link.endpoint} />
+          <Cover id={picture} table={link.endpoint} size={sizeNamed(picture)} />
         </div>
       )}
       <div className="lc-do">

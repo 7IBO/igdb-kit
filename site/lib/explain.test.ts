@@ -10,7 +10,9 @@ test("a value nobody reads as it is says what it stands for", () => {
   expect(explain("release_dates", "m", 3)?.title).toBe("March");
   const url = "//images.igdb.com/igdb/image/upload/t_thumb/co1.jpg";
   expect(explain("covers", "url", url)?.code).toBe('imageUrl(cover.url, "cover_big")');
-  expect(explain("company_logos", "url", url)?.code).toBe('imageUrl(logo.url, "logo_med")');
+  expect(explain("company_logos", "url", url)?.code).toBe(
+    'imageUrl(logo.url, "logo_med", { format: "webp" })',
+  );
 });
 
 test("a value that says it all has no bubble", () => {

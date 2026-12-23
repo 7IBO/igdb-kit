@@ -11,7 +11,7 @@ import { Popover, PopoverContent } from "../ui/popover";
 import { fieldMenu, linkCard } from "./builder";
 import { callRows } from "./calls";
 import { FieldMenu } from "./field-menu";
-import { Lighter, useWeight } from "./heavy";
+import { isHeavy, Lighter, useWeight } from "./heavy";
 import { Braces, Check, Chevron, Copy, Find, Fold, Play } from "./icons";
 import { JsonView, type LinkAt, type Place, placeIn, TypeView } from "./json";
 import { LinkCard } from "./link-card";
@@ -92,6 +92,7 @@ export function ResponsePanel() {
     fields,
     field,
     read,
+    linked,
     ran,
     run: again,
     busy,
@@ -129,28 +130,17 @@ export function ResponsePanel() {
   const [place, setPlace] = useState<Place | null>(null);
   const panel = useRef<HTMLElement>(null);
 
-  // Back on the page: the answer it had, when the query is still its own.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once, for the query the page opens with
-  useEffect(() => {
-    const kept = read && !res ? answers.get(s.endpoint) : undefined;
-    if (!kept || same(kept.at) !== same(s)) return;
-    setRes(kept.res);
-    setAt(s);
-    setOpen(kept.res.sent.length - 1);
-    setLastRun({ for: JSON.stringify(s), sent: kept.res.sent });
-  }, [read]);
-
   const sRef = useRef(s);
   sRef.current = s;
   const go = useCallback(
-    (q: Query) => {
+    (q: Query, opening = false) => {
       setBusy(true);
       setFailed(null);
       setHeavy(false);
       setWaits(next.current);
       // Stacked under the form, the answer came below the screen, and Try it
       // seemed to do nothing. An id completed in place stays where it is.
-      if (!next.current && matchMedia("(max-width: 900px)").matches)
+      if (!opening && !next.current && matchMedia("(max-width: 900px)").matches)
         panel.current?.scrollIntoView({
           block: "start",
           behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
@@ -179,9 +169,47 @@ export function ResponsePanel() {
     },
     [setBusy, setLastRun],
   );
+  const asked = useRef(false);
   useEffect(() => {
-    if (ran) go(sRef.current);
+    if (!ran) return;
+    asked.current = true;
+    go(sRef.current);
   }, [ran, go]);
+
+  // Back on the page: the answer it had, when the query is still its own.
+  // A link that holds a query was sent to show its answer, so it runs as the
+  // page opens (his question, 23/12). Not when it cannot run, when the page
+  // warns that it is heavy, or in a tab nobody looks at yet. A page opened on
+  // its own query still waits for Try it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, for the query the page opens with
+  useEffect(() => {
+    if (!read || res) return;
+    const kept = answers.get(s.endpoint);
+    if (kept && same(kept.at) === same(s)) {
+      setRes(kept.res);
+      setAt(s);
+      setOpen(kept.res.sent.length - 1);
+      setLastRun({ for: JSON.stringify(s), sent: kept.res.sent });
+      return;
+    }
+    if (!linked || blocked) return;
+    let off = false;
+    const start = () => {
+      if (off || asked.current || document.visibilityState !== "visible") return;
+      stop();
+      go(sRef.current, true);
+    };
+    const stop = () => {
+      off = true;
+      document.removeEventListener("visibilitychange", start);
+    };
+    isHeavy(s).then((heavy) => {
+      if (off || heavy) return;
+      document.addEventListener("visibilitychange", start);
+      start();
+    });
+    return stop;
+  }, [read]);
 
   // One run holds both views: what igdb-kit returned, and what IGDB answered
   // to each request igdb-kit sent, as a list when there were several.

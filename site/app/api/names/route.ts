@@ -1,6 +1,8 @@
 // What rows of a table are called: the ids of an answer, or the names that
 // hold a text being typed. Kept apart from the runs of Try it, so that
 // reading an answer never uses up the visitor's own runs.
+
+import { sizeIn } from "../../../lib/images";
 import { inTime, refuse, runClient } from "../../../lib/kit-client";
 import { kitQuery } from "../../../lib/kit-run";
 import { mainField, mainFields } from "../../../lib/links";
@@ -35,12 +37,13 @@ export async function GET(request: Request) {
   if (like ? !NAMED_TABLES.has(endpoint) || like.length > 80 : !ids.length || ids.length > MOST_IDS)
     return refuse(400, "Nothing to read", `Give 1 to ${MOST_IDS} ids, or a part of a name.`);
 
+  const isImage = main === "image_id";
   const igdb = runClient(request, [], [], "names");
   if (igdb instanceof Response) return igdb;
   const run = async (where: Omit<Cond, "id">[], limit: number, sort: QueryState["sort"] = null) => {
     const state: QueryState = {
       endpoint,
-      select: [main],
+      select: [main, ...(isImage ? ["width", "height"] : [])],
       where: where.map((c, id) => ({ ...c, id })),
       sort,
       limit,
@@ -49,7 +52,11 @@ export async function GET(request: Request) {
     };
     const rows = await kitQuery(igdb, state, (n) => fieldOf(endpoint, n));
     // A row with no name is still sent: one left out is one IGDB deleted.
-    return (rows as { id: number }[]).map((r) => ({ id: r.id, name: String(at(r, main) ?? "") }));
+    return (rows as { id: number }[]).map((r) => ({
+      id: r.id,
+      name: String(at(r, main) ?? ""),
+      ...(isImage ? { size: sizeIn(r) } : {}),
+    }));
   };
   return inTime(async () => {
     try {

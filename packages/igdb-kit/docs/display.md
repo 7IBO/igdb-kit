@@ -133,7 +133,10 @@ imageUrl(game.cover?.image_id, "cover_big", { retina: true });
 // https://images.igdb.com/igdb/image/upload/t_cover_big_2x/co1wyy.jpg (undefined if there is no cover)
 imageUrl(game.cover?.url, "cover_big"); // the url field IGDB returns (always t_thumb) works too
 imageSrcSet(game.cover?.image_id, "cover_big"); // "…/t_cover_big/co1wyy.jpg 1x, …/t_cover_big_2x/co1wyy.jpg 2x"
+imageUrl(company.logo?.image_id, "logo_med", { format: "webp" }); // keeps the transparent parts
 ```
+
+IGDB paints the transparent parts of a logo or an icon black in a `jpg`: ask for `webp` or `png`. `screenshot_med`, `screenshot_big` and `screenshot_huge` cut an image to 16:9 (many screenshots are 4:3), `thumb` and `micro` to a square; the other sizes keep the whole image, so its `width` and `height` give the frame to reserve before it loads.
 
 `artworkType()` gives the `ImageType` of an artwork. IGDB fills `image_type` on about half of the artworks and the deprecated `artwork_type` on nearly all, numbered differently (8 is "Infographic" in `artwork_types` and "Main cover" in `image_types`), so it reads `image_type` and falls back to `artwork_type` converted. IGDB announced in August 2026 that covers and logos move out of `artworks` into `covers` and `logos`, that the cover and logo types of `artwork_type` stop at the end of 2026, and that the field goes later: once IGDB's schema drops it, the next igdb-kit version stops asking for it (`bestImageFields()` and the fields `artworkType()` requires), and `image_type` alone is read. Versions released before that keep asking for `artwork_type`: upgrade igdb-kit when IGDB removes it.
 

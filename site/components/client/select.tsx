@@ -152,7 +152,7 @@ function SelectMenu({
   const pop = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(Boolean(openFirst));
   // The highlighted option says what it is in a bubble beside its row.
-  const side = useTip("right");
+  const side = useTip("row");
   const current = options.find((o) => o.value === value);
   const long = options.length > 10;
   // What is typed in the find box: an exact name goes first, then names
