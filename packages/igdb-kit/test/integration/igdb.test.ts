@@ -891,6 +891,7 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
 
   test("mainGames() keeps the same games under a search as without one", async () => {
     const found = await igdb.games.select("id").search("zelda").limit(500);
+    expect(found.length).toBeLessThan(500); // the whole search in one page (375 in December 2026)
     const [searched, read] = await Promise.all([
       igdb.games
         .select("id")
