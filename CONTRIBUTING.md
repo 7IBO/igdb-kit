@@ -19,3 +19,15 @@ The generated types take their descriptions from `codegen/docs-fields.json` (IGD
 A change that users will notice comes with a changeset (`bunx changeset`), which writes its line in the changelog and sets the next version.
 
 The weekly "Update IGDB schema" pull request is finished the same day by following [`.github/schema-update.md`](.github/schema-update.md).
+
+## The docs site
+
+`site/` is the docs site, built from the guides in `packages/igdb-kit/docs` and the library's schema. Try it runs the query on IGDB through igdb-kit, on the server, with the Twitch credentials `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` (or `CLIENT_ID` and `CLIENT_SECRET`) from the environment or `site/.env`; a visitor may give their own key instead.
+
+```sh
+cd site
+bun install
+NEXT_PUBLIC_RELAY=1 bun run build   # without NEXT_PUBLIC_RELAY, Try it is off
+bun run start                       # http://localhost:3000
+bun run test                        # the site's unit tests
+```
