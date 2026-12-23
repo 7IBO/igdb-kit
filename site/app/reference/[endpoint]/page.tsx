@@ -7,8 +7,8 @@ import { Playground } from "@/components/playground";
 import { Sidebar } from "@/components/sidebar";
 import { Trail } from "@/components/trail";
 import { addsOf } from "@/lib/adds";
-import { mainField } from "@/lib/links";
 import { guides } from "@/lib/md";
+import { opensOn } from "@/lib/opens";
 import type { QueryState } from "@/lib/query";
 import {
   allEndpoints,
@@ -44,64 +44,20 @@ const GUIDES: Record<string, [string, string][]> = {
   popularity_primitives: [["popularity", "Popularity"]],
 };
 
-function initial(endpoint: string): QueryState {
-  // Every page opens on the plainest query: a few of the endpoint's own
-  // fields, no filter, in id order. Filters
-  // and options are one click away, never in the way of reading the data.
-  if (endpoint === "games") {
-    return {
-      endpoint,
-      select: ["name", "first_release_date", "rating"],
-      where: [],
-      sort: { field: "id", dir: "asc" },
-      limit: 10,
-      offset: 0,
-      returns: "list",
-    };
-  }
-  const f = fields(endpoint).filter((x) => !x.deprecated);
-  // The fields that show what a row is: its name or title first, then what
-  // an image or a link needs; technical ones (checksum, dates) only to fill.
-  const show = [
-    "name",
-    "title",
-    "slug",
-    "game",
-    "image_id",
-    "width",
-    "height",
-    "url",
-    "category",
-    "type",
-    "date",
-    "human",
-    "platform",
-    "region",
-    "value",
-    "description",
-  ];
-  const pick = [
-    ...show.filter((n) => f.some((x) => x.name === n)),
-    ...f
-      .map((x) => x.name)
-      .filter((n) => !["id", "checksum", "created_at", "updated_at"].includes(n) && !show.includes(n)),
-  ]
-    .slice(0, 4)
-    // A linked field shows what it points to, not its number (lib/links).
-    .map((n) => {
-      const link = f.find((x) => x.name === n)?.endpoint;
-      return link ? `${n}.${mainField(link, `${endpoint}.${n}`)}` : n;
-    });
-  return {
-    endpoint,
-    select: pick,
-    where: [],
-    sort: { field: "id", dir: "asc" },
-    limit: 10,
-    offset: 0,
-    returns: "list",
-  };
-}
+// Every page opens on the plainest query: a few of the endpoint's own fields
+// (lib/opens), no filter, in id order. Filters and options are one click
+// away, never in the way of reading the data. Search alone opens with its
+// words: without them IGDB answers with rows of any kind, people first.
+const initial = (endpoint: string): QueryState => ({
+  endpoint,
+  ...(endpoint === "search" ? { search: "zelda" } : {}),
+  select: opensOn(endpoint),
+  where: [],
+  sort: { field: "id", dir: "asc" },
+  limit: 10,
+  offset: 0,
+  returns: "list",
+});
 
 // igdb-kit's constants for the reference tables this endpoint's fields hold.
 async function constsOf(list: { name: string; endpoint?: string }[]) {

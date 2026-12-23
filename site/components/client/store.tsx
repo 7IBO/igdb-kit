@@ -165,7 +165,7 @@ export function Provider({
     const diff: Record<string, unknown> = {};
     for (const k of Object.keys(s) as (keyof QueryState)[])
       if (k !== "endpoint" && (s[k] || initial[k]) && JSON.stringify(s[k]) !== JSON.stringify(initial[k]))
-        diff[k] = s[k];
+        diff[k] = s[k] ?? "";
     if (diff.where) diff.where = s.where.filter((c) => c.field && filled(c)).map(({ id: _id, ...c }) => c);
     if (Object.keys(diff).length) url.searchParams.set("q", JSON.stringify(diff));
     else url.searchParams.delete("q");
