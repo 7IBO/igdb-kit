@@ -42,8 +42,8 @@ export const MAIN: Record<string, string[]> = {
 };
 /**
  * The page has a line for each: the name over its type, and its text beside
- * them, under them on a phone, where the three columns of a table said « Type »
- * and « What it is » on every row. Copy page keeps the table.
+ * them, under them on a phone, where the three columns of a table say "Type"
+ * and "What it is" on every row. Copy page keeps the table.
  */
 type Writer = {
   call: (text: string) => string;
@@ -82,7 +82,7 @@ const TEXT: Writer = {
   },
   fold: (_, blocks, text) => [text, ...blocks].filter(Boolean).join("\n\n"),
 };
-/** A union goes to the next line between two of its types, and « } » never alone. */
+/** A union goes to the next line between two of its types, and "}" never alone. */
 const typeHtml = (t: string) =>
   t
     .replace(/ \}/g, "\u00a0}")
@@ -156,7 +156,7 @@ function section(
   const call = signature(e);
   const out: string[] = [];
   if (e.from !== from && e.kind !== "method") out.push(`From ${code(e.from)}.`);
-  // first() under « first() » says nothing more.
+  // first() under "first()" says nothing more.
   if (callable(e) && e.params.length) out.push(view.call(call));
   const { notes, rest: rare } = split(more);
   out.push(lead, ...blocks, ...notes);

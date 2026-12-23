@@ -30,7 +30,7 @@ test("a line of code, an option and a list of names keep no link", async () => {
   ]);
 });
 
-test("under « Endpoint », one word is an endpoint", async () => {
+test('under "Endpoint", one word is an endpoint', async () => {
   const html = await render("| Endpoint | Rows |\n|---|---|\n| `games` | 397,000, with `platforms` |");
   expect(linked(html)).toEqual(["/reference/games"]);
 });

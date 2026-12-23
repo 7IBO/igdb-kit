@@ -118,7 +118,7 @@ type Code = Extract<Token, { type: "codespan" }> & {
   plain?: boolean;
   /** Opens its definition: its link stands, whatever the part named before. */
   defined?: boolean;
-  /** Stands under « Table »: one word is an endpoint there, not a field. */
+  /** Stands under "Table": one word is an endpoint there, not a field. */
   table?: boolean;
 };
 /**
@@ -331,7 +331,7 @@ export async function render(
   });
 }
 
-/** The sections of a guide, for « On this page »: its second-level headings. */
+/** The sections of a guide, for "On this page": its second-level headings. */
 export function sections(html: string) {
   return [...html.matchAll(/<h2 id="([^"]*)"[^>]*>(.*?)<\/h2>/g)].map((m) => ({
     id: m[1],

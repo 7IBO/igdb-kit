@@ -46,7 +46,7 @@ test("a thing of IGDB has the same name in the guides, the functions and the ref
 });
 
 test("the text of a link leads to one place, whatever the guide", async () => {
-  // « Displaying a game » once opened thirty-two parts: a text that opens a part names it.
+  // "Displaying a game" once opened thirty-two parts: a text that opens a part names it.
   const places = new Map<string, Set<string>>();
   for (const guide of guideOrder)
     for (const [, text, to] of (await guideText(guide)).matchAll(/\[([^\]`]+)\]\(([^)\s]+)\)/g)) {

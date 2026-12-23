@@ -51,13 +51,26 @@ export function literals(type: ts.Type, symbol = type.aliasSymbol): string[] | u
     : undefined;
 }
 
+const F = ts.TypeFlags;
+/** A text, a number, a value or a type parameter: nothing in it to list. */
+const SIMPLE =
+  F.StringLike |
+  F.NumberLike |
+  F.BigIntLike |
+  F.BooleanLike |
+  F.EnumLike |
+  F.ESSymbolLike |
+  F.VoidLike |
+  F.Null |
+  F.Literal |
+  F.TypeParameter;
+
 /** The members of an options or a result type of igdb-kit: undefined for a number, a row of IGDB, a type of the platform. */
 export function members(type: ts.Type | undefined, deep = 0, own?: ts.Node): Member[] | undefined {
   if (!type) return undefined;
   const bare = checker.getNonNullableType(type);
   if (bare.isUnion() && !bare.types.every((t) => t.flags & ts.TypeFlags.Object)) return undefined;
-  if (bare.flags & (ts.TypeFlags.Primitive | ts.TypeFlags.TypeParameter | ts.TypeFlags.Literal))
-    return undefined;
+  if (bare.flags & SIMPLE) return undefined;
   const said = (bare.aliasSymbol ?? type.aliasSymbol ?? bare.symbol)?.name;
   if (!own && said && CALLED.has(said)) return undefined;
   if (bare.getCallSignatures().length || checker.isArrayType(bare) || checker.isTupleType(bare))

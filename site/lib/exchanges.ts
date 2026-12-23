@@ -72,12 +72,11 @@ export class ExchangeMemo {
 }
 
 /** A fetch that writes each IGDB exchange of one run, and remembers it for the key. */
-export function capturingFetch(memo: ExchangeMemo, out: Exchange[], run?: AbortSignal): typeof fetch {
-  return async (input, init) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+export function capturingFetch(memo: ExchangeMemo, out: Exchange[], run?: AbortSignal) {
+  return async (url: string, init?: RequestInit) => {
     const t0 = Date.now();
     const signals = [init?.signal, run].filter((s): s is AbortSignal => Boolean(s));
-    const res = await fetch(input, { ...init, signal: signals.length ? AbortSignal.any(signals) : null });
+    const res = await fetch(url, { ...init, signal: signals.length ? AbortSignal.any(signals) : null });
     const m = /api\.igdb\.com\/v4\/(.+)$/.exec(url);
     if (!m) return res;
     const path = m[1] as string;

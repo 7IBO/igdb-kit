@@ -70,7 +70,7 @@
   font-size: 13px;
 }
 /* Whole on its line, with the bracket before it and the comma after it: an
-   inline-block left « ( » alone at the end of a line. lib/md.ts gives it to
+   inline-block leaves "(" alone at the end of a line. lib/md.ts gives it to
    30 characters at most, which hold on a 320 px screen. */
 .prose .nb {
   white-space: nowrap;

@@ -42,10 +42,10 @@ with the article's text, since Medium blocks the sessions: an article alone open
 
 | In the diff or body                            | What to do                                                                                                                                                                                                           |
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A new field on an entity                       | Check its type and description in the generated schema. If a helper of `igdb-kit/game` should read it, add it, with its field list and tests.                                                                         |
+| A new field on an entity                       | Check its type and description in the generated schema. If a helper of `igdb-kit/game` should read it, add it, with its field list and tests. A field of `games` takes its place in the docs site's groups too (`site/lib/groups.ts`; the site's tests name the ones missing). |
 | A field newly marked deprecated                | With a replacement, or marked "to be removed", it leaves the types (and `where` rejects it) unless `codegen/kept-deprecated.json` keeps it; without, it stays tagged `@deprecated`. Compare fill rates with the audit. |
 | A field or endpoint removed                    | Codegen's log warns when a field of `codegen/kept-deprecated.json` leaves the proto (else search that file for it). Remove every use in `src/`, the tests, the fixtures and the docs. A public type that loses it is a breaking change.                                          |
-| A new endpoint                                 | It is typed and listed already. Say in the docs what it holds; add a helper when it carries what a page shows. One that `UNDOCUMENTED` in `scripts/codegen.ts` held (codegen warns): remove it there and from any doc that calls it undocumented; a path other than ours renames the endpoint, a breaking change. |
+| A new endpoint                                 | It is typed and listed already. Say in the docs what it holds, and write its sentence for the docs site (`leads` in `site/lib/schema.ts`; its tests ask for it); add a helper when it carries what a page shows. One that `UNDOCUMENTED` in `scripts/codegen.ts` held (codegen warns): remove it there and from any doc that calls it undocumented; a path other than ours renames the endpoint, a breaking change. |
 | New rows in a reference table                  | The constants follow. A table that maps ids (`IMAGE_TYPE_OF_ARTWORK_TYPE`, store ids, locales) may need its new row: the unit tests say so.                                                                          |
 | The audit reports a type mismatch or new field | The proto and the API disagree: write the case in the pull request, and fix codegen if it is ours.                                                                                                                   |
 | The audit says a field is filled now, or on no row any more | Update `codegen/never-filled.json` as it asks, then run codegen again: `igdb.md`, `openapi.json` and the docs say which fields hold nothing. |
@@ -69,11 +69,12 @@ the session has no working credentials, rely on the report in the pull request's
   (a section IGDB moved on its docs page) gets an empty changeset instead: `bunx changeset --empty`.
   Either way there is a commit to push.
 - Run the checks of CI's main job, plus the type tests: `bun run lint && bun run codegen && git diff --exit-code packages/igdb-kit && bun run typecheck && bun run test && bun run test:types && bun run build && bun run --filter igdb-kit lint:package`.
+  Then the docs site's: `cd site && bun install --frozen-lockfile && bun run build && bun run typecheck && bun run test`.
 - Two independent reviews by agents that did not write the fixes, always, regenerated files alone
   included (a removed field narrows a public type without any fix), on the local diff before the
   push. Fix what they find, then write the reviews in the pull request's body with an answer to each
   finding.
-- Push once, with every fix: the push runs CI (about nine jobs, the integration tests included). The
+- Push once, with every fix: the push runs CI (about ten jobs, the integration tests and the docs site included). The
   pull request opened by the workflow has no run of its own, so this push is what makes it mergeable.
 
 ## 4. Merge, then ask for the release

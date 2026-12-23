@@ -1,4 +1,4 @@
-/** At the foot of a guide, under its own « Next »: its source. */
+/** At the foot of a guide, under its own "Next": its source. */
 export function GuideFoot({ slug }: { slug: string }) {
   return (
     <p className="edit">

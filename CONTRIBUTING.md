@@ -25,11 +25,16 @@ The weekly "Update IGDB schema" pull request is finished the same day by followi
 `site/` is the docs site, built from the guides in `packages/igdb-kit/docs` and the library's schema. Try it runs the query on IGDB through igdb-kit, on the server, with the Twitch credentials `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` (or `CLIENT_ID` and `CLIENT_SECRET`) from the environment or `site/.env`; a visitor may give their own key instead.
 
 ```sh
+bun install                         # the library's packages, which the guides' examples use
 cd site
-bun install
+bun install                         # the site's own
 bun run build
 bun run start                       # http://localhost:3000
+bun run typecheck                   # the app, its scripts and its tests
 bun run test                        # the site's unit tests
+bun run check                       # every page in a browser, once the site is started
 ```
+
+`check` opens every page at phone and computer widths, and an answer of Try it: it refuses an error in the console, a page that scrolls sideways, a button whose touch area covers its neighbour and a link that leads nowhere. It needs Chromium (`bunx playwright install chromium`, or its path in `CHROMIUM`) and no key: the answer is a fixed one. CI runs the four commands on every pull request.
 
 On Vercel (project `igdb-kit`, root directory `site`, settings in `site/vercel.json`), a push deploys nothing: a preview or a release is started by hand, on a chosen commit. The build needs only `site/`'s own install.

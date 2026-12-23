@@ -132,6 +132,35 @@ jobs:
           node -e "const { endpointSchema } = require('igdb-kit/schema'); if (!endpointSchema('games').linkedFrom.some((l) => l.endpoint === 'release_dates' && l.field === 'game')) process.exit(1)"
           node -e "const { createLabels } = require('igdb-kit/i18n'); const { ja } = require('igdb-kit/i18n/ja'); const { label } = createLabels([ja]); if (label('genres', 12, 'ja-JP') !== ja.labels.genres[12] || label('genres', 12, 'en') !== 'Role-playing (RPG)') process.exit(1)"
 
+  # The docs site builds from the library's source with its own install, as on Vercel. Its tests also
+  # compile the guides' examples, which need what the library installs (redis).
+  site:
+    name: Docs site
+    if: github.event_name != 'schedule' || inputs.ref != ''
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun install --frozen-lockfile
+        working-directory: .
+      - run: bun run typecheck
+      - run: bun run test
+      - run: bunx playwright install --with-deps --only-shell chromium
+      - name: Every page in a browser
+        run: |
+          bun run start &
+          curl --silent --output /dev/null --retry 20 --retry-connrefused --retry-delay 1 http://localhost:3000
+          bun run check
+
   integration:
     name: Integration tests (real IGDB API)
     runs-on: ubuntu-latest
@@ -156,7 +185,7 @@ jobs:
   ci:
     name: ci
     if: always() && (github.event_name != 'schedule' || inputs.ref != '')
-    needs: [check, redis, types, node, integration]
+    needs: [check, redis, types, node, site, integration]
     runs-on: ubuntu-latest
     steps:
       - env:
