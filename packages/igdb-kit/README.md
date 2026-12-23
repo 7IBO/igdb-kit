@@ -26,7 +26,7 @@ You need a Twitch application: create one in the [Twitch developer console](http
 ## Quick start
 
 ```ts
-import { createIGDB } from "igdb-kit";
+import { createIGDB, Platform } from "igdb-kit";
 
 const igdb = createIGDB({
   clientId: process.env.TWITCH_CLIENT_ID!,
@@ -35,7 +35,9 @@ const igdb = createIGDB({
 
 const games = await igdb.games
   .select("name", "rating", "cover.image_id", "platforms.name", "genres")
-  .where((g) => g.rating.gte(80).and(g.rating_count.gte(20), g.platforms.named("PS5", "Switch")))
+  .where((g) =>
+    g.rating.gte(80).and(g.rating_count.gte(20), g.platforms.any(Platform.PlayStation5, Platform.NintendoSwitch)),
+  )
   .sort("rating", "desc")
   .limit(10);
 // {

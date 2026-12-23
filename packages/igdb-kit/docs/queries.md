@@ -57,6 +57,8 @@ Each field only offers the operators that fit its type, and enum fields only acc
 
 ### Relations by name
 
+When the value is known as you write the code, use its constant (`g.platforms.any(Platform.PlayStation5)`): it is checked by TypeScript and sends no request more. `named()` is for the rest: a large table igdb-kit has no constants for (franchises, collections, keywords, companies), or a name that comes from a user.
+
 `named()` works on any relation to a table with names: platforms (also by abbreviation or alternative name: "PS5", "Switch", "PSX"), genres ("RPG" matches "Role-playing (RPG)"), themes, game modes, franchises, collections, keywords, companies... A name matches in full, ignoring case, and on reference tables, accents and full-width forms too (kana keep their voicing marks).
 
 With the client's `labels` option, a reference table with names (genres, themes, game modes, player perspectives...) also answers to its labels in those languages of [`igdb-kit/i18n`](languages.md#translated-labels-igdb-kiti18n), so a name typed by the user can go straight to the filter. The table is read as before, so this sends no request more:
@@ -141,7 +143,7 @@ igdb.games.where((g) => g.first_release_date.between("2026-01-01", "2027-01-01")
 
 ### Replaced fields and slow filters
 
-IGDB replaced several fields with reference tables: `games.category` became `game_type`, `release_dates.region` became `release_region`, `external_games.category` became `external_game_source`, and so on. IGDB still accepts the old names but leaves them empty or no longer updates them, so `where category = 0` silently matches nothing. igdb-kit leaves them out of the types and throws a `QueryError` that names the replacement. One exception stays, marked deprecated: IGDB still fills `artworks.artwork_type` on 99.5% of artworks, where its replacement `image_type` is on about half (see [`artworkType()`](display.md#image-urls)), until IGDB removes it as announced.
+IGDB replaced several fields with reference tables: `games.category` became `game_type`, `release_dates.region` became `release_region`, `external_games.category` became `external_game_source`, and so on. IGDB still accepts the old names but leaves them empty or no longer updates them, so `where category = 0` silently matches nothing. igdb-kit leaves them out of the types and throws a `QueryError` that names the replacement, in a filter built with `where((g) => ...)`. A raw Apicalypse string, `where("category = 0")`, is sent as written and not checked. One exception stays, marked deprecated: IGDB still fills `artworks.artwork_type` on 99.5% of artworks, where its replacement `image_type` is on about half (see [`artworkType()`](display.md#image-urls)), until IGDB removes it as announced.
 
 Avoid filters three levels deep, such as `involved_companies.company.name`: IGDB takes 10 to 25 seconds and can time out after about 27. Look the id up first, then filter on `involved_companies.company`; `developedBy()` and `publishedBy()` do it for you.
 

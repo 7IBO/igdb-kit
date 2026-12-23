@@ -215,6 +215,7 @@ All errors extend `IGDBError` and carry `status`, `endpoint`, `details` (IGDB's 
 | `AuthError` | Bad credentials, or a token still refused after one renewal; through `proxyUrl`, the proxy's own credentials |
 | `RateLimitError` | Still 429 when the retry budget ran out |
 | `NotFoundError` | `findByIdOrThrow()` or `firstOrThrow()` found nothing, or a name in `named()`, `developedBy()` or `publishedBy()` matches nothing (`suggestions` lists close names) |
+| `QueueFullError` | More requests waiting than the limiter's `maxQueueSize`: the new one is refused at once rather than queued |
 | `NetworkError` | 5xx or network failure that persisted, from IGDB or from Twitch's token endpoint; `timedOut` is true when no answer came within `attemptTimeoutMs` |
 | `IGDBError` | A response that is not JSON, such as a `proxyUrl` answering with an HTML page, or a multiquery answered with something else than its blocks |
 
