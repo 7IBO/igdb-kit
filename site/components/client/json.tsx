@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { told } from "@/lib/advice";
 import type { Note } from "@/lib/explain";
 import { sizeIn } from "@/lib/images";
@@ -689,11 +689,12 @@ export function TypeView({
   if (!all) return <div className="json sk-lines" role="status" aria-label="Loading the schema" />;
   type Tree = Map<string, Tree>;
   const tree: Tree = new Map();
-  for (const p of ["id", ...s.select]) {
+  for (const p of s.select) {
     let t = tree;
     for (const part of p.split(".")) {
-      if (!t.has(part)) t.set(part, new Map());
-      t = t.get(part)!;
+      const next: Tree = t.get(part) ?? new Map();
+      t.set(part, next);
+      t = next;
     }
   }
   const ts = (f: FieldInfo) => (f.type === "string" ? "string" : f.type === "boolean" ? "boolean" : "number");
@@ -703,10 +704,7 @@ export function TypeView({
     lines.push(
       <div className="ln" key={lines.length} style={{ "--in": depth } as React.CSSProperties}>
         <span className="fold" />
-        <span>
-          {"  ".repeat(depth)}
-          {parts}
-        </span>
+        {createElement("span", null, "  ".repeat(depth), ...parts)}
       </div>,
     );
   // The description of each field opens on its name, as in the JSON view,
@@ -730,9 +728,9 @@ export function TypeView({
     </span>
   );
   const walk = (t: Tree, ep: string, depth: number) => {
-    const star = t.has("*");
-    const keys = star ? (all[ep] ?? []).map((f) => f.name) : [...t.keys()];
-    for (const k of keys) {
+    const keys = t.has("*") ? (all[ep] ?? []).map((f) => f.name) : [...t.keys()];
+    // IGDB sends the id of every row, those of a relation too: igdb-kit types it without a question.
+    for (const k of ["id", ...keys.filter((x) => x !== "id")]) {
       const f = all[ep]?.find((x) => x.name === k);
       if (!f) continue;
       const sub = t.get(k);
