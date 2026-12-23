@@ -4,6 +4,9 @@ import { readCreds } from "./creds";
 
 export type Named = { id: number; name: string };
 
+/** Names sent for a text, the closest first. */
+export const MOST_NAMES = 30;
+
 /** Names that hold a text, the closest first: the exact one, those that start with it, a word that does. */
 export function closest(rows: Named[], text: string): Named[] {
   const w = text.trim().toLowerCase();
@@ -33,7 +36,8 @@ async function ask(params: Record<string, string>): Promise<Named[]> {
 
 /** What these rows are called; null for one IGDB gives no name to. */
 export async function rowNames(endpoint: string, ids: number[]): Promise<Map<number, string | null>> {
-  const missing = ids.filter((id) => !known.has(`${endpoint}:${id}`));
+  // In order, so that the same rows are the same address, and one stored answer.
+  const missing = ids.filter((id) => !known.has(`${endpoint}:${id}`)).sort((a, b) => a - b);
   if (missing.length) {
     const rows = await ask({ endpoint, ids: missing.join(",") });
     for (const id of missing) keep(`${endpoint}:${id}`, rows.find((r) => r.id === id)?.name ?? null);
@@ -42,11 +46,33 @@ export async function rowNames(endpoint: string, ids: number[]): Promise<Map<num
 }
 
 const typed = new Map<string, Named[]>();
+/**
+ * The names a longer text keeps of an answer that held them all: "mario k"
+ * is read in the 4 franchises of "mario". A games answer leaves the unrated
+ * ones out, so it never holds them all.
+ */
+export function within(
+  endpoint: string,
+  text: string,
+  answers: ReadonlyMap<string, Named[]>,
+): Named[] | undefined {
+  if (endpoint === "games") return undefined;
+  for (let n = text.length - 1; n > 0; n--) {
+    const rows = answers.get(`${endpoint}:${text.slice(0, n)}`);
+    if (rows && rows.length < MOST_NAMES)
+      return closest(
+        rows.filter((r) => r.name.toLowerCase().includes(text)),
+        text,
+      );
+  }
+  return undefined;
+}
+
 /** The rows whose name holds a text, the closest first. */
 export async function namesLike(endpoint: string, text: string): Promise<Named[]> {
   const w = text.trim().toLowerCase();
   const key = `${endpoint}:${w}`;
-  let rows = typed.get(key);
+  let rows = typed.get(key) ?? within(endpoint, w, typed);
   if (!rows) {
     rows = await ask({ endpoint, like: w });
     if (typed.size >= 100) typed.delete(typed.keys().next().value as string);

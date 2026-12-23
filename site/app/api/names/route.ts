@@ -4,7 +4,7 @@
 import { inTime, refuse, runClient } from "../../../lib/kit-client";
 import { kitQuery } from "../../../lib/kit-run";
 import { mainField } from "../../../lib/links";
-import { closest } from "../../../lib/names";
+import { closest, MOST_NAMES } from "../../../lib/names";
 import type { Cond, QueryState } from "../../../lib/query";
 import { allEndpoints, fieldOf, NAMED_TABLES } from "../../../lib/schema";
 
@@ -12,8 +12,8 @@ import { allEndpoints, fieldOf, NAMED_TABLES } from "../../../lib/schema";
 const MOST_IDS = 30;
 /** Read of IGDB, then ranked here: it sends the 48 companies that hold "nintendo" in no order. */
 const READ = 500;
-/** Sent to the page, the closest first. */
-const MOST_NAMES = 30;
+/** Names hardly change: one visitor's answer serves the next ones for a day, with no request to IGDB. */
+const KEEP = { "cache-control": "public, max-age=3600, s-maxage=86400" };
 
 const at = (row: unknown, path: string): unknown =>
   path.split(".").reduce<unknown>((v, k) => (v as Record<string, unknown> | undefined)?.[k], row);
@@ -49,7 +49,10 @@ export async function GET(request: Request) {
   };
   return inTime(async () => {
     try {
-      if (!like) return Response.json(await run([{ field: "id", op: "in", values: ids }], ids.length));
+      if (!like)
+        return Response.json(await run([{ field: "id", op: "in", values: ids }], ids.length), {
+          headers: KEEP,
+        });
       const holds = { field: "name", op: "contains" as const, values: [like] };
       const starts = { field: "name", op: "startsWith" as const, values: [like] };
       // Of the 351 titles that hold "zelda", the ones people rate come first.
@@ -66,7 +69,7 @@ export async function GET(request: Request) {
       let rows = [...(begin ?? []), ...(hold ?? [])];
       if (!rows.length && endpoint === "games") rows = await run([holds], READ);
       const once = [...new Map(rows.map((r) => [r.id, r])).values()];
-      return Response.json(closest(once, like).slice(0, MOST_NAMES));
+      return Response.json(closest(once, like).slice(0, MOST_NAMES), { headers: KEEP });
     } catch {
       return refuse(502, "Not read", "IGDB did not answer.");
     }
