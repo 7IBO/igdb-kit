@@ -234,16 +234,18 @@
     display: none;
   }
 }
-.qf .ctl,
-.qf .where .val,
-.qf .stepper {
+/* No edge at rest; one under the pointer; the ring of every field once it has
+   the focus, which this rule hid when it weighed as much as the ring's own. */
+:where(.qf) .ctl,
+:where(.qf) .where .val,
+:where(.qf) .stepper {
   background: var(--s2);
   box-shadow: none;
 }
 @media (hover: hover) {
-  .qf .ctl:hover,
-  .qf .where .val:hover,
-  .qf .stepper:hover {
+  .qf .ctl:hover:not(:focus-visible),
+  .qf .where .val:hover:not(:focus-within),
+  .qf .stepper:hover:not(:focus-within) {
     box-shadow: inset 0 0 0 1px var(--line2);
   }
 }
