@@ -7,7 +7,9 @@ import {
   checkState,
   constsOf,
   type FieldInfo,
+  filled,
   type QueryState,
+  valueError,
 } from "@/lib/query";
 import { type RefRow, refTables, rowLabel } from "@/lib/tables";
 
@@ -18,6 +20,8 @@ type Ctx = {
   field: (n: string) => FieldInfo | undefined;
   refs: Record<string, RefRow[]> | null;
   constOf: ConstOf;
+  /** Whether the query of the address, if any, was taken. */
+  read: boolean;
   busy: boolean;
   setBusy: (b: boolean) => void;
   /** The name igdb-kit's named() takes for an id of a linked table, or null. */
@@ -90,22 +94,29 @@ export function Provider({
   // address bare. Next's history state is kept, or its router loses the page.
   const [read, setRead] = useState(false);
   useEffect(() => {
-    // A word where a number goes would stand in its box as "NaN".
-    const fits = (c: { field: string; op: string }, v: string) => {
-      const f = fields.find((x) => x.name === c.field);
-      const words = c.op === "named" || !f || (f.type === "string" && !f.endpoint) || f.type === "boolean";
-      return words || Number.isFinite(Number(v));
-    };
     try {
       const q = new URLSearchParams(location.search).get("q");
       const got = q ? (JSON.parse(q) as Partial<QueryState>) : null;
       // An address cut short or edited by hand opens the page's own query.
       const read = got && checkState({ ...initial, ...got, endpoint: initial.endpoint });
-      if (read)
-        setS({
-          ...read,
-          where: read.where.map((c, i) => ({ ...c, id: i + 1, values: c.values.filter((v) => fits(c, v)) })),
+      if (read) {
+        const wrong: Record<number, string | null> = {};
+        const where = read.where.map((c, i) => {
+          const f = fields.find((x) => x.name === c.field);
+          // A date is written by hand as igdb-kit takes it, 2020-01-01.
+          const values = c.values.map((v) =>
+            f?.type === "timestamp" && /^\d{4}-\d{2}-\d{2}/.test(v) && !Number.isNaN(Date.parse(v))
+              ? String(Math.floor(Date.parse(v) / 1000))
+              : v,
+          );
+          // A value that does not fit is left out and said: the condition
+          // gone without a word, the query asked for more than the link did.
+          wrong[i + 1] = values.map((v) => valueError(f, c.op, v)).find(Boolean) ?? null;
+          return { ...c, id: i + 1, values: values.filter((v) => !valueError(f, c.op, v)) };
         });
+        setErrors(wrong);
+        setS({ ...read, where });
+      }
     } catch {}
     setRead(true);
   }, [initial, fields]);
@@ -117,10 +128,7 @@ export function Provider({
     const diff: Record<string, unknown> = {};
     for (const k of Object.keys(s) as (keyof QueryState)[])
       if (k !== "endpoint" && JSON.stringify(s[k]) !== JSON.stringify(initial[k])) diff[k] = s[k];
-    if (diff.where)
-      diff.where = s.where
-        .filter((c) => c.field && (c.values.length || ["isNull", "notNull"].includes(c.op)))
-        .map(({ id: _id, ...c }) => c);
+    if (diff.where) diff.where = s.where.filter((c) => c.field && filled(c)).map(({ id: _id, ...c }) => c);
     if (Object.keys(diff).length) url.searchParams.set("q", JSON.stringify(diff));
     else url.searchParams.delete("q");
     if (url.href !== location.href) history.replaceState(history.state, "", url);
@@ -134,6 +142,7 @@ export function Provider({
     const constOf = constsOf(consts, field);
     return {
       s,
+      read,
       constOf,
       set: setS,
       fields,
@@ -153,6 +162,6 @@ export function Provider({
       lastRun,
       setLastRun,
     };
-  }, [s, consts, fields, refs, ran, busy, errors, setError, tab, setTab, src, setSrc, lastRun]);
+  }, [s, read, consts, fields, refs, ran, busy, errors, setError, tab, setTab, src, setSrc, lastRun]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }

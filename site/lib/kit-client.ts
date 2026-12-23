@@ -121,8 +121,9 @@ export function runClient(request: Request, log: RequestLog[], sent: Exchange[] 
 
 /**
  * An error as igdb-kit throws it: its class, its message, and its status when
- * IGDB sent one. A QueryError or a NotFoundError is the query's fault (400),
- * and an answer of its own; any other, IGDB's or the network's (502).
+ * IGDB sent one. A QueryError or a NotFoundError is the query's fault, and the
+ * run's answer: 200, or the browser's console calls it a failed request, as
+ * if the docs were broken. Any other is IGDB's or the network's (502).
  * `before` says igdb-kit sent nothing. The requests sent are kept, for the
  * raw view.
  */
@@ -142,6 +143,6 @@ export function kitError(e: unknown, log: RequestLog[], sent: Exchange[] = [], b
       calls: log,
       sent,
     },
-    { status: query ? 400 : 502 },
+    { status: query ? 200 : 502 },
   );
 }

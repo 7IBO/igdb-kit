@@ -194,7 +194,7 @@ export function ResponsePanel() {
     <section className="panel" aria-label="Response">
       {/* First, so that Tab from a button with a bubble never meets it. */}
       {el}
-      {/* One row at every width: the view, how it went, the tools of the answer. */}
+      {/* One row at every width: the view, what went wrong if anything did, the tools of the answer. */}
       <div className="panel-head resp-head">
         <Seg
           label="Answer"
@@ -211,24 +211,20 @@ export function ResponsePanel() {
         {busy ? (
           <span className="note">Running</span>
         ) : failed ? (
-          <span className="status bad">Failed</span>
+          <span className="status">Failed</span>
         ) : !res ? (
           <span className="note">Not run yet</span>
-        ) : (
+        ) : bad ? (
           <span
-            className={bad ? "status bad" : "status"}
+            className="status"
             {...hov(
-              !bad
-                ? "200 OK: IGDB answered"
-                : raw
-                  ? `${status}: IGDB refused the request`
-                  : `igdb-kit threw ${kitErr?.name ?? "an error"}`,
+              raw ? `${status}: IGDB refused the request` : `igdb-kit threw ${kitErr?.name ?? "an error"}`,
               false,
             )}
           >
-            <span className="sr">{bad ? status : "200 OK"}</span>
+            {raw ? status : "Error"}
           </span>
-        )}
+        ) : null}
         {/* Read out by a screen reader when a run ends: the answer or the error. */}
         <span className="sr" aria-live="polite">
           {busy
@@ -390,7 +386,7 @@ export function ResponsePanel() {
           </span>
           <span className="push" />
           {paged && !stale && (
-            <span className="pager flex flex-none">
+            <span className="pager flex flex-none gap-1.5">
               <button
                 type="button"
                 className="icon-btn"

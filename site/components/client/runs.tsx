@@ -30,6 +30,7 @@ function Out({ a, part }: { a: Answer | "busy"; part?: string }) {
   const { el, hov } = useTip();
   if (a === "busy") return <div className="px-4 py-3 text-sm text-muted-foreground">Running</div>;
   const raw = view === "raw";
+  const status = a.sent.at(-1)?.status ?? 200;
   const rows = Array.isArray(a.data) ? plural(a.data.length, "row") : "";
   const details = (
     <>
@@ -61,7 +62,9 @@ function Out({ a, part }: { a: Answer | "busy"; part?: string }) {
             value={view}
             onChange={setView}
           />
-          <span className={a.error && !raw ? "status bad" : "status"} />
+          {raw
+            ? status >= 400 && <span className="status">{status}</span>
+            : a.error && <span className="status">Error</span>}
           {part && (
             <code
               className="note font-mono"

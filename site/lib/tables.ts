@@ -1,7 +1,7 @@
 // The files the browser reads once, on demand: the whole schema, for the
 // fields of linked tables, and the reference tables shipped with igdb-kit
 // (both written by scripts/prebuild.ts).
-import type { FieldInfo } from "./query";
+import type { Consts, FieldInfo } from "./query";
 
 const load = (path: string): Promise<unknown> => fetch(`/${path}`).then((r) => (r.ok ? r.json() : null));
 
@@ -33,19 +33,26 @@ export function refTables() {
   refP ??= load("ref.json") as Promise<Record<string, RefRow[]>>;
   return refP;
 }
+let constP: Promise<Consts> | null = null;
+/** igdb-kit's constants, by reference table: ImageType.MainCover is image_types 8. */
+export function constants() {
+  constP ??= load("consts.json") as Promise<Consts>;
+  return constP;
+}
+const LABELS = [
+  "name",
+  "type",
+  "status",
+  "rating",
+  "category",
+  "description",
+  "region",
+  "format",
+  "native_name",
+];
+/** The field that names a row of a reference table: image_types has a name, website_types a type. */
+export const labelKey = (r: RefRow) => LABELS.find((k) => typeof r[k] === "string");
 export function rowLabel(r: RefRow) {
-  for (const k of [
-    "name",
-    "type",
-    "status",
-    "rating",
-    "category",
-    "description",
-    "region",
-    "format",
-    "native_name",
-  ]) {
-    if (typeof r[k] === "string") return r[k] as string;
-  }
-  return String(r.id);
+  const k = labelKey(r);
+  return k ? (r[k] as string) : String(r.id);
 }

@@ -2,7 +2,7 @@
 import { Popover as P } from "@base-ui/react/popover";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { article, type FieldInfo, singular } from "@/lib/query";
+import { article, broughtBy, type FieldInfo, singular } from "@/lib/query";
 import { type RefRow, rowLabel, schema } from "@/lib/tables";
 import { menu } from "../ui/menu";
 import { surface } from "../ui/popover";
@@ -351,10 +351,10 @@ export function FieldMenu({
   ];
   const cur = rows[Math.min(active, rows.length - 1)];
   // With franchises.* chosen, every field of a franchise is in the answer
-  // already, its links as ids: picking one alone adds nothing. Its linked
-  // table still opens, for franchises.games.* (the games in full).
-  const star = path.length ? `${here.prefix}*` : "";
-  const covered = (r: (typeof rows)[number]) => Boolean(star) && r.path !== star && taken.includes(star);
+  // already, and franchises is an object there: picking its ids too adds
+  // nothing. Its linked table still opens, for franchises.games.* (the
+  // games in full).
+  const covered = (r: (typeof rows)[number]) => broughtBy(taken, r.path);
   const open = (r: (typeof rows)[number]) => {
     if (!r.into) return;
     setPath([...path, { prefix: `${r.path}.`, endpoint: r.into }]);
@@ -369,6 +369,7 @@ export function FieldMenu({
     find.current?.focus();
   };
   const curKey = cur?.key;
+  const by = cur ? covered(cur) : null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the bubble follows the highlighted row only
   useEffect(() => {
     const row = ref.current?.querySelector(`[data-i="${active}"]`);
@@ -382,13 +383,14 @@ export function FieldMenu({
           {cur.into ? (cur.many ? `${cur.into} ids` : `${singular(cur.into)} id`) : cur.hint}
         </span>
         {cur.desc || "No description in IGDB's docs."}
-        {covered(cur) && (
+        {by && (
           <span className="tip-k mt-1.5 block">
-            Already in the answer with {star}
-            {cur.into ? ": open it (›) for its rows in full." : "."}
+            {by.startsWith(`${cur.path}.`)
+              ? `Already in the answer as ${cur.many ? "objects" : "an object"}, with ${by}. For the ${cur.many ? "ids" : "id"} alone, remove it.`
+              : `Already in the answer with ${by}${cur.into ? ": open it (›) for its rows in full." : "."}`}
           </span>
         )}
-        {cur.into && (
+        {cur.into && !by && (
           <span className="tip-k mt-1.5 block">
             {cur.many
               ? "Picked alone it returns ids, like [12, 34]."
@@ -399,7 +401,7 @@ export function FieldMenu({
         )}
       </>,
     );
-  }, [active, curKey, path.length]);
+  }, [active, curKey, path.length, by]);
   const keys = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
       e.preventDefault();
@@ -413,8 +415,8 @@ export function FieldMenu({
       setActive((a) => Math.max(a - 1, 0));
     } else if (e.key === "Enter" && cur) {
       e.preventDefault();
-      if (covered(cur) && cur.into) open(cur);
-      else if (!covered(cur)) onPick(cur.path);
+      if (!by) onPick(cur.path);
+      else if (cur.into) open(cur);
     } else if (
       e.key === "ArrowRight" &&
       cur?.into &&
@@ -462,7 +464,7 @@ export function FieldMenu({
       <div className={cn(menu.list, "min-h-0 flex-1")} role="listbox" aria-label="Fields" data-keep-tip>
         {rows.map((r, i) => {
           const has = taken.includes(r.path);
-          const inStar = covered(r);
+          const brought = covered(r) !== null;
           return (
             // biome-ignore lint/a11y/noStaticElementInteractions: the pointer only moves the highlight; the row's button is the control
             <div
@@ -475,12 +477,12 @@ export function FieldMenu({
               <button
                 type="button"
                 role="option"
-                aria-selected={has || inStar}
-                aria-disabled={inStar || undefined}
+                aria-selected={has || brought}
+                aria-disabled={brought || undefined}
                 className={cn(menu.row, "flex-1 hover:bg-transparent data-highlighted:bg-transparent")}
                 tabIndex={-1}
                 onClick={() => {
-                  if (!inStar) onPick(r.path);
+                  if (!brought) onPick(r.path);
                 }}
               >
                 {/* One anatomy for every row: the name, then a fixed column for
@@ -488,7 +490,9 @@ export function FieldMenu({
                     table and what it holds are in the bubble beside the row. A
                     click on a chosen field takes it out again. */}
                 <span className={cn(menu.label, "font-mono font-normal")}>{r.label}</span>
-                <span className={cn(menu.mark, inStar && "opacity-40")}>{(has || inStar) && <Check />}</span>
+                <span className={cn(menu.mark, brought && "opacity-40")}>
+                  {(has || brought) && <Check />}
+                </span>
               </button>
               {r.into ? (
                 <button

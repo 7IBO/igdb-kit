@@ -1,6 +1,17 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { type RefRow, refTables, rowLabel, schema } from "@/lib/tables";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  above,
+  findIn,
+  foldLarge,
+  foldRows,
+  indexOf,
+  type JsonLine,
+  linesOf,
+  sizeOf,
+  widest,
+} from "@/lib/json-lines";
+import { constants, labelKey, type RefRow, refTables, rowLabel, schema } from "@/lib/tables";
 import { Chevron } from "./icons";
 
 // IGDB's CDN serves every image by its id, with no key. Each table gets the
@@ -41,10 +52,11 @@ function Cover({ id, size }: { id: string; size: string }) {
   );
 }
 
-import type { FieldInfo } from "@/lib/query";
+import type { Consts, FieldInfo } from "@/lib/query";
 import { useQ } from "./store";
 import { useTip } from "./tip";
 
+// A guide's answers can come from several tables: their dates are told by name.
 const DATE = /(_date|_at|^date|^start_time|^end_time)$/;
 const fmt = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -61,82 +73,28 @@ const fmtDay = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-/** A date as a comment beside its Unix time: "17 May 2015", with the hour when it has one. */
+/** The day of a Unix time: "17 May 2015", with the hour when it has one. */
 const day = (v: number) => {
   const d = new Date(v * 1000);
   return v % 86400 === 0 ? fmtDay.format(d) : `${fmt.format(d).replace(" at ", ", ")} UTC`;
 };
 
-const LINES = 1500;
-
 /**
- * Where a text stands in the answer: the path of each key or value that
- * holds it, folded or not, so the count is the answer's and not the
- * screen's.
+ * The names of the reference tables' ids, with igdb-kit's constant for each,
+ * loaded once for the page: a guide has no query store.
  */
-function findIn(data: unknown, text: string) {
-  const w = text.toLowerCase();
-  const out: string[] = [];
-  const walk = (v: unknown, p: string, key: string | null) => {
-    const inKey = key?.toLowerCase().includes(w) ?? false;
-    if (v && typeof v === "object") {
-      if (inKey) out.push(p);
-      const arr = Array.isArray(v);
-      for (const [k, x] of Object.entries(v)) walk(x, `${p}.${k}`, arr ? null : k);
-    } else if (inKey || String(v).toLowerCase().includes(w)) out.push(p);
-  };
-  if (w) walk(data, "$", null);
-  return out;
-}
-/** Every path above one, itself left out: "$.0.cover.id" is under $, $.0 and $.0.cover. */
-const above = (p: string) => {
-  const parts = p.split(".");
-  return parts.slice(1).map((_, i) => parts.slice(0, i + 1).join("."));
-};
-
-function foldLarge(data: unknown) {
-  let lines = 0;
-  const count = (v: unknown) => {
-    if (lines > LINES) return;
-    lines++;
-    if (v && typeof v === "object") for (const x of Object.values(v)) count(x);
-  };
-  count(data);
-  const shut = new Set<string>();
-  if (lines <= LINES) return shut;
-  // The rows are at depth 1 ($ or $.data), their objects one level under.
-  const walk = (v: unknown, p: string, depth: number, rows: number) => {
-    if (!v || typeof v !== "object") return;
-    if (depth > rows) {
-      shut.add(p);
-      return;
-    }
-    for (const [k, x] of Object.entries(v)) walk(x, `${p}.${k}`, depth + 1, rows);
-  };
-  const wrapped = data && typeof data === "object" && !Array.isArray(data) && "data" in data;
-  walk(data, "$", 0, wrapped ? 2 : 1);
-  return shut;
-}
-
-/** Every row on one line, for Collapse all; one opened again shows as foldLarge leaves it. */
-function foldRows(data: unknown) {
-  const shut = foldLarge(data);
-  const inner = (data as { data?: unknown } | null)?.data;
-  const [rows, at] = Array.isArray(inner) ? [inner, "$.data"] : [data, "$"];
-  if (rows && typeof rows === "object")
-    for (const [k, x] of Object.entries(rows)) if (x && typeof x === "object") shut.add(`${at}.${k}`);
-  return shut;
-}
-
-/** The names of the reference tables' ids, loaded once for the page: a guide has no query store. */
 function useNames() {
   const [refs, setRefs] = useState<Record<string, RefRow[]> | null>(null);
+  const [consts, setConsts] = useState<Consts | null>(null);
   useEffect(() => {
     refTables().then(setRefs);
+    constants().then(setConsts);
   }, []);
   return (endpoint: string, id: number) => {
     const r = refs?.[endpoint]?.find((x) => x.id === id);
-    return r ? rowLabel(r) : null;
+    if (!r) return null;
+    const c = consts?.[endpoint];
+    return { name: rowLabel(r), by: labelKey(r), constant: c?.keys[id] ? `${c.name}.${c.keys[id]}` : null };
   };
 }
 
@@ -150,6 +108,45 @@ export type JsonTools = {
   /** Raised by one at each click: odd folds every row, even goes back. */
   collapse?: number;
 };
+
+/** Lines drawn together: a block is drawn when it, or the one next to it, is on screen. */
+const BLOCK = 60;
+/** Up to this many lines everything is drawn, and a mouse selection takes it all. */
+const WHOLE = 400;
+
+/**
+ * The blocks of a long answer to draw: those on screen and one on each
+ * side. The rest keeps its height as an empty box, so the scroll bar is the
+ * answer's own.
+ */
+function useBlocks(box: React.RefObject<HTMLDivElement | null>, blocks: number) {
+  const [near, setNear] = useState<[number, number]>([0, 1]);
+  const [height, setHeight] = useState(20.8);
+  useEffect(() => {
+    const root = box.current;
+    if (!root || !blocks) return;
+    const on = new Set<number>();
+    const io = new IntersectionObserver((seen) => {
+      for (const e of seen) {
+        const i = Number((e.target as HTMLElement).dataset.block);
+        if (e.isIntersecting) on.add(i);
+        else on.delete(i);
+      }
+      if (!on.size) return;
+      const from = Math.min(...on) - 1;
+      const to = Math.max(...on) + 1;
+      setNear((n) => (n[0] === from && n[1] === to ? n : [from, to]));
+    });
+    for (const el of root.querySelectorAll("[data-block]")) io.observe(el);
+    return () => io.disconnect();
+  }, [box, blocks]);
+  // Every line has one height, a taller one on a phone: read on the page.
+  useLayoutEffect(() => {
+    const h = blocks ? box.current?.querySelector(".ln")?.getBoundingClientRect().height : 0;
+    if (h) setHeight((x) => (Math.abs(x - h) > 0.01 ? h : x));
+  });
+  return { near, height };
+}
 
 export function JsonView({
   data,
@@ -168,21 +165,20 @@ export function JsonView({
   // Folded before the first line is drawn, not after: a franchise's every
   // game drew 350,000 elements, then folded them, and the page froze for
   // the time in between.
-  const [closed, setClosed] = useState<Set<string>>(() => foldLarge(data));
-  const [more, setMore] = useState(false);
-  const [seen, setSeen] = useState({ data, collapse });
-  if (seen.data !== data) {
-    setSeen({ data, collapse });
-    setMore(false);
-    setClosed(foldLarge(data));
-  } else if (seen.collapse !== collapse) {
-    setSeen({ data, collapse });
-    if (collapse % 2) {
-      // Every row on one line.
-      setMore(true);
-      setClosed(foldRows(data));
-    } else setClosed(foldLarge(data));
+  const [folds, setFolds] = useState(() => ({ data, collapse, shut: foldLarge(data) }));
+  let { shut } = folds;
+  if (folds.data !== data || folds.collapse !== collapse) {
+    // Used at once: the lines below are made from these folds, not from the
+    // ones of the answer before, which fit none of its paths.
+    shut = folds.data === data && collapse % 2 ? foldRows(data) : foldLarge(data);
+    setFolds({ data, collapse, shut });
   }
+  const toggle = (path: string) =>
+    setFolds((f) => {
+      const next = new Set(f.shut);
+      if (!next.delete(path)) next.add(path);
+      return { ...f, shut: next };
+    });
   const { hov, el, close } = useTip();
   // The image opens beside its value, so width, height and url stay in view.
   const side = useTip("right");
@@ -190,16 +186,37 @@ export function JsonView({
   useEffect(() => {
     schema().then(setAll);
   }, []);
-  const found = useMemo(() => findIn(data, find), [data, find]);
+  const field = useCallback(
+    (ep: string | undefined, key: string) => (ep ? all?.[ep]?.find((f) => f.name === key) : undefined),
+    [all],
+  );
+  const finding = find !== "";
+  const index = useMemo(() => (finding ? indexOf(data) : []), [data, finding]);
+  const found = useMemo(() => findIn(index, find), [index, find]);
   const here = found.length ? (found[at % found.length] as string) : null;
   // The match shown is opened, with what holds it; the other folds stay.
   const openFor = useMemo(() => new Set(here ? above(here) : []), [here]);
   useEffect(() => onFound?.(found.length), [found.length, onFound]);
+
+  const lines = useMemo(
+    () =>
+      linesOf(
+        data,
+        (p) => shut.has(p) && !openFor.has(p),
+        endpoint,
+        (ep, key) => field(ep, key)?.endpoint,
+      ),
+    [data, shut, openFor, endpoint, field],
+  );
+  const long = lines.length > WHOLE;
+  const blocks = long ? Math.ceil(lines.length / BLOCK) : 0;
+  const { near, height } = useBlocks(box, blocks);
+  const width = useMemo(() => (long ? `${widest(lines) + 4}ch` : undefined), [lines, long]);
+  const hereAt = useMemo(() => (here ? lines.findIndex((l) => l.path === here) : -1), [lines, here]);
   useEffect(() => {
     if (here) box.current?.querySelector("[data-here]")?.scrollIntoView({ block: "center" });
   }, [here]);
 
-  const lines: React.ReactNode[] = [];
   const mark = (t: string) => {
     if (!find) return t;
     const i = t.toLowerCase().indexOf(find.toLowerCase());
@@ -212,212 +229,155 @@ export function JsonView({
       </>
     );
   };
-  const field = (ep: string | undefined, key: string) =>
-    ep ? all?.[ep]?.find((f) => f.name === key) : undefined;
 
-  const scalar = (v: unknown, key: string, ep: string | undefined) => {
+  // "$.data.0.cover.image_type" is the field cover.image_type of a row.
+  const fieldPath = (path: string) =>
+    path
+      .replace(/^\$(\.data)?/, "")
+      .split(".")
+      .filter((p) => p && !/^\d+$/.test(p))
+      .join(".");
+  const scalar = (v: unknown, at: JsonLine["field"], path: string) => {
     if (typeof v === "string") {
       const s = <span className="t-s">{mark(JSON.stringify(v))}</span>;
-      if (key === "image_id") {
-        return (
-          <span
-            className="hv"
-            {...side.hov(
-              <>
-                <b>image_id</b>, the image on IGDB&apos;s CDN
-                <Cover id={v} size={imageSize(ep)} />
-              </>,
-              false,
-            )}
-            tabIndex={-1}
-          >
-            {s}
-          </span>
-        );
-      }
-      return s;
+      if (at?.key !== "image_id") return s;
+      return (
+        <span
+          className="hv"
+          {...side.hov(
+            <>
+              <b>image_id</b>, the image on IGDB&apos;s CDN
+              <Cover id={v} size={imageSize(at.endpoint)} />
+            </>,
+            false,
+          )}
+          tabIndex={-1}
+        >
+          {s}
+        </span>
+      );
     }
     if (typeof v === "number") {
-      return <span className="t-n">{mark(String(v))}</span>;
+      const n = <span className="t-n">{mark(String(v))}</span>;
+      const f = at ? field(at.endpoint, at.key) : undefined;
+      // Only the reference tables are loaded with names (lib/tables).
+      const row = f?.endpoint ? label(f.endpoint, v) : null;
+      const time = f ? f.type === "timestamp" : DATE.test(at?.key ?? "") && v > 100000000;
+      if (!row && !time) return n;
+      // In a bubble, not written after the number: JSON has no comments, and
+      // an answer shown is the answer sent (settled on 23/12).
+      return (
+        <span
+          className="hv"
+          {...hov(
+            row ? (
+              <>
+                <b>{row.name}</b>
+                {row.constant && <span className="tip-k">igdb-kit: {row.constant}</span>}
+                <span className="tip-k">
+                  To have it in the answer, select {fieldPath(path)}.{row.by}
+                </span>
+              </>
+            ) : (
+              <>
+                <b>{day(v)}</b>
+                <span className="tip-k">Unix time, in seconds. igdb-kit: toDate({v})</span>
+              </>
+            ),
+            false,
+          )}
+          tabIndex={-1}
+        >
+          {n}
+        </span>
+      );
     }
     return <span className="t-k">{mark(String(v))}</span>;
   };
 
-  const node = (
-    v: unknown,
-    path: string,
-    key: string | null,
-    ep: string | undefined,
-    depth: number,
-    last: boolean,
-    owner?: { key: string; ep: string | undefined },
-  ) => {
-    const comma = last ? "" : ",";
-    const pad = <span style={{ width: `${depth * 2}ch`, flex: "none" }} />;
-    const k =
-      key !== null ? (
-        <>
-          <span className="t-key">{mark(JSON.stringify(key))}</span>
-          <span className="t-p">: </span>
-        </>
-      ) : null;
-    const tipFor = key ? field(ep, key) : undefined;
-    const kk =
-      k && tipFor?.description ? (
-        // The field's description is in the Fields card too: no Tab stop on
-        // every key, which put 55 of them between Try it and the rest.
-        <span
-          {...hov(
-            <>
-              <b>{key}</b>{" "}
-              {tipFor.type === "relation"
-                ? `${tipFor.array ? "array of " : ""}${tipFor.endpoint}`
-                : tipFor.type}
-              <br />
-              {tipFor.description}
-            </>,
-            false,
-          )}
-        >
-          {k}
-        </span>
-      ) : (
-        k
-      );
-    if (v && typeof v === "object") {
-      const arr = Array.isArray(v);
-      const entries = arr ? (v as unknown[]).map((x, i) => [String(i), x] as const) : Object.entries(v);
-      const shut = closed.has(path) && !openFor.has(path);
-      const toggle = () =>
-        setClosed((c) => {
-          const n = new Set(c);
-          if (n.has(path)) n.delete(path);
-          else n.add(path);
-          return n;
-        });
-      const childEp = key && tipFor?.endpoint ? tipFor.endpoint : ep;
-      if (entries.length === 0) {
-        lines.push(
-          <div className="ln" key={path} data-here={path === here ? "" : undefined}>
-            <span className="fold" />
-            {pad}
-            {kk}
-            <span className="t-p">
-              {arr ? "[]" : "{}"}
-              {comma}
-            </span>
-          </div>,
-        );
-        return;
-      }
-      if (shut) {
-        lines.push(
-          <div className="ln" key={path} data-here={path === here ? "" : undefined}>
-            <button
-              type="button"
-              className="fold"
-              tabIndex={lines.length ? -1 : 0}
-              onClick={toggle}
-              aria-label="Expand"
-              aria-expanded="false"
-            >
-              <Chevron />
-            </button>
-            {pad}
-            {kk}
-            <span className="t-p">
-              {arr ? "[" : "{"} … {arr ? "]" : "}"}
-              {comma}
-            </span>
-            <span className="note">
-              {" "}
-              {entries.length}{" "}
-              {arr ? (entries.length === 1 ? "item" : "items") : entries.length === 1 ? "key" : "keys"}
-            </span>
-          </div>,
-        );
-        return;
-      }
-      lines.push(
-        <div className="ln" key={`${path}(`} data-here={path === here ? "" : undefined}>
+  const name = (l: JsonLine) => {
+    if (l.key === null || l.kind === "close") return null;
+    const k = (
+      <>
+        <span className="t-key">{mark(JSON.stringify(l.key))}</span>
+        <span className="t-p">: </span>
+      </>
+    );
+    const f = field(l.endpoint, l.key);
+    if (!f?.description) return k;
+    return (
+      // The field's description is in the Fields card too: no Tab stop on
+      // every key, which put 55 of them between Try it and the rest.
+      <span
+        {...hov(
+          <>
+            <b>{l.key}</b> {f.type === "relation" ? `${f.array ? "array of " : ""}${f.endpoint}` : f.type}
+            <br />
+            {f.description}
+          </>,
+          false,
+        )}
+      >
+        {k}
+      </span>
+    );
+  };
+
+  const draw = (l: JsonLine, i: number) => {
+    const arr = Array.isArray(l.value);
+    const comma = l.last ? "" : ",";
+    const [start, end] = arr ? ["[", "]"] : ["{", "}"];
+    const size = l.kind === "shut" ? sizeOf(l.value as object) : 0;
+    const unit = arr ? "item" : "key";
+    const folds = l.kind === "open" || l.kind === "shut";
+    return (
+      <div
+        className="ln"
+        key={l.kind === "close" ? `${l.path})` : l.path}
+        data-here={l.path === here && l.kind !== "close" ? "" : undefined}
+      >
+        {folds ? (
           <button
             type="button"
             className="fold"
-            tabIndex={lines.length ? -1 : 0}
-            onClick={toggle}
-            aria-label="Collapse"
-            aria-expanded="true"
+            tabIndex={i ? -1 : 0}
+            onClick={() => toggle(l.path)}
+            aria-label={l.kind === "open" ? "Collapse" : "Expand"}
+            aria-expanded={l.kind === "open"}
           >
-            <Chevron open />
+            <Chevron open={l.kind === "open"} />
           </button>
-          {pad}
-          {kk}
-          <span className="t-p">{arr ? "[" : "{"}</span>
-        </div>,
-      );
-      const top = depth === 0 || (depth === 1 && path === "$.data");
-      // The answer has the height of the window now: a usual page of rows
-      // shows whole, a long one stops at 20 with the rest a click away.
-      const cap = top && arr && !more && !openFor.has(path) && entries.length > 25 ? 20 : entries.length;
-      // The members of a list of ids are read as the list's field: each
-      // id of "genres": [5, 12] opens its genre's name like a single one.
-      const own = arr && key ? { key, ep } : arr ? owner : undefined;
-      entries.slice(0, cap).forEach(([ck, cv], i) => {
-        node(
-          cv,
-          `${path}.${ck}`,
-          arr ? null : ck,
-          childEp,
-          depth + 1,
-          i === cap - 1 && cap === entries.length,
-          own,
-        );
-      });
-      if (cap < entries.length) {
-        lines.push(
-          <div className="ln" key={`${path}more`} data-more="">
-            {pad}
-            <button type="button" className="btn sm" onClick={() => setMore(true)}>
-              Show {entries.length - cap} more
-            </button>
-          </div>,
-        );
-      }
-      lines.push(
-        <div className="ln" key={`${path})`}>
+        ) : (
           <span className="fold" />
-          {pad}
+        )}
+        <span style={{ width: `${l.depth * 2}ch`, flex: "none" }} />
+        {name(l)}
+        {l.kind === "value" ? (
+          <>
+            {scalar(l.value, l.field, l.path)}
+            <span className="t-p">{comma}</span>
+          </>
+        ) : (
           <span className="t-p">
-            {arr ? "]" : "}"}
-            {comma}
+            {l.kind === "open"
+              ? start
+              : l.kind === "close"
+                ? `${end}${comma}`
+                : l.kind === "empty"
+                  ? `${start}${end}${comma}`
+                  : `${start} … ${end}${comma}`}
           </span>
-        </div>,
-      );
-      return;
-    }
-    lines.push(
-      <div className="ln" key={path} data-here={path === here ? "" : undefined}>
-        <span className="fold" />
-        {pad}
-        {kk}
-        {scalar(v, key ?? owner?.key ?? "", key ? ep : (owner?.ep ?? ep))}
-        <span className="t-p">{comma}</span>
-        {/* What the number means, as a comment beside it: the name of a
-            reference table's id, the day of a Unix time. igdb-kit returns the
-            number, as IGDB does, and its constant (ImageType.MainCover) is
-            what code compares it with. */}
-        {(() => {
-          if (typeof v !== "number") return null;
-          const k = key ?? owner?.key ?? "";
-          const target = field(key ? ep : (owner?.ep ?? ep), k)?.endpoint;
-          // Only the reference tables are loaded with names (lib/tables).
-          const means = target ? label(target, v) : DATE.test(k) && v > 100000000 ? day(v) : null;
-          return means ? <span className="t-c">{` // ${means}`}</span> : null;
-        })()}
-      </div>,
+        )}
+        {l.kind === "shut" && (
+          <span className="note">
+            {" "}
+            {size} {size === 1 ? unit : `${unit}s`}
+          </span>
+        )}
+      </div>
     );
   };
-  node(data, "$", null, endpoint, 0, true);
+
   // One Tab stop for the answer, as in a tree: the arrows go from fold to
   // fold, through the images, whose bubble shows them.
   const step = (e: React.KeyboardEvent) => {
@@ -436,7 +396,23 @@ export function JsonView({
       {side.el}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the arrows move between the fold buttons inside */}
       <div className="json mono" onScroll={close} onKeyDown={step} ref={box}>
-        {lines}
+        {long
+          ? Array.from({ length: blocks }, (_, b) => {
+              const from = b * BLOCK;
+              const part = lines.slice(from, from + BLOCK);
+              const on = (b >= near[0] && b <= near[1]) || (hereAt >= from && hereAt < from + BLOCK);
+              return (
+                <div
+                  // biome-ignore lint/suspicious/noArrayIndexKey: a block is its place in the answer
+                  key={b}
+                  data-block={b}
+                  style={{ minWidth: width, height: on ? undefined : part.length * height }}
+                >
+                  {on && part.map((l, i) => draw(l, from + i))}
+                </div>
+              );
+            })
+          : lines.map(draw)}
       </div>
     </>
   );

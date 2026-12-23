@@ -62,7 +62,6 @@ export function Stepper({
   max,
   step = 1,
   label,
-  decimals,
   disabled,
 }: {
   value: number | null;
@@ -71,7 +70,6 @@ export function Stepper({
   max?: number;
   step?: number;
   label: string;
-  decimals?: boolean;
   disabled?: boolean;
 }) {
   return (
@@ -82,7 +80,7 @@ export function Stepper({
       max={max}
       step={step}
       disabled={disabled}
-      format={decimals ? { maximumFractionDigits: 2 } : { maximumFractionDigits: 0, useGrouping: false }}
+      format={{ maximumFractionDigits: 0, useGrouping: false }}
     >
       <NumberField.Group className="stepper" aria-disabled={disabled || undefined}>
         <NumberField.Decrement aria-label={`Less ${label}`}>

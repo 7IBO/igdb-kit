@@ -1,6 +1,15 @@
 "use client";
 import { useEffect, useState } from "react";
-import { apicalypse, curlCode, EMPTY_BODY, fetchCode, highlight, kitCode, sentCode } from "@/lib/query";
+import {
+  apicalypse,
+  curlCode,
+  EMPTY_BODY,
+  fetchCode,
+  filled,
+  highlight,
+  kitCode,
+  sentCode,
+} from "@/lib/query";
 import { Check, Copy, Lines, Play } from "./icons";
 import { Seg } from "./seg";
 import { useQ } from "./store";
@@ -14,7 +23,7 @@ export function CodePanel() {
   // After a Try it of this very query that took several requests, the raw
   // tabs show those requests; before, a call igdb-kit splits says so.
   const real = lastRun && lastRun.for === JSON.stringify(s) && lastRun.sent.length > 1 ? lastRun.sent : null;
-  const named = s.where.some((c) => c.op === "named" && c.values.length);
+  const named = s.where.some((c) => c.op === "named" && filled(c));
   const code =
     tab === "kit"
       ? kitCode(s, field, constOf)

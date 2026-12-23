@@ -709,33 +709,6 @@ pre.code {
 .t-key {
   color: var(--key);
 }
-.trace {
-  padding: 12px 12px;
-  display: grid;
-  gap: 8px;
-  border-bottom: 1px solid var(--line);
-  font-size: 13px;
-}
-.trace .row {
-  display: grid;
-  grid-template-columns: 10px 1fr auto;
-  gap: 8px;
-  align-items: baseline;
-}
-.trace .dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--tx3);
-  transform: translateY(-1px);
-}
-.trace .dot.ok {
-  background: var(--ok);
-}
-.trace small {
-  display: block;
-  color: var(--tx3);
-}
 .json {
   margin: 0;
   padding: 12px 12px 16px 4px;
@@ -772,19 +745,11 @@ pre.code {
   color: inherit;
   border-radius: 2px;
 }
+/* What went wrong with an answer, beside its tabs. One that went well says
+   nothing: a dot alone there was not understood (23/12). */
 .status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   font-size: 13px;
-  color: var(--ok);
-}
-.status::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
+  color: var(--err);
 }
 .note {
   font-size: 12px;
@@ -1060,10 +1025,6 @@ pre.code {
   margin-top: 8px;
   border-radius: 6px;
 }
-.status.bad {
-  color: var(--err);
-}
-
 /* Every control eases its hover, and each one shows it. */
 a,
 button,
@@ -1215,7 +1176,6 @@ li {
   .json .fold {
     height: 24px;
   }
-  .trace small,
   .fields .ty,
   .fields .ins,
   span.ty,
@@ -2509,19 +2469,11 @@ pre.code .cl {
   }
 }
 /* The name of a reference id, beside it as a comment. */
-.json .t-c {
-  color: var(--tx3);
-}
-
-/* A finger needs 44 px: the small buttons keep their size and take the room
-   around them. */
+/* Buttons side by side share the room between them: 44 px each would run
+   over the next one. Their area is placed by its edges, so the centring of
+   the rule for every button is undone: left on, it moved the area 22 px to
+   the left, and a finger on the find button folded the answer (23/12). */
 @media (pointer: coarse) {
-  .icon-btn,
-  .cb-copy,
-  .cb-run,
-  .chip button {
-    position: relative;
-  }
   .icon-btn::before,
   .cb-copy::before,
   .cb-run::before,
@@ -2530,6 +2482,9 @@ pre.code .cl {
     content: "";
     position: absolute;
     inset: -6px -3px;
+    width: auto;
+    height: auto;
+    transform: none;
   }
   .cb-copy::before,
   .cb-run::before {
@@ -2537,5 +2492,9 @@ pre.code .cl {
   }
   .ann::before {
     inset: -4px -12px;
+  }
+  /* The next line has its own fold: the area is as high as the line. */
+  .json .fold::before {
+    height: 100%;
   }
 }

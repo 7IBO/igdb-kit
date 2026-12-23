@@ -4,7 +4,7 @@
 // library's own (toRequest), for the tabs that show the raw API.
 import type { IGDBClient } from "../../packages/igdb-kit/src/index.ts";
 import { and } from "../../packages/igdb-kit/src/index.ts";
-import { type FieldInfo, noValue, type QueryState } from "./query";
+import { type FieldInfo, filled, noValue, type QueryState } from "./query";
 
 type Filter = Record<string, (...v: unknown[]) => unknown>;
 // biome-ignore lint/suspicious/noExplicitAny: the query is built from a state checked against the schema
@@ -23,7 +23,7 @@ export function kitQuery(igdb: IGDBClient, s: QueryState, field: (n: string) => 
   if (!q) throw new Error(`igdb-kit has no endpoint ${s.endpoint}`);
   const sel = s.select.filter((x) => x !== "id");
   if (sel.length) q = q.select(...sel);
-  const conds = s.where.filter((c) => noValue(c.op) || c.values.length);
+  const conds = s.where.filter(filled);
   if (conds.length)
     q = q.where((g: Record<string, Filter>) => {
       const built = conds.map((c) => {
@@ -36,10 +36,8 @@ export function kitQuery(igdb: IGDBClient, s: QueryState, field: (n: string) => 
       return built.length === 1 ? built[0] : and(...(built as Parameters<typeof and>));
     });
   if (s.sort && s.returns !== "count") q = q.sort(s.sort.field, s.sort.dir);
-  if (s.returns === "list" || s.returns === "total") {
-    q = q.limit(s.limit);
-    if (s.offset) q = q.offset(s.offset);
-  }
+  if (s.returns === "list" || s.returns === "total") q = q.limit(s.limit);
+  if (s.offset && s.returns !== "count") q = q.offset(s.offset);
   if (s.returns === "first") return q.first();
   if (s.returns === "count") return q.count();
   if (s.returns === "total") return q.withCount();

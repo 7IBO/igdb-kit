@@ -4,6 +4,7 @@ import type { FieldInfo } from "@/lib/query";
 import {
   type Cond,
   isList,
+  joinList,
   noValue,
   OP_API,
   OP_HELP,
@@ -11,7 +12,10 @@ import {
   type Op,
   oneValue,
   opsFor,
+  pickField,
   singular,
+  splitList,
+  valueError,
 } from "@/lib/query";
 import { schema } from "@/lib/tables";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
@@ -116,7 +120,6 @@ function ValueEditor({
         label={c.field}
         value={c.values[0] === undefined ? null : Number(c.values[0])}
         min={-Infinity}
-        decimals={f.type === "number"}
         step={f.name.includes("rating") && !f.name.includes("count") ? 5 : 1}
         onChange={(n) => onChange([String(n)])}
       />
@@ -137,26 +140,16 @@ function ValueEditor({
             ? "names, separated by commas"
             : ids
               ? isList(c.op)
-                ? "ids, separated by commas"
+                ? `${f.endpoint ? "ids" : "numbers"}, separated by commas`
                 : "an id"
               : "value"
         }
         inputMode={ids ? "numeric" : undefined}
-        defaultValue={c.values.join(", ")}
+        defaultValue={ids || names || isList(c.op) ? joinList(c.values) : c.values[0]}
         onChange={(e) => {
-          const list =
-            ids || names || isList(c.op)
-              ? e.target.value
-                  .split(",")
-                  .map((x) => x.trim())
-                  .filter(Boolean)
-              : [e.target.value];
-          const bad = ids ? list.find((x) => !/^\d+$/.test(x)) : undefined;
-          onError(
-            bad
-              ? `"${bad}" is not an id: ${c.field} takes the numeric ids of ${f.endpoint ?? "its rows"}`
-              : null,
-          );
+          const list = ids || names || isList(c.op) ? splitList(e.target.value) : [e.target.value];
+          const bad = ids ? list.map((x) => valueError(f, c.op, x)).find(Boolean) : null;
+          onError(bad ?? null);
           onChange(bad ? [] : list);
         }}
       />
@@ -208,7 +201,7 @@ function WhereRow({ c }: { c: Cond }) {
         options={ops.map((o) => ({
           value: o,
           label: OP_LABEL[o],
-          desc: `${OP_HELP[o]} igdb-kit: ${o}(). Apicalypse: ${OP_API[o]}.`,
+          desc: `${OP_HELP[o]}${f?.type === "number" && !noValue(o) ? " Whole numbers only: IGDB refuses decimals here." : ""} igdb-kit: ${o}(). Apicalypse: ${OP_API[o]}.`,
         }))}
         onChange={(v) => {
           const op = v as Op;
@@ -275,7 +268,7 @@ const rowHelp = (k: string) => {
 };
 
 export function QueryCard() {
-  const { s, set, fields } = useQ();
+  const { s, set, fields, read } = useQ();
   const [menu, setMenu] = useState(false);
   const sortable = fields.filter((f) => !f.array && f.type !== "relation" && !f.deprecated);
   const shortcuts = SHORTCUTS[s.endpoint] ?? [];
@@ -292,7 +285,11 @@ export function QueryCard() {
   const { hov, el } = useTip();
   // Offset and the result's shape stay folded until asked for, or while one
   // of them is set.
-  const [more, setMore] = useState(s.offset > 0 || s.returns !== "list");
+  const [more, setMore] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, for the query the page opens with, not when a page turns
+  useEffect(() => {
+    if (read && (s.offset > 0 || s.returns !== "list")) setMore(true);
+  }, [read]);
   const about = (p: string) => {
     let ep = s.endpoint;
     let f: FieldInfo | undefined;
@@ -382,10 +379,7 @@ export function QueryCard() {
                   onClose={() => setMenu(false)}
                   onPick={(p) => {
                     // A chosen field picked again comes out: the menu toggles, as its checks say.
-                    set((q) => ({
-                      ...q,
-                      select: q.select.includes(p) ? q.select.filter((x) => x !== p) : [...q.select, p],
-                    }));
+                    set((q) => ({ ...q, select: pickField(q.select, p) }));
                   }}
                 />
               </PopoverContent>

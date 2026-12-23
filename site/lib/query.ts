@@ -142,8 +142,57 @@ export function opsFor(f: FieldInfo): Op[] {
 
 export const isList = (op: Op) => ["any", "all", "none", "exactly", "in", "notIn"].includes(op);
 export const noValue = (op: Op) => op === "isNull" || op === "notNull";
+/**
+ * Whether a condition has all its values. One still being filled in stays
+ * out of the query and its code: "between" with one date sent a range from
+ * that date to itself, which matches nothing.
+ */
+export const filled = (c: Pick<Cond, "op" | "values">) =>
+  noValue(c.op) ||
+  (c.op === "between" ? Boolean(c.values[0] && c.values[1]) : c.values.some((v) => v !== ""));
+/**
+ * A list typed with commas. A value that holds one goes in quotes, as in a
+ * CSV file: "Nintendo Co., Ltd." is one company.
+ */
+export const splitList = (text: string) =>
+  [...text.matchAll(/\s*(?:"([^"]*)"|([^,]*))\s*(?:,|$)/g)]
+    .map((m) => (m[1] ?? m[2] ?? "").trim())
+    .filter(Boolean);
+export const joinList = (values: string[]) => values.map((v) => (v.includes(",") ? `"${v}"` : v)).join(", ");
+/** What is wrong with a value typed or read from the address, or null. */
+export function valueError(f: FieldInfo | undefined, op: Op, v: string): string | null {
+  if (!f || op === "named" || f.type === "boolean" || (f.type === "string" && !f.endpoint)) return null;
+  if (/^-?\d+$/.test(v)) return null;
+  if (f.endpoint) return `"${v}" is not an id: ${f.name} takes the numeric ids of ${f.endpoint}`;
+  if (f.type === "timestamp") return `"${v}" is not a date: write it year-month-day, as 2024-01-01`;
+  return Number.isFinite(Number(v)) && v.trim()
+    ? `${f.name} ${OP_LABEL[op]} ${v}: IGDB refuses decimals in a filter, use a whole number`
+    : `"${v}" is not a number: ${f.name} takes whole numbers in a filter`;
+}
 /** Operators that take one value: switching to one keeps the first value only. */
 export const oneValue = (op: Op) => !isList(op) && !noValue(op) && op !== "between";
+
+/**
+ * What already brings a field, or null. IGDB gives a path one shape: with
+ * forks.name or forks.* asked, forks is an object, and forks alone (its
+ * ids) changes nothing in the answer; forks.* brings forks.name too.
+ */
+export function broughtBy(select: string[], path: string): string | null {
+  const star = `${path.slice(0, path.lastIndexOf(".") + 1)}*`;
+  if (path !== star && select.includes(star)) return star;
+  return select.find((p) => p.startsWith(`${path}.`)) ?? null;
+}
+
+/** The fields of a query without those another one brings, each once. */
+export const slim = (select: string[]) =>
+  select.filter((p, i) => select.indexOf(p) === i && broughtBy(select, p) === null);
+
+/** A field chosen in the menu: out when it was in, else in the place of what it brings. */
+export function pickField(select: string[], path: string): string[] {
+  if (select.includes(path)) return select.filter((p) => p !== path);
+  const at = select.findIndex((p) => broughtBy([path], p) !== null);
+  return slim(at < 0 ? [...select, path] : select.toSpliced(at, 0, path));
+}
 
 /**
  * A query read from outside (the address, a request), or null when it is
@@ -170,7 +219,7 @@ export function checkState(x: unknown): QueryState | null {
   if (s.sort != null && !(text(s.sort.field, 100) && ["asc", "desc"].includes(s.sort.dir))) return null;
   if (!whole(s.limit) || !whole(s.offset)) return null;
   if (!["list", "first", "count", "total"].includes(String(s.returns))) return null;
-  return s as QueryState;
+  return { ...(s as QueryState), select: slim(s.select) };
 }
 
 const q = (s: string) => JSON.stringify(s);
@@ -184,7 +233,8 @@ function kitValue(f: FieldInfo | undefined, v: string, op?: Op) {
   // A date igdb-kit reads as text, one of its gifts over the raw API; a
   // time of day stays in seconds.
   if (f?.type === "timestamp") {
-    if (!/^\d+$/.test(v)) return q(v);
+    // Before 1970 the seconds are negative: IGDB has games that old.
+    if (!/^-?\d+$/.test(v)) return q(v);
     const n = Number(v);
     return n % 86400 === 0 ? q(new Date(n * 1000).toISOString().slice(0, 10)) : v;
   }
@@ -242,24 +292,24 @@ export function kitCode(s: QueryState, field: (n: string) => FieldInfo | undefin
       lines.push("  )");
     }
   }
-  const conds = s.where
-    .filter((c) => noValue(c.op) || c.values.length)
-    .map((c) => {
-      const vals = c.values.map((v) => value(c, v));
-      const head = `    g.${c.field}.${c.op}(`;
-      // Past 56 characters the call goes one value a line, so that a phone
-      // reads it without scrolling sideways.
-      if (head.length + vals.join(", ").length > 56 && vals.length > 1) {
-        return [head, ...vals.map((v) => `      ${v},`), "    ),"].join("\n");
-      }
-      return `${head}${noValue(c.op) ? "" : vals.join(", ")}),`;
-    });
+  // Named after the table, as in the guides: g for games, r for release_dates.
+  const row = s.endpoint[0];
+  const conds = s.where.filter(filled).map((c) => {
+    const vals = c.values.map((v) => value(c, v));
+    const head = `    ${row}.${c.field}.${c.op}(`;
+    // Past 56 characters the call goes one value a line, so that a phone
+    // reads it without scrolling sideways.
+    if (head.length + vals.join(", ").length > 56 && vals.length > 1) {
+      return [head, ...vals.map((v) => `      ${v},`), "    ),"].join("\n");
+    }
+    return `${head}${noValue(c.op) ? "" : vals.join(", ")}),`;
+  });
   // One condition is passed as is; several go in and(), as igdb-kit takes them.
-  if (conds.length === 1) lines.push(`  .where((g) => ${conds[0]?.trim().replace(/,$/, "")})`);
+  if (conds.length === 1) lines.push(`  .where((${row}) => ${conds[0]?.trim().replace(/,$/, "")})`);
   else if (conds.length) {
     used.add("and");
     lines.push(
-      "  .where((g) =>",
+      `  .where((${row}) =>`,
       "    and(",
       ...conds.map((c) => c.replace(/^ {4}/gm, "      ")),
       "    ),",
@@ -267,10 +317,8 @@ export function kitCode(s: QueryState, field: (n: string) => FieldInfo | undefin
     );
   }
   if (s.sort && s.returns !== "count") lines.push(`  .sort(${q(s.sort.field)}, ${q(s.sort.dir)})`);
-  if (s.returns === "list" || s.returns === "total") {
-    lines.push(`  .limit(${s.limit})`);
-    if (s.offset) lines.push(`  .offset(${s.offset})`);
-  }
+  if (s.returns === "list" || s.returns === "total") lines.push(`  .limit(${s.limit})`);
+  if (s.offset && s.returns !== "count") lines.push(`  .offset(${s.offset})`);
   if (s.returns === "first") lines.push("  .first()");
   if (s.returns === "count") lines.push("  .count()");
   if (s.returns === "total") lines.push("  .withCount()");
@@ -286,62 +334,59 @@ export function apicalypse(s: QueryState, field: (n: string) => FieldInfo | unde
   // and with no field at all, the rows hold their id alone.
   const asked = s.select.filter((f) => f !== "id");
   if (s.returns !== "count" && asked.length) parts.push(`fields ${asked.join(",")};`);
-  const w = s.where
-    .filter((c) => noValue(c.op) || c.values.length)
-    .map((c) => {
-      const f = field(c.field);
-      const vals = c.values.map((v) => (f?.type === "string" ? q(v) : v));
-      const list = vals.join(",");
-      switch (c.op) {
-        case "isNull":
-          return `${c.field} = null`;
-        case "notNull":
-          return `${c.field} != null`;
-        case "contains":
-          return `${c.field} ~ *${q(c.values[0] ?? "")}*`;
-        case "startsWith":
-          return `${c.field} ~ ${q(c.values[0] ?? "")}*`;
-        case "endsWith":
-          return `${c.field} ~ *${q(c.values[0] ?? "")}`;
-        case "named": {
-          // What toRequest() writes: the names, matched on the linked table.
-          // igdb-kit sends ids instead, once it has looked them up.
-          const each = c.values.map((v) => `${c.field}.name ~ ${q(v)}`);
-          return each.length > 1 ? `(${each.join(" | ")})` : (each[0] ?? "");
-        }
-        case "any":
-        case "in":
-          return `${c.field} = (${list})`;
-        case "all":
-          return `${c.field} = [${list}]`;
-        case "none":
-        case "notIn":
-          return `${c.field} != (${list})`;
-        case "exactly":
-          return `${c.field} = {${list}}`;
-        case "between":
-          return `${c.field} >= ${vals[0]} & ${c.field} < ${vals[1] ?? vals[0]}`;
-        case "eq":
-          return `${c.field} = ${vals[0]}`;
-        case "ne":
-          return `${c.field} != ${vals[0]}`;
-        case "gt":
-          return `${c.field} > ${vals[0]}`;
-        case "gte":
-          return `${c.field} >= ${vals[0]}`;
-        case "lt":
-          return `${c.field} < ${vals[0]}`;
-        case "lte":
-          return `${c.field} <= ${vals[0]}`;
-        default:
-          return c.op satisfies never;
+  const w = s.where.filter(filled).map((c) => {
+    const f = field(c.field);
+    const vals = c.values.map((v) => (f?.type === "string" ? q(v) : v));
+    const list = vals.join(",");
+    switch (c.op) {
+      case "isNull":
+        return `${c.field} = null`;
+      case "notNull":
+        return `${c.field} != null`;
+      case "contains":
+        return `${c.field} ~ *${q(c.values[0] ?? "")}*`;
+      case "startsWith":
+        return `${c.field} ~ ${q(c.values[0] ?? "")}*`;
+      case "endsWith":
+        return `${c.field} ~ *${q(c.values[0] ?? "")}`;
+      case "named": {
+        // What toRequest() writes: the names, matched on the linked table.
+        // igdb-kit sends ids instead, once it has looked them up.
+        const each = c.values.map((v) => `${c.field}.name ~ ${q(v)}`);
+        return each.length > 1 ? `(${each.join(" | ")})` : (each[0] ?? "");
       }
-    });
+      case "any":
+      case "in":
+        return `${c.field} = (${list})`;
+      case "all":
+        return `${c.field} = [${list}]`;
+      case "none":
+      case "notIn":
+        return `${c.field} != (${list})`;
+      case "exactly":
+        return `${c.field} = {${list}}`;
+      case "between":
+        return `${c.field} >= ${vals[0]} & ${c.field} < ${vals[1] ?? vals[0]}`;
+      case "eq":
+        return `${c.field} = ${vals[0]}`;
+      case "ne":
+        return `${c.field} != ${vals[0]}`;
+      case "gt":
+        return `${c.field} > ${vals[0]}`;
+      case "gte":
+        return `${c.field} >= ${vals[0]}`;
+      case "lt":
+        return `${c.field} < ${vals[0]}`;
+      case "lte":
+        return `${c.field} <= ${vals[0]}`;
+      default:
+        return c.op satisfies never;
+    }
+  });
   if (w.length) parts.push(`where ${w.join(" & ")};`);
   if (s.sort && s.returns !== "count") parts.push(`sort ${s.sort.field} ${s.sort.dir};`);
-  if (s.returns === "first") parts.push("limit 1;");
-  else if (s.returns !== "count") {
-    parts.push(`limit ${s.limit};`);
+  if (s.returns !== "count") {
+    parts.push(`limit ${s.returns === "first" ? 1 : s.limit};`);
     if (s.offset) parts.push(`offset ${s.offset};`);
   }
   return parts.join("\n");
