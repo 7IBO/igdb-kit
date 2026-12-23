@@ -18,7 +18,19 @@ export interface IGDBErrorOptions {
   cause?: unknown;
 }
 
-/** Base class of every error thrown by igdb-kit. */
+/**
+ * Base class of every error thrown by igdb-kit.
+ *
+ * ```ts
+ * try {
+ *   const game = await igdb.games.select("name").findByIdOrThrow(id);
+ * } catch (error) {
+ *   if (error instanceof NotFoundError) console.log("No game has this id");
+ *   else if (error instanceof IGDBError) console.error(error.name, error.status, error.query);
+ *   else throw error;
+ * }
+ * ```
+ */
 export class IGDBError extends Error {
   override name = "IGDBError";
   /** The HTTP status, when IGDB, Twitch or a proxy answered. */

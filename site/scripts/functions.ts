@@ -436,9 +436,20 @@ export function functions(): Entry[] {
   return out;
 }
 
-/** One example of a comment, as a module: what it takes from igdb-kit imported, `igdb` declared. */
-type Example = { key: string; code: string; own: string; used: string[]; from: Map<string, string> };
-function examples(): Example[] {
+/** One example, as a module: what it takes from igdb-kit imported, `igdb` declared. */
+type Example = {
+  key: string;
+  code: string;
+  own: string;
+  used: string[];
+  from: Map<string, string>;
+  given: string;
+};
+/** A text that holds examples: a comment of the library, a guide. `given` declares what it takes from the page. */
+type Told = { key: string; doc: string; given?: string };
+const comments = (): Told[] =>
+  functions().map((e) => ({ key: `${e.of ? `${e.of}.` : ""}${e.name}`, doc: e.doc }));
+function examples(told: Told[]): Example[] {
   const from = new Map<string, string>();
   for (const file of [...Object.values(ENTRIES), "i18n/fr.ts"]) {
     const module = checker.getSymbolAtLocation(program.getSourceFile(SRC + file) as ts.SourceFile);
@@ -450,13 +461,13 @@ function examples(): Example[] {
       )
         if (!from.has(e.name)) from.set(e.name, file);
   }
-  return functions().flatMap((e) =>
-    [...e.doc.matchAll(/```ts\n([\s\S]*?)```/g)].map(([, code = ""]) => {
-      const own = code.replace(/^import .*$/gm, "").replace(/^export /gm, "");
+  return told.flatMap(({ key, doc, given = "" }) =>
+    [...doc.matchAll(/```ts\n([\s\S]*?)```/g)].map(([, code = ""]) => {
+      const own = code.replace(/^import [\s\S]*?;$/gm, "").replace(/^export /gm, "");
       const used = [...new Set(own.match(/\b[A-Za-z_]\w*\b/g))].filter(
         (n) => from.has(n) && !new RegExp(`(const|let) (${n}\\b|\\{[^}]*\\b${n}\\b)`).test(own),
       );
-      return { key: `${e.of ? `${e.of}.` : ""}${e.name}`, code, own, used, from };
+      return { key, code, own, used, from, given };
     }),
   );
 }
@@ -466,14 +477,14 @@ const importOf = (n: string, x: Example, at: string) =>
 /** Names an example takes from its reader (locale, db, secret), and what an unknown one leads to. */
 const UNDECLARED = [2304, 2552, 2580, 2582, 2591, 2867, 2868, 7006, 7031, 18004];
 
-/** Each example of the comments with what the compiler says of it. */
-function compiled() {
-  const all = examples();
+/** Each example with what the compiler says of it. */
+function compiled(told: Told[]) {
+  const all = examples(told);
   const nameOf = (at: number) => `${SRC}example-${at}.ts`;
   const files = new Map(
     all.map((x, at) => [
       nameOf(at),
-      `${x.used.map((n) => importOf(n, x, SRC)).join("\n")}\nimport type { IGDBClient } from "${SRC}index";\n${/const igdb\b/.test(x.own) ? "" : "declare const igdb: IGDBClient;"}\nexport {};\n${x.own}`,
+      `${x.used.map((n) => importOf(n, x, SRC)).join("\n")}\nimport type { EndpointName, IGDBClient } from "${SRC}index";\n${/const igdb\b/.test(x.own) ? "" : "declare const igdb: IGDBClient;"}\n${x.given}\nexport {};\n${x.own}`,
     ]),
   );
   const host = ts.createCompilerHost(program.getCompilerOptions());
@@ -493,9 +504,29 @@ function compiled() {
   });
 }
 
-/** What is wrong in the examples of the comments, each compiled against the library as a reader would. */
-export function exampleErrors(): string[] {
-  return compiled().flatMap(({ key, file, said }) =>
+/** What each module of igdb-kit exports, types included. */
+const exported = (entry: string) => {
+  const module = checker.getSymbolAtLocation(program.getSourceFile(SRC + ENTRIES[entry]) as ts.SourceFile);
+  return new Set(module ? checker.getExportsOfModule(module).map((e) => e.name) : []);
+};
+/** An example that imports a name from a module that does not hold it. */
+const importErrors = (told: Told[]) =>
+  told.flatMap(({ key, doc }) =>
+    [...doc.matchAll(/^import (?:type )?\{([^}]+)\} from "(igdb-kit[^"]*)"/gm)].flatMap(
+      ([, names = "", entry = ""]) =>
+        entry in ENTRIES
+          ? names
+              .split(",")
+              .map((n) => n.replace(/\btype\b| as .*/g, "").trim())
+              .filter((n) => n && !exported(entry).has(n))
+              .map((n) => `${key}: ${n} is not in ${entry}`)
+          : [],
+    ),
+  );
+
+/** What is wrong in the examples, each compiled against the library as a reader would. */
+export function exampleErrors(told = comments()): string[] {
+  const wrong = compiled(told).flatMap(({ key, file, said }) =>
     said
       .filter((d) => !UNDECLARED.includes(d.code))
       .map(
@@ -503,6 +534,7 @@ export function exampleErrors(): string[] {
           `${key}: ${ts.flattenDiagnosticMessageText(d.messageText, " ")} (${d.code}) ${flat(file.text.split("\n")[file.getLineAndCharacterOfPosition(d.start ?? 0).line] ?? "")}`,
       ),
   );
+  return [...importErrors(told), ...wrong];
 }
 
 /**
@@ -511,7 +543,7 @@ export function exampleErrors(): string[] {
  * name of the reader's, build a client, or read a table to its end stay out.
  */
 export function runnable(): string {
-  const all = compiled().filter(
+  const all = compiled(comments()).filter(
     (x) =>
       !x.said.length &&
       // Told under its function, without its example.

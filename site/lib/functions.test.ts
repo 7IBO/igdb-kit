@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
+import { readdirSync } from "node:fs";
 import { exampleErrors, functions } from "../scripts/functions.ts";
 import { type Entry, LEFT_OUT, summary, TOPICS, topicText } from "./functions";
+import { DOCS, taught } from "./md";
 
 const all = functions();
 const key = (e: Entry) => (e.of ? `${e.of}.${e.name}` : e.name);
@@ -45,6 +47,24 @@ test("the examples in igdb-kit's comments compile", () => {
   expect(exampleErrors()).toEqual([]);
 });
 
+test("the examples of the guides and of the README compile", async () => {
+  const guides = await Promise.all(
+    readdirSync(DOCS)
+      .filter((f) => f.endsWith(".md"))
+      .map(async (key) => ({ key, doc: await Bun.file(DOCS + key).text() })),
+  );
+  // A loop of the page above gives the table's name.
+  const told = guides.map((g) =>
+    g.key === "local-copy.md" ? { ...g, given: "declare const name: EndpointName;" } : g,
+  );
+  const wrong = exampleErrors([
+    ...told,
+    { key: "README", doc: await Bun.file(`${DOCS}../README.md`).text() },
+  ]);
+  // Before and after in one block: two games of the same name.
+  expect(wrong.filter((e) => !/^migrating\.md: Cannot redeclare .*'game'/.test(e))).toEqual([]);
+});
+
 test("a page of functions is written whole: no empty type, no internal name", async () => {
   for (const t of TOPICS.flatMap((g) => g.topics)) {
     const text = (await topicText(t.slug, false)).replace(/```[\s\S]*?```/g, "");
@@ -52,6 +72,12 @@ test("a page of functions is written whole: no empty type, no internal name", as
     expect(page).not.toMatch(/\bundefined<|\[object/);
     expect(text).not.toMatch(/undefined\b(?! |`|,|\.)|(?<!`)``(?!`)|Requires<|\[object/);
   }
+});
+
+test("every page of functions leads to the guide that teaches it", async () => {
+  const known = await taught();
+  const read = TOPICS.flatMap((g) => g.topics.flatMap((t) => (t.read.length ? t.read : [`${t.slug}: none`])));
+  expect(read.filter((at) => !known.has(`/guides/${at}`))).toEqual([]);
 });
 
 test("a function's line in the list is its first sentence", () => {
