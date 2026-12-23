@@ -1501,6 +1501,11 @@ li {
 }
 /* What a line of code gives or why it is there, in the text's face so that
    it never reads as code: after the line, or under it when it is long. */
+.prose pre .line {
+  display: block;
+  padding-left: var(--in);
+  text-indent: calc(-1 * var(--in));
+}
 .cn {
   display: inline-block;
   max-width: 100%;
@@ -1519,7 +1524,7 @@ li {
 }
 .cn-up {
   display: block;
-  margin-left: 0;
+  margin-left: calc(2ch - var(--in));
 }
 .prose a.fn {
   text-decoration: none;

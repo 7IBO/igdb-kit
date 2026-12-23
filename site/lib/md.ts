@@ -117,6 +117,14 @@ const noteHtml = (n: CodeNote) => {
   const text = esc(n.text).replace(/`([^`]+)`/g, "<code>$1</code>");
   return `<span class="cn${n.above ? " cn-up" : ""}${value ? " cn-v" : ""}">${text}</span>`;
 };
+// On a phone a long line goes on under itself, two characters in, and a call
+// breaks before a dot: "norma" ended one line and "lly" began the next (23/12).
+const indentOf = (line = "") => (/^ */.exec(line)?.[0].length ?? 0) + 2;
+const atDots = (html: string) =>
+  html.replace(
+    />([^<"'`]*)</g,
+    (_, t: string) => `>${t.replace(/(?<=[\w)\]])\.(?=[A-Za-z_]|$)/g, "<wbr>.").replace(/^\./, "<wbr>.")}<`,
+  );
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 /** Markdown to HTML, code highlighted at build, links to other guides kept inside the site. */
@@ -129,15 +137,15 @@ export async function render(md: string) {
       code({ text, lang }) {
         const l = ["ts", "js", "sh", "json", "sql", "bash", "tsx"].includes(lang ?? "") ? lang! : "ts";
         const { code, notes } = ["ts", "js", "tsx"].includes(l) ? annotate(text) : { code: text, notes: [] };
+        const lines = code.split("\n");
         let html = h.codeToHtml(code, { lang: l, theme: "github-dark-default" });
         let i = -1;
-        html = html.replace(/<span class="line">([\s\S]*?)<\/span>(?=\n|<\/code>)/g, (whole, inner) => {
+        html = html.replace(/<span class="line">([\s\S]*?)<\/span>(?:\n|(?=<\/code>))/g, (_, inner) => {
           i++;
           const mine = notes.filter((x) => x.line === i);
-          if (!mine.length) return whole;
           const up = mine.filter((x) => x.above).map(noteHtml);
           const beside = mine.filter((x) => !x.above).map(noteHtml);
-          return `<span class="line">${up.join("")}${inner}${beside.join("")}</span>`;
+          return `<span class="line" style="--in:${indentOf(lines[i])}ch">${up.join("")}${atDots(inner) || " "}${beside.join("")}</span>`;
         });
         const name = {
           ts: "TypeScript",
