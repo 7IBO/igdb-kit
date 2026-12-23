@@ -619,6 +619,37 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
     expect(results.text.length).toBeGreaterThan(0);
   });
 
+  test("lists of ratings, texts of a list and checksums filter as they say", async () => {
+    const witcher = await igdb.games.select("checksum", "cover.checksum").findByIdOrThrow(1942);
+    const [named] = await igdb.characters
+      .select("akas")
+      .where((c) => c.akas.notNull())
+      .limit(1);
+    const aka = named?.akas?.[0] ?? "";
+    const counts = await igdb.batch({
+      either: igdb.games.where((g) => g.rating.in(80, 90)).count(),
+      eighty: igdb.games.where((g) => g.rating.eq(80)).count(),
+      ninety: igdb.games.where((g) => g.rating.eq(90)).count(),
+      neither: igdb.games.where((g) => g.rating.notIn(80, 90)).count(),
+      all: igdb.games.count(),
+      checksum: igdb.games.where((g) => g.checksum.eq(witcher.checksum ?? "")).count(),
+      cover: igdb.games.where((g) => g.cover.checksum.in(witcher.cover?.checksum ?? "")).count(),
+      others: igdb.games.where((g) => g.checksum.ne(witcher.checksum ?? "")).count(),
+      any: igdb.characters.where((c) => c.akas.any(aka, "no such name")).count(),
+      none: igdb.characters.where((c) => c.akas.none(aka)).count(),
+      characters: igdb.characters.count(),
+      valued: igdb.popularity_primitives.where((p) => p.value.notNull()).count(),
+    });
+    expect(counts.either).toBe(counts.eighty + counts.ninety);
+    expect(counts.neither).toBe(counts.all - counts.either);
+    expect(counts.checksum).toBe(1);
+    expect(counts.cover).toBe(1);
+    expect(counts.others).toBe(counts.all - 1);
+    expect(counts.any).toBeGreaterThan(0);
+    expect(counts.none).toBe(counts.characters - counts.any);
+    expect(counts.valued).toBeGreaterThan(100_000);
+  });
+
   test("new reference constants match the API", async () => {
     const { statuses, regions, ratings } = await igdb.batch({
       statuses: igdb.release_date_statuses.select("name").limit(500),

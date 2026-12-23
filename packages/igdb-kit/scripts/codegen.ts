@@ -383,6 +383,7 @@ for (const e of enums.values()) {
 // into an id (or id array) unless the relation is expanded in the selected fields.
 const runtimeEntities: string[] = [];
 const runtimeTimestamps: string[] = [];
+const runtimeKinds: string[] = [];
 for (const [name, fields] of messages) {
   const doc = docsByMessage.get(name);
   const docFields = new Map(doc?.fields.map((f) => [f.name, f]) ?? []);
@@ -406,6 +407,12 @@ for (const [name, fields] of messages) {
     out += `  readonly [timestampKey]?: ${timestamps.map((f) => JSON.stringify(f.name)).join(" | ")};\n`;
     runtimeTimestamps.push(`  ${name}: [${timestamps.map((f) => JSON.stringify(f.name)).join(",")}],`);
   }
+  const kinds = fields.flatMap((f) => {
+    if (isRemoved(name, f.name)) return [];
+    if (f.type === "double" || f.type === "float") return [`${f.name}:"decimal"`];
+    return f.type === "string" && f.repeated ? [`${f.name}:"texts"`] : [];
+  });
+  if (kinds.length) runtimeKinds.push(`  ${name}: {${kinds.join(",")}},`);
   const meta: string[] = [];
   for (const f of fields) {
     if (isRemoved(name, f.name)) continue;
@@ -529,6 +536,11 @@ ${runtimeEntities.join("\n")}
 /** Fields holding a Unix timestamp in seconds, by entity: \`where\` filters on them take dates. */
 export const timestampFields: Record<string, readonly string[]> = {
 ${runtimeTimestamps.join("\n")}
+};
+
+/** Decimal fields and lists of texts, by entity: IGDB takes their lists of values in another form. */
+export const listKinds: Record<string, Record<string, "decimal" | "texts">> = {
+${runtimeKinds.join("\n")}
 };
 
 /** Fields IGDB replaced or dropped, with their replacement. They are no longer returned. */

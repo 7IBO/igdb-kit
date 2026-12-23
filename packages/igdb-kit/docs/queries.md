@@ -53,6 +53,12 @@ A raw condition also works on a query typed over several endpoints, such as `igd
 
 Each field only offers the operators that fit its type, and enum fields only accept their values.
 
+Three things IGDB does not filter, which throw a `QueryError` before any request:
+
+- a decimal: `g.rating.gte(89.5)`. IGDB takes whole numbers only, on the ratings too;
+- `popularity_primitives.value`: sort by it with `.sort("value", "desc")` and stop reading where you want;
+- a part of a `checksum`: `eq()`, `ne()`, `in()` and `notIn()` compare it in full.
+
 ### Relations by name
 
 `named()` works on any relation to a table with names: platforms (also by abbreviation or alternative name: "PS5", "Switch", "PSX"), genres ("RPG" matches "Role-playing (RPG)"), themes, game modes, franchises, collections, keywords, companies... A name matches in full, ignoring case, and on reference tables, accents and full-width forms too (kana keep their voicing marks).
