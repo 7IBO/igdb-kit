@@ -27,6 +27,111 @@ export const ENUMS = {
     "Every fixed value of IGDB with its id, as igdb-kit's typed constants: Platform.PlayStation5, GameType.MainGame, ReleaseDateStatus.FullRelease and the rest.",
 };
 
+export const FUNCTIONS = {
+  title: "Every function of igdb-kit",
+  description:
+    "All the functions and methods of igdb-kit, by what they are for: building a query, reading rows, showing a game, webhooks, cache, errors.",
+};
+
+/** The pages of functions, by topic (lib/functions.ts). */
+export const TOPIC: Record<string, { title: string; description: string }> = {
+  client: {
+    title: "createIGDB(), batch(), searchAll()",
+    description:
+      "The igdb-kit client and its options: credentials, retries, cache, hooks. Its methods: batch(), searchAll(), expand(), defineView(), raw().",
+  },
+  query: {
+    title: "select(), where(), sort(), limit()",
+    description:
+      "The methods that build an IGDB query with igdb-kit: select(), exclude(), where(), search(), sort(), limit(), offset(), cache(), and what each refuses.",
+  },
+  rows: {
+    title: "findById(), count(), iterate(), sync()",
+    description:
+      "How to read IGDB rows with igdb-kit: one by id, many by ids, those linked to games, a total, every page of a table, only what changed since.",
+  },
+  games: {
+    title: "popular(), releases(), family(), match()",
+    description:
+      "The queries igdb-kit adds on games: rankings by popularity, a release calendar, a series, a company's catalog, a title or a store id to a game.",
+  },
+  conditions: {
+    title: "IGDB filters: any(), gte(), named()",
+    description:
+      "Every operator of where() by type of field, with the Apicalypse it sends, and the filters of games: mainGames(), developedBy(), releasedIn().",
+  },
+  releases: {
+    title: "releaseDate(), formatReleaseDate()",
+    description:
+      "Functions that pick the release date of a game for a region and a platform, list one per platform, and write it in the user's language.",
+  },
+  names: {
+    title: "localizedName(), localizedCover()",
+    description:
+      "Functions that give the title and the box art of a game for a locale, from IGDB's localizations and alternative names.",
+  },
+  languages: {
+    title: "languages(), createLabels(), resolveLocale()",
+    description:
+      "The languages a game supports, the names of languages and countries, and IGDB's genres, themes and platforms in nine languages.",
+  },
+  images: {
+    title: "imageUrl(), bestImage(), bestLogo()",
+    description:
+      "IGDB image addresses at every size, a srcset for sharp covers, and the best cover, background or logo to show for a game.",
+  },
+  companies: {
+    title: "companies(): developers, publishers",
+    description:
+      "The developers, publishers, porting and supporting studios of a game, read from IGDB's involved_companies with the fields you selected.",
+  },
+  links: {
+    title: "storeLinks(), externalIds(), videoLinks()",
+    description:
+      "The Steam, PlayStation, Xbox, Epic and GOG pages of a game, its store ids, websites, Wikipedia article and videos, from IGDB's rows.",
+  },
+  ratings: {
+    title: "ratingOf(), ageRating()",
+    description:
+      "The rating of a game with its number of votes, from critics or users, and its age rating by PEGI, ESRB, USK, CERO and the others.",
+  },
+  play: {
+    title: "timeToBeat(), multiplayer()",
+    description:
+      "The time a game takes to finish, its player counts and co-op modes for each platform, and the versions of a console.",
+  },
+  relations: {
+    title: "relatedGames(), parentGame(), gameKind()",
+    description:
+      "The DLCs, expansions, remakes and editions of a game, its franchises, a list grouped by original game, and likely duplicates.",
+  },
+  errors: {
+    title: "Errors: IGDBError, RateLimitError",
+    description:
+      "Every error igdb-kit throws, what causes it and what it carries: query refused, not found, rate limit, response too large, network, token.",
+  },
+  stores: {
+    title: "redisCache(), sharedLimiter()",
+    description:
+      "Cache, token store and rate limiter of igdb-kit, in memory for one process or in Redis for several, with their options.",
+  },
+  webhooks: {
+    title: "IGDB webhooks: webhookRouter()",
+    description:
+      "Register IGDB webhooks, keep them in line with your code, verify and route each delivery by table and operation.",
+  },
+  "proxy-mcp": {
+    title: "igdbProxy(), createMcpServer()",
+    description:
+      "Call IGDB from a browser through your own server without giving your secret away, and give an assistant IGDB's data over MCP.",
+  },
+  schema: {
+    title: "endpointSchema(), jsonSchema()",
+    description:
+      "IGDB's 91 endpoints as data: their fields, types and links, or a JSON Schema for each, to create tables or check stored rows.",
+  },
+};
+
 export const GUIDES = {
   title: "IGDB API guides for TypeScript",
   description:

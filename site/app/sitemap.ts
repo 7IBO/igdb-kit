@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { TOPICS } from "@/lib/functions";
 import { guides } from "@/lib/md";
 import { allEndpoints } from "@/lib/schema";
 import { SITE } from "@/lib/site";
@@ -8,10 +9,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     "",
     "/guides",
+    "/functions",
     "/reference",
     "/reference/enums",
     "/changelog",
     ...g.map((x) => `/guides/${x.slug}`),
+    ...TOPICS.flatMap((g) => g.topics.map((t) => `/functions/${t.slug}`)),
     ...allEndpoints.map((e) => `/reference/${e}`),
   ].map((p) => ({ url: `${SITE}${p}` }));
 }

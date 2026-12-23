@@ -1,12 +1,26 @@
 import { expect, test } from "bun:test";
+import { TOPICS } from "./functions";
 import { guideOrder, guides } from "./md";
 import { allEndpoints, leads } from "./schema";
-import { CHANGELOG, endpointDescription, endpointTitle, GUIDE, GUIDES, HOME, INDEX } from "./seo";
+import {
+  CHANGELOG,
+  ENUMS,
+  endpointDescription,
+  endpointTitle,
+  FUNCTIONS,
+  GUIDE,
+  GUIDES,
+  HOME,
+  INDEX,
+  TOPIC,
+} from "./seo";
 import { NAME } from "./site";
 
 const pages = [
   { path: "/", ...HOME },
-  ...[INDEX, GUIDES, CHANGELOG, ...Object.values(GUIDE)].map((p) => ({ ...p, path: p.title })),
+  ...[INDEX, ENUMS, FUNCTIONS, GUIDES, CHANGELOG, ...Object.values(GUIDE), ...Object.values(TOPIC)].map(
+    (p) => ({ ...p, path: p.title }),
+  ),
   ...allEndpoints.map((e) => ({ path: e, title: endpointTitle(e), description: endpointDescription(e) })),
 ];
 
@@ -24,6 +38,10 @@ test("every guide is described, and none that is gone", async () => {
   const slugs = (await guides()).map((g) => g.slug).sort();
   expect(Object.keys(GUIDE).sort()).toEqual(slugs);
   expect([...guideOrder].sort()).toEqual(slugs);
+});
+
+test("every page of functions is described, and none that is gone", () => {
+  expect(Object.keys(TOPIC).sort()).toEqual(TOPICS.flatMap((g) => g.topics.map((t) => t.slug)).sort());
 });
 
 test("every table says what it holds in a sentence of its own", () => {

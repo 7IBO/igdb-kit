@@ -4,6 +4,7 @@ import { Marked } from "marked";
 import { createHighlighter } from "shiki";
 import { breaks } from "./breaks";
 import { DEMOS, demoFor } from "./demos";
+import { functionPages, type Guide, topicText } from "./functions";
 import { CHANGELOG_FILE, releaseDates } from "./releases";
 import { allEndpoints } from "./schema";
 
@@ -74,6 +75,28 @@ export function functions() {
   return fnIndex;
 }
 
+/** Where the guides teach each function: its own item, else the section that has its name. */
+async function taught() {
+  const out = new Map<string, Guide>();
+  const all = (await guides()).toSorted((a, b) => guideOrder.indexOf(a.slug) - guideOrder.indexOf(b.slug));
+  const title = new Map(all.map((g) => [g.slug, g.title]));
+  for (const [name, slug] of await functions())
+    out.set(name, { slug, title: title.get(slug) ?? slug, id: `fn-${name}` });
+  for (const g of all)
+    for (const h of g.heads)
+      for (const m of h.title.matchAll(/(\w+)\(\)/g))
+        if (!out.has(m[1])) out.set(m[1], { slug: g.slug, title: g.title, id: h.id });
+  return out;
+}
+
+/** A page of functions, from the comments of igdb-kit's code. */
+export async function functionTopic(slug: string) {
+  const where = await taught();
+  const [page, markdown] = await Promise.all([topicText(slug, true, where), topicText(slug, false, where)]);
+  // Their examples are not the guides': a demo would answer another call.
+  return { html: await render(page, { names: true, example: () => undefined }), markdown };
+}
+
 /** The enums' names and their tables, so that `Platform.PlayStation5` in a text opens on its value. */
 let enumIndex: Promise<Map<string, string>> | null = null;
 const enumTables = () =>
@@ -103,7 +126,10 @@ export function annotate(code: string) {
       // result of the line above it; any other one explains the next line.
       const text = own[1] as string;
       const prev = notes.at(-1);
-      if (out.length && !pending.length && VALUE.test(text)) {
+      // { locale: "fr-CA",  goes on under itself: its next line is still the value.
+      const open = !pending.length && prev?.line === out.length - 1 && !prev.above && isOpen(prev.text);
+      if (open) prev.text += ` ${text.trim()}`;
+      else if (out.length && !pending.length && VALUE.test(text)) {
         if (prev?.line === out.length - 1 && !prev.above) prev.text += ` ${text}`;
         else notes.push({ line: out.length - 1, text, above: false });
       } else pending.push(text);
@@ -121,12 +147,14 @@ export function annotate(code: string) {
     notes.push({ line: out.length - 1, text: pending.join(" "), above: false });
   return { code: out.join("\n"), notes };
 }
+const isOpen = (t: string) =>
+  /^\s*[{[]/.test(t) && (t.match(/[{[]/g) ?? []).length > (t.match(/[}\]]/g) ?? []).length;
 /** A note that is a value, and reads as code. */
 const VALUE = /^\s*([{["'`\d-]|null\b|undefined\b|true\b|false\b|=>|→)/;
 const noteHtml = (n: CodeNote) => {
   const value = /^\s*(?:[{["'`]|-?\d+$|null$|true$|false$)/.test(n.text);
   const text = esc(n.text).replace(/`([^`]+)`/g, "<code>$1</code>");
-  return `<span class="cn${n.above ? " cn-up" : ""}${value ? " cn-v" : ""}">${text}</span>`;
+  return `<span class="cn${value ? " cn-v" : ""}">${text}</span>`;
 };
 // On a phone a long line goes on under itself, two characters in, and a call
 // breaks before a dot: "norma" ended one line and "lly" began the next (23/12).
@@ -139,9 +167,9 @@ const atDots = (html: string) =>
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 /** Markdown to HTML, code highlighted at build, links to other guides kept inside the site. */
-export async function render(md: string) {
+export async function render(md: string, { names = false, example = demoFor } = {}) {
   const h = await highlighter();
-  const fns = await functions();
+  const pages = await functionPages();
   const enums = await enumTables();
   let inLink = false;
   const marked = new Marked({
@@ -155,9 +183,15 @@ export async function render(md: string) {
         html = html.replace(/<span class="line">([\s\S]*?)<\/span>(?:\n|(?=<\/code>))/g, (_, inner) => {
           i++;
           const mine = notes.filter((x) => x.line === i);
-          const up = mine.filter((x) => x.above).map(noteHtml);
+          // A line of its own, over the code and at its indent.
+          const up = mine
+            .filter((x) => x.above)
+            .map(
+              (x) =>
+                `<span class="line cn-up" style="--in:${indentOf(lines[i]) - 2}ch">${noteHtml(x)}</span>`,
+            );
           const beside = mine.filter((x) => !x.above).map(noteHtml);
-          return `<span class="line" style="--in:${indentOf(lines[i])}ch">${up.join("")}${atDots(inner) || " "}${beside.join("")}</span>`;
+          return `${up.join("")}<span class="line" style="--in:${indentOf(lines[i])}ch">${atDots(inner) || " "}${beside.join("")}</span>`;
         });
         const name = {
           ts: "TypeScript",
@@ -169,7 +203,7 @@ export async function render(md: string) {
           sql: "SQL",
         }[l];
         // An example the docs can run gets Try it, and a place for its answer.
-        const demo = demoFor(code);
+        const demo = example(code);
         const run = demo ? `<button type="button" class="cb-run" data-run="${demo}">Try it</button>` : "";
         const part = demo ? DEMOS[demo]?.part : undefined;
         const out = demo
@@ -183,13 +217,13 @@ export async function render(md: string) {
           .replace(/&(?![#\w]+;)/g, "&amp;")
           .replace(/</g, "&lt;")
           .replace(/>/g, "&gt;");
-        const whole = !text.includes(" ") && text.length <= 32;
+        const whole = !text.includes(" ") && text.length <= 30;
         const nb = whole ? ' class="nb"' : "";
         const shown = whole ? text : breaks(text).join("<wbr>");
-        const m = /^(\w+)\(/.exec(text.replace(/&#39;/g, "'"));
-        const where = m ? fns.get(m[1]) : undefined;
-        if (!inLink && where && m)
-          return `<a class="fn" href="/guides/${where}#fn-${m[1]}"><code${nb}>${shown}</code></a>`;
+        // releaseDate(…), .withCount(), igdb.batch(…), g.mainGames(): its page.
+        const m = /^(?:\.|g\.|igdb\.(?:(?!webhooks)\w+\.)?)?((?:webhooks\.)?\w+)\(/.exec(text);
+        const page = m ? pages.get(m[1]) : undefined;
+        if (!inLink && page) return `<a class="fn" href="${page}"><code${nb}>${shown}</code></a>`;
         const [, name = "", key] = /^([A-Z]\w+)(?:\.(\w+))?$/.exec(text) ?? [];
         const table = enums.get(name);
         if (!inLink && table)
@@ -220,8 +254,10 @@ export async function render(md: string) {
           .replace(/<[^>]+>/g, "")
           .trim();
         // A version keeps its dots, as on npm and GitHub: #v0.5.0, not #050.
-        const id = /^\d+\.\d+\.\d+$/.test(plain) ? `v${plain}` : slugOf(plain);
-        return `<h${depth} id="${id}">${this.parser.parseInline(tokens)}</h${depth}>`;
+        // A function keeps its capitals on the pages of functions.
+        const fn = names && /^(\w+)\(\)$|^([A-Z]\w*[A-Z_]\w*|[a-z]\w*)$/.exec(plain);
+        const id = /^\d+\.\d+\.\d+$/.test(plain) ? `v${plain}` : fn ? (fn[1] ?? fn[2]) : slugOf(plain);
+        return `<h${depth} id="${id}"${fn ? ' class="mono"' : ""}>${this.parser.parseInline(tokens)}</h${depth}>`;
       },
     },
   });
@@ -230,9 +266,8 @@ export async function render(md: string) {
   // signature on a line of its own, the text under it, an anchor to link to.
   // "**`developedBy()` and `publishedBy()`**" defines both, anchored on the first.
   html = html.replace(
-    /<li><strong>(<a class="fn" href="[^"]*#fn-(\w+)">(?:(?!<\/strong>)[\s\S])*)<\/strong>/g,
-    (_, head: string, name: string) =>
-      `<li class="def" id="fn-${name}"><span class="sig">${head.replace(/<a class="fn" href="[^"]*"><code[^>]*>((?:[^<]|<wbr>)*)<\/code><\/a>/g, "<code>$1</code>")}</span>`,
+    /<li><strong>(<a class="fn" href="\/functions\/[^"]*#(\w+)">(?:(?!<\/strong>)[\s\S])*)<\/strong>/g,
+    (_, head: string, name: string) => `<li class="def" id="fn-${name}"><span class="sig">${head}</span>`,
   );
   // A wide table scrolls inside its own box, never the page.
   // On a phone each row stacks, every cell under its column's name.
@@ -248,7 +283,7 @@ export async function render(md: string) {
 
 /** The sections of a guide, for « On this page »: its second-level headings. */
 export function sections(html: string) {
-  return [...html.matchAll(/<h2 id="([^"]*)">(.*?)<\/h2>/g)].map((m) => ({
+  return [...html.matchAll(/<h2 id="([^"]*)"[^>]*>(.*?)<\/h2>/g)].map((m) => ({
     id: m[1],
     title: m[2]
       .replace(/<span class="date">.*?<\/span>/, "")
@@ -322,3 +357,6 @@ export async function start() {
   const markdown = `# Getting started\n\n${body}`;
   return { html: await render(markdown), markdown };
 }
+
+/** One sentence of Markdown, for a line of a list. */
+export const inline = async (md: string) => (await render(md)).replace(/^<p>|<\/p>\s*$/g, "");

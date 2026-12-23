@@ -9,7 +9,7 @@ import { Find, Hub, Menu } from "./icons";
 import { KeyButton } from "./key";
 
 type Item = { title: string; href: string; kind: string; name?: string; in?: string; also?: string };
-const KINDS = ["Start", "Guide", "Endpoint", "Function", "Method", "Constant", "Field", "Section", "Text"];
+const KINDS = ["Start", "Guide", "Function", "Method", "Endpoint", "Constant", "Field", "Section", "Text"];
 const HEAD: Record<string, string> = {
   Start: "Start",
   Guide: "Guides",
@@ -171,6 +171,8 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
       );
     const t = i.title.toLowerCase();
     if (i.kind === "Text") return Boolean(i.also?.toLowerCase().includes(w));
+    // "rating" is no word of the guide named migrating.
+    if (i.kind === "Guide") return ` ${t} ${i.name ?? ""}`.replace(/-/g, " ").includes(` ${w}`);
     if (t.includes(w) || t.includes(under) || i.name?.toLowerCase().includes(under)) return true;
     // A constant by its name in IGDB or its abbreviation (PS5); a field by
     // its description only once the text is a real word.
@@ -195,6 +197,7 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
   const [mac, setMac] = useState(false);
   useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform)), []);
   const ref = path?.startsWith("/reference");
+  const fns = path?.startsWith("/functions");
   const log = path?.includes("/changelog");
   return (
     <header className="top">
@@ -228,8 +231,11 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
         v{version}
       </Link>
       <nav aria-label="Sections">
-        <Link href="/guides" aria-current={!ref && !log ? "page" : undefined}>
+        <Link href="/guides" aria-current={!ref && !fns && !log ? "page" : undefined}>
           Guides
+        </Link>
+        <Link href="/functions" aria-current={fns ? "page" : undefined}>
+          Functions
         </Link>
         <Link href="/reference/games" aria-current={ref ? "page" : undefined}>
           API reference

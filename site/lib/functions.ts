@@ -1,0 +1,664 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
+export type Member = {
+  name: string;
+  optional: boolean;
+  type: string;
+  doc: string;
+  deprecated?: string;
+  /** What it can be, when its type is a name for many words: ParentRelation. */
+  values?: string[];
+};
+export type Param = {
+  name: string;
+  optional: boolean;
+  rest: boolean;
+  type: string;
+  members?: Member[];
+  values?: string[];
+};
+/** One thing igdb-kit exports or a query offers, as scripts/functions.ts reads it from the source. */
+export type Entry = {
+  name: string;
+  kind: "function" | "method" | "class" | "const";
+  /** The module it is imported from. */
+  from: string;
+  /** The class or the type that holds a method: Query, IGDBClient. */
+  of?: string;
+  file: string;
+  doc: string;
+  deprecated?: string;
+  params: Param[];
+  /** What it gives, its keys written out when they are few. */
+  returns: string;
+  /** The same by its type's name: GameRelease | null. */
+  returnsName?: string;
+  awaited?: boolean;
+  /** What the value it gives holds, when it is an object of igdb-kit. */
+  gives?: Member[];
+  givesName?: string;
+  values?: string[];
+  /** The fields a …Fields() function gives to select(). */
+  fields?: string[];
+  extends?: string;
+};
+
+/**
+ * A page of functions. An item is a name, `Class.method` for a method, with
+ * the functions that give its fields after it: "releaseDate releaseDateFields".
+ * `Class.*` is a table of all its methods.
+ */
+export type Topic = { slug: string; title: string; lead: string; items: string[] };
+
+export const TOPICS: { label: string; topics: Topic[] }[] = [
+  {
+    label: "Queries",
+    topics: [
+      {
+        slug: "client",
+        title: "Client",
+        lead: "`createIGDB()` gives the client: a query for each endpoint (`igdb.games`, `igdb.platforms`) and the methods below.",
+        items: [
+          "createIGDB",
+          "IGDBClient.batch",
+          "IGDBClient.searchAll",
+          "IGDBClient.expand",
+          "IGDBClient.defineView",
+          "IGDBClient.popularitySnapshot",
+          "IGDBClient.raw",
+        ],
+      },
+      {
+        slug: "query",
+        title: "Building a query",
+        lead: "Every endpoint of the client is a query. Each method gives a new query and changes nothing in the first; nothing is sent before `await`.",
+        items: [
+          "Query.select",
+          "Query.exclude",
+          "Query.where",
+          "Query.search",
+          "Query.sort",
+          "Query.limit",
+          "Query.offset",
+          "Query.cache",
+          "Query.linkedBy",
+          "Executable.execute",
+          "Executable.toApicalypse",
+          "defineSelection",
+          "MAX_LIMIT",
+        ],
+      },
+      {
+        slug: "rows",
+        title: "Reading rows",
+        lead: "What ends a query on any endpoint. `await` alone gives the rows, 10 by default.",
+        items: [
+          "Query.first",
+          "Query.firstOrThrow",
+          "Query.findById",
+          "Query.findByIdOrThrow",
+          "Query.findByIds",
+          "Query.findBy",
+          "GameLinkedQuery.findByGames",
+          "Query.count",
+          "Query.withCount",
+          "Query.iterate",
+          "Query.sync",
+          "Query.removed",
+        ],
+      },
+      {
+        slug: "games",
+        title: "Queries on games",
+        lead: "What `igdb.games` has on top of the other queries.",
+        items: [
+          "GamesQuery.popular",
+          "GamesQuery.weightedPopular",
+          "GamesQuery.releases",
+          "GamesQuery.family",
+          "GamesQuery.series",
+          "GamesQuery.catalog",
+          "GamesQuery.match",
+          "GamesQuery.findByExternalIds",
+          "rankChanges",
+        ],
+      },
+      {
+        slug: "conditions",
+        title: "Conditions",
+        lead: "What `where((g) => …)` can say. Each field offers the operators of its type, and `games` has filters of its own.",
+        items: [
+          "NumberFilter.*",
+          "TimestampFilter.*",
+          "StringFilter.*",
+          "BooleanFilter.*",
+          "ArrayFilter.*",
+          "NullFilter.*",
+          "NamedFilter.named",
+          "and",
+          "or",
+          "GameFilters.mainGames",
+          "GameFilters.developedBy",
+          "GameFilters.publishedBy",
+          "GameFilters.releasedIn",
+          "GameFilters.supportsLanguage",
+          "GameFilters.playableTogether",
+          "MAIN_GAME_TYPES",
+        ],
+      },
+    ],
+  },
+  {
+    label: "Showing a game",
+    topics: [
+      {
+        slug: "releases",
+        title: "Release dates",
+        lead: "From the `release_dates` of a game to the date a page shows.",
+        items: [
+          "releaseDate releaseDateFields",
+          "releasesByPlatform",
+          "regionalReleases",
+          "formatReleaseDate",
+          "releaseRegionName",
+          "eventTime eventTimeFields",
+          "toDate",
+          "toUnix",
+        ],
+      },
+      {
+        slug: "names",
+        title: "Names",
+        lead: "The title and the box art of a game for a locale.",
+        items: [
+          "localizedName localizedNameFields",
+          "localizedCover localizedCoverFields",
+          "localization",
+          "alternativeTitles alternativeNameFields",
+          "parseAlternativeName",
+        ],
+      },
+      {
+        slug: "languages",
+        title: "Languages and labels",
+        lead: "What a locale picks in IGDB, the languages of a game, and IGDB's labels in the user's language.",
+        items: [
+          "languages languageFields",
+          "supportsLanguage",
+          "languageName",
+          "countryName",
+          "resolveLocale",
+          "createLabels",
+          "Labels.label",
+          "Labels.description",
+          "Labels.entries",
+          "en",
+        ],
+      },
+      {
+        slug: "images",
+        title: "Images and logos",
+        lead: "The picture to show, and its address at the size the page needs.",
+        items: [
+          "imageUrl",
+          "imageSrcSet",
+          "bestImage bestImageFields coverFields",
+          "bestLogo logoFields",
+          "artworkType",
+        ],
+      },
+      {
+        slug: "companies",
+        title: "Companies",
+        lead: "Who made a game, and in which role.",
+        items: ["companies companyFields"],
+      },
+      {
+        slug: "links",
+        title: "Stores and links",
+        lead: "The store pages, sites, videos and store ids of a game.",
+        items: [
+          "storeLinks storeLinkFields",
+          "localizeStoreUrl",
+          "storeOf",
+          "parseStoreUrl",
+          "externalIds externalIdFields",
+          "externalId",
+          "websiteLinks websiteLinkFields",
+          "wikipediaLink wikipediaLinkFields",
+          "videoLinks videoLinkFields",
+        ],
+      },
+      {
+        slug: "ratings",
+        title: "Ratings and age ratings",
+        lead: "The score to show with its number of votes, and the age rating of the user's country.",
+        items: ["ratingOf ratingFields", "ageRating ageRatingFields", "ageRatings"],
+      },
+      {
+        slug: "play",
+        title: "Playtime and players",
+        lead: "How long a game takes, with how many players, and the versions of a console.",
+        items: [
+          "timeToBeat timeToBeatFields",
+          "playtimes",
+          "formatPlaytime",
+          "multiplayer multiplayerFields",
+          "platformVersions platformVersionFields",
+        ],
+      },
+      {
+        slug: "relations",
+        title: "Related games",
+        lead: "Editions, DLCs, remakes and franchises, read on the rows you already have.",
+        items: [
+          "gameKind gameKindFields",
+          "parentGame parentGameFields",
+          "relatedGames relatedGameFields",
+          "groupByParent",
+          "franchisesOf franchiseFields",
+          "duplicateCandidates duplicateFields",
+        ],
+      },
+    ],
+  },
+  {
+    label: "On a server",
+    topics: [
+      {
+        slug: "errors",
+        title: "Errors",
+        lead: "Every error igdb-kit throws is an `IGDBError`, so one `catch` tells them from yours.",
+        items: [
+          "IGDBError",
+          "QueryError",
+          "NotFoundError",
+          "RateLimitError",
+          "QueueFullError",
+          "PayloadTooLargeError",
+          "QueryTimeoutError",
+          "NetworkError",
+          "AuthError",
+          "TierError",
+          "WebhookError",
+          "errorFromResponse",
+        ],
+      },
+      {
+        slug: "stores",
+        title: "Cache, tokens and rate limit",
+        lead: "Where the client keeps its answers, its token and its place in IGDB's quota: in memory by default, in Redis when several processes share them.",
+        items: [
+          "memoryCache",
+          "memoryTokenStore",
+          "sharedLimiter",
+          "LocalLimiter",
+          "redisCache",
+          "redisTokenStore",
+          "redisLimiter",
+          "RedisLimiter",
+          "redisCommand",
+        ],
+      },
+      {
+        slug: "webhooks",
+        title: "Webhooks",
+        lead: "Registering webhooks with `igdb.webhooks`, and receiving what IGDB sends.",
+        items: [
+          "Webhooks.ensure",
+          "Webhooks.register",
+          "Webhooks.list",
+          "Webhooks.get",
+          "Webhooks.test",
+          "Webhooks.delete",
+          "webhookRouter",
+          "WebhookRouter.on",
+          "webhookHandler",
+          "parseWebhook",
+        ],
+      },
+      {
+        slug: "proxy-mcp",
+        title: "Proxy and MCP server",
+        lead: "IGDB for a browser through your own server, and for an assistant.",
+        items: ["igdbProxy", "createMcpServer", "serveLines", "MCP_PROTOCOL_VERSIONS"],
+      },
+      {
+        slug: "schema",
+        title: "Schema",
+        lead: "IGDB's endpoints and fields as data, with no request.",
+        items: [
+          "endpointSchema",
+          "endpointNames",
+          "jsonSchema",
+          "gameLink",
+          "REFERENCE_ENDPOINTS",
+          "REFERENCE_TTL_MS",
+          "SEARCH_KINDS",
+          "MAX_BLOCKS",
+        ],
+      },
+    ],
+  },
+];
+
+/** Exported or public, and on no page: what a reader meets under another name. */
+export const LEFT_OUT: Record<string, string> = {
+  "Executable.then": "await",
+  "Executable.catch": "as on any promise",
+  "Executable.finally": "as on any promise",
+  "Task.*": "as on any query",
+  "Single.*": "as on any query",
+  "SingleOrThrow.*": "as on any query",
+  "Count.*": "as on any query",
+  "WithCount.*": "as on any query",
+  "View.*": "the methods of a query, on the rows of a view",
+  "Condition.*": "and() and or()",
+  Executable: "what every query is",
+  Query: "its methods have their pages",
+  GamesQuery: "its methods have their page",
+  GameLinkedQuery: "findByGames()",
+  Single: "what first() gives",
+  SingleOrThrow: "what firstOrThrow() gives",
+  Count: "what count() gives",
+  WithCount: "what withCount() gives",
+  Task: "what is sent at await",
+  View: "defineView()",
+  Condition: "what an operator gives",
+  Webhooks: "igdb.webhooks",
+  WebhookRouter: "webhookRouter()",
+};
+
+const FILTERS: Record<string, string> = {
+  NumberFilter: "Numbers",
+  TimestampFilter: "Dates",
+  StringFilter: "Texts",
+  BooleanFilter: "Yes or no",
+  ArrayFilter: "Lists",
+  NullFilter: "Any field",
+};
+
+let read: Promise<Entry[]> | null = null;
+export const entries = (): Promise<Entry[]> =>
+  (read ??= readFile(path.join(process.cwd(), "public", "functions.json"), "utf8").then((t) =>
+    JSON.parse(t),
+  ));
+
+const keyOf = (e: Entry) => (e.of ? `${e.of}.${e.name}` : e.name);
+const allTopics = TOPICS.flatMap((g) => g.topics);
+export const topicOf = (slug: string) => allTopics.find((t) => t.slug === slug);
+/** `Class.*`'s section takes the name a reader knows: Numbers, Dates. */
+const groupOf = (item: string) => FILTERS[item.replace(/\.\*$/, "")] ?? item;
+const idOf = (item: string) =>
+  item.endsWith(".*") ? groupOf(item).toLowerCase().replace(/ /g, "-") : (item.split(".").at(-1) ?? item);
+const callable = (e?: Entry) => e?.kind === "function" || e?.kind === "method";
+
+/** Where each function and method is described: `releaseDate` → /functions/releases#releaseDate. */
+export async function functionPages() {
+  const all = await entries();
+  const out = new Map<string, string>();
+  const put = (name: string, href: string) => {
+    if (!out.has(name)) out.set(name, href);
+  };
+  for (const t of allTopics)
+    for (const item of t.items)
+      for (const one of item.split(" ")) {
+        const href = `/functions/${t.slug}#${idOf(one)}`;
+        if (one.endsWith(".*")) for (const e of all.filter((x) => `${x.of}.*` === one)) put(e.name, href);
+        // get(), list() and delete() say nothing alone: igdb.webhooks.get().
+        else put(one.replace(/^Webhooks\./, "webhooks.").replace(/^[A-Z]\w*\./, ""), href);
+      }
+  return out;
+}
+
+const plainType = (t: string) =>
+  t.length <= 60 && !/^[A-Z](\[\])?$|=>|[A-Z]\w* &|^\w+Path|extends|^\{/.test(t);
+/** Only the types that say something in a call: not `game: G & Requires<…>`. */
+const KNOWN = /^(number|string|boolean|Locale|Date|"|\(|DateInput|EndpointName|ImageSize)/;
+
+/** The call as a reader types it: releaseDate(game, { region?, locale? }). */
+export function signature(e: Entry, typed = true) {
+  if (!callable(e)) return e.name;
+  const args = e.params.map((p) => {
+    const name = `${p.rest ? "..." : ""}${p.name}`;
+    if (p.members && p.members.length <= 6)
+      return `{ ${p.members.map((m) => `${m.name}${m.optional ? "?" : ""}`).join(", ")} }`;
+    const type = typed && !p.members && plainType(p.type) && KNOWN.test(p.type) ? `: ${p.type}` : "";
+    return `${name}${p.optional ? "?" : ""}${type}`;
+  });
+  return `${e.name}(${args.join(", ")})`;
+}
+
+const code = (t: string) => `\`${t}\``;
+const cell = (t: string) => t.replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|");
+const html = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+/** A row of options, of keys or of operators: a name, its type, what it is. */
+type Row = { name: string; type: string; doc: string };
+/**
+ * The page has a line for each: the name over its type, and its text beside
+ * them, under them on a phone, where the three columns of a table said « Type »
+ * and « What it is » on every row. Copy page keeps the table.
+ */
+type Writer = {
+  call: (text: string) => string;
+  anchor: (id: string) => string;
+  rows: (head: string, of: Row[]) => string;
+};
+const PAGE: Writer = {
+  call: (t) => `<p class="call"><code>${html(t)}</code></p>`,
+  anchor: (id) => `<span id="${id}"></span>`,
+  rows: (head, of) =>
+    `<dl class="opts" aria-label="${head}">\n${of
+      .map(
+        (r) =>
+          `<div><dt><code>${html(r.name)}</code>${r.type ? ` <span class="ty">${typeHtml(r.type)}</span>` : ""}</dt><dd>\n\n${r.doc}\n\n</dd></div>`,
+      )
+      .join("\n")}\n</dl>`,
+};
+const TEXT: Writer = {
+  call: (t) => `\`\`\`ts\n${t}\n\`\`\``,
+  anchor: () => "",
+  rows: (head, of) => {
+    const typed = of.some((r) => r.type);
+    const line = (r: Row) =>
+      `| ${[code(cell(r.name)), ...(typed ? [r.type && code(cell(r.type))] : []), cell(r.doc)].join(" | ")} |`;
+    return `| ${head} |${typed ? " Type |" : ""} |\n|---|${typed ? "---|" : ""}---|\n${of.map(line).join("\n")}`;
+  },
+};
+/** A union goes to the next line between two of its types, and « } » never alone. */
+const typeHtml = (t: string) =>
+  t
+    .replace(/ \}/g, "\u00a0}")
+    .replace(/\}\[\]/g, "}\u2060[]")
+    .split(/ (?=\| )/)
+    .map((x) => `<span>${html(x)}</span>`)
+    .join(" ");
+/** R, what was selected, says nothing to a reader: the text beside it does. */
+const plain = (type: string) =>
+  /^[A-Z]$|^[A-Z] & /.test(type)
+    ? ""
+    : type
+        .replace(/^[A-Z]\[\]$|^\[[A-Z], [A-Z]\]$/, "array")
+        .replace(/^[A-Z](?= \| null$)/, "object")
+        .replace(/<[A-Z]>/g, "");
+
+const rowOf = (m: Member): Row => ({
+  name: `${m.name}${m.optional ? "?" : ""}`,
+  type: plain(m.type),
+  doc: [m.doc.split("\n\n```")[0], m.values && `${oneOf(m.values)}.`].filter(Boolean).join(" "),
+});
+const list = (names: string[]) =>
+  names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+const oneOf = (values: string[]) => `One of ${values.map((v) => code(`"${v}"`)).join(", ")}`;
+
+/** A comment in the order a reader needs it: what it does, an example, then the rest. */
+function told(doc: string) {
+  const blocks = doc.match(/```[\s\S]*?```/g) ?? [];
+  const text = doc.replace(/```[\s\S]*?```/g, "").trim();
+  const [head = "", ...rest] = text.split(/\n\s*\n/);
+  const lead = first(head);
+  const more = [flat(head).slice(lead.length).trim(), ...rest.map((x) => x.trim())].filter(Boolean);
+  return { lead, blocks, more };
+}
+const flat = (t: string) => t.replace(/\s+/g, " ").trim();
+/** The first sentence: a period inside code, or after "e.g", does not end it. */
+const first = (paragraph: string) =>
+  /^((?:`[^`]*`|\([^)]*\)|[^`])*?[.!?])(?= [A-Z`"]|$)/.exec(flat(paragraph))?.[1] ?? flat(paragraph);
+
+/** What a call gives, in words when its type is a class a reader never names. */
+const GIVES: Record<string, string> = {
+  "Expanded[]": "the rows, each id under `key` replaced by its entity.",
+  RelatedGames:
+    "`parent`, as `parentGame()` gives it, and a list for each relation: `dlcs`, `expansions`, `standalone_expansions`, `remakes`, `remasters`, `expanded_games`, `ports`, `forks` and `bundles`.",
+  "R | null": "the row, or `null`.",
+  R: "the row.",
+  "R[]": "the rows, as selected.",
+  "Map<number, R[]>": "a `Map` from each id to its rows.",
+  "Map<string, R>": "a `Map` from each id found to its game.",
+  "AsyncGenerator<R>": "the rows one by one, for `for await`.",
+  "AsyncGenerator<R[]>": "the rows a page at a time, for `for await`.",
+};
+const SILENT = new Set([
+  "this",
+  "QueryOf",
+  "Condition",
+  "View",
+  "Selection",
+  "void",
+  "T",
+  "",
+  "BestImageFields",
+  "ItemOf | null",
+  "IGDBClient",
+  "BatchResult",
+]);
+
+/** What the page has said already, so that it says it once. */
+type Said = {
+  gives: Map<string, string>;
+  values: Map<string, string>;
+  options: { of: string; has: Map<string, string> }[];
+};
+
+function section(
+  e: Entry,
+  helpers: Entry[],
+  said: Said,
+  from: string | undefined,
+  view: Writer,
+  guide?: Guide,
+) {
+  const { gives: shown, options: seen } = said;
+  const { lead, blocks, more } = told(e.doc);
+  const call = signature(e);
+  const out: string[] = [];
+  if (e.from !== from && e.kind !== "method") out.push(`From ${code(e.from)}.`);
+  // first() under « first() » says nothing more.
+  if (callable(e) && e.params.length) out.push(view.call(call));
+  out.push(lead, ...blocks, ...more);
+  for (const p of e.params) {
+    if (p.values) {
+      const key = p.values.join();
+      const before = said.values.get(key);
+      if (before) out.push(`${code(p.name)} takes the same values as in ${code(`${before}()`)}.`);
+      // Said by the text of the function already, with more on each.
+      else if (!p.values.every((v) => e.doc.includes(`\`${v}\``)))
+        out.push(`${code(p.name)} is one of ${p.values.map((v) => code(`"${v}"`)).join(", ")}.`);
+      if (!before) said.values.set(key, e.name);
+    }
+    if (!p.members?.length) continue;
+    const several = e.params.filter((x) => x.members?.length).length > 1;
+    // releasesByPlatform() takes the options of releaseDate(): said, not repeated.
+    const from = seen.find((x) => p.members?.every((m) => x.has.get(m.name) === m.doc && m.doc));
+    if (from && p.members.length > 1) {
+      const names = p.members.map((m) => code(m.name));
+      out.push(`${list(names)} are those of ${code(`${from.of}()`)}.`);
+    } else {
+      seen.push({ of: e.name, has: new Map(p.members.map((m) => [m.name, m.doc])) });
+      out.push(view.rows(several ? p.name : "Option", p.members.map(rowOf)));
+    }
+  }
+  for (const f of helpers) {
+    // The list says what the first sentence would: which fields.
+    const { lead: which, more: rest } = told(f.doc);
+    const list = f.fields?.map(code).join(", ");
+    out.push(
+      `${view.anchor(f.name)}**Select its fields** with ${code(`...${signature(f)}`)}${list ? `: ${list}.` : `. ${which}`}`,
+      ...rest,
+    );
+  }
+  const given = e.returnsName ?? "";
+  if (GIVES[given]) out.push(`**Returns** ${GIVES[given]}`);
+  else if (callable(e) && !SILENT.has(given)) {
+    const name = e.givesName ?? "";
+    const before = shown.get(name);
+    if (before) out.push(`**Returns** ${code(given)}, the same as ${code(`${before}()`)}.`);
+    else if (e.gives?.length) {
+      shown.set(name, e.name);
+      const what = { "": "an object", "[]": "an array of objects" }[given] ?? code(given);
+      out.push(`**Returns** ${what}:`, view.rows("Key", e.gives.map(rowOf)));
+    } else out.push(`**Returns** ${code(e.returns)}.${e.values ? ` ${oneOf(e.values)}.` : ""}`);
+  }
+  const own = e.kind === "class" ? e.gives?.filter((m) => m.name !== "name") : undefined;
+  if (own?.length) out.push(view.rows("Property", own.map(rowOf)));
+  if (guide) out.push(`In the guides: [${guide.title}](/guides/${guide.slug}#${guide.id}).`);
+  return out.filter(Boolean).join("\n\n");
+}
+
+/** Where a guide teaches a function. */
+export type Guide = { slug: string; title: string; id: string };
+export async function topicText(slug: string, forPage: boolean, taught = new Map<string, Guide>()) {
+  const topic = topicOf(slug);
+  if (!topic) throw new Error(`No topic ${slug}`);
+  const all = await entries();
+  const byKey = new Map(all.map((e) => [keyOf(e), e]));
+  const get = (key: string) => {
+    const e = byKey.get(key);
+    if (!e) throw new Error(`${slug} names ${key}, which igdb-kit does not have`);
+    return e;
+  };
+  const view = forPage ? PAGE : TEXT;
+  // The module most of the page comes from; what comes from another says so. A method is not imported.
+  const modules = new Map<string, string[]>();
+  for (const item of topic.items) {
+    const e = item.endsWith(".*") ? undefined : get(item.split(" ")[0] ?? item);
+    if (e && e.kind !== "method")
+      modules.set(e.from, [...(modules.get(e.from) ?? []), code(`${e.name}${callable(e) ? "()" : ""}`)]);
+  }
+  const [[from] = [""], ...others] = [...modules].toSorted(([, a], [, b]) => b.length - a.length);
+  const rest = others.map(([module, names]) => `${list(names)} from ${code(module)}`);
+  const imported = from && ` Imported from ${code(from)}${rest.length ? `, but ${list(rest)}` : ""}.`;
+  const said: Said = { gives: new Map(), values: new Map(), options: [] };
+  const parts = topic.items.map((item) => {
+    const [main = item, ...fields] = item.split(" ");
+    if (main.endsWith(".*")) {
+      const list = all.filter((e) => `${e.of}.*` === main && !e.deprecated);
+      const rows = list.map((e) => ({ name: signature(e, false), type: "", doc: e.doc }));
+      return `## ${groupOf(main)}\n\n${view.rows("Operator", rows)}`;
+    }
+    const e = get(main);
+    return `## ${e.name}${callable(e) ? "()" : ""}\n\n${section(e, fields.map(get), said, from, view, taught.get(e.name))}`;
+  });
+  return `# ${topic.title}\n\n${topic.lead}${imported}\n\n${parts.join("\n\n")}\n`;
+}
+
+/** The page's sections, for its menu and the list of every function. */
+export async function topicEntries(topic: Topic) {
+  const all = await entries();
+  return topic.items.map((item) => {
+    const main = item.split(" ")[0] ?? item;
+    const e = main.endsWith(".*") ? undefined : all.find((x) => keyOf(x) === main);
+    const names = main.endsWith(".*") ? all.filter((x) => `${x.of}.*` === main).map((x) => x.name) : [];
+    return {
+      id: idOf(main),
+      title: e ? `${e.name}${callable(e) ? "()" : ""}` : groupOf(main),
+      text: e ? summary(e) : [...new Set(names)].map((n) => `\`${n}()\``).join(", "),
+      code: Boolean(e),
+    };
+  });
+}
+
+/** The first sentence of a function's comment, for the list of them all. */
+export const summary = (e: Entry) => told(e.doc).lead.replace(/:( .*)?$/, ".");

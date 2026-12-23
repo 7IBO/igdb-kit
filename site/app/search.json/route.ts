@@ -4,6 +4,7 @@
 // and each section of a guide with its words, for a full-text match.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { TOPICS, topicEntries } from "@/lib/functions";
 import { DOCS, guideOrder, guides, slugOf } from "@/lib/md";
 import { allEndpoints, fields } from "@/lib/schema";
 
@@ -12,7 +13,7 @@ export const dynamic = "force-static";
 export type Entry = {
   title: string;
   href: string;
-  kind: "Method" | "Field" | "Constant" | "Text";
+  kind: "Function" | "Method" | "Field" | "Constant" | "Text";
   in?: string;
   /** Words that find the entry without being its title. */
   also?: string;
@@ -57,6 +58,25 @@ export async function GET() {
             in: g.title,
           });
       }
+    }
+  }
+  // A function's own page is where a search for it goes; what the guides
+  // name and igdb-kit does not export keeps its first mention.
+  for (const t of TOPICS.flatMap((g) => g.topics)) {
+    // "releaseDate releaseDateFields": the fields are told under their function.
+    for (const f of t.items.flatMap((i) => i.split(" ").slice(1))) {
+      methods.delete(f);
+      out.push({ title: `${f}()`, href: `/functions/${t.slug}#${f}`, kind: "Function", in: t.title });
+    }
+    for (const e of await topicEntries(t)) {
+      methods.delete(e.title.replace("()", ""));
+      out.push({
+        title: e.title,
+        href: `/functions/${t.slug}#${e.id}`,
+        kind: "Function",
+        in: t.title,
+        also: e.text.replace(/`/g, ""),
+      });
     }
   }
   out.push(...methods.values());

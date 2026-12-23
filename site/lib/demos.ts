@@ -89,7 +89,7 @@ export const DEMOS: Record<string, Demo> = {
       }),
   },
   "search-zelda": {
-    find: 'igdb.searchAll("zelda"',
+    find: 'const onSwitch = await igdb.searchAll("zelda"',
     run: (igdb) =>
       igdb.searchAll("zelda", {
         kinds: ["game"],
@@ -151,7 +151,7 @@ export const DEMOS: Record<string, Demo> = {
       Object.fromEntries(await igdb.game_time_to_beats.select("normally").findByGames([1942, 1020])),
   },
   family: {
-    find: ".family(1942)",
+    find: '.select("name", "cover.image_id").family(1942)',
     run: async (igdb) => {
       const [family, zelda, fromSoftware, ubisoft] = await Promise.all([
         igdb.games.select("name", "cover.image_id").family(1942),
@@ -178,7 +178,7 @@ export const DEMOS: Record<string, Demo> = {
         .findById(1942),
   },
   expand: {
-    find: 'igdb.expand(games, "platforms"',
+    find: "const withPlatforms = await igdb.expand",
     run: async (igdb) => {
       const games = await igdb.games.select("name", "platforms", "genres").limit(500);
       return igdb.expand(games, "platforms", igdb.platforms.select("name", "abbreviation"));

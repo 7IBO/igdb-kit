@@ -1286,14 +1286,10 @@ li {
 .prose :not(pre) > code {
   overflow-wrap: break-word;
 }
-/* Whole on its line, and cut only when wider than the line itself. */
+/* Whole on its line, with the bracket before it and the comma after it: an
+   inline-block left « ( » alone at the end of a line. lib/md.ts gives it to
+   30 characters at most, which hold on a 320 px screen. */
 .prose code.nb {
-  display: inline-block;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-.prose td code.nb {
-  overflow-wrap: normal;
   white-space: nowrap;
 }
 .doc > * {
@@ -1587,9 +1583,8 @@ li {
 .cn-v {
   font: 12.5px / 20px var(--font-geist-mono);
 }
-.cn-up {
-  display: block;
-  margin-left: calc(2ch - var(--in));
+.cn-up .cn {
+  margin-left: var(--in);
 }
 .prose a.fn {
   text-decoration: none;
@@ -2642,6 +2637,95 @@ pre.code .cs,
 .consts code {
   overflow-wrap: break-word;
   white-space: normal;
+}
+/* A function as a reader calls it, on a line of its own under its name. */
+.prose .call {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--s1);
+  font-size: 13px;
+  line-height: 20px;
+}
+.prose .call code {
+  padding: 0;
+  background: none;
+  color: var(--tx);
+  overflow-wrap: anywhere;
+}
+.prose h2.mono {
+  font-family: var(--font-geist-mono);
+}
+/* The options of a call, the keys it returns, the operators of a type: the
+   name over its type, the text beside them; under them on a phone. */
+.prose .opts {
+  margin: 16px 0;
+}
+.opts > div {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: 2px 24px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.opts dt {
+  min-width: 0;
+}
+.opts dt code {
+  padding: 0;
+  background: none;
+  overflow-wrap: anywhere;
+}
+.opts .ty {
+  display: block;
+  font: 12px / 18px var(--font-geist-mono);
+  color: var(--tx3);
+}
+.opts .ty > span {
+  overflow-wrap: anywhere;
+}
+.opts dd {
+  margin: 0;
+  color: var(--tx2);
+}
+.prose .opts dd p {
+  margin: 0;
+}
+.prose .opts dd p + p {
+  margin-top: 8px;
+}
+@media (max-width: 760px) {
+  .opts > div {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px 0;
+    font-size: 16px;
+  }
+}
+.prose h2 > a {
+  color: inherit;
+}
+/* Every function on one page: its name, then its first sentence. */
+.prose .fn-ix {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.fn-ix li {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: 4px 24px;
+  margin: 0;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  color: var(--tx2);
+}
+@media (max-width: 760px) {
+  .fn-ix li {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px 0;
+  }
 }
 /* An enum's values, in as many columns as hold a name and its id. */
 .prose .enum-v {

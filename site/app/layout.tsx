@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { TopBar } from "@/components/client/shell";
-import { functions, guides } from "@/lib/md";
+import { guides } from "@/lib/md";
 import { allEndpoints, KIT, title } from "@/lib/schema";
 import { HOME } from "@/lib/seo";
 import { NAME, OPEN, SITE } from "@/lib/site";
@@ -16,8 +16,6 @@ export const metadata: Metadata = {
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const g = await guides();
-  const fns = await functions();
-  const gt = new Map(g.map((x) => [x.slug, x.title]));
   const items = [
     { title: "Getting started", href: "/", kind: "Start" },
     ...g.map((x) => ({ title: x.title, name: x.slug, href: `/guides/${x.slug}`, kind: "Guide" })),
@@ -29,13 +27,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
         in: x.title,
       })),
     ),
-    ...[...fns].map(([fn, slug]) => ({
-      title: `${fn}()`,
-      name: fn,
-      href: `/guides/${slug}#fn-${fn}`,
-      kind: "Function",
-      in: gt.get(slug),
-    })),
+    { title: "All functions", name: "functions helpers methods", href: "/functions", kind: "Start" },
     { title: "Enums", name: "constants", href: "/reference/enums", kind: "Endpoint" },
     ...allEndpoints.map((e) => ({
       title: title(e),

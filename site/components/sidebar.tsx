@@ -1,15 +1,17 @@
 import Link from "next/link";
+import { Fragment } from "react";
+import { TOPICS } from "@/lib/functions";
 import { guideOrder } from "@/lib/md";
 import { allEndpoints, mostUsed, sideGroups, title } from "@/lib/schema";
 import { SideFilter } from "./client/shell";
 
-/** The guides' menu on a page of text, the endpoints' on the reference. */
+/** The guides' menu on a page of text, the topics' on the functions, the endpoints' on the reference. */
 export function Sidebar({
   kind,
   active,
   guides,
 }: {
-  kind: "guides" | "reference";
+  kind: "guides" | "functions" | "reference";
   active: string;
   guides: { slug: string; title: string }[];
 }) {
@@ -30,6 +32,9 @@ export function Sidebar({
         <Link href="/guides" aria-current={kind === "guides" && active !== "changelog" ? "page" : undefined}>
           Guides
         </Link>
+        <Link href="/functions" aria-current={kind === "functions" ? "page" : undefined}>
+          Functions
+        </Link>
         <Link href="/reference" aria-current={kind === "reference" ? "page" : undefined}>
           API reference
         </Link>
@@ -46,6 +51,24 @@ export function Sidebar({
           {sorted.map((g) => link(`/guides/${g.slug}`, g.title, `guide:${g.slug}`))}
           <h4>Project</h4>
           {link("/changelog", "Changelog", "changelog")}
+        </>
+      ) : kind === "functions" ? (
+        <>
+          {link("/functions", "All functions", "functions")}
+          {/* The filter finds a page by the functions it holds. */}
+          {TOPICS.map((g) => (
+            <Fragment key={g.label}>
+              <h4>{g.label}</h4>
+              {g.topics.map((t) =>
+                link(
+                  `/functions/${t.slug}`,
+                  t.title,
+                  `fn:${t.slug}`,
+                  `${t.title} ${t.items.join(" ").replace(/\b[A-Z]\w+\./g, "")}`,
+                ),
+              )}
+            </Fragment>
+          ))}
         </>
       ) : (
         <>
