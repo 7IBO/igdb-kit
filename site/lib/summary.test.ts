@@ -11,8 +11,8 @@ const call = (cached: boolean) => ({ cached });
 test("a run's requests are the ones that reached IGDB", () => {
   expect(requests([call(false)])).toBe("1 request");
   expect(requests([call(false), call(false)])).toBe("2 requests");
-  expect(requests([call(true), call(false)])).toBe("1 request, 1 answer from cache");
-  expect(requests([call(true), call(true)])).toBe("0 requests, from cache");
+  expect(requests([call(true), call(false)])).toBe("1 request, 1 from cache");
+  expect(requests([call(true), call(true)])).toBe("0 requests, 2 from cache");
   // A multiquery of six is one request.
   expect(requests([call(false)], 6)).toBe("6 queries in 1 request");
 });

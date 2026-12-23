@@ -4,6 +4,7 @@ import type { KitError, Result } from "@/lib/answer";
 import { openKeyMenu } from "@/lib/creds";
 import { KEY_REFUSED, runLive } from "@/lib/relay";
 import { count, plural, requests } from "@/lib/summary";
+import { Calls } from "./calls";
 import { Braces, Check, Chevron, Copy, Find, Fold } from "./icons";
 import { JsonView, TypeView } from "./json";
 import { Seg } from "./seg";
@@ -171,13 +172,7 @@ export function ResponsePanel() {
           </>
         )}
       </span>
-      {res.trace.map((t, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: two calls can be the same, and their order never moves
-        <span key={`${t.name}${i}`} className="block">
-          <b className="mono">{t.name}</b> {t.cached ? "from cache" : `${t.ms} ms`}, {t.size}
-          <span className="tip-k">{t.detail}</span>
-        </span>
-      ))}
+      <Calls trace={res.trace} />
       {res.trace.length > 1 && (
         <span className="block">{res.trace.reduce((n, t) => n + t.ms, 0)} ms in all.</span>
       )}
@@ -365,7 +360,6 @@ export function ResponsePanel() {
               sent={sent}
               endpoint={at.endpoint}
               bodies={false}
-              lead={false}
               open={open}
               onOpen={(i) => {
                 setOpen(i);

@@ -227,7 +227,9 @@ export function JsonView({
                 <b>image_id</b>, the image on IGDB&apos;s CDN
                 <Cover id={v} size={imageSize(ep)} />
               </>,
+              false,
             )}
+            tabIndex={-1}
           >
             {s}
           </span>
@@ -416,14 +418,15 @@ export function JsonView({
     );
   };
   node(data, "$", null, endpoint, 0, true);
-  // One Tab stop for the answer, as in a tree: the arrows go from fold to fold.
+  // One Tab stop for the answer, as in a tree: the arrows go from fold to
+  // fold, through the images, whose bubble shows them.
   const step = (e: React.KeyboardEvent) => {
     const d = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
-    const folds = [...(box.current?.querySelectorAll<HTMLElement>("button.fold") ?? [])];
-    const i = folds.indexOf(e.target as HTMLElement);
+    const stops = [...(box.current?.querySelectorAll<HTMLElement>("button.fold, .hv") ?? [])];
+    const i = stops.indexOf(e.target as HTMLElement);
     if (!d || i < 0) return;
     e.preventDefault();
-    folds[i + d]?.focus();
+    stops[i + d]?.focus();
   };
   return (
     <>
@@ -483,6 +486,7 @@ export function TypeView({ endpoint }: { endpoint: string }) {
               <br />
               {f.description}
             </>,
+            false,
           )
         : {})}
     >

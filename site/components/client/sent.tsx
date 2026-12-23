@@ -15,7 +15,6 @@ export function SentList({
   open,
   onOpen,
   bodies = true,
-  lead = true,
   json,
 }: {
   sent: Exchange[];
@@ -25,26 +24,11 @@ export function SentList({
   onOpen: (i: number | null) => void;
   /** False where the code panel above already shows each body. */
   bodies?: boolean;
-  /** False under a bar that already counts the requests. */
-  lead?: boolean;
   /** The find box and the folds of the bar, for the answer shown. */
   json?: JsonTools;
 }) {
-  const grouped = sent.some((e) => e.grouped);
   return (
     <div className="sent">
-      {lead && (
-        <p className="sent-lead">
-          {sent.length === 1 ? (
-            <>Without igdb-kit, this is the request to write and send by hand, and IGDB's answer to it.</>
-          ) : (
-            <>
-              Without igdb-kit, these are <b>{sent.length} queries</b> to write and join by hand.
-            </>
-          )}
-          {grouped && " igdb-kit grouped some into multiqueries, which count as one request each."}
-        </p>
-      )}
       <ol>
         {sent.map((e, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: two requests can be the same, and their order never moves

@@ -1,21 +1,25 @@
 "use client";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import type { Trace } from "@/lib/answer";
 import { readCreds } from "@/lib/creds";
 import type { Exchange } from "@/lib/exchanges";
-import { UNREACHED } from "@/lib/relay";
+import { traceOf, UNREACHED } from "@/lib/relay";
 import { fill } from "@/lib/same-rows";
-import { requests } from "@/lib/summary";
+import { plural, requests } from "@/lib/summary";
 import type { RequestLog } from "../../../packages/igdb-kit/src/index.ts";
+import { Calls } from "./calls";
 import { JsonView } from "./json";
 import { Seg } from "./seg";
 import { SentList } from "./sent";
+import { useTip } from "./tip";
 
 type Answer = {
   data?: unknown;
   error?: string | { name: string; message: string };
   calls: RequestLog[];
   sent: Exchange[];
+  trace?: Trace[];
   ms?: number;
 };
 
@@ -23,13 +27,31 @@ type Answer = {
 function Out({ a, part }: { a: Answer | "busy"; part?: string }) {
   const [view, setView] = useState<"kit" | "raw">("kit");
   const [open, setOpen] = useState<number | null>(null);
+  const { el, hov } = useTip();
   if (a === "busy") return <div className="px-4 py-3 text-sm text-muted-foreground">Running</div>;
   const raw = view === "raw";
+  const rows = Array.isArray(a.data) ? plural(a.data.length, "row") : "";
+  const details = (
+    <>
+      <span className="mb-1 block">
+        {raw
+          ? a.sent.length === 1
+            ? "The request to write and send by hand without igdb-kit, and IGDB's answer to it."
+            : `The ${a.sent.length} queries to write, send and join by hand without igdb-kit.`
+          : "What the example's code gets."}
+        {a.sent.some((e) => e.grouped) &&
+          " igdb-kit grouped some into multiqueries, which count as one request each."}
+      </span>
+      <Calls trace={a.trace ?? []} />
+      {a.ms !== undefined && a.calls.length > 1 && <span className="block">{a.ms} ms in all.</span>}
+    </>
+  );
   return (
     <div className="text-sm">
+      {el}
       {/* The same head and foot as on a reference page. */}
       {a.sent.length > 0 && (
-        <div className="panel-head">
+        <div className="panel-head resp-head">
           <Seg
             label="Answer"
             options={[
@@ -40,12 +62,15 @@ function Out({ a, part }: { a: Answer | "busy"; part?: string }) {
             onChange={setView}
           />
           <span className={a.error && !raw ? "status bad" : "status"} />
+          {part && (
+            <code
+              className="note font-mono"
+              {...hov("The block holds several examples: this is the answer to the first one.")}
+            >
+              {part}
+            </code>
+          )}
         </div>
-      )}
-      {part && (
-        <p className="m-0 px-4 pt-3 text-muted-foreground">
-          The answer to <code className="font-mono">{part}</code>, the first example of the block.
-        </p>
       )}
       {raw ? (
         <SentList
@@ -65,9 +90,8 @@ function Out({ a, part }: { a: Answer | "busy"; part?: string }) {
       )}
       {a.sent.length > 0 && (
         <div className="panel-foot resp-foot">
-          <span className="note">
-            {requests(a.calls, a.sent.length)}
-            {a.ms !== undefined ? ` · ${a.ms} ms` : ""}
+          <span className="note sum" {...hov(details)}>
+            {[rows, requests(a.calls, a.sent.length)].filter(Boolean).join(" · ")}
           </span>
         </div>
       )}
@@ -96,7 +120,7 @@ export function Runs({ root }: { root: React.RefObject<HTMLElement | null> }) {
         const json = await res.json();
         const a: Answer = Array.isArray(json)
           ? { error: json[0]?.cause, calls: [], sent: [] }
-          : { ...json, sent: fill(json.sent, json.data) };
+          : { ...json, sent: fill(json.sent, json.data), trace: traceOf(json.calls, creds !== null) };
         setAnswers((x) => ({ ...x, [demo]: a }));
       } catch {
         setAnswers((x) => ({ ...x, [demo]: { error: UNREACHED, calls: [], sent: [] } }));

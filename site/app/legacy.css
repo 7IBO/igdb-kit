@@ -2265,13 +2265,6 @@ html {
   color: var(--err);
 }
 /* The requests a developer would send without igdb-kit, in order. */
-.sent-lead {
-  margin: 0;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--line);
-  font-size: 12px;
-  color: var(--tx3);
-}
 .sent ol {
   margin: 0;
   padding: 0;

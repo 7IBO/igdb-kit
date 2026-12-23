@@ -14,6 +14,6 @@ export function requests(calls: { cached: boolean }[], queries = calls.length) {
   const asked = calls.filter((c) => !c.cached).length;
   const cached = calls.length - asked;
   const n = plural(asked, "request");
-  if (cached) return asked ? `${n}, ${plural(cached, "answer")} from cache` : `${n}, from cache`;
+  if (cached) return `${n}, ${count(cached)} from cache`;
   return queries > asked ? `${plural(queries, "query", "queries")} in ${n}` : n;
 }
