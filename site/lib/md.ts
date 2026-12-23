@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { Marked } from "marked";
+import { Marked, type Token } from "marked";
 import { createHighlighter } from "shiki";
 import { breaks } from "./breaks";
 import { DEMOS, demoFor } from "./demos";
@@ -110,7 +110,7 @@ export async function functionTopic(slug: string) {
   const runs = new Map(
     Object.entries(EXAMPLES).map(([key, e]) => [annotate(e.code.trim()).code, `fn-${key}`]),
   );
-  return render(page, { names: true, example: (code) => runs.get(code.trim()) });
+  return render(page, { at: `/functions/${slug}`, names: true, example: (code) => runs.get(code.trim()) });
 }
 
 /** The enums' names and their tables, so that `Platform.PlayStation5` in a text opens on its value. */
@@ -178,13 +178,60 @@ const atDots = (html: string) =>
   );
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
+type Code = Extract<Token, { type: "codespan" }> & { plain?: boolean };
+/**
+ * Four names in a row or more are a list to read, not places to go: they keep
+ * no link. A sentence that named 23 tables was a wall of blue (23/12).
+ */
+function plainLists(of: Token[]) {
+  let run: Code[] = [];
+  const end = () => {
+    if (run.length > 3) for (const c of run) c.plain = true;
+    run = [];
+  };
+  for (const t of of) {
+    if (t.type === "codespan") run.push(t as Code);
+    else if (!/^,?\s*(?:and|or)?\s*$/.test(t.raw)) end();
+  }
+  end();
+}
+/** One call and nothing around it: `releaseDate(game, { locale })`. A line of code that calls three is no name. */
+const CALL = /^(?:\.|g\.|igdb\.(?:(?!webhooks)\w+\.)?)?((?:webhooks\.)?\w+)\([^()]*\)$/;
+
+type Rendering = {
+  /** The page's address: its text sends nobody to the part they are reading. */
+  at?: string;
+  /** Headings that name a function keep its capitals in their address. */
+  names?: boolean;
+  /** The demo that runs an example. */
+  example?: (code: string) => string | undefined;
+  /** Links the endpoints named by one word too: `platforms` is a field or an option in most texts. */
+  endpoints?: boolean;
+};
+
 /** Markdown to HTML, code highlighted at build, links to other guides kept inside the site. */
-export async function render(md: string, { names = false, example = demoFor } = {}) {
+export async function render(
+  md: string,
+  { at = "", names = false, example = demoFor, endpoints = false }: Rendering = {},
+) {
   const h = await highlighter();
   const pages = await functionPages();
   const enums = await enumTables();
   let inLink = false;
+  // A name leads to its page once in each part, where it comes first: guides
+  // counted 852 links, up to 38 in a paragraph (23/12).
+  let led = new Set<string>();
+  const once = (href: string, code: string) => {
+    if (inLink || led.has(href)) return code;
+    led.add(href);
+    return `<a class="fn" href="${href}">${code}</a>`;
+  };
   const marked = new Marked({
+    walkTokens(token) {
+      if (token.type === "table")
+        for (const c of [...token.header, ...token.rows.flat()]) plainLists(c.tokens);
+      else if ("tokens" in token && token.tokens) plainLists(token.tokens);
+    },
     renderer: {
       code({ text, lang }) {
         const l = lang && LANGS[lang] ? lang : "text";
@@ -215,7 +262,7 @@ export async function render(md: string, { names = false, example = demoFor } = 
           : "";
         return `<div class="codeblock" data-code="${esc(code)}"><div class="cb-head"><span>${LANGS[l] ?? "Text"}</span><span class="cb-tools">${run}<button type="button" class="cb-copy" aria-label="Copy the code">Copy</button></span></div>${html}${out}</div>`;
       },
-      codespan({ text: raw }) {
+      codespan({ text: raw, plain }: Code) {
         // Inline code is text: <img src> or QueryOf<"x"> must show, not render.
         const text = raw
           .replace(/&(?![#\w]+;)/g, "&amp;")
@@ -223,20 +270,20 @@ export async function render(md: string, { names = false, example = demoFor } = 
           .replace(/>/g, "&gt;");
         const whole = !text.includes(" ") && text.length <= 30;
         const nb = whole ? ' class="nb"' : "";
-        const shown = whole ? text : breaks(text).join("<wbr>");
+        const shown = `<code${nb}>${whole ? text : breaks(text).join("<wbr>")}</code>`;
+        if (plain) return shown;
         // releaseDate(…), .withCount(), igdb.batch(…), g.mainGames(): its page.
-        const m = /^(?:\.|g\.|igdb\.(?:(?!webhooks)\w+\.)?)?((?:webhooks\.)?\w+)\(/.exec(text);
-        const page = m ? pages.get(m[1]) : undefined;
-        if (!inLink && page) return `<a class="fn" href="${page}"><code${nb}>${shown}</code></a>`;
+        const page = pages.get(CALL.exec(text)?.[1] ?? "");
+        if (page) return once(page, shown);
         const [, name = "", key] = /^([A-Z]\w+)(?:\.(\w+))?$/.exec(text) ?? [];
         const table = enums.get(name);
-        if (!inLink && table)
-          return `<a class="fn" href="${key ? `/reference/${table}#const-${key}` : `/reference/enums#${name}`}"><code${nb}>${shown}</code></a>`;
-        // An endpoint named alone, as in `games` or `release_dates`, opens its
-        // reference; inside a link it stays plain.
-        if (!inLink && allEndpoints.includes(text))
-          return `<a class="fn" href="/reference/${text}"><code${nb}>${text}</code></a>`;
-        return `<code${nb}>${shown}</code>`;
+        if (table) return once(key ? `/reference/${table}#const-${key}` : `/reference/enums#${name}`, shown);
+        // An endpoint named alone, as `release_dates`, opens its reference.
+        // One word is more often the field or the option of that name: the
+        // option `regions`, where Europe is 1, opened the table where it is 4.
+        if (allEndpoints.includes(text) && (endpoints || text.includes("_")))
+          return once(`/reference/${text}`, shown);
+        return shown;
       },
       link({ href, tokens }) {
         inLink = true;
@@ -248,6 +295,7 @@ export async function render(md: string, { names = false, example = demoFor } = 
           /^(?:\.\/)?([a-z-]+)\.md(#.*)?$/.exec(href) ??
           (href.startsWith(GH) ? /([a-z-]+)\.md(#.*)?$/.exec(href) : null);
         if (m) url = `/guides/${m[1]}${m[2] ?? ""}`;
+        led.add(url);
         // A link that leaves the site, or opens a file of text, says so with an arrow and opens apart.
         if (/^https?:\/\/|^\/[^#]*\.\w+$/.test(url))
           return `<a class="ext" href="${url}" target="_blank" rel="noreferrer">${text}<span class="sr"> (opens in a new tab)</span></a>`;
@@ -262,9 +310,10 @@ export async function render(md: string, { names = false, example = demoFor } = 
         // A function keeps its capitals on the pages of functions.
         const fn = names && /^(\w+)\(\)$|^([A-Z]\w*[A-Z_]\w*|[a-z]\w*)$/.exec(plain);
         const id = /^\d+\.\d+\.\d+$/.test(plain) ? `v${plain}` : fn ? (fn[1] ?? fn[2]) : slugOf(plain);
+        led = new Set([`${at}#${id}`]);
         // The page's own title takes none: the page Companies holds the function companies().
-        const at = depth === 1 ? "" : ` id="${id}"`;
-        return `<h${depth}${at}${fn ? ' class="mono"' : ""}>${this.parser.parseInline(tokens)}</h${depth}>`;
+        const anchor = depth === 1 ? "" : ` id="${id}"`;
+        return `<h${depth}${anchor}${fn ? ' class="mono"' : ""}>${this.parser.parseInline(tokens)}</h${depth}>`;
       },
     },
   });
@@ -308,7 +357,8 @@ export function sections(html: string) {
 }
 
 export const guideText = (slug: string) => readFile(`${DOCS}${slug}.md`, "utf8");
-export const guide = async (slug: string) => render(await guideText(slug));
+export const guide = async (slug: string) =>
+  render(await guideText(slug), { at: `/guides/${slug}`, endpoints: slug === "raw-api" });
 
 /** The home page: the README's install and tour. */
 export async function startText() {

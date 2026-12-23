@@ -1,0 +1,42 @@
+import { expect, test } from "bun:test";
+import { TOPICS } from "./functions";
+import { functionTopic, guide, guideOrder, render } from "./md";
+
+const linked = (html: string) => [...html.matchAll(/<a[^>]*href="([^"]+)"/g)].map(([, href = ""]) => href);
+
+test("a name leads to its page once in each part", async () => {
+  const html = await render(
+    "## One\n\n`releaseDate()` and `releaseDate(game, { locale })`, on `release_dates`.\n\n## Two\n\n`releaseDate()`",
+  );
+  expect(linked(html)).toEqual([
+    "/functions/releases#releaseDate",
+    "/reference/release_dates",
+    "/functions/releases#releaseDate",
+  ]);
+});
+
+test("a line of code, an option and a list of names keep no link", async () => {
+  const said = [
+    '`.where((g) => g.rating.gt(80))` then `.select("*").exclude("summary")`',
+    "`regions` and `platforms` take one id or several",
+    "`release_dates`, `game_videos`, `game_modes` and `age_ratings`",
+  ];
+  for (const text of said) expect(linked(await render(text))).toEqual([]);
+  // The raw API's page is about the endpoints: there one word is one of them.
+  expect(linked(await render("`platforms`", { endpoints: true }))).toEqual(["/reference/platforms"]);
+});
+
+test("no page sends its reader to the part they are reading", async () => {
+  const lost: string[] = [];
+  const read = (at: string, html: string) => {
+    for (const part of html.split(/(?=<h[23] )/)) {
+      const here = `${at}#${/^<h[23] id="([^"]+)"/.exec(part)?.[1] ?? ""}`;
+      const names = [...part.matchAll(/<a class="fn" href="([^"]+)"/g)].map(([, href = ""]) => href);
+      for (const [i, href] of names.entries())
+        if (href === here || names.indexOf(href) !== i) lost.push(`${here}: ${href}`);
+    }
+  };
+  for (const g of guideOrder) read(`/guides/${g}`, await guide(g));
+  for (const t of TOPICS.flatMap((g) => g.topics)) read(`/functions/${t.slug}`, await functionTopic(t.slug));
+  expect(lost).toEqual([]);
+});
