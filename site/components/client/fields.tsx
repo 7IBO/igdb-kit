@@ -15,10 +15,7 @@ function typeOf(f: FieldInfo, hov: ReturnType<typeof useTip>["hov"]) {
   if (f.type === "relation") {
     const tip = (
       <>
-        <b>{f.endpoint}</b>
-        <br />
-        {f.array ? "Ids of rows" : "The id of a row"} in {f.endpoint}. Select {f.name}.name or another of its
-        fields to get the rows themselves. Opens its reference.
+        <b>{f.array ? "Ids" : "An id"}</b> until select asks for one of its fields
       </>
     );
     return (
@@ -64,9 +61,7 @@ export function FieldsCard({
       {el}
       <h2 id="f-h">Fields</h2>
       <p className="sub">
-        All {total} fields, with IGDB&apos;s own description. Rows were counted on {counted}. A link comes as
-        ids until select asks for one of its fields: <span className="mono">genres</span> gives{" "}
-        <span className="mono">[12, 31]</span>, <span className="mono">genres.name</span> gives objects.
+        {total} fields, in IGDB&apos;s words. Shares counted on {counted}.
       </p>
       <div className="fhead">
         <input

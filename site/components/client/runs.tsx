@@ -8,8 +8,8 @@ import { traceOf, UNREACHED } from "@/lib/relay";
 import { fill } from "@/lib/same-rows";
 import { plural, requests } from "@/lib/summary";
 import type { RequestLog } from "../../../packages/igdb-kit/src/index.ts";
-import { Facts } from "../breaks";
-import { Calls } from "./calls";
+import { Facts, Sheet } from "../breaks";
+import { callRows } from "./calls";
 import { JsonView } from "./json";
 import { Seg } from "./seg";
 import { SentList } from "./sent";
@@ -33,20 +33,15 @@ function Out({ a, part }: { a: Answer | "busy"; part?: string }) {
   const raw = view === "raw";
   const status = a.sent.at(-1)?.status ?? 200;
   const rows = Array.isArray(a.data) ? plural(a.data.length, "row") : "";
+  const grouped = a.sent.some((e) => e.grouped);
   const details = (
-    <>
-      <span className="mb-1 block">
-        {raw
-          ? a.sent.length === 1
-            ? "The request to write and send by hand without igdb-kit, and IGDB's answer to it."
-            : `The ${a.sent.length} queries to write, send and join by hand without igdb-kit.`
-          : "What the example's code gets."}
-        {a.sent.some((e) => e.grouped) &&
-          " igdb-kit grouped some into multiqueries, which count as one request each."}
-      </span>
-      <Calls trace={a.trace ?? []} />
-      {a.ms !== undefined && a.calls.length > 1 && <span className="block">{a.ms} ms in all.</span>}
-    </>
+    <Sheet
+      of={[
+        raw && ["By hand", a.sent.length === 1 ? "1 request" : `${a.sent.length} queries to send and join`],
+        ...callRows(a.trace ?? []),
+        grouped && ["Grouped", "several queries in one multiquery"],
+      ]}
+    />
   );
   return (
     <div className="text-sm">
@@ -67,10 +62,7 @@ function Out({ a, part }: { a: Answer | "busy"; part?: string }) {
             ? status >= 400 && <span className="status">{status}</span>
             : a.error && <span className="status">Error</span>}
           {part && (
-            <code
-              className="note font-mono"
-              {...hov("The block holds several examples: this is the answer to the first one.")}
-            >
+            <code className="note font-mono" {...hov("The answer to the first example of the block")}>
               {part}
             </code>
           )}
@@ -119,7 +111,7 @@ export function Runs({ root }: { root: React.RefObject<HTMLElement | null> }) {
         const json = await res.json();
         const a: Answer = Array.isArray(json)
           ? { error: json[0]?.cause, calls: [], sent: [] }
-          : { ...json, sent: fill(json.sent, json.data), trace: traceOf(json.calls, creds !== null) };
+          : { ...json, sent: fill(json.sent, json.data), trace: traceOf(json.calls) };
         setAnswers((x) => ({ ...x, [demo]: a }));
       } catch {
         setAnswers((x) => ({ ...x, [demo]: { error: UNREACHED, calls: [], sent: [] } }));

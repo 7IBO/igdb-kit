@@ -55,6 +55,7 @@ function SelectSheet({
   const t = q.trim().toLowerCase();
   const current = options.find((o) => o.value === value);
   const long = options.length > 10;
+  const described = options.some((o) => o.desc);
   const shown = t
     ? options
         .filter((o) => o.label.toLowerCase().includes(t))
@@ -91,7 +92,7 @@ function SelectSheet({
       </D.Trigger>
       <SheetContent title={label} tall={long}>
         {long && (
-          <div className={cn(menu.find, "h-12")}>
+          <div className={sheet.find}>
             <Find />
             <input
               type="search"
@@ -122,12 +123,14 @@ function SelectSheet({
             >
               <span className={sheet.text}>
                 <span className={cn("wrap-break-word", (o.mono ?? mono) && "font-mono")}>{o.label}</span>
-                {(o.desc || o.hint) && <span className={sheet.desc}>{o.desc || o.hint}</span>}
+                {(described ? o.desc : o.hint) && (
+                  <span className={sheet.desc}>{described ? o.desc : o.hint}</span>
+                )}
               </span>
               <span className={sheet.mark}>{o.value === value && <Check />}</span>
             </button>
           ))}
-          {shown.length === 0 && <div className={menu.empty}>Nothing matches.</div>}
+          {shown.length === 0 && <div className={sheet.empty}>Nothing matches.</div>}
         </div>
       </SheetContent>
     </D.Root>

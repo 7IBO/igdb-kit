@@ -1,15 +1,30 @@
 // What a number or a text of an answer means when IGDB's own words for it
 // need a table or a sum: a country's code, a playtime in seconds, an image
-// address with no protocol. Each line ends on the igdb-kit call that gives
-// it. Loaded with the first answer, not with the page.
+// address with no protocol. Each note says it, then the igdb-kit call that
+// gives it, and what comes out when the call changes the value. Loaded with the first answer, not with the page.
 import { countryName } from "../../packages/igdb-kit/src/game/display.ts";
 import { formatPlaytime } from "../../packages/igdb-kit/src/game/playtime.ts";
+import { IMAGES } from "./images";
 
-export type Note = { title: string; code: string };
+export type Note = { title: string; code?: string; gives?: string };
+
+/**
+ * Fields IGDB still sends for `*` and has replaced: none is in its proto, so
+ * igdb-kit types none. The only five of its 88 open tables (23/12).
+ */
+const RETIRED: Record<string, string> = {
+  "external_games.category": "external_game_source",
+  "external_games.media": "game_release_format",
+  "games.status": "game_status",
+  "popularity_primitives.popularity_source": "external_popularity_source",
+  "popularity_types.popularity_source": "external_popularity_source",
+};
 
 const month = new Intl.DateTimeFormat("en", { month: "long", timeZone: "UTC" });
 
 export function explain(endpoint: string | undefined, field: string, v: unknown): Note | null {
+  const now = RETIRED[`${endpoint}.${field}`];
+  if (now) return { title: "Deprecated by IGDB", code: `select("${now}")`, gives: "takes its place" };
   if (field === "country" && typeof v === "number") {
     const name = countryName(v, "en");
     return name ? { title: name, code: `countryName(${v}, "en")` } : null;
@@ -19,18 +34,24 @@ export function explain(endpoint: string | undefined, field: string, v: unknown)
     return time ? { title: time, code: `formatPlaytime(${v})` } : null;
   }
   if (field === "m" && typeof v === "number" && v >= 1 && v <= 12)
-    return { title: month.format(Date.UTC(2024, v - 1, 1)), code: "" };
+    return { title: month.format(Date.UTC(2024, v - 1, 1)) };
   if (field === "video_id" && typeof v === "string")
     return { title: `youtube.com/watch?v=${v}`, code: "videoLinks(game)" };
-  if (field === "url" && typeof v === "string" && v.startsWith("//images."))
+  // "What does imageUrl() add?" (23/12): IGDB's address is of one size and
+  // no browser opens it as it is, so both are said, then what comes out.
+  if (field === "url" && typeof v === "string" && v.startsWith("//images.")) {
+    const { size, px, as } = IMAGES[endpoint ?? ""] ?? { size: "1080p", px: [1920, 1080], as: "image" };
     return {
-      title: "A small thumbnail, with no https: in front",
-      code: `imageUrl(${endpoint === "covers" ? "cover" : "image"}.image_id, "${endpoint === "covers" ? "cover_big" : "1080p"}")`,
+      title: "90 × 90 px, without https:",
+      code: `imageUrl(${as}.url, "${size}")`,
+      gives:
+        size === "thumb" ? "https://…, or 720p, 1080p" : `https://…, ${px[0]} × ${px[1]} px, up to 1080p`,
     };
+  }
   // A plain number for IGDB: no field is reached through it, unlike "game".
   if (field === "game_id" && typeof v === "number")
     return {
-      title: "A game's id, which IGDB does not link to its fields",
+      title: "A game's id",
       code: `igdb.games.findById(${v})`,
     };
   return null;

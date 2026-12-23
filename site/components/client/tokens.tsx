@@ -81,7 +81,7 @@ export function TokenField({
             </D.Trigger>
           </div>
           <SheetContent title={`Choose ${article(noun)} ${noun}`} done="Done" tall>
-            <div className={cn(menu.find, "h-12")}>
+            <div className={sheet.find}>
               <Find />
               <input
                 type="search"
@@ -117,7 +117,7 @@ export function TokenField({
                   <span className={sheet.mark}>{c.on && <Check />}</span>
                 </button>
               ))}
-              {choices.length === 0 && empty && <div className={menu.empty}>{empty}</div>}
+              {choices.length === 0 && empty && <div className={sheet.empty}>{empty}</div>}
             </div>
           </SheetContent>
         </D.Root>

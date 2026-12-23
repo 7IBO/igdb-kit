@@ -95,8 +95,8 @@ export function KeyButton() {
           <form onSubmit={save}>
             <p className="key-lead">
               {creds
-                ? "Requests use your key and your own rate limits. Enter another one to replace it."
-                : "Use your own Twitch app to get your own rate limits."}{" "}
+                ? "Your key, your rate limits. Enter another to replace it."
+                : "Your own Twitch app, for your own rate limits."}{" "}
               <a className="ext" href="https://dev.twitch.tv/console/apps" target="_blank" rel="noreferrer">
                 Create a Twitch app
               </a>
@@ -138,8 +138,8 @@ export function KeyButton() {
               </button>
             </div>
             <p className="key-fine">
-              Kept in this tab, forgotten when you close it. Sent to the docs server with each Try it, which
-              keeps it in memory to reuse its token, never on disk or in a log.
+              Kept in this tab until you close it. Sent to the docs server with each run, which holds it in
+              memory only, never on disk or in a log.
             </p>
             {problem && (
               <p className="key-bad" role="alert">

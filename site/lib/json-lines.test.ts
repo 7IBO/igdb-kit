@@ -7,9 +7,11 @@ import {
   foldRows,
   indexOf,
   isShortList,
+  keepFolds,
   LARGE,
   linesOf,
   rowId,
+  sameRows,
 } from "./json-lines";
 
 const table = (ep: string | undefined, f: string) =>
@@ -71,18 +73,31 @@ const heavy = Array.from({ length: 10 }, (_, id) => ({
   ],
 }));
 
-test("opening one fold of a large answer opens one level", () => {
+test("only what fills more than a screen is folded in a large answer", () => {
   const shut = foldLarge(heavy);
-  expect(linesOf(heavy, (p) => shut.has(p), "games", table)).toHaveLength(2 + 10 * 4);
-  shut.delete("$.0.engines");
-  expect(text(heavy, shut)).toContain('"companies": […]');
-  expect(linesOf(heavy, (p) => shut.has(p), "games", table).length).toBeLessThan(50);
+  // The engine and its company are open; only its 200 games are one line.
+  expect([...shut].filter((p) => p.startsWith("$.0."))).toEqual(["$.0.engines.0.companies.0.developed"]);
+  expect(text(heavy, shut)).toContain('"developed": […]');
+  expect(linesOf(heavy, (p) => shut.has(p), "games", table).length).toBeLessThan(150);
+});
+
+test("the same rows with one more field keep what was opened and closed", () => {
+  const shut = foldLarge(heavy);
+  shut.delete("$.0.engines.0.companies.0.developed");
+  shut.add("$.1.engines");
+  const more = heavy.map((r) => ({ ...r, name: "x" }));
+  expect(sameRows(heavy, more)).toBe(true);
+  expect(sameRows(heavy, heavy.slice(1))).toBe(false);
+  const kept = keepFolds(heavy, shut, more);
+  expect(kept.has("$.0.engines.0.companies.0.developed")).toBe(false);
+  expect(kept.has("$.1.engines")).toBe(true);
+  expect(kept.has("$.2.engines.0.companies.0.developed")).toBe(true);
 });
 
 test("a small answer opens whole, and the same rows fold the same in withCount()", () => {
   expect(foldLarge([{ id: 1, o: { a: 1 } }]).size).toBe(0);
   expect(foldLarge({ data: heavy, total: 1 }).size).toBe(foldLarge(heavy).size);
-  expect(foldLarge({ data: heavy, total: 1 }).has("$.data.0.engines")).toBe(true);
+  expect(foldLarge({ data: heavy, total: 1 }).has("$.data.0.engines.0.companies.0.developed")).toBe(true);
   expect(foldLarge(Array.from({ length: LARGE + 1 }, (_, i) => i)).size).toBe(0);
   expect(foldRows([{ id: 1 }, {}]).size).toBe(1);
 });

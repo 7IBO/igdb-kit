@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { cn } from "@/lib/cn";
 import {
   apicalypse,
   curlCode,
@@ -11,13 +12,14 @@ import {
   searchNote,
   sentCode,
 } from "@/lib/query";
+import { HeavyNote, useWeight } from "./heavy";
 import { Check, Copy, Lines, Play } from "./icons";
 import { Seg } from "./seg";
-import { useQ } from "./store";
+import { CLOSED_NOTE, useQ } from "./store";
 import { useTip } from "./tip";
 
 export function CodePanel() {
-  const { s, field, constOf, run: go, errors, busy, tab, setTab, lastRun } = useQ();
+  const { s, field, constOf, run: go, blocked, busy, tab, setTab, lastRun } = useQ();
   const { hov, el } = useTip();
   const [copied, setCopied] = useState<"code" | "ai" | null>(null);
   const body = apicalypse(s, field);
@@ -35,8 +37,9 @@ export function CodePanel() {
           : tab === "curl"
             ? curlCode(s, body)
             : fetchCode(s, body);
-  const blocked = Object.values(errors).find(Boolean);
   const far = searchNote(s, field);
+  const weight = useWeight();
+  const split = named && tab !== "kit" && !real;
   // Ctrl+Enter (⌘+Enter on a Mac) runs the query from anywhere on the page,
   // as in most API playgrounds.
   useEffect(() => {
@@ -75,7 +78,7 @@ export function CodePanel() {
         <button
           type="button"
           className="icon-btn"
-          {...hov(copied === "ai" ? "Copied" : "Copy for AI: the query, its code and its body", false)}
+          {...hov(copied === "ai" ? "Copied" : "Copy for AI: the code and the query", false)}
           aria-label={copied === "ai" ? "Copied" : "Copy for AI"}
           onClick={() =>
             copy(
@@ -116,15 +119,14 @@ export function CodePanel() {
         <code dangerouslySetInnerHTML={{ __html: hanging(code) }} />
       </pre>
       {/* Said only when there is something to say: the head holds the actions. */}
-      {(blocked || far || (named && tab !== "kit" && !real)) && (
+      {(blocked || far || split || weight) && (
         <div className="panel-foot">
           {blocked || far ? (
-            <span className="note err">{blocked || far}</span>
+            <span className={cn("note", blocked !== CLOSED_NOTE && "err")}>{blocked || far}</span>
+          ) : weight ? (
+            <HeavyNote weight={weight} />
           ) : (
-            <span className="note">
-              The same filter in one request, on the names. igdb-kit sends two: the ids of the names first,
-              then this filter on those ids. Try it shows both.
-            </span>
+            <span className="note">igdb-kit finds the ids of the names first: 2 requests</span>
           )}
         </div>
       )}
@@ -134,12 +136,24 @@ export function CodePanel() {
 
 // A line too long for the panel wraps under its own start, two characters
 // in, as a formatter would indent it, never back at the left edge.
+// A long path breaks before a dot: with nowhere to break but its indent, it
+// left an empty line above itself, then was cut inside a word (23/12).
+const wordBreaks = (html: string) =>
+  html
+    .replace(/(\w{3,})\.(?=\w{3,})(?![^<]*>)/g, "$1<wbr>.")
+    // The one name wider than a phone's line: rating_content_descriptions.
+    .replace(/(\w{12,}_)(?=\w{10,})(?![^<]*>)/g, "$1<wbr>")
+    // A quoted name keeps its comma, and goes to the next line whole while it fits there.
+    .replace(
+      /<span class="t-s">.*?<\/span>(<span class="t-p">[,)\];]+<\/span>)*/g,
+      '<span class="cs">$&</span>',
+    );
 function hanging(code: string) {
   return code
     .split("\n")
     .map((l) => {
       const n = (l.match(/^ */)?.[0].length ?? 0) + 2;
-      return `<span class="cl" style="padding-left:${n}ch;text-indent:-${n}ch">${highlight(l) || " "}</span>`;
+      return `<span class="cl" style="padding-left:${n}ch;text-indent:-${n}ch">${wordBreaks(highlight(l)) || " "}</span>`;
     })
     .join("");
 }

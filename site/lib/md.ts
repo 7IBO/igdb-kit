@@ -73,11 +73,16 @@ export function functions() {
   return fnIndex;
 }
 
-// A comment at the end of a line, or on a line of its own, leaves the code
-// and becomes a numbered note on that line, opened by hover, tap or focus:
-// the code reads, and copies, as it runs.
-function annotate(code: string) {
-  const notes: { line: number; text: string }[] = [];
+type CodeNote = { line: number; text: string; above: boolean };
+
+/**
+ * A comment leaves the code and is set beside it in the text's own face:
+ * at the end of its line when there is room, else under it. Numbered
+ * bubbles held them until 23/12: nine of them to open, one by one, to learn
+ * what nine lines return. The code still copies as it runs, without them.
+ */
+export function annotate(code: string) {
+  const notes: CodeNote[] = [];
   const out: string[] = [];
   let pending: string[] = [];
   for (const raw of code.split("\n")) {
@@ -85,28 +90,33 @@ function annotate(code: string) {
     if (own) {
       // A comment that reads as a value ({ … }, [ … ], "…", 42, null) is the
       // result of the line above it; any other one explains the next line.
+      const text = own[1] as string;
       const prev = notes.at(-1);
-      if (
-        out.length &&
-        !pending.length &&
-        /^\s*([{["'`\d-]|null\b|undefined\b|true\b|false\b|=>|→)/.test(own[1])
-      ) {
-        if (prev?.line === out.length - 1) prev.text += ` ${own[1]}`;
-        else notes.push({ line: out.length - 1, text: own[1] });
-      } else pending.push(own[1]);
+      if (out.length && !pending.length && VALUE.test(text)) {
+        if (prev?.line === out.length - 1 && !prev.above) prev.text += ` ${text}`;
+        else notes.push({ line: out.length - 1, text, above: false });
+      } else pending.push(text);
       continue;
     }
     const tail = /^(.*?[^:\s].*?)\s+\/\/\s(.+)$/.exec(raw);
-    const quotes = tail ? (tail[1].match(/["'`]/g) ?? []).length % 2 === 0 : false;
-    const line = tail && quotes ? tail[1].replace(/\s+$/, "") : raw;
-    const note = [...pending, ...(tail && quotes ? [tail[2]] : [])].join(" ");
+    const code = tail?.[1] ?? "";
+    const real = tail !== null && (code.match(/["'`]/g) ?? []).length % 2 === 0;
+    if (pending.length) notes.push({ line: out.length, text: pending.join(" "), above: true });
     pending = [];
-    if (note) notes.push({ line: out.length, text: note });
-    out.push(line);
+    if (real) notes.push({ line: out.length, text: tail[2] as string, above: false });
+    out.push(real ? code.replace(/\s+$/, "") : raw);
   }
-  if (pending.length && out.length) notes.push({ line: out.length - 1, text: pending.join(" ") });
+  if (pending.length && out.length)
+    notes.push({ line: out.length - 1, text: pending.join(" "), above: false });
   return { code: out.join("\n"), notes };
 }
+/** A note that is a value, and reads as code. */
+const VALUE = /^\s*([{["'`\d-]|null\b|undefined\b|true\b|false\b|=>|→)/;
+const noteHtml = (n: CodeNote) => {
+  const value = /^\s*(?:[{["'`]|-?\d+$|null$|true$|false$)/.test(n.text);
+  const text = esc(n.text).replace(/`([^`]+)`/g, "<code>$1</code>");
+  return `<span class="cn${n.above ? " cn-up" : ""}${value ? " cn-v" : ""}">${text}</span>`;
+};
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 /** Markdown to HTML, code highlighted at build, links to other guides kept inside the site. */
@@ -123,9 +133,11 @@ export async function render(md: string) {
         let i = -1;
         html = html.replace(/<span class="line">([\s\S]*?)<\/span>(?=\n|<\/code>)/g, (whole, inner) => {
           i++;
-          const n = notes.findIndex((x) => x.line === i);
-          if (n < 0) return whole;
-          return `<span class="line">${inner}<button type="button" class="ann" aria-label="Note ${n + 1}: ${esc(notes[n].text)}" data-tip="${esc(notes[n].text)}">${n + 1}</button></span>`;
+          const mine = notes.filter((x) => x.line === i);
+          if (!mine.length) return whole;
+          const up = mine.filter((x) => x.above).map(noteHtml);
+          const beside = mine.filter((x) => !x.above).map(noteHtml);
+          return `<span class="line">${up.join("")}${inner}${beside.join("")}</span>`;
         });
         const name = {
           ts: "TypeScript",

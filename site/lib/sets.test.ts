@@ -5,7 +5,7 @@ import { ADVICE, counts, share } from "./advice";
 import { gameGroups } from "./groups";
 import { closest } from "./names";
 import { choose } from "./query";
-import { fieldOf } from "./schema";
+import { allEndpoints, fieldOf, fields } from "./schema";
 import { setOf, setsOf } from "./sets";
 
 test("every list holds fields IGDB has, through its own link", () => {
@@ -35,11 +35,9 @@ test("every advice is on a field IGDB has, and so is the one it names", () => {
 });
 
 test("the counts are said when a field is often empty, or long", () => {
-  expect(counts({ filled: [1348, 396735] }, "games")).toBe("On 0.3% of games.");
-  expect(counts({ filled: [390000, 396735], usual: [46, 279] }, "games")).toBe(
-    "46 on a well-known game, up to 279.",
-  );
-  expect(counts({ filled: [390000, 396735], usual: [2, 9] }, "games")).toBeNull();
+  expect(counts({ filled: [1348, 396735] }, "games")).toBe("On 0.3% of games");
+  expect(counts({ filled: [390000, 396735], lists: [46, 2790, 60] }, "games")).toBe("Often 46, up to 2,790");
+  expect(counts({ filled: [390000, 396735], lists: [2, 9, 2] }, "games")).toBeNull();
   expect([share(0, 10), share(1, 100000), share(9999, 10000), share(5, 5)]).toEqual([
     "0%",
     "under 0.1%",
@@ -64,4 +62,17 @@ test("the exact name comes first, whatever IGDB's order", () => {
     "Super Mario Bros.",
     "Amario",
   ]);
+});
+
+test("every list is made of fields IGDB has, at any depth", () => {
+  const wrong: string[] = [];
+  for (const e of allEndpoints)
+    for (const f of fields(e)) {
+      const set = f.endpoint && setOf(e, f.name);
+      if (!set) continue;
+      for (const p of set.paths) if (!fieldOf(e, p) || !p.startsWith(`${f.name}.`)) wrong.push(`${e}: ${p}`);
+      const deep = setOf(e, f.name, "a.b.");
+      expect([deep?.call, deep?.paths[0]]).toEqual([undefined, `a.b.${set.paths[0]}`]);
+    }
+  expect(wrong).toEqual([]);
 });

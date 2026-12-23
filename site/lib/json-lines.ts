@@ -55,33 +55,79 @@ function rowsOf(data: unknown): { rows: unknown; at: string } {
   return Array.isArray(inner) ? { rows: inner, at: "$.data" } : { rows: data, at: "$" };
 }
 
+/** Lines a list or an object may take in a large answer and stay open: about a screen. */
+const SCREEN = 30;
+/** Past this many lines a large answer folds every link, long or not. */
+const MANY = 20_000;
+
+/** The links of the rows that take more than `max` lines, at every depth, and the lines left. */
+function foldOver(data: unknown, max: number) {
+  const shut = new Set<string>();
+  const { rows, at } = rowsOf(data);
+  // From the inside out: a list is as long as what stays open in it.
+  const walk = (v: object, path: string, inRow: boolean): number => {
+    const list = Array.isArray(v);
+    let lines = 2;
+    for (const [k, x] of Object.entries(v)) {
+      if (!isBox(x) || isShortList(x)) {
+        lines++;
+        continue;
+      }
+      const p = `${path}.${k}`;
+      const n = walk(x, p, true);
+      // The members of a list stay open: opening the list is asking for them.
+      const fold = inRow && !list && n > max && sizeOf(x) > 0;
+      if (fold) shut.add(p);
+      lines += fold ? 1 : n;
+    }
+    return lines;
+  };
+  const lines = isBox(rows) ? walk(rows, at, !Array.isArray(rows)) : 1;
+  return { shut, lines };
+}
+
 /**
- * What a large answer opens with folded: every list and object a row links
- * to, at every depth. Opening one then shows its own fields and no more:
- * a game engine's companies hold every game each one made, 50,000 lines
- * behind one fold, and drawing them at once froze the page.
+ * What a large answer opens with folded: the lists and objects of a row
+ * that would fill a screen on their own. A cover stays open, a game's 279
+ * keywords are one line until they are asked for. Until 23/12 every link
+ * was folded past 1,500 lines, and an answer opened on nothing but folds.
  */
 export function foldLarge(data: unknown): Set<string> {
-  const shut = new Set<string>();
-  if (!isLarge(data)) return shut;
-  const { rows, at } = rowsOf(data);
-  const walk = (v: object, path: string, inRow: boolean) => {
-    const list = Array.isArray(v);
+  if (!isLarge(data)) return new Set();
+  const { shut, lines } = foldOver(data, SCREEN);
+  return lines > MANY ? foldOver(data, 0).shut : shut;
+}
+
+const idsOf = (data: unknown) => {
+  const { rows } = rowsOf(data);
+  return (Array.isArray(rows) ? rows : [rows]).map((r) => (isBox(r) ? (r as { id?: unknown }).id : r));
+};
+/** Whether two answers hold the same rows: a field was added, or the view changed. */
+export function sameRows(a: unknown, b: unknown) {
+  if (!isBox(a) || !isBox(b)) return false;
+  const [x, y] = [idsOf(a), idsOf(b)];
+  return x.length === y.length && x.every((id, i) => id !== undefined && id === y[i]);
+}
+
+/**
+ * The folds of an answer asked again with other fields: what was on screen
+ * stays as the reader left it, and what is new opens as `foldLarge` says.
+ */
+export function keepFolds(before: unknown, shut: ReadonlySet<string>, after: unknown): Set<string> {
+  const fresh = foldLarge(after);
+  const next = new Set<string>();
+  const [old, now] = [rowsOf(before), rowsOf(after)];
+  const walk = (was: unknown, v: object, from: string, to: string) => {
     for (const [k, x] of Object.entries(v)) {
       if (!isBox(x) || isShortList(x)) continue;
-      const p = `${path}.${k}`;
-      // The members of a list stay open: opening the list is asking for them.
-      if (inRow && !list && sizeOf(x)) shut.add(p);
-      walk(x, p, true);
+      const w = isBox(was) ? (was as Record<string, unknown>)[k] : undefined;
+      const known = isBox(w) && !isShortList(w) && sizeOf(w) > 0;
+      if (known ? shut.has(`${from}.${k}`) : fresh.has(`${to}.${k}`)) next.add(`${to}.${k}`);
+      walk(w, x, `${from}.${k}`, `${to}.${k}`);
     }
   };
-  if (!isBox(rows)) return shut;
-  if (Array.isArray(rows)) {
-    rows.forEach((r, i) => {
-      if (isBox(r)) walk(r, `${at}.${i}`, true);
-    });
-  } else walk(rows, at, true);
-  return shut;
+  if (isBox(now.rows)) walk(old.rows, now.rows, old.at, now.at);
+  return next;
 }
 
 /** Every row on one line, for Collapse all; one opened again shows as `foldLarge` leaves it. */

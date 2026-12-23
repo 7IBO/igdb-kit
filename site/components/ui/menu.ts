@@ -31,11 +31,16 @@ export const control =
  * under the name, which a wide screen shows in a bubble on hover.
  */
 export const sheet = {
+  // Every line of a sheet starts 16 px from the edge: its title, the find box, the rows.
+  find:
+    "flex h-12 flex-none items-center gap-2 border-b border-border px-4 text-muted-foreground " +
+    "[&_input]:h-full [&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:p-0 [&_input]:text-foreground [&_input]:outline-none",
   list: "min-h-0 flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-contain px-2 py-1",
   row:
-    "flex min-h-13 w-full min-w-0 items-center gap-3 rounded-lg border-0 bg-transparent px-2 py-2 text-left text-[15px] leading-5 text-foreground outline-none select-none " +
+    "flex min-h-13 w-full min-w-0 items-center gap-3 rounded-lg border-0 bg-transparent px-2 py-2 text-left text-base leading-5 text-foreground outline-none select-none " +
     "active:bg-accent",
   text: "flex min-w-0 flex-1 flex-col gap-0.5",
   desc: "line-clamp-2 font-sans text-[13px] leading-[18px] text-muted-foreground",
   mark: "inline-flex w-4 flex-none text-link [&_svg]:size-4",
+  empty: "px-2 py-3 text-sm text-muted-foreground",
 };

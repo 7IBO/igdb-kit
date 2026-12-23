@@ -40,6 +40,9 @@ const GROUP = new Map(
   gameGroups.flatMap(([label, names], g) => names.map((n, i) => [n, { label, at: g * 100 + i }])),
 );
 
+/** IGDB's own bookkeeping, on every table. */
+const KEPT_BY_IGDB = new Set(["checksum", "created_at", "updated_at"]);
+
 const ids = (f: { endpoint?: string; array: boolean }) =>
   f.array ? `${f.endpoint} ids` : `${singular(f.endpoint ?? "")} id`;
 
@@ -115,8 +118,11 @@ export function FieldMenu({
     return loose(n) ? 4 : 5;
   };
 
-  // igdb-kit's list for the link the menu is in, or for one of the fields.
-  const set = select && path.length === 1 ? setOf(endpoint, link) : undefined;
+  // The list for the link the menu is in, or for one of the fields.
+  const before = path.at(-2) ?? { prefix: "", endpoint };
+  const via = `${before.endpoint}.${link.slice(before.prefix.length)}`;
+  const set =
+    select && inside ? setOf(before.endpoint, link.slice(before.prefix.length), before.prefix) : undefined;
   const grouped = here.endpoint === "games" && !w;
   const rowOf = (f: FieldInfo): Row => {
     const own = `${here.prefix}${f.name}`;
@@ -141,33 +147,46 @@ export function FieldMenu({
     if (!f.endpoint) return { ...base, path: own, type: `${f.type}${f.array ? "[]" : ""}` };
     const into = { prefix: `${own}.`, endpoint: f.endpoint };
     if (!select) return { ...base, path: own, type: ids(f), into };
-    const list = inside ? undefined : setOf(endpoint, f.name);
+    const list = setOf(here.endpoint, f.name, here.prefix);
     // Through a table of its own, one field says little: eighteen languages,
-    // and no word of which are spoken. igdb-kit's list says what each row is.
+    // and no word of which are spoken. The list says what each row is.
     if (list)
       return {
         ...base,
         path: own,
         all: list.paths,
         rest: ` ${list.paths.length} fields`,
-        desc: f.advice ?? `${list.gives.replace(/^./, (c) => c.toUpperCase())}.`,
+        desc: f.advice ?? list.gives.replace(/^./, (c) => c.toUpperCase()),
         type: f.endpoint,
         into,
-        more: `Picks ${list.call}, igdb-kit's list for ${list.reader}. Open it (›) to choose its fields one by one.`,
+        more: list.call
+          ? `${list.reader} ${list.reads}`
+          : list.paths.map((p) => p.slice(own.length + 1)).join(", "),
       };
-    const main = mainField(f.endpoint);
+    const main = mainField(f.endpoint, `${here.endpoint}.${f.name}`);
     return {
       ...base,
       path: `${own}.${main}`,
       rest: `.${main}`,
       type: f.endpoint,
       into,
-      more: `Picks ${own}.${main}. Open it (›) for its other fields, or its ${f.array ? "ids" : "id"} alone.`,
+      more: "› opens its other fields",
     };
   };
   // At the top of a linked table: what is wanted of it as a whole.
   const wholes = (): Row[] => {
-    if (!inside) return [];
+    const size = starSize(inside ? all?.[here.endpoint] : fields);
+    const every = {
+      key: "*",
+      path: `${here.prefix}*`,
+      label: "*",
+      rest: " every field",
+      desc: `${size.fields} fields${size.ids ? `, ${size.ids} of them as ids` : ""}`,
+    };
+    // The whole row of the page's own table too: it was only offered inside
+    // a link, and nothing said how to have it at the top (23/12).
+    if (!inside)
+      return select ? [{ ...every, type: `the whole ${singular(endpoint).replace(/_/g, " ")}` }] : [];
     const f = (path.length > 1 ? all?.[path.at(-2)?.endpoint ?? ""] : fields)?.find(
       (x) => x.name === link.split(".").pop(),
     );
@@ -180,10 +199,9 @@ export function FieldMenu({
           label: link.split(".").pop() ?? link,
           rest: " itself",
           type: ids(f ?? { endpoint: here.endpoint, array: false }),
-          desc: "Whether it is set, or the ids it holds.",
+          desc: "Set or empty, or by id",
         },
       ];
-    const size = all ? starSize(all, here.endpoint) : { fields: 0, ids: 0 };
     return [
       ...(set
         ? [
@@ -191,40 +209,38 @@ export function FieldMenu({
               key: "=set",
               path: link,
               all: set.paths,
-              label: set.call,
-              type: "igdb-kit's list",
-              desc: `${set.gives.replace(/^./, (c) => c.toUpperCase())}.`,
-              more: `${set.reader} reads it.`,
+              label: set.call ?? set.paths.map((p) => p.slice(here.prefix.length)).join(", "),
+              type: set.call ? "igdb-kit's list" : `${set.paths.length} fields`,
+              desc: set.gives.replace(/^./, (c) => c.toUpperCase()),
+              more: set.reader ? `${set.reader} ${set.reads}` : "",
             },
           ]
         : []),
-      {
-        key: "*",
-        path: `${here.prefix}*`,
-        label: "*",
-        rest: " every field",
-        type: many ? "whole objects" : "the whole object",
-        desc: `The ${size.fields} fields of ${here.endpoint}${size.ids ? `. ${size.ids} of them link to other tables and stay ids` : ""}.`,
-      },
+      { ...every, type: many ? "whole objects" : "the whole object" },
       {
         key: "=ids",
         path: link,
         label: many ? "ids" : "id",
         rest: " alone",
         type: many ? "number[]" : "number",
-        desc: many
-          ? "The ids, like [12, 34], with no object around them."
-          : "The id, like 12, with no object.",
-        more: taken.some((t) => t.startsWith(here.prefix))
-          ? "Takes the place of the fields chosen here."
-          : "",
+        desc: many ? "[12, 34], with no object around" : "12, with no object around",
+        more: taken.some((t) => t.startsWith(here.prefix)) ? "Replaces the fields chosen here" : "",
       },
     ];
   };
-  const main = inside && select ? mainField(here.endpoint) : "";
+  const main = inside && select ? mainField(here.endpoint, via) : "";
   const kit = !inside && !select ? (KIT_FILTERS[endpoint] ?? []) : [];
+  // The name first, then IGDB's order, with what few rows hold and what no
+  // page shows at the end: companies opened on change_date, set on 2% (23/12).
+  const named = mainField(here.endpoint, inside ? via : "").split(".")[0];
+  const tier = (f: FieldInfo) => {
+    if (f.name === "id") return 0;
+    if (f.name === named) return 1;
+    if (KEPT_BY_IGDB.has(f.name) || f.filled?.[0] === 0) return 4;
+    return f.filled && f.filled[0] / f.filled[1] < RARE ? 3 : 2;
+  };
   const place = (f: FieldInfo, i: number) => {
-    if (!grouped) return i;
+    if (!grouped) return kit.includes(f) ? i - 100 : tier(f) * 1000 + i;
     return kit.includes(f) ? i - 100 : (GROUP.get(f.name)?.at ?? 10_000 + i);
   };
   const found = [...kit, ...list]
@@ -233,7 +249,7 @@ export function FieldMenu({
     .map((f, i) => ({
       f,
       i: place(f, i),
-      n: w ? rank(f) + (f.use && rank(f) < 5 ? 1.5 : 0) : f.name === main.split(".")[0] ? 0 : 1,
+      n: w ? rank(f) + (f.use && rank(f) < 5 ? 1.5 : 0) : inside && f.name === named ? 0 : 1,
     }))
     .filter((x) => !w || rank(x.f) < 5)
     .sort((a, b) => a.n - b.n || a.i - b.i)
@@ -243,7 +259,7 @@ export function FieldMenu({
       ? waiting
         ? []
         : found
-      : main && main !== "*" && !set
+      : main && !set
         ? [...found.slice(0, 1), ...wholes(), ...found.slice(1)]
         : [...wholes(), ...found];
   const cur = rows[Math.min(active, rows.length - 1)];
@@ -286,14 +302,12 @@ export function FieldMenu({
     row?.scrollIntoView({ block: "nearest" });
     // On a phone the bubble would sit over the list it describes.
     if (!row || !cur || phone) return close();
-    const more = by
-      ? `Already in the answer with ${by}${cur.into ? ": open it (›) for its rows in full." : "."}`
-      : cur.more;
+    const more = by ? `Already in, with ${by}` : cur.more;
     show(
       { currentTarget: row },
       <>
         <span className="tip-k">{cur.type}</span>
-        {cur.desc || "No description in IGDB's docs."}
+        {cur.desc || "Not described by IGDB"}
         {cur.counts && <span className="mt-1.5 block">{cur.counts}</span>}
         {more && <span className="tip-k mt-1.5 block">{more}</span>}
       </>,
@@ -332,7 +346,7 @@ export function FieldMenu({
         <div
           className={cn(
             "crumb flex flex-none items-center gap-1.5 border-b border-border text-secondary-foreground",
-            phone ? "h-11 px-1 text-[13px]" : "h-9 px-2 text-xs",
+            phone ? "h-11 pr-4 pl-px text-sm" : "h-9 px-2 text-xs",
           )}
         >
           <button
@@ -349,7 +363,7 @@ export function FieldMenu({
           </span>
         </div>
       )}
-      <div className={cn(menu.find, phone && "h-12")}>
+      <div className={phone ? sheet.find : menu.find}>
         <Find />
         <input
           ref={find}
@@ -359,7 +373,7 @@ export function FieldMenu({
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
-          placeholder={`Fields of ${here.endpoint}`}
+          placeholder="Find a field"
           aria-label="Find a field"
           value={text}
           onChange={(e) => {
@@ -447,14 +461,16 @@ export function FieldMenu({
                     <Chevron />
                   </button>
                 ) : (
-                  <span className={cn("flex-none", phone ? "w-11" : "mr-0.5 size-7")} aria-hidden />
+                  !phone && <span className="mr-0.5 size-7 flex-none" aria-hidden />
                 )}
               </div>
             </Fragment>
           );
         })}
         {rows.length === 0 && (
-          <div className={menu.empty}>{waiting ? "Loading the fields" : `No field matches “${text}”.`}</div>
+          <div className={phone ? sheet.empty : menu.empty}>
+            {waiting ? "Loading the fields" : `No field matches “${text}”.`}
+          </div>
         )}
       </div>
       {el}

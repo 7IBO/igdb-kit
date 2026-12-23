@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { followKeyboard, useBackCloses } from "@/lib/phone";
+import { followKeyboard, useBackCloses, usePhone } from "@/lib/phone";
 import { Find, Hub, Menu } from "./icons";
 import { KeyButton } from "./key";
 
@@ -124,6 +124,7 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
     if (open) loadIndex().then((all) => setMore(all));
   }, [open]);
   const input = useRef<HTMLInputElement>(null);
+  const phone = usePhone();
   const [active, setActive] = useState(0);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -255,12 +256,12 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
         }}
       >
         <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 z-[60] bg-black/60" />
+          <Dialog.Backdrop className="fixed inset-0 z-[60] bg-[var(--veil)]" />
           <Dialog.Popup
             initialFocus={input}
             ref={followKeyboard}
             aria-label="Search"
-            className="dlg fixed top-[12vh] left-1/2 z-[61] -translate-x-1/2 outline-none max-[760px]:top-2"
+            className="dlg fixed top-[12vh] left-1/2 z-[61] -translate-x-1/2 outline-none max-[760px]:top-0"
           >
             <div className="dlg-in">
               <Find />
@@ -272,7 +273,7 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
-                placeholder="Search guides, tables, fields, methods, constants"
+                placeholder={phone ? "Search the docs" : "Search guides, tables, fields, methods, constants"}
                 value={text}
                 aria-controls="search-res"
                 aria-activedescendant={found[active] ? `sr-${active}` : undefined}
@@ -292,7 +293,7 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
                   if (e.key === "Enter" && found[active]) router.push(found[active].href);
                 }}
               />
-              <Dialog.Close className="link-btn dlg-x">Cancel</Dialog.Close>
+              <Dialog.Close className="btn dlg-x">Cancel</Dialog.Close>
             </div>
             <div className="res" id="search-res" role="listbox" aria-label="Results">
               {KINDS.map((k) => {
@@ -309,7 +310,7 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
                         role="option"
                         aria-selected={n === active}
                         href={i.href}
-                        data-active={n === active ? "" : undefined}
+                        data-active={n === active && (w || !phone) ? "" : undefined}
                         onMouseMove={() => setActive(n)}
                         ref={n === active ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
                       >
@@ -370,7 +371,7 @@ export function SideFilter() {
   useEffect(() => {
     const w = t.toLowerCase();
     let seen = 0;
-    for (const a of document.querySelectorAll<HTMLElement>(".side [data-name]")) {
+    for (const a of document.querySelectorAll<HTMLElement>(".side [data-name]:not(.side-most *)")) {
       const hit = !w || a.dataset.name?.includes(w);
       a.style.display = hit ? "" : "none";
       if (hit) seen++;

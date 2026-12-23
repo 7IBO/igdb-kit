@@ -16,7 +16,8 @@ type Row = [
   [number, number] | 0,
   string,
   string,
-  [number, number] | 0,
+  [usual: number, most: number, mean: number] | 0,
+  number,
 ];
 let schemaP: Promise<Record<string, FieldInfo[]>> | null = null;
 export function schema() {
@@ -27,7 +28,20 @@ export function schema() {
         Object.entries(raw).map(([e, list]) => [
           e,
           list.map(
-            ([name, type, array, endpoint, description, deprecated, named, filled, advice, use, usual]) => ({
+            ([
+              name,
+              type,
+              array,
+              endpoint,
+              description,
+              deprecated,
+              named,
+              filled,
+              advice,
+              use,
+              lists,
+              bytes,
+            ]) => ({
               name,
               type,
               array: array === 1,
@@ -38,7 +52,8 @@ export function schema() {
               filled: filled || undefined,
               advice: advice || undefined,
               use: use || undefined,
-              usual: usual || undefined,
+              lists: lists || undefined,
+              bytes: bytes || undefined,
             }),
           ),
         ]),

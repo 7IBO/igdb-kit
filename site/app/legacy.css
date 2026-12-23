@@ -26,6 +26,7 @@
   --pop-line: #34343c;
   --pop-shadow: 0 0 0 1px var(--pop-line), 0 16px 40px rgba(0, 0, 0, 0.6);
   --row: #24242a;
+  --veil: rgba(0, 0, 0, 0.6);
   --line2: #3a3a42;
   --tx-body: #c9c9d0;
   --hl: #5b4a12;
@@ -67,6 +68,10 @@ pre,
 button {
   font: inherit;
   color: inherit;
+}
+/* A browser writes in a field with its own font, Arial, unless told. */
+input {
+  font-family: inherit;
 }
 :focus-visible {
   outline: 2px solid var(--link);
@@ -522,16 +527,19 @@ select.ctl {
   background: var(--s2);
   box-shadow: inset 0 0 0 1px var(--line);
 }
+/* A name wider than the box takes a second line, and its pill grows with it:
+   at one height it ran over "+ Field" (23/12). */
 .chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 24px;
-  padding: 0 4px 0 12px;
+  max-width: 100%;
+  min-height: 24px;
+  padding: 2px 4px 2px 12px;
   border-radius: 6px;
   background: var(--s3);
   box-shadow: inset 0 0 0 1px var(--line);
-  font: 13px var(--font-geist-mono);
+  font: 13px / 20px var(--font-geist-mono);
 }
 .chip.locked {
   padding-right: 12px;
@@ -539,6 +547,7 @@ select.ctl {
   background: transparent;
 }
 .chip button {
+  flex: none;
   width: 20px;
   height: 20px;
   border: 0;
@@ -710,6 +719,7 @@ select.ctl {
 }
 .panel-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 12px 12px;
@@ -1008,7 +1018,7 @@ button.hv {
     inset: 56px 0 0;
     border: 0;
     padding: 0;
-    background: rgba(0, 0, 0, 0.5);
+    background: var(--veil);
     cursor: default;
   }
   .menu-btn {
@@ -1090,12 +1100,6 @@ button.hv {
   flex-direction: column;
   gap: 12px;
   padding: 16px 16px;
-}
-.sk-cover {
-  width: 132px;
-  height: 132px;
-  margin-top: 8px;
-  border-radius: 6px;
 }
 /* Every control eases its hover, and each one shows it. */
 a,
@@ -1306,15 +1310,10 @@ li {
     text-underline-offset: 3px;
   }
 }
-.type-foot {
-  padding: 12px 16px 16px;
-  border-top: 1px solid var(--line);
-  font-size: 13px;
-  color: var(--tx3);
-}
 .type-foot code {
   font: 13px var(--font-geist-mono);
   color: var(--tx2);
+  overflow-wrap: anywhere;
 }
 .key-btn {
   display: inline-flex;
@@ -1436,6 +1435,11 @@ li {
 .stepper {
   transition: box-shadow 0.12s;
 }
+/* A run that cannot start looks so; one under way keeps its look, "Running". */
+.btn[aria-disabled="true"]:not([aria-busy="true"]) {
+  opacity: 0.5;
+  cursor: default;
+}
 .seg[aria-disabled] {
   opacity: 0.45;
 }
@@ -1495,34 +1499,27 @@ li {
     color: var(--tx);
   }
 }
-.ann {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  margin-left: 12px;
-  vertical-align: 1px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--s4);
+/* What a line of code gives or why it is there, in the text's face so that
+   it never reads as code: after the line, or under it when it is long. */
+.cn {
+  display: inline-block;
+  max-width: 100%;
+  margin-left: 2ch;
+  color: var(--tx3);
+  font: 13px / 20px var(--font-geist-sans);
+  text-indent: 0;
+  user-select: none;
+}
+.cn code {
+  font: 12.5px var(--font-geist-mono);
   color: var(--tx2);
-  font: 500 10.5px var(--font-geist-sans);
-  cursor: help;
-  transition:
-    background 0.12s,
-    color 0.12s;
 }
-.ann:focus-visible {
-  background: var(--link);
-  color: var(--bg);
+.cn-v {
+  font: 12.5px / 20px var(--font-geist-mono);
 }
-@media (hover: hover) {
-  .ann:hover {
-    background: var(--link);
-    color: var(--bg);
-  }
+.cn-up {
+  display: block;
+  margin-left: 0;
 }
 .prose a.fn {
   text-decoration: none;
@@ -1631,7 +1628,7 @@ li {
   font-size: 13px;
   color: var(--tx3);
 }
-.side[data-filtering] h4 {
+.side[data-filtering] :is(h4, .side-most) {
   display: none;
 }
 .btn.sm,
@@ -1680,7 +1677,10 @@ li {
 .panel[aria-label="Response"] {
   flex: 1;
 }
-.btn.retry {
+.retry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 12px;
 }
 .tip-sub {
@@ -1754,6 +1754,23 @@ h3,
   font-size: 12px;
   color: var(--tx3);
 }
+/* Facts to look up: the labels in a column, the values in the next. */
+.kv {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+}
+.kv-k {
+  color: var(--tx3);
+}
+.kv-v small {
+  display: block;
+  color: var(--tx3);
+  font-size: 12px;
+}
+.tip b + .kv {
+  margin-top: 4px;
+}
 .tip code,
 .tip .mono {
   font: 12px var(--font-geist-mono);
@@ -1783,7 +1800,10 @@ h3,
 /* The name of a chip with a linked table opens that table's fields. */
 .qf .chip button.chip-name {
   display: inline;
+  flex: 0 1 auto;
   width: auto;
+  height: auto;
+  text-align: left;
   min-width: 0;
   margin: 0;
   border-radius: 4px;
@@ -2063,7 +2083,6 @@ pre.code {
   box-shadow: none;
 }
 .qf .chip {
-  height: 24px;
   padding: 0 2px 0 8px;
   gap: 2px;
   border: 0;
@@ -2471,6 +2490,11 @@ html {
 pre.code .cl {
   display: block;
 }
+pre.code .cs {
+  display: inline-block;
+  max-width: 100%;
+  text-indent: 0;
+}
 .where .val input.date {
   flex: 0 0 11ch;
 }
@@ -2717,14 +2741,6 @@ pre.code .cl {
   .cb-copy::before,
   .cb-run::before,
   .chip button::before,
-  .ann::before {
-    content: "";
-    position: absolute;
-    inset: -6px -3px;
-    width: auto;
-    height: auto;
-    transform: none;
-  }
   .cb-copy::before,
   .cb-run::before {
     inset: -10px -2px;
@@ -2736,9 +2752,6 @@ pre.code .cl {
   }
   .chip button.chip-name::before {
     inset: -6px 0 -6px -8px;
-  }
-  .ann::before {
-    inset: -4px -12px;
   }
   /* The next line has its own fold: the area is as high as the line. */
   .json .fold::before {
@@ -2791,8 +2804,28 @@ pre.code .cl {
   flex: 1 1 240px;
   margin: 0;
 }
+/* Under a quarter of a second nothing changes: most answers are there by then. */
+.panel .json {
+  transition: opacity 150ms ease-out;
+}
 .panel[data-filling] .json {
   opacity: 0.5;
+  transition-delay: 250ms;
+}
+.json [data-wait] {
+  border-radius: 4px;
+  animation: wait 900ms ease-in-out 150ms infinite alternate;
+}
+@keyframes wait {
+  to {
+    background: var(--s3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .json [data-wait] {
+    animation: none;
+    background: var(--s3);
+  }
 }
 @media (max-width: 900px) {
   .panel {
@@ -2820,10 +2853,16 @@ pre.code .cl {
   font-size: 13px;
 }
 .lc-say {
+  display: flex;
   flex: none;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  align-items: baseline;
   margin: 0;
   padding: 12px 16px 8px;
-  color: var(--tx2);
+}
+.lc-say b {
+  font-weight: 500;
 }
 .lc-rows {
   flex: 0 1 auto;
@@ -2897,7 +2936,7 @@ pre.code .cl {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(0, 0, 0, 0.6);
+  background: var(--veil);
   transition: opacity 200ms ease-out;
 }
 .sheet-back[data-starting-style],
@@ -2918,7 +2957,7 @@ pre.code .cl {
   max-height: calc(var(--room, 100dvh) - 48px);
   margin-bottom: var(--kb, 0px);
   padding-bottom: env(safe-area-inset-bottom);
-  border-radius: 16px 16px 0 0;
+  border-radius: 12px 12px 0 0;
   background: var(--pop);
   box-shadow: var(--pop-shadow);
   color: var(--tx);
@@ -2936,6 +2975,21 @@ pre.code .cl {
 .sheet[data-swiping] {
   transition: none;
 }
+/* A pull down closes it: the handle says so, as in the phone's own sheets. */
+.sheet::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 32px;
+  height: 4px;
+  margin-left: -16px;
+  border-radius: 4px;
+  background: var(--line2);
+}
+.sheet[data-typing]::before {
+  display: none;
+}
 /* One height while its list is filtered: it moved under the finger. */
 .sheet-tall {
   height: min(620px, calc(var(--room, 100dvh) - 48px));
@@ -2945,7 +2999,7 @@ pre.code .cl {
   flex: none;
   align-items: center;
   gap: 12px;
-  min-height: 52px;
+  min-height: 53px;
   padding: 8px 8px 8px 16px;
   border-bottom: 1px solid var(--line);
 }
@@ -2958,7 +3012,7 @@ pre.code .cl {
   overflow-wrap: anywhere;
 }
 .sheet-done {
-  margin-right: 4px;
+  margin-right: 8px;
 }
 .sheet-x {
   display: inline-flex;
@@ -3017,9 +3071,21 @@ input[type="search"]::-webkit-search-cancel-button {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.sheet .lc-rows li {
-  padding-block: 9px;
+.sheet .key-head {
+  padding-top: 12px;
 }
+.sheet .key-in {
+  height: 44px;
+}
+.sheet .key-eye {
+  top: 8px;
+}
+.sheet .lc-rows li {
+  padding-block: 8px;
+  border-radius: 8px;
+}
+/* What a sheet does is at its foot, a finger high, across its width. */
+.sheet .key-foot .btn,
 .sheet .lc-do .btn {
   flex: 1 1 auto;
   justify-content: center;
@@ -3061,14 +3127,22 @@ html[data-side] {
   color: var(--tx2);
 }
 @media (max-width: 760px) {
+  /* The bottom sheets' twin, hung from the top: its field stays above the keyboard. */
   .dlg {
-    max-height: calc(var(--room, 100dvh) - 16px);
+    max-height: calc(var(--room, 100dvh) - 48px);
     display: flex;
     flex-direction: column;
-    width: calc(100vw - 16px);
+    width: 100%;
+    border-radius: 0 0 12px 12px;
+  }
+  .dlg[data-typing] {
+    max-height: calc(var(--room, 100dvh) - 8px);
   }
   .dlg-in {
     flex: none;
+    gap: 8px;
+    height: 53px;
+    padding-right: 16px;
   }
   .dlg .res {
     max-height: none;
@@ -3087,10 +3161,6 @@ html[data-side] {
   }
   .dlg-x {
     display: inline-flex;
-    align-items: center;
-    align-self: stretch;
-    padding: 0 4px;
-    font-size: 14px;
   }
 }
 body:not(:has(.cols)) .key-btn {

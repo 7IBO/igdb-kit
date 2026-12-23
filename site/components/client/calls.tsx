@@ -2,16 +2,21 @@
 // took, its size, and whether IGDB or the cache answered it.
 import type { Trace } from "@/lib/answer";
 
-export function Calls({ trace }: { trace: Trace[] }) {
-  return (
-    <>
-      {trace.map((t, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: two calls can be the same, and their order never moves
-        <span key={`${t.name}${i}`} className="block">
-          <b className="mono">{t.name}</b> {t.cached ? "from cache" : `${t.ms} ms`}, {t.size}
-          <span className="tip-k">{t.detail}</span>
-        </span>
-      ))}
-    </>
-  );
+/** One line of the sheet a request, the total under them when there are several. */
+export function callRows(trace: Trace[]): [string, React.ReactNode][] {
+  const all = trace.reduce((n, t) => n + t.ms, 0);
+  return [
+    ...trace.map((t, i): [string, React.ReactNode] => [
+      i ? "" : trace.length > 1 ? "Requests" : "Request",
+      <>
+        <span className="mono">{t.name}</span>
+        <small>
+          {[t.cached ? "kept 5 min in the cache" : `${t.ms} ms`, t.size, t.detail]
+            .filter(Boolean)
+            .join(" · ")}
+        </small>
+      </>,
+    ]),
+    ...(trace.length > 1 && all ? [["In all", `${all} ms`] as [string, React.ReactNode]] : []),
+  ];
 }

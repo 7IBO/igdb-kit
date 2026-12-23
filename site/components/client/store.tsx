@@ -1,7 +1,8 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { readCreds } from "@/lib/creds";
 import type { Exchange } from "@/lib/exchanges";
-import { fieldAt, type Schema } from "@/lib/links";
+import { CLOSED, fieldAt, type Schema } from "@/lib/links";
 import {
   type ConstOf,
   type Consts,
@@ -35,7 +36,8 @@ type Ctx = {
   label: (endpoint: string, id: number) => string | null;
   ran: number;
   run: () => void;
-  errors: Record<number, string | null>;
+  /** Why the query cannot run yet: a value to fix, or a table the docs' key cannot read. */
+  blocked: string | null;
   setError: (id: number, e: string | null) => void;
   /** The code tab: the answer follows it (igdb-kit's return, or IGDB's raw body). */
   tab: Tab;
@@ -49,6 +51,8 @@ type Ctx = {
 export type Src = "kit" | "raw";
 export type Tab = "kit" | "apicalypse" | "curl" | "fetch";
 const C = createContext<Ctx | null>(null);
+/** Said where Try it would fail for sure, and after it did with the visitor's own key. */
+export const CLOSED_NOTE = "Not in a free key's tier: IGDB answers 403.";
 export const useQ = () => useContext(C)!;
 
 export type { Consts };
@@ -91,6 +95,16 @@ export function Provider({
     (id: number, e: string | null) => setErrors((x) => (x[id] === e ? x : { ...x, [id]: e })),
     [],
   );
+  // The visitor's own key may read a table the docs' key cannot.
+  const [mine, setMine] = useState(false);
+  useEffect(() => {
+    const sync = () => setMine(Boolean(readCreds()));
+    sync();
+    window.addEventListener("igdb-kit-docs-key", sync);
+    return () => window.removeEventListener("igdb-kit-docs-key", sync);
+  }, []);
+  const blocked =
+    Object.values(errors).find(Boolean) ?? (CLOSED.has(initial.endpoint) && !mine ? CLOSED_NOTE : null);
   // The other tables' fields and constants, for a condition through a link.
   const [all, setAll] = useState<Schema | null>(null);
   const [allConsts, setAllConsts] = useState<Consts>(consts);
@@ -185,7 +199,7 @@ export function Provider({
       run: () => setRan((n) => n + 1),
       busy,
       setBusy,
-      errors,
+      blocked,
       setError,
       tab,
       setTab,
@@ -206,7 +220,7 @@ export function Provider({
     refs,
     ran,
     busy,
-    errors,
+    blocked,
     setError,
     tab,
     setTab,

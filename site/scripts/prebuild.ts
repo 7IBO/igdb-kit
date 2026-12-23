@@ -4,7 +4,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import tables from "../../packages/igdb-kit/codegen/reference-tables.json";
-import { allEndpoints, fields } from "../lib/schema.ts";
+import { allEndpoints, fields, USED } from "../lib/schema.ts";
 
 const pub = fileURLToPath(new URL("../public/", import.meta.url));
 // Every file of it is written here, so git holds no such folder.
@@ -22,11 +22,24 @@ for (const e of allEndpoints) {
     f.filled ?? 0,
     f.advice ?? "",
     f.use ?? "",
-    f.usual ?? 0,
+    f.lists ?? 0,
+    f.bytes ?? 0,
   ]);
 }
 await writeFile(`${pub}schema.json`, JSON.stringify(schema));
-await writeFile(`${pub}ref.json`, JSON.stringify(tables));
+// In the order games use them: by id, the list of platforms opened on Linux
+// and the Nintendo 64. The rows no recent game uses keep IGDB's order, last.
+const place = (table: string, id: number) => {
+  const at = USED[table]?.indexOf(id) ?? -1;
+  return at < 0 ? Number.MAX_SAFE_INTEGER : at;
+};
+const ref = Object.fromEntries(
+  Object.entries(tables as unknown as Record<string, { id: number }[]>).map(([t, rows]) => [
+    t,
+    rows.toSorted((a, b) => place(t, a.id) - place(t, b.id)),
+  ]),
+);
+await writeFile(`${pub}ref.json`, JSON.stringify(ref));
 
 // The generated constants of each reference table (Platform.PlayStation5),
 // read from igdb-kit's generated schema, so that the code shown uses them as

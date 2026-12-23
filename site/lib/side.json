@@ -1,12 +1,16 @@
 {
   "groups": [
     [
-      "Games data",
+      "Games",
       [
+        "games",
+        "search",
         "alternative_names",
+        "covers",
         "artworks",
         "screenshots",
         "game_videos",
+        "release_dates",
         "websites",
         "external_games",
         "game_time_to_beats",
@@ -20,6 +24,7 @@
         "game_engines",
         "game_engine_logos",
         "executables",
+        "genres",
         "keywords",
         "themes",
         "game_modes",
@@ -27,13 +32,15 @@
         "franchises",
         "collections",
         "collection_memberships",
-        "collection_relations"
+        "collection_relations",
+        "popularity_primitives"
       ]
     ],
-    ["Companies", ["company_logos", "company_websites", "company_type_histories"]],
+    ["Companies", ["companies", "company_logos", "company_websites", "company_type_histories"]],
     [
       "Platforms",
       [
+        "platforms",
         "platform_families",
         "platform_logos",
         "platform_versions",

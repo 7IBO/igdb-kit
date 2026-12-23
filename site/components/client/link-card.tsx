@@ -2,18 +2,23 @@
 import { useEffect, useState } from "react";
 import { mainField } from "@/lib/links";
 import { rowNames } from "@/lib/names";
+import { usePhone } from "@/lib/phone";
 import { setOf } from "@/lib/sets";
-import { count } from "@/lib/summary";
+import { count, plural } from "@/lib/summary";
 import { constants, type RefRow, refTables, rowLabel } from "@/lib/tables";
 import { Breaks } from "../breaks";
-import { Cover, imageSize } from "./cover";
+import { Cover } from "./cover";
 import type { LinkAt } from "./json";
 
 /** Rows named in the card: a game's 279 keywords would fill three screens. */
 const SHOWN = 30;
 
+/** What a list adds, said after its link: "award_entries: award_category.name, winner". */
+const short = (paths: readonly string[], link: string) =>
+  `${link}: ${paths.map((p) => p.slice(link.length + 1)).join(", ")}`;
+
 /** The names of rows of a table: from igdb-kit's own tables, or asked of IGDB once. */
-function useRowNames(endpoint: string, ids: number[]) {
+function useRowNames(endpoint: string, field: string, ids: number[]) {
   const [names, setNames] = useState<Map<number, string | null> | null>(null);
   const [failed, setFailed] = useState(false);
   const list = ids.slice(0, SHOWN).join(",");
@@ -22,7 +27,7 @@ function useRowNames(endpoint: string, ids: number[]) {
     const wanted = list.split(",").map(Number);
     const read = async () => {
       const own = (await refTables())?.[endpoint] as RefRow[] | undefined;
-      if (!own) return rowNames(endpoint, wanted);
+      if (!own) return rowNames(endpoint, field, wanted);
       return new Map(
         wanted.map((id) => {
           const row = own.find((r) => r.id === id);
@@ -40,7 +45,7 @@ function useRowNames(endpoint: string, ids: number[]) {
     return () => {
       off = true;
     };
-  }, [endpoint, list]);
+  }, [endpoint, field, list]);
   return { names, failed };
 }
 
@@ -51,38 +56,44 @@ function useRowNames(endpoint: string, ids: number[]) {
  */
 export function LinkCard({
   link,
-  endpoint,
   onAdd,
   onChoose,
 }: {
   link: LinkAt;
-  /** The table of the query. */
-  endpoint: string;
   onAdd: (choice: string | readonly string[]) => void;
   /** Opens every field of the linked table. */
   onChoose: () => void;
 }) {
-  const { names, failed } = useRowNames(link.endpoint, link.ids);
+  const main = mainField(link.endpoint, link.via);
+  const { names, failed } = useRowNames(link.endpoint, main, link.ids);
+  const phone = usePhone();
   const [consts, setConsts] = useState<{ name: string; keys: Record<string, string> } | null>(null);
   useEffect(() => {
     constants().then((c) => setConsts(c?.[link.endpoint] ?? null));
   }, [link.endpoint]);
-  const main = mainField(link.endpoint);
-  const set = setOf(endpoint, link.field);
+  const [table, name] = link.via.split(".") as [string, string];
+  const set = setOf(table, name, link.field.slice(0, -name.length));
   const many = link.ids.length > 1;
-  // The one touched comes first, so that it is read without scrolling.
-  const ids = [...link.ids.slice(0, SHOWN)].sort((a, b) => Number(b === link.id) - Number(a === link.id));
+  // The one touched comes first, so that it is read without scrolling; those
+  // IGDB deleted come last, once their names are back.
+  const place = (id: number) => (id === link.id ? 0 : names && !failed && names.get(id) === null ? 2 : 1);
+  const ids = link.ids.slice(0, SHOWN).toSorted((a, b) => place(a) - place(b));
   const last = main.split(".").pop() as string;
   const image = last === "image_id";
   const what = main === "name" || /\.name$/.test(main) ? (many ? "their names" : "the name") : last;
+  const gone = names && !failed ? ids.filter((id) => names.get(id) === null).length : 0;
+  const added = set ? (set.call ?? short(set.paths, link.field)) : `${link.field}.${main}`;
   return (
     <div className="lc">
+      {/* On a phone the sheet's title names the field: this says its table. */}
       <p className="lc-say">
-        {many ? "Rows" : "A row"} of{" "}
-        <b className="mono">
-          <Breaks>{link.endpoint}</Breaks>
-        </b>
-        . IGDB sends a linked row as its id until the query asks for one of its fields.
+        {!(phone && name === link.endpoint) && (
+          <b className="mono">
+            <Breaks>{link.endpoint}</Breaks>
+          </b>
+        )}
+        {many && <span className="note">{plural(link.ids.length, "id")}</span>}
+        {gone > 0 && <span className="note">{many ? `${gone} deleted by IGDB` : "deleted by IGDB"}</span>}
       </p>
       <ul className="lc-rows" aria-label={`What ${many ? "these ids are" : "this id is"}`}>
         {ids.map((id) => {
@@ -101,7 +112,7 @@ export function LinkCard({
                     name
                   )
                 ) : (
-                  <span className="note">{failed ? "not read" : "no name"}</span>
+                  <span className="note">{failed ? "not read" : name === null ? "deleted" : "no name"}</span>
                 )}
                 {key && consts && (
                   <small className="mono">
@@ -114,9 +125,9 @@ export function LinkCard({
         })}
       </ul>
       {link.ids.length > SHOWN && <p className="note lc-more">and {count(link.ids.length - SHOWN)} more</p>}
-      {image && !many && names?.get(link.ids[0] as number) && (
+      {image && !many && (
         <div className="lc-img">
-          <Cover id={names.get(link.ids[0] as number) as string} size={imageSize(link.endpoint)} />
+          <Cover id={names && (names.get(link.ids[0] as number) ?? "")} table={link.endpoint} />
         </div>
       )}
       <div className="lc-do">
@@ -125,18 +136,21 @@ export function LinkCard({
           className="btn primary"
           onClick={() => onAdd(set ? set.paths : `${link.field}.${main}`)}
         >
-          {set ? "Add their details" : main === "*" ? "Add the rows" : `Add ${what}`}
+          {set ? "Add their details" : `Add ${what}`}
         </button>
         <button type="button" className="btn" onClick={onChoose}>
           Other fields
         </button>
         <span className="note lc-code">
-          Adds{" "}
+          {set && <span className="block">{set.gives.replace(/^./, (c) => c.toUpperCase())}</span>}
           <span className="mono">
-            <Breaks>{set ? set.call : `${link.field}.${main}`}</Breaks>
+            <Breaks>{`+ ${added}`}</Breaks>
           </span>
-          {" to select"}
-          {set && `: ${set.gives}`}.
+          {set?.reader && (
+            <span className="block">
+              <span className="mono">{set.reader}</span> {set.reads}
+            </span>
+          )}
         </span>
       </div>
     </div>

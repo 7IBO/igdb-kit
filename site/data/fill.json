@@ -1,8 +1,248 @@
 {
  "measured": "2026-12-23",
+ "used": {
+  "game_modes": [
+   1,
+   2,
+   3,
+   5,
+   4,
+   6
+  ],
+  "genres": [
+   32,
+   31,
+   13,
+   15,
+   12,
+   9,
+   33,
+   5,
+   8,
+   34,
+   14,
+   10,
+   35,
+   2,
+   16,
+   4,
+   25,
+   24,
+   7,
+   11,
+   26,
+   30,
+   36
+  ],
+  "platforms": [
+   6,
+   130,
+   14,
+   167,
+   3,
+   169,
+   48,
+   49,
+   34,
+   82,
+   39,
+   163,
+   508,
+   386,
+   381,
+   390,
+   471,
+   19,
+   22,
+   4,
+   33,
+   24,
+   18,
+   384,
+   52,
+   309,
+   411,
+   29,
+   20,
+   15,
+   385,
+   21,
+   26,
+   472,
+   25,
+   161,
+   165,
+   162,
+   7,
+   27,
+   59,
+   5,
+   170,
+   37,
+   64,
+   438,
+   8,
+   41,
+   55,
+   65,
+   509,
+   23,
+   71,
+   13,
+   132,
+   377,
+   16,
+   38,
+   405,
+   60,
+   373,
+   74,
+   46,
+   84,
+   99,
+   408,
+   35,
+   53,
+   68,
+   75,
+   58,
+   61,
+   69,
+   70,
+   86,
+   151,
+   504,
+   32,
+   93,
+   166,
+   125,
+   127,
+   415,
+   90,
+   510,
+   9,
+   11,
+   66,
+   94,
+   374,
+   382,
+   12,
+   50,
+   57,
+   123,
+   126,
+   378,
+   30,
+   62,
+   63,
+   77,
+   87,
+   129,
+   137,
+   149,
+   152,
+   157,
+   67,
+   79,
+   80,
+   117,
+   133,
+   134,
+   153,
+   154,
+   156,
+   376,
+   238,
+   379,
+   387,
+   412,
+   51,
+   73,
+   78,
+   112,
+   122,
+   136,
+   164,
+   388,
+   389,
+   407,
+   409,
+   413,
+   414,
+   481,
+   506
+  ],
+  "player_perspectives": [
+   1,
+   3,
+   4,
+   2,
+   5,
+   7,
+   6
+  ],
+  "themes": [
+   1,
+   19,
+   17,
+   18,
+   42,
+   27,
+   43,
+   21,
+   44,
+   40,
+   38,
+   33,
+   34,
+   31,
+   35,
+   22,
+   28,
+   39,
+   20,
+   23,
+   32,
+   41
+  ],
+  "game_statuses": [
+   4,
+   8,
+   3,
+   2,
+   5,
+   6,
+   7
+  ],
+  "game_types": [
+   0,
+   1,
+   13,
+   5,
+   3,
+   11,
+   14,
+   7,
+   9,
+   2,
+   10,
+   8,
+   6,
+   4,
+   12
+  ]
+ },
  "tables": {
   "age_rating_categories": {
    "rows": 40,
+   "lists": {},
+   "bytes": {
+    "rating": 14,
+    "organization": 17,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "rating": 40,
     "organization": 40,
@@ -13,6 +253,14 @@
   },
   "age_rating_content_description_types": {
    "rows": 2,
+   "lists": {},
+   "bytes": {
+    "slug": 23,
+    "name": 23,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "slug": 2,
     "name": 2,
@@ -23,6 +271,11 @@
   },
   "age_rating_content_descriptions": {
    "rows": 186049,
+   "lists": {},
+   "bytes": {
+    "description": 30,
+    "checksum": 50
+   },
    "filled": {
     "description": 186049,
     "checksum": 186049
@@ -30,6 +283,15 @@
   },
   "age_rating_content_descriptions_v2": {
    "rows": 97,
+   "lists": {},
+   "bytes": {
+    "description": 33,
+    "organization": 17,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50,
+    "description_type": 21
+   },
    "filled": {
     "description": 97,
     "organization": 97,
@@ -41,6 +303,13 @@
   },
   "age_rating_organizations": {
    "rows": 7,
+   "lists": {},
+   "bytes": {
+    "name": 14,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "name": 7,
     "created_at": 7,
@@ -50,6 +319,20 @@
   },
   "age_ratings": {
    "rows": 191172,
+   "lists": {
+    "rating_content_descriptions": [
+     2,
+     9,
+     1.4
+    ]
+   },
+   "bytes": {
+    "synopsis": 33,
+    "checksum": 50,
+    "organization": 17,
+    "rating_category": 21,
+    "rating_content_descriptions": 22
+   },
    "filled": {
     "rating_cover_url": 0,
     "synopsis": 6678,
@@ -60,16 +343,31 @@
    }
   },
   "alternative_names": {
-   "rows": 219412,
+   "rows": 219414,
+   "lists": {},
+   "bytes": {
+    "comment": 29,
+    "game": 12,
+    "name": 23,
+    "checksum": 50
+   },
    "filled": {
-    "comment": 216932,
-    "game": 219412,
-    "name": 219412,
-    "checksum": 219412
+    "comment": 216934,
+    "game": 219414,
+    "name": 219414,
+    "checksum": 219414
    }
   },
   "artwork_types": {
    "rows": 15,
+   "lists": {},
+   "bytes": {
+    "slug": 24,
+    "name": 24,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "slug": 15,
     "name": 15,
@@ -79,21 +377,51 @@
    }
   },
   "artworks": {
-   "rows": 285702,
+   "rows": 285703,
+   "lists": {},
+   "bytes": {
+    "alpha_channel": 14,
+    "animated": 11,
+    "game": 12,
+    "height": 13,
+    "image_id": 25,
+    "url": 68,
+    "width": 13,
+    "checksum": 50,
+    "image_type": 14
+   },
    "filled": {
-    "alpha_channel": 281072,
-    "animated": 281072,
-    "game": 285702,
-    "height": 285516,
-    "image_id": 285702,
-    "url": 285702,
-    "width": 285516,
-    "checksum": 285702,
-    "image_type": 163828
+    "alpha_channel": 281073,
+    "animated": 281073,
+    "game": 285703,
+    "height": 285517,
+    "image_id": 285703,
+    "url": 285703,
+    "width": 285517,
+    "checksum": 285703,
+    "image_type": 163835
    }
   },
   "award_categories": {
    "rows": 696,
+   "lists": {
+    "award_entries": [
+     6,
+     23,
+     7
+    ]
+   },
+   "bytes": {
+    "award_ceremony": 20,
+    "award_category_type": 25,
+    "award_category_icon": 0,
+    "name": 29,
+    "voting_type": 8,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50,
+    "award_entries": 51
+   },
    "filled": {
     "award_ceremony": 696,
     "award_category_type": 696,
@@ -108,6 +436,19 @@
   },
   "award_category_icons": {
    "rows": 43,
+   "lists": {},
+   "bytes": {
+    "award_category": 20,
+    "alpha_channel": 21,
+    "animated": 17,
+    "height": 13,
+    "image_id": 17,
+    "url": 60,
+    "width": 12,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "award_category": 43,
     "alpha_channel": 43,
@@ -123,6 +464,19 @@
   },
   "award_category_type_icons": {
    "rows": 27,
+   "lists": {},
+   "bytes": {
+    "award_category_type": 25,
+    "alpha_channel": 21,
+    "animated": 17,
+    "height": 13,
+    "image_id": 17,
+    "url": 60,
+    "width": 12,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "award_category_type": 27,
     "alpha_channel": 27,
@@ -138,6 +492,22 @@
   },
   "award_category_types": {
    "rows": 61,
+   "lists": {
+    "award_categories": [
+     13,
+     41,
+     14.1
+    ]
+   },
+   "bytes": {
+    "name": 30,
+    "slug": 31,
+    "award_category_type_icon": 16,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50,
+    "award_categories": 75
+   },
    "filled": {
     "name": 61,
     "description": 0,
@@ -151,6 +521,21 @@
   },
   "award_ceremonies": {
    "rows": 41,
+   "lists": {
+    "award_categories": [
+     17,
+     25,
+     17
+    ]
+   },
+   "bytes": {
+    "event": 13,
+    "award_series": 17,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50,
+    "award_categories": 86
+   },
    "filled": {
     "event": 41,
     "award_series": 41,
@@ -162,6 +547,15 @@
   },
   "award_entries": {
    "rows": 3852,
+   "lists": {},
+   "bytes": {
+    "award_category": 21,
+    "game": 13,
+    "winner": 15,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "award_category": 3852,
     "game": 3852,
@@ -173,6 +567,22 @@
   },
   "award_series": {
    "rows": 3,
+   "lists": {
+    "award_ceremonies": [
+     13,
+     25,
+     13.7
+    ]
+   },
+   "bytes": {
+    "name": 28,
+    "description": 46,
+    "slug": 28,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50,
+    "award_ceremonies": 59
+   },
    "filled": {
     "name": 3,
     "description": 1,
@@ -185,6 +595,13 @@
   },
   "character_genders": {
    "rows": 3,
+   "lists": {},
+   "bytes": {
+    "name": 15,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "name": 3,
     "created_at": 3,
@@ -194,6 +611,16 @@
   },
   "character_mug_shots": {
    "rows": 476,
+   "lists": {},
+   "bytes": {
+    "alpha_channel": 7,
+    "animated": 6,
+    "height": 13,
+    "image_id": 29,
+    "url": 72,
+    "width": 12,
+    "checksum": 50
+   },
    "filled": {
     "alpha_channel": 155,
     "animated": 155,
@@ -206,6 +633,13 @@
   },
   "character_species": {
    "rows": 5,
+   "lists": {},
+   "bytes": {
+    "name": 16,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "name": 5,
     "created_at": 5,
@@ -215,6 +649,27 @@
   },
   "characters": {
    "rows": 16503,
+   "lists": {
+    "games": [
+     1,
+     84,
+     1.3
+    ]
+   },
+   "bytes": {
+    "akas": 0,
+    "created_at": 24,
+    "description": 7,
+    "games": 16,
+    "mug_shot": 0,
+    "name": 22,
+    "slug": 22,
+    "updated_at": 24,
+    "url": 53,
+    "checksum": 50,
+    "character_gender": 0,
+    "character_species": 0
+   },
    "filled": {
     "akas": 242,
     "country_name": 0,
@@ -233,6 +688,15 @@
   },
   "collection_membership_types": {
    "rows": 2,
+   "lists": {},
+   "bytes": {
+    "name": 17,
+    "description": 71,
+    "allowed_collection_type": 28,
+    "updated_at": 24,
+    "created_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "name": 2,
     "description": 2,
@@ -243,18 +707,37 @@
    }
   },
   "collection_memberships": {
-   "rows": 57182,
+   "rows": 57183,
+   "lists": {},
+   "bytes": {
+    "game": 13,
+    "collection": 18,
+    "type": 9,
+    "updated_at": 24,
+    "created_at": 24,
+    "checksum": 50
+   },
    "filled": {
-    "game": 57182,
-    "collection": 57182,
-    "type": 57182,
-    "updated_at": 57182,
-    "created_at": 57182,
-    "checksum": 57182
+    "game": 57183,
+    "collection": 57183,
+    "type": 57183,
+    "updated_at": 57183,
+    "created_at": 57183,
+    "checksum": 57183
    }
   },
   "collection_relation_types": {
    "rows": 3,
+   "lists": {},
+   "bytes": {
+    "name": 22,
+    "description": 102,
+    "allowed_child_type": 23,
+    "allowed_parent_type": 24,
+    "updated_at": 24,
+    "created_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "name": 3,
     "description": 3,
@@ -267,6 +750,15 @@
   },
   "collection_relations": {
    "rows": 112,
+   "lists": {},
+   "bytes": {
+    "child_collection": 24,
+    "parent_collection": 24,
+    "type": 9,
+    "updated_at": 24,
+    "created_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "child_collection": 112,
     "parent_collection": 112,
@@ -278,6 +770,14 @@
   },
   "collection_types": {
    "rows": 1,
+   "lists": {},
+   "bytes": {
+    "name": 16,
+    "description": 85,
+    "updated_at": 24,
+    "created_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "name": 1,
     "description": 1,
@@ -288,6 +788,35 @@
   },
   "collections": {
    "rows": 11934,
+   "lists": {
+    "games": [
+     13,
+     196,
+     22.6
+    ],
+    "as_parent_relations": [
+     2,
+     14,
+     0.3
+    ],
+    "as_child_relations": [
+     1,
+     1,
+     0.1
+    ]
+   },
+   "bytes": {
+    "created_at": 24,
+    "games": 150,
+    "name": 24,
+    "slug": 24,
+    "updated_at": 24,
+    "url": 56,
+    "checksum": 50,
+    "type": 9,
+    "as_parent_relations": 3,
+    "as_child_relations": 2
+   },
    "filled": {
     "created_at": 11934,
     "games": 11621,
@@ -303,6 +832,51 @@
   },
   "companies": {
    "rows": 79194,
+   "lists": {
+    "developed": [
+     18,
+     1247,
+     46.6
+    ],
+    "published": [
+     13,
+     2919,
+     98.5
+    ],
+    "websites": [
+     1,
+     3,
+     0.8
+    ],
+    "company_type_histories": [
+     1,
+     1,
+     0.3
+    ]
+   },
+   "bytes": {
+    "change_date": 6,
+    "changed_company_id": 3,
+    "country": 12,
+    "created_at": 24,
+    "description": 392,
+    "developed": 308,
+    "logo": 10,
+    "name": 25,
+    "parent": 7,
+    "published": 620,
+    "slug": 25,
+    "start_date": 19,
+    "updated_at": 24,
+    "url": 55,
+    "websites": 13,
+    "checksum": 50,
+    "status": 11,
+    "start_date_format": 22,
+    "change_date_format": 23,
+    "company_size": 4,
+    "company_type_histories": 9
+   },
    "filled": {
     "change_date": 1860,
     "changed_company_id": 782,
@@ -313,7 +887,7 @@
     "logo": 20711,
     "name": 79194,
     "parent": 2043,
-    "published": 49165,
+    "published": 49164,
     "slug": 79194,
     "start_date": 13617,
     "updated_at": 79194,
@@ -329,6 +903,16 @@
   },
   "company_logos": {
    "rows": 20702,
+   "lists": {},
+   "bytes": {
+    "alpha_channel": 21,
+    "animated": 17,
+    "height": 13,
+    "image_id": 24,
+    "url": 67,
+    "width": 12,
+    "checksum": 50
+   },
    "filled": {
     "alpha_channel": 20687,
     "animated": 20687,
@@ -341,6 +925,13 @@
   },
   "company_sizes": {
    "rows": 8,
+   "lists": {},
+   "bytes": {
+    "name": 26,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "name": 8,
     "created_at": 8,
@@ -350,6 +941,13 @@
   },
   "company_statuses": {
    "rows": 4,
+   "lists": {},
+   "bytes": {
+    "name": 17,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "name": 4,
     "created_at": 4,
@@ -359,6 +957,14 @@
   },
   "company_type_histories": {
    "rows": 14824,
+   "lists": {},
+   "bytes": {
+    "company": 16,
+    "company_type": 17,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "company": 14824,
     "company_type": 14824,
@@ -370,6 +976,13 @@
   },
   "company_types": {
    "rows": 5,
+   "lists": {},
+   "bytes": {
+    "name": 24,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "name": 5,
     "created_at": 5,
@@ -379,6 +992,13 @@
   },
   "company_websites": {
    "rows": 22529,
+   "lists": {},
+   "bytes": {
+    "trusted": 16,
+    "url": 39,
+    "checksum": 50,
+    "type": 9
+   },
    "filled": {
     "trusted": 22529,
     "url": 22529,
@@ -388,6 +1008,8 @@
   },
   "content_safety_rating_dimensions": {
    "rows": 40,
+   "lists": {},
+   "bytes": {},
    "filled": {
     "content_safety_rating": 40,
     "value": 40,
@@ -399,6 +1021,8 @@
   },
   "content_safety_ratings": {
    "rows": 10,
+   "lists": {},
+   "bytes": {},
    "filled": {
     "name": 10,
     "created_at": 10,
@@ -407,22 +1031,41 @@
    }
   },
   "covers": {
-   "rows": 366882,
+   "rows": 366884,
+   "lists": {},
+   "bytes": {
+    "alpha_channel": 22,
+    "animated": 17,
+    "game": 12,
+    "height": 14,
+    "image_id": 20,
+    "url": 63,
+    "width": 12,
+    "checksum": 50,
+    "image_type": 15
+   },
    "filled": {
-    "alpha_channel": 347756,
-    "animated": 347756,
-    "game": 351573,
-    "height": 366593,
-    "image_id": 366882,
-    "url": 366882,
-    "width": 366593,
-    "checksum": 366882,
+    "alpha_channel": 347758,
+    "animated": 347758,
+    "game": 351575,
+    "height": 366595,
+    "image_id": 366884,
+    "url": 366884,
+    "width": 366595,
+    "checksum": 366884,
     "game_localization": 15309,
-    "image_type": 364290
+    "image_type": 364292
    }
   },
   "date_formats": {
    "rows": 8,
+   "lists": {},
+   "bytes": {
+    "format": 17,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "format": 8,
     "created_at": 8,
@@ -432,6 +1075,14 @@
   },
   "entity_types": {
    "rows": 3,
+   "lists": {},
+   "bytes": {
+    "name": 19,
+    "description": 37,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "name": 3,
     "description": 3,
@@ -442,6 +1093,19 @@
   },
   "event_logos": {
    "rows": 1000,
+   "lists": {},
+   "bytes": {
+    "event": 12,
+    "alpha_channel": 22,
+    "animated": 17,
+    "height": 13,
+    "image_id": 18,
+    "url": 61,
+    "width": 13,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "event": 1000,
     "alpha_channel": 1000,
@@ -457,6 +1121,15 @@
   },
   "event_networks": {
    "rows": 1744,
+   "lists": {},
+   "bytes": {
+    "event": 12,
+    "url": 45,
+    "network_type": 17,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "event": 1744,
     "url": 1744,
@@ -468,6 +1141,40 @@
   },
   "events": {
    "rows": 1021,
+   "lists": {
+    "games": [
+     63,
+     112,
+     18.2
+    ],
+    "videos": [
+     42,
+     71,
+     11
+    ],
+    "event_networks": [
+     4,
+     4,
+     0.5
+    ]
+   },
+   "bytes": {
+    "name": 34,
+    "description": 73,
+    "slug": 34,
+    "event_logo": 6,
+    "start_time": 23,
+    "time_zone": 17,
+    "end_time": 5,
+    "live_stream_url": 22,
+    "games": 124,
+    "videos": 76,
+    "event_networks": 7,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50,
+    "award_ceremony": 19
+   },
    "filled": {
     "name": 1021,
     "description": 696,
@@ -487,18 +1194,34 @@
    }
   },
   "executables": {
-   "rows": 92879,
+   "rows": 92880,
+   "lists": {},
+   "bytes": {
+    "game": 12,
+    "name": 24,
+    "store": 0,
+    "platform": 13,
+    "file_path": 0,
+    "checksum": 50
+   },
    "filled": {
-    "game": 92879,
-    "name": 92879,
+    "game": 92880,
+    "name": 92880,
     "store": 4005,
-    "platform": 92867,
+    "platform": 92868,
     "file_path": 3940,
-    "checksum": 92879
+    "checksum": 92880
    }
   },
   "external_game_sources": {
    "rows": 22,
+   "lists": {},
+   "bytes": {
+    "name": 21,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "name": 22,
     "created_at": 22,
@@ -507,24 +1230,55 @@
    }
   },
   "external_games": {
-   "rows": 713664,
+   "rows": 713665,
+   "lists": {},
+   "bytes": {
+    "created_at": 24,
+    "game": 12,
+    "name": 24,
+    "uid": 21,
+    "updated_at": 24,
+    "url": 42,
+    "year": 3,
+    "platform": 7,
+    "countries": 9,
+    "checksum": 50,
+    "external_game_source": 26,
+    "game_release_format": 12
+   },
    "filled": {
-    "created_at": 713664,
-    "game": 713664,
-    "name": 702079,
-    "uid": 713664,
-    "updated_at": 713664,
-    "url": 700229,
+    "created_at": 713665,
+    "game": 713665,
+    "name": 702080,
+    "uid": 713665,
+    "updated_at": 713665,
+    "url": 700230,
     "year": 265224,
     "platform": 41058,
     "countries": 41005,
-    "checksum": 713664,
-    "external_game_source": 713664,
+    "checksum": 713665,
+    "external_game_source": 713665,
     "game_release_format": 41043
    }
   },
   "franchises": {
    "rows": 2936,
+   "lists": {
+    "games": [
+     48,
+     951,
+     84.7
+    ]
+   },
+   "bytes": {
+    "created_at": 24,
+    "games": 554,
+    "name": 21,
+    "slug": 20,
+    "updated_at": 24,
+    "url": 51,
+    "checksum": 50
+   },
    "filled": {
     "created_at": 2936,
     "games": 2619,
@@ -537,6 +1291,8 @@
   },
   "game_content_safety_ratings": {
    "rows": 4870,
+   "lists": {},
+   "bytes": {},
    "filled": {
     "game": 4870,
     "content_safety_rating_dimension": 4870,
@@ -548,6 +1304,16 @@
   },
   "game_engine_logos": {
    "rows": 444,
+   "lists": {},
+   "bytes": {
+    "alpha_channel": 12,
+    "animated": 9,
+    "height": 13,
+    "image_id": 25,
+    "url": 68,
+    "width": 12,
+    "checksum": 50
+   },
    "filled": {
     "alpha_channel": 383,
     "animated": 383,
@@ -560,6 +1326,30 @@
   },
   "game_engines": {
    "rows": 1551,
+   "lists": {
+    "companies": [
+     1,
+     3,
+     0.6
+    ],
+    "platforms": [
+     6,
+     19,
+     3
+    ]
+   },
+   "bytes": {
+    "companies": 10,
+    "created_at": 24,
+    "description": 237,
+    "logo": 4,
+    "name": 21,
+    "platforms": 15,
+    "slug": 21,
+    "updated_at": 24,
+    "url": 54,
+    "checksum": 50
+   },
    "filled": {
     "companies": 391,
     "created_at": 1551,
@@ -575,6 +1365,16 @@
   },
   "game_localizations": {
    "rows": 50869,
+   "lists": {},
+   "bytes": {
+    "name": 19,
+    "cover": 5,
+    "game": 12,
+    "region": 11,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "name": 46918,
     "cover": 15271,
@@ -587,6 +1387,15 @@
   },
   "game_modes": {
    "rows": 6,
+   "lists": {},
+   "bytes": {
+    "created_at": 24,
+    "name": 26,
+    "slug": 26,
+    "updated_at": 24,
+    "url": 57,
+    "checksum": 50
+   },
    "filled": {
     "created_at": 6,
     "name": 6,
@@ -598,6 +1407,13 @@
   },
   "game_release_formats": {
    "rows": 2,
+   "lists": {},
+   "bytes": {
+    "format": 20,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "format": 2,
     "created_at": 2,
@@ -607,6 +1423,13 @@
   },
   "game_statuses": {
    "rows": 8,
+   "lists": {},
+   "bytes": {
+    "status": 20,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "status": 8,
     "created_at": 8,
@@ -616,6 +1439,17 @@
   },
   "game_time_to_beats": {
    "rows": 10196,
+   "lists": {},
+   "bytes": {
+    "game_id": 16,
+    "hastily": 9,
+    "normally": 14,
+    "completely": 10,
+    "count": 10,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "game_id": 10196,
     "hastily": 5709,
@@ -629,6 +1463,13 @@
   },
   "game_types": {
    "rows": 15,
+   "lists": {},
+   "bytes": {
+    "type": 19,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "type": 15,
     "created_at": 15,
@@ -638,6 +1479,14 @@
   },
   "game_version_feature_values": {
    "rows": 1594,
+   "lists": {},
+   "bytes": {
+    "game": 13,
+    "game_feature": 19,
+    "included_feature": 21,
+    "note": 1,
+    "checksum": 50
+   },
    "filled": {
     "game": 1594,
     "game_feature": 1594,
@@ -648,6 +1497,21 @@
   },
   "game_version_features": {
    "rows": 457,
+   "lists": {
+    "values": [
+     4,
+     7,
+     3.5
+    ]
+   },
+   "bytes": {
+    "category": 10,
+    "description": 60,
+    "position": 13,
+    "title": 34,
+    "values": 26,
+    "checksum": 50
+   },
    "filled": {
     "category": 362,
     "description": 186,
@@ -659,6 +1523,27 @@
   },
   "game_versions": {
    "rows": 192,
+   "lists": {
+    "features": [
+     8,
+     19,
+     1.9
+    ],
+    "games": [
+     3,
+     7,
+     0.9
+    ]
+   },
+   "bytes": {
+    "created_at": 24,
+    "features": 11,
+    "game": 12,
+    "games": 8,
+    "updated_at": 24,
+    "url": 63,
+    "checksum": 50
+   },
    "filled": {
     "created_at": 192,
     "features": 48,
@@ -670,208 +1555,314 @@
    }
   },
   "game_videos": {
-   "rows": 159198,
+   "rows": 159195,
+   "lists": {},
+   "bytes": {
+    "game": 12,
+    "name": 24,
+    "video_id": 25,
+    "checksum": 50
+   },
    "filled": {
-    "game": 159198,
-    "name": 155401,
-    "video_id": 159198,
-    "checksum": 159198
+    "game": 159195,
+    "name": 155398,
+    "video_id": 159195,
+    "checksum": 159195
    }
   },
   "games": {
-   "rows": 396735,
-   "usual": {
+   "rows": 396736,
+   "lists": {
     "age_ratings": [
      6,
-     7
+     7,
+     5.6
     ],
     "alternative_names": [
      3,
-     16
+     16,
+     3.9
     ],
     "artworks": [
      4,
-     23
+     23,
+     6.1
     ],
     "bundles": [
      2,
-     35
+     35,
+     1.8
     ],
     "dlcs": [
      3,
-     60
+     60,
+     1.5
     ],
     "expansions": [
      1,
-     37
+     37,
+     0.6
     ],
     "external_games": [
      15,
-     93
+     93,
+     18.7
     ],
     "franchises": [
      1,
-     27
+     27,
+     1
     ],
     "game_engines": [
      1,
-     4
+     4,
+     0.8
     ],
     "game_modes": [
      1,
-     5
+     5,
+     1.8
     ],
     "genres": [
      2,
-     6
+     6,
+     2.4
     ],
     "involved_companies": [
      3,
-     18
+     18,
+     3.4
     ],
     "keywords": [
      46,
-     279
+     279,
+     57.8
     ],
     "multiplayer_modes": [
      1,
-     6
+     6,
+     0.7
     ],
     "platforms": [
      4,
-     15
+     15,
+     4.5
     ],
     "player_perspectives": [
      1,
-     5
+     5,
+     1.2
     ],
     "release_dates": [
      7,
-     25
+     25,
+     8.2
     ],
     "screenshots": [
      7,
-     20
+     20,
+     8.5
     ],
     "similar_games": [
+     10,
      10,
      10
     ],
     "standalone_expansions": [
      1,
-     3
+     3,
+     0.1
     ],
     "themes": [
      3,
-     7
+     7,
+     3.3
     ],
     "videos": [
      3,
-     21
+     21,
+     4.5
     ],
     "websites": [
      10,
-     20
+     20,
+     10.1
     ],
     "remakes": [
      1,
-     4
+     4,
+     0.1
     ],
     "remasters": [
      1,
-     2
+     2,
+     0.3
     ],
     "expanded_games": [
      1,
-     2
+     2,
+     0.1
     ],
     "ports": [
      1,
-     11
+     11,
+     0.5
     ],
     "language_supports": [
      18,
-     59
+     59,
+     18.1
     ],
     "game_localizations": [
      2,
-     3
+     3,
+     1.3
     ],
     "collections": [
      1,
-     4
+     4,
+     1.1
     ],
     "executables": [
      1,
-     3
+     3,
+     0.4
     ],
     "award_entries": [
      3,
-     35
+     35,
+     2.7
     ]
+   },
+   "bytes": {
+    "age_ratings": 52,
+    "aggregated_rating": 29,
+    "aggregated_rating_count": 27,
+    "alternative_names": 46,
+    "artworks": 49,
+    "bundles": 20,
+    "cover": 15,
+    "created_at": 24,
+    "dlcs": 13,
+    "expansions": 6,
+    "external_games": 159,
+    "first_release_date": 32,
+    "franchises": 15,
+    "franchise": 2,
+    "game_engines": 16,
+    "game_modes": 19,
+    "genres": 17,
+    "hypes": 5,
+    "involved_companies": 45,
+    "keywords": 300,
+    "multiplayer_modes": 13,
+    "name": 29,
+    "parent_game": 2,
+    "platforms": 27,
+    "player_perspectives": 26,
+    "rating": 27,
+    "rating_count": 19,
+    "release_dates": 73,
+    "screenshots": 72,
+    "similar_games": 70,
+    "slug": 28,
+    "standalone_expansions": 3,
+    "storyline": 957,
+    "summary": 558,
+    "tags": 674,
+    "themes": 20,
+    "total_rating": 33,
+    "total_rating_count": 25,
+    "updated_at": 24,
+    "url": 54,
+    "version_parent": 0,
+    "version_title": 0,
+    "videos": 38,
+    "websites": 81,
+    "checksum": 50,
+    "remakes": 2,
+    "remasters": 5,
+    "expanded_games": 3,
+    "ports": 6,
+    "language_supports": 144,
+    "game_localizations": 25,
+    "collections": 19,
+    "game_status": 0,
+    "game_type": 14,
+    "executables": 8,
+    "award_entries": 23
    },
    "filled": {
     "age_ratings": 82037,
     "aggregated_rating": 16990,
     "aggregated_rating_count": 16990,
-    "alternative_names": 158287,
-    "artworks": 202237,
-    "bundles": 21291,
-    "cover": 335775,
-    "created_at": 396735,
+    "alternative_names": 158288,
+    "artworks": 202238,
+    "bundles": 21290,
+    "cover": 335776,
+    "created_at": 396736,
     "dlcs": 3924,
     "expansions": 921,
-    "external_games": 361734,
+    "external_games": 361740,
     "first_release_date": 302930,
     "franchises": 30009,
     "franchise": 1348,
-    "game_engines": 106267,
-    "game_modes": 302081,
-    "genres": 338242,
+    "game_engines": 106268,
+    "game_modes": 302082,
+    "genres": 338243,
     "hypes": 23057,
-    "involved_companies": 205139,
-    "keywords": 168131,
+    "involved_companies": 205140,
+    "keywords": 168135,
     "multiplayer_modes": 22463,
-    "name": 396735,
+    "name": 396736,
     "parent_game": 57661,
-    "platforms": 336828,
-    "player_perspectives": 177429,
+    "platforms": 336830,
+    "player_perspectives": 177432,
     "rating": 34847,
     "rating_count": 34847,
-    "release_dates": 334536,
-    "screenshots": 309539,
-    "similar_games": 337788,
-    "slug": 396735,
+    "release_dates": 334537,
+    "screenshots": 309540,
+    "similar_games": 337790,
+    "slug": 396736,
     "standalone_expansions": 421,
-    "storyline": 38443,
-    "summary": 345047,
-    "tags": 337824,
-    "themes": 231124,
+    "storyline": 38444,
+    "summary": 345050,
+    "tags": 337826,
+    "themes": 231127,
     "total_rating": 40373,
     "total_rating_count": 40373,
-    "updated_at": 396735,
-    "url": 396735,
+    "updated_at": 396736,
+    "url": 396736,
     "version_parent": 8206,
     "version_title": 8129,
-    "videos": 108616,
-    "websites": 363340,
-    "checksum": 396735,
-    "remakes": 1341,
-    "remasters": 1412,
+    "videos": 108614,
+    "websites": 363341,
+    "checksum": 396736,
+    "remakes": 1340,
+    "remasters": 1413,
     "expanded_games": 2152,
     "ports": 5488,
     "forks": 84,
-    "language_supports": 243694,
+    "language_supports": 243696,
     "game_localizations": 42254,
-    "collections": 54434,
-    "game_status": 31995,
-    "game_type": 396735,
-    "executables": 91196,
+    "collections": 54435,
+    "game_status": 31996,
+    "game_type": 396736,
+    "executables": 91197,
     "award_entries": 1613
    }
   },
   "genres": {
    "rows": 23,
+   "lists": {},
+   "bytes": {
+    "created_at": 24,
+    "name": 21,
+    "slug": 21,
+    "updated_at": 24,
+    "url": 48,
+    "checksum": 50
+   },
    "filled": {
     "created_at": 23,
     "name": 23,
@@ -883,6 +1874,13 @@
   },
   "image_types": {
    "rows": 16,
+   "lists": {},
+   "bytes": {
+    "name": 24,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "name": 16,
     "created_at": 16,
@@ -891,21 +1889,42 @@
    }
   },
   "involved_companies": {
-   "rows": 306010,
+   "rows": 306011,
+   "lists": {},
+   "bytes": {
+    "company": 14,
+    "created_at": 24,
+    "developer": 18,
+    "game": 12,
+    "porting": 16,
+    "publisher": 18,
+    "supporting": 19,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
-    "company": 306010,
-    "created_at": 306010,
-    "developer": 306010,
-    "game": 306010,
-    "porting": 306010,
-    "publisher": 306010,
-    "supporting": 306010,
-    "updated_at": 306010,
-    "checksum": 306010
+    "company": 306011,
+    "created_at": 306011,
+    "developer": 306011,
+    "game": 306011,
+    "porting": 306011,
+    "publisher": 306011,
+    "supporting": 306011,
+    "updated_at": 306011,
+    "checksum": 306011
    }
   },
   "keywords": {
    "rows": 9963,
+   "lists": {},
+   "bytes": {
+    "created_at": 24,
+    "name": 24,
+    "slug": 24,
+    "updated_at": 24,
+    "url": 55,
+    "checksum": 50
+   },
    "filled": {
     "created_at": 9963,
     "name": 9963,
@@ -917,6 +1936,13 @@
   },
   "language_support_types": {
    "rows": 3,
+   "lists": {},
+   "bytes": {
+    "name": 18,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "name": 3,
     "created_at": 3,
@@ -925,18 +1951,36 @@
    }
   },
   "language_supports": {
-   "rows": 1817638,
+   "rows": 1817656,
+   "lists": {},
+   "bytes": {
+    "game": 12,
+    "language": 14,
+    "language_support_type": 26,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
-    "game": 1817638,
-    "language": 1817638,
-    "language_support_type": 1817638,
-    "created_at": 1817638,
-    "updated_at": 1817638,
-    "checksum": 1817638
+    "game": 1817656,
+    "language": 1817656,
+    "language_support_type": 1817656,
+    "created_at": 1817656,
+    "updated_at": 1817656,
+    "checksum": 1817656
    }
   },
   "languages": {
    "rows": 28,
+   "lists": {},
+   "bytes": {
+    "name": 20,
+    "native_name": 25,
+    "locale": 17,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "name": 28,
     "native_name": 28,
@@ -947,21 +1991,49 @@
    }
   },
   "logos": {
-   "rows": 49181,
+   "rows": 49182,
+   "lists": {},
+   "bytes": {
+    "alpha_channel": 21,
+    "animated": 17,
+    "game": 14,
+    "height": 13,
+    "image_id": 20,
+    "url": 63,
+    "width": 13,
+    "checksum": 50,
+    "image_type": 15
+   },
    "filled": {
-    "alpha_channel": 48907,
-    "animated": 48907,
-    "game": 49181,
-    "height": 48904,
-    "image_id": 49181,
-    "url": 49181,
-    "width": 48904,
-    "checksum": 49181,
-    "image_type": 49181
+    "alpha_channel": 48908,
+    "animated": 48908,
+    "game": 49182,
+    "height": 48905,
+    "image_id": 49182,
+    "url": 49182,
+    "width": 48905,
+    "checksum": 49182,
+    "image_type": 49182
    }
   },
   "multiplayer_modes": {
    "rows": 28475,
+   "lists": {},
+   "bytes": {
+    "campaigncoop": 21,
+    "dropin": 15,
+    "game": 12,
+    "lancoop": 16,
+    "offlinecoop": 20,
+    "offlinecoopmax": 12,
+    "offlinemax": 10,
+    "onlinecoop": 18,
+    "onlinecoopmax": 12,
+    "onlinemax": 10,
+    "platform": 11,
+    "splitscreen": 20,
+    "checksum": 50
+   },
    "filled": {
     "campaigncoop": 28475,
     "dropin": 28475,
@@ -981,6 +2053,20 @@
   },
   "network_types": {
    "rows": 4,
+   "lists": {
+    "event_networks": [
+     496,
+     514,
+     439.5
+    ]
+   },
+   "bytes": {
+    "name": 19,
+    "event_networks": 3079,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "name": 4,
     "event_networks": 4,
@@ -991,6 +2077,12 @@
   },
   "platform_families": {
    "rows": 9,
+   "lists": {},
+   "bytes": {
+    "name": 16,
+    "slug": 16,
+    "checksum": 50
+   },
    "filled": {
     "name": 9,
     "slug": 9,
@@ -999,6 +2091,16 @@
   },
   "platform_logos": {
    "rows": 392,
+   "lists": {},
+   "bytes": {
+    "alpha_channel": 21,
+    "animated": 17,
+    "height": 13,
+    "image_id": 20,
+    "url": 63,
+    "width": 13,
+    "checksum": 50
+   },
    "filled": {
     "alpha_channel": 392,
     "animated": 392,
@@ -1011,6 +2113,13 @@
   },
   "platform_types": {
    "rows": 6,
+   "lists": {},
+   "bytes": {
+    "name": 20,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "name": 6,
     "created_at": 6,
@@ -1020,6 +2129,13 @@
   },
   "platform_version_companies": {
    "rows": 652,
+   "lists": {},
+   "bytes": {
+    "company": 15,
+    "developer": 17,
+    "manufacturer": 20,
+    "checksum": 50
+   },
    "filled": {
     "comment": 23,
     "company": 652,
@@ -1030,6 +2146,18 @@
   },
   "platform_version_release_dates": {
    "rows": 621,
+   "lists": {},
+   "bytes": {
+    "created_at": 24,
+    "date": 18,
+    "human": 22,
+    "m": 6,
+    "updated_at": 24,
+    "y": 9,
+    "checksum": 50,
+    "date_format": 16,
+    "release_region": 19
+   },
    "filled": {
     "created_at": 621,
     "date": 621,
@@ -1045,6 +2173,39 @@
   },
   "platform_versions": {
    "rows": 423,
+   "lists": {
+    "companies": [
+     1,
+     3,
+     0.7
+    ],
+    "platform_version_release_dates": [
+     1,
+     6,
+     1.7
+    ]
+   },
+   "bytes": {
+    "companies": 12,
+    "connectivity": 12,
+    "cpu": 10,
+    "graphics": 9,
+    "main_manufacturer": 0,
+    "media": 12,
+    "memory": 7,
+    "name": 24,
+    "os": 5,
+    "output": 6,
+    "platform_logo": 16,
+    "platform_version_release_dates": 35,
+    "resolutions": 10,
+    "slug": 28,
+    "sound": 11,
+    "storage": 11,
+    "summary": 477,
+    "url": 74,
+    "checksum": 50
+   },
    "filled": {
     "companies": 227,
     "connectivity": 58,
@@ -1069,6 +2230,13 @@
   },
   "platform_websites": {
    "rows": 120,
+   "lists": {},
+   "bytes": {
+    "trusted": 16,
+    "url": 50,
+    "checksum": 50,
+    "type": 9
+   },
    "filled": {
     "trusted": 120,
     "url": 120,
@@ -1078,6 +2246,35 @@
   },
   "platforms": {
    "rows": 220,
+   "lists": {
+    "versions": [
+     2,
+     21,
+     3.3
+    ],
+    "websites": [
+     1,
+     3,
+     0.7
+    ]
+   },
+   "bytes": {
+    "abbreviation": 21,
+    "alternative_name": 23,
+    "created_at": 24,
+    "generation": 10,
+    "name": 22,
+    "platform_logo": 19,
+    "platform_family": 14,
+    "slug": 16,
+    "summary": 49,
+    "updated_at": 24,
+    "url": 46,
+    "versions": 25,
+    "websites": 10,
+    "checksum": 50,
+    "platform_type": 18
+   },
    "filled": {
     "abbreviation": 126,
     "alternative_name": 115,
@@ -1098,6 +2295,15 @@
   },
   "player_perspectives": {
    "rows": 7,
+   "lists": {},
+   "bytes": {
+    "created_at": 24,
+    "name": 22,
+    "slug": 22,
+    "updated_at": 24,
+    "url": 62,
+    "checksum": 50
+   },
    "filled": {
     "created_at": 7,
     "name": 7,
@@ -1109,6 +2315,16 @@
   },
   "popularity_primitives": {
    "rows": 437741,
+   "lists": {},
+   "bytes": {
+    "game_id": 17,
+    "popularity_type": 20,
+    "value": 26,
+    "calculated_at": 27,
+    "created_at": 24,
+    "updated_at": 24,
+    "external_popularity_source": 33
+   },
    "filled": {
     "game_id": 437741,
     "popularity_type": 437741,
@@ -1122,6 +2338,14 @@
   },
   "popularity_types": {
    "rows": 11,
+   "lists": {},
+   "bytes": {
+    "name": 24,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50,
+    "external_popularity_source": 32
+   },
    "filled": {
     "name": 11,
     "created_at": 11,
@@ -1132,6 +2356,15 @@
   },
   "regions": {
    "rows": 3,
+   "lists": {},
+   "bytes": {
+    "name": 15,
+    "category": 21,
+    "identifier": 20,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "name": 3,
     "category": 3,
@@ -1143,6 +2376,13 @@
   },
   "release_date_regions": {
    "rows": 10,
+   "lists": {},
+   "bytes": {
+    "region": 19,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "region": 10,
     "created_at": 10,
@@ -1152,6 +2392,14 @@
   },
   "release_date_statuses": {
    "rows": 9,
+   "lists": {},
+   "bytes": {
+    "name": 27,
+    "description": 134,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "name": 9,
     "description": 9,
@@ -1161,25 +2409,47 @@
    }
   },
   "release_dates": {
-   "rows": 617380,
+   "rows": 617382,
+   "lists": {},
+   "bytes": {
+    "created_at": 24,
+    "date": 18,
+    "game": 12,
+    "human": 23,
+    "m": 6,
+    "platform": 14,
+    "updated_at": 24,
+    "y": 9,
+    "checksum": 50,
+    "status": 5,
+    "date_format": 16,
+    "release_region": 19
+   },
    "filled": {
-    "created_at": 617380,
-    "date": 573762,
-    "game": 617380,
-    "human": 617380,
-    "m": 573762,
-    "platform": 617380,
-    "updated_at": 617380,
-    "y": 573762,
-    "checksum": 617380,
-    "status": 293855,
-    "date_format": 617380,
-    "release_region": 617380,
+    "created_at": 617382,
+    "date": 573764,
+    "game": 617382,
+    "human": 617382,
+    "m": 573764,
+    "platform": 617382,
+    "updated_at": 617382,
+    "y": 573764,
+    "checksum": 617382,
+    "status": 293857,
+    "date_format": 617382,
+    "release_region": 617382,
     "d": 0
    }
   },
   "report_types": {
    "rows": 3,
+   "lists": {},
+   "bytes": {
+    "name": 21,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "name": 3,
     "created_at": 3,
@@ -1189,6 +2459,16 @@
   },
   "reports": {
    "rows": 707,
+   "lists": {},
+   "bytes": {
+    "source_item_id": 24,
+    "target_item_id": 21,
+    "report_type": 16,
+    "entity_type": 16,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "source_item_id": 707,
     "target_item_id": 636,
@@ -1200,20 +2480,40 @@
    }
   },
   "screenshots": {
-   "rows": 1812217,
+   "rows": 1812221,
+   "lists": {},
+   "bytes": {
+    "alpha_channel": 10,
+    "animated": 8,
+    "game": 12,
+    "height": 14,
+    "image_id": 28,
+    "url": 71,
+    "width": 13,
+    "checksum": 50
+   },
    "filled": {
-    "alpha_channel": 1591641,
-    "animated": 1591641,
-    "game": 1812217,
-    "height": 1811277,
-    "image_id": 1812217,
-    "url": 1812217,
-    "width": 1811277,
-    "checksum": 1812217
+    "alpha_channel": 1591645,
+    "animated": 1591645,
+    "game": 1812221,
+    "height": 1811281,
+    "image_id": 1812221,
+    "url": 1812221,
+    "width": 1811281,
+    "checksum": 1812221
    }
   },
   "themes": {
    "rows": 22,
+   "lists": {},
+   "bytes": {
+    "created_at": 24,
+    "name": 20,
+    "slug": 19,
+    "updated_at": 24,
+    "url": 46,
+    "checksum": 50
+   },
    "filled": {
     "created_at": 22,
     "name": 22,
@@ -1225,6 +2525,13 @@
   },
   "website_types": {
    "rows": 23,
+   "lists": {},
+   "bytes": {
+    "type": 19,
+    "created_at": 24,
+    "updated_at": 24,
+    "checksum": 50
+   },
    "filled": {
     "type": 23,
     "created_at": 23,
@@ -1233,13 +2540,21 @@
    }
   },
   "websites": {
-   "rows": 1033022,
+   "rows": 1033035,
+   "lists": {},
+   "bytes": {
+    "game": 12,
+    "trusted": 15,
+    "url": 55,
+    "checksum": 50,
+    "type": 9
+   },
    "filled": {
-    "game": 1033022,
-    "trusted": 1033022,
-    "url": 1033022,
-    "checksum": 1033022,
-    "type": 1033022
+    "game": 1033035,
+    "trusted": 1033035,
+    "url": 1033035,
+    "checksum": 1033035,
+    "type": 1033035
    }
   }
  }

@@ -18,8 +18,8 @@ test("the first field offered for a link is one igdb-kit takes, and never an id"
       } catch (x) {
         wrong.push(`${e}.${f.name}.${main}: ${(x as Error).message}`);
       }
-      const end = main === "*" ? null : fieldAt(all, f.endpoint, main);
-      if (main !== "*" && (!end || end.endpoint || end.deprecated)) wrong.push(`${f.endpoint}: ${main}`);
+      const end = fieldAt(all, f.endpoint, main);
+      if (!end || end.endpoint || end.deprecated) wrong.push(`${f.endpoint}: ${main}`);
     }
   expect([...new Set(wrong)]).toEqual([]);
 });
@@ -31,5 +31,5 @@ test("a dotted path is read through its tables", () => {
     { prefix: "cover.", endpoint: "covers" },
     { prefix: "cover.image_type.", endpoint: "image_types" },
   ]);
-  expect(starSize(all, "games").ids).toBeGreaterThan(30);
+  expect(starSize(all.games).ids).toBeGreaterThan(30);
 });

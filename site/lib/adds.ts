@@ -1,6 +1,9 @@
 // What igdb-kit adds to one endpoint, beyond what IGDB's API answers: shown
 // on its reference page, each line with the guide section that shows it.
 // The lines come from the guides; a table not listed gets the common lines.
+import { IMAGES } from "./images";
+import { fields } from "./schema";
+
 export type Add = { code: string; text: string; guide: string };
 
 const G = {
@@ -19,6 +22,7 @@ const G = {
   releases: "releases",
   display: "display",
   images: "display#image-urls",
+  pictures: "display#pictures-and-platform-versions",
   i18n: "languages",
 };
 
@@ -26,54 +30,54 @@ const BY: Record<string, Add[]> = {
   games: [
     {
       code: "searchAll()",
-      text: "Search in every language, mods and editions left out, exact names first.",
+      text: "Search in every language, exact names first, no mods.",
       guide: G.search,
     },
-    { code: "match()", text: "Find a game from a store title, with a score.", guide: G.match },
+    { code: "match()", text: "A game from a store title, with a score.", guide: G.match },
     {
       code: "findByExternalIds()",
-      text: "A Steam, GOG or Xbox library to IGDB games, in one call.",
+      text: "A Steam, GOG or Xbox library, in one call.",
       guide: G.store,
     },
     {
       code: "family()",
-      text: "Editions, DLCs, bundles and series of a game, in one multiquery.",
+      text: "Editions, DLCs, bundles and series, in one request.",
       guide: G.family,
     },
-    { code: "popular()", text: "Games ranked by IGDB's popularity, read for you.", guide: G.popular },
+    { code: "popular()", text: "Games ranked by IGDB's popularity.", guide: G.popular },
     {
       code: "releases()",
-      text: "A release calendar, with date precision and regions handled.",
+      text: "A release calendar, by region and platform.",
       guide: G.releases,
     },
-    { code: "mainGames()", text: "Full games only, as a catalog lists them, in one filter.", guide: G.games },
+    { code: "mainGames()", text: "Full games only, in one filter.", guide: G.games },
     {
       code: "igdb-kit/game",
-      text: "Release date, studios, stores and images to show, with no request.",
+      text: "Date, studios, stores and images to show.",
       guide: G.display,
     },
   ],
   search: [
     {
       code: "searchAll()",
-      text: "Games, characters, series, platforms and themes, ranked, mods left out.",
+      text: "All tables, ranked, no mods.",
       guide: G.search,
     },
     {
       code: "alternativeTitles",
-      text: "Also finds titles in other languages: 56 of 67 tested, against 26.",
+      text: "Titles in other languages: 56 of 67 found, against 26.",
       guide: G.langs,
     },
   ],
   external_games: [
     {
       code: "findByExternalIds()",
-      text: "Store ids to games in a Map, unknown ids left out.",
+      text: "Store ids to games, in one call.",
       guide: G.store,
     },
   ],
   popularity_primitives: [
-    { code: "popular()", text: "The games, ranked, instead of primitives to join.", guide: G.popular },
+    { code: "popular()", text: "The games themselves, ranked.", guide: G.popular },
     {
       code: "weightedPopular()",
       text: "Several popularity types mixed with weights.",
@@ -88,30 +92,30 @@ const BY: Record<string, Add[]> = {
   release_dates: [
     {
       code: "releases()",
-      text: "A calendar of games, precision, regions and statuses handled.",
+      text: "A calendar of games, by region and platform.",
       guide: G.releases,
     },
     {
       code: "releasedIn()",
-      text: "Games out on a platform, in a region, in a window, as one filter.",
+      text: "Games by platform, region and dates, in one filter.",
       guide: G.games,
     },
   ],
   companies: [
     {
       code: "catalog()",
-      text: "A company's games with their roles, where a filter on its name can time out.",
+      text: "Its games, with its role in each.",
       guide: G.family,
     },
     {
       code: "developedBy()",
-      text: "Filter games by studio name; the id is looked up for you.",
+      text: "Games by studio, by name or id.",
       guide: G.games,
     },
   ],
   involved_companies: [
-    { code: "catalog()", text: "A company's games with their roles, in one call.", guide: G.family },
-    { code: "developedBy()", text: "Games by developer or publisher, by id or name.", guide: G.games },
+    { code: "catalog()", text: "A company's games, with its role in each.", guide: G.family },
+    { code: "developedBy()", text: "Games by studio, by name or id.", guide: G.games },
   ],
   collections: [
     { code: "series()", text: "A series and its sub-series, in release order.", guide: G.family },
@@ -119,66 +123,77 @@ const BY: Record<string, Add[]> = {
   platforms: [
     {
       code: 'named("PS5")',
-      text: "Filter games by platform name or abbreviation; the id is looked up.",
+      text: "Games by platform, by its name.",
       guide: G.named,
     },
   ],
-  genres: [
-    { code: 'named("RPG")', text: "Filter games by genre name, in 9 languages with labels.", guide: G.named },
-  ],
-  themes: [{ code: 'named("Horror")', text: "Filter games by theme name.", guide: G.named }],
-  covers: [{ code: "imageUrl()", text: "The image URL at any size, with no request.", guide: G.images }],
-  artworks: [
-    { code: "imageUrl()", text: "The image URL at any size, and the game's hero image.", guide: G.images },
-  ],
-  screenshots: [{ code: "imageUrl()", text: "The image URL at any size, with no request.", guide: G.images }],
+  genres: [{ code: 'named("RPG")', text: "Games by genre, by its name.", guide: G.named }],
+  themes: [{ code: 'named("Horror")', text: "Games by theme, by its name.", guide: G.named }],
+  artworks: [{ code: "bestImage()", text: "The game's hero image, else its cover.", guide: G.pictures }],
+  logos: [{ code: "bestLogo()", text: "The logo for a dark or a light page.", guide: G.pictures }],
   game_localizations: [
     { code: "searchAll()", text: "Finds games by their localized titles.", guide: G.langs },
-    { code: "igdb-kit/i18n", text: "The title and IGDB's labels in the user's language.", guide: G.i18n },
+    { code: "igdb-kit/i18n", text: "The title in the user's language.", guide: G.i18n },
   ],
   alternative_names: [{ code: "searchAll()", text: "Finds games by these names too.", guide: G.langs }],
   game_time_to_beats: [
-    { code: "findByGames()", text: "Times of many games in one call, a Map by game.", guide: G.byGames },
+    { code: "findByGames()", text: "Times of many games, in one call.", guide: G.byGames },
   ],
   websites: [
     {
       code: "igdb-kit/game",
-      text: "Store and social links sorted and named, with no request.",
+      text: "Store and social links, sorted and named.",
       guide: G.display,
     },
   ],
-  age_ratings: [
-    { code: "igdb-kit/game", text: "The rating of the user's country, with no request.", guide: G.display },
-  ],
+  age_ratings: [{ code: "igdb-kit/game", text: "The rating of the user's country.", guide: G.display }],
   language_supports: [
     {
       code: "supportsLanguage()",
-      text: "Games with a French voice-over, or any language and kind, as one filter.",
+      text: "Games with a French voice-over, in one filter.",
       guide: G.games,
     },
   ],
   multiplayer_modes: [
-    { code: "playableTogether()", text: "Games four can play on one Switch, as one filter.", guide: G.games },
+    { code: "playableTogether()", text: "Games four can play on one Switch, in one filter.", guide: G.games },
   ],
 };
 
 const COMMON: Add[] = [
-  { code: "first(), findById()", text: "One row or null, instead of a list of one.", guide: G.read },
+  { code: "first(), findById()", text: "One row or null, not a list of one.", guide: G.read },
   {
     code: "withCount()",
-    text: "The rows and the total in one request, with where the page stands.",
+    text: "The rows and the total, in one request.",
     guide: G.read,
   },
-  { code: "iterate()", text: "Every row, paged by id, stable at any depth.", guide: G.read },
+  { code: "iterate()", text: "Every row, page after page.", guide: G.read },
 ];
+
+/**
+ * imageUrl() on a table of images and on every table that links to one: for a
+ * company, the logo is what it is first asked for, and nothing said how (23/12).
+ */
+function imageOf(endpoint: string): Add[] {
+  const link = fields(endpoint).find((f) => f.endpoint && IMAGES[f.endpoint] && !f.deprecated && !f.array);
+  const from = IMAGES[endpoint] ? "image_id" : link && `${link.name}.image_id`;
+  if (!from) return [];
+  const what = (IMAGES[endpoint]?.as ?? link?.name ?? "image").replace(/_/g, " ");
+  return [
+    {
+      code: "imageUrl()",
+      text: `The ${what} at any size, from ${from}: IGDB's own url is 90 px wide.`,
+      guide: G.images,
+    },
+  ];
+}
 
 /** What igdb-kit adds to an endpoint; `constant` names its generated ids. */
 export function addsOf(endpoint: string, constant?: string): Add[] {
-  const own = BY[endpoint] ?? [];
   const named = constant
-    ? [{ code: `${constant}.…`, text: "Every row as a named id, so no number is hard-coded.", guide: G.ids }]
+    ? [{ code: `${constant}.…`, text: "Every row as a typed name, in place of its id.", guide: G.ids }]
     : [];
+  const own = [...(BY[endpoint] ?? []), ...named];
   // A table with helpers of its own shows them; the common lines stay in the
   // comparison guide, linked under the list.
-  return own.length || named.length ? [...own, ...named] : COMMON;
+  return [...own, ...imageOf(endpoint), ...(own.length ? [] : COMMON)];
 }

@@ -86,13 +86,7 @@ export async function inTime(run: () => Promise<Response>): Promise<Response> {
   const late = new Promise<Response>((done) => {
     timer = setTimeout(
       () =>
-        done(
-          refuse(
-            504,
-            "Too long",
-            "IGDB did not answer within 10 seconds. Linked objects on many rows, or a filter through a linked field, take it long: ask for fewer rows or fields.",
-          ),
-        ),
+        done(refuse(504, "Too long", "No answer in 10 seconds: IGDB is slow, or many queries are waiting.")),
       RUN_MS,
     );
   });
@@ -121,11 +115,14 @@ export function runClient(
   const mine = Boolean(own && ownSecret);
   const id = mine ? (own as string) : env("CLIENT_ID", "TWITCH_CLIENT_ID");
   const secret = mine ? (ownSecret as string) : env("CLIENT_SECRET", "TWITCH_CLIENT_SECRET");
-  if (!id || !secret)
-    return refuse(503, "No key", "The docs have no Twitch key. Enter your own in the key menu, at the top.");
+  if (!id || !secret) return refuse(503, "No key", "The docs have no Twitch key. Enter yours at the top.");
   const who = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   if (!mine && !allowed(who, use))
-    return refuse(429, "Too many runs", "40 runs in 10 minutes on the docs key. Use your own key for more.");
+    return refuse(
+      429,
+      "Too many runs",
+      "40 runs in 10 minutes, the most on the docs key. Use your own for more.",
+    );
   return clientFor(id, secret, mine, log, sent, AbortSignal.timeout(RUN_MS));
 }
 

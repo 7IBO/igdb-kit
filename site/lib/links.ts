@@ -17,7 +17,8 @@ const MAIN: Record<string, string> = {
   artworks: "image_id",
   award_category_icons: "image_id",
   award_category_type_icons: "image_id",
-  award_ceremonies: "award_series.name",
+  // "Golden Joystick Awards 2026", where its series says no year.
+  award_ceremonies: "event.name",
   award_entries: "game.name",
   character_mug_shots: "image_id",
   collection_memberships: "collection.name",
@@ -44,7 +45,7 @@ const MAIN: Record<string, string> = {
   involved_companies: "company.name",
   language_supports: "language.name",
   logos: "image_id",
-  multiplayer_modes: "*",
+  multiplayer_modes: "platform.name",
   platform_logos: "image_id",
   platform_version_companies: "company.name",
   platform_version_release_dates: "human",
@@ -58,8 +59,31 @@ const MAIN: Record<string, string> = {
   websites: "url",
 };
 
-/** The path, from a row of this table, of the field people want of it first. */
-export const mainField = (endpoint: string) => MAIN[endpoint] ?? "name";
+/** Tables a free key gets a 403 on, the docs' key included (23/12). */
+export const CLOSED = new Set([
+  "content_safety_rating_dimensions",
+  "content_safety_ratings",
+  "game_content_safety_ratings",
+]);
+
+// From one side of a table that joins two others, the first field is the way
+// back: the awards of GTA V said "Grand Theft Auto V" 13 times (23/12).
+const FROM: Record<string, string> = {
+  "collections.as_child_relations": "parent_collection.name",
+  "events.award_ceremony": "award_series.name",
+  "game_version_features.values": "game.name",
+  "games.award_entries": "award_category.name",
+  "network_types.event_networks": "event.name",
+};
+
+/**
+ * The path, from a row of this table, of the field people want of it first.
+ * `via` is the link that leads to it, "games.award_entries".
+ */
+export const mainField = (endpoint: string, via = "") => FROM[via] ?? MAIN[endpoint] ?? "name";
+
+/** Every path that names rows of a table, whichever link led to them. */
+export const mainFields = (endpoint: string) => [mainField(endpoint), ...Object.values(FROM)];
 
 /** The field a dotted path ends on: involved_companies.company from games is a link to companies. */
 export function fieldAt(all: Schema, endpoint: string, path: string): FieldInfo | undefined {
@@ -89,7 +113,7 @@ export function linksOf(all: Schema, endpoint: string, path: string) {
 }
 
 /** What `x.*` holds: how many fields, and how many of them are still ids. */
-export function starSize(all: Schema, endpoint: string) {
-  const list = (all[endpoint] ?? []).filter((f) => !f.deprecated);
+export function starSize(fields: FieldInfo[] | undefined) {
+  const list = (fields ?? []).filter((f) => !f.deprecated);
   return { fields: list.length, ids: list.filter((f) => f.endpoint).length };
 }

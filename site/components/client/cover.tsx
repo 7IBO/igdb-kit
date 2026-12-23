@@ -1,41 +1,51 @@
 "use client";
 import { useState } from "react";
+import { IMAGES } from "@/lib/images";
 
 // IGDB's CDN serves every image by its id, with no key. Each table gets the
-// size made for it, and the image keeps its own proportions: a 3:1 logo in
-// a cover's 3:4 box came out stretched.
-const SIZE: Record<string, string> = {
-  covers: "t_cover_big",
-  artworks: "t_screenshot_med",
-  screenshots: "t_screenshot_med",
-  company_logos: "t_logo_med",
-  platform_logos: "t_logo_med",
-  game_engine_logos: "t_logo_med",
-  character_mug_shots: "t_thumb",
+// size made for it, and a frame in the usual proportions of its images
+// (measured on 500 of each, 23/12): a logo goes from 0.8 to 7 times as wide
+// as it is high, and a bubble as large as the image jumped as it came.
+const FRAMES: Record<string, string> = {
+  cover_big: "h-[180px] w-[135px]",
+  thumb: "size-[90px]",
 };
-export const imageSize = (ep: string | undefined) => SIZE[ep ?? ""] ?? "t_cover_big";
+const WIDE = "h-[135px] w-[240px]";
 
-/** An image of IGDB's CDN at the size of its table, with the code that writes its address. */
-export function Cover({ id, size }: { id: string; size: string }) {
+/** An image of IGDB's CDN in the frame of its table, with the code that writes its address. */
+export function Cover({
+  id,
+  table,
+}: {
+  /** null while it is being read: the frame is there first. */
+  id: string | null;
+  table: string | undefined;
+}) {
   const [state, setState] = useState<"load" | "ok" | "bad">("load");
-  const logo = size === "t_logo_med";
+  const { size } = IMAGES[table ?? ""] ?? { size: "cover_big" };
+  const frame = FRAMES[size] ?? WIDE;
+  const logo = size === "logo_med";
   return (
     <>
-      {state === "load" && <div className="sk sk-cover" role="status" aria-label="Loading the image" />}
-      {state === "bad" && <div className="tip-sub">IGDB has no image with this id.</div>}
-      <img
-        src={`https://images.igdb.com/igdb/image/upload/${size}/${id}.jpg`}
-        alt=""
-        className={`mt-2 block h-auto max-h-[180px] w-auto max-w-[240px] rounded-md object-contain ${logo ? "bg-white p-2" : ""}`}
-        style={state === "ok" ? undefined : { display: "none" }}
-        onLoad={() => setState("ok")}
-        onError={() => setState("bad")}
-      />
-      {state === "ok" && (
-        <div className="tip-sub mt-1.5 font-mono">
-          imageUrl("{id}", "{size.replace(/^t_/, "")}")
-        </div>
-      )}
+      <div
+        className={`relative mt-2 flex items-center justify-center overflow-hidden rounded-md ${frame} ${
+          state === "ok" ? (logo ? "bg-white p-3" : "") : "sk"
+        }`}
+      >
+        {id === null ? null : state === "bad" || !id ? (
+          <span className="px-3 text-center">No image with this id</span>
+        ) : (
+          <img
+            src={`https://images.igdb.com/igdb/image/upload/t_${size}/${id}.jpg`}
+            alt=""
+            className={`max-h-full max-w-full object-contain ${state === "ok" ? "" : "opacity-0"}`}
+            onLoad={() => setState("ok")}
+            onError={() => setState("bad")}
+          />
+        )}
+      </div>
+      {/* There from the start: a line that came with the image moved the bubble once more. */}
+      <div className="tip-sub mt-1.5 font-mono">{id ? `imageUrl("${id}", "${size}")` : "\u00a0"}</div>
     </>
   );
 }

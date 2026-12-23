@@ -34,15 +34,24 @@ async function ask(params: Record<string, string>): Promise<Named[]> {
   return (await res.json()) as Named[];
 }
 
-/** What these rows are called; null for one IGDB gives no name to. */
-export async function rowNames(endpoint: string, ids: number[]): Promise<Map<number, string | null>> {
+/**
+ * What these rows are called: "" for one with no name, null for one that is
+ * gone. IGDB deletes a row and leaves its id in the lists that held it: 169
+ * of 500 external_games of the best known games (23/12).
+ */
+export async function rowNames(
+  endpoint: string,
+  field: string,
+  ids: number[],
+): Promise<Map<number, string | null>> {
+  const key = (id: number) => `${endpoint}.${field}:${id}`;
   // In order, so that the same rows are the same address, and one stored answer.
-  const missing = ids.filter((id) => !known.has(`${endpoint}:${id}`)).sort((a, b) => a - b);
+  const missing = ids.filter((id) => !known.has(key(id))).sort((a, b) => a - b);
   if (missing.length) {
-    const rows = await ask({ endpoint, ids: missing.join(",") });
-    for (const id of missing) keep(`${endpoint}:${id}`, rows.find((r) => r.id === id)?.name ?? null);
+    const rows = await ask({ endpoint, field, ids: missing.join(",") });
+    for (const id of missing) keep(key(id), rows.find((r) => r.id === id)?.name ?? null);
   }
-  return new Map(ids.map((id) => [id, known.get(`${endpoint}:${id}`) ?? null]));
+  return new Map(ids.map((id) => [id, known.get(key(id)) ?? null]));
 }
 
 const typed = new Map<string, Named[]>();

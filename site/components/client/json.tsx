@@ -9,8 +9,10 @@ import {
   foldRows,
   indexOf,
   type JsonLine,
+  keepFolds,
   linesOf,
   rowId,
+  sameRows,
   sizeOf,
   widest,
 } from "@/lib/json-lines";
@@ -18,7 +20,8 @@ import { usePhone } from "@/lib/phone";
 import type { Consts, FieldInfo } from "@/lib/query";
 import { count } from "@/lib/summary";
 import { constants, labelKey, type RefRow, refTables, rowLabel, schema } from "@/lib/tables";
-import { Cover, imageSize } from "./cover";
+import { Sheet } from "../breaks";
+import { Cover } from "./cover";
 import { Drawn } from "./drawn";
 import { Chevron } from "./icons";
 import { useQ } from "./store";
@@ -65,6 +68,21 @@ function useNames() {
     return { name: rowLabel(r), by: labelKey(r), constant: c?.keys[id] ? `${c.name}.${c.keys[id]}` : null };
   };
 }
+
+/** The igdb-kit call that gives what a bubble says, and what comes out of it. */
+const Kit = ({ code, gives }: { code: string; gives?: string }) => (
+  <Sheet
+    of={[
+      [
+        "igdb-kit",
+        <>
+          <span className="mono">{code}</span>
+          {gives && <small>{gives}</small>}
+        </>,
+      ],
+    ]}
+  />
+);
 
 /** What the bar over an answer sets: the find box and the folds. */
 export type JsonTools = {
@@ -131,20 +149,70 @@ export type LinkAt = {
   path: string;
   /** The link as select writes it: "cover.image_type". */
   field: string;
-  /** The table it leads to. */
+  /** The table it leads to, and the link of its own table: "covers.image_type". */
   endpoint: string;
+  via: string;
   ids: number[];
   id: number | null;
 };
 
 type Explain = (endpoint: string | undefined, field: string, v: unknown) => Note | null;
 
+/** Where the reader was in an answer asked again: a line and how far down the window it stood. */
+export type Place = {
+  line: string;
+  top: number /** The link just completed: opened. */;
+  path: string | null;
+};
+
+/** The line of the link being completed if it is on screen, else the first one that is. */
+export function placeIn(panel: Element | null, path: string | null): Place | null {
+  const box = panel?.querySelector(".json");
+  if (!box) return null;
+  const r = box.getBoundingClientRect();
+  // Under the top bar, and inside the answer when it scrolls on its own.
+  const [from, to] = [Math.max(r.top, 56), Math.min(r.bottom, window.innerHeight)];
+  const seen = [...box.querySelectorAll<HTMLElement>(".ln[data-p]")]
+    .map((el) => ({ line: el.dataset.p as string, top: el.getBoundingClientRect().top }))
+    .filter((l) => l.top >= from - 1 && l.top < to);
+  const at = seen.find((l) => l.line === path) ?? seen[0];
+  return at ? { ...at, path } : null;
+}
+
+/** Puts the reader's line back where it stood in the window, or at the edge of an answer that moved past it. */
+function hold(root: HTMLElement, place: Place) {
+  const line = [...root.querySelectorAll<HTMLElement>(".ln")].find((l) => l.dataset.p === place.line);
+  if (!line) return;
+  const own = root.scrollHeight > root.clientHeight + 1;
+  const r = root.getBoundingClientRect();
+  const to = own ? Math.min(Math.max(place.top, r.top + 4), r.bottom - 28) : place.top;
+  const off = line.getBoundingClientRect().top - to;
+  if (Math.abs(off) < 1) return;
+  const was = root.scrollTop;
+  root.scrollTop += off;
+  const left = off - (root.scrollTop - was);
+  if (!own && Math.abs(left) >= 1) window.scrollBy({ top: left, behavior: "instant" });
+}
+/** Again on the next frames, as what is above the line is drawn: long values and long code wrap. */
+function holdFor(frames: number, root: HTMLElement, place: Place) {
+  let frame = 0;
+  let n = 0;
+  const next = () => {
+    hold(root, place);
+    if (++n < frames) frame = requestAnimationFrame(next);
+  };
+  next();
+  return () => cancelAnimationFrame(frame);
+}
+
 type JsonProps = JsonTools & {
   data: unknown;
   /** Opens the fields of a link shown as an id. Left out where the query is fixed, as in a guide. */
   onLink?: (link: LinkAt | null) => void;
-  /** The path to open and bring in view as the answer comes. */
-  reveal?: string | null;
+  /** Where the reader was, when these are the rows of before with other fields. */
+  place?: Place | null;
+  /** The link being completed: its line says the answer is on its way. */
+  waits?: string | null;
   /** The table the rows come from, for the fields' types; left out where they come from several. */
   endpoint?: string;
 };
@@ -165,24 +233,27 @@ function JsonTree({
   collapse = 0,
   endpoint,
   onLink,
-  reveal = null,
+  place = null,
+  waits = null,
 }: JsonProps) {
   const label = useNames();
   const [all, setAll] = useState<Record<string, FieldInfo[]> | null>(null);
   // Folded before the first line is drawn, not after: a franchise's every
   // game drew 350,000 elements, then folded them, and the page froze for
   // the time in between.
-  const [folds, setFolds] = useState(() => {
-    const shut = foldLarge(data);
-    if (reveal) for (const p of [...above(reveal), reveal]) shut.delete(p);
-    return { data, collapse, shut };
-  });
-  let { shut } = folds;
+  const [folds, setFolds] = useState(() => ({ data, collapse, shut: foldLarge(data), kept: false }));
+  let { shut, kept } = folds;
   if (folds.data !== data || folds.collapse !== collapse) {
+    // The same rows with one more field: what the reader opened stays open.
+    // Every fold was set anew, and the line they had touched was gone (23/12).
+    kept = folds.data !== data && sameRows(folds.data, data);
     // Used at once: the lines below are made from these folds, not from the
     // ones of the answer before, which fit none of its paths.
-    shut = folds.data === data && collapse % 2 ? foldRows(data) : foldLarge(data);
-    setFolds({ data, collapse, shut });
+    if (kept) {
+      shut = keepFolds(folds.data, folds.shut, data);
+      if (place?.path) for (const p of [...above(place.path), place.path]) shut.delete(p);
+    } else shut = folds.data === data && collapse % 2 ? foldRows(data) : foldLarge(data);
+    setFolds({ data, collapse, shut, kept });
   }
   const toggle = (path: string) =>
     setFolds((f) => {
@@ -225,11 +296,11 @@ function JsonTree({
   // caught the finger, and held the page still until its own end. A long
   // one stops after a screen, and the rest is one tap away.
   const phone = usePhone();
-  const [whole, setWhole] = useState(reveal !== null);
+  const [whole, setWhole] = useState(false);
   const [drawnFor, setDrawnFor] = useState(data);
   if (drawnFor !== data) {
     setDrawnFor(data);
-    setWhole(reveal !== null);
+    if (!kept) setWhole(false);
   }
   const cuts = phone && lines.length > FIRST * 1.5;
   const cut = cuts && !whole && !finding;
@@ -237,9 +308,9 @@ function JsonTree({
   const blocks = long ? Math.ceil(lines.length / BLOCK) : 0;
   const { near, height, tall } = useBlocks(box, blocks, lines);
   const width = useMemo(() => (long ? `${widest(lines) + 4}ch` : undefined), [lines, long]);
-  // The line to bring in view: the match shown, or the link just completed.
-  // A member of a short list is on its list's line.
-  const target = here ?? reveal;
+  // The line to draw wherever it stands: the match shown, or the one the
+  // reader was on. A member of a short list is on its list's line.
+  const target = here ?? place?.line ?? null;
   const isTarget = useCallback(
     (l: JsonLine) =>
       target !== null &&
@@ -249,7 +320,7 @@ function JsonTree({
   );
   const hereAt = useMemo(() => (target ? lines.findIndex(isTarget) : -1), [lines, target, isTarget]);
   useEffect(() => {
-    const line = target && box.current?.querySelector("[data-here]");
+    const line = here && box.current?.querySelector("[data-here]");
     if (!line || !box.current) return;
     // The answer scrolls to it; the page moves only if the line is off the screen.
     // On a phone the page itself does, with the bar and the panel's head over its top.
@@ -259,7 +330,26 @@ function JsonTree({
       box.current.scrollTop += r.top - b.top - (box.current.clientHeight - r.height) / 2;
     }
     line.scrollIntoView({ block: own ? "nearest" : "center" });
-  }, [target]);
+  }, [here]);
+  // The rows of before, with more in them: the line the reader was on stays
+  // where it was in the window. Other rows start from their first.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each answer
+  useLayoutEffect(() => {
+    const root = box.current;
+    if (!root) return;
+    if (!kept) {
+      root.scrollTop = 0;
+      return;
+    }
+    if (place) return holdFor(5, root, place);
+  }, [data]);
+
+  // The field asked for makes the code above longer, and pushes the answer
+  // down before the new one is there: the line stays under the pointer.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, as the run starts
+  useLayoutEffect(() => {
+    if (waits && place && box.current) return holdFor(12, box.current, place);
+  }, [waits]);
 
   const mark = (t: string) => {
     if (!find) return t;
@@ -289,10 +379,10 @@ function JsonTree({
       </button>
     );
   };
-  const openLink = (path: string, endpoint: string, ids: number[], id: number | null) => {
+  const openLink = (path: string, via: string, endpoint: string, ids: number[], id: number | null) => {
     const at = document.activeElement;
     close();
-    if (at) onLink?.({ at, path, field: fieldPath(path), endpoint, ids, id });
+    if (at) onLink?.({ at, path, field: fieldPath(path), via, endpoint, ids, id });
   };
 
   const scalar = (v: unknown, at: JsonLine["field"], path: string, list?: number[]) => {
@@ -301,7 +391,7 @@ function JsonTree({
     const said = note && (
       <>
         <b>{note.title}</b>
-        {note.code && <span className="tip-k">igdb-kit: {note.code}</span>}
+        {note.code && <Kit code={note.code} gives={note.gives} />}
       </>
     );
     if (typeof v === "string") {
@@ -312,8 +402,7 @@ function JsonTree({
             className="hv"
             {...side.hov(
               <>
-                <b>image_id</b>, the image on IGDB&apos;s CDN
-                <Cover id={v} size={imageSize(at.endpoint)} />
+                <Cover id={v} table={at.endpoint} />
               </>,
               false,
             )}
@@ -336,8 +425,8 @@ function JsonTree({
       // an answer shown is the answer sent (settled on 23/12).
       const what = (
         <>
-          <b>{row?.name ?? (own ? "This row itself" : `A row of ${f.endpoint}, by its id`)}</b>
-          {row?.constant && <span className="tip-k block">igdb-kit: {row.constant}</span>}
+          <b>{row?.name ?? (own ? "This row itself" : <span className="mono">{f.endpoint}</span>)}</b>
+          {row?.constant && <Kit code={row.constant} />}
         </>
       );
       return explained(
@@ -347,16 +436,25 @@ function JsonTree({
           {what}
           <span className="tip-k">
             {!onLink
-              ? `To have it in the answer, select ${link}.${row?.by}`
+              ? `select("${link}.${row?.by}") brings it`
               : own
-                ? `Linked back from ${link.split(".").at(-2)}.`
-                : "Click to see what it is, and to have it in the answer"}
+                ? `Linked back from ${link.split(".").at(-2)}`
+                : row
+                  ? "Click to add it"
+                  : "Click to see it"}
           </span>
         </>,
         // The list holds the link, not its member: "$.0.genres" for "$.0.genres.1".
         // A row that links back to itself has nothing to open.
         onLink && !own
-          ? () => openLink(path.replace(/\.\d+$/, ""), f.endpoint as string, list ?? [v], v)
+          ? () =>
+              openLink(
+                path.replace(/\.\d+$/, ""),
+                `${at?.endpoint}.${at?.key}`,
+                f.endpoint as string,
+                list ?? [v],
+                v,
+              )
           : undefined,
       );
     }
@@ -366,7 +464,7 @@ function JsonTree({
         n,
         <>
           <b>{day(v)}</b>
-          <span className="tip-k">Unix time, in seconds. igdb-kit: toDate({v})</span>
+          <Kit code={`toDate(${v})`} />
         </>,
       );
     return said ? explained(path, n, said) : n;
@@ -405,9 +503,8 @@ function JsonTree({
               {f.endpoint}
               <br />
               {f.description}
-              <span className="tip-k">Click to see what {ids.length > 1 ? "they are" : "it is"}</span>
             </>,
-            () => openLink(l.path, f.endpoint as string, ids, null),
+            () => openLink(l.path, `${l.endpoint}.${l.key}`, f.endpoint as string, ids, null),
           )}
           {colon}
         </>
@@ -442,6 +539,8 @@ function JsonTree({
       <div
         className="ln"
         key={l.kind === "close" ? `${l.path})` : l.path}
+        data-p={l.kind === "close" ? undefined : l.path}
+        data-wait={waits !== null && l.path === waits && l.kind !== "close" ? "" : undefined}
         data-here={isTarget(l) ? "" : undefined}
         style={{ "--in": l.depth } as React.CSSProperties}
       >
@@ -569,11 +668,27 @@ function JsonTree({
   );
 }
 
-export function TypeView({ endpoint }: { endpoint: string }) {
+/**
+ * The type of an answer, from the fields chosen, with no request. In the raw
+ * view it is the shape of IGDB's JSON, the same rows without count()'s or
+ * first()'s own return.
+ */
+export function TypeView({
+  endpoint,
+  raw = false,
+  children,
+}: {
+  endpoint: string;
+  raw?: boolean;
+  /** What the foot offers beside the return type: the run, before there is one. */
+  children?: React.ReactNode;
+}) {
   const { s } = useQ();
   const { hov, el, close } = useTip();
   const [all, setAll] = useState<Record<string, FieldInfo[]> | null>(null);
   const [failed, setFailed] = useState(false);
+  const phone = usePhone();
+  const [whole, setWhole] = useState(false);
   useEffect(() => {
     schema()
       .then((x) => (x ? setAll(x) : setFailed(true)))
@@ -649,20 +764,34 @@ export function TypeView({ endpoint }: { endpoint: string }) {
   line(0, pun("};"));
   const shape =
     s.returns === "count"
-      ? "number"
-      : s.returns === "first"
-        ? "Row | null"
-        : s.returns === "total"
-          ? "{ data: Row[]; total: number; offset: number; limit: number; hasMore: boolean }"
-          : "Row[]";
+      ? raw
+        ? "{ count: number }"
+        : "number"
+      : raw
+        ? "Row[]"
+        : s.returns === "first"
+          ? "Row | null"
+          : s.returns === "total"
+            ? "{ data: Row[]; total: number; offset: number; limit: number; hasMore: boolean }"
+            : "Row[]";
+  const cuts = phone && lines.length > FIRST * 1.5;
   return (
     <>
       {el}
       <div className="json mono" onScroll={close}>
-        {lines}
+        {cuts && !whole ? lines.slice(0, FIRST) : lines}
       </div>
-      <div className="type-foot">
-        igdb-kit returns <code>{shape}</code>. Hover or tap a field for its description.
+      {cuts && (
+        <button type="button" className="json-more" onClick={() => setWhole(!whole)}>
+          {whole ? "Show less" : `Show all ${count(lines.length)} lines`}
+        </button>
+      )}
+      <div className="panel-foot resp-foot type-foot">
+        <span className="note">
+          Returns <code>{shape}</code>
+        </span>
+        <span className="push" />
+        {children}
       </div>
     </>
   );

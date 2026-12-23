@@ -44,7 +44,7 @@ export function SheetContent({
   children,
 }: {
   title: React.ReactNode;
-  /** Said on the way out when choices were made in the sheet; else a cross. */
+  /** Said on the way out when choices were made in the sheet; else a cross. Grey: white is for what a sheet does. */
   done?: string;
   /** Keeps one height while its list is filtered: it moved under the finger. */
   tall?: boolean;
@@ -59,7 +59,7 @@ export function SheetContent({
           <div className="sheet-head">
             <D.Title className="sheet-title">{title}</D.Title>
             {done ? (
-              <D.Close className="btn primary sheet-done">{done}</D.Close>
+              <D.Close className="btn sheet-done">{done}</D.Close>
             ) : (
               <D.Close className="sheet-x" aria-label="Close">
                 <Close />

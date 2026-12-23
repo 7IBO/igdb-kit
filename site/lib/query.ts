@@ -17,8 +17,10 @@ export type FieldInfo = {
   /** What IGDB's docs leave out, and the field to take instead when there is a better one. */
   advice?: string;
   use?: string;
-  /** A list of games: how many rows it holds on a well-known game, usually and at most. */
-  usual?: [number, number];
+  /** A list: how many rows it holds on the rows people try, usually, at most and on average. */
+  lists?: [usual: number, most: number, mean: number];
+  /** What it weighs in a row, in bytes, on average. */
+  bytes?: number;
 };
 
 export type Op =
@@ -405,6 +407,19 @@ export function constsOf(consts: Consts, field: (n: string) => FieldInfo | undef
 /** igdb-kit's field lists the query holds whole. */
 const setsIn = (s: QueryState) =>
   setsOf(s.endpoint).filter((x) => x.paths.every((p) => s.select.includes(p)));
+
+/** The fields as the form shows them: a list igdb-kit ships is one pill, as it is one word of the code. */
+export function pills(s: QueryState): { label: string; paths: readonly string[]; gives?: string }[] {
+  const sets = setsIn(s);
+  const out = new Map<string, { label: string; paths: readonly string[]; gives?: string }>();
+  for (const p of s.select) {
+    if (p === "id") continue;
+    const set = sets.find((x) => x.paths.includes(p));
+    if (set) out.set(set.call, { label: set.call, paths: set.paths, gives: set.gives });
+    else out.set(p, { label: p, paths: [p] });
+  }
+  return [...out.values()];
+}
 
 /** The fields as code: a list igdb-kit ships is written by its name, where its first field stood. */
 function spelled(s: QueryState): string[] {

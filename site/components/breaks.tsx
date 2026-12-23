@@ -21,3 +21,24 @@ export function Facts({ of }: { of: string[] }) {
     </Fragment>
   ));
 }
+
+/**
+ * Facts to look up rather than read: a label, then its value, one to a line.
+ * A bubble said them in five sentences, and nothing led the eye to the one
+ * that had changed (23/12). A line with no label carries on the one above.
+ */
+export function Sheet({ of }: { of: ([string, React.ReactNode] | null | false | undefined)[] }) {
+  return (
+    <span className="kv">
+      {of.map((row, i) =>
+        row ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: the lines of one sheet never move
+          <Fragment key={i}>
+            <span className="kv-k">{row[0]}</span>
+            <span className="kv-v">{row[1]}</span>
+          </Fragment>
+        ) : null,
+      )}
+    </span>
+  );
+}

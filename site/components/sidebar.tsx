@@ -53,8 +53,11 @@ export function Sidebar({
         </>
       ) : (
         <>
-          <h4>Most used</h4>
-          {mostUsed.filter((e) => allEndpoints.includes(e)).map(ep)}
+          {/* Shortcuts: each is in its own group too, and a filter searches the groups alone. */}
+          <div className="side-most">
+            <h4>Most used</h4>
+            {mostUsed.filter((e) => allEndpoints.includes(e)).map(ep)}
+          </div>
           <h4>All endpoints</h4>
           {sideGroups.map((g) => (
             <details key={g.label} open={g.endpoints.some((e) => `ep:${e}` === active)}>

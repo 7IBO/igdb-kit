@@ -3,7 +3,7 @@
 // reading an answer never uses up the visitor's own runs.
 import { inTime, refuse, runClient } from "../../../lib/kit-client";
 import { kitQuery } from "../../../lib/kit-run";
-import { mainField } from "../../../lib/links";
+import { mainField, mainFields } from "../../../lib/links";
 import { closest, MOST_NAMES } from "../../../lib/names";
 import type { Cond, QueryState } from "../../../lib/query";
 import { allEndpoints, fieldOf, NAMED_TABLES } from "../../../lib/schema";
@@ -23,8 +23,14 @@ export async function GET(request: Request) {
   const endpoint = q.get("endpoint") ?? "";
   const like = q.get("like")?.trim() ?? "";
   const ids = (q.get("ids") ?? "").split(",").filter((x) => /^\d+$/.test(x));
-  const main = mainField(endpoint);
-  if (!allEndpoints.includes(endpoint) || endpoint === "search" || main === "*")
+  // The field that names them can depend on the link they were met through.
+  const main = q.get("field") ?? mainField(endpoint);
+  if (
+    !allEndpoints.includes(endpoint) ||
+    endpoint === "search" ||
+    !mainFields(endpoint).includes(main) ||
+    !fieldOf(endpoint, main)
+  )
     return refuse(400, "Unknown table", "This table's rows have no name to read.");
   if (like ? !NAMED_TABLES.has(endpoint) || like.length > 80 : !ids.length || ids.length > MOST_IDS)
     return refuse(400, "Nothing to read", `Give 1 to ${MOST_IDS} ids, or a part of a name.`);
@@ -42,10 +48,8 @@ export async function GET(request: Request) {
       returns: "list",
     };
     const rows = await kitQuery(igdb, state, (n) => fieldOf(endpoint, n));
-    return (rows as { id: number }[]).flatMap((r) => {
-      const name = at(r, main);
-      return name === undefined || name === null ? [] : [{ id: r.id, name: String(name) }];
-    });
+    // A row with no name is still sent: one left out is one IGDB deleted.
+    return (rows as { id: number }[]).map((r) => ({ id: r.id, name: String(at(r, main) ?? "") }));
   };
   return inTime(async () => {
     try {

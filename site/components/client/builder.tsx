@@ -14,6 +14,7 @@ import {
   opApi,
   opNote,
   opsFor,
+  pills,
   singular,
   splitList,
   valueError,
@@ -212,7 +213,7 @@ function FieldButton({ value, onChange }: { value: string; onChange: (path: stri
           </span>
           <Down className="flex-none text-muted-foreground transition-transform group-data-popup-open:rotate-180" />
         </PopoverTrigger>
-        <PopoverContent title="Field of the condition" tall className={fieldMenu}>
+        <PopoverContent title="Field to filter on" tall className={fieldMenu}>
           <FieldMenu
             mode="where"
             endpoint={s.endpoint}
@@ -238,13 +239,6 @@ export const fieldMenu =
 /** The size of the card of an id. */
 export const linkCard =
   "flex max-h-[min(440px,var(--available-height))] w-[min(340px,calc(100vw-16px))] flex-col overflow-hidden";
-
-/** A deep path by its last two names, "*" not being one: "…companies.developed.*". */
-const shortPath = (p: string) => {
-  const parts = p.split(".");
-  const n = p.endsWith(".*") ? 3 : 2;
-  return parts.length > n ? `…${parts.slice(-n).join(".")}` : p;
-};
 
 function WhereRow({ c }: { c: Cond }) {
   const { set, field, setError } = useQ();
@@ -361,6 +355,17 @@ const rowHelp = (k: string) => {
   );
 };
 
+/** What the pill of an igdb-kit list holds: its fields, each by its name under the link. */
+function Listed({ gives, paths, link }: { gives: string; paths: readonly string[]; link: string }) {
+  return (
+    <>
+      {gives.replace(/^./, (c) => c.toUpperCase())}
+      <span className="mono mt-1.5 block">{paths.map((p) => p.slice(link.length + 1)).join(", ")}</span>
+      <span className="tip-k mt-1.5 block">Click to choose other fields of {link}.</span>
+    </>
+  );
+}
+
 export function QueryCard() {
   const { s, set, fields, field, read, refused, searchable } = useQ();
   // The field menu, open on the table's own fields ("") or on a chip's table.
@@ -386,7 +391,6 @@ export function QueryCard() {
     const f = field(p);
     return (
       <>
-        {p.split(".").length > 2 && <b className="mono block">{p}</b>}
         {link ? (
           `Every field of ${link.endpoint}.`
         ) : f ? (
@@ -453,29 +457,31 @@ export function QueryCard() {
             <span className="chip locked" title="Always returned">
               id
             </span>
-            {s.select
-              .filter((x) => x !== "id")
-              .map((p) => (
-                <span className="chip" key={p}>
-                  {/* A deep path shows its last two names; the bubble has it whole. */}
-                  {linkOf(p) ? (
+            {pills(s).map(({ label, paths, gives }) => {
+              const [p = ""] = paths;
+              // The link a list reads: involved_companies of companyFields("name").
+              const link = gives ? p.slice(0, p.indexOf(".")) : linkOf(p);
+              const tip = hov(gives ? <Listed gives={gives} paths={paths} link={link} /> : about(p));
+              return (
+                <span className="chip" key={label}>
+                  {link ? (
                     <button
                       type="button"
                       className="chip-name"
-                      aria-label={`${p}: choose other fields of ${linkOf(p)}`}
-                      {...tipOf(hov(about(p)))}
-                      onClick={() => setMenu(linkOf(p))}
+                      aria-label={`${label}: choose other fields of ${link}`}
+                      {...tipOf(tip)}
+                      onClick={() => setMenu(link)}
                     >
-                      {shortPath(p)}
+                      <Breaks>{label}</Breaks>
                     </button>
                   ) : (
-                    <span className="chip-name" {...hov(about(p))}>
-                      {shortPath(p)}
+                    <span className="chip-name" {...tip}>
+                      <Breaks>{label}</Breaks>
                     </span>
                   )}
                   <button
                     type="button"
-                    aria-label={`Remove ${p}`}
+                    aria-label={`Remove ${label}`}
                     onClick={(e) => {
                       // The focus goes to the next chip's ×, or to "+ Field",
                       // rather than back to the top of the page.
@@ -484,14 +490,15 @@ export function QueryCard() {
                         ...(box?.querySelectorAll<HTMLElement>(".chip button:not(.chip-name), .add") ?? []),
                       ];
                       const next = all[all.indexOf(e.currentTarget) + 1];
-                      set((q) => ({ ...q, select: q.select.filter((x) => x !== p) }));
+                      set((q) => ({ ...q, select: q.select.filter((x) => !paths.includes(x)) }));
                       setTimeout(() => next?.focus(), 0);
                     }}
                   >
                     <Close />
                   </button>
                 </span>
-              ))}
+              );
+            })}
             <Popover open={menu !== null} onOpenChange={(o) => setMenu(o ? "" : null)}>
               <PopoverTrigger className="add">
                 <Plus /> Field

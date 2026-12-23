@@ -4,48 +4,40 @@ import { share } from "@/lib/advice";
 import type { KitError, Result } from "@/lib/answer";
 import { openKeyMenu } from "@/lib/creds";
 import { choose, type FieldInfo, searchNote } from "@/lib/query";
-import { KEY_REFUSED, runLive } from "@/lib/relay";
+import { KEY_REFUSED, runLive, TooHeavy } from "@/lib/relay";
 import { count, plural, requests } from "@/lib/summary";
-import { Breaks, Facts } from "../breaks";
+import { Breaks, Facts, Sheet } from "../breaks";
 import { Popover, PopoverContent } from "../ui/popover";
 import { fieldMenu, linkCard } from "./builder";
-import { Calls } from "./calls";
+import { callRows } from "./calls";
 import { FieldMenu } from "./field-menu";
-import { Braces, Check, Chevron, Copy, Find, Fold } from "./icons";
-import { JsonView, type LinkAt, TypeView } from "./json";
+import { Lighter, useWeight } from "./heavy";
+import { Braces, Check, Chevron, Copy, Find, Fold, Play } from "./icons";
+import { JsonView, type LinkAt, type Place, placeIn, TypeView } from "./json";
 import { LinkCard } from "./link-card";
 import { Seg } from "./seg";
 import { SentList } from "./sent";
-import { useQ } from "./store";
+import { CLOSED_NOTE, useQ } from "./store";
 import { useTip } from "./tip";
 
 type Query = ReturnType<typeof useQ>["s"];
 
-const METHOD: Record<Query["returns"], string> = {
-  list: "await",
-  first: "first()",
-  count: "count()",
-  total: "withCount()",
-};
-
-// How IGDB's answer differs from igdb-kit's, said in the foot's bubble.
-const RAW_NOTE: Record<Query["returns"], string> = {
-  list: "What IGDB sends: the same rows, with the total in its x-count header.",
-  count: "What IGDB sends: { count }, where count() returns the number.",
-  first: "What IGDB sends: a list of one, where first() returns the row or null.",
-  total:
-    "What IGDB sends: the rows, with the total in its x-count header. withCount() returns { data, total, offset, limit, hasMore }.",
+// What the shown view is made of, in the foot's bubble: igdb-kit's value,
+// then what IGDB sends for the same query. One line each, so that going
+// from one tab to the other shows what changes.
+const SHAPE: Record<Query["returns"], [kit: string, raw: string]> = {
+  list: ["Row[]", "Row[]"],
+  first: ["Row | null", "Row[], of one"],
+  count: ["number", "{ count }"],
+  total: ["{ data, total, hasMore, … }", "Row[]"],
 };
 
 /** Why an answer has no row: a page past the end is not a query without a match. */
 function emptyReason(q: Query, total: number | null, field: ReturnType<typeof useQ>["field"]) {
-  if (total && q.limit === 0) return `limit 0 returns no row. ${count(total)} match this query.`;
+  if (total && q.limit === 0) return `limit is 0. ${count(total)} match.`;
   if (total && q.offset >= total)
-    return `offset ${count(q.offset)} is past the last row: ${count(total)} match this query.`;
-  return (
-    searchNote(q, field) ??
-    `No ${q.endpoint.replace(/_/g, " ")} match this query. Loosen a condition and try again.`
-  );
+    return `Past the last row: ${count(total)} match, and offset is ${count(q.offset)}.`;
+  return searchNote(q, field) ?? `No ${q.endpoint.replace(/_/g, " ")} match. Loosen a condition.`;
 }
 
 /** The rows of an answer in the foot's words: where they stand, and of how many. */
@@ -72,7 +64,7 @@ function gapsOf(shown: unknown) {
   const short = rows.filter((r) => keys.some((k) => !(k in (r ?? {}))));
   if (!short.length) return null;
   const missing = keys.filter((k) => short.some((r) => !(k in (r ?? {}))));
-  return `${short.length} of ${rows.length} rows have no ${missing.slice(0, 3).join(", ")}${missing.length > 3 ? "…" : ""}: IGDB leaves out a field that has no value.`;
+  return { of: missing, rows: short.length };
 }
 
 /**
@@ -107,15 +99,18 @@ export function ResponsePanel() {
     src: shape,
     setSrc,
     setLastRun,
+    blocked,
   } = useQ();
-  // Nothing is shown before Try it: no rows captured at build time, which
-  // read as an answer the visitor did not ask for (settled on 23/12,
-  // Thibault can reopen it).
+  // Before Try it, the type the query returns, which follows the form: no
+  // rows captured at build time, which read as an answer the visitor did not
+  // ask for (settled on 23/12, Thibault can reopen it).
   const [res, setRes] = useState<Result | null>(null);
   // The query the answer on screen came from: once the query changes, the
   // panel says the answer is for the previous one.
   const [at, setAt] = useState<Query>(s);
   const [failed, setFailed] = useState<string | null>(null);
+  const [heavy, setHeavy] = useState(false);
+  const weight = useWeight(heavy);
   const [view, setView] = useState<"json" | "type">("json");
   const [find, setFind] = useState<string | null>(null);
   const [match, setMatch] = useState(0);
@@ -130,7 +125,8 @@ export function ResponsePanel() {
   // the same place.
   const [link, setLink] = useState<(LinkAt & { select: string; choosing?: boolean }) | null>(null);
   const next = useRef<string | null>(null);
-  const [reveal, setReveal] = useState<string | null>(null);
+  const [waits, setWaits] = useState<string | null>(null);
+  const [place, setPlace] = useState<Place | null>(null);
   const panel = useRef<HTMLElement>(null);
 
   // Back on the page: the answer it had, when the query is still its own.
@@ -150,6 +146,8 @@ export function ResponsePanel() {
     (q: Query) => {
       setBusy(true);
       setFailed(null);
+      setHeavy(false);
+      setWaits(next.current);
       // Stacked under the form, the answer came below the screen, and Try it
       // seemed to do nothing. An id completed in place stays where it is.
       if (!next.current && matchMedia("(max-width: 900px)").matches)
@@ -159,11 +157,11 @@ export function ResponsePanel() {
         });
       runLive(q)
         .then((r) => {
+          setPlace(placeIn(panel.current, next.current));
           setRes(r);
           answers.delete(q.endpoint);
           answers.set(q.endpoint, { res: r, at: q });
           if (answers.size > KEPT) answers.delete(answers.keys().next().value as string);
-          setReveal(next.current);
           next.current = null;
           setLastRun({ for: JSON.stringify(q), sent: r.sent });
           setOpen(r.sent.length - 1);
@@ -175,6 +173,7 @@ export function ResponsePanel() {
           next.current = null;
           setRes(null);
           setFailed(e.message || "The request failed.");
+          setHeavy(e instanceof TooHeavy);
         })
         .finally(() => setBusy(false));
     },
@@ -201,9 +200,9 @@ export function ResponsePanel() {
   // request's status in the raw one (403 for a table of a paid tier).
   const status = raw ? (sent.at(-1)?.status ?? 200) : kitErr ? (kitErr.status ?? 400) : 200;
   const bad = status >= 400;
-  // An answer completed from one of its ids stays on screen while it runs
-  // again: the page was shortened under the finger, then grew back.
-  const filling = busy && next.current !== null && res !== null;
+  // The answer stays on screen while the query runs again: emptied for the
+  // 200 ms IGDB takes, the page jumped and the reader lost their place.
+  const filling = busy && res !== null && !res.kitError;
   const ready = (!busy || filling) && !failed && res !== null;
   const stale = res !== null && JSON.stringify(s) !== JSON.stringify(at);
   const empty = ready && !res.kitError && res.count === 0;
@@ -223,12 +222,14 @@ export function ResponsePanel() {
   const closeLink = () => {
     if (link && link.select !== JSON.stringify(sRef.current.select)) {
       next.current = link.path;
+      setPlace(placeIn(panel.current, link.path));
       again();
     }
     setLink(null);
   };
   const addLink = (choice: string | readonly string[]) => {
     next.current = link?.path ?? null;
+    setPlace(placeIn(panel.current, next.current));
     set((q) => ({ ...q, select: choose(q.select, choice) }));
     setLink(null);
     again();
@@ -251,42 +252,53 @@ export function ResponsePanel() {
   };
 
   const details = res && (
-    <>
-      <span className="mb-1 block">
-        {raw ? (
-          RAW_NOTE[at.returns]
-        ) : (
+    <Sheet
+      of={[
+        [
+          "Returns",
           <>
-            What <b className="mono">{METHOD[at.returns]}</b> returns: the shape your code gets.
-            {at.returns === "list" && total !== null && (
-              <>
-                {" "}
-                <b className="mono">withCount()</b> adds the total.
-              </>
+            <span className="mono">{SHAPE[at.returns][raw ? 1 : 0]}</span>
+            {total !== null && (at.returns === "list" || raw) && at.returns !== "count" && (
+              <small>{raw ? `total in the x-count header` : "withCount() adds the total"}</small>
             )}
-          </>
-        )}
-      </span>
-      <Calls trace={res.trace} />
-      {res.trace.length > 1 && (
-        <span className="block">{res.trace.reduce((n, t) => n + t.ms, 0)} ms in all.</span>
-      )}
-      {paged && (
-        <span className="mt-1 block">
-          {plural(res.count, "row")}
-          {at.sort
-            ? `, by ${at.sort.field} ${at.sort.dir === "asc" ? "ascending" : "descending"}`
-            : ", in IGDB's order"}
-          . limit {at.limit}, offset {at.offset}: page {count(Math.floor(at.offset / at.limit) + 1)}
-          {total !== null ? ` of ${count(Math.ceil(total / at.limit))}` : ""}.
-        </span>
-      )}
-      {gaps && <span className="mt-1 block">{gaps}</span>}
-    </>
+          </>,
+        ],
+        ...callRows(res.trace),
+        paged && [
+          "Page",
+          `${count(Math.floor(at.offset / at.limit) + 1)}${total !== null ? ` of ${count(Math.ceil(total / at.limit))}` : ""}`,
+        ],
+        paged && [
+          "Sort",
+          at.sort ? (
+            <>
+              <span className="mono">{at.sort.field}</span>{" "}
+              {at.sort.dir === "asc" ? "ascending" : "descending"}
+            </>
+          ) : (
+            "IGDB's order"
+          ),
+        ],
+        gaps && [
+          "Empty",
+          <>
+            <span className="mono">
+              <Breaks>{`${gaps.of.slice(0, 3).join(", ")}${gaps.of.length > 3 ? ", …" : ""}`}</Breaks>
+            </span>
+            <small>left out by IGDB on {plural(gaps.rows, "row")}</small>
+          </>,
+        ],
+      ]}
+    />
   );
 
   return (
-    <section className="panel" aria-label="Response" ref={panel} data-filling={filling ? "" : undefined}>
+    <section
+      className="panel"
+      aria-label="Response"
+      ref={panel}
+      data-filling={filling && !waits ? "" : undefined}
+    >
       {/* First, so that Tab from a button with a bubble never meets it. */}
       {el}
       {/* One row at every width: the view, what went wrong if anything did, the tools of the answer. */}
@@ -307,16 +319,8 @@ export function ResponsePanel() {
           <span className="note">Running</span>
         ) : failed ? (
           <span className="status">Failed</span>
-        ) : !res ? (
-          <span className="note">Not run yet</span>
-        ) : bad ? (
-          <span
-            className="status"
-            {...hov(
-              raw ? `${status}: IGDB refused the request` : `igdb-kit threw ${kitErr?.name ?? "an error"}`,
-              false,
-            )}
-          >
+        ) : !res ? null : bad ? (
+          <span className="status" {...hov(raw ? "Refused by IGDB" : (kitErr?.name ?? "Error"), false)}>
             {raw ? status : "Error"}
           </span>
         ) : null}
@@ -366,11 +370,7 @@ export function ResponsePanel() {
                   onBlur={() => !find && closeFind()}
                 />
                 {find && (
-                  <span
-                    className="note"
-                    role="status"
-                    {...hov("Enter for the next one, Shift Enter for the previous", false)}
-                  >
+                  <span className="note" role="status" {...hov("Enter: next. Shift Enter: previous", false)}>
                     {found ? `${count(match + 1)}/${count(found)}` : "none"}
                   </span>
                 )}
@@ -406,7 +406,7 @@ export function ResponsePanel() {
             </button>
           </>
         )}
-        {!raw && (
+        {!raw && ready && (
           <button
             type="button"
             className="icon-btn"
@@ -419,33 +419,37 @@ export function ResponsePanel() {
           </button>
         )}
       </div>
-      {view === "type" ? (
-        <TypeView endpoint={s.endpoint} />
+      {view === "type" || (!res && !busy && !failed) ? (
+        <TypeView endpoint={s.endpoint} raw={raw}>
+          {!res && (
+            <button
+              type="button"
+              className="btn sm"
+              aria-disabled={Boolean(blocked) || busy}
+              onClick={() => !blocked && !busy && again()}
+            >
+              <Play /> Try it
+            </button>
+          )}
+        </TypeView>
       ) : busy && !filling ? (
         <Skeleton />
       ) : failed ? (
         <div className="empty">
           {failed}
-          <div>
-            <button
-              type="button"
-              className="btn retry"
-              onClick={failed === KEY_REFUSED ? openKeyMenu : again}
-            >
+          <div className="retry">
+            {heavy && <Lighter weight={weight} run />}
+            <button type="button" className="btn sm" onClick={failed === KEY_REFUSED ? openKeyMenu : again}>
               {failed === KEY_REFUSED ? "Change key" : "Retry"}
             </button>
           </div>
         </div>
-      ) : !res ? (
-        <div className="empty">Press Try it to run this query on IGDB.</div>
-      ) : (
+      ) : !res ? null : (
         <>
           {kitErr ? (
             <KitErrorView error={kitErr} />
           ) : raw && !sent.length ? (
-            <div className="empty">
-              igdb-kit stopped this query before sending it, and IGDB was not asked.
-            </div>
+            <div className="empty">Nothing was sent to IGDB.</div>
           ) : many ? (
             <SentList
               sent={sent}
@@ -466,7 +470,8 @@ export function ResponsePanel() {
               collapse={collapse}
               endpoint={at.endpoint}
               onLink={openLink}
-              reveal={reveal}
+              place={place}
+              waits={filling ? waits : null}
             />
           )}
           {/* Both views show the answer itself ([], null), then why it is empty. */}
@@ -498,6 +503,8 @@ export function ResponsePanel() {
         <PopoverContent
           key={link?.choosing ? "fields" : "card"}
           anchor={link?.at}
+          // On a word of the answer, not on a button of a form: centred, as the bubble of a hover is.
+          align="center"
           title={link?.field.split(".").pop() ?? ""}
           done={link?.choosing ? "Done" : undefined}
           tall={link?.choosing}
@@ -514,12 +521,7 @@ export function ResponsePanel() {
                 onPick={(p) => set((q) => ({ ...q, select: choose(q.select, p) }))}
               />
             ) : (
-              <LinkCard
-                link={link}
-                endpoint={s.endpoint}
-                onAdd={addLink}
-                onChoose={() => setLink({ ...link, choosing: true })}
-              />
+              <LinkCard link={link} onAdd={addLink} onChoose={() => setLink({ ...link, choosing: true })} />
             ))}
         </PopoverContent>
       </Popover>
@@ -594,11 +596,11 @@ function Missing({
         <b className="mono">
           <Breaks>{names.join(", ")}</Breaks>
         </b>
-        {of.length > 3 && ` and ${of.length - 3} more`}: IGDB leaves out a field that has no value.
+        {of.length > 3 && ` and ${of.length - 3} more`}.
         {f.filled &&
           of.length === 1 &&
           !better &&
-          ` It is filled on ${share(...f.filled)} of ${table.replace(/_/g, " ")}.`}
+          ` Filled on ${share(...f.filled)} of ${table.replace(/_/g, " ")}.`}
         {better && ` ${better.advice}`}
       </p>
       {better?.use && (
@@ -621,16 +623,11 @@ function KitErrorView({ error }: { error: KitError }) {
       {error.suggestions && error.suggestions.length > 0 && (
         <p className="note">Did you mean: {error.suggestions.join(", ")}?</p>
       )}
-      {error.name === "TierError" && (
-        <p className="note">
-          IGDB keeps this table for a paid tier: the free key of a Twitch app, the docs' one included, gets
-          403. igdb-kit throws TierError, so your code can tell it from a wrong query.
-        </p>
-      )}
+      {error.name === "TierError" && <p className="note">{CLOSED_NOTE}</p>}
       <p className="note">
         {error.before
-          ? "igdb-kit sent nothing to IGDB. Raw API shows what IGDB answers to the same query written by hand."
-          : "Raw API shows the requests igdb-kit sent before it stopped, and IGDB's answers."}
+          ? "Nothing was sent. Raw API shows IGDB's own answer to it."
+          : "The requests sent are in Raw API."}
       </p>
     </div>
   );
