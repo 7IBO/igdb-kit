@@ -86,7 +86,7 @@ export const OP_LABEL: Record<Op, string> = {
 };
 
 /** The Apicalypse each operator writes, for its bubble. */
-export const OP_API: Record<Op, string> = {
+const OP_API: Record<Op, string> = {
   eq: "=",
   ne: "!=",
   gt: ">",
@@ -109,7 +109,7 @@ export const OP_API: Record<Op, string> = {
 };
 
 /** The decimal IGDB sorts by and does not filter: popularity_primitives.value. */
-export const sortOnly = (f: FieldInfo) => f.type === "number" && f.name === "value";
+const sortOnly = (f: FieldInfo) => f.type === "number" && f.name === "value";
 
 /** What igdb-kit writes for an operator on this field: IGDB takes some lists in another form. */
 export function opApi(op: Op, f: FieldInfo | undefined): string {
@@ -296,7 +296,7 @@ function plainValues(x: unknown): unknown {
 }
 
 /** Several fields brought in at once, never taking one out: igdb-kit's list for a link. */
-export const addFields = (select: string[], paths: readonly string[]) =>
+const addFields = (select: string[], paths: readonly string[]) =>
   paths.reduce<string[]>(
     (have, p) => (have.includes(p) || broughtBy(have, p) ? have : pickField(have, p)),
     select,

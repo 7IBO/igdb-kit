@@ -5,7 +5,7 @@
 // one of 100 does.
 
 /** The names of a table's fields, to know what table a linked field opens. */
-export type TableOf = (endpoint: string | undefined, field: string) => string | undefined;
+type TableOf = (endpoint: string | undefined, field: string) => string | undefined;
 
 export type JsonLine = {
   /** "$.0.cover.id": where the value stands in the answer. */
@@ -194,7 +194,7 @@ export function linesOf(
 }
 
 /** What `findIn` reads: each key and value of an answer with its path, once per answer. */
-export type JsonIndex = { path: string; text: string }[];
+type JsonIndex = { path: string; text: string }[];
 
 export function indexOf(data: unknown): JsonIndex {
   const out: JsonIndex = [];

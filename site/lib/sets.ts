@@ -14,7 +14,7 @@ import {
   websiteLinkFields,
 } from "../../packages/igdb-kit/src/game/index.ts";
 
-export type FieldSet = {
+type FieldSet = {
   /** As igdb-kit writes it: companyFields("name"). None for a list of the docs. */
   call?: string;
   /** What it brings for each row of the link, in a few words. */

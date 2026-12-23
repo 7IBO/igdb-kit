@@ -5,8 +5,6 @@
 import { mainField, type Schema } from "./links";
 import type { QueryState } from "./query";
 
-/** IGDB refuses an answer above this. */
-export const CAP = 10_000_000;
 /** From here an answer takes seconds, and is said to be heavy before it runs. */
 export const HEAVY = 1_500_000;
 

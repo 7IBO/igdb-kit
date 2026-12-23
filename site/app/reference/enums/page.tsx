@@ -28,6 +28,8 @@ await igdb.games
 \`\`\`
 
 ${translated} of them also have names to show in an app, in nine languages: choose one at the top of a table. They are what [\`label("genres", Genre.Shooter, "fr")\`](/functions/languages#label) returns.
+
+In the guides: [Filtering](/guides/queries#filtering) and [Reference values](/guides/conventions#reference-values).
 `;
 
 const fieldHref = (path: string) => `/reference/${path.split(".")[0]}#field-${path.split(".")[1]}`;

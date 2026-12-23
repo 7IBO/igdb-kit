@@ -31,7 +31,7 @@ const KEEP_ROWS = 50;
 const rowsOf = (data: unknown) => (Array.isArray(data) ? data.length : data == null ? 0 : 1);
 
 /** The blocks of a multiquery body: `query <path> "<name>" { <body> };` on each line. */
-export function splitMultiquery(body: string) {
+function splitMultiquery(body: string) {
   const out: { path: string; name: string; body: string }[] = [];
   for (const m of body.matchAll(/query (\S+) "([^"]+)" \{ ([\s\S]*?) \};/g))
     out.push({ path: m[1] as string, name: m[2] as string, body: (m[3] as string).trim() });

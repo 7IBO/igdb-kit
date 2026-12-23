@@ -57,15 +57,16 @@ const ON_LIST: Partial<Record<Cond["op"], Cond["op"]>> = { in: "any", notIn: "no
 const ON_ONE: Partial<Record<Cond["op"], Cond["op"]>> = { any: "in", none: "notIn" };
 
 export type Pointed = { table: string; href: string };
-export type Src = "kit" | "raw";
-export type Tab = "kit" | "apicalypse" | "curl" | "fetch";
+type Src = "kit" | "raw";
+type Tab = "kit" | "apicalypse" | "curl" | "fetch";
 const C = createContext<Ctx | null>(null);
 /** Said where Try it would fail for sure, and after it did with the visitor's own key. */
 export const CLOSED_NOTE = "Not in a free key's tier: IGDB answers 403.";
 export const useQ = () => useContext(C)!;
 
 export type { Consts };
-export type LastRun = { for: string; sent: Exchange[] };
+
+type LastRun = { for: string; sent: Exchange[] };
 
 export function Provider({
   initial,

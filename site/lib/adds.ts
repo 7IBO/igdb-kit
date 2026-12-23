@@ -6,7 +6,7 @@ import { rowsHref } from "./links";
 import { fields } from "./schema";
 
 /** `href` leads elsewhere than to a guide: to the query itself, ready to run. */
-export type Add = { code: string; text: string; guide: string; href?: string };
+type Add = { code: string; text: string; guide: string; href?: string };
 
 const G = {
   read: "queries#reading-results",

@@ -1,9 +1,8 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import type { By, Value } from "@/components/client/values";
 import { en } from "../../packages/igdb-kit/src/i18n/en.ts";
 import { allEndpoints, fields, leads } from "./schema";
 import { az, type RefRow, rowLabel } from "./tables";
+import { constants, refRows } from "./written";
 
 export type Enum = {
   /** As igdb-kit exports it: Platform. */
@@ -20,9 +19,6 @@ export type Enum = {
   /** Whether igdb-kit names its values in several languages. */
   translated: boolean;
 };
-
-const read = (file: string) =>
-  readFile(path.join(process.cwd(), "public", file), "utf8").then((text) => JSON.parse(text));
 
 /** Past this many values, a reader looks for a name, and an enum is no longer shown whole among the others. */
 export const LONG = 40;
@@ -47,8 +43,8 @@ export const translated = (table: string) => table in en.labels;
 
 /** The enums igdb-kit exports, from A to Z: what they describe comes first in their names. */
 export async function enums(): Promise<Enum[]> {
-  const consts: Record<string, { name: string; keys: Record<string, string> }> = await read("consts.json");
-  const rows: Record<string, RefRow[]> = await read("ref.json");
+  const consts = await constants();
+  const rows = await refRows();
   const used = new Map<string, string[]>();
   for (const endpoint of allEndpoints.toSorted((a, b) => Number(b === "games") - Number(a === "games")))
     for (const field of fields(endpoint))

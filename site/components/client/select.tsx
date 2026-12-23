@@ -11,7 +11,7 @@ import { Check, Close, Down, Find } from "./icons";
 import { Ink, Snippet } from "./snippet";
 import { useTip } from "./tip";
 
-export type Option = {
+type Option = {
   value: string;
   label: string;
   hint?: string;

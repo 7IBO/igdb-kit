@@ -1,5 +1,4 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
+import { exported } from "./written";
 
 export type Member = {
   name: string;
@@ -49,7 +48,14 @@ export type Entry = {
  * the functions that give its fields after it: "releaseDate releaseDateFields".
  * `Class.*` is a table of all its methods.
  */
-export type Topic = { slug: string; title: string; lead: string; items: string[] };
+export type Topic = {
+  slug: string;
+  title: string;
+  lead: string;
+  /** The guides that teach it, a section of theirs after "#". */
+  read: string[];
+  items: string[];
+};
 
 export const TOPICS: { label: string; topics: Topic[] }[] = [
   {
@@ -59,6 +65,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "client",
         title: "Client",
         lead: "`createIGDB()` gives the client: a query for each endpoint (`igdb.games`, `igdb.platforms`) and the methods below.",
+        read: ["client#options", "client#how-requests-are-sent"],
         items: [
           "createIGDB",
           "IGDBClient.batch",
@@ -73,6 +80,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "query",
         title: "Building a query",
         lead: "Every endpoint of the client is a query. Each method gives a new query and changes nothing in the first; nothing is sent before `await`.",
+        read: ["queries#selecting-fields", "queries#filtering"],
         items: [
           "Query.select",
           "Query.exclude",
@@ -93,6 +101,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "rows",
         title: "Reading rows",
         lead: "What ends a query on any endpoint. `await` alone gives the rows, 10 by default.",
+        read: ["queries#reading-results", "local-copy#copying-an-endpoint-sync"],
         items: [
           "Query.first",
           "Query.firstOrThrow",
@@ -112,6 +121,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "games",
         title: "Queries on games",
         lead: "What `igdb.games` has on top of the other queries.",
+        read: ["linked-data", "finding-games", "popularity"],
         items: [
           "GamesQuery.popular",
           "GamesQuery.weightedPopular",
@@ -128,6 +138,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "conditions",
         title: "Conditions",
         lead: "What `where((g) => …)` can say. Each field offers the operators of its type, and `games` has filters of its own.",
+        read: ["queries#filtering"],
         items: [
           "NumberFilter.*",
           "TimestampFilter.*",
@@ -156,6 +167,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "releases",
         title: "Release dates",
         lead: "From the `release_dates` of a game to the date a page shows.",
+        read: ["display#release-dates", "releases"],
         items: [
           "releaseDate releaseDateFields",
           "releasesByPlatform",
@@ -171,6 +183,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "names",
         title: "Names",
         lead: "The title and the box art of a game for a locale.",
+        read: ["display#names-and-languages"],
         items: [
           "localizedName localizedNameFields",
           "localizedCover localizedCoverFields",
@@ -183,6 +196,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "languages",
         title: "Languages and labels",
         lead: "What a locale picks in IGDB, the languages of a game, and IGDB's labels in the user's language.",
+        read: ["languages", "display#names-and-languages"],
         items: [
           "languages languageFields",
           "supportsLanguage",
@@ -200,6 +214,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "images",
         title: "Images and logos",
         lead: "The picture to show, and its address at the size the page needs.",
+        read: ["display#image-urls"],
         items: [
           "imageUrl",
           "imageSrcSet",
@@ -212,12 +227,14 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "companies",
         title: "Companies",
         lead: "Who made a game, and in which role.",
+        read: ["display#companies-stores-and-links"],
         items: ["companies companyFields"],
       },
       {
         slug: "links",
         title: "Stores and links",
         lead: "The store pages, sites, videos and store ids of a game.",
+        read: ["display#companies-stores-and-links"],
         items: [
           "storeLinks storeLinkFields",
           "localizeStoreUrl",
@@ -234,12 +251,14 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "ratings",
         title: "Ratings and age ratings",
         lead: "The score to show with its number of votes, and the age rating of the user's country.",
+        read: ["display#age-ratings", "display#ratings"],
         items: ["ratingOf ratingFields", "ageRating ageRatingFields", "ageRatings"],
       },
       {
         slug: "play",
         title: "Playtime and players",
         lead: "How long a game takes, with how many players, and the versions of a console.",
+        read: ["display#multiplayer-and-playtime"],
         items: [
           "timeToBeat timeToBeatFields",
           "playtimes",
@@ -252,6 +271,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "relations",
         title: "Related games",
         lead: "Editions, DLCs, remakes and franchises, read on the rows you already have.",
+        read: ["display#related-games", "finding-games#duplicate-games-duplicatecandidates"],
         items: [
           "gameKind gameKindFields",
           "parentGame parentGameFields",
@@ -270,6 +290,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "errors",
         title: "Errors",
         lead: "Every error igdb-kit throws is an `IGDBError`, so one `catch` tells them from yours.",
+        read: ["client#errors"],
         items: [
           "IGDBError",
           "QueryError",
@@ -289,6 +310,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "stores",
         title: "Cache, tokens and rate limit",
         lead: "Where the client keeps its answers, its token and its place in IGDB's quota: in memory by default, in Redis when several processes share them.",
+        read: ["client#caching", "client#several-processes-redis"],
         items: [
           "memoryCache",
           "memoryTokenStore",
@@ -305,6 +327,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "webhooks",
         title: "Webhooks",
         lead: "Registering webhooks with `igdb.webhooks`, and receiving what IGDB sends.",
+        read: ["local-copy#webhooks"],
         items: [
           "Webhooks.ensure",
           "Webhooks.register",
@@ -322,12 +345,14 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "proxy-mcp",
         title: "Proxy and MCP server",
         lead: "IGDB for a browser through your own server, and for an assistant.",
+        read: ["client#in-the-browser-proxy", "mcp"],
         items: ["igdbProxy", "createMcpServer", "serveLines", "MCP_PROTOCOL_VERSIONS"],
       },
       {
         slug: "schema",
         title: "Schema",
         lead: "IGDB's endpoints and fields as data, with no request.",
+        read: ["local-copy#the-schema-igdb-kitschema"],
         items: [
           "endpointSchema",
           "endpointNames",
@@ -379,12 +404,6 @@ const FILTERS: Record<string, string> = {
   NullFilter: "Any field",
 };
 
-let read: Promise<Entry[]> | null = null;
-export const entries = (): Promise<Entry[]> =>
-  (read ??= readFile(path.join(process.cwd(), "public", "functions.json"), "utf8").then((t) =>
-    JSON.parse(t),
-  ));
-
 const keyOf = (e: Entry) => (e.of ? `${e.of}.${e.name}` : e.name);
 const allTopics = TOPICS.flatMap((g) => g.topics);
 export const topicOf = (slug: string) => allTopics.find((t) => t.slug === slug);
@@ -396,7 +415,7 @@ const callable = (e?: Entry) => e?.kind === "function" || e?.kind === "method";
 
 /** Where each function and method is described: `releaseDate` → /functions/releases#releaseDate. */
 export async function functionPages() {
-  const all = await entries();
+  const all = await exported();
   const out = new Map<string, string>();
   const put = (name: string, href: string) => {
     if (!out.has(name)) out.set(name, href);
@@ -418,7 +437,7 @@ const plainType = (t: string) =>
 const KNOWN = /^(number|string|boolean|Locale|Date|"|\(|DateInput|EndpointName|ImageSize)/;
 
 /** The call as a reader types it: releaseDate(game, { region?, locale? }). */
-export function signature(e: Entry, typed = true) {
+function signature(e: Entry, typed = true) {
   if (!callable(e)) return e.name;
   const args = e.params.map((p) => {
     const name = `${p.rest ? "..." : ""}${p.name}`;
@@ -607,12 +626,12 @@ function section(
   return out.filter(Boolean).join("\n\n");
 }
 
-/** Where a guide teaches a function. */
+/** Where a guide teaches a function, by the function's name; a guide or its section, by its address. */
 export type Guide = { slug: string; title: string; id: string };
 export async function topicText(slug: string, forPage: boolean, taught = new Map<string, Guide>()) {
   const topic = topicOf(slug);
   if (!topic) throw new Error(`No topic ${slug}`);
-  const all = await entries();
+  const all = await exported();
   const byKey = new Map(all.map((e) => [keyOf(e), e]));
   const get = (key: string) => {
     const e = byKey.get(key);
@@ -641,12 +660,16 @@ export async function topicText(slug: string, forPage: boolean, taught = new Map
     const e = get(main);
     return `## ${e.name}${callable(e) ? "()" : ""}\n\n${section(e, fields.map(get), said, from, view, taught.get(e.name))}`;
   });
-  return `# ${topic.title}\n\n${topic.lead}${imported}\n\n${parts.join("\n\n")}\n`;
+  const read = topic.read.flatMap((at) => taught.get(`/guides/${at}`) ?? []);
+  const guides = read.length
+    ? `\n\nIn the guides: ${list(read.map((g) => `[${g.title}](/guides/${g.slug}${g.id && `#${g.id}`})`))}.`
+    : "";
+  return `# ${topic.title}\n\n${topic.lead}${imported}${guides}\n\n${parts.join("\n\n")}\n`;
 }
 
 /** The page's sections, for its menu and the list of every function. */
 export async function topicEntries(topic: Topic) {
-  const all = await entries();
+  const all = await exported();
   return topic.items.map((item) => {
     const main = item.split(" ")[0] ?? item;
     const e = main.endsWith(".*") ? undefined : all.find((x) => keyOf(x) === main);

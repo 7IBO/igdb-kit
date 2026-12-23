@@ -5,7 +5,7 @@
 // Only sizes that keep the whole image: screenshot_med cuts 4:3 screenshots
 // to 16:9 and thumb cuts to a square, so that the frame drawn from a row's
 // width and height was not the image that came (measured on 12 of each, 23/12).
-export type ImageTable = {
+type ImageTable = {
   size: string;
   px: [number, number];
   as: string;

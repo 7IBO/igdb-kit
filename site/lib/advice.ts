@@ -2,7 +2,7 @@
 // statement was read on IGDB's own rows on 23/12/2026, with the counts of
 // data/fill.json: "Other franchises", say its docs, where the main one is too.
 
-export type Advice = {
+type Advice = {
   say: string;
   /** The field to take in its place, offered beside it. */
   use?: string;

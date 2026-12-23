@@ -24,7 +24,7 @@ import {
 } from "../../packages/igdb-kit/src/index.ts";
 
 /** `part` names what runs when the block holds more than one example. */
-export type Demo = { find: string; part?: string; run: (igdb: IGDBClient) => Promise<unknown> };
+type Demo = { find: string; part?: string; run: (igdb: IGDBClient) => Promise<unknown> };
 
 export const DEMOS: Record<string, Demo> = {
   exclude: {

@@ -10,8 +10,8 @@ import { SheetContent, surface } from "../ui/popover";
 import { Clear } from "./clear";
 import { Check, Close, Find, Plus } from "./icons";
 
-export type Token = { value: string; label: string; title?: string };
-export type Choice = {
+type Token = { value: string; label: string; title?: string };
+type Choice = {
   value: string;
   label: string;
   hint?: string;

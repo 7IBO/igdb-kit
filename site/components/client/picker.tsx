@@ -32,7 +32,7 @@ function texts(r: RefRow) {
 }
 
 /** Same rule as igdb-kit's named(): a full match, then up to 5 close names that contain the text. */
-export function resolve(rows: RefRow[], name: string) {
+function resolve(rows: RefRow[], name: string) {
   const w = fold(name);
   const hit = rows.filter((r) => texts(r).includes(w));
   if (hit.length) return { ids: hit.map((r) => r.id), suggestions: [] as string[] };
@@ -43,7 +43,7 @@ export function resolve(rows: RefRow[], name: string) {
   return { ids: [] as number[], suggestions };
 }
 
-export function short(r: RefRow) {
+function short(r: RefRow) {
   if (r.by) return `${r.by} ${rowLabel(r)}`;
   return (typeof r.abbreviation === "string" && r.abbreviation) || rowLabel(r);
 }

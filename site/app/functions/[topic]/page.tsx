@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { Doc } from "@/components/doc";
+import { PrevNext } from "@/components/prev-next";
 import { Sidebar } from "@/components/sidebar";
 import { Trail } from "@/components/trail";
 import { TOPICS, topicOf } from "@/lib/functions";
@@ -21,7 +21,7 @@ export default async function Page({ params }: { params: Promise<{ topic: string
   const { topic } = await params;
   const { html, markdown } = await functionTopic(topic);
   const at = all.findIndex((t) => t.slug === topic);
-  const [prev, next] = [all[at - 1], all[at + 1]];
+  const page = (t: (typeof all)[number] | undefined) => t && { title: t.title, href: `/functions/${t.slug}` };
   return (
     <div className="lay">
       <Trail
@@ -36,24 +36,7 @@ export default async function Page({ params }: { params: Promise<{ topic: string
           crumb="Functions"
           html={html}
           markdown={markdown}
-          foot={
-            <nav className="pn" aria-label="Functions">
-              {prev ? (
-                <Link href={`/functions/${prev.slug}`} rel="prev">
-                  <small>Previous</small>
-                  {prev.title}
-                </Link>
-              ) : (
-                <span />
-              )}
-              {next && (
-                <Link href={`/functions/${next.slug}`} rel="next" className="next">
-                  <small>Next</small>
-                  {next.title}
-                </Link>
-              )}
-            </nav>
-          }
+          foot={<PrevNext label="Functions" prev={page(all[at - 1])} next={page(all[at + 1])} />}
         />
       </main>
     </div>

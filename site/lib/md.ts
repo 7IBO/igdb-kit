@@ -8,6 +8,7 @@ import { EXAMPLES } from "./examples.gen";
 import { functionPages, type Guide, topicText } from "./functions";
 import { BROUGHT, CHANGELOG_FILE, releaseDates } from "./releases";
 import { allEndpoints } from "./schema";
+import { constants } from "./written";
 
 const PKG = path.join(process.cwd(), "..", "packages", "igdb-kit");
 export const DOCS = `${PKG}/docs/`;
@@ -63,7 +64,7 @@ export const guideOrder = [
 // Where each function of the package is described: the guide and the list
 // item that opens on it in bold (- **`releaseDate(game, …)`** returns …).
 let fnIndex: Promise<Map<string, string>> | null = null;
-export function functions() {
+function functions() {
   fnIndex ??= (async () => {
     const map = new Map<string, string>();
     for (const f of (await readdir(DOCS)).filter((x) => x.endsWith(".md"))) {
@@ -76,8 +77,8 @@ export function functions() {
   return fnIndex;
 }
 
-/** Where the guides teach each function: its own item, else the section that has its name. */
-async function taught() {
+/** Where the guides teach each function: its own item, else the section that has its name. And each section, by its address. */
+export async function taught() {
   const out = new Map<string, Guide>();
   const all = (await guides()).toSorted((a, b) => guideOrder.indexOf(a.slug) - guideOrder.indexOf(b.slug));
   const title = new Map(all.map((g) => [g.slug, g.title]));
@@ -87,6 +88,10 @@ async function taught() {
     for (const h of g.heads)
       for (const m of h.title.matchAll(/(\w+)\(\)/g))
         if (!out.has(m[1])) out.set(m[1], { slug: g.slug, title: g.title, id: h.id });
+  for (const g of all) {
+    out.set(`/guides/${g.slug}`, { slug: g.slug, title: g.title, id: "" });
+    for (const h of g.heads) out.set(`/guides/${g.slug}#${h.id}`, { slug: g.slug, ...h });
+  }
   return out;
 }
 
@@ -104,12 +109,7 @@ export async function functionTopic(slug: string) {
 /** The enums' names and their tables, so that `Platform.PlayStation5` in a text opens on its value. */
 let enumIndex: Promise<Map<string, string>> | null = null;
 const enumTables = () =>
-  (enumIndex ??= readFile(path.join(process.cwd(), "public", "consts.json"), "utf8").then(
-    (text) =>
-      new Map(
-        Object.entries(JSON.parse(text) as Record<string, { name: string }>).map(([t, c]) => [c.name, t]),
-      ),
-  ));
+  (enumIndex ??= constants().then((all) => new Map(Object.entries(all).map(([t, c]) => [c.name, t]))));
 
 type CodeNote = { line: number; text: string; above: boolean };
 
@@ -119,7 +119,7 @@ type CodeNote = { line: number; text: string; above: boolean };
  * bubbles held them until 23/12: nine of them to open, one by one, to learn
  * what nine lines return. The code still copies as it runs, without them.
  */
-export function annotate(code: string) {
+function annotate(code: string) {
   const notes: CodeNote[] = [];
   const out: string[] = [];
   let pending: string[] = [];

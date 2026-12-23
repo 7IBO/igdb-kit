@@ -1,5 +1,5 @@
-import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { published } from "./written";
 
 export const CHANGELOG_FILE = path.join(process.cwd(), "..", "packages", "igdb-kit", "CHANGELOG.md");
 
@@ -8,10 +8,7 @@ export const CHANGELOG_FILE = path.join(process.cwd(), "..", "packages", "igdb-k
  * fetch here: Next keeps its answer from one build to the next, and 0.12.5
  * had no day an hour after its release (23/12).
  */
-export const releaseDates = (): Promise<Record<string, string>> =>
-  readFile(path.join(process.cwd(), "public", "npm.json"), "utf8")
-    .then(JSON.parse)
-    .catch(() => ({}));
+export const releaseDates = (): Promise<Record<string, string>> => published().catch(() => ({}));
 
 /**
  * What each minor version brought, in a few words, for the menu of the

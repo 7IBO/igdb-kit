@@ -1,6 +1,6 @@
 // Checks a visitor's own key before Try it uses it: one count of platforms,
 // the smallest request IGDB answers, so a wrong ID or secret is said at once.
-import { runClient } from "../../../lib/kit-client";
+import { runClient } from "@/lib/kit-client";
 
 export async function POST(request: Request) {
   if (!request.headers.get("x-igdb-client-id") || !request.headers.get("x-igdb-client-secret"))

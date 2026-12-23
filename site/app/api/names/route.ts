@@ -2,13 +2,13 @@
 // hold a text being typed. Kept apart from the runs of Try it, so that
 // reading an answer never uses up the visitor's own runs.
 
-import { sizeIn } from "../../../lib/images";
-import { inTime, refuse, runClient } from "../../../lib/kit-client";
-import { kitQuery } from "../../../lib/kit-run";
-import { mainField, mainFields } from "../../../lib/links";
-import { closest, MOST_NAMES } from "../../../lib/names";
-import type { Cond, QueryState } from "../../../lib/query";
-import { allEndpoints, fieldOf, NAMED_TABLES } from "../../../lib/schema";
+import { sizeIn } from "@/lib/images";
+import { inTime, refuse, runClient } from "@/lib/kit-client";
+import { kitQuery } from "@/lib/kit-run";
+import { mainField, mainFields } from "@/lib/links";
+import { closest, MOST_NAMES } from "@/lib/names";
+import type { Cond, QueryState } from "@/lib/query";
+import { allEndpoints, fieldOf, NAMED_TABLES } from "@/lib/schema";
 
 /** As many as the card of an id shows. */
 const MOST_IDS = 30;

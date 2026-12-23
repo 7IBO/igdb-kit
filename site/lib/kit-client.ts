@@ -10,7 +10,7 @@ import {
   type RequestLog,
   type TokenStore,
 } from "../../packages/igdb-kit/src/index.ts";
-import { capturingFetch, type Exchange, ExchangeMemo, replayingCache } from "./exchanges";
+import { capturingFetch, type Exchange, ExchangeMemo, replayingCache, trim } from "./exchanges";
 
 const env = (a: string, b: string) => process.env[a] ?? process.env[b] ?? "";
 
@@ -59,7 +59,7 @@ function clientFor(
 // and the ones proposed while typing have their own count, one small request
 // each: they never use up the runs.
 const MOST = { runs: 40, names: 120 };
-export type Use = keyof typeof MOST;
+type Use = keyof typeof MOST;
 const seenBy: Record<Use, Map<string, number[]>> = { runs: new Map(), names: new Map() };
 function allowed(who: string, use: Use) {
   const all = seenBy[use];
@@ -134,7 +134,7 @@ export function runClient(
  * `before` says igdb-kit sent nothing. The requests sent are kept, for the
  * raw view.
  */
-export function kitError(e: unknown, log: RequestLog[], sent: Exchange[] = [], before = log.length === 0) {
+function kitError(e: unknown, log: RequestLog[], sent: Exchange[] = [], before = log.length === 0) {
   const err = e as { name?: string; message?: string; status?: number; suggestions?: unknown };
   const query = err?.name === "QueryError" || err?.name === "NotFoundError" || err?.name === "TierError";
   return Response.json(
@@ -152,4 +152,36 @@ export function kitError(e: unknown, log: RequestLog[], sent: Exchange[] = [], b
     },
     { status: query ? 200 : 502 },
   );
+}
+
+/**
+ * One Try it: what the run returns, with the requests igdb-kit made for it
+ * and what IGDB answered, or its error. `refused` is called when igdb-kit
+ * threw before it sent anything.
+ */
+export function answer(
+  request: Request,
+  run: (igdb: IGDBClient) => Promise<unknown>,
+  refused?: (igdb: IGDBClient) => Promise<void>,
+): Response | Promise<Response> {
+  const log: RequestLog[] = [];
+  const sent: Exchange[] = [];
+  const igdb = runClient(request, log, sent);
+  if (igdb instanceof Response) return igdb;
+  const t0 = performance.now();
+  return inTime(async () => {
+    try {
+      const data = (await run(igdb)) ?? null;
+      return Response.json({
+        data,
+        sent: trim(sent, data),
+        calls: log,
+        ms: Math.round(performance.now() - t0),
+      });
+    } catch (e) {
+      const before = refused ? sent.length === 0 : undefined;
+      if (before) await refused?.(igdb);
+      return kitError(e, log, trim(sent, null), before);
+    }
+  });
 }

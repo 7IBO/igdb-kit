@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import Link from "next/link";
 import { Fragment } from "react";
 import { Breaks } from "@/components/breaks";
@@ -25,7 +23,7 @@ import {
 } from "@/lib/schema";
 import { endpointDescription, endpointTitle, leadOf } from "@/lib/seo";
 import { pageMeta } from "@/lib/site";
-import type { RefRow } from "@/lib/tables";
+import { constants, refRows } from "@/lib/written";
 
 export const dynamicParams = false;
 export function generateStaticParams() {
@@ -64,7 +62,7 @@ const initial = (endpoint: string): QueryState => ({
 
 // igdb-kit's constants for the reference tables this endpoint's fields hold.
 async function constsOf(list: { name: string; endpoint?: string }[]) {
-  const all = JSON.parse(await readFile(path.join(process.cwd(), "public", "consts.json"), "utf8"));
+  const all = await constants();
   return Object.fromEntries(
     list.filter((f) => f.endpoint && all[f.endpoint]).map((f) => [f.name, all[f.endpoint as string]]),
   );
@@ -78,12 +76,9 @@ const guideHref = (g: string) => {
 // A reference table's rows, each with the constant igdb-kit generates for
 // it: what to write in code instead of its id.
 async function constantsOf(endpoint: string) {
-  const read = (f: string) => readFile(path.join(process.cwd(), "public", f), "utf8").then(JSON.parse);
-  const consts = (await read("consts.json"))[endpoint] as
-    | { name: string; keys: Record<string, string> }
-    | undefined;
+  const consts = (await constants())[endpoint];
   if (!consts) return null;
-  const rows = ((await read("ref.json"))[endpoint] ?? []) as RefRow[];
+  const rows = (await refRows())[endpoint] ?? [];
   const { values, by } = valuesOf(rows, consts.keys);
   const top = rows.find((r) => r.top === 1)?.id;
   const sample = values.find((v) => v.id === top) ?? values[0];
@@ -114,7 +109,7 @@ async function constantsOf(endpoint: string) {
 export default async function Page({ params }: { params: Promise<{ endpoint: string }> }) {
   const { endpoint } = await params;
   const list = fields(endpoint);
-  const consts = JSON.parse(await readFile(path.join(process.cwd(), "public", "consts.json"), "utf8"));
+  const consts = await constants();
   const adds = addsOf(endpoint, consts[endpoint]?.name);
   const rel = relations(endpoint);
   const { sample, card } = (await constantsOf(endpoint)) ?? {};
