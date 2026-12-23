@@ -4573,6 +4573,13 @@ export const timestampFields: Record<string, readonly string[]> = {
   WebsiteType: ["created_at","updated_at"],
 };
 
+/** Decimal fields and lists of texts, by entity: IGDB takes their lists of values in another form. */
+export const listKinds: Record<string, Record<string, "decimal" | "texts">> = {
+  Character: {akas:"texts"},
+  Game: {aggregated_rating:"decimal",rating:"decimal",total_rating:"decimal"},
+  PopularityPrimitive: {value:"decimal"},
+};
+
 /** Fields IGDB replaced or dropped, with their replacement. They are no longer returned. */
 export const removedFields: Record<string, Record<string, string | null>> = {
   AgeRating: {category:"organization",content_descriptions:"rating_content_descriptions",rating:"rating_category"},

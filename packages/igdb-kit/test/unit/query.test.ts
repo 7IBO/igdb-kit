@@ -373,6 +373,46 @@ describe("timestamps", () => {
     );
   });
 
+  test("lists on a rating, texts of a list and checksums take the form IGDB answers", () => {
+    const w = (fn: Parameters<typeof igdb.games.where>[0]) => igdb.games.where(fn).toApicalypse();
+    // `rating = (80,90)` is an SQL error at IGDB.
+    expect(w((g) => g.rating.in(80, 90))).toBe("where rating = 80 | rating = 90;");
+    expect(w((g) => g.rating.in(80))).toBe("where rating = 80;");
+    expect(w((g) => and(g.rating.in(80, 90), g.hypes.in(1, 2)))).toBe(
+      "where (rating = 80 | rating = 90) & hypes = (1,2);",
+    );
+    expect(w((g) => g.total_rating.notIn(80, 90))).toBe("where total_rating != 80 & total_rating != 90;");
+    expect(() => w((g) => g.rating.in())).toThrow(/at least one value/);
+    // IGDB refuses every decimal, on whole number fields too.
+    expect(() => w((g) => g.rating.gte(89.5))).toThrow(
+      "IGDB takes whole numbers only in a filter, got 89.5 for rating",
+    );
+    expect(() => w((g) => g.rating.lte(89.5))).toThrow(/filter on 89 for a minimum or 90 for a maximum/);
+    for (const op of ["any", "all", "none", "exactly"] as const)
+      expect(() => w((g) => g.genres[op](1.5))).toThrow(/whole numbers only/);
+    expect(() => w((g) => g.rating.in(80, 89.5))).toThrow(/whole numbers only/);
+    expect(() => w((g) => g.hypes.gt(1.5))).toThrow(/whole numbers only/);
+
+    const akas = igdb.characters.where((c) => and(c.akas.any("Link", "Zelda"), c.akas.none("Mario")));
+    expect(akas.toApicalypse()).toBe('where (akas = ["Link"] | akas = ["Zelda"]) & akas != ["Mario"];');
+    expect(igdb.characters.where((c) => c.akas.all("Link", "Zelda")).toApicalypse()).toBe(
+      'where akas = ["Link","Zelda"];',
+    );
+
+    const id = "9d0b7745-8cce-8b83-ff63-fa10fc373e41";
+    expect(w((g) => g.checksum.eq(id))).toBe(`where checksum = ("${id}");`);
+    expect(w((g) => g.cover.checksum.ne(id))).toBe(`where cover.checksum != ("${id}");`);
+    expect(w((g) => g.checksum.in(id, id))).toBe(`where checksum = ("${id}","${id}");`);
+    expect(() => w((g) => g.checksum.startsWith("9d0b"))).toThrow(/in full only: use eq\(\)/);
+
+    const primitives = (fn: Parameters<typeof igdb.popularity_primitives.where>[0]) =>
+      igdb.popularity_primitives.where(fn).toApicalypse();
+    expect(() => primitives((p) => p.value.gte(1))).toThrow(
+      /cannot filter on popularity_primitives.value: filter on popularity_type, sort by value/,
+    );
+    expect(primitives((p) => p.value.notNull())).toBe("where value != null;");
+  });
+
   test("between() is on or after from, before to, and nests in and()", () => {
     const w = (fn: Parameters<typeof igdb.games.where>[0]) => igdb.games.where(fn).toApicalypse();
     expect(w((g) => g.first_release_date.between("2026-01-01", new Date("2027-01-01T00:00:00Z")))).toBe(

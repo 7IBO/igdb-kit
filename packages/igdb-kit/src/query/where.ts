@@ -8,6 +8,7 @@ import {
   GameStatus,
   GameType,
   LanguageSupportType,
+  listKinds,
   removedFields,
   Theme,
   timestampFields,
@@ -101,6 +102,7 @@ interface NullFilter {
   notNull(): Condition;
 }
 
+/** Filters on a number. IGDB takes whole numbers only: a decimal throws, on the ratings too. */
 export interface NumberFilter<T extends number = number> extends NullFilter {
   eq(value: T): Condition;
   ne(value: T): Condition;
@@ -108,9 +110,9 @@ export interface NumberFilter<T extends number = number> extends NullFilter {
   gte(value: number): Condition;
   lt(value: number): Condition;
   lte(value: number): Condition;
-  /** `field = (a, b)`: equals any of the values. */
+  /** `field = (a, b)`, or `field = a | field = b` on a rating: equals any of the values. */
   in(...values: T[]): Condition;
-  /** `field != (a, b)`: equals none of the values. */
+  /** `field != (a, b)`, or `field != a & field != b` on a rating: equals none of the values. */
   notIn(...values: T[]): Condition;
 }
 
@@ -133,7 +135,10 @@ export interface TimestampFilter extends NullFilter {
 }
 
 export interface StringFilter extends NullFilter {
-  /** `field = "value"`, or `field ~ "value"` (the whole value, ignoring case) with `caseSensitive: false`. */
+  /**
+   * `field = "value"`, or `field ~ "value"` (the whole value, ignoring case) with `caseSensitive:
+   * false`. On a `checksum`, which IGDB compares in full only, `field = ("value")`.
+   */
   eq(value: string, options?: { caseSensitive?: boolean }): Condition;
   ne(value: string): Condition;
   in(...values: string[]): Condition;
@@ -153,11 +158,11 @@ export interface BooleanFilter extends NullFilter {
 
 /** Filters on array fields. For relations the values are ids. */
 export interface ArrayFilter<T extends Scalar> extends NullFilter {
-  /** `field = (a, b)`: contains at least one of the values. */
+  /** `field = (a, b)`, or `field = ["a"] | field = ["b"]` on texts: contains at least one of the values. */
   any(...values: T[]): Condition;
   /** `field = [a, b]`: contains all of the values. */
   all(...values: T[]): Condition;
-  /** `field != (a, b)`: contains none of the values. */
+  /** `field != (a, b)`, or `field != ["a"] & field != ["b"]` on texts: contains none of the values. */
   none(...values: T[]): Condition;
   /**
    * @deprecated IGDB has no "does not contain all" operator: its documented `= ![a, b]` is a syntax
@@ -222,12 +227,70 @@ const list = (values: Value[], open: string, close: string) => {
   return `${open}${values.map(literal).join(",")}${close}`;
 };
 
+/** One comparison per value, for the fields where IGDB does not take the list. */
+const each = (values: Value[], op: "&" | "|", write: (value: Value) => string) => {
+  if (values.length === 0) throw new QueryError("Expected at least one value");
+  return new Condition(values.map(write).join(` ${op} `), values.length > 1);
+};
+
+type FieldKind = "timestamp" | "checksum" | "decimal" | "texts";
+
+function fieldKind(entity: string, field: string): FieldKind | undefined {
+  if (field === "checksum") return "checksum";
+  return timestampFields[entity]?.includes(field) ? "timestamp" : listKinds[entity]?.[field];
+}
+
+/**
+ * The operators IGDB refuses or gets wrong on some fields, in the form it takes (measured in
+ * December 2026 with every operator on every field):
+ * - a list on a decimal, `rating = (80,90)`, is an SQL error;
+ * - `akas = ("a","b")` matches no character and `!= ("a")` leaves none out, `["a"]` works;
+ * - a checksum is a UUID: only `= ("…")` and `!= ("…")` compare it.
+ */
+function kindOps(path: string, kind: FieldKind | undefined): Record<string, (...args: never[]) => Condition> {
+  const one =
+    (op: string, open = "", close = "") =>
+    (v: Value) =>
+      `${path} ${op} ${open}${literal(v)}${close}`;
+  if (kind === "decimal")
+    return {
+      in: (...v: Value[]) => each(v.map(whole(path)), "|", one("=")),
+      notIn: (...v: Value[]) => each(v.map(whole(path)), "&", one("!=")),
+    };
+  if (kind === "texts")
+    return {
+      any: (...v: Value[]) => each(v, "|", one("=", "[", "]")),
+      none: (...v: Value[]) => each(v, "&", one("!=", "[", "]")),
+    };
+  if (kind !== "checksum") return {};
+  const inFull = (): Condition => {
+    throw new QueryError(`IGDB compares ${path} in full only: use eq(), ne(), in() or notIn()`);
+  };
+  return {
+    eq: (v: Value) => new Condition(one("=", "(", ")")(v)),
+    ne: (v: Value) => new Condition(one("!=", "(", ")")(v)),
+    startsWith: inFull,
+    endsWith: inFull,
+    contains: inFull,
+  };
+}
+
+/** IGDB refuses every decimal in a filter, `89.0` included, with a message that does not say so. */
+const whole = (path: string) => (value: Value) => {
+  if (typeof value === "number" && Number.isFinite(value) && !Number.isInteger(value))
+    throw new QueryError(
+      `IGDB takes whole numbers only in a filter, got ${value} for ${path}: filter on ${Math.floor(value)} for a minimum or ${Math.ceil(value)} for a maximum, then compare the rows you read`,
+    );
+  return value;
+};
+
 /** The filters of the field at `path`; on a timestamp field, values are dates (see TimestampFilter). */
-function filterOps(path: string, timestamp = false): Record<string, (...args: never[]) => Condition> {
+function filterOps(path: string, kind?: FieldKind): Record<string, (...args: never[]) => Condition> {
   const c = (rest: string) => new Condition(`${path} ${rest}`);
   const text = (value: string, before: string, after: string, options?: { caseSensitive?: boolean }) =>
     c(`${options?.caseSensitive ? "=" : "~"} ${before}${literal(value)}${after}`);
-  const value = (v: Value): Value => (timestamp ? dateSeconds(v as DateInput, path) : v);
+  const value = (v: Value): Value =>
+    kind === "timestamp" ? dateSeconds(v as DateInput, path) : whole(path)(v);
   const values = (v: Value[]) => v.map(value);
   return {
     isNull: () => c("= null"),
@@ -243,18 +306,19 @@ function filterOps(path: string, timestamp = false): Record<string, (...args: ne
       new Condition(`${path} >= ${literal(value(from))} & ${path} < ${literal(value(to))}`, true),
     in: (...v: Value[]) => c(`= ${list(values(v), "(", ")")}`),
     notIn: (...v: Value[]) => c(`!= ${list(values(v), "(", ")")}`),
-    any: (...v: Scalar[]) => c(`= ${list(v, "(", ")")}`),
-    all: (...v: Scalar[]) => c(`= ${list(v, "[", "]")}`),
-    none: (...v: Scalar[]) => c(`!= ${list(v, "(", ")")}`),
+    any: (...v: Scalar[]) => c(`= ${list(values(v), "(", ")")}`),
+    all: (...v: Scalar[]) => c(`= ${list(values(v), "[", "]")}`),
+    none: (...v: Scalar[]) => c(`!= ${list(values(v), "(", ")")}`),
     notAll: (): Condition => {
       throw new QueryError(
         `IGDB has no "does not contain all" operator (its "= ![...]" is a syntax error): use none() for "contains none"`,
       );
     },
-    exactly: (...v: Scalar[]) => c(`= ${list(v, "{", "}")}`),
+    exactly: (...v: Scalar[]) => c(`= ${list(values(v), "{", "}")}`),
     startsWith: (v: string, o?: { caseSensitive?: boolean }) => text(v, "", "*", o),
     endsWith: (v: string, o?: { caseSensitive?: boolean }) => text(v, "*", "", o),
     contains: (v: string, o?: { caseSensitive?: boolean }) => text(v, "*", "*", o),
+    ...kindOps(path, kind),
   };
 }
 
@@ -505,6 +569,15 @@ function named(path: string[], entity: string) {
   };
 }
 
+/** A field IGDB filters in no form, but on null: each operator says what to do instead. */
+function noFilter(path: string, instead: string): Record<string, (...args: never[]) => Condition> {
+  const refuse = (): Condition => {
+    throw new QueryError(`IGDB cannot filter on ${path}: ${instead}`);
+  };
+  const ops = Object.entries(filterOps(path.slice(path.indexOf(".") + 1)));
+  return Object.fromEntries(ops.map(([op, write]) => [op, /null$/i.test(op) ? write : refuse]));
+}
+
 /** Builds the proxy passed to `where(e => ...)`, validating each field against the schema. */
 export function whereProxy(entity: string, path: string[] = []): unknown {
   return new Proxy(Object.create(null), {
@@ -521,8 +594,13 @@ export function whereProxy(entity: string, path: string[] = []): unknown {
         throw new QueryError(`Unknown field "${[...path, prop].join(".")}" on ${entity}`);
       }
       const target = fields[prop];
+      if (entity === "PopularityPrimitive" && prop === "value")
+        return noFilter(
+          "popularity_primitives.value",
+          "filter on popularity_type, sort by value and page with limit() and offset(), or use popular()",
+        );
       return target === 0
-        ? filterOps([...path, prop].join("."), timestampFields[entity]?.includes(prop))
+        ? filterOps([...path, prop].join("."), fieldKind(entity, prop))
         : whereProxy(target as string, [...path, prop]);
     },
   });
