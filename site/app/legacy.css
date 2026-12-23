@@ -534,7 +534,6 @@ select.ctl {
 }
 .search-in {
   width: 100%;
-  max-width: 360px;
   font-family: var(--font-geist-mono);
 }
 .add {
