@@ -1,7 +1,7 @@
 // The search asked with the words a developer types, over the real pages: a
 // name comes before the texts that say it, and a phrase or a typo still finds.
 import { expect, test } from "bun:test";
-import { find, type Item } from "./search";
+import { find, type Item, SAID } from "./search";
 import { entries, pages } from "./search-index";
 
 const pool: Item[] = [...(await pages()), ...(await entries())];
@@ -14,6 +14,7 @@ test("the name typed comes first", () => {
     ["games", "Games"],
     ["release dates", "Release dates"],
     ["PlatformFamily", "PlatformFamily"],
+    ["company", "companies()"],
     ["null", "isNull()"],
     ["changelog", "Changelog"],
     ["openapi", "openapi.json"],
@@ -23,7 +24,6 @@ test("the name typed comes first", () => {
 
 test("words in any order, a phrase the docs say otherwise, a typo", () => {
   for (const [text, held] of [
-    ["ps5", "Platform.PlayStation5"],
     ["ps5 games", "Platform.PlayStation5"],
     ["genre names", "genres.name"],
     ["platforms by family", "Platform families"],
@@ -48,11 +48,64 @@ test("nothing is made up for what IGDB does not hold", () => {
   for (const text of ["achievements", "price"]) expect([text, names(text)]).toEqual([text, []]);
 });
 
-test("every word a phrase stands for finds something", async () => {
-  const source = await Bun.file(new URL("./search.ts", import.meta.url)).text();
-  const said = source.slice(source.indexOf("const SAID"), source.indexOf("const PER"));
-  for (const [, word] of said.matchAll(/"?([\w ]+)"?: (?:\[|PAGES)/g))
-    expect([word, names(word).length > 0]).toEqual([word, true]);
+test("a value leads to its line in the page of its table, and says its id", () => {
+  const first = (text: string) => {
+    const i = find(pool, text)[0];
+    return [text, i?.title, i?.href, i?.id];
+  };
+  for (const [text, title, href, id] of [
+    ["adventure", "Genre.Adventure", "/reference/genres#Adventure", 31],
+    ["ps5", "Platform.PlayStation5", "/reference/platforms#PlayStation5", 167],
+    ["167", "Platform.PlayStation5", "/reference/platforms#PlayStation5", 167],
+    ["windows", "Platform.PCMicrosoftWindows", "/reference/platforms#PCMicrosoftWindows", 6],
+    ["games on switch 2", "Platform.NintendoSwitch2", "/reference/platforms#NintendoSwitch2", 508],
+    // Two enums have a Europe: the one of the release dates is asked for more.
+    ["europe", "ReleaseDateRegion.Europe", "/reference/release_date_regions#Europe", 1],
+    ["genre ids", "Genre", "/reference/genres#enum", undefined],
+  ] as const)
+    expect(first(text)).toEqual([text, title, href, id]);
+});
+
+test("the name a field had before leads to the one it has", () => {
+  const [first] = find(pool, "games.category");
+  expect([first?.title, first?.in, first?.href]).toEqual([
+    "games.category",
+    "now game_type",
+    "/reference/games#field-game_type",
+  ]);
+  expect(names("category")[0]).toBe("games.category");
+});
+
+test("the questions of someone who arrives have their answer first", () => {
+  for (const [text, first] of [
+    ["get a key", "Getting started"],
+    ["how do I get an API key", "Getting started"],
+    ["create a twitch app", "Get a key"],
+    ["php", "The raw API"],
+    ["igdb python example", "The raw API"],
+    ["postman", "Send a request"],
+    ["commercial use", "Get a key"],
+    ["400", "QueryError"],
+    ["403", "QueryError"],
+    ["rate limit", "RateLimitError"],
+    ["returns an empty array", "Limits and errors"],
+    ["store all the games", "Keeping a local copy"],
+    ["autocomplete", "Finding games"],
+    ["next releases", "Release calendar"],
+    ["trailers", "videoLinks()"],
+    ["the image is small", "imageUrl()"],
+    ["description of a game", "games.summary"],
+    ["webhook not received", "Webhooks"],
+  ])
+    expect([text, names(text)[0]]).toEqual([text, first]);
+});
+
+test("every answer written by hand is a title of the docs", () => {
+  const titles = new Set(pool.filter((i) => i.kind !== "Text").map((i) => i.title));
+  expect(SAID.flatMap(([, answers]) => answers).filter((a) => !titles.has(a))).toEqual([]);
+  // A question asked twice would have the answer of the first line alone.
+  const typed = SAID.flatMap(([asked]) => asked);
+  expect(typed.filter((t, i) => typed.indexOf(t) !== i)).toEqual([]);
 });
 
 test("each result leads somewhere once", () => {

@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createIGDB } from "../../packages/igdb-kit/src/index.ts";
 import { kitQuery } from "./kit-run";
-import { type FieldInfo, isList, noValue, opApi, opsFor, type QueryState } from "./query";
+import { type FieldInfo, isList, noValue, opApi, opFor, opsFor, type QueryState } from "./query";
 
 const WHERE = readFileSync(path.join(import.meta.dir, "../../packages/igdb-kit/src/query/where.ts"), "utf8");
 
@@ -76,4 +76,12 @@ test.each([
     // One value: the bubble gives the sign alone.
     expect(bare(written)).toStartWith(bare(said));
   }
+});
+
+test("a second value asks for one of them, and a list keeps its operator", () => {
+  expect(opFor("eq", ["8"])).toBe("eq");
+  expect(opFor("eq", ["8", "9"])).toBe("in");
+  expect(opFor("ne", ["8", "9"])).toBe("notIn");
+  expect(opFor("all", ["8", "9"])).toBe("all");
+  expect(opFor("between", ["8", "9"])).toBe("between");
 });

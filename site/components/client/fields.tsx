@@ -7,7 +7,7 @@ import { Breaks } from "../breaks";
 import { Clear } from "./clear";
 import { PointsHere } from "./points-here";
 import { Seg } from "./seg";
-import { useQ } from "./store";
+import { type Pointed, useQ } from "./store";
 import { useTip } from "./tip";
 
 type Group = { label: string; fields: FieldInfo[] };
@@ -33,20 +33,27 @@ function typeOf(f: FieldInfo, hov: ReturnType<typeof useTip>["hov"]) {
 }
 
 export function FieldsCard({
+  endpoint,
   groups,
   total,
   counted,
+  pointing,
 }: {
+  /** The page's table: the query may ask another, for the rows that hold a value of its enum. */
+  endpoint: string;
   groups: Group[];
   total: number;
   /** The day IGDB's rows were counted: "23 December 2026". */
   counted: string;
+  pointing: Pointed[];
 }) {
   const { s } = useQ();
   const { hov, el } = useTip();
   const [text, setText] = useState("");
   const [only, setOnly] = useState<"all" | "sel">("all");
-  const inSel = (n: string) => n === "id" || s.select.some((p) => p === n || p.startsWith(`${n}.`));
+  const asked = s.endpoint === endpoint;
+  const inSel = (n: string) =>
+    asked && (n === "id" || s.select.some((p) => p === n || p.startsWith(`${n}.`)));
   const w = text.toLowerCase();
   const shown = groups
     .map((g) => ({
@@ -54,7 +61,7 @@ export function FieldsCard({
       fields: g.fields.filter(
         (f) =>
           (!w || f.name.includes(w) || f.description.toLowerCase().includes(w)) &&
-          (only === "all" || inSel(f.name)),
+          (only === "all" || !asked || inSel(f.name)),
       ),
     }))
     .filter((g) => g.fields.length);
@@ -76,15 +83,17 @@ export function FieldsCard({
           />
           <Clear of={text} onClear={() => setText("")} />
         </span>
-        <Seg
-          label="Show"
-          options={[
-            ["all", "All"],
-            ["sel", "In select"],
-          ]}
-          value={only}
-          onChange={setOnly}
-        />
+        {asked && (
+          <Seg
+            label="Show"
+            options={[
+              ["all", "All"],
+              ["sel", "In select"],
+            ]}
+            value={only}
+            onChange={setOnly}
+          />
+        )}
       </div>
       {shown.length === 0 && <div className="empty">No field matches “{text}”.</div>}
       {shown.map((g) => {
@@ -109,9 +118,9 @@ export function FieldsCard({
                   ) : null}
                   {f.deprecated && <span className="dep">deprecated</span>}
                   {f.description && <p>{f.description}</p>}
-                  {(f.advice || counts(f, s.endpoint)) && (
+                  {(f.advice || counts(f, endpoint)) && (
                     <p className="fmore">
-                      <Breaks>{[f.advice, counts(f, s.endpoint)].filter(Boolean).join(" ")}</Breaks>
+                      <Breaks>{[f.advice, counts(f, endpoint)].filter(Boolean).join(" ")}</Breaks>
                     </p>
                   )}
                 </div>
@@ -120,7 +129,7 @@ export function FieldsCard({
           </details>
         );
       })}
-      <PointsHere className="sub mt-4 mb-0" />
+      <PointsHere endpoint={endpoint} pointing={pointing} className="sub mt-4 mb-0" />
     </section>
   );
 }

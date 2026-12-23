@@ -12,6 +12,7 @@ import {
   type Op,
   oneValue,
   opApi,
+  opFor,
   opNote,
   opsFor,
   pills,
@@ -249,6 +250,9 @@ function WhereRow({ c }: { c: Cond }) {
     set((q) => ({ ...q, where: q.where.map((x) => (x.id === c.id ? { ...x, ...patch } : x)) }));
   const onError = useCallback((e: string | null) => setError(c.id, e), [c.id, setError]);
   const row = useRef<HTMLDivElement>(null);
+  // Another operator starts its field again. One that follows from a second
+  // id does not: the list being picked from would close.
+  const [turn, setTurn] = useState(0);
   return (
     <div className="where" ref={row}>
       <FieldButton
@@ -293,15 +297,16 @@ function WhereRow({ c }: { c: Cond }) {
           onChange={(v) => {
             const op = v as Op;
             update({ op, values: noValue(op) ? [] : oneValue(op) ? c.values.slice(0, 1) : c.values });
+            setTurn((n) => n + 1);
             setError(c.id, null);
           }}
         />
       )}
       <div className="vcell">
         <ValueEditor
-          key={`${c.field}-${c.op}`}
+          key={`${c.field}-${f?.endpoint ? "" : c.op}-${turn}`}
           c={c}
-          onChange={(values) => update({ values })}
+          onChange={(values) => update({ values, op: opFor(c.op, values) })}
           onError={onError}
         />
       </div>
@@ -329,6 +334,7 @@ const both = (kit: string, api: string): [string, string][] => [
   ["Apicalypse", api],
 ];
 const ROW_HELP: Record<string, [what: string, code: [string, string][]]> = {
+  endpoint: ["The table the rows come from.", both("igdb.games", "POST /v4/games")],
   select: [
     "The fields each row brings back. id always comes.",
     both('.select("name", "cover.image_id")', "fields name,cover.image_id;"),
@@ -376,7 +382,7 @@ function Listed({ gives, paths, link }: { gives: string; paths: readonly string[
 }
 
 export function QueryCard() {
-  const { s, set, fields, field, read, refused, searchable } = useQ();
+  const { s, set, of, endpoints, ask, fields, field, read, refused, searchable } = useQ();
   // The field menu, open on the table's own fields ("") or on a chip's table.
   const [menu, setMenu] = useState<string | null>(null);
   const { hov, el } = useTip();
@@ -434,6 +440,34 @@ export function QueryCard() {
         </p>
       )}
       <div className="qf">
+        {of && (
+          <>
+            <div className="qf-l">
+              <span className="hv-k" {...hov(rowHelp("endpoint"))}>
+                endpoint
+              </span>
+            </div>
+            <div className="qf-c qf-row">
+              <Select
+                label="Endpoint"
+                mono
+                style={{ width: 8 * s.endpoint.length + 52 }}
+                value={s.endpoint}
+                options={endpoints.map((e) => {
+                  const use = of.uses.find((u) => u.endpoint === e);
+                  return {
+                    value: e,
+                    label: e,
+                    desc: use
+                      ? `The rows that hold a value of ${of.name}, in ${use.field}.`
+                      : "The list itself, as IGDB keeps it.",
+                  };
+                })}
+                onChange={ask}
+              />
+            </div>
+          </>
+        )}
         {searchable && (
           <>
             <div className="qf-l">

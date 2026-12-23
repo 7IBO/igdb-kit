@@ -1,7 +1,8 @@
 // What the search answers for the words a developer types: a name in full or
 // in part, several words in any order, a common word the docs say otherwise
-// ("trending" is popularity), and a typo. Kept apart from the window that
-// shows it, so that tests ask the questions.
+// ("trending" is popularity), the question of someone who arrives ("php",
+// "get a key"), and a typo. Kept apart from the window that shows it, so that
+// tests ask the questions.
 export type Item = {
   title: string;
   href: string;
@@ -10,57 +11,190 @@ export type Item = {
   in?: string;
   /** Words that find the item without being its title. */
   also?: string;
+  /** The number IGDB stores for a value of an enum: what many come for. */
+  id?: number;
 };
-const KINDS = ["Start", "Guide", "Function", "Method", "Endpoint", "Constant", "Field", "Section", "Text"];
+/** A word is most often a name in the code. */
+const KINDS = ["Start", "Guide", "Function", "Method", "Endpoint", "Enum", "Field", "Section", "Text"];
+/** A phrase is a question: the pages that answer it come before the names that hold its words. */
+const PHRASE = ["Start", "Guide", "Section", "Endpoint", "Enum", "Function", "Method", "Field", "Text"];
 
-const PAGES = ["offset", "withCount", "iterate"];
-/** Words the docs say otherwise. */
-const SAID: Record<string, string[]> = {
-  pagination: PAGES,
-  paginate: PAGES,
-  "next page": PAGES,
-  page: ["offset", "withCount"],
-  "total count": ["withCount"],
-  total: ["withCount"],
-  migrate: ["moving to igdb-kit"],
-  migration: ["moving to igdb-kit"],
-  upgrade: ["changelog"],
-  "breaking changes": ["changelog"],
-  enum: ["constant"],
-  enums: ["constant"],
-  "id to name": ["constant", "label"],
-  "ids to names": ["constant", "label"],
-  trending: ["popularity", "popular"],
-  popular: ["popularity"],
-  "popular games": ["popularity", "popular"],
-  "top rated": ["total_rating", "ratings"],
-  "best games": ["total_rating", "popular"],
-  upcoming: ["release calendar", "releases"],
-  "upcoming games": ["release calendar", "releases"],
-  "new releases": ["release calendar", "releases"],
-  "new games": ["release calendar", "releases"],
-  hltb: ["game_time_to_beats"],
-  "how long to beat": ["game_time_to_beats"],
-  playtime: ["game_time_to_beats"],
-  login: ["getting started"],
-  credentials: ["getting started"],
-  install: ["getting started"],
-  setup: ["getting started"],
-  "image size": ["imageUrl", "sizes"],
-  "image sizes": ["imageUrl", "sizes"],
-  translation: ["languages"],
-  translations: ["languages"],
-  "404": ["NotFoundError"],
-  "401": ["AuthError"],
-  "429": ["RateLimitError"],
-  "413": ["PayloadTooLargeError"],
-};
+/** What visitors type, and the titles that answer it, the best first. */
+export const SAID: [typed: string[], titles: string[]][] = [
+  // Arriving
+  [["igdb", "what is igdb"], ["Getting started"]],
+  [["install", "setup", "quick start", "quickstart", "tutorial", "introduction", "npm"], ["Getting started"]],
+  [
+    ["key", "api key", "client id", "client secret", "secret", "credentials", "login", "sign up"],
+    ["Getting started", "Get a key"],
+  ],
+  [["twitch", "twitch app", "create twitch app", "register application", "account"], ["Get a key"]],
+  [["token", "access token", "app access token", "bearer", "oauth"], ["Get a token"]],
+  [
+    ["python", "php", "go", "golang", "java", "c#", "ruby", "rust", "swift", "kotlin", "curl", "rest"],
+    ["The raw API", "Send a request"],
+  ],
+  [
+    ["postman", "insomnia"],
+    ["Send a request", "openapi.json"],
+  ],
+  [["swagger", "openapi", "json schema"], ["openapi.json"]],
+  [
+    [
+      "free",
+      "pricing",
+      "license",
+      "licence",
+      "terms",
+      "legal",
+      "attribution",
+      "commercial",
+      "commercial use",
+    ],
+    ["Get a key"],
+  ],
+  [["chatgpt", "claude", "cursor", "copilot", "ai", "llm", "llms.txt", "agents.md"], ["With an AI"]],
+  [["migrate", "migration"], ["Moving to igdb-kit"]],
+  [["upgrade", "breaking changes", "release notes", "what's new", "versions"], ["Changelog"]],
+  // Running
+  [["cors", "browser", "frontend", "client side"], ["In the browser: proxy"]],
+  [["vercel", "netlify", "lambda", "edge", "serverless", "deploy"], ["Several processes: Redis"]],
+  [
+    ["database", "dump", "store games", "download games", "copy games", "mirror", "backup", "sql", "csv"],
+    ["Keeping a local copy", "sync()"],
+  ],
+  // Errors
+  [
+    ["400", "syntax error", "bad request"],
+    ["QueryError", "Limits and errors"],
+  ],
+  [
+    ["401", "unauthorized"],
+    ["AuthError", "Limits and errors"],
+  ],
+  [
+    ["403", "forbidden"],
+    ["QueryError", "TierError", "Limits and errors"],
+  ],
+  [["404"], ["NotFoundError"]],
+  [["406"], ["Limits and errors"]],
+  [
+    ["408", "504", "timeout"],
+    ["QueryTimeoutError", "Limits and errors"],
+  ],
+  [
+    ["413", "too large"],
+    ["PayloadTooLargeError", "Limits and errors"],
+  ],
+  [
+    ["429", "rate limit", "too many requests", "requests per second", "throttle", "quota"],
+    ["RateLimitError", "How requests are sent", "Limits and errors"],
+  ],
+  [["500", "502", "503"], ["NetworkError"]],
+  [
+    ["empty", "empty array", "empty list", "no results", "returns nothing", "[]"],
+    ["Limits and errors", "Replaced fields"],
+  ],
+  [
+    ["only ids", "ids instead of names"],
+    ["Selecting fields", "Read the answer"],
+  ],
+  // Asking
+  [
+    ["pagination", "paginate", "next page"],
+    ["offset()", "withCount()", "iterate()"],
+  ],
+  [["page"], ["offset()", "withCount()"]],
+  [["total", "total count"], ["withCount()"]],
+  [
+    ["more than 500", "max limit", "all results"],
+    ["iterate()", "MAX_LIMIT"],
+  ],
+  [
+    ["operators", "filter", "where syntax", "not equal"],
+    ["Filtering", "Write a query"],
+  ],
+  [
+    ["games by genre", "games by platform", "games by theme"],
+    ["Filtering", "Common queries"],
+  ],
+  [
+    ["join", "nested", "relations", "include"],
+    ["Linked data", "Selecting fields"],
+  ],
+  [
+    ["enum", "enums", "constants", "ids", "id to name", "ids to names", "list of ids"],
+    ["Enums", "label()"],
+  ],
+  [
+    ["autocomplete", "search bar", "typeahead", "fuzzy search", "search by name", "exact name"],
+    ["Finding games", "searchAll()"],
+  ],
+  [
+    ["steam id", "steam appid", "appid", "twitch id", "twitch game id", "store id", "external id"],
+    ["findByExternalIds()", "externalIds()"],
+  ],
+  [
+    ["psn", "playstation id", "ppsa", "cusa"],
+    ["findByExternalIds()", "By store id: findByExternalIds()"],
+  ],
+  [["without dlc", "exclude dlc", "only games", "mods"], ["mainGames()"]],
+  // Showing
+  [
+    ["upcoming", "upcoming games", "new releases", "next releases", "coming soon", "new games", "calendar"],
+    ["Release calendar", "releases()"],
+  ],
+  [
+    ["trending", "popular", "popular games", "most played", "top games", "best sellers"],
+    ["Popularity", "popular()"],
+  ],
+  [
+    ["top rated", "best games", "score", "metacritic", "rating of a game"],
+    ["Ratings", "games.total_rating", "ratingOf()"],
+  ],
+  [
+    ["how long to beat", "hltb", "playtime", "duration"],
+    ["timeToBeat()", "Game time to beats"],
+  ],
+  [
+    ["image size", "small image", "bigger image", "blurry", "resolution", "thumbnail", "image url"],
+    ["imageUrl()", "Image URLs", "Show an image"],
+  ],
+  [
+    ["cover of a game", "cover image", "cover url", "cover size"],
+    ["imageUrl()", "coverFields()", "Covers"],
+  ],
+  [
+    ["trailer", "video", "youtube"],
+    ["videoLinks()", "Game videos"],
+  ],
+  [
+    ["description", "description of a game", "synopsis"],
+    ["games.summary", "games.storyline"],
+  ],
+  [
+    ["translation", "translate", "i18n", "localization"],
+    ["Languages", "label()", "localizedName()"],
+  ],
+  [
+    ["developer", "studio", "publisher"],
+    ["companies()", "developedBy()", "publishedBy()"],
+  ],
+  [
+    ["games of a company", "games of a studio", "studio games"],
+    ["developedBy()", "publishedBy()", "catalog()"],
+  ],
+];
 // With no text, the list shows the pages; sections and functions come with
 // a search, a few of each kind so that one kind never fills the list.
 const PER = 6;
 const TOP = ["games", "platforms", "genres", "companies", "covers", "release_dates"];
-/** Words that join the others and find nothing by themselves. */
-const JOIN = new Set("a an the of by to in on for from with how do does i get is my and or".split(" "));
+/** Words that join the others and find nothing by themselves. "igdb" is every page's. */
+const JOIN = new Set(
+  "a an the all of by to in on for from with how what which are be can you do does i get is it my me and or not list find use igdb".split(
+    " ",
+  ),
+);
 
 const low = (s: string | undefined) => (s ?? "").toLowerCase();
 /** "families" and "family", "names" and "name": what they share. */
@@ -84,40 +218,102 @@ export function marked(text: string): string[] {
   return [...new Set([w, ...(each.length > 1 ? each : [])])];
 }
 
-/** The names of an item, then all it says: a text counts for less than a name. */
-const named = (i: Item) => `${low(i.title)} ${low(i.name)}`;
-const said = (i: Item) => `${named(i)} ${low(i.in)} ${low(i.also)}`;
+/** A question whatever its order, its plurals and its small words: "how do I get an API key" is "api key". */
+const words = (text: string) => wordsOf(text).map(stem).sort();
+const answers = SAID.flatMap(([typed, titles]) => typed.map((q) => ({ q: words(q), titles })));
+/** The titles that answer a question, the best first: the same words, or the most of them that stand for one. */
+function answered(text: string, part = false): string[] {
+  const asked = words(text);
+  const known = answers
+    .filter(({ q }) => (part || q.length === asked.length) && q.every((x) => asked.includes(x)))
+    .sort((x, y) => y.q.length - x.q.length)[0];
+  return known?.titles ?? [];
+}
 
-/** 0 the name itself, 1 it starts with the words, 2 it holds them, 3 every word is there; null, not found. */
-function rank(i: Item, w: string): number | null {
-  const t = low(i.title).replace(/\(\)$/, "");
-  // A field by its own name: "franchise" is games.franchise before it is
-  // every field of the table franchises.
-  const n = i.kind === "Field" ? t.slice(t.indexOf(".") + 1) : low(i.name);
+/** Whether a text holds a word: a short one only where a word starts, "all" is not in Pinball. */
+function holds(text: string, x: string) {
+  if (x.length > 3) return text.includes(x);
+  for (let at = text.indexOf(x); at >= 0; at = text.indexOf(x, at + 1))
+    if (!at || !/[a-z0-9]/.test(text[at - 1] ?? "")) return true;
+  return false;
+}
+const plain = (w: string) => w.split(" ").map(stem).join(" ");
+
+/** An item as it is searched, worked out once: two thousand of them are read at each key. */
+type Known = {
+  title: string;
+  /** Its other name, or its own when the title says a table before: "franchise" is games.franchise. */
+  name: string;
+  /** Its title without its plural: "company" is Companies. */
+  one: string;
+  also: string;
+  /** Its names, then all it says: a text counts for less than a name. */
+  named: string;
+  said: string;
+  /** The words of a value's name in IGDB, "PC (Microsoft Windows)", a space around each, and its id. */
+  spoken: string;
+};
+const known = new WeakMap<Item, Known>();
+function read(i: Item): Known {
+  let k = known.get(i);
+  if (k) return k;
+  const title = low(i.title).replace(/\(\)$/, "");
+  const dot = i.kind === "Field" || i.kind === "Enum" ? title.indexOf(".") : -1;
+  const also = low(i.also);
+  const named = `${title} ${low(i.name)}`;
+  k = {
+    title,
+    name: dot < 0 ? low(i.name) : title.slice(dot + 1),
+    one: plain(title),
+    also,
+    named,
+    said: i.kind === "Field" || i.kind === "Endpoint" ? named : `${named} ${low(i.in)} ${also}`,
+    spoken: i.kind === "Enum" ? ` ${also.replace(/[^\p{L}\p{N}]+/gu, " ")} ${i.id ?? ""} ` : "",
+  };
+  known.set(i, k);
+  return k;
+}
+
+/** Words as they are looked for: as typed, and as the names of the code write them. */
+function look(w: string) {
   const under = w.replace(/ /g, "_");
   const joined = w.replace(/[ _-]/g, "");
-  if (i.kind !== "Text") {
-    if (i.kind === "Field") {
-      const main = t.startsWith("games.") ? 0 : 0.5;
-      if (n === w || n === under) return main;
-      if (n.startsWith(under)) return 1 + main;
-    } else {
-      if ([w, under, joined, `${w}s`, `${under}s`].some((x) => t === x || n === x)) return 0;
-      if (t.startsWith(w) || n.startsWith(under) || t.startsWith(joined)) return 1;
-    }
-    // "rating" is no word of the guide named migrating.
-    if (i.kind === "Guide") {
-      if (` ${t} ${n}`.replace(/-/g, " ").includes(` ${w}`)) return 2;
-    } else if (t.includes(w) || t.includes(under) || n.includes(under) || t.includes(joined)) return 2;
+  return {
+    w,
+    one: plain(w),
+    whole: [...new Set([w, under, joined])],
+    under,
+    within: [...new Set([w, under, joined, ...(w.includes(" ") ? [] : [stem(w)])])],
+    each: wordsOf(w).map(stem),
+  };
+}
+type Look = ReturnType<typeof look>;
+
+/**
+ * 0 the name itself, 1 it starts with the words, 2 it holds them, 2.5 what it
+ * says holds them, 3 every word is there; null, not found.
+ */
+function rank(i: Item, { w, one, whole, under, within, each }: Look): number | null {
+  const k = read(i);
+  const { title: t, name: n } = k;
+  if (i.kind === "Field") {
+    const main = t.startsWith("games.") ? 0 : 0.5;
+    if (n === w || n === under) return main;
+    if (n.startsWith(under)) return 1 + main;
+  } else if (i.kind !== "Text") {
+    if (k.one === one || whole.some((x) => t === x || n === x)) return 0;
+    // By its name in IGDB, its abbreviation or its id: PlayStation 5, PS5, 167.
+    if (k.spoken.includes(` ${w} `)) return 1;
+    if (whole.some((x) => t.startsWith(x) || n.startsWith(x))) return 1;
   }
-  // A constant by its name in IGDB or its abbreviation (PS5); a field or a
-  // function by its description only once the text is a real word.
-  if ((i.kind === "Constant" || i.kind === "Text" || w.length > 3) && low(i.also).includes(w)) return 2.5;
-  const words = wordsOf(w);
-  if (words.length < 2) return null;
-  const all = i.kind === "Text" || i.kind === "Function" || i.kind === "Constant" ? said(i) : named(i);
-  if (!words.every((x) => all.includes(stem(x)))) return null;
-  return words.every((x) => named(i).includes(stem(x))) ? 2 : 3;
+  if (i.kind === "Guide") {
+    // "rating" is no word of the guide named migrating.
+    if (` ${t} ${n}`.replace(/-/g, " ").includes(` ${w}`)) return 2;
+  } else if (i.kind !== "Text" && within.some((x) => t.includes(x) || n.includes(x))) return 2;
+  // A field or a function by its description only once the text is a real word.
+  if ((i.kind === "Enum" || i.kind === "Text" || w.length > 3) && k.also.includes(w)) return 2.5;
+  if (each.length < 2 || !each.every((x) => holds(k.said, x) || x === String(i.id))) return null;
+  return each.every((x) => holds(k.named, x) || x === String(i.id)) ? 2 : 3;
 }
 
 /** Letters to change, add, drop or swap between two words, given up past `max`. */
@@ -153,7 +349,7 @@ function typo(i: Item, w: string): number | null {
   return near <= max ? 4 + near : null;
 }
 
-function top(pool: Item[], of: (i: Item) => number | null) {
+function top(pool: Item[], kinds: string[], of: (i: Item) => number | null) {
   const hits = pool.flatMap((i) => {
     const r = of(i);
     return r === null ? [] : [{ i, r }];
@@ -161,13 +357,18 @@ function top(pool: Item[], of: (i: Item) => number | null) {
   // The kind that holds the closest name comes first: and() before the
   // guides that say "and", isNull() before the functions that tell of null.
   // The kinds keep their order otherwise.
-  const groups = KINDS.map((k, at) => {
+  const groups = kinds.map((k, at) => {
     const list = hits
       .filter((h) => h.i.kind === k)
-      .sort((a, b) => a.r - b.r || a.i.title.length - b.i.title.length)
+      // The values of an enum come with the most used first, and keep that order.
+      .sort((a, b) => a.r - b.r || (k === "Enum" ? 0 : a.i.title.length - b.i.title.length))
       .slice(0, k === "Text" ? 4 : PER);
     const best = list[0]?.r ?? 9;
-    return { at: at + KINDS.length * (best === 0 ? 0 : best <= 2 ? 1 : 2), list };
+    // A known answer is below 0, and its place says which kind is first.
+    return {
+      at: best < 0 ? best : at + kinds.length * [0, 0.5, 2, 2.5].filter((r) => best > r).length,
+      list,
+    };
   });
   return groups.sort((a, b) => a.at - b.at).flatMap((g) => g.list.map((h) => h.i));
 }
@@ -184,25 +385,41 @@ export function find(pool: Item[], text: string): Item[] {
         )
         .slice(0, k === "Guide" ? 8 : PER),
     );
-  const asked = [w, ...(Object.hasOwn(SAID, w) ? SAID[w] : [])].map((x) => x.toLowerCase());
-  const found = top(pool, (i) => {
-    const all = asked.map((x) => rank(i, x)).filter((r) => r !== null);
-    return all.length ? Math.min(...all) : null;
+  const each = wordsOf(w);
+  const bare = each.join(" ");
+  const kinds = each.length > 1 ? PHRASE : KINDS;
+  const answer = (titles: string[]) => (i: Item) => {
+    const at = i.kind === "Text" ? -1 : titles.indexOf(i.title);
+    return at < 0 ? null : at / 100 - 1;
+  };
+  const told = answer(answered(w));
+  // "list of platforms" is platforms, "is null" is isNull().
+  const looks = (bare === w ? [w] : [w, bare]).map(look);
+  const found = top(pool, kinds, (i) => {
+    const all = looks.flatMap((x) => rank(i, x) ?? []);
+    return told(i) ?? (all.length ? Math.min(...all) : null);
   });
   if (found.some((i) => i.kind !== "Text")) return found;
-  // The words are together in no name: the one that says the most is asked
-  // alone, "ps5" in "ps5 games", before the texts that hold them all.
-  const words = wordsOf(w);
-  if (words.length > 1) {
-    const alone = words
-      .map((x) => ({ x, n: pool.filter((i) => rank(i, x) !== null).length }))
-      .filter((a) => a.n)
-      .sort((a, b) => a.n - b.n)[0];
-    if (alone) {
-      const names = find(pool, alone.x).filter((i) => i.kind !== "Text");
-      return found.length ? [...names, ...found] : find(pool, alone.x);
+  // A name of code is found where it is written: t_cover_big.
+  if (found.length && !w.includes(" ")) return found;
+  // The words are together in no name. A question among them answers for the
+  // whole, "python" in "igdb python example"; or else those of them that say
+  // the most are asked alone, "switch 2" in "games on switch 2". Both before
+  // the texts that hold every word.
+  if (each.length > 1) {
+    const part = top(pool, kinds, answer(answered(w, true)));
+    if (part.length) return [...part, ...found];
+    const names = pool.filter((i) => i.kind !== "Text");
+    for (let n = each.length - 1; n > 0; n--) {
+      const [alone] = each
+        .slice(0, each.length - n + 1)
+        .map((_, at) => look(each.slice(at, at + n).join(" ")))
+        .map((x) => ({ x: x.w, hits: names.filter((i) => (rank(i, x) ?? 9) <= 2).length }))
+        .filter((a) => a.hits)
+        .sort((a, b) => a.hits - b.hits);
+      if (alone) return [...find(pool, alone.x).filter((i) => i.kind !== "Text"), ...found];
     }
   }
   if (found.length) return found;
-  return w.length > 3 ? top(pool, (i) => typo(i, w)) : [];
+  return w.length > 3 ? top(pool, KINDS, (i) => typo(i, w)) : [];
 }

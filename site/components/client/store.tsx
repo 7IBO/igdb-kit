@@ -1,5 +1,15 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { type Asked, addressOf, asked, askedFor, askFor, type Use, type Value, valueAt } from "@/lib/address";
 import { readCreds } from "@/lib/creds";
 import type { Exchange } from "@/lib/exchanges";
 import { CLOSED, fieldAt, type Schema } from "@/lib/links";
@@ -7,10 +17,8 @@ import {
   type Cond,
   type ConstOf,
   type Consts,
-  checkState,
   constsOf,
   type FieldInfo,
-  filled,
   KIT_FILTERS,
   type QueryState,
   valueError,
@@ -20,6 +28,9 @@ import { constants, type RefRow, refTables, rowLabel, schema } from "@/lib/table
 type Ctx = {
   s: QueryState;
   set: (fn: (s: QueryState) => QueryState) => void;
+  /** The tables the page can ask: its own, or first the rows that hold a value of its enum. */
+  endpoints: string[];
+  ask: (endpoint: string) => void;
   fields: FieldInfo[];
   /** Whether IGDB searches the table by words. */
   searchable: boolean;
@@ -29,6 +40,10 @@ type Ctx = {
   field: (n: string) => FieldInfo | undefined;
   refs: Record<string, RefRow[]> | null;
   constOf: ConstOf;
+  /** The enum the page is about, the values its query asks for, and how to ask for another. */
+  of?: EnumOf;
+  marked: number[];
+  mark: (id: number) => void;
   /** Whether the address was read for a query. */
   read: boolean;
   /** Whether the address held a query, and it was read. */
@@ -57,6 +72,27 @@ const ON_LIST: Partial<Record<Cond["op"], Cond["op"]>> = { in: "any", notIn: "no
 const ON_ONE: Partial<Record<Cond["op"], Cond["op"]>> = { any: "in", none: "notIn" };
 
 export type Pointed = { table: string; href: string };
+/** A query the page opens with, and what the form needs to know of its table. */
+export type Opening = {
+  query: QueryState;
+  fields: FieldInfo[];
+  /** The fields its conditions reach through a link, known before the whole schema is read. */
+  far?: Record<string, FieldInfo>;
+  searchable: boolean;
+  pointing: Pointed[];
+};
+export type EnumOf = {
+  /** As igdb-kit exports it: Platform. */
+  name: string;
+  /** The table it is made from: platforms. */
+  table: string;
+  values: Value[];
+  by: "key" | "id";
+  /** The ids a long one shows before the others. */
+  first: number[];
+  translated: boolean;
+  uses: Use[];
+};
 type Src = "kit" | "raw";
 type Tab = "kit" | "apicalypse" | "curl" | "fetch";
 const C = createContext<Ctx | null>(null);
@@ -64,26 +100,25 @@ const C = createContext<Ctx | null>(null);
 export const CLOSED_NOTE = "Not in a free key's tier: IGDB answers 403.";
 export const useQ = () => useContext(C)!;
 
-export type { Consts };
-
 type LastRun = { for: string; sent: Exchange[] };
+type Queries = [QueryState, ...QueryState[]];
+
+/** The browser's word that the address changed, whoever changed it. Safari has it since 26.2, Firefox since 147. */
+const moves = () => (window as { navigation?: EventTarget }).navigation;
 
 export function Provider({
-  initial,
-  consts,
-  fields,
-  searchable,
-  pointing,
+  openings,
+  of,
   children,
 }: {
-  initial: QueryState;
-  consts: Consts;
-  fields: FieldInfo[];
-  searchable: boolean;
-  pointing: Pointed[];
+  openings: [Opening, ...Opening[]];
+  of?: EnumOf;
   children: React.ReactNode;
 }) {
-  const [s, setS] = useState(initial);
+  const queries = useMemo(() => openings.map((o) => o.query) as Queries, [openings]);
+  const [s, setS] = useState(queries[0]);
+  const here = openings.find((o) => o.query.endpoint === s.endpoint) ?? openings[0];
+  const { fields, far, searchable, pointing } = here;
   const [refs, setRefs] = useState<Record<string, RefRow[]> | null>(null);
   const [ran, setRan] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -116,97 +151,130 @@ export function Provider({
     return () => window.removeEventListener("igdb-kit-docs-key", sync);
   }, []);
   const blocked =
-    Object.values(errors).find(Boolean) ?? (CLOSED.has(initial.endpoint) && !mine ? CLOSED_NOTE : null);
-  // The other tables' fields and constants, for a condition through a link.
+    Object.values(errors).find(Boolean) ?? (CLOSED.has(s.endpoint) && !mine ? CLOSED_NOTE : null);
+  // The other tables' fields and enums, for a condition through a link. The
+  // page's own enum is on it from the start.
   const [all, setAll] = useState<Schema | null>(null);
-  const [allConsts, setAllConsts] = useState<Consts>(consts);
+  const [consts, setConsts] = useState<Consts>(() =>
+    of
+      ? { [of.table]: { name: of.name, keys: Object.fromEntries(of.values.map((v) => [v.id, v.key])) } }
+      : {},
+  );
   useEffect(() => {
     refTables().then(setRefs);
     schema().then(setAll);
-    constants().then((c) => c && setAllConsts((own) => ({ ...c, ...own })));
+    constants().then((c) => c && setConsts(c));
   }, []);
-  // The query lives in the address (?q=), so a query can be shared, kept in
-  // a ticket, or found again after a reload. The page's own query leaves the
-  // address bare. Next's history state is kept, or its router loses the page.
+
   const [read, setRead] = useState(false);
   const [linked, setLinked] = useState(false);
   const [refused, setRefused] = useState(false);
-  useEffect(() => {
-    let got: Partial<QueryState> | null = null;
-    const q = new URLSearchParams(location.search).get("q");
-    try {
-      got = q ? (JSON.parse(q) as Partial<QueryState>) : null;
-    } catch {}
-    // An address cut short or edited by hand opens the page's own query, and
-    // says so: the reader took that query for the one they were sent.
-    // A number or a list reads as JSON and holds no query either.
-    const query = got && typeof got === "object" && !Array.isArray(got);
-    const state = query && checkState({ ...initial, ...got, endpoint: initial.endpoint });
-    if (!state) {
-      setRefused(Boolean(q));
-      return setRead(true);
+  /** Shows the query of an address, once its values are known to fit their fields. */
+  const open = useCallback(
+    ({ s: state, linked, refused }: Asked) => {
+      setLinked(linked);
+      setRefused(refused);
+      const table = openings.find((o) => o.query.endpoint === state.endpoint) ?? openings[0];
+      if (!linked) {
+        setErrors({});
+        setS(state);
+        return setRead(true);
+      }
+      const show = (find: (n: string) => FieldInfo | undefined) => {
+        const wrong: Record<number, string | null> = {};
+        const where = state.where.map((c, i) => {
+          const f = find(c.field);
+          // A date is written by hand as igdb-kit takes it, 2020-01-01.
+          const values = c.values.map((v) =>
+            f?.type === "timestamp" && /^\d{4}-\d{2}-\d{2}/.test(v) && !Number.isNaN(Date.parse(v))
+              ? String(Math.floor(Date.parse(v) / 1000))
+              : v,
+          );
+          // A value that does not fit is left out and said: the condition
+          // gone without a word, the query asked for more than the link did.
+          wrong[i + 1] = values.map((v) => valueError(f, c.op, v)).find(Boolean) ?? null;
+          // "in" on a list is "any", and "any" on one value is "in": written by
+          // hand, the form had no name for it.
+          const op = (f && (f.array ? ON_LIST : ON_ONE)[c.op]) ?? c.op;
+          return { ...c, op, id: i + 1, values: values.filter((v) => !valueError(f, op, v)) };
+        });
+        setErrors(wrong);
+        setS({ ...state, where, ...(table.searchable ? {} : { search: undefined }) });
+        setRead(true);
+      };
+      // A condition through a link needs the linked table's fields to be read.
+      if (state.where.some((c) => c.field.includes(".")))
+        schema().then((x) => show((n) => fieldAt(x ?? {}, state.endpoint, n)));
+      else show((n) => table.fields.find((f) => f.name === n));
+    },
+    [openings],
+  );
+  // Before the first paint, or the page showed its own query for an instant.
+  useLayoutEffect(() => open(asked(new URL(location.href), queries, of)), [open, queries, of]);
+  const now = useRef(s);
+  now.current = s;
+  /** Another query, asked for as a whole. On another table, nothing is left of the one before. */
+  const change = useCallback((next: QueryState) => {
+    if (next.endpoint !== now.current.endpoint) {
+      setErrors({});
+      setLastRun(null);
+      setLinked(false);
     }
-    const open = (find: (n: string) => FieldInfo | undefined) => {
-      const wrong: Record<number, string | null> = {};
-      const where = state.where.map((c, i) => {
-        const f = find(c.field);
-        // A date is written by hand as igdb-kit takes it, 2020-01-01.
-        const values = c.values.map((v) =>
-          f?.type === "timestamp" && /^\d{4}-\d{2}-\d{2}/.test(v) && !Number.isNaN(Date.parse(v))
-            ? String(Math.floor(Date.parse(v) / 1000))
-            : v,
-        );
-        // A value that does not fit is left out and said: the condition
-        // gone without a word, the query asked for more than the link did.
-        wrong[i + 1] = values.map((v) => valueError(f, c.op, v)).find(Boolean) ?? null;
-        // "in" on a list is "any", and "any" on one value is "in": written by
-        // hand, the form had no name for it.
-        const op = (f && (f.array ? ON_LIST : ON_ONE)[c.op]) ?? c.op;
-        return { ...c, op, id: i + 1, values: values.filter((v) => !valueError(f, op, v)) };
-      });
-      setErrors(wrong);
-      setS({ ...state, where, ...(searchable ? {} : { search: undefined }) });
-      setLinked(true);
-      setRead(true);
+    setRefused(false);
+    setS(next);
+  }, []);
+  // A result of the search, or a link, that leads to this same page changes
+  // its address alone: Next keeps the page as it is.
+  useEffect(() => {
+    const look = () => {
+      const url = new URL(location.href);
+      if (addressOf(url, now.current, queries, of) === url.href) return;
+      const value = of && valueAt(url, of);
+      if (url.searchParams.has("q")) open(asked(url, queries, of));
+      else if (of && value !== undefined) change(askFor(value, now.current, queries, of));
+      // The address of a field, or of a part of the page, asks for no other query.
     };
-    // A condition through a link needs the linked table's fields to be read.
-    if (state.where.some((c) => c.field.includes(".")))
-      schema().then((x) => open((n) => fieldAt(x ?? {}, initial.endpoint, n)));
-    else open((n) => fields.find((f) => f.name === n));
-  }, [initial, fields, searchable]);
+    // React is still at work when the router writes the address.
+    const later = () => setTimeout(look, 0);
+    window.addEventListener("hashchange", later);
+    window.addEventListener("popstate", later);
+    moves()?.addEventListener("currententrychange", later);
+    return () => {
+      window.removeEventListener("hashchange", later);
+      window.removeEventListener("popstate", later);
+      moves()?.removeEventListener("currententrychange", later);
+    };
+  }, [open, change, queries, of]);
+  // Next's history state is kept, or its router loses the page.
   useEffect(() => {
     if (!read) return;
-    const url = new URL(location.href);
-    // Only what differs from the page's query, conditions without their
-    // inner ids and without the ones still empty: a short address.
-    const diff: Record<string, unknown> = {};
-    for (const k of Object.keys(s) as (keyof QueryState)[])
-      if (k !== "endpoint" && (s[k] || initial[k]) && JSON.stringify(s[k]) !== JSON.stringify(initial[k]))
-        diff[k] = s[k] ?? "";
-    if (diff.where) diff.where = s.where.filter((c) => c.field && filled(c)).map(({ id: _id, ...c }) => c);
-    if (Object.keys(diff).length) url.searchParams.set("q", JSON.stringify(diff));
-    else url.searchParams.delete("q");
-    if (url.href !== location.href) history.replaceState(history.state, "", url);
-  }, [s, initial, read]);
+    const href = addressOf(new URL(location.href), s, queries, of);
+    if (href !== location.href) history.replaceState(history.state, "", href);
+  }, [s, read, queries, of]);
   const value = useMemo<Ctx>(() => {
     const field = (n: string) =>
       fields.find((f) => f.name === n) ??
-      KIT_FILTERS[initial.endpoint]?.find((f) => f.name === n) ??
-      (all ? fieldAt(all, initial.endpoint, n) : undefined);
+      far?.[n] ??
+      KIT_FILTERS[s.endpoint]?.find((f) => f.name === n) ??
+      (all ? fieldAt(all, s.endpoint, n) : undefined);
     const label = (endpoint: string, id: number) => {
       const r = refs?.[endpoint]?.find((x) => x.id === id);
       return r ? rowLabel(r) : null;
     };
-    const constOf = constsOf(allConsts, field);
     return {
       s,
       read,
       linked,
       refused,
-      constOf,
+      constOf: constsOf(consts, field),
       set: (fn) => {
         setRefused(false);
         setS(fn);
+      },
+      endpoints: queries.map((q) => q.endpoint),
+      ask: (endpoint) => {
+        const plain = asked(new URL(location.pathname + location.hash, location.href), queries, of).s;
+        change([plain, ...queries].find((q) => q.endpoint === endpoint) ?? plain);
       },
       fields,
       searchable,
@@ -214,6 +282,9 @@ export function Provider({
       field,
       refs,
       label,
+      of,
+      marked: askedFor(s, of),
+      mark: (id) => of && change(askFor(id, s, queries, of)),
       ran,
       run: () => setRan((n) => n + 1),
       busy,
@@ -232,9 +303,12 @@ export function Provider({
     read,
     linked,
     refused,
-    allConsts,
+    consts,
     all,
-    initial.endpoint,
+    far,
+    queries,
+    of,
+    change,
     searchable,
     pointing,
     fields,

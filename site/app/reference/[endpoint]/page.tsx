@@ -1,19 +1,21 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import { Breaks } from "@/components/breaks";
-import { Values } from "@/components/client/values";
+import type { EnumOf, Opening } from "@/components/client/store";
 import { PageTop } from "@/components/page-top";
 import { Playground } from "@/components/playground";
 import { Sidebar } from "@/components/sidebar";
 import { Trail } from "@/components/trail";
 import { addsOf } from "@/lib/adds";
-import { translated, valuesOf } from "@/lib/enums";
+import { enumOf } from "@/lib/enums";
 import { rowsHref } from "@/lib/links";
 import { guides } from "@/lib/md";
 import { opening } from "@/lib/opens";
+import type { QueryState } from "@/lib/query";
 import {
   allEndpoints,
   COUNTED,
+  fieldOf,
   fields,
   groupsOf,
   relations,
@@ -23,7 +25,6 @@ import {
 } from "@/lib/schema";
 import { endpointDescription, endpointTitle, leadOf } from "@/lib/seo";
 import { pageMeta } from "@/lib/site";
-import { constants, refRows } from "@/lib/written";
 
 export const dynamicParams = false;
 export function generateStaticParams() {
@@ -45,63 +46,55 @@ const GUIDES: Record<string, [string, string][]> = {
   popularity_primitives: [["popularity", "Popularity"]],
 };
 
-// igdb-kit's constants for the reference tables this endpoint's fields hold.
-async function constsOf(list: { name: string; endpoint?: string }[]) {
-  const all = await constants();
-  return Object.fromEntries(
-    list.filter((f) => f.endpoint && all[f.endpoint]).map((f) => [f.name, all[f.endpoint as string]]),
-  );
-}
-
 const guideHref = (g: string) => {
   const [slug, hash] = g.split("#");
   return `/guides/${slug}${hash ? `#${hash}` : ""}`;
 };
 
-// A reference table's rows, each with the constant igdb-kit generates for
-// it: what to write in code instead of its id.
-async function constantsOf(endpoint: string) {
-  const consts = (await constants())[endpoint];
-  if (!consts) return null;
-  const rows = (await refRows())[endpoint] ?? [];
-  const { values, by } = valuesOf(rows, consts.keys);
-  const top = rows.find((r) => r.top === 1)?.id;
-  const sample = values.find((v) => v.id === top) ?? values[0];
-  const card = (
-    <section className="card consts" aria-labelledby="c-h">
-      <h2 id="c-h">Constants</h2>
-      <p className="sub">
-        Write{" "}
-        <code className="mono name">
-          <Breaks>{`${consts.name}.${sample?.key}`}</Breaks>
-        </code>{" "}
-        in place of its id: typed, and with no request. A click on a constant copies it. The other tables'
-        values are in <Link href="/reference/enums">Enums</Link>.
-      </p>
-      <Values
-        of={consts.name}
-        table={endpoint}
-        rows={values}
-        by={by}
-        translated={translated(endpoint)}
-        anchors
-      />
-    </section>
-  );
-  return { sample, card };
+/** The tables that link to one that has no field for them, each asked for the rows of a value. */
+async function pointingTo(endpoint: string) {
+  const sample = (await enumOf(endpoint))?.picked;
+  return [...new Map(relations(endpoint).oneWay.map((p) => [p.table, p])).values()].map((p) => ({
+    table: p.table,
+    href: sample ? rowsHref(p, sample.id) : `/reference/${p.table}#field-${p.field}`,
+  }));
+}
+
+/** A query, and what its form needs to know of its table. */
+async function openingOf(query: QueryState): Promise<Opening> {
+  const e = query.endpoint;
+  // A condition through a link is told apart from the start, without the whole schema.
+  const far = query.where.flatMap((c) => {
+    const f = c.field.includes(".") && fieldOf(e, c.field);
+    return f ? [[c.field, f] as const] : [];
+  });
+  return {
+    query,
+    fields: fields(e),
+    ...(far.length ? { far: Object.fromEntries(far) } : {}),
+    searchable: searchable(e),
+    pointing: await pointingTo(e),
+  };
 }
 
 export default async function Page({ params }: { params: Promise<{ endpoint: string }> }) {
   const { endpoint } = await params;
   const list = fields(endpoint);
-  const consts = await constants();
-  const adds = addsOf(endpoint, consts[endpoint]?.name);
+  const found = await enumOf(endpoint);
+  const sample = found?.picked;
+  const of: EnumOf | undefined = found && {
+    name: found.name,
+    table: found.table,
+    values: found.values,
+    by: found.by,
+    first: found.first,
+    translated: found.translated,
+    uses: found.uses.map(({ query: _query, ...use }) => use),
+  };
+  const own = await openingOf(opening(endpoint));
+  const [first, ...rest] = await Promise.all((found?.uses ?? []).map((u) => openingOf(u.query)));
+  const adds = addsOf(endpoint, Boolean(found));
   const rel = relations(endpoint);
-  const { sample, card } = (await constantsOf(endpoint)) ?? {};
-  const pointing = [...new Map(rel.oneWay.map((p) => [p.table, p])).values()].map((p) => ({
-    table: p.table,
-    href: sample ? rowsHref(p, sample.id) : `/reference/${p.table}#field-${p.field}`,
-  }));
   const group = sideGroups.find((g) => g.endpoints.includes(endpoint))?.label ?? "All endpoints";
   const g = GUIDES[endpoint];
   const relationsCard = (
@@ -162,51 +155,48 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
       <Sidebar kind="reference" active={`ep:${endpoint}`} guides={await guides()} />
       <main className="main" id="main">
         <Playground
-          initial={opening(endpoint)}
-          consts={await constsOf(list)}
+          endpoint={endpoint}
+          openings={first ? [first, ...rest, own] : [own]}
+          of={of}
           fields={list}
           groups={groupsOf(endpoint, list)}
-          searchable={searchable(endpoint)}
-          pointing={pointing}
+          pointing={own.pointing}
           counted={COUNTED}
-          relations={
-            <>
-              {card}
-              {relationsCard}
-            </>
-          }
+          relations={relationsCard}
           adds={
-            <section className="adds" aria-label="What igdb-kit adds">
-              <h2 className="adds-h">What igdb-kit adds to {endpoint}</h2>
-              <ul>
-                {adds.slice(0, 4).map((a) => (
-                  <li key={a.code}>
-                    <Link href={a.href ?? guideHref(a.guide)}>
-                      <code className="mono">{a.code}</code>
-                    </Link>{" "}
-                    {a.text}
-                  </li>
-                ))}
-              </ul>
-              {adds.length > 4 && (
-                // The rest by name only, so the form stays near the top.
-                <p className="adds-more">
-                  Also{" "}
-                  {adds.slice(4).map((a, i) => (
-                    <span key={a.code}>
-                      {i ? ", " : ""}
-                      <Link href={a.href ?? guideHref(a.guide)} title={a.text}>
+            adds.length > 0 && (
+              <section className="adds" aria-label="What igdb-kit adds">
+                <h2 className="adds-h">What igdb-kit adds to {endpoint}</h2>
+                <ul>
+                  {adds.slice(0, 4).map((a) => (
+                    <li key={a.code}>
+                      <Link href={a.href ?? guideHref(a.guide)}>
                         <code className="mono">{a.code}</code>
-                      </Link>
-                    </span>
+                      </Link>{" "}
+                      {a.text}
+                    </li>
                   ))}
-                  .
-                </p>
-              )}
-              <Link className="adds-all" href="/guides/compared">
-                igdb-kit and the raw API, side by side
-              </Link>
-            </section>
+                </ul>
+                {adds.length > 4 && (
+                  // The rest by name only, so the form stays near the top.
+                  <p className="adds-more">
+                    Also{" "}
+                    {adds.slice(4).map((a, i) => (
+                      <span key={a.code}>
+                        {i ? ", " : ""}
+                        <Link href={a.href ?? guideHref(a.guide)} title={a.text}>
+                          <code className="mono">{a.code}</code>
+                        </Link>
+                      </span>
+                    ))}
+                    .
+                  </p>
+                )}
+                <Link className="adds-all" href="/guides/compared">
+                  igdb-kit and the raw API, side by side
+                </Link>
+              </section>
+            )
           }
           head={
             <div className="pagehead">

@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { Marked, type Token } from "marked";
+import { Marked, type Token, type Tokens } from "marked";
 import { createHighlighter } from "shiki";
 import { breaks } from "./breaks";
 import { DEMOS, demoFor } from "./demos";
@@ -178,7 +178,7 @@ const atDots = (html: string) =>
   );
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
-type Code = Extract<Token, { type: "codespan" }> & { plain?: boolean };
+type Code = Extract<Token, { type: "codespan" }> & { plain?: boolean; defined?: boolean };
 /**
  * Four names in a row or more are a list to read, not places to go: they keep
  * no link. A sentence that named 23 tables was a wall of blue (23/12).
@@ -231,6 +231,11 @@ export async function render(
       if (token.type === "table")
         for (const c of [...token.header, ...token.rows.flat()]) plainLists(c.tokens);
       else if ("tokens" in token && token.tokens) plainLists(token.tokens);
+      // An item that opens on a name in bold is its definition, wherever the part named it before.
+      if (token.type === "list_item") {
+        const [first] = (token.tokens?.[0] as Tokens.Text | undefined)?.tokens ?? [];
+        if (first?.type === "strong") for (const c of first.tokens ?? []) (c as Code).defined = true;
+      }
     },
     renderer: {
       code({ text, lang }) {
@@ -262,7 +267,7 @@ export async function render(
           : "";
         return `<div class="codeblock" data-code="${esc(code)}"><div class="cb-head"><span>${LANGS[l] ?? "Text"}</span><span class="cb-tools">${run}<button type="button" class="cb-copy" aria-label="Copy the code">Copy</button></span></div>${html}${out}</div>`;
       },
-      codespan({ text: raw, plain }: Code) {
+      codespan({ text: raw, plain, defined }: Code) {
         // Inline code is text: <img src> or QueryOf<"x"> must show, not render.
         const text = raw
           .replace(/&(?![#\w]+;)/g, "&amp;")
@@ -274,10 +279,14 @@ export async function render(
         if (plain) return shown;
         // releaseDate(…), .withCount(), igdb.batch(…), g.mainGames(): its page.
         const page = pages.get(CALL.exec(text)?.[1] ?? "");
+        if (page && defined) {
+          led.add(page);
+          return `<a data-def class="fn" href="${page}">${shown}</a>`;
+        }
         if (page) return once(page, shown);
         const [, name = "", key] = /^([A-Z]\w+)(?:\.(\w+))?$/.exec(text) ?? [];
         const table = enums.get(name);
-        if (table) return once(key ? `/reference/${table}#const-${key}` : `/reference/enums#${name}`, shown);
+        if (table) return once(`/reference/${table}#${key ?? "enum"}`, shown);
         // An endpoint named alone, as `release_dates`, opens its reference.
         // One word is more often the field or the option of that name: the
         // option `regions`, where Europe is 1, opened the table where it is 4.
@@ -299,7 +308,9 @@ export async function render(
         // A link that leaves the site, or opens a file of text, says so with an arrow and opens apart.
         if (/^https?:\/\/|^\/[^#]*\.\w+$/.test(url))
           return `<a class="ext" href="${url}" target="_blank" rel="noreferrer">${text}<span class="sr"> (opens in a new tab)</span></a>`;
-        return `<a href="${url}">${text}</a>`;
+        // A name of code alone looks like the links set on such names.
+        const code = tokens.length === 1 && tokens[0]?.type === "codespan";
+        return `<a href="${url}"${code ? ' class="fn"' : ""}>${text}</a>`;
       },
       heading({ tokens, text, depth }) {
         const plain = text
@@ -330,7 +341,7 @@ export async function render(
   // signature on a line of its own, the text under it, an anchor to link to.
   // "**`developedBy()` and `publishedBy()`**" defines both, anchored on the first.
   html = html.replace(
-    /<li><strong>(<a class="fn" href="\/functions\/[^"]*#(\w+)">(?:(?!<\/strong>)[\s\S])*)<\/strong>/g,
+    /<li><strong>(<a data-def class="fn" href="\/functions\/[^"]*#(\w+)">(?:(?!<\/strong>)[\s\S])*)<\/strong>/g,
     (_, head: string, name: string) => `<li class="def" id="fn-${name}"><span class="sig">${head}</span>`,
   );
   // A wide table scrolls inside its own box, never the page.

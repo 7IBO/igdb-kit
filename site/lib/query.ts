@@ -198,7 +198,7 @@ export function opsFor(f: FieldInfo): Op[] {
   if (f.type === "kit") return [f.named ? "named" : "notNull"];
   // A large table (franchises, companies) is chosen by name: nobody knows
   // its ids, and igdb-kit looks the names up. A reference table needs no
-  // such step, its names are in the picker and its ids are constants.
+  // such step, its names are in the picker and its ids are an enum.
   const byName: Op[] = f.named ? ["named"] : [];
   if (f.type === "relation" && f.array)
     return [...byName, "any", "all", "none", "exactly", "notNull", "isNull"];
@@ -251,6 +251,9 @@ export function valueError(f: FieldInfo | undefined, op: Op, v: string): string 
 }
 /** Operators that take one value: switching to one keeps the first value only. */
 export const oneValue = (op: Op) => !isList(op) && !noValue(op) && op !== "between";
+const SEVERAL: Partial<Record<Op, Op>> = { eq: "in", ne: "notIn" };
+/** What the values given ask for: with a second one, "is" becomes "is one of". */
+export const opFor = (op: Op, values: string[]): Op => (values.length > 1 ? (SEVERAL[op] ?? op) : op);
 
 /**
  * What already brings a field, or null. IGDB gives a path one shape: with
@@ -388,15 +391,15 @@ function kitValue(f: FieldInfo | undefined, v: string, op?: Op) {
   return num(v) === null ? q(v) : v;
 }
 
-/** The constant igdb-kit generates for an id of a reference table, or null. */
+/** The enum value igdb-kit generates for an id of a reference table, or null. */
 export type ConstOf = (field: string, id: string) => { name: string; key: string } | null;
 
-/** igdb-kit's constants, by reference table: `platforms` is `Platform`, its keys by id. */
+/** igdb-kit's enums, by reference table: `platforms` is `Platform`, its keys by id. */
 export type Consts = Record<string, { name: string; keys: Record<string, string> }>;
 
 /**
- * The constants of a field's values. They are kept by table, so a field
- * takes those of the table it points to (`game_type` those of `game_types`).
+ * The enum of a field's values. Enums are kept by table, so a field
+ * takes that of the table it points to (`game_type` that of `game_types`).
  */
 export function constsOf(consts: Consts, field: (n: string) => FieldInfo | undefined): ConstOf {
   return (f, id) => {

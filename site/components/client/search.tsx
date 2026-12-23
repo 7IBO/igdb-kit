@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { followKeyboard, useBackCloses, usePhone } from "@/lib/phone";
 import { find, type Item, marked } from "@/lib/search";
 import { Clear } from "./clear";
-import { Find } from "./icons";
+import { Check, Copy, Find } from "./icons";
 
 const HEAD: Record<string, string> = {
   Start: "Start",
@@ -14,7 +14,7 @@ const HEAD: Record<string, string> = {
   Endpoint: "API reference",
   Function: "Functions",
   Method: "Methods",
-  Constant: "Constants",
+  Enum: "Enums",
   Field: "Fields",
   Section: "In the guides",
   Text: "In the text of the guides",
@@ -22,12 +22,8 @@ const HEAD: Record<string, string> = {
 /** What says why it came when its title does not: a guide's text, a description. */
 const TOLD = new Set(["Text", "Function", "Field"]);
 const hits = (t: string, marks: string[]) => marks.some((m) => t.toLowerCase().includes(m));
-const letters = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
-/** A constant's place, after its name in IGDB where the constant does not already say it: PS5, not Twitch. */
-const besides = (i: Item) =>
-  i.also && !letters(i.title).endsWith(letters(i.also)) ? `${i.also} · ${i.in}` : i.in;
-const MONO = new Set(["Function", "Method", "Constant", "Field"]);
-// The full index (methods, fields, constants, the guides' words) is fetched
+const MONO = new Set(["Function", "Method", "Enum", "Field"]);
+// The full index (methods, fields, enums, the guides' words) is fetched
 // once, when the search first opens: the pages carry only their titles.
 let index: Promise<Item[]> | null = null;
 const loadIndex = () => {
@@ -107,6 +103,18 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
   }, [onOpen]);
   const [mac, setMac] = useState(false);
   useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform)), []);
+  // The id of a value is what many come for: it is copied from the list, with no page to open.
+  const [copied, setCopied] = useState<Item | null>(null);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(null), 1500);
+    return () => clearTimeout(t);
+  }, [copied]);
+  const copy = (i: Item) =>
+    navigator.clipboard
+      ?.writeText(String(i.id))
+      .then(() => setCopied(i))
+      .catch(() => {});
   const marks = marked(text);
   const names = new Set(items.map((i) => i.title));
   const found = find([...items, ...more.filter((m) => !(m.kind === "Method" && names.has(m.title)))], text);
@@ -146,7 +154,7 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
-                placeholder={phone ? "Search the docs" : "Search guides, tables, fields, methods, constants"}
+                placeholder={phone ? "Search the docs" : "Search guides, tables, fields, methods, enums"}
                 value={text}
                 aria-controls="search-res"
                 aria-activedescendant={found[active] ? `sr-${active}` : undefined}
@@ -164,6 +172,13 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
                     setActive((a) => Math.max(a - 1, 0));
                   }
                   if (e.key === "Enter" && found[active]) router.push(found[active].href);
+                  // With no word selected in the field, there is nothing else to copy.
+                  const { selectionStart: from, selectionEnd: to } = e.currentTarget;
+                  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c" && from === to)
+                    if (found[active]?.id !== undefined) {
+                      e.preventDefault();
+                      copy(found[active]);
+                    }
                 }}
               />
               <Clear
@@ -180,26 +195,45 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
                 const list = found.map((i, n) => ({ i, n })).filter((x) => x.i.kind === k);
                 return (
                   // biome-ignore lint/a11y/useSemanticElements: a group of a listbox, where a fieldset has no place
-                  <div key={k} role="group" aria-label={k}>
+                  <div key={k} role="group" aria-label={HEAD[k]}>
                     <div className="res-h">{HEAD[k]}</div>
                     {list.map(({ i, n }) => (
-                      <Link
+                      <div
                         key={i.href}
-                        id={`sr-${n}`}
-                        role="option"
-                        aria-selected={n === active}
-                        href={i.href}
+                        role="none"
+                        className="res-row"
                         data-active={n === active && (marks.length || !phone) ? "" : undefined}
                         onMouseMove={() => setActive(n)}
                         ref={n === active ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
                       >
-                        <span className={MONO.has(i.kind) ? "mono" : undefined}>{hit(i.title, marks)}</span>
-                        {i.kind === "Endpoint" && i.name && <small className="mono">{i.name}</small>}
-                        {i.in && <small>{i.kind === "Constant" ? hit(besides(i) ?? "", marks) : i.in}</small>}
-                        {TOLD.has(i.kind) && i.also && (i.kind === "Text" || !hits(i.title, marks)) && (
-                          <small className="res-snip">{hit(around(i.also, marks), marks)}</small>
+                        <Link id={`sr-${n}`} role="option" aria-selected={n === active} href={i.href}>
+                          <span className={MONO.has(i.kind) ? "mono" : undefined}>{hit(i.title, marks)}</span>
+                          {i.kind === "Endpoint" && i.name && <small className="mono">{i.name}</small>}
+                          {i.in && <small>{i.kind === "Enum" ? hit(i.in, marks) : i.in}</small>}
+                          {i.id !== undefined && <span className="sr">, id {i.id}</span>}
+                          {TOLD.has(i.kind) && i.also && (i.kind === "Text" || !hits(i.title, marks)) && (
+                            <small className="res-snip">{hit(around(i.also, marks), marks)}</small>
+                          )}
+                        </Link>
+                        {i.id !== undefined && (
+                          // Beside the link, for a pointer: the keyboard has Ctrl C, and the option says the id.
+                          <button
+                            type="button"
+                            className="res-id mono"
+                            tabIndex={-1}
+                            aria-hidden="true"
+                            title="Copy the id"
+                            data-copied={copied === i ? "" : undefined}
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => copy(i)}
+                          >
+                            <span>
+                              {i.id}
+                              {copied === i ? <Check /> : <Copy />}
+                            </span>
+                          </button>
                         )}
-                      </Link>
+                      </div>
                     ))}
                   </div>
                 );
@@ -219,10 +253,19 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
               <span>
                 <kbd>Enter</kbd> to open
               </span>
-              <span>
-                <kbd>Esc</kbd> to close
-              </span>
+              {found[active]?.id === undefined ? (
+                <span>
+                  <kbd>Esc</kbd> to close
+                </span>
+              ) : (
+                <span>
+                  <kbd>{mac ? "⌘ C" : "Ctrl C"}</kbd> to copy the id
+                </span>
+              )}
             </div>
+            <span className="sr" aria-live="polite">
+              {copied ? `${copied.id} copied` : ""}
+            </span>
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>

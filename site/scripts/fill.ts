@@ -108,17 +108,19 @@ const weights = (e: string) =>
 // The reference tables games use, the most used rows first: in id order the
 // list of platforms opened on Linux, the Nintendo 64 and the Wii. Counted on
 // the games of the last five years, or the PlayStation 2 comes before the 5.
+// The reasons of an age rating are a long list too, held by the ratings.
 const since = Math.floor(Date.now() / 1000) - 5 * 365 * 86_400;
 const used: Record<string, number[]> = {};
-for (const f of live("games")) {
+const holders = [
+  ...live("games").map((f) => ({ endpoint: "games", f, and: ` & first_release_date > ${since}` })),
+  ...live("age_ratings")
+    .filter((f) => f.name === "rating_content_descriptions")
+    .map((f) => ({ endpoint: "age_ratings", f, and: "" })),
+];
+for (const { endpoint, f, and } of holders) {
   const own = f.endpoint && (refs as unknown as Record<string, Row[]>)[f.endpoint];
   if (!own || !f.endpoint) continue;
-  const n = await counts(
-    own.map((r) => ({
-      endpoint: "games",
-      where: `${f.name} = (${r.id}) & first_release_date > ${since}`,
-    })),
-  );
+  const n = await counts(own.map((r) => ({ endpoint, where: `${f.name} = (${r.id})${and}` })));
   used[f.endpoint] = own
     .map((r, i) => ({ id: r.id, n: n[i] ?? 0 }))
     .filter((x) => x.n)

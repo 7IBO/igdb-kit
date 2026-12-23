@@ -81,7 +81,7 @@ export function refTables() {
   return refP;
 }
 let constP: Promise<Consts> | null = null;
-/** igdb-kit's constants, by reference table: ImageType.MainCover is image_types 8. */
+/** igdb-kit's enums, by reference table: ImageType.MainCover is image_types 8. */
 export function constants() {
   constP ??= load("consts.json") as Promise<Consts>;
   return constP;

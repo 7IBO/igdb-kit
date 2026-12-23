@@ -230,6 +230,104 @@
    6,
    4,
    12
+  ],
+  "age_rating_content_descriptions_v2": [
+   29,
+   50,
+   3,
+   9,
+   69,
+   24,
+   47,
+   32,
+   11,
+   4,
+   21,
+   61,
+   55,
+   10,
+   38,
+   33,
+   72,
+   18,
+   75,
+   1,
+   26,
+   60,
+   71,
+   6,
+   7,
+   15,
+   31,
+   8,
+   65,
+   36,
+   68,
+   70,
+   58,
+   5,
+   28,
+   2,
+   53,
+   37,
+   84,
+   45,
+   27,
+   51,
+   30,
+   14,
+   17,
+   41,
+   77,
+   73,
+   20,
+   52,
+   43,
+   48,
+   59,
+   82,
+   25,
+   76,
+   57,
+   34,
+   74,
+   46,
+   81,
+   67,
+   88,
+   12,
+   86,
+   23,
+   44,
+   40,
+   42,
+   83,
+   13,
+   62,
+   66,
+   63,
+   64,
+   78,
+   87,
+   35,
+   22,
+   85,
+   96,
+   56,
+   39,
+   49,
+   94,
+   92,
+   54,
+   19,
+   80,
+   91,
+   79,
+   93,
+   16,
+   97,
+   89,
+   90
   ]
  },
  "tables": {
@@ -318,7 +416,7 @@
    }
   },
   "age_ratings": {
-   "rows": 191172,
+   "rows": 191208,
    "lists": {
     "rating_content_descriptions": [
      2,
@@ -335,15 +433,15 @@
    },
    "filled": {
     "rating_cover_url": 0,
-    "synopsis": 6678,
-    "checksum": 191172,
-    "organization": 191172,
-    "rating_category": 191172,
-    "rating_content_descriptions": 78299
+    "synopsis": 6683,
+    "checksum": 191208,
+    "organization": 191208,
+    "rating_category": 191208,
+    "rating_content_descriptions": 78310
    }
   },
   "alternative_names": {
-   "rows": 219414,
+   "rows": 219446,
    "lists": {},
    "bytes": {
     "comment": 29,
@@ -352,10 +450,10 @@
     "checksum": 50
    },
    "filled": {
-    "comment": 216934,
-    "game": 219414,
-    "name": 219414,
-    "checksum": 219414
+    "comment": 216966,
+    "game": 219446,
+    "name": 219446,
+    "checksum": 219446
    }
   },
   "artwork_types": {
@@ -377,7 +475,7 @@
    }
   },
   "artworks": {
-   "rows": 285703,
+   "rows": 285772,
    "lists": {},
    "bytes": {
     "alpha_channel": 14,
@@ -391,15 +489,15 @@
     "image_type": 14
    },
    "filled": {
-    "alpha_channel": 281073,
-    "animated": 281073,
-    "game": 285703,
-    "height": 285517,
-    "image_id": 285703,
-    "url": 285703,
-    "width": 285517,
-    "checksum": 285703,
-    "image_type": 163835
+    "alpha_channel": 281142,
+    "animated": 281142,
+    "game": 285772,
+    "height": 285586,
+    "image_id": 285772,
+    "url": 285772,
+    "width": 285586,
+    "checksum": 285772,
+    "image_type": 163901
    }
   },
   "award_categories": {
@@ -707,7 +805,7 @@
    }
   },
   "collection_memberships": {
-   "rows": 57183,
+   "rows": 57186,
    "lists": {},
    "bytes": {
     "game": 13,
@@ -718,12 +816,12 @@
     "checksum": 50
    },
    "filled": {
-    "game": 57183,
-    "collection": 57183,
-    "type": 57183,
-    "updated_at": 57183,
-    "created_at": 57183,
-    "checksum": 57183
+    "game": 57186,
+    "collection": 57186,
+    "type": 57186,
+    "updated_at": 57186,
+    "created_at": 57186,
+    "checksum": 57186
    }
   },
   "collection_relation_types": {
@@ -787,7 +885,7 @@
    }
   },
   "collections": {
-   "rows": 11934,
+   "rows": 11937,
    "lists": {
     "games": [
      13,
@@ -818,20 +916,20 @@
     "as_child_relations": 2
    },
    "filled": {
-    "created_at": 11934,
-    "games": 11621,
-    "name": 11934,
-    "slug": 11934,
-    "updated_at": 11934,
-    "url": 11934,
-    "checksum": 11934,
-    "type": 11934,
+    "created_at": 11937,
+    "games": 11622,
+    "name": 11937,
+    "slug": 11937,
+    "updated_at": 11937,
+    "url": 11937,
+    "checksum": 11937,
+    "type": 11937,
     "as_parent_relations": 50,
     "as_child_relations": 111
    }
   },
   "companies": {
-   "rows": 79194,
+   "rows": 79205,
    "lists": {
     "developed": [
      18,
@@ -864,7 +962,7 @@
     "logo": 10,
     "name": 25,
     "parent": 7,
-    "published": 620,
+    "published": 619,
     "slug": 25,
     "start_date": 19,
     "updated_at": 24,
@@ -880,29 +978,29 @@
    "filled": {
     "change_date": 1860,
     "changed_company_id": 782,
-    "country": 22636,
-    "created_at": 79194,
-    "description": 18978,
-    "developed": 63953,
-    "logo": 20711,
-    "name": 79194,
+    "country": 22640,
+    "created_at": 79205,
+    "description": 18981,
+    "developed": 63960,
+    "logo": 20717,
+    "name": 79205,
     "parent": 2043,
-    "published": 49164,
-    "slug": 79194,
-    "start_date": 13617,
-    "updated_at": 79194,
-    "url": 79194,
-    "websites": 21977,
-    "checksum": 79194,
-    "status": 79194,
-    "start_date_format": 79194,
-    "change_date_format": 79194,
-    "company_size": 5588,
-    "company_type_histories": 14282
+    "published": 49170,
+    "slug": 79205,
+    "start_date": 13618,
+    "updated_at": 79205,
+    "url": 79205,
+    "websites": 21983,
+    "checksum": 79205,
+    "status": 79205,
+    "start_date_format": 79205,
+    "change_date_format": 79205,
+    "company_size": 5590,
+    "company_type_histories": 14294
    }
   },
   "company_logos": {
-   "rows": 20702,
+   "rows": 20708,
    "lists": {},
    "bytes": {
     "alpha_channel": 21,
@@ -914,13 +1012,13 @@
     "checksum": 50
    },
    "filled": {
-    "alpha_channel": 20687,
-    "animated": 20687,
-    "height": 20687,
-    "image_id": 20702,
-    "url": 20702,
-    "width": 20687,
-    "checksum": 20702
+    "alpha_channel": 20693,
+    "animated": 20693,
+    "height": 20693,
+    "image_id": 20708,
+    "url": 20708,
+    "width": 20693,
+    "checksum": 20708
    }
   },
   "company_sizes": {
@@ -956,7 +1054,7 @@
    }
   },
   "company_type_histories": {
-   "rows": 14824,
+   "rows": 14837,
    "lists": {},
    "bytes": {
     "company": 16,
@@ -966,12 +1064,12 @@
     "checksum": 50
    },
    "filled": {
-    "company": 14824,
-    "company_type": 14824,
+    "company": 14837,
+    "company_type": 14837,
     "parent_company": 441,
-    "created_at": 14824,
-    "updated_at": 14824,
-    "checksum": 14824
+    "created_at": 14837,
+    "updated_at": 14837,
+    "checksum": 14837
    }
   },
   "company_types": {
@@ -991,7 +1089,7 @@
    }
   },
   "company_websites": {
-   "rows": 22529,
+   "rows": 22535,
    "lists": {},
    "bytes": {
     "trusted": 16,
@@ -1000,10 +1098,10 @@
     "type": 9
    },
    "filled": {
-    "trusted": 22529,
-    "url": 22529,
-    "checksum": 22529,
-    "type": 22529
+    "trusted": 22535,
+    "url": 22535,
+    "checksum": 22535,
+    "type": 22535
    }
   },
   "content_safety_rating_dimensions": {
@@ -1031,7 +1129,7 @@
    }
   },
   "covers": {
-   "rows": 366884,
+   "rows": 366954,
    "lists": {},
    "bytes": {
     "alpha_channel": 22,
@@ -1045,16 +1143,16 @@
     "image_type": 15
    },
    "filled": {
-    "alpha_channel": 347758,
-    "animated": 347758,
-    "game": 351575,
-    "height": 366595,
-    "image_id": 366884,
-    "url": 366884,
-    "width": 366595,
-    "checksum": 366884,
-    "game_localization": 15309,
-    "image_type": 364292
+    "alpha_channel": 347828,
+    "animated": 347828,
+    "game": 351643,
+    "height": 366665,
+    "image_id": 366954,
+    "url": 366954,
+    "width": 366665,
+    "checksum": 366954,
+    "game_localization": 15311,
+    "image_type": 364360
    }
   },
   "date_formats": {
@@ -1194,7 +1292,7 @@
    }
   },
   "executables": {
-   "rows": 92880,
+   "rows": 92889,
    "lists": {},
    "bytes": {
     "game": 12,
@@ -1205,12 +1303,12 @@
     "checksum": 50
    },
    "filled": {
-    "game": 92880,
-    "name": 92880,
+    "game": 92889,
+    "name": 92889,
     "store": 4005,
-    "platform": 92868,
+    "platform": 92877,
     "file_path": 3940,
-    "checksum": 92880
+    "checksum": 92889
    }
   },
   "external_game_sources": {
@@ -1230,7 +1328,7 @@
    }
   },
   "external_games": {
-   "rows": 713665,
+   "rows": 713724,
    "lists": {},
    "bytes": {
     "created_at": 24,
@@ -1247,22 +1345,22 @@
     "game_release_format": 12
    },
    "filled": {
-    "created_at": 713665,
-    "game": 713665,
-    "name": 702080,
-    "uid": 713665,
-    "updated_at": 713665,
-    "url": 700230,
-    "year": 265224,
+    "created_at": 713724,
+    "game": 713724,
+    "name": 702139,
+    "uid": 713724,
+    "updated_at": 713724,
+    "url": 700289,
+    "year": 265247,
     "platform": 41058,
     "countries": 41005,
-    "checksum": 713665,
-    "external_game_source": 713665,
+    "checksum": 713724,
+    "external_game_source": 713724,
     "game_release_format": 41043
    }
   },
   "franchises": {
-   "rows": 2936,
+   "rows": 2935,
    "lists": {
     "games": [
      48,
@@ -1280,13 +1378,13 @@
     "checksum": 50
    },
    "filled": {
-    "created_at": 2936,
+    "created_at": 2935,
     "games": 2619,
-    "name": 2936,
-    "slug": 2936,
-    "updated_at": 2936,
-    "url": 2936,
-    "checksum": 2936
+    "name": 2935,
+    "slug": 2935,
+    "updated_at": 2935,
+    "url": 2935,
+    "checksum": 2935
    }
   },
   "game_content_safety_ratings": {
@@ -1364,7 +1462,7 @@
    }
   },
   "game_localizations": {
-   "rows": 50869,
+   "rows": 50880,
    "lists": {},
    "bytes": {
     "name": 19,
@@ -1376,13 +1474,13 @@
     "checksum": 50
    },
    "filled": {
-    "name": 46918,
-    "cover": 15271,
-    "game": 50869,
-    "region": 50869,
-    "created_at": 50869,
-    "updated_at": 50869,
-    "checksum": 50869
+    "name": 46923,
+    "cover": 15273,
+    "game": 50880,
+    "region": 50880,
+    "created_at": 50880,
+    "updated_at": 50880,
+    "checksum": 50880
    }
   },
   "game_modes": {
@@ -1555,7 +1653,7 @@
    }
   },
   "game_videos": {
-   "rows": 159195,
+   "rows": 159223,
    "lists": {},
    "bytes": {
     "game": 12,
@@ -1564,14 +1662,14 @@
     "checksum": 50
    },
    "filled": {
-    "game": 159195,
-    "name": 155398,
-    "video_id": 159195,
-    "checksum": 159195
+    "game": 159223,
+    "name": 155426,
+    "video_id": 159223,
+    "checksum": 159223
    }
   },
   "games": {
-   "rows": 396736,
+   "rows": 396776,
    "lists": {
     "age_ratings": [
      6,
@@ -1793,62 +1891,62 @@
     "award_entries": 23
    },
    "filled": {
-    "age_ratings": 82037,
+    "age_ratings": 82044,
     "aggregated_rating": 16990,
     "aggregated_rating_count": 16990,
-    "alternative_names": 158288,
-    "artworks": 202238,
+    "alternative_names": 158308,
+    "artworks": 202265,
     "bundles": 21290,
-    "cover": 335776,
-    "created_at": 396736,
+    "cover": 335835,
+    "created_at": 396776,
     "dlcs": 3924,
     "expansions": 921,
-    "external_games": 361740,
-    "first_release_date": 302930,
+    "external_games": 361772,
+    "first_release_date": 302959,
     "franchises": 30009,
     "franchise": 1348,
-    "game_engines": 106268,
-    "game_modes": 302082,
-    "genres": 338243,
+    "game_engines": 106301,
+    "game_modes": 302114,
+    "genres": 338283,
     "hypes": 23057,
-    "involved_companies": 205140,
-    "keywords": 168135,
-    "multiplayer_modes": 22463,
-    "name": 396736,
-    "parent_game": 57661,
-    "platforms": 336830,
-    "player_perspectives": 177432,
-    "rating": 34847,
-    "rating_count": 34847,
-    "release_dates": 334537,
-    "screenshots": 309540,
-    "similar_games": 337790,
-    "slug": 396736,
+    "involved_companies": 205161,
+    "keywords": 168158,
+    "multiplayer_modes": 22469,
+    "name": 396776,
+    "parent_game": 57663,
+    "platforms": 336866,
+    "player_perspectives": 177460,
+    "rating": 34848,
+    "rating_count": 34848,
+    "release_dates": 334570,
+    "screenshots": 309591,
+    "similar_games": 337821,
+    "slug": 396776,
     "standalone_expansions": 421,
-    "storyline": 38444,
-    "summary": 345050,
-    "tags": 337826,
-    "themes": 231127,
+    "storyline": 38455,
+    "summary": 345090,
+    "tags": 337857,
+    "themes": 231155,
     "total_rating": 40373,
     "total_rating_count": 40373,
-    "updated_at": 396736,
-    "url": 396736,
+    "updated_at": 396776,
+    "url": 396776,
     "version_parent": 8206,
     "version_title": 8129,
-    "videos": 108614,
-    "websites": 363341,
-    "checksum": 396736,
+    "videos": 108636,
+    "websites": 363378,
+    "checksum": 396776,
     "remakes": 1340,
     "remasters": 1413,
     "expanded_games": 2152,
     "ports": 5488,
     "forks": 84,
-    "language_supports": 243696,
-    "game_localizations": 42254,
-    "collections": 54435,
-    "game_status": 31996,
-    "game_type": 396736,
-    "executables": 91197,
+    "language_supports": 243725,
+    "game_localizations": 42261,
+    "collections": 54438,
+    "game_status": 31998,
+    "game_type": 396776,
+    "executables": 91205,
     "award_entries": 1613
    }
   },
@@ -1889,7 +1987,7 @@
    }
   },
   "involved_companies": {
-   "rows": 306011,
+   "rows": 306040,
    "lists": {},
    "bytes": {
     "company": 14,
@@ -1903,19 +2001,19 @@
     "checksum": 50
    },
    "filled": {
-    "company": 306011,
-    "created_at": 306011,
-    "developer": 306011,
-    "game": 306011,
-    "porting": 306011,
-    "publisher": 306011,
-    "supporting": 306011,
-    "updated_at": 306011,
-    "checksum": 306011
+    "company": 306040,
+    "created_at": 306040,
+    "developer": 306040,
+    "game": 306040,
+    "porting": 306040,
+    "publisher": 306040,
+    "supporting": 306040,
+    "updated_at": 306040,
+    "checksum": 306040
    }
   },
   "keywords": {
-   "rows": 9963,
+   "rows": 9971,
    "lists": {},
    "bytes": {
     "created_at": 24,
@@ -1926,12 +2024,12 @@
     "checksum": 50
    },
    "filled": {
-    "created_at": 9963,
-    "name": 9963,
-    "slug": 9963,
-    "updated_at": 9963,
-    "url": 9963,
-    "checksum": 9963
+    "created_at": 9971,
+    "name": 9971,
+    "slug": 9971,
+    "updated_at": 9971,
+    "url": 9971,
+    "checksum": 9971
    }
   },
   "language_support_types": {
@@ -1951,7 +2049,7 @@
    }
   },
   "language_supports": {
-   "rows": 1817656,
+   "rows": 1817911,
    "lists": {},
    "bytes": {
     "game": 12,
@@ -1962,12 +2060,12 @@
     "checksum": 50
    },
    "filled": {
-    "game": 1817656,
-    "language": 1817656,
-    "language_support_type": 1817656,
-    "created_at": 1817656,
-    "updated_at": 1817656,
-    "checksum": 1817656
+    "game": 1817911,
+    "language": 1817911,
+    "language_support_type": 1817911,
+    "created_at": 1817911,
+    "updated_at": 1817911,
+    "checksum": 1817911
    }
   },
   "languages": {
@@ -1991,7 +2089,7 @@
    }
   },
   "logos": {
-   "rows": 49182,
+   "rows": 49209,
    "lists": {},
    "bytes": {
     "alpha_channel": 21,
@@ -2005,19 +2103,19 @@
     "image_type": 15
    },
    "filled": {
-    "alpha_channel": 48908,
-    "animated": 48908,
-    "game": 49182,
-    "height": 48905,
-    "image_id": 49182,
-    "url": 49182,
-    "width": 48905,
-    "checksum": 49182,
-    "image_type": 49182
+    "alpha_channel": 48934,
+    "animated": 48934,
+    "game": 49209,
+    "height": 48931,
+    "image_id": 49209,
+    "url": 49209,
+    "width": 48931,
+    "checksum": 49209,
+    "image_type": 49209
    }
   },
   "multiplayer_modes": {
-   "rows": 28475,
+   "rows": 28484,
    "lists": {},
    "bytes": {
     "campaigncoop": 21,
@@ -2035,20 +2133,20 @@
     "checksum": 50
    },
    "filled": {
-    "campaigncoop": 28475,
-    "dropin": 28475,
-    "game": 28475,
-    "lancoop": 28475,
-    "offlinecoop": 28475,
-    "offlinecoopmax": 8022,
-    "offlinemax": 12465,
-    "onlinecoop": 28475,
-    "onlinecoopmax": 9746,
-    "onlinemax": 10882,
-    "platform": 23468,
-    "splitscreen": 28475,
+    "campaigncoop": 28484,
+    "dropin": 28484,
+    "game": 28484,
+    "lancoop": 28484,
+    "offlinecoop": 28484,
+    "offlinecoopmax": 8023,
+    "offlinemax": 12466,
+    "onlinecoop": 28484,
+    "onlinecoopmax": 9753,
+    "onlinemax": 10891,
+    "platform": 23477,
+    "splitscreen": 28484,
     "splitscreenonline": 0,
-    "checksum": 28475
+    "checksum": 28484
    }
   },
   "network_types": {
@@ -2409,7 +2507,7 @@
    }
   },
   "release_dates": {
-   "rows": 617382,
+   "rows": 617445,
    "lists": {},
    "bytes": {
     "created_at": 24,
@@ -2426,19 +2524,19 @@
     "release_region": 19
    },
    "filled": {
-    "created_at": 617382,
-    "date": 573764,
-    "game": 617382,
-    "human": 617382,
-    "m": 573764,
-    "platform": 617382,
-    "updated_at": 617382,
-    "y": 573764,
-    "checksum": 617382,
-    "status": 293857,
-    "date_format": 617382,
-    "release_region": 617382,
-    "d": 0
+    "created_at": 617445,
+    "date": 573816,
+    "d": 0,
+    "game": 617445,
+    "human": 617445,
+    "m": 573816,
+    "platform": 617445,
+    "updated_at": 617445,
+    "y": 573816,
+    "checksum": 617445,
+    "status": 293915,
+    "date_format": 617445,
+    "release_region": 617445
    }
   },
   "report_types": {
@@ -2480,7 +2578,7 @@
    }
   },
   "screenshots": {
-   "rows": 1812221,
+   "rows": 1812419,
    "lists": {},
    "bytes": {
     "alpha_channel": 10,
@@ -2493,14 +2591,14 @@
     "checksum": 50
    },
    "filled": {
-    "alpha_channel": 1591645,
-    "animated": 1591645,
-    "game": 1812221,
-    "height": 1811281,
-    "image_id": 1812221,
-    "url": 1812221,
-    "width": 1811281,
-    "checksum": 1812221
+    "alpha_channel": 1591841,
+    "animated": 1591841,
+    "game": 1812419,
+    "height": 1811477,
+    "image_id": 1812419,
+    "url": 1812419,
+    "width": 1811477,
+    "checksum": 1812419
    }
   },
   "themes": {
@@ -2540,7 +2638,7 @@
    }
   },
   "websites": {
-   "rows": 1033035,
+   "rows": 1033169,
    "lists": {},
    "bytes": {
     "game": 12,
@@ -2550,11 +2648,11 @@
     "type": 9
    },
    "filled": {
-    "game": 1033035,
-    "trusted": 1033035,
-    "url": 1033035,
-    "checksum": 1033035,
-    "type": 1033035
+    "game": 1033169,
+    "trusted": 1033169,
+    "url": 1033169,
+    "checksum": 1033169,
+    "type": 1033169
    }
   }
  }

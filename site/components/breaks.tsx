@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { breaks } from "@/lib/breaks";
 
-/** A table, a field path or a constant, which goes to the next line between its words. */
+/** A table, a field path or an enum value, which goes to the next line between its words. */
 export function Breaks({ children }: { children: string }) {
   return breaks(children).map((part, i) => (
     // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of one name never move

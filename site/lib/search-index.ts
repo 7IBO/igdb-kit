@@ -1,13 +1,14 @@
 // What the search holds, written at build. The pages and their sections go
 // with every page; the rest (every method named in the guides, every field of
-// every table, every constant with its abbreviation, each section with its
-// words) is a file loaded the first time the search opens.
+// every table and the name it had before, every value of an enum with its
+// abbreviation, each section with its words) is a file loaded the first time
+// the search opens.
 import { readFile } from "node:fs/promises";
 import { TOPICS, topicEntries } from "@/lib/functions";
 import { DOCS, guideOrder, guides, slugOf } from "@/lib/md";
-import { allEndpoints, fields, title } from "@/lib/schema";
+import { allEndpoints, fields, replaced, title } from "@/lib/schema";
 import type { Item } from "@/lib/search";
-import { constants, refRows } from "./written";
+import { enums } from "./enums";
 
 /** The pages, and the sections of the guides. */
 export async function pages(): Promise<Item[]> {
@@ -26,7 +27,7 @@ export async function pages(): Promise<Item[]> {
     { title: "All functions", name: "functions helpers methods", href: "/functions", kind: "Start" },
     { title: "Changelog", name: "versions releases breaking changes", href: "/changelog", kind: "Start" },
     { title: "openapi.json", name: "openapi swagger specification", href: "/openapi.json", kind: "Start" },
-    { title: "Enums", name: "constants", href: "/reference/enums", kind: "Endpoint" },
+    { title: "Enums", name: "enums constants values ids", href: "/reference/enums", kind: "Endpoint" },
     ...allEndpoints.map((e) => ({
       title: title(e),
       name: e,
@@ -107,26 +108,50 @@ export async function entries(): Promise<Item[]> {
         kind: "Field",
         also: f.description,
       });
-  const consts = await constants();
-  const ref = await refRows();
-  for (const [table, c] of Object.entries(consts)) {
+  // The names IGDB replaced still fill old answers and old code: each leads to the one it has now.
+  for (const [e, old, now] of replaced)
     out.push({
-      title: c.name,
-      href: `/reference/enums#${c.name}`,
-      kind: "Constant",
-      in: "Enums",
-      also: table,
+      title: `${e}.${old}`,
+      href: now ? `/reference/${e}#field-${now}` : "/guides/raw-api#replaced-fields",
+      kind: "Field",
+      in: now ? `now ${now}` : "removed by IGDB",
     });
-    for (const [id, key] of Object.entries(c.keys)) {
-      const row = ref[table]?.find((r) => String(r.id) === id);
-      out.push({
-        title: `${c.name}.${key}`,
-        href: `/reference/${table}#const-${key}`,
-        kind: "Constant",
-        in: `${table}, id ${id}`,
-        also: [row?.name, row?.abbreviation].filter(Boolean).join(" "),
-      });
-    }
-  }
+  out.push(...(await values()));
   return out;
+}
+
+const letters = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+/** The enums and their values, the ones people meet most first: two of them have a Europe. */
+async function values(): Promise<Item[]> {
+  const onGames = (used: string[]) => Number(used[0]?.startsWith("games."));
+  const all = (await enums()).toSorted(
+    (a, b) => onGames(b.used) - onGames(a.used) || b.used.length - a.used.length,
+  );
+  return all.flatMap((e) => {
+    const href = `/reference/${e.table}`;
+    const first = e.first.flatMap((id) => e.values.find((v) => v.id === id) ?? []);
+    return [
+      {
+        title: e.name,
+        name: `${e.table} ids`,
+        href: `${href}#enum`,
+        kind: "Enum",
+        in: `${e.table} · ${e.values.length} ${e.values.length > 1 ? "values" : "value"}`,
+      },
+      ...[...first, ...e.values.filter((v) => !first.includes(v))].map((v) => {
+        const also = [v.label, v.also].filter((x) => x !== undefined);
+        // Its other names are shown where igdb-kit's does not say them already: PS5, not Twitch.
+        const told = also.filter((x) => !letters(`${e.name}${v.key}`).includes(letters(x)));
+        return {
+          title: `${e.name}.${v.key}`,
+          href: `${href}#${v.key}`,
+          kind: "Enum",
+          in: [...told, e.table].join(" · "),
+          also: also.join(" "),
+          id: v.id,
+        };
+      }),
+    ];
+  });
 }

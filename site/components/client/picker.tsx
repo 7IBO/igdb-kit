@@ -1,16 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
+import { fold } from "@/lib/fold";
 import { type Named, namesLike } from "@/lib/names";
 import { labelKey, type RefRow, rowLabel } from "@/lib/tables";
 import { TokenField } from "./tokens";
-
-const fold = (t: string) =>
-  t
-    .trim()
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .normalize("NFC")
-    .toLowerCase();
 
 /** The names a row answers to, as igdb-kit matches them: name, abbreviation, the parts of "Name (ABBR)". */
 function texts(r: RefRow) {

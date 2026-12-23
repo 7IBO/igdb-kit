@@ -30,8 +30,8 @@ for (const e of allEndpoints) {
   ]);
 }
 await writeFile(`${pub}schema.json`, JSON.stringify(schema));
-// The generated constants of each reference table (Platform.PlayStation5),
-// read from igdb-kit's generated schema, so that the code shown uses them as
+// The generated enum of each reference table (Platform.PlayStation5),
+// read from igdb-kit's generated schema, so that the code shown uses it as
 // igdb-kit's conventions ask: { platforms: { name: "Platform", keys: { 167: "PlayStation5" } } }.
 const src = await Bun.file(
   new URL("../../packages/igdb-kit/src/generated/schema.ts", import.meta.url),

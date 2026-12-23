@@ -76,7 +76,7 @@ export function FieldMenu({
   /** Escape closes the menu even while a row's bubble is open. */
   onClose: () => void;
 }) {
-  const { refs } = useQ();
+  const { refs, pointing } = useQ();
   const phone = usePhone();
   const [text, setText] = useState("");
   const [all, setAll] = useState<Schema | null>(null);
@@ -289,7 +289,7 @@ export function FieldMenu({
   const open = (r: Row) => r.into && move([...path, r.into]);
   const back = () => move(path.slice(0, -1));
   const pick = (r: Row) => {
-    // A table with neither names nor constants is no value to choose: a
+    // A table with neither names nor an enum is no value to choose: a
     // condition is on one of its fields.
     const named = r.into && (refs?.[r.into.endpoint] || list.find((f) => f.name === r.key)?.named);
     const bare = r.into && !select && !named;
@@ -482,7 +482,9 @@ export function FieldMenu({
           </div>
         )}
       </div>
-      {!inside && <PointsHere className={phone ? sheet.foot : menu.foot} />}
+      {!inside && (
+        <PointsHere endpoint={endpoint} pointing={pointing} className={phone ? sheet.foot : menu.foot} />
+      )}
       {el}
     </div>
   );

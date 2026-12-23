@@ -1,6 +1,6 @@
 import docsFields from "../../packages/igdb-kit/codegen/docs-fields.json";
 import neverFilled from "../../packages/igdb-kit/codegen/never-filled.json";
-import { endpoints } from "../../packages/igdb-kit/src/generated/schema.ts";
+import { endpoints, removedFields } from "../../packages/igdb-kit/src/generated/schema.ts";
 import { endpointNames, endpointSchema } from "../../packages/igdb-kit/src/schema/index.ts";
 import fill from "../data/fill.json";
 import { ADVICE } from "./advice";
@@ -38,6 +38,13 @@ export const KIT = { name: "igdb-kit", version: pkg.version };
 const titles = new Map((docsFields as { name: string; path: string }[]).map((e) => [e.path, e.name]));
 
 export const allEndpoints = [...endpointNames] as string[];
+
+/** The fields IGDB gave another name, or dropped: the table, the name it had, the one it has. */
+export const replaced = allEndpoints.flatMap((e) =>
+  Object.entries(removedFields[endpointSchema(e as never).entity] ?? {}).map(
+    ([old, now]) => [e, old, now] as const,
+  ),
+);
 
 /** The page title: the endpoint's own name, readable ("release_dates" is "Release dates"). */
 export function title(endpoint: string) {

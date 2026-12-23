@@ -11,7 +11,6 @@ type Add = { code: string; text: string; guide: string; href?: string };
 const G = {
   read: "queries#reading-results",
   named: "queries#relations-by-name",
-  ids: "queries#reference-ids",
   dates: "queries#dates",
   games: "queries#named-filters-on-games",
   search: "finding-games#by-text-searchall",
@@ -202,13 +201,10 @@ function imageOf(endpoint: string): Add[] {
   ];
 }
 
-/** What igdb-kit adds to an endpoint; `constant` names its generated ids. */
-export function addsOf(endpoint: string, constant?: string): Add[] {
-  const named = constant
-    ? [{ code: `${constant}.…`, text: "Every row as a typed name, in place of its id.", guide: G.ids }]
-    : [];
-  const own = [...(BY[endpoint] ?? []), ...named];
+/** What igdb-kit adds to an endpoint. Its enum, when it has one, is said in full above it. */
+export function addsOf(endpoint: string, named = false): Add[] {
+  const own = BY[endpoint] ?? [];
   // A table with helpers of its own shows them; the common lines stay in the
   // comparison guide, linked under the list.
-  return [...own, ...imageOf(endpoint), ...(own.length ? [] : COMMON)];
+  return [...own, ...imageOf(endpoint), ...(own.length || named ? [] : COMMON)];
 }

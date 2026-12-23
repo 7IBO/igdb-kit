@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Fragment } from "react";
-import { useQ } from "./store";
+import type { Pointed } from "./store";
 
 const SHOWN = 2;
 
@@ -10,8 +10,15 @@ const SHOWN = 2;
  * no platform, each platform names its family. The links ask the other table,
  * the way IGDB keeps them (23/12).
  */
-export function PointsHere({ className }: { className?: string }) {
-  const { s, pointing } = useQ();
+export function PointsHere({
+  endpoint,
+  pointing,
+  className,
+}: {
+  endpoint: string;
+  pointing: Pointed[];
+  className?: string;
+}) {
   if (!pointing.length) return null;
   const more = pointing.length - SHOWN;
   return (
@@ -25,7 +32,7 @@ export function PointsHere({ className }: { className?: string }) {
           </Link>
         </Fragment>
       ))}
-      {more > 0 && ` or ${more} more`}: they link to <span className="mono">{s.endpoint}</span>. Start from
+      {more > 0 && ` or ${more} more`}: they link to <span className="mono">{endpoint}</span>. Start from
       them, or read them grouped with{" "}
       <Link className="mono" href="/functions/rows#findBy">
         findBy()

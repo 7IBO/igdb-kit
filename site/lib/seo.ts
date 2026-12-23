@@ -22,9 +22,9 @@ export const INDEX = {
 };
 
 export const ENUMS = {
-  title: "IGDB enums: platforms, genres, game types",
+  title: "IGDB ids: platforms, genres, game types",
   description:
-    "Every fixed value of IGDB with its id, as igdb-kit's typed constants: Platform.PlayStation5, GameType.MainGame, ReleaseDateStatus.FullRelease and the rest.",
+    "The 34 lists of fixed values of the IGDB API with their ids, and the typed enum igdb-kit has for each: Platform.PlayStation5 is 167, Genre.Adventure is 31.",
 };
 
 export const FUNCTIONS = {
@@ -222,9 +222,19 @@ const MOST = { title: 60, description: 160 };
 /** The longest of several wordings that fits. */
 const fit = (max: number, ...from: string[]) => from.find((t) => t.length <= max) ?? (from.at(-1) as string);
 
+/** The rows of a table of fixed values, the ones people look up by id. IGDB holds one twice, and says so: its page leaves it out too. */
+const valuesOf = (e: string) =>
+  (refs as unknown as Record<string, RefRow[] | undefined>)[e]?.filter(
+    (r) => !rowLabel(r).startsWith("DUPLICATE"),
+  );
+
+/** "igdb platform ids" is what people type, for a table of fixed values. */
 export const endpointTitle = (e: string) =>
   fit(
     MOST.title - ` · ${NAME}`.length,
+    ...(valuesOf(e)
+      ? [`IGDB ${rowName(e).toLowerCase()} ids and names`, `IGDB ${rowName(e).toLowerCase()} ids`]
+      : []),
     `IGDB ${e} endpoint: fields and queries`,
     `IGDB ${e}: fields and queries`,
     `IGDB ${e}: fields`,
@@ -244,13 +254,13 @@ export function endpointDescription(e: string): string {
   const table = (fill.tables as unknown as Record<string, { rows: number; filled: Record<string, number> }>)[
     e
   ];
-  const own = (refs as unknown as Record<string, RefRow[]>)[e];
+  const own = valuesOf(e);
   const has = `${fields(e).length} fields`;
   const rows = table ? plural(table.rows, "row") : "";
   const order = USED[e] ?? [];
   const at = (r: RefRow) => order.indexOf(r.id) + 1 || 999;
   const names = own
-    ? own.toSorted((a, b) => at(a) - at(b)).map(rowLabel)
+    ? own.toSorted((a, b) => at(a) - at(b)).map((r) => `${rowLabel(r)} ${r.id}`)
     : fields(e)
         .filter((f) => !f.deprecated && !TECHNICAL.has(f.name))
         .sort(
@@ -259,7 +269,7 @@ export function endpointDescription(e: string): string {
         )
         .map((f) => f.name);
   // What the list names comes last before it: the rows of a small table, the fields of a large one.
-  const start = `${leadOf(e)} ${(own ? [has, rows] : [rows, has]).filter(Boolean).join(", ")}`;
+  const start = `${leadOf(e)} ${own ? `${plural(own.length, "value")} with ${own.length > 1 ? "their ids" : "its id"}` : [rows, has].filter(Boolean).join(", ")}`;
   const end = start.length > MOST.description - 40 ? "." : ". Typed, with a query to run.";
   let list = "";
   for (const name of names) {

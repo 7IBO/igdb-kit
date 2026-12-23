@@ -17,7 +17,7 @@ const File = ({ of }: { of: string }) => (
   </a>
 );
 
-/** Every table on one page, by domain: what the sidebar folds away. */
+/** Every endpoint on one page, by domain: what the sidebar folds away. */
 export default async function Page() {
   const row = (e: string) => (
     <li key={e}>
@@ -30,15 +30,14 @@ export default async function Page() {
   );
   return (
     <div className="lay">
-      <Sidebar kind="reference" active="" guides={await guides()} />
+      <Sidebar kind="reference" active="endpoints" guides={await guides()} />
       <main className="main" id="main">
         <div className="prose ref-ix">
           <PageTop path="/reference">Reference</PageTop>
           <h1>API reference</h1>
-          <p>The {allEndpoints.length} tables of IGDB, each with its fields, its links and a query to run.</p>
           <p>
-            Their fixed values, such as <code>Platform.PlayStation5</code>, are listed in{" "}
-            <Link href="/reference/enums">Enums</Link>.
+            The {allEndpoints.length} endpoints of IGDB, each with its fields, its links and a query to run.
+            The ids of genres, platforms and statuses are in <Link href="/reference/enums">Enums</Link>.
           </p>
           <p>
             All of them in one file: <File of="igdb.md" /> for an assistant, <File of="openapi.json" />{" "}

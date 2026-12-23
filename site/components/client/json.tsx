@@ -53,7 +53,7 @@ const day = (v: number) => {
 };
 
 /**
- * The names of the reference tables' ids, with igdb-kit's constant for each,
+ * The names of the reference tables' ids, with igdb-kit's enum value for each,
  * loaded once for the page: a guide has no query store.
  */
 function useNames() {

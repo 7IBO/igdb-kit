@@ -5,14 +5,15 @@ import { readFile } from "node:fs/promises";
 import { addsOf } from "./adds";
 import { counts } from "./advice";
 import { changelogText } from "./changelog";
-import { type Enum, enums, valuesOf } from "./enums";
+import { ENUMS_INTRO, type Enum, enumOf, enums } from "./enums";
 import { TOPICS, topicEntries, topicText } from "./functions";
 import { DOCS, guideOrder, guides, guideText, startText, taught } from "./md";
 import { opening } from "./opens";
-import { apicalypse, constsOf, kitCode } from "./query";
+import { apicalypse, constsOf, kitCode, type QueryState } from "./query";
 import {
   allEndpoints,
   type Field,
+  fieldOf,
   fields,
   leads,
   mostUsed,
@@ -23,7 +24,7 @@ import {
 } from "./schema";
 import { leadOf } from "./seo";
 import { mdPath, SITE } from "./site";
-import { constants, refRows } from "./written";
+import { constants } from "./written";
 
 const whole = (href: string) => {
   const [address = "", hash] = href.split("#");
@@ -100,14 +101,26 @@ ${groups.join("\n\n")}
 const typeOf = (f: Field) =>
   `${f.type === "relation" ? `→ [${f.endpoint}](/reference/${f.endpoint})` : f.type}${f.array ? "[]" : ""}`;
 
-/** One endpoint: a query to start from, its fields, what links to it, its values when it is a list. */
+/** A query as igdb-kit writes it, then as IGDB takes it. */
+async function queryText(state: QueryState) {
+  const field = (path: string) => fieldOf(state.endpoint, path);
+  const code = kitCode(state, field, constsOf(await constants(), field));
+  return `\`\`\`ts\n${code}\n\`\`\`\n\nThe same without igdb-kit, as the body of \`POST https://api.igdb.com/v4/${state.endpoint}\`:\n\n\`\`\`\n${apicalypse(state, field)}\n\`\`\``;
+}
+
+/** The values of an enum and a query for the rows that hold one, which its page opens on. */
+async function enumText(e: Enum) {
+  const values = e.values.map((v) => `| \`${e.name}.${v.key}\` | ${cell(v.label)} | ${v.id} |`);
+  return [
+    `## ${e.name} enum\n\nWrite \`${e.name}.${e.picked.key}\`, igdb-kit sends ${e.picked.id}.\n\n| Enum | Name | Id |\n|---|---|---|\n${values.join("\n")}`,
+    `## A query that uses it\n\n${await queryText((e.uses[0] as Enum["uses"][number]).query)}`,
+  ];
+}
+
+/** One endpoint: its values when igdb-kit has an enum of them, a query to start from, its fields, what links to it. */
 async function endpointText(e: string) {
-  const list = fields(e);
-  const field = (name: string) => list.find((f) => f.name === name);
-  const consts = await constants();
-  const own = consts[e];
-  const state = opening(e);
-  const rows = list.map((f) => {
+  const own = await enumOf(e);
+  const rows = fields(e).map((f) => {
     const said = [
       f.description,
       f.deprecated && "Deprecated.",
@@ -119,49 +132,26 @@ async function endpointText(e: string) {
     const text = said.filter(Boolean).map((t) => `${t}`.trim().replace(/([^.!?])$/, "$1."));
     return `| \`${f.name}\` | ${typeOf(f)} | ${cell(text.join(" "))} |`;
   });
-  // The values are listed above it: no line sends to them.
-  const adds = addsOf(e).map((a) => `- [\`${a.code}\`](${a.href ?? `/guides/${a.guide}`}): ${a.text}`);
+  const adds = addsOf(e, Boolean(own)).map(
+    (a) => `- [\`${a.code}\`](${a.href ?? `/guides/${a.guide}`}): ${a.text}`,
+  );
   const from = relations(e).from.map((p) => `\`${p.table}.${p.field}\``);
-  const values = own ? valuesOf((await refRows())[e] ?? [], own.keys).values : [];
   return [
     `# ${title(e)}`,
     `${leadOf(e)} In igdb-kit, \`igdb.${e}\`. Over HTTP, \`POST https://api.igdb.com/v4/${e}\`.${searchable(e) ? " It can be searched by words." : ""}`,
-    `\`\`\`ts\n${kitCode(state, field, constsOf(consts, field))}\n\`\`\``,
-    `The same without igdb-kit, as the body of the request:\n\n\`\`\`\n${apicalypse(state, field)}\n\`\`\``,
-    ...(values.length
-      ? [
-          `## Values\n\nigdb-kit exports them as \`${own?.name}\`.\n\n| Constant | Name | Id |\n|---|---|---|\n${values
-            .map((v) => `| \`${own?.name}.${v.key}\` | ${cell(v.label)} | ${v.id} |`)
-            .join("\n")}`,
-        ]
-      : []),
+    ...(own ? await enumText(own) : [await queryText(opening(e))]),
     `## Fields\n\n| Field | Type | What it holds |\n|---|---|---|\n${rows.join("\n")}`,
     ...(from.length ? [`## Linked from\n\n${from.join(", ")}`] : []),
-    `## What igdb-kit adds\n\n${adds.join("\n")}`,
+    ...(adds.length ? [`## What igdb-kit adds\n\n${adds.join("\n")}`] : []),
     "",
   ].join("\n\n");
 }
 
-/** The named ids igdb-kit exports, list by list. */
+/** Every value of every enum on one page, which the site shows list by list. */
 async function enumsText() {
-  const all = await enums();
   const one = (e: Enum) =>
     `## [${e.name}](/reference/${e.table})\n\n${e.about} In ${e.used.map((u) => `\`${u}\``).join(", ")}.\n\n${e.values.map((v) => `- \`${e.name}.${v.key}\` = ${v.id}`).join("\n")}`;
-  return `# Enums
-
-IGDB keeps its fixed values in tables, by id. igdb-kit exports ${all.length} of them as typed constants: write the name, the id goes out.
-
-\`\`\`ts
-import { GameType, Platform } from "igdb-kit";
-
-await igdb.games
-  .select("name")
-  .where((g) => g.platforms.any(Platform.PlayStation5))
-  .where((g) => g.game_type.eq(GameType.MainGame));
-\`\`\`
-
-${all.map(one).join("\n\n")}
-`;
+  return `${ENUMS_INTRO}\n${(await enums()).map(one).join("\n\n")}\n`;
 }
 
 type Page = { path: string; text: () => Promise<string> };

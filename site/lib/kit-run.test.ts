@@ -70,7 +70,7 @@ test("reference tables are picked by name, not looked up", () => {
   expect(field("game_type")?.named).toBeUndefined();
 });
 
-test("a field takes the constants of the table it points to", async () => {
+test("a field takes the enum of the table it points to", async () => {
   const consts = (await Bun.file(`${import.meta.dir}/../public/consts.json`).json()) as Consts;
   const constOf = constsOf(consts, field);
   expect(constOf("platforms", "167")).toEqual({ name: "Platform", key: "PlayStation5" });

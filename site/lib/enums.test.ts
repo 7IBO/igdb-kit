@@ -2,15 +2,17 @@ import { expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { createLabels } from "../../packages/igdb-kit/src/i18n/index.ts";
 import * as kit from "../../packages/igdb-kit/src/index.ts";
-import { enums, LONG, translated, valuesOf } from "./enums";
+import { exampleErrors } from "../scripts/functions.ts";
+import { enumOf, enums, LONG, MEANT, PICKED } from "./enums";
 import { LANGUAGES } from "./names-in";
-import { az, type RefRow } from "./tables";
+import { constsOf, kitCode } from "./query";
+import { fieldOf } from "./schema";
+import { az } from "./tables";
 
 const read = (file: string) => Bun.file(`${import.meta.dir}/../public/${file}`).json();
 const consts = (await read("consts.json")) as Record<string, { name: string; keys: Record<string, string> }>;
-const rows = (await read("ref.json")) as Record<string, RefRow[]>;
 
-test("the enums page holds every enum of igdb-kit once, with the ids the package exports", async () => {
+test("every enum of igdb-kit has its list, with the ids the package exports", async () => {
   const all = await enums();
   expect(all.map((e) => e.table).toSorted()).toEqual(Object.keys(consts).toSorted());
   for (const e of all) {
@@ -21,23 +23,41 @@ test("the enums page holds every enum of igdb-kit once, with the ids the package
   }
 });
 
-test("the enums read from A to Z, and the values of each by id", async () => {
+test("the enums read from A to Z, their values by id, and those of a long one from A to Z", async () => {
   const all = await enums();
-  const names = all.map((e) => e.name);
-  expect(names).toEqual(names.toSorted(az.compare));
-  for (const e of all)
-    expect(e.values.map((v) => v.id)).toEqual(Object.keys(consts[e.table].keys).map(Number));
-  const values = (name: string) => all.find((e) => e.name === name);
-  expect(values("ReleaseDateRegion")?.values.find((v) => v.key === "Worldwide")?.label).toBe("Worldwide");
-  expect(values("Platform")?.top.map((v) => v.key)).toContain("PlayStation5");
-  expect(values("Genre")?.top).toEqual([]);
+  expect(all.map((e) => e.name)).toEqual(all.map((e) => e.name).toSorted(az.compare));
+  for (const e of all) {
+    expect([e.name, e.by]).toEqual([e.name, e.values.length > LONG ? "key" : "id"]);
+    expect(e.values).toEqual(
+      e.values.toSorted((a, b) => (e.by === "id" ? a.id - b.id : az.compare(a.key, b.key))),
+    );
+  }
+  const platforms = await enumOf("platforms");
+  expect(platforms?.first).toContain(kit.Platform.PlayStation5);
+  expect((await enumOf("genres"))?.first).toEqual([]);
 });
 
-test("a table's page lists its constants by id, and a long one from A to Z", () => {
-  for (const [table, { keys }] of Object.entries(consts)) {
-    const { values, by } = valuesOf(rows[table] ?? [], keys);
-    expect(by).toBe(Object.keys(keys).length > LONG ? "key" : "id");
-    expect(values).toEqual(values.toSorted((a, b) => (by === "id" ? a.id - b.id : az.compare(a.key, b.key))));
+test("each opens on a query that compiles and asks for a value it has", async () => {
+  const all = await enums();
+  const examples = all.flatMap((e) =>
+    e.uses.map(({ query, endpoint, field, only }) => {
+      const at = (path: string) => fieldOf(endpoint, path);
+      expect([e.name, at(field)?.endpoint]).toEqual([e.name, e.table]);
+      expect([e.name, query.where[0]?.values]).toEqual([e.name, [String(only?.[0] ?? e.picked.id)]]);
+      const code = kitCode(query, at, constsOf(consts, at));
+      expect(code).toContain(`${e.name}.`);
+      return { key: e.name, doc: `@example\n\`\`\`ts\n${code}\n\`\`\`` };
+    }),
+  );
+  expect(exampleErrors(examples)).toEqual([]);
+});
+
+test("what is chosen by hand is still in IGDB's lists", async () => {
+  for (const [table, key] of Object.entries(PICKED))
+    expect([table, (await enumOf(table))?.picked.key]).toEqual([table, key]);
+  for (const [table, uses] of Object.entries(MEANT)) {
+    const keys = (await enumOf(table))?.values.map((v) => v.key);
+    for (const key of uses.flatMap((u) => u.only ?? [])) expect(keys).toContain(key);
   }
 });
 
@@ -45,7 +65,7 @@ test("the names come in every language of igdb-kit, as label() gives them", asyn
   const files = readdirSync(`${import.meta.dir}/../../packages/igdb-kit/src/i18n`);
   const locales = files.map((f) => f.replace(".ts", "")).filter((f) => !["index", "types"].includes(f));
   expect(LANGUAGES.map((l) => l.locale).toSorted()).toEqual(locales.toSorted());
-  const all = (await enums()).filter((e) => translated(e.table));
+  const all = (await enums()).filter((e) => e.translated);
   for (const { locale, read } of LANGUAGES) {
     const dictionary = await read?.();
     if (dictionary) expect(dictionary.locale as string).toBe(locale);

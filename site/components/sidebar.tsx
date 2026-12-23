@@ -72,15 +72,15 @@ export function Sidebar({
         </>
       ) : (
         <>
+          {link("/reference", "All endpoints", "endpoints")}
+          {link("/reference/enums", "Enums", "enums", "enums constants values ids")}
           {/* Shortcuts: each is in its own group too, where the open page is marked, once and
               among its neighbours. A filter searches the groups alone. */}
           <div className="side-most">
             <h4>Most used</h4>
             {mostUsed.filter((e) => allEndpoints.includes(e)).map(shortcut)}
           </div>
-          <h4>Values</h4>
-          {link("/reference/enums", "Enums", "enums", "enums constants")}
-          <h4>All endpoints</h4>
+          <h4>Endpoints</h4>
           {sideGroups.map((g) => (
             <details key={g.label} open={g.endpoints.some((e) => `ep:${e}` === active)}>
               <summary>{g.label}</summary>
