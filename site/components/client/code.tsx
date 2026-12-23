@@ -8,6 +8,7 @@ import {
   filled,
   highlight,
   kitCode,
+  searchNote,
   sentCode,
 } from "@/lib/query";
 import { Check, Copy, Lines, Play } from "./icons";
@@ -35,6 +36,7 @@ export function CodePanel() {
             ? curlCode(s, body)
             : fetchCode(s, body);
   const blocked = Object.values(errors).find(Boolean);
+  const far = searchNote(s, field);
   // Ctrl+Enter (⌘+Enter on a Mac) runs the query from anywhere on the page,
   // as in most API playgrounds.
   useEffect(() => {
@@ -114,10 +116,10 @@ export function CodePanel() {
         <code dangerouslySetInnerHTML={{ __html: hanging(code) }} />
       </pre>
       {/* Said only when there is something to say: the head holds the actions. */}
-      {(blocked || (named && tab !== "kit" && !real)) && (
+      {(blocked || far || (named && tab !== "kit" && !real)) && (
         <div className="panel-foot">
-          {blocked ? (
-            <span className="note err">{blocked}</span>
+          {blocked || far ? (
+            <span className="note err">{blocked || far}</span>
           ) : (
             <span className="note">
               The same filter in one request, on the names. igdb-kit sends two: the ids of the names first,

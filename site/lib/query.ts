@@ -159,7 +159,7 @@ export const KIT_FILTERS: Record<string, FieldInfo[]> = {
 };
 // What mainGames() writes, held to the library's own by a test.
 const MAIN_GAMES =
-  "game_type = (0,2,4,8,9,10,11) & version_parent = null & themes != (42) & game_status != (5,6,7)";
+  "game_type = (0,2,4,8,9,10,11) & version_parent = null & themes != (42) & (game_status = null | game_status != (5,6,7))";
 
 export function opsFor(f: FieldInfo): Op[] {
   if (f.type === "kit") return [f.named ? "named" : "notNull"];
@@ -269,7 +269,38 @@ export function checkState(x: unknown): QueryState | null {
   if (!whole(s.limit) || !whole(s.offset)) return null;
   if (!["list", "first", "count", "total"].includes(String(s.returns))) return null;
   if (s.search !== undefined && !text(s.search, 200)) return null;
-  return { ...(s as QueryState), select: slim(s.select) };
+  // igdb-kit's own filters have one operator each, whatever the link says.
+  const kit = KIT_FILTERS[s.endpoint] ?? [];
+  const where = s.where.map((c) => {
+    const f = kit.find((k) => k.name === c.field);
+    return f ? { ...c, op: opsFor(f)[0] ?? c.op } : c;
+  });
+  return { ...(s as QueryState), where, select: slim(s.select) };
+}
+
+/**
+ * What to say of a search whose conditions IGDB does not filter as it does
+ * without one, or null. It gives no error. Measured on 23/12 on the 375 games
+ * of "zelda", against the same games read by their ids:
+ * - a condition two links away loses rows or all of them, on 8 paths of 9:
+ *   the company named "Nintendo" gives nothing, by its id every row;
+ * - "not equal" on a field of one value leaves out the rows where it is empty.
+ */
+export function searchNote(
+  s: Pick<QueryState, "search" | "where">,
+  field: (path: string) => FieldInfo | undefined,
+): string | null {
+  if (!s.search) return null;
+  const said = s.where.filter((c) => noValue(c.op) || c.values.length > 0);
+  const far = said.find((c) => c.field.split(".").length > 2);
+  if (far) {
+    const link = far.field.slice(0, far.field.lastIndexOf("."));
+    return `With search, IGDB leaves rows out, or all of them, for a condition two links away as ${far.field}. Put it on ${link}, or take search out and filter on the name.`;
+  }
+  const not = said.find((c) => (c.op === "ne" || c.op === "notIn") && !field(c.field)?.array);
+  return not
+    ? `With search, IGDB also leaves out the rows where ${not.field} is empty. In code, or(isNull(), ${not.op}()) keeps them.`
+    : null;
 }
 
 const q = (s: string) => JSON.stringify(s);

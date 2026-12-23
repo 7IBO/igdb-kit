@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KitError, Result } from "@/lib/answer";
 import { openKeyMenu } from "@/lib/creds";
-import { pickField } from "@/lib/query";
+import { pickField, searchNote } from "@/lib/query";
 import { KEY_REFUSED, runLive } from "@/lib/relay";
 import { count, plural, requests } from "@/lib/summary";
 import { Popover, PopoverContent } from "../ui/popover";
@@ -35,11 +35,14 @@ const RAW_NOTE: Record<Query["returns"], string> = {
 };
 
 /** Why an answer has no row: a page past the end is not a query without a match. */
-function emptyReason(q: Query, total: number | null) {
+function emptyReason(q: Query, total: number | null, field: ReturnType<typeof useQ>["field"]) {
   if (total && q.limit === 0) return `limit 0 returns no row. ${count(total)} match this query.`;
   if (total && q.offset >= total)
     return `offset ${count(q.offset)} is past the last row: ${count(total)} match this query.`;
-  return `No ${q.endpoint.replace(/_/g, " ")} match this query. Loosen a condition and try again.`;
+  return (
+    searchNote(q, field) ??
+    `No ${q.endpoint.replace(/_/g, " ")} match this query. Loosen a condition and try again.`
+  );
 }
 
 /** The rows of an answer in the foot's words: where they stand, and of how many. */
@@ -70,7 +73,7 @@ function gapsOf(shown: unknown) {
 }
 
 export function ResponsePanel() {
-  const { s, set, fields, ran, run: again, busy, setBusy, src: shape, setSrc, setLastRun } = useQ();
+  const { s, set, fields, field, ran, run: again, busy, setBusy, src: shape, setSrc, setLastRun } = useQ();
   // Nothing is shown before Try it: no rows captured at build time, which
   // read as an answer the visitor did not ask for (settled on 23/12,
   // Thibault can reopen it).
@@ -398,7 +401,7 @@ export function ResponsePanel() {
             />
           )}
           {/* Both views show the answer itself ([], null), then why it is empty. */}
-          {empty && <div className="empty">{emptyReason(at, total)}</div>}
+          {empty && <div className="empty">{emptyReason(at, total, field)}</div>}
         </>
       )}
       <Popover open={link !== null} onOpenChange={(o) => !o && closeLink()}>
