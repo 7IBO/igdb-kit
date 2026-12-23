@@ -36,6 +36,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
       kind: "Function",
       in: gt.get(slug),
     })),
+    { title: "Enums", name: "constants", href: "/reference/enums", kind: "Endpoint" },
     ...allEndpoints.map((e) => ({
       title: title(e),
       name: e,

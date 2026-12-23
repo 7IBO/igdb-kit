@@ -23,6 +23,10 @@ export default async function Page() {
           <h1>API reference</h1>
           <p>The {allEndpoints.length} tables of IGDB, each with its fields, its links and a query to run.</p>
           <p>
+            Their fixed values, such as <code>Platform.PlayStation5</code>, are listed in{" "}
+            <Link href="/reference/enums">Enums</Link>.
+          </p>
+          <p>
             Postman, or a client in another language, can read them all from{" "}
             <a href="/openapi.json">openapi.json</a>, in OpenAPI 3.1.
           </p>

@@ -91,7 +91,8 @@ async function constantsCard(endpoint: string) {
         <code className="mono name">
           <Breaks>{`${consts.name}.${consts.keys[ids[0] as string]}`}</Breaks>
         </code>{" "}
-        in place of its id: typed, and with no request.
+        in place of its id: typed, and with no request. The other tables' values are in{" "}
+        <Link href="/reference/enums">Enums</Link>.
       </p>
       <table>
         <thead>

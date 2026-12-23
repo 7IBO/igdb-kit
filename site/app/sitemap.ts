@@ -9,6 +9,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "",
     "/guides",
     "/reference",
+    "/reference/enums",
     "/changelog",
     ...g.map((x) => `/guides/${x.slug}`),
     ...allEndpoints.map((e) => `/reference/${e}`),

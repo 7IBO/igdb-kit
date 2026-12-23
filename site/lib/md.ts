@@ -74,6 +74,16 @@ export function functions() {
   return fnIndex;
 }
 
+/** The enums' names and their tables, so that `Platform.PlayStation5` in a text opens on its value. */
+let enumIndex: Promise<Map<string, string>> | null = null;
+const enumTables = () =>
+  (enumIndex ??= readFile(path.join(process.cwd(), "public", "consts.json"), "utf8").then(
+    (text) =>
+      new Map(
+        Object.entries(JSON.parse(text) as Record<string, { name: string }>).map(([t, c]) => [c.name, t]),
+      ),
+  ));
+
 type CodeNote = { line: number; text: string; above: boolean };
 
 /**
@@ -132,6 +142,7 @@ const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").repl
 export async function render(md: string) {
   const h = await highlighter();
   const fns = await functions();
+  const enums = await enumTables();
   let inLink = false;
   const marked = new Marked({
     renderer: {
@@ -179,6 +190,10 @@ export async function render(md: string) {
         const where = m ? fns.get(m[1]) : undefined;
         if (!inLink && where && m)
           return `<a class="fn" href="/guides/${where}#fn-${m[1]}"><code${nb}>${shown}</code></a>`;
+        const [, name = "", key] = /^([A-Z]\w+)(?:\.(\w+))?$/.exec(text) ?? [];
+        const table = enums.get(name);
+        if (!inLink && table)
+          return `<a class="fn" href="${key ? `/reference/${table}#const-${key}` : `/reference/enums#${name}`}"><code${nb}>${shown}</code></a>`;
         // An endpoint named alone, as in `games` or `release_dates`, opens its
         // reference; inside a link it stays plain.
         if (!inLink && allEndpoints.includes(text))
@@ -254,21 +269,49 @@ const day = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-/** The changelog as a reader wants it: dated versions, what was added and what was fixed, no changeset ids. */
+const month = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+
+/** What a changeset writes over the changes that break code: under 1.0 they come in a minor version. */
+const BREAKS = /\bBreaking(?: changes?)?(?:, in types only)?:/;
+
+/**
+ * The changelog as a reader wants it: dated versions, what was added and what
+ * was fixed, no changeset ids. Its menu has a line for each minor version, its
+ * patches with it: twenty-one numbers in a row told nothing apart (23/12).
+ */
 export async function changelog() {
   const raw = await readFile(CHANGELOG_FILE, "utf8");
   const dates = await releaseDates();
+  const versions = raw
+    .split(/^## (?=\d)/m)
+    .slice(1)
+    .map((text) => ({ version: text.slice(0, text.search(/\s/)), breaks: BREAKS.test(text) }));
   const text = raw
     .replace(/^# .+$/m, "# Changelog")
-    .replace(
-      /^## (\d+\.\d+\.\d+)$/gm,
-      (_, v) => `## ${v}${dates[v] ? ` <span class="date">${day.format(new Date(dates[v]))}</span>` : ""}`,
-    )
+    .replace(/^## (\d+\.\d+\.\d+)$/gm, (_, v) => {
+      const breaks = versions.some((x) => x.version === v && x.breaks);
+      const said = [
+        dates[v] && day.format(new Date(dates[v])),
+        breaks && '<b class="breaks">Breaking changes</b>',
+      ].filter(Boolean);
+      return `## ${v}${said.length ? ` <span class="date">${said.join("")}</span>` : ""}`;
+    })
     .replace(/^### Major Changes$/gm, '<p class="kind">Breaking</p>')
     .replace(/^### Minor Changes$/gm, '<p class="kind">New</p>')
     .replace(/^### Patch Changes$/gm, '<p class="kind">Fixes and small changes</p>')
     .replace(/^- [0-9a-f]{7}: /gm, "- ");
-  return { html: await render(text), markdown: text };
+  const minors = Map.groupBy(versions, (x) => x.version.split(".").slice(0, 2).join("."));
+  const toc = [...minors].map(([title, all]) => {
+    const latest = all[0]?.version ?? title;
+    return {
+      id: `v${latest}`,
+      title,
+      note: dates[latest] && month.format(new Date(dates[latest])),
+      mark: all.some((x) => x.breaks) ? "Breaking" : undefined,
+      covers: all.map((x) => `v${x.version}`),
+    };
+  });
+  return { html: await render(text), markdown: text, toc };
 }
 
 export async function start() {

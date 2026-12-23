@@ -77,7 +77,14 @@ export async function GET() {
     string,
     { id: number; name?: string; abbreviation?: string }[]
   >;
-  for (const [table, c] of Object.entries(consts))
+  for (const [table, c] of Object.entries(consts)) {
+    out.push({
+      title: c.name,
+      href: `/reference/enums#${c.name}`,
+      kind: "Constant",
+      in: "Enums",
+      also: table,
+    });
     for (const [id, key] of Object.entries(c.keys)) {
       const row = ref[table]?.find((r) => String(r.id) === id);
       out.push({
@@ -88,5 +95,6 @@ export async function GET() {
         also: [row?.name, row?.abbreviation].filter(Boolean).join(" "),
       });
     }
+  }
   return Response.json(out);
 }

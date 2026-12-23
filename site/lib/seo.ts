@@ -21,6 +21,12 @@ export const INDEX = {
     "The 91 endpoints of the IGDB API by domain, from games and companies to release dates, each with its typed fields, its links and a query to run in the page.",
 };
 
+export const ENUMS = {
+  title: "IGDB enums: platforms, genres, game types",
+  description:
+    "Every fixed value of IGDB with its id, as igdb-kit's typed constants: Platform.PlayStation5, GameType.MainGame, ReleaseDateStatus.FullRelease and the rest.",
+};
+
 export const GUIDES = {
   title: "IGDB API guides for TypeScript",
   description:

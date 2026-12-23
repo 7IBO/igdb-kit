@@ -55,6 +55,8 @@ export function Sidebar({
             <h4>Most used</h4>
             {mostUsed.filter((e) => allEndpoints.includes(e)).map(shortcut)}
           </div>
+          <h4>Values</h4>
+          {link("/reference/enums", "Enums", "enums", "enums constants")}
           <h4>All endpoints</h4>
           {sideGroups.map((g) => (
             <details key={g.label} open={g.endpoints.some((e) => `ep:${e}` === active)}>
