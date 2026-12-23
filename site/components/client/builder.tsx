@@ -6,11 +6,12 @@ import {
   isList,
   joinList,
   noValue,
-  OP_API,
   OP_HELP,
   OP_LABEL,
   type Op,
   oneValue,
+  opApi,
+  opNote,
   opsFor,
   pickField,
   singular,
@@ -278,7 +279,7 @@ function WhereRow({ c }: { c: Cond }) {
           options={ops.map((o) => ({
             value: o,
             label: OP_LABEL[o],
-            desc: `${OP_HELP[o]}${f?.type === "number" && !noValue(o) ? " Whole numbers only: IGDB refuses decimals here." : ""} igdb-kit: ${o}(). Apicalypse: ${OP_API[o]}.`,
+            desc: `${OP_HELP[o]}${opNote(o, f)} igdb-kit: ${o}(). Apicalypse: ${opApi(o, f)}.`,
           }))}
           onChange={(v) => {
             const op = v as Op;

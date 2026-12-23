@@ -97,6 +97,26 @@ export const OP_API: Record<Op, string> = {
   notNull: "!= null",
 };
 
+/** The decimal IGDB sorts by and does not filter: popularity_primitives.value. */
+export const sortOnly = (f: FieldInfo) => f.type === "number" && f.name === "value";
+
+/** What igdb-kit writes for an operator on this field: IGDB takes some lists in another form. */
+export function opApi(op: Op, f: FieldInfo | undefined): string {
+  if (f?.name === "checksum" && (op === "eq" || op === "ne")) return `${OP_API[op]} ("x")`;
+  if (f?.type === "number" && op === "in") return "= a | = b";
+  if (f?.type === "number" && op === "notIn") return "!= a & != b";
+  if (f?.type === "string" && f.array && op === "any") return '= ["a"] | = ["b"]';
+  if (f?.type === "string" && f.array && op === "none") return '!= ["a"] & != ["b"]';
+  return OP_API[op];
+}
+
+/** What IGDB does not do with this field, for the bubble of its operators. */
+export function opNote(op: Op, f: FieldInfo | undefined): string {
+  if (!f) return "";
+  if (sortOnly(f)) return " IGDB filters this field in no other way: sort by it instead.";
+  return f.type === "number" && !noValue(op) ? " Whole numbers only: IGDB refuses decimals here." : "";
+}
+
 /** What each operator keeps, for its bubble. */
 export const OP_HELP: Record<Op, string> = {
   eq: "Equal to the value.",
@@ -169,6 +189,10 @@ export function opsFor(f: FieldInfo): Op[] {
   const byName: Op[] = f.named ? ["named"] : [];
   if (f.type === "relation" && f.array)
     return [...byName, "any", "all", "none", "exactly", "notNull", "isNull"];
+  // IGDB compares a checksum in full, and popularity_primitives.value, a
+  // decimal, with nothing at all: measured with every operator.
+  if (f.name === "checksum") return ["eq", "in", "ne", "notIn", "notNull", "isNull"];
+  if (sortOnly(f)) return ["notNull", "isNull"];
   // One linked row: "is" first, "is one of" for several.
   if (f.type === "relation") return [...byName, "eq", "in", "ne", "notIn", "notNull", "isNull"];
   // An array is tested on its members, whatever their type.
@@ -435,6 +459,13 @@ export function apicalypse(s: QueryState, field: (n: string) => FieldInfo | unde
     }
     const vals = c.values.map((v) => (f?.type === "string" ? q(v) : v));
     const list = vals.join(",");
+    // The fields IGDB takes in another form, one comparison per value.
+    const each = (join: "|" | "&", write: (v: string) => string) => {
+      const all = vals.map((v) => `${c.field} ${write(v)}`).join(` ${join} `);
+      return vals.length > 1 ? held(all) : all;
+    };
+    const texts = f?.type === "string" && f.array;
+    const decimal = f?.type === "number";
     switch (c.op) {
       case "isNull":
         return `${c.field} = null`;
@@ -454,20 +485,24 @@ export function apicalypse(s: QueryState, field: (n: string) => FieldInfo | unde
       }
       case "any":
       case "in":
+        if (texts) return each("|", (v) => `= [${v}]`);
+        if (decimal) return each("|", (v) => `= ${v}`);
         return `${c.field} = (${list})`;
       case "all":
         return `${c.field} = [${list}]`;
       case "none":
       case "notIn":
+        if (texts) return each("&", (v) => `!= [${v}]`);
+        if (decimal) return each("&", (v) => `!= ${v}`);
         return `${c.field} != (${list})`;
       case "exactly":
         return `${c.field} = {${list}}`;
       case "between":
         return `${c.field} >= ${vals[0]} & ${c.field} < ${vals[1] ?? vals[0]}`;
       case "eq":
-        return `${c.field} = ${vals[0]}`;
+        return `${c.field} = ${f?.name === "checksum" ? `(${vals[0]})` : vals[0]}`;
       case "ne":
-        return `${c.field} != ${vals[0]}`;
+        return `${c.field} != ${f?.name === "checksum" ? `(${vals[0]})` : vals[0]}`;
       case "gt":
         return `${c.field} > ${vals[0]}`;
       case "gte":

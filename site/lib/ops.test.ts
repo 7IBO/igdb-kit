@@ -4,7 +4,9 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { type FieldInfo, opsFor } from "./query";
+import { createIGDB } from "../../packages/igdb-kit/src/index.ts";
+import { kitQuery } from "./kit-run";
+import { type FieldInfo, isList, noValue, opApi, opsFor, type QueryState } from "./query";
 
 const WHERE = readFileSync(path.join(import.meta.dir, "../../packages/igdb-kit/src/query/where.ts"), "utf8");
 
@@ -51,4 +53,27 @@ test("the builder offers nothing the filters lack", () => {
   );
   for (const t of ["integer", "number", "timestamp", "string", "boolean"])
     for (const op of opsFor(field(t))) expect(all.has(op)).toBe(true);
+});
+
+// Every operator the form offers on the fields IGDB takes in its own way:
+// igdb-kit accepts it, and writes what the bubble says.
+test.each([
+  ["games", field("number", { name: "rating" }), ["80", "90"]],
+  ["games", field("string", { name: "checksum" }), ["x", "y"]],
+  ["characters", field("string", { name: "akas", array: true }), ["x", "y"]],
+  ["popularity_primitives", field("number", { name: "value" }), ["1", "2"]],
+])("on %s, %o: each operator is written as its bubble says", (endpoint, f, two) => {
+  const igdb = createIGDB({ clientId: "x", clientSecret: "x" });
+  for (const op of opsFor(f)) {
+    const values = noValue(op) ? [] : isList(op) ? two : two.slice(0, 1);
+    const s = { endpoint, select: [], where: [{ id: 1, field: f.name, op, values }], limit: 1, offset: 0 };
+    const q = kitQuery(igdb, { ...s, sort: null, returns: "list" } as QueryState, () => f);
+    const written = q.toApicalypse().match(/where (.*?);/)?.[1] as string;
+    const said = opApi(op, f)
+      .replace(/\ba\b/g, two[0] as string)
+      .replace(/\bb\b/g, two[1] as string);
+    const bare = (t: string) => t.replaceAll(`${f.name} `, "").replaceAll('"', "").replace(/\s/g, "");
+    // One value: the bubble gives the sign alone.
+    expect(bare(written)).toStartWith(bare(said));
+  }
 });
