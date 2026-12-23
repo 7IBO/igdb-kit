@@ -85,7 +85,7 @@ export const DEMOS: Record<string, Demo> = {
         .execute(),
   },
   "game-page": {
-    find: "const release = releaseDate(game, { locale });\n\nconst page = {",
+    find: "const release = releaseDate(game, { locale });\nconst stores = ",
     part: "page",
     run: async (igdb) => {
       const locale = "fr-FR";
@@ -167,23 +167,31 @@ export const DEMOS: Record<string, Demo> = {
   },
   popular: {
     find: "const trending = await igdb.games",
-    part: "trending",
     run: (igdb) =>
       igdb.games
         .select("name", "cover.image_id")
-        .where((g) => g.game_type.eq(GameType.MainGame))
+        .where((g) => g.mainGames())
         .limit(20)
         .popular(PopularityType.IGDBPlaying),
   },
+  awaited: {
+    find: "const awaited = await igdb.games",
+    run: (igdb) =>
+      igdb.games
+        .select("name", "first_release_date")
+        .where((g) => g.first_release_date.gt(new Date()))
+        .limit(20)
+        .popular(PopularityType.IGDBWantToPlay),
+  },
   weighted: {
-    find: ".weightedPopular({ [PopularityType.IGDBWantToPlay]: 0.5",
+    find: ".weightedPopular({\n    [PopularityType.IGDBPlaying]: 0.5",
     run: (igdb) =>
       igdb.games
         .select("name")
         .limit(20)
         .weightedPopular({
-          [PopularityType.IGDBWantToPlay]: 0.5,
-          [PopularityType.Steam24hrPeakPlayers]: 0.5,
+          [PopularityType.IGDBPlaying]: 0.5,
+          [PopularityType.Twitch24hrHoursWatched]: 0.5,
         }),
   },
   releases: {
@@ -200,44 +208,57 @@ export const DEMOS: Record<string, Demo> = {
         }),
   },
   "time-to-beat": {
-    find: 'igdb.game_time_to_beats.select("normally").findByGames([1942, 1020])',
-    part: "timeToBeat",
+    find: '.select("normally")\n  .findByGames([1942, 1020])',
     run: async (igdb) =>
       Object.fromEntries(await igdb.game_time_to_beats.select("normally").findByGames([1942, 1020])),
   },
+  "first-dates": {
+    find: '.select("human")\n  .sort("date")\n  .limit(1)\n  .findByGames([1942, 1020])',
+    run: async (igdb) =>
+      Object.fromEntries(
+        await igdb.release_dates.select("human").sort("date").limit(1).findByGames([1942, 1020]),
+      ),
+  },
+  subsidiaries: {
+    find: 'igdb.companies.select("name").findBy("parent", [104])',
+    run: async (igdb) => Object.fromEntries(await igdb.companies.select("name").findBy("parent", [104])),
+  },
   family: {
     find: '.select("name", "cover.image_id").family(1942)',
+    run: (igdb) => igdb.games.select("name", "cover.image_id").family(1942),
+  },
+  catalog: {
+    find: '.catalog(1012, { roles: ["developer"] })',
     run: async (igdb) => {
-      const [family, zelda, fromSoftware, ubisoft] = await Promise.all([
-        igdb.games.select("name", "cover.image_id").family(1942),
+      const [zelda, fromSoftware] = await Promise.all([
         igdb.games.select("name").series(106, { subseries: true }),
         igdb.games.select("name").catalog(1012, { roles: ["developer"] }),
-        igdb.games.select("name").catalog(104, { includeSubsidiaries: true }),
       ]);
-      return { family, zelda, fromSoftware, ubisoft };
+      return { zelda, fromSoftware };
     },
   },
   view: {
     find: "const witcher = await gamePage.findById(1942)",
-    part: "witcher",
     run: (igdb) =>
       igdb
         .defineView("games", {
-          select: ["name", "cover.image_id", "platforms.name"],
+          select: ["name", "cover.image_id"],
           with: {
-            timeToBeat: igdb.game_time_to_beats.select("normally", "completely"),
-            characters: igdb.characters.select("name", "mug_shot.image_id"),
-            events: igdb.events.select("name", "start_time"),
+            playtime: igdb.game_time_to_beats.select("normally"),
+            characters: igdb.characters.select("name"),
+            editions: igdb.games.select("name").linkedBy("version_parent"),
           },
         })
         .findById(1942),
   },
   expand: {
-    find: "const withPlatforms = await igdb.expand",
-    run: async (igdb) => {
-      const games = await igdb.games.select("name", "platforms", "genres").limit(500);
-      return igdb.expand(games, "platforms", igdb.platforms.select("name", "abbreviation"));
-    },
+    find: 'const full = await igdb.expand(rows, "platforms"',
+    run: (igdb) =>
+      igdb.expand(
+        [{ title: "The Witcher 3", platforms: [48, 6] }],
+        "platforms",
+        igdb.platforms.select("name"),
+      ),
   },
 };
 

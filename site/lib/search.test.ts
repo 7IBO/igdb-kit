@@ -116,4 +116,8 @@ test("every answer written by hand is a title of the docs", () => {
 test("each result leads somewhere once", () => {
   const seen = pool.filter((i) => i.kind !== "Text").map((i) => `${i.kind} ${i.title} ${i.href}`);
   expect(seen.length - new Set(seen).size).toBe(0);
+  // A section found by its title is not there again for its text.
+  const opened = find(pool, "deleted games").map((i) => i.href);
+  expect(opened).toContain("/guides/local-copy#what-was-deleted");
+  expect(opened.filter((h, i) => opened.indexOf(h) !== i)).toEqual([]);
 });

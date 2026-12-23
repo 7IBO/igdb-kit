@@ -70,6 +70,11 @@ export function isGameLinkField(endpoint: EndpointName, field: string): boolean 
  * gameLink("release_dates"); // "game"
  * gameLink("platforms"); // undefined
  * ```
+ *
+ * A game lists most of these rows in a field of its own (`websites`, `release_dates`, `cover`), but
+ * not those of `characters`, `collection_memberships`, `events`, `game_time_to_beats`,
+ * `game_version_feature_values`, `game_versions`, `logos` and `popularity_primitives`: a copy finds
+ * them by this field alone.
  */
 export function gameLink(endpoint: EndpointName): string | undefined {
   if (endpoint === "search" || !(endpoint in endpoints)) return undefined;

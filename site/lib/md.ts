@@ -86,7 +86,11 @@ const isOpen = (t: string) =>
 const VALUE = /^\s*([{["'`\d-]|null\b|undefined\b|true\b|false\b|=>|→)/;
 const noteHtml = (n: CodeNote, before: string) => {
   const value = /^\s*(?:[{["'`]|-?\d+$|null$|true$|false$)/.test(n.text);
-  const text = esc(n.text).replace(/`([^`]+)`/g, "<code>$1</code>");
+  // The last bracket of a value stays with it: alone on its line, it closed nothing the eye could see.
+  const text = esc(value ? n.text.replace(/ (?=[}\]])/g, "\u00a0") : n.text).replace(
+    /`([^`]+)`/g,
+    "<code>$1</code>",
+  );
   // The // is there for who reads the page without its styles, an assistant or a reader mode.
   return `<span class="cn${value ? " cn-v" : ""}"><span class="cn-s">${before}// </span>${text}</span>`;
 };
@@ -99,14 +103,22 @@ const atDots = (html: string) =>
   html
     .replace(
       />([^<"'`]*)</g,
-      (_, t: string) => `>${t.replace(/(?<=[\w)\]])\.(?=[A-Za-z_]|$)/g, "<wbr>.").replace(/^\./, "<wbr>.")}<`,
+      (_, t: string) =>
+        `>${t.replace(/(?<=\w\w|[)\]])\.(?=[A-Za-z_]|$)/g, "<wbr>.").replace(/^\./, "<wbr>.")}<`,
     )
     .replace(/(\w{8,})(?:<\/span><span[^>]*>)?\((?=(\w+))/g, (call, name: string, first: string) =>
       name.length + first.length > 28 ? `${call}<wbr>` : call,
     );
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
-type Code = Extract<Token, { type: "codespan" }> & { plain?: boolean; defined?: boolean };
+type Code = Extract<Token, { type: "codespan" }> & {
+  /** Keeps no link. */
+  plain?: boolean;
+  /** Opens its definition: its link stands, whatever the part named before. */
+  defined?: boolean;
+  /** Stands under « Table »: one word is an endpoint there, not a field. */
+  table?: boolean;
+};
 /**
  * Four names in a row or more are a list to read, not places to go: they keep
  * no link. A sentence that named 23 tables was a wall of blue (23/12).
@@ -160,7 +172,16 @@ export async function render(
   const marked = new Marked({
     walkTokens(token) {
       if (token.type === "table") {
-        for (const c of token.rows.flat()) plainLists(c.tokens);
+        for (const row of token.rows)
+          row.forEach((c: Tokens.TableCell, at: number) => {
+            plainLists(c.tokens);
+            const head = token.header[at]?.text;
+            for (const t of c.tokens as Code[]) {
+              if (head === "Table") t.table = true;
+              // The code of another library, or of the raw API: its `.where()` is not igdb-kit's.
+              if (head === "Before" || head === "Apicalypse") t.plain = true;
+            }
+          });
         // The head of a column says what it holds, and leads nowhere.
         for (const c of token.header) for (const t of c.tokens) (t as Code).plain = true;
       } else if ("tokens" in token && token.tokens) plainLists(token.tokens);
@@ -207,7 +228,7 @@ export async function render(
           : "";
         return `<div class="codeblock" data-code="${esc(code)}"><div class="cb-head">${file ? `<span class="cb-file">${file}</span>` : `<span>${LANGS[l] ?? "Text"}</span>`}<span class="cb-tools">${run}<button type="button" class="cb-copy" aria-label="Copy the code">Copy</button></span></div>${html}${out}</div>`;
       },
-      codespan({ text: raw, plain, defined }: Code) {
+      codespan({ text: raw, plain, defined, table: named }: Code) {
         // Inline code is text: <img src> or QueryOf<"x"> must show, not render.
         const text = raw
           .replace(/&(?![#\w]+;)/g, "&amp;")
@@ -233,7 +254,7 @@ export async function render(
         // An endpoint named alone, as `release_dates`, opens its reference.
         // One word is more often the field or the option of that name: the
         // option `regions`, where Europe is 1, opened the table where it is 4.
-        if (allEndpoints.includes(text) && (endpoints || text.includes("_")))
+        if (allEndpoints.includes(text) && (endpoints || named || text.includes("_")))
           return once(`/reference/${text}`, shown);
         return shown;
       },
@@ -294,17 +315,18 @@ export async function render(
     (_, head: string, name: string) => `<li class="def" id="fn-${name}"><span class="sig">${head}</span>`,
   );
   // A wide table scrolls inside its own box, never the page.
-  // On a phone each row stacks, every cell under its column's name. With two
+  // On a phone each row stacks, every cell beside its column's name. With two
   // columns the name says nothing more: "Use" came back twelve times in a page.
-  html = html.replace(/<table>([\s\S]*?)<\/table>/g, (t) => {
+  return html.replace(/<table>[\s\S]*?<\/table>/g, (t) => {
     const heads = [...t.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]+>/g, ""));
-    if (heads.length < 3) return t;
-    return t.replace(/<tr>([\s\S]*?)<\/tr>/g, (row) => {
+    if (heads.length < 3) return `<div class="tw">${t}</div>`;
+    const rows = t.replace(/<tr>([\s\S]*?)<\/tr>/g, (row) => {
       let i = 0;
       return row.replace(/<td([^>]*)>/g, (_, a) => `<td${a} data-label="${heads[i++] ?? ""}">`);
     });
+    const label = Math.max(...heads.slice(1).map((h) => h.length));
+    return `<div class="tw" style="--label:${label}ch">${rows}</div>`;
   });
-  return html.replaceAll("<table>", '<div class="tw"><table>').replaceAll("</table>", "</table></div>");
 }
 
 /** The sections of a guide, for « On this page »: its second-level headings. */

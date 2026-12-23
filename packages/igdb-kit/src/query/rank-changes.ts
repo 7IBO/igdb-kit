@@ -62,6 +62,12 @@ function status(change: number | null, before: unknown, after: unknown): RankCha
  * const after = [{ popularity_type: 1, game_id: 1942, rank: 1, value: 0.006 }];
  * rankChanges(before, after); // [{ game_id: 1942, status: "up", change: 2, … }]
  * ```
+ *
+ * Give one computation per type on each side: for yesterday, the rows of the latest `calculated_at`
+ * of each type up to yesterday. Two sides that hold the same computation show every game as
+ * `"same"`. Of a game repeated in a type, the first row counts. Numbers must be numbers: `pg` reads
+ * a `bigint` or `numeric` column as a string. Equal values share a rank (1, 2, 2, 4), so a game can
+ * move a place when others tie around it.
  */
 export function rankChanges(before: Iterable<RankChangeRow>, after: Iterable<RankChangeRow>): RankChange[] {
   const old = byType(before);

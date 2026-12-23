@@ -230,6 +230,7 @@ Registering webhooks with `igdb.webhooks`, and receiving what IGDB sends. From `
 - `delete()`: Removes a webhook.
 - `webhookRouter()`: A router of IGDB deliveries by endpoint and operation, each handler typed by both.
 - `on()`: Handles one endpoint's creates, updates or deletes, or several operations at once.
+- `dispatch()`: Runs the handlers of an event already checked, from `parseWebhook()` (Express, Fastify).
 - `webhookHandler()`: A fetch-style handler for IGDB deliveries.
 - `parseWebhook()`: Checks that a delivery comes from IGDB (its `X-Secret` header) and returns it typed by endpoint and operation.
 

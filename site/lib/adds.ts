@@ -16,8 +16,8 @@ const G = {
   search: "finding-games#a-search-box",
   store: "finding-games#ids-from-a-store",
   match: "finding-games#a-title-alone",
-  family: "linked-data#related-games-family-series-catalog",
-  byGames: "linked-data#rows-that-point-to-games-findbygames-and-findby",
+  family: "linked-data#dlcs-editions-and-series",
+  byGames: "linked-data#rows-that-link-to-a-game",
   popular: "popularity",
   releases: "releases",
   display: "display",
@@ -80,12 +80,12 @@ const BY: Record<string, Add[]> = {
     {
       code: "weightedPopular()",
       text: "Several popularity types mixed with weights.",
-      guide: "popularity#weightedpopular",
+      guide: "popularity#several-measures-at-once",
     },
     {
       code: "rankChanges()",
       text: "What climbed and what fell since a snapshot.",
-      guide: "popularity#rankchanges",
+      guide: "popularity#what-climbs-what-falls",
     },
   ],
   release_dates: [

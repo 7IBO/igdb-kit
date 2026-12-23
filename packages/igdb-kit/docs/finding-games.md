@@ -73,7 +73,9 @@ const known = await igdb.searchAll("souls", {
   select: { game: ["total_rating_count"] },
 });
 
-known.sort((a, b) => (b.game.total_rating_count ?? 0) - (a.game.total_rating_count ?? 0));
+known.sort(
+  (a, b) => (b.game.total_rating_count ?? 0) - (a.game.total_rating_count ?? 0),
+);
 // Dark Souls III, Dark Souls, Dark Souls II…
 ```
 
@@ -105,11 +107,14 @@ Give all the ids at once, even a whole Steam library: igdb-kit splits them into 
 import { ExternalGameSource } from "igdb-kit";
 import { parseStoreUrl } from "igdb-kit/game";
 
-const link = parseStoreUrl("https://store.steampowered.com/app/292030/The_Witcher_3_Wild_Hunt/");
+const link = parseStoreUrl("https://store.steampowered.com/app/292030/The_Witcher_3/");
 // { store: "steam", kind: "app", id: "292030" }
 
-if (link?.store === "steam")
-  await igdb.games.select("name").findByExternalIds(ExternalGameSource.Steam, [link.id]);
+if (link?.store === "steam") {
+  await igdb.games
+    .select("name")
+    .findByExternalIds(ExternalGameSource.Steam, [link.id]);
+}
 ```
 
 An address of GOG or Epic gives a name, `the_witcher_3_wild_hunt`: pass it to `match()`.

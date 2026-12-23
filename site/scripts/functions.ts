@@ -145,6 +145,8 @@ function members(type: ts.Type | undefined, deep = 0, own?: ts.Node): Member[] |
     const node = (d as ts.PropertySignature).type;
     // name = "QueryError", which every error has.
     if (p.name.startsWith("__@") || (ts.isPropertyDeclaration(d) && !node && !about.text)) return [];
+    // A method bound to its object has its own entry.
+    if (ts.isPropertyDeclaration(d) && d.initializer && ts.isArrowFunction(d.initializer)) return [];
     const returns = ts.isMethodSignature(d) || ts.isMethodDeclaration(d);
     const values = !returns && valuesOf(node);
     const calls = deep || returns ? undefined : callsOf(node);
@@ -321,8 +323,12 @@ function entry(symbol: ts.Symbol, name: string, from: string, of?: string): Entr
   let calls = all.filter(
     (d): d is Call => ts.isFunctionDeclaration(d) || ts.isMethodDeclaration(d) || ts.isMethodSignature(d),
   );
-  // const or = (…) => …
-  if (ts.isVariableDeclaration(first) && first.initializer && ts.isArrowFunction(first.initializer))
+  // const or = (…) => …, or a method bound to its object: readonly dispatch = async (…) => …
+  if (
+    (ts.isVariableDeclaration(first) || ts.isPropertyDeclaration(first)) &&
+    first.initializer &&
+    ts.isArrowFunction(first.initializer)
+  )
     calls = [first.initializer as unknown as Call];
   const typed =
     ts.isPropertySignature(first) && first.type ? checker.getTypeFromTypeNode(first.type) : undefined;

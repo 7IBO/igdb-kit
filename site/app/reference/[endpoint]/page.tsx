@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: { params: Promise<{ endpoint:
   return pageMeta(`/reference/${endpoint}`, endpointTitle(endpoint), endpointDescription(endpoint));
 }
 
-/** The guides that start from one table. */
+/** The guides that start from one table, or the part of one that does. */
 const GUIDES: Record<string, string[]> = {
   games: ["display", "finding-games", "queries"],
   search: ["finding-games"],
@@ -96,7 +96,11 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
   const rel = relations(endpoint);
   const group = sideGroups.find((g) => g.endpoints.includes(endpoint))?.label ?? "All endpoints";
   const all = await guides();
-  const g = (GUIDES[endpoint] ?? []).flatMap((slug) => all.find((x) => x.slug === slug) ?? []);
+  const read = (GUIDES[endpoint] ?? []).map((address) => {
+    const guide = all.find((x) => x.slug === address.split("#")[0]);
+    if (!guide) throw new Error(`/reference/${endpoint} names the guide ${address}, which does not exist`);
+    return { href: guideHref(address), title: guide.title };
+  });
   const relationsCard = (
     <section className="card" aria-labelledby="r-h">
       <h2 id="r-h">Relations</h2>
@@ -214,13 +218,13 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
                 <span className="soft">
                   sends POST <Breaks>{`api.igdb.com/v4/${endpoint}`}</Breaks>
                 </span>
-                {g.length > 0 && (
+                {read.length > 0 && (
                   <span className="soft">
                     Guides:{" "}
-                    {g.map((x, i) => (
-                      <span key={x.slug}>
+                    {read.map((x, i) => (
+                      <span key={x.href}>
                         {i ? ", " : ""}
-                        <Link href={x.path}>{x.title}</Link>
+                        <Link href={x.href}>{x.title}</Link>
                       </span>
                     ))}
                   </span>

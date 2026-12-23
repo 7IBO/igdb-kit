@@ -32,7 +32,20 @@ A dot follows a link to another table, in the same request. Every field but `id`
 `exclude()` takes some fields away:
 
 ```ts
-const games = await igdb.games.select("*", "cover.*").exclude("summary", "storyline", "cover.url");
+const games = await igdb.games
+  .select("*", "cover.*")
+  .exclude("summary", "storyline", "cover.url");
+```
+
+To use the same fields in several places, name them once. `ResultOf` gives the type of a row, for the props of a component:
+
+```ts
+import { defineSelection, type ResultOf } from "igdb-kit";
+
+const gameCard = defineSelection("games", "name", "cover.image_id");
+type GameCard = ResultOf<typeof gameCard>; // { id: number; name?: string; cover?: {…} }
+
+const cards = await igdb.games.select(...gameCard).limit(20);
 ```
 
 ## Filtering
@@ -144,7 +157,9 @@ What ends the query says what you get:
 ```ts
 import { Platform } from "igdb-kit";
 
-const onPS5 = igdb.games.select("name").where((g) => g.platforms.any(Platform.PlayStation5));
+const onPS5 = igdb.games
+  .select("name")
+  .where((g) => g.platforms.any(Platform.PlayStation5));
 
 const { data, total } = await onPS5.limit(20).withCount(); // the first page
 for await (const game of onPS5.iterate()) console.log(game.name); // every game

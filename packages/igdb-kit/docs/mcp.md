@@ -69,8 +69,11 @@ An answer is cut at 100,000 characters, with a note that asks for fewer rows, an
 import { createIGDB } from "igdb-kit";
 import { createMcpServer } from "igdb-kit/mcp";
 
-const mcp = createMcpServer(createIGDB({ clientId, clientSecret }), { version: "1.0.0" });
-const answer = await mcp.handle(message); // a JSON-RPC message in, its answer out, undefined for a notification
+const igdb = createIGDB({ clientId, clientSecret });
+const mcp = createMcpServer(igdb, { version: "1.0.0" });
+
+const answer = await mcp.handle(message);
+// a JSON-RPC message in, its answer out: undefined for a notification
 ```
 
 `serveLines(mcp, lines, write)` is the loop over stdio. `cacheTtlMs` sets how long answers are kept.

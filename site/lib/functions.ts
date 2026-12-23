@@ -104,7 +104,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "rows",
         title: "Reading rows",
         lead: "What ends a query on any endpoint. `await` alone gives the rows, 10 by default.",
-        read: ["queries#reading-results", "local-copy#copying-an-endpoint-sync"],
+        read: ["queries#reading-results", "local-copy#the-first-copy"],
         items: [
           "Query.first",
           "Query.firstOrThrow",
@@ -274,7 +274,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "relations",
         title: "Related games",
         lead: "Editions, DLCs, remakes and franchises, read on the rows you already have.",
-        read: ["linked-data#related-games-family-series-catalog"],
+        read: ["linked-data#dlcs-editions-and-series"],
         items: [
           "gameKind gameKindFields",
           "parentGame parentGameFields",
@@ -340,6 +340,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
           "Webhooks.delete",
           "webhookRouter",
           "WebhookRouter.on",
+          "WebhookRouter.dispatch",
           "webhookHandler",
           "parseWebhook",
         ],
@@ -355,7 +356,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "schema",
         title: "Schema",
         lead: "IGDB's endpoints and fields as data, with no request.",
-        read: ["local-copy#the-schema-igdb-kitschema"],
+        read: ["local-copy#create-the-tables"],
         items: [
           "endpointSchema",
           "endpointNames",

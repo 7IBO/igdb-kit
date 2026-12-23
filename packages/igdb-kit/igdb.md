@@ -10,8 +10,6 @@ IGDB belongs to Twitch, so its key is a Twitch application.
 2. [Register an application](https://dev.twitch.tv/console/apps/create): any name, `http://localhost` as the redirect URL, which IGDB does not use, and the client type **Confidential**.
 3. Open it and press **New Secret**. You now have a client id and a client secret. The secret stays on your server.
 
-The API is free. A commercial project first asks partner@igdb.com for a partnership, and tells its users that the data comes from IGDB.com. You may store the data: [IGDB prefers it](https://api-docs.igdb.com/#business-related-faq).
-
 ## Get a token
 
 The key gives a token, which every request carries:
@@ -178,9 +176,9 @@ Build the address from the `image_id`: `https://images.igdb.com/igdb/image/uploa
 
 | Answer | Why | What to do |
 |---|---|---|
-| 400 | The query cannot be read | `cause` says where |
+| 400 | The query cannot be read, or a number is too large, such as a date in milliseconds | `cause` says where |
 | 401 | The token or the client id is wrong, missing or out of date | Ask for a new token |
-| 403 | `limit` is above 500, or your key does not open this endpoint | |
+| 403 | `limit` is above 500, or your key does not open this endpoint | Read 500 rows at a time |
 | 406 | `search` and `sort` together | Keep one |
 | 413 | The answer is larger than 10 MB | Ask for fewer rows, or fewer fields |
 | 429 | Too many requests | Wait a second, then send it again |
@@ -207,6 +205,10 @@ IGDB gave new names to these fields. It still accepts the old ones and mostly ma
 | `popularity_types` | `popularity_source` is now `external_popularity_source` |
 | `release_dates` | `category` is now `date_format`, `region` is now `release_region` |
 | `websites` | `category` is now `type` |
+
+## Terms
+
+The API is free. A commercial project first asks partner@igdb.com for a partnership, and tells its users that the data comes from IGDB.com. You may store the data: [IGDB prefers it](https://api-docs.igdb.com/#business-related-faq). Your key falls under the [Twitch Developer Services Agreement](https://legal.twitch.com/legal/developer-agreement/).
 
 ## Every endpoint and its fields
 

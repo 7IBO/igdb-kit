@@ -67,14 +67,8 @@ test("the examples of the guides and of the README compile", async () => {
       .filter((f) => f.endsWith(".md"))
       .map(async (key) => ({ key, doc: await Bun.file(DOCS + key).text() })),
   );
-  // A loop of the page above gives the table's name.
-  const told = guides.map((g) =>
-    g.key === "local-copy.md" ? { ...g, given: "declare const name: EndpointName;" } : g,
-  );
-  const whole = [...told, { key: "README", doc: await packageFile("README.md") }];
-  const wrong = exampleErrors(whole);
-  // Before and after in one block: two games of the same name.
-  expect(wrong.filter((e) => !/^migrating\.md: Cannot redeclare .*'game'/.test(e))).toEqual([]);
+  const whole = [...guides, { key: "README", doc: await packageFile("README.md") }];
+  expect(exampleErrors(whole)).toEqual([]);
   expect(notImported(whole)).toEqual([]);
 });
 
@@ -87,7 +81,7 @@ test("the files a guide gives make an app that compiles", async () => {
   expect(apps.flatMap(([slug, md]) => appErrors(md).map((e) => `${slug}: ${e}`))).toEqual([]);
   // It reads the files together: a field one of them no longer selects is missed by the other.
   const nextjs = all.find(([slug]) => slug === "nextjs")?.[1] ?? "";
-  expect(appErrors(nextjs.replace('"summary", ', ""))).toEqual([
+  expect(appErrors(nextjs.replace(/"summary",\s*/, ""))).toEqual([
     expect.stringMatching(/^app\/games\/\[slug\]\/page\.tsx:\d+ Property 'summary' does not exist/),
   ]);
 });

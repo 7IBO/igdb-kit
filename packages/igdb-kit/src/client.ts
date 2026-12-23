@@ -167,8 +167,10 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    * Today's PopScore rows, one ranked array per type, to store: IGDB keeps only the latest value of
    * each game and type, so a history is built from your own snapshots. `limit` reads only the most
    * popular rows of each type (`ceil(limit / 500)` requests per type); without it every row is read
-   * (about 700,000 rows: some 145 multiqueries, 40 s at the default rate limit). A type IGDB returns
-   * no rows for is left out. Runs at `background` priority.
+   * (about 700,000 rows: some 145 multiqueries, 40 s at the default rate limit), and three types at
+   * most are held in memory. A type IGDB returns no rows for is left out. Runs at `background`
+   * priority. Each type has its own schedule: Steam's peak players and reviews had not been computed
+   * again since 25 November when checked on 23 December 2026.
    *
    * ```ts
    * const playing = { types: PopularityType.IGDBPlaying, limit: 100 };
@@ -229,6 +231,15 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    * await gamePage.findById(1942); // one multiquery
    * await gamePage.where((g) => g.rating.gte(90)).limit(20); // games, then all their links at once
    * ```
+   *
+   * A view reads like a query and sends nothing before `await`: `where`, `search`, `sort`, `limit`
+   * and `offset`, then `first()`, `findById()`, `findByIds()`, `count()`, `withCount()` or
+   * `iterate()`. By id, the games and the linked rows leave together, in one multiquery for a game
+   * with six links. A list needs the ids of its games first, so it takes a second round.
+   *
+   * A key cannot have the name of a field of games: name the link to `collection_memberships`
+   * `memberships`, not `collections`. A query whose rows point to games by another field than `game`
+   * says which with `linkedBy()`.
    */
   defineView<P extends string = never, W extends ViewLinks = Record<never, never>>(
     endpoint: "games",
@@ -253,6 +264,11 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    * );
    * witcher?.platforms?.[0]; // { id: 169, name: "Xbox Series X|S" }
    * ```
+   *
+   * The rows can be your own, from a database: only the ids under `key` are read. Each entity is one
+   * object, shared by the rows that hold its id, and an id IGDB deleted is dropped. A key IGDB fills
+   * with values, not ids (`tags`, `hypes`, `first_release_date`), throws. For a reference table,
+   * `cache(ttlMs)` on `target` changes the day, and `cache(false)` reads by id.
    */
   expand<T extends object, K extends IdKeys<T>, N extends EndpointName, E>(
     rows: readonly T[],

@@ -39,13 +39,14 @@ const game = await igdb.games
   .findByIdOrThrow(1942);
 
 const release = releaseDate(game, { locale });
+const stores = storeLinks(game, { locale, stores: ["steam", "playstation"] });
 
 const page = {
   title: localizedName(game, locale)?.name,
   cover: imageUrl(game.cover?.image_id, "cover_big"),
   released: release && formatReleaseDate(release, { locale }),
   studios: companies(game).developers.map((studio) => studio.name),
-  stores: storeLinks(game, { locale, stores: ["steam", "playstation"] }).map((link) => link.url),
+  stores: stores.map((link) => link.url),
   score: ratingOf(game, { minCount: 5 })?.value,
   age: ageRating(game, { locale })?.label,
 };

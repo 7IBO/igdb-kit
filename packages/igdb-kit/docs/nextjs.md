@@ -41,7 +41,13 @@ export async function getGame(slug: string) {
   "use cache";
   cacheLife("days");
   return igdb.games
-    .select("name", "summary", "cover.image_id", ...companyFields("name"), ...releaseDateFields())
+    .select(
+      "name",
+      "summary",
+      "cover.image_id",
+      ...companyFields("name"),
+      ...releaseDateFields(),
+    )
     .where((g) => g.slug.eq(slug))
     .first();
 }
@@ -107,7 +113,10 @@ import { igdb } from "@/lib/igdb";
 
 async function PlayedNow() {
   await connection();
-  const top = await igdb.games.select("name").limit(10).popular(PopularityType.IGDBPlaying);
+  const top = await igdb.games
+    .select("name")
+    .limit(10)
+    .popular(PopularityType.IGDBPlaying);
   return <ol>{top.map(({ game }) => <li key={game.id}>{game.name}</li>)}</ol>;
 }
 

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { TOPICS } from "./functions";
-import { guideOrder, guidePath } from "./guides";
+import { guideOrder, guidePath, guideText } from "./guides";
 import { functionTopic, guide, render } from "./md";
 
 const linked = (html: string) => [...html.matchAll(/<a[^>]*href="([^"]+)"/g)].map(([, href = ""]) => href);
@@ -27,6 +27,11 @@ test("a line of code, an option and a list of names keep no link", async () => {
   expect(linked(await render("`platforms`", { endpoints: true }))).toEqual(["/reference/platforms"]);
 });
 
+test("under « Table », one word is an endpoint", async () => {
+  const html = await render("| Table | Rows |\n|---|---|\n| `games` | 397,000, with `platforms` |");
+  expect(linked(html)).toEqual(["/reference/games"]);
+});
+
 test("no page sends its reader to the part they are reading", async () => {
   const lost: string[] = [];
   const read = (at: string, html: string) => {
@@ -40,4 +45,16 @@ test("no page sends its reader to the part they are reading", async () => {
   for (const g of guideOrder) read(guidePath(g), await guide(g));
   for (const t of TOPICS.flatMap((g) => g.topics)) read(`/functions/${t.slug}`, await functionTopic(t.slug));
   expect(lost).toEqual([]);
+});
+
+test("a line of a guide's code fits the page on a computer", async () => {
+  const long: string[] = [];
+  for (const slug of guideOrder)
+    for (const [, block = ""] of (await guideText(slug)).matchAll(/```(?:tsx?|js)\n([\s\S]*?)```/g))
+      for (const line of block.split("\n")) {
+        // A comment goes beside the code, or under it.
+        const code = line.replace(/\s*\/\/ .*$/, "");
+        if (code.length > 88) long.push(`${slug}: ${code.trim()}`);
+      }
+  expect(long).toEqual([]);
 });

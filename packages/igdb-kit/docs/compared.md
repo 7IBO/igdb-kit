@@ -1,101 +1,57 @@
 # igdb-kit and the raw API
 
-What IGDB's API gives you, what you write yourself without igdb-kit, and what igdb-kit does instead. Every line points to the guide that shows it.
-
-- [Requests](#requests): tokens, rate limit, multiqueries, retries, cache
-- [Queries and types](#queries-and-types): typed results, typed filters, names instead of ids
-- [Reading results](#reading-results): one row, a count, a total, every row
-- [Finding games](#finding-games): by text in any language, by store id, by store title
-- [Linked data](#linked-data): editions, DLCs, series, a company's catalog
-- [Ranking and calendars](#ranking-and-calendars): popularity, releases
-- [Showing a game](#showing-a-game): dates, companies, stores, images, languages
-- [Keeping a copy](#keeping-a-copy): sync, webhooks, removed rows
-- [Tools](#tools): MCP server, llms.txt
+You can call IGDB without igdb-kit, from any language: [The raw API](raw-api.md) shows how. For one or two queries that never change, it is enough. An app ends up writing what follows.
 
 ## Requests
 
-| You need | With the raw API | With igdb-kit |
+| You need | Raw API | igdb-kit |
 |---|---|---|
-| A token | POST to Twitch with your client id and secret, store the token, renew it before it expires, retry on 401 | `createIGDB({ clientId, clientSecret })`; the token is fetched and renewed for you |
-| The rate limit | IGDB allows 4 requests a second and 8 open at once, answers 429 above, with no `Retry-After` | A shared limiter at 4 a second and 8 open, that backs off after a 429; Redis shares it across processes ([Limits](client.md#what-igdb-allows)) |
-| Fewer requests | Write a multiquery by hand (10 blocks at most), split it, read each block's result by name | Queries sent in the same tick are grouped into multiqueries automatically ([Send queries together](client.md#send-queries-together)) |
-| Retries | Detect timeouts and 5xx, retry with backoff, never retry a refused body | Retries with backoff, typed errors (`RateLimitError`, `PayloadTooLargeError`, `QueryTimeoutError`...) ([Errors](client.md#errors)) |
-| A cache | Build a key from the body, store the rows, expire them | `cache` option, memory or Redis, reference tables cached for a day ([Keep an answer](client.md#keep-an-answer)) |
-| The browser | Never ship the client secret; write a server route | `igdb-kit/proxy`: a server route the browser client talks to ([From the browser](production.md#from-the-browser)) |
+| A token | Ask Twitch, keep it two months, ask again after a 401 | Done |
+| 4 requests a second at most | A queue, and a wait after a 429 | Done, and shared by several servers [with Redis](production.md#several-servers) |
+| Fewer requests | A multiquery written by hand | [Queries started together](client.md#send-queries-together) leave together |
+| A second try | Tell a timeout from a refusal, then wait longer each time | Done for 30 seconds, then [an error with a name](client.md#errors) |
+| The same answer twice | A cache of your own | [A cache](client.md#keep-an-answer), in memory or in Redis |
+| Data in the browser | A route of your server, since the key is secret | [`igdb-kit/proxy`](production.md#from-the-browser) |
 
-## Queries and types
+## Queries
 
-| You need | With the raw API | With igdb-kit |
+| You need | Raw API | igdb-kit |
 |---|---|---|
-| Know what comes back | Write the type of every response by hand, and keep it in step with `fields` | The result type is inferred from the fields you select, nested relations included ([Queries](queries.md#selecting-fields)) |
-| Avoid wrong fields | A typo in `fields` or `where` comes back as an error, or as an empty result | Field paths are checked at compile time, and again before the request leaves ([Queries](queries.md#selecting-fields)) |
-| Write filters | Write Apicalypse strings: `platforms = (167,48) & rating >= 80` | `g.platforms.any(Platform.PlayStation5).and(g.rating.gte(80))`; each field offers only the operators of its type ([Queries](queries.md#filtering)) |
-| Filter by name | Look the id up first, then filter on it | `g.franchises.named("The Witcher")`, `developedBy("CD Projekt RED")`, or a name a user typed (`g.genres.named("RPG")`); for a table with constants, the constant needs no lookup ([Queries](queries.md#by-name)) |
-| Readable ids | `game_type = 0`, `platforms = 48` | `GameType.MainGame`, `Platform.PlayStation5`, and 32 other tables of named ids ([Queries](queries.md#by-name)) |
-| Dates | Unix seconds; a `Date.now()` in milliseconds silently matches nothing | A `Date`, `"2026-01-01"` or seconds; milliseconds throw ([Queries](queries.md#dates)) |
-| Replaced fields | `where category = 0` still runs and matches nothing | Fields IGDB stopped filling are left out of the types, and throw with their replacement ([Queries](raw-api.md#replaced-fields)) |
-| Common game filters | Combine `game_type`, `version_parent`, `themes`, `game_status`, `release_dates`... yourself | `mainGames()`, `releasedIn()`, `supportsLanguage()`, `playableTogether()` ([Queries](queries.md#filters-made-for-games)) |
+| The type of an answer | Written by hand, for each query | Read from [the fields you select](queries.md#selecting-fields) |
+| No mistake in a field's name | An error, once the query runs | It does not compile |
+| A filter | `name ~ *"zelda"*` | `g.name.contains("zelda")` |
+| An id: PlayStation 5 is 167 | Read IGDB's tables, and copy it | [34 enums](queries.md#by-name), such as `Platform` |
+| A name: “The Witcher” | A first request, for its id | `g.franchises.named("The Witcher")` |
+| A date | A number of seconds | [`"2026-01-01"`](queries.md#dates), or a `Date` |
+| A field that IGDB replaced | `category = 0` gives nothing, and no error | It does not compile, and [says which one to use](raw-api.md#replaced-fields) |
+| Games without DLCs, mods and editions | Conditions on `game_type`, `version_parent`, `themes` and `game_status` | [`g.mainGames()`](queries.md#filters-made-for-games) |
+| A page and the total | Read the `x-count` header | [`withCount()`](queries.md#reading-results) |
+| Every row | Pages, and an id to start each one from | [`iterate()`](queries.md#reading-results) |
 
-## Reading results
+## Games
 
-| You need | With the raw API | With igdb-kit |
+| You need | Raw API | igdb-kit |
 |---|---|---|
-| One row | `limit 1;`, then take `[0]` | `first()`, `findById()`: the row or `null` ([Queries](queries.md#reading-results)) |
-| A count | POST to `/games/count`, read `{ count }` | `count()`: a number |
-| A page and its total | Read the `x-count` header beside the rows | `withCount()`: `{ data, total, offset, limit, hasMore }`, one request |
-| Every row | Page by offset, which gets slower and can skip rows when data changes | `iterate()`: an id cursor, pages sized to stay under IGDB's 10 MB cap |
-| Many ids | Split into lists of 500, send, put the rows back in order | `findByIds(ids)`: batched, in the order given |
+| A search box | For “zelda”, 4 games in 10 are mods | [`searchAll()`](finding-games.md#a-search-box): no mods, and titles in other languages |
+| The games of a Steam library | A query on `external_games`, 500 ids at a time | [`findByExternalIds()`](finding-games.md#ids-from-a-store) |
+| A game from its title in a store | Search, then compare the titles | [`match()`](finding-games.md#a-title-alone), with a score |
+| Its DLCs, editions and series | Six queries | [`family()`](linked-data.md#dlcs-editions-and-series), in one request |
+| The games of a studio | 3 seconds for FromSoftware, no answer for Nintendo | [`catalog()`](linked-data.md#the-games-of-a-series-or-a-studio): 0.1 and 1.6 seconds |
+| The most played | A table of scores, then the games | [`popular()`](popularity.md) |
+| A release calendar | A table with several dates for a game | [`releases()`](releases.md), one line for a game |
+| A date, a studio or a store to show | Pick the right rows, and name their values | [The functions of a game page](display.md) |
+| Another language than English | Your own translations | [Nine languages](languages.md) |
+| A copy in your database | Read what changed, look for what was deleted | [`sync()`](local-copy.md), then `removed()` |
+| IGDB in an AI assistant | IGDB's own server, in beta | [`npx igdb-kit mcp`](mcp.md) |
 
-## Finding games
+## What it asks of you
 
-| You need | With the raw API | With igdb-kit |
-|---|---|---|
-| Search by text | `search` returns the most recently indexed first: for "zelda", 4 in 10 game matches are mods | `searchAll()` leaves out mods, DLCs and editions, ranks exact names first ([Finding games](finding-games.md#a-search-box)) |
-| Titles in other languages | IGDB's index found 26 of 67 localized titles tested | `searchAll()` also reads alternative and localized titles: 56 of 67 ([Finding games](finding-games.md#a-search-box)) |
-| A Steam or GOG library | Query `external_games` by source and uid, then the games | `findByExternalIds(ExternalGameSource.Steam, ids)`: a `Map` by store id ([Finding games](finding-games.md#ids-from-a-store)) |
-| A store title without an id | Search, then compare titles, platforms and years yourself | `games.match({ name, platforms, year })`: candidates with a score ([Finding games](finding-games.md#a-title-alone)) |
-| Duplicate games | Not in the API | `duplicateCandidates()` ([Related games](../functions.md#related-games)) |
+- **To install**: Node.js 20 or later, or Bun. No other package comes with it.
+- **To load**: 36 KB compressed, on your server. In a browser, `imageUrl()` alone takes less than 1 KB, and all the functions of [A game page](display.md) 15 KB.
+- **To leave**: `toApicalypse()` gives the text of any query, ready for the raw API. `igdb.raw()` does the reverse, and sends yours as it is.
 
-## Linked data
+## Next
 
-| You need | With the raw API | With igdb-kit |
-|---|---|---|
-| A game's editions, DLCs, bundles, series | Six queries on `version_parent`, `parent_game`, `bundles`, `collections`... and their merge | `family(id)`: one multiquery ([Linked data](linked-data.md#related-games-family-series-catalog)) |
-| A series | Read `collections`, sub-series and memberships | `series(id, { subseries: true })` |
-| A company's games | Filter on `involved_companies.company.name`: 1 to 3 seconds for a small studio, a timeout after 27 for Nintendo or Ubisoft | `catalog(id)`: 0.2 second for a small studio, 2 for Nintendo's 3,000 games, each with its roles |
-| Rows of several games | One query per game, or a filter per table | `findByGames(ids)`: a `Map` by game ([Linked data](linked-data.md#rows-that-point-to-games-findbygames-and-findby)) |
-| A whole page in one call | Several queries, assembled by hand | Views: a game and its linked rows, typed ([Linked data](linked-data.md#views)) |
-
-## Ranking and calendars
-
-| You need | With the raw API | With igdb-kit |
-|---|---|---|
-| Popular games | Read `popularity_primitives` by type, then the games | `popular(PopularityType.IGDBPlaying)`, `weightedPopular()`, `rankChanges()` ([Popularity](popularity.md)) |
-| A release calendar | Read `release_dates`, handle date precision, regions, statuses, duplicates | `releases({ from, to })` ([Release calendar](releases.md)) |
-
-## Showing a game
-
-| You need | With the raw API | With igdb-kit |
-|---|---|---|
-| A release date to show | Pick the right `release_dates` row, read its precision (year, quarter, month) | Date helpers that follow the user's locale, with no request ([A game page](display.md)) |
-| Developers and publishers | Read `involved_companies` and its flags | Company helpers ([A game page](display.md)) |
-| Store links | Read `websites` and `external_games`, map their types | Store helpers ([A game page](display.md)) |
-| Images | Build `images.igdb.com/.../t_cover_big/<id>.jpg` | Image URL helpers, the hero image and the logo ([A game page](display.md)) |
-| The user's language | Read `game_localizations`, `alternative_names`, translate labels yourself | Localized names and IGDB's labels in 9 languages (`igdb-kit/i18n`) ([Languages](languages.md)) |
-
-## Keeping a copy
-
-| You need | With the raw API | With igdb-kit |
-|---|---|---|
-| A local copy up to date | Page by `updated_at` on every table, handle tables without it | `sync()` ([Local copy](local-copy.md)) |
-| Changes as they happen | Register webhooks, check their secret, parse each payload | `igdb-kit/webhooks` |
-| Deleted rows | Not in the API's rows | `removed()` |
-| Your tables | Write them from the API's docs | `igdb-kit/schema` |
-
-## Tools
-
-| You need | With the raw API | With igdb-kit |
-|---|---|---|
-| IGDB in an assistant | Not provided | `npx igdb-kit mcp`, for Claude Code, Claude Desktop or Cursor ([With an AI](mcp.md)) |
-| Docs an assistant can read | api-docs.igdb.com | `llms.txt` and these guides, shipped in the package |
-| The raw API when you need it | | `igdb.raw(path, body)` sends an Apicalypse body as it is ([Queries](queries.md#reading-results)) |
+- [Getting started](getting-started.md): a first query
+- [Moving to igdb-kit](migrating.md): from `fetch` or another client, one query at a time
+- [The raw API](raw-api.md): to call IGDB yourself

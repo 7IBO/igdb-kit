@@ -1,41 +1,51 @@
 # Popularity
 
-- [`popular()`](#popular): games ranked by one PopScore metric
-- [`weightedPopular()`](#weightedpopular): games ranked by several metrics at once
-- [`popularitySnapshot()`](#popularitysnapshot): rows to store, to build a history
-- [`rankChanges()`](#rankchanges): what rose, fell, entered or left between two snapshots
-
-## popular()
-
-`popular()` ranks games by one of IGDB's PopScore metrics and returns them in that order with their score. The query's fields and filters apply to the games, and its `limit` (10 by default) and `offset` pick the page of the ranking; `sort` throws, since the ranking sets the order:
+IGDB measures how popular a game is in several ways: who plays it, who waits for it, what sells on Steam, what is watched on Twitch. It calls this PopScore. `popular()` ranks the games by one of these measures:
 
 ```ts
-import { GameType, PopularityType, Theme } from "igdb-kit";
+import { PopularityType } from "igdb-kit";
 
 const trending = await igdb.games
   .select("name", "cover.image_id")
-  .where((g) => g.game_type.eq(GameType.MainGame))
+  .where((g) => g.mainGames())
   .limit(20)
-  .popular(PopularityType.IGDBPlaying);                  // { game, value }[]
-const next = await igdb.games.limit(20).offset(20).popular(PopularityType.IGDBPlaying);
+  .popular(PopularityType.IGDBPlaying);
+
+trending[0]; // { game: { id: 17269, name: "Roblox", cover: {…} }, value: 0.0073 }
 ```
 
-The metrics are `IGDBVisits`, `IGDBWantToPlay`, `IGDBPlaying` and `IGDBPlayed`, plus Steam (`Steam24hrPeakPlayers`, `SteamGlobalTopSellers`, `SteamMostWishlistedUpcoming`…) and `Twitch24hrHoursWatched`.
+`where()` filters the games, and `offset(20)` gives the next page. `mainGames()` leaves out DLCs and mods, and adult games too, which rank high in visits.
 
-Popularity rows are read 500 at a time until enough games pass the filter. The games a filter matches are counted along with the first page: if it falls short and they are at most 10,000, their own rows are read instead, which gives the exact ranking in a few requests (the 20 most visited games released only on Switch 2 take 4 requests, where reading rows in value order found 14 of them in 20). Above 10,000 games, reading stops after `maxRows` rows (5000 by default, or the rows up to a deeper page), and the list is then shorter than the page if those rows did not hold enough of the games. Pass `incomplete: "throw"` to get a `QueryError` instead, which says how many games it found:
+`value` has no unit: it compares two games within one measure.
+
+## Which measure
+
+| `PopularityType` | What it counts |
+|---|---|
+| `IGDBPlaying` | The “Playing” lists of IGDB's users: 27,000 games |
+| `IGDBPlayed` | Their “Played” lists: 98,000 games |
+| `IGDBWantToPlay` | Their “Want to play” lists: 108,000 games |
+| `IGDBVisits` | The visits on igdb.com: 165,000 games |
+| `Twitch24hrHoursWatched` | The hours watched on Twitch in a day: 19,000 games |
+| `SteamGlobalTopSellers` | The sales on Steam: 8,600 games |
+| `SteamMostWishlistedUpcoming` | The Steam wishlists, before the release: 4,900 games |
+| `Steam24hrPeakPlayers`, `SteamPositiveReviews`, `SteamNegativeReviews`, `SteamTotalReviews` | Not updated since 25 November 2026 |
+
+IGDB computes most of them again each day. The numbers of games are those of 23 December 2026.
+
+The games people wait for are the most wanted among those that are not out:
 
 ```ts
-import { PopularityType, Theme } from "igdb-kit";
-
-const page = await igdb.games
-  .where((g) => g.themes.any(Theme.Horror))
+const awaited = await igdb.games
+  .select("name", "first_release_date")
+  .where((g) => g.first_release_date.gt(new Date()))
   .limit(20)
-  .popular(PopularityType.IGDBVisits, { maxRows: 20_000, incomplete: "throw" });
+  .popular(PopularityType.IGDBWantToPlay);
 ```
 
-## weightedPopular()
+A filter that matches 10,000 games or fewer always gives a full page. Above that, `popular()` stops after 5,000 rows and the page can be shorter: `maxRows` reads further.
 
-`weightedPopular()` ranks by several metrics at once, paged the same way. Their scales differ by orders of magnitude (IGDB visits top at 0.005, Steam peak players at 0.19), so each is divided by its top value before weighting:
+## Several measures at once
 
 ```ts
 import { PopularityType } from "igdb-kit";
@@ -43,42 +53,44 @@ import { PopularityType } from "igdb-kit";
 const top = await igdb.games
   .select("name")
   .limit(20)
-  .weightedPopular({ [PopularityType.IGDBWantToPlay]: 0.5, [PopularityType.Steam24hrPeakPlayers]: 0.5 });
-// { game, score, values: { 2: 0.0019, 5: null } }[]
+  .weightedPopular({
+    [PopularityType.IGDBPlaying]: 0.5,
+    [PopularityType.Twitch24hrHoursWatched]: 0.5,
+  });
+// { game, score, values: { 3: 0.0073, 34: 0 } }[]
 ```
 
-`values` holds each metric's raw value, and `null` when IGDB has no row for the game: a third of the 500 most played games have no Steam row, which is not the same as a measured 0. Such a game scores 0 for that metric. Negative weights lower a score (`SteamNegativeReviews: -0.2`).
+Each measure is brought to the same scale, then multiplied by its weight. `values` keeps the raw ones, with `null` for a game that IGDB does not measure there.
 
-Each round reads 500 rows per positively weighted metric, then the other metrics and the games of the new ids, in about 2 multiqueries; it stops as soon as no unread game can enter the top, usually after one round. As with `popular()`, the games a filter matches are counted during the first round: if it does not settle the top and they are at most 10,000, their own rows are scored instead. Otherwise, without a filter too, each metric stops after `maxRows` rows (5000 by default), and a game not read could then still belong in the top, such as one that ranks high in several metrics without leading any of them: `incomplete: "throw"` throws in that case.
+## What climbs, what falls
 
-## popularitySnapshot()
-
-IGDB keeps only the latest value of each game and metric, so a trend needs your own history. `popularitySnapshot()` returns rows ready to store, one ranked array per metric:
+IGDB keeps today's values only. To say that a game climbs, store the ranking each day, then compare two days:
 
 ```ts
+// Each day: the first 1,000 games of each measure, in 3 requests
 for await (const rows of igdb.popularitySnapshot({ limit: 1000 })) {
-  await db.insertPopularity(rows); // { game_id, popularity_type, value, rank, calculated_at, external_popularity_source }[]
+  await db.savePopularity(rows); // { game_id, popularity_type, value, rank, calculated_at }[]
 }
 ```
 
-A metric IGDB returns no rows for is left out, which happened to Steam's for a while on two mornings. Key the history on `game_id`, `popularity_type` and `calculated_at`: each metric is recomputed on its own schedule (IGDB's daily, Steam's and Twitch's on other days), so running a snapshot twice the same day stores nothing new. A metric can also go weeks without one: Steam's peak players and reviews had not been recomputed since 25 November when checked on 9 December 2026.
-
-`limit` reads the 1000 most popular rows of each of the 11 metrics in 3 requests. Without it, every row (about 700,000) is read in id order: the metrics are counted, then each one's pages are requested at once, two metrics at a time, for about 145 multiqueries and 40 seconds at the default rate limit. Three metrics are held in memory at most. `types` picks the metrics.
-
-## rankChanges()
-
-`rankChanges(before, after)` compares two stored snapshots, such as yesterday's and today's, and sends no request. It reads `game_id`, `popularity_type`, `rank` and `value` of each row, as numbers (convert a `bigint` or `numeric` column, which `pg` reads as a string), and returns one entry per game and metric:
-
 ```ts
-import { PopularityType, rankChanges } from "igdb-kit";
+import { rankChanges } from "igdb-kit";
 
-const moves = rankChanges(await db.popularityOn(yesterday), await db.popularityOn(today));
-// { game_id, popularity_type, status, change, before: { rank, value } | null, after: { rank, value } | null }[]
-const risers = moves
-  .filter((m) => m.popularity_type === PopularityType.IGDBPlaying)
-  .filter((m) => m.status === "entered" || (m.change ?? 0) >= 10); // a game entering the stored top has no change
+const before = await db.popularityOn(yesterday);
+const after = await db.popularityOn(today);
+
+const moves = rankChanges(before, after);
+// { game_id, popularity_type, status, change, before: { rank, value }, after: { rank, value } }[]
+
+const climbing = moves.filter((m) => m.status === "entered" || (m.change ?? 0) >= 10);
 ```
 
-`status` is `"up"`, `"down"` or `"same"` for a game in both snapshots, with `change` the places gained (5 for a game from 12th to 7th, negative for a fall). It is `"entered"` or `"left"` for a game in one of them, with `change` null: for snapshots read with `limit`, that means it entered or left the stored top, not IGDB's ranking. Entries come metric by metric, in the order of `after`, ranked by their rank in `after`, then the games that left by their rank in `before`.
+`status` is `"up"`, `"down"`, `"same"`, `"entered"` or `"left"`, and `change` the number of places gained.
 
-Each side should hold one computation per metric: yesterday's snapshot is the latest `calculated_at` of each metric up to yesterday. A game repeated for one metric keeps its first row. A metric found in only one snapshot is left out, rather than every one of its games seeming to enter or leave: IGDB sometimes returns no rows for a metric (see above). Since each metric is recomputed on its own schedule, compare snapshots of different `calculated_at` for a metric to see a move; two snapshots of the same computation show every game as `"same"`. Tied values share a rank (1, 2, 2, 4), so a game can move a place when others tie or untie around it.
+Take `game_id`, `popularity_type` and `calculated_at` as the key of your table: a ranking that IGDB did not compute again is then stored once.
+
+## Next
+
+- [Release calendar](releases.md): what comes out, day by day
+- [A game page](display.md): the cover, the date and the score of each game of the list
+- [Local copy](local-copy.md): the games themselves in your database

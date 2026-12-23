@@ -1,128 +1,125 @@
 # Linked data
 
-- [Rows that point to games: `findByGames()` and `findBy()`](#rows-that-point-to-games-findbygames-and-findby)
-- [Related games: `family()`, `series()`, `catalog()`](#related-games-family-series-catalog)
-- [Views](#views): a game and its linked data in one typed result
-- [Expanding ids later: `expand()`](#expanding-ids-later-expand)
-- [Reusable selections](#reusable-selections)
+IGDB spreads a game over many tables: its cover is in `covers`, its playtime in `game_time_to_beats`. How to read them depends on which side holds the link:
 
-## Rows that point to games: findByGames() and findBy()
+| You want | Use |
+|---|---|
+| What the game links to: its cover, its platforms, its genres | A dot in `select()`: `"cover.image_id"` |
+| What links to the game: its playtime, its characters, its events | `findByGames()` |
+| Its DLCs, its editions, its series | `family()` |
+| The games of a series, of a studio | `series()`, `catalog()` |
+| Several of these in one answer | `defineView()` |
 
-Many endpoints point to games without the game pointing back: time to beat and popularity carry a `game_id`, and characters, events, collections and franchises list their `games`. `findByGames()` fetches them for a list of games, grouped by game id. It works on every endpoint with a `game`, `game_id` or `games` field (`GameLinkedEndpoint`), such as `release_dates`, `websites`, `language_supports`, `external_games` or `involved_companies`:
+The dot is in [Selecting fields](queries.md#selecting-fields). The rest is here.
+
+## Rows that link to a game
+
+A game has no field for its playtime: `game_time_to_beats` has one for the game. `findByGames()` reads such a table for a list of games:
 
 ```ts
-const timeToBeat = await igdb.game_time_to_beats.select("normally").findByGames([1942, 1020]);
-timeToBeat.get(1942); // [{ id: 432, normally: 254778 }]: seconds, about 71 h
-timeToBeat.get(1020); // []: no time to beat, the case for most games
+const times = await igdb.game_time_to_beats
+  .select("normally")
+  .findByGames([1942, 1020]);
 
-const firstDates = await igdb.release_dates.select("human", "platform").sort("date").limit(1).findByGames(ids);
+times.get(1942); // [{ id: 432, normally: 258675 }]: in seconds, about 72 hours
 ```
 
-- Every requested id is in the map, with an empty array when nothing points to the game.
-- The query's `where` applies, and its `sort` and `limit` apply to each game's rows. The sort field does not need to be selected: it is requested to sort, and left out of the rows. Every row comes back, not just the first 10. A row linked to several of the games, such as a character, is listed under each of them.
-- Regional covers have no `game` (their game localization points to them), so `covers.findByGames()` misses them: read them with [`localizedCover()`](languages.md). `covers.findByGames()` returns the main cover and the alternative, square and historical ones, which `image_type` tells apart.
-- Ids are sent 500 per query and pages of 500 rows are read until the end, all batched. A page that comes back full is split using the count, which IGDB sends with a page that went out alone (a count request follows a page packed into a multiquery), so the 9,000 language rows of 500 games take two rounds of requests instead of 18 one after the other. A page IGDB refuses for its size is asked again in halves, as in [`findByIds()`](queries.md#reading-results), and so is a page of 100 games or more (of 100 rows or more for a single game) that gets no answer in time.
+The games are asked together: one request here for two games, and one for 500. A game that nothing links to has an empty list.
 
-`findBy(field, ids)` does the same through any relation or `..._id` field, on every endpoint. Most of IGDB's links have no field back (95 of 153): a game's editions point to it with `version_parent` while it lists none of them, mods and updates point to it with `parent_game`, and a bundle's content points to it with `bundles`:
+`sort()` and `limit()` count for each game. This gives the first release of each one:
 
 ```ts
-const editions = await igdb.games.select("name", "version_title").findBy("version_parent", [1942, 119133]);
-editions.get(1942); // Game of the Year, Complete and Collector's editions
-const subsidiaries = await igdb.companies.select("name").findBy("parent", [104]); // Ubisoft's 61 studios
+const first = await igdb.release_dates
+  .select("human")
+  .sort("date")
+  .limit(1)
+  .findByGames([1942, 1020]);
 ```
 
-## Related games: family, series, catalog
-
-Three `igdb.games` methods read what a game, a series or a company is linked to, with the fields of the query on every game, in release order (undated games last):
+`findBy()` does the same with any other link, such as the studios that Ubisoft owns:
 
 ```ts
-const family = await igdb.games.select("name", "cover.image_id").family(1942); // 1 multiquery of 6 blocks, null for an unknown id
+const studios = await igdb.companies.select("name").findBy("parent", [104]);
+
+studios.get(104); // 61 companies: Ubisoft Montreal, Ubisoft Annecy…
+```
+
+## DLCs, editions and series
+
+`family()` gives every game tied to one, in one request, each with the fields you select:
+
+```ts
+const family = await igdb.games.select("name", "cover.image_id").family(1942);
+
+family?.children; // [{ game, relation: "dlc" }, { game, relation: "expansion" }…]
 family?.editions; // Game of the Year, Complete, Collector's
-family?.children; // [{ game, relation: "dlc" | "expansion" | "mod" | "update" | "remake" | "port"... }]
-family?.bundles; // the bundles that contain it; `contents` lists a bundle's games
-family?.series; // [{ collection: { id: 62, name: "The Witcher" }, games: [{ game, spinoff }] }]
-family?.parent; // { id, relation: "edition" | "dlc"..., title } for an edition or a DLC, null here
-
-const zelda = await igdb.games.select("name").series(106, { subseries: true }); // 62 games, 2 requests
-const fromSoftware = await igdb.games.select("name").catalog(1012, { roles: ["developer"] }); // about 160 games
-const ubisoft = await igdb.games.select("name").catalog(104, { includeSubsidiaries: true }); // its studios too
+family?.bundles; // what it is sold in: The Witcher 3 + Dark Souls III
+family?.series; // [{ collection: { id: 62, name: "The Witcher" }, games: […] }]
+family?.parent; // null here: a DLC or an edition has its game
 ```
 
-- **`family()`** finds what the game's own fields can't show: its editions, and the mods, episodes, seasons, packs and updates that no list of the game holds. [`relatedGames()`](display.md#more-for-the-page) in `igdb-kit/game` reads the lists it does have, with no request.
-- **`series()`** reads a series, the editorial line (`collections`, with sub-series, story arcs and spin-off series). A franchise is a wider universe, with editions, packs and crossovers, that `g.franchises.named("Zelda")` filters on.
-- **`catalog()`** reads `involved_companies` once with each game's roles, about ten times faster than `developedBy()` or `publishedBy()` filters, which stay the way to combine a company with other conditions.
+The game's own fields (`dlcs`, `expansions`, `remakes`) tell less: they have neither its editions nor its mods.
 
-These methods read whole lists, so `where`, `search`, `sort`, `limit` and `offset` throw.
+## The games of a series or a studio
 
-To attach the same games to a view, link a `games` query by its field with `linkedBy()`:
+```ts
+const zelda = await igdb.games.select("name").series(106, { subseries: true });
+const fromSoftware = await igdb.games
+  .select("name")
+  .catalog(1012, { roles: ["developer"] });
+
+zelda[0]; // { game: { id: 1022, name: "The Legend of Zelda" }, collection: {…}, spinoff: false }
+fromSoftware[0]; // { game: { id: 7422, name: "King's Field" }, roles: ["developer"], companies: [1012] }
+```
+
+Both take an id, from `collections` or from `companies`, and read the whole list from the first game to the last: they refuse `where()`, `sort()` and `limit()`. To add a condition, filter the games instead, with `g.developedBy("FromSoftware")` or `g.collections.named("The Legend of Zelda")`.
+
+A franchise is wider than a series: `g.franchises.named("The Legend of Zelda")` also keeps packs and crossovers.
+
+## All in one answer
+
+A view puts linked rows beside each game, under the names you choose:
 
 ```ts
 const gamePage = igdb.defineView("games", {
-  select: ["name"],
+  select: ["name", "cover.image_id"],
   with: {
-    editions: igdb.games.select("name", "version_title").linkedBy("version_parent"),
-    children: igdb.games.select("name", "game_type").linkedBy("parent_game"),
-  },
-});
-```
-
-## Views
-
-A view attaches linked data to games under names you choose, with a type for the whole result:
-
-```ts
-const gamePage = igdb.defineView("games", {
-  select: ["name", "cover.image_id", "platforms.name"],
-  with: {
-    timeToBeat: igdb.game_time_to_beats.select("normally", "completely"),
-    characters: igdb.characters.select("name", "mug_shot.image_id"),
-    events: igdb.events.select("name", "start_time"),
+    playtime: igdb.game_time_to_beats.select("normally"),
+    characters: igdb.characters.select("name"),
+    editions: igdb.games.select("name").linkedBy("version_parent"),
   },
 });
 
-const witcher = await gamePage.findById(1942); // 1 request: the game and its 3 links in one multiquery
-// { id; name?; cover?; platforms?; timeToBeat: {...}[]; characters: {...}[]; events: {...}[] } | null
-const pages = await gamePage.findByIds(ids);
-const top = await gamePage.where((g) => g.rating.gte(90)).sort("rating", "desc").limit(20);
-const found = await gamePage.search("zelda").limit(5);
-const { data, total } = await gamePage.where((g) => g.developedBy("Nintendo")).limit(20).withCount();
-const count = await gamePage.where((g) => g.rating.gte(90)).count(); // games only, one request
-for await (const game of gamePage.where((g) => g.rating.gte(90)).iterate()) {
-  // every game, in id order: a page of games, then the links of the whole page at once
-}
+const witcher = await gamePage.findById(1942); // one request
+
+witcher?.characters[0]; // { id: 1453, name: "Geralt of Rivia" }
+witcher?.editions.length; // 3
 ```
 
-Like a query, a view sends nothing before it is awaited, and neither do `findById()`, `findByIds()`, `first()` and `withCount()`: pass `signal` or `priority` to their `execute()`. `iterate()` takes them among its options, with `pageSize`, as `Query.iterate()` does.
+`linkedBy()` names the field that links, when it is not `game`.
 
-`findById()` and `findByIds()` send the games and the linked queries together: a game with 6 links costs one multiquery (22 KB for The Witcher 3). `findByIds()` returns each game once, in the order given. A list or a search needs the game ids first, so it takes one more request; a `search` is always sent alone. A key can't hide a game field, so name the link to `collection_memberships` `memberships`, not `collections`.
-
-## Expanding ids later: expand()
-
-`expand()` replaces ids you already have with the entities they point to, in one batched call. Ids are deduplicated across rows:
+A view reads like a query, with `where()`, `search()`, `sort()`, `limit()` and `withCount()`. A list then takes a second round of requests: the games first, then their rows.
 
 ```ts
-const games = await igdb.games.select("name", "platforms", "genres").limit(500);
-const withPlatforms = await igdb.expand(games, "platforms", igdb.platforms.select("name", "abbreviation"));
-// platforms?: { id: number; name?: string; abbreviation?: string }[]
+const known = await gamePage.sort("total_rating_count", "desc").limit(20);
 ```
 
-Each entity is one shared object across rows. Ids of rows that no longer exist are dropped: an event can list a deleted game.
+## Ids you already have
 
-Reference tables are loaded whole and kept a day in the client's cache, so expanding them again costs no request. These tables are `platforms`, `genres`, `themes`, `game_modes`, `player_perspectives`, `languages`, `regions`, `game_types`, `release_date_statuses` and the others in `REFERENCE_ENDPOINTS`. Change the duration with the target's `cache(ttlMs)`, or fetch by id with `cache(false)`.
-
-A key that IGDB fills with values rather than ids (`tags`, `hypes`, `first_release_date`) throws; keys of your own rows are accepted.
-
-## Reusable selections
-
-`defineSelection()` names a set of fields, checked like `select()`, and `ResultOf<>` gives the type of a selection, a query or a view:
+`expand()` replaces the ids of your own rows with what they stand for:
 
 ```ts
-import { defineSelection, type ResultOf } from "igdb-kit";
+const rows = [{ title: "The Witcher 3", platforms: [48, 6] }]; // from your database
 
-export const gameCard = defineSelection("games", "name", "cover.image_id", "platforms.abbreviation");
-export type GameCard = ResultOf<typeof gameCard>;
+const full = await igdb.expand(rows, "platforms", igdb.platforms.select("name"));
 
-const games = await igdb.games.select(...gameCard, "summary").limit(10);
-const gamePage = igdb.defineView("games", { select: [...gameCard, "storyline"], with: { /* ... */ } });
-type GamePage = ResultOf<typeof gamePage>;
+full[0]?.platforms; // [{ id: 48, name: "PlayStation 4" }, { id: 6, name: "PC (Microsoft Windows)" }]
 ```
+
+IGDB's short tables (platforms, genres, themes) are read once a day: the next calls send nothing.
+
+## Next
+
+- [A game page](display.md): turn these rows into a date, a studio, a playtime
+- [Queries](queries.md): the filters and the traps
+- [Local copy](local-copy.md): the same tables in your own database

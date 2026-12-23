@@ -20,7 +20,9 @@ import { createIGDB } from "igdb-kit";
 import { redisCache, redisLimiter, redisTokenStore } from "igdb-kit/redis";
 import { createClient } from "redis";
 
-const redis = await createClient({ url: process.env.REDIS_URL }).on("error", console.error).connect();
+const redis = await createClient({ url: process.env.REDIS_URL })
+  .on("error", console.error)
+  .connect();
 const clientId = process.env.TWITCH_CLIENT_ID!;
 
 export const igdb = createIGDB({
@@ -91,8 +93,12 @@ const igdb = createIGDB({
   clientId,
   clientSecret,
   hooks: {
-    onRequest: (r) => console.log(r.path, r.status, `${r.durationMs} ms`, r.cached ? "cached" : ""),
-    onAuthError: ({ error, expiresAt }) => alertMe(error.message, expiresAt), // send yourself a message
+    onRequest: (r) => {
+      console.log(r.path, r.status, `${r.durationMs} ms`, r.cached ? "cached" : "");
+    },
+    onAuthError: ({ error, expiresAt }) => {
+      alertMe(error.message, expiresAt); // send yourself a message
+    },
   },
 });
 ```

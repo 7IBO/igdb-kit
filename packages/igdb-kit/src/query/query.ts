@@ -788,29 +788,50 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   }
 
   /**
-   * Every match, page by page, to copy an endpoint into your own storage. Pass `since` (the time you
-   * started the previous sync: a `Date`, an ISO string or Unix seconds, like IGDB's `updated_at`) to
-   * get only what changed since then. The first page goes out with the
-   * count, in one multiquery. The other pages are then requested in parallel, which automatic
-   * batching packs into multiqueries: each asks for the matches after a row read already, skipping
-   * those the pages in between hold (`offset`), so pages come back full wherever the ids lie. Each
-   * page starts on the last row of the previous one: when matches change during the sync and a page
-   * starts further, the rows in between are read again with an id cursor, so none is missed. At most
-   * `concurrency` pages are requested or waiting at once, about 64 MB. Requests default to
-   * `background` priority so they wait behind interactive ones. Pages arrive in id order. With `ids`,
-   * a page asks for its rows by id instead: the first alone, then up to `concurrency` at once.
+   * Every match, page by page, to copy an endpoint into your own storage.
    *
    * ```ts
    * for await (const page of igdb.games.select("*").sync({ since: "2026-12-01" })) {
-   *   await db.upsertGames(page); // up to 500 games
+   *   await db.saveGames(page); // up to 500 games
    * }
    * ```
+   *
+   * Pass `since` to get only what changed: ten minutes before the previous sync started, since
+   * `updated_at` follows IGDB's clock and a row can change while a sync reads. Pages arrive in id
+   * order, at `background` priority, so interactive queries pass first. With `ids`, a page asks for
+   * its rows by id instead: the first alone, then up to `concurrency` at once. An empty `ids` gives
+   * nothing, without a request. In a loop over table names, `since` is accepted when every table of
+   * the list has an `updated_at`.
+   *
+   * A sync that stopped halfway goes on from the last id it saved, with the same `since`:
+   *
+   * ```ts
+   * const { lastId, since } = await db.checkpoint("games");
+   * const rest = igdb.games.select("*").where((g) => g.id.gt(lastId));
+   * for await (const page of rest.sync({ since })) {
+   *   await db.saveGames(page); // and the id of its last game, in the same transaction
+   * }
+   * ```
+   *
+   * The next `since` then comes from the time the stopped sync started, not from the restart.
+   *
+   * How it reads: the first page goes out with the count, the others in parallel, grouped in
+   * multiqueries. Each starts on the last row of the previous one: when rows are added or removed
+   * meanwhile, the ones in between are read again, so none is missed. A page IGDB refuses for its
+   * size, or that gets no answer in time, is asked again in halves. Any error that lasts ends the
+   * sync. All 79,000 companies with two fields take 17 requests and 5 seconds; the 397,000 games
+   * with every field, about 265 requests, 90 seconds and 770 MB (December 2026).
    */
   async *sync(
     options: SyncOptions &
       ("updated_at" extends keyof Endpoints[N]
         ? {
-            /** Only the rows whose `updated_at` is at or after this date. */
+            /**
+             * Only the rows whose `updated_at` is at or after this date. 23 endpoints have no
+             * `updated_at`, and refuse it: `covers`, `screenshots`, `artworks`, `websites`,
+             * `game_videos`, `alternative_names`, `age_ratings`, `platform_versions`, `search`…
+             * Read their rows by `ids`.
+             */
             since?: DateInput | undefined;
           }
         : { since?: never }) = {},
@@ -1609,6 +1630,10 @@ export class GameLinkedQuery<N extends GameLinkedEndpoint, R = { id: number }> e
    * Every requested id is in the map, with an empty array when nothing points to it (most games have
    * no time to beat). A row linked to several of the games is under each of them. Ids are split by
    * 500 and pages of 500 rows are read until the end, sent together so batching packs them.
+   *
+   * `covers.findByGames()` gives the main cover and the alternative, square and historical ones, which
+   * `image_type` tells apart. The covers of a region belong to a localized title, not to the game:
+   * read them with `localizedCover()`.
    *
    * ```ts
    * const dates = await igdb.release_dates

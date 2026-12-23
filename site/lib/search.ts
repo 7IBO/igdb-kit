@@ -24,13 +24,18 @@ export const SAID: [typed: string[], titles: string[]][] = [
   // Arriving
   [["igdb", "what is igdb", "home"], ["Getting started"]],
   [["install", "setup", "quick start", "quickstart", "tutorial", "introduction", "npm"], ["Getting started"]],
+  [["node", "node.js", "nodejs", "bun", "deno", "express", "typescript"], ["Getting started"]],
   [
-    ["node", "node.js", "nodejs", "bun", "deno", "express", "typescript", "dependencies", "bundle size"],
-    ["Getting started"],
+    ["dependencies", "bundle size", "weight", "requirements", "node version", "lock in", "uninstall"],
+    ["What it asks of you", "Getting started"],
   ],
   [
-    ["sdk", "wrapper", "library", "why igdb-kit"],
+    ["sdk", "wrapper", "library"],
     ["Getting started", "igdb-kit and the raw API"],
+  ],
+  [
+    ["why igdb-kit", "comparison", "alternatives", "with or without igdb-kit"],
+    ["igdb-kit and the raw API", "Getting started"],
   ],
   [["nextjs", "react", "app router", "server components", "website"], ["Next.js"]],
   [
@@ -64,6 +69,14 @@ export const SAID: [typed: string[], titles: string[]][] = [
   ],
   [["chatgpt", "claude", "cursor", "copilot", "ai", "llm", "llms.txt", "agents.md"], ["With an AI"]],
   [["migrate", "migration"], ["Moving to igdb-kit"]],
+  [
+    ["igdb-api-node", "apicalypse npm", "apicalypse library"],
+    ["From igdb-api-node", "Moving to igdb-kit"],
+  ],
+  [
+    ["axios", "fetch"],
+    ["Send a request", "From fetch"],
+  ],
   [["upgrade", "breaking changes", "release notes", "what's new", "versions"], ["Changelog"]],
   // Running
   [
@@ -81,6 +94,18 @@ export const SAID: [typed: string[], titles: string[]][] = [
   [
     ["database", "dump", "store games", "download games", "copy games", "mirror", "backup", "sql", "csv"],
     ["Local copy", "sync()"],
+  ],
+  [
+    ["cron", "daily update", "nightly", "what changed", "updated games", "recent changes", "since"],
+    ["Each day, what changed", "sync()"],
+  ],
+  [
+    ["deleted games", "deleted", "removed games", "game disappeared"],
+    ["What was deleted", "removed()"],
+  ],
+  [
+    ["create table", "database schema", "columns", "prisma", "drizzle"],
+    ["Create the tables", "endpointSchema()"],
   ],
   // Errors
   [
@@ -146,6 +171,22 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["Linked data", "Selecting fields"],
   ],
   [
+    ["n+1", "one query per game", "many games at once", "bulk"],
+    ["Rows that link to a game", "findByGames()", "Send queries together"],
+  ],
+  [
+    ["dlc", "dlcs", "expansion", "expansions", "edition", "editions", "remake", "remakes", "remaster"],
+    ["DLCs, editions and series", "family()", "gameKind()"],
+  ],
+  [
+    ["series", "saga", "sequels"],
+    ["The games of a series or a studio", "series()", "Collections"],
+  ],
+  [
+    ["reuse fields", "type of a row", "typescript type", "infer type"],
+    ["Selecting fields", "defineSelection()"],
+  ],
+  [
     ["enum", "enums", "constants", "ids", "id to name", "ids to names", "list of ids"],
     ["Enums", "label()"],
   ],
@@ -168,8 +209,16 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["Release calendar", "releases()"],
   ],
   [
-    ["trending", "popular", "popular games", "most played", "top games", "best sellers"],
+    ["trending", "popular", "popular games", "most played", "top games", "best sellers", "popscore"],
     ["Popularity", "popular()"],
+  ],
+  [
+    ["most anticipated", "most wanted", "most awaited", "hype", "hypes", "wishlist", "want to play"],
+    ["Which measure", "popular()", "games.hypes"],
+  ],
+  [
+    ["rising", "climbing", "trend history", "popularity history"],
+    ["What climbs, what falls", "popularitySnapshot()", "rankChanges()"],
   ],
   [
     ["top rated", "best games", "score", "metacritic", "rating of a game"],
@@ -396,7 +445,14 @@ function top(pool: Item[], kinds: string[], of: (i: Item) => number | null) {
   return groups.sort((a, b) => a.at - b.at).flatMap((g) => g.list.map((h) => h.i));
 }
 
+/** A part that a line of the list opens already is not listed again for its text. */
 export function find(pool: Item[], text: string): Item[] {
+  const list = results(pool, text);
+  const open = new Set(list.flatMap((i) => (i.kind === "Text" ? [] : [i.href])));
+  return list.filter((i) => i.kind !== "Text" || !open.has(i.href));
+}
+
+function results(pool: Item[], text: string): Item[] {
   const w = text.toLowerCase().trim().replace(/^\./, "").replace(/\(.*$/, "").replace(/\s+/g, " ");
   if (!w)
     return KINDS.flatMap((k) =>
@@ -440,7 +496,7 @@ export function find(pool: Item[], text: string): Item[] {
         .map((x) => ({ x: x.w, hits: names.filter((i) => (rank(i, x) ?? 9) <= 2).length }))
         .filter((a) => a.hits)
         .sort((a, b) => a.hits - b.hits);
-      if (alone) return [...find(pool, alone.x).filter((i) => i.kind !== "Text"), ...found];
+      if (alone) return [...results(pool, alone.x).filter((i) => i.kind !== "Text"), ...found];
     }
   }
   if (found.length) return found;
