@@ -1609,7 +1609,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * It looks in names, alternative names and localized titles. Trademark signs, punctuation,
    * accents and case do not count (kana keep their voicing marks: ガ is not カ), "VII" reads as "7",
    * and the title is also tried without its edition or platform label (`" - GOTY Edition"`,
-   * `"(PS5)"`). Equal scores go to full games before DLCs and packs, to games before their
+   * `"PS5 Version"`). Equal scores go to full games before DLCs and packs, to games before their
    * editions, then to the most rated.
    *
    * The query's fields and `where` apply to the candidates and its `limit` (5 by default) caps

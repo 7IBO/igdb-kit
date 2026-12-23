@@ -135,7 +135,7 @@ best; // { game: { id: 11133, name: "Dark Souls III" }, score: 1, title: "Dark S
 |---|---|
 | 1 | the name of the game |
 | 0.97 | another of its titles, such as the French one |
-| 0.95 | its name, without “GOTY Edition” or “(PS5)” |
+| 0.95 | its name, without “GOTY Edition” or “PS5 Version” |
 | below 0.9 | only close to it |
 
 Several games can have the same name: IGDB has 16 called Doom. `platforms` and `year` lower the ones that do not agree. Keep the first game when its score is high and the next one has less; let a person choose for the others:
