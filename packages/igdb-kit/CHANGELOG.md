@@ -1,5 +1,18 @@
 # igdb-kit
 
+## 0.12.5
+
+### Patch Changes
+
+- b19e79f: `mainGames()` keeps the games without a status after `search()`: IGDB dropped them there, so `search("zelda")` with `mainGames()` gave 18 games instead of 123. The guide and the JSDoc of `search()` say how IGDB filters a search differently.
+- d39ddc9: Filters IGDB refused, or answered wrong, are written in the form it takes:
+  
+  - `in()` and `notIn()` on `rating`, `aggregated_rating` and `total_rating`: IGDB answered a list of them with an SQL error, after retries;
+  - `eq()` and `ne()` on `checksum`, refused on every endpoint;
+  - `any()` on `characters.akas` matched nothing, and `none()` left nothing out.
+  
+  What IGDB takes in no form throws a `QueryError` before the request: a decimal in a filter (`rating.gte(89.5)`), a part of a checksum, and a comparison on `popularity_primitives.value`, which only sorts.
+
 ## 0.12.4
 
 ### Patch Changes
