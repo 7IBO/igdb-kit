@@ -8,6 +8,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { type ApiFacts, igdbMarkdown, withReplaced } from "./igdb-md";
 
 const root = join(import.meta.dir, "..");
 const protoPath = join(root, "codegen/igdbapi.proto");
@@ -15,6 +16,8 @@ const docsPath = join(root, "codegen/docs-fields.json");
 const notesPath = join(root, "codegen/field-notes.json");
 const outPath = join(root, "src/generated/schema.ts");
 const fieldsPath = join(root, "src/generated/fields.ts");
+const guidePath = join(root, "docs/raw-api.md");
+const markdownPath = join(root, "igdb.md");
 
 const referencePath = join(root, "codegen/reference-tables.json");
 /**
@@ -612,6 +615,38 @@ import type { FieldSchema } from "../schema/types";
 export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema, "name">>> = ${JSON.stringify(described, null, 1)};
 `,
 );
+// The same facts for whoever calls IGDB without igdb-kit: the replaced fields in the guide, and igdb.md.
+// never-filled.json lists the fields no row holds, each with what to read instead, when there is something.
+const never: ApiFacts["never"] = JSON.parse(readFileSync(join(root, "codegen/never-filled.json"), "utf8"));
+for (const [endpoint, fields] of Object.entries(never)) {
+  for (const field of Object.keys(fields)) {
+    if (!described[endpoint]?.[field])
+      warnings.push(`codegen/never-filled.json names ${endpoint}.${field}, which the schema does not have`);
+  }
+}
+const replaced = Object.fromEntries(
+  [...removed].map(([message, fields]) => [endpointOf.get(message) as string, Object.fromEntries(fields)]),
+);
+const guide = withReplaced(readFileSync(guidePath, "utf8"), replaced);
+writeFileSync(guidePath, guide);
+const markdown = igdbMarkdown(guide, {
+  fields: described,
+  fixed: REFERENCE_TABLES.map((t) => ({
+    endpoint: t.endpoint,
+    values: (referenceTables[t.endpoint] ?? [])
+      .filter((row) => !/^DUPLICATE\b/.test(String(row[t.label])))
+      .map((row) => {
+        const by = t.extra === "organization" ? `${organizationNames.get(Number(row.organization))} ` : "";
+        const note = t.extra && NOTES.has(t.extra) && row[t.extra] ? ` (${row[t.extra]})` : "";
+        const label = String(row[t.label]);
+        return { id: row.id, label: `${by}${label}${note === ` (${label})` ? "" : note}` };
+      }),
+  })),
+  replaced,
+  never,
+  closed: Object.values(TIER_RESTRICTED),
+});
+writeFileSync(markdownPath, markdown);
 console.log(
   `Wrote ${outPath}: ${messages.size} entities, ${endpointOf.size} endpoints, ${usedEnums.size} enums (${(out.length / 1024).toFixed(0)} KB)`,
 );

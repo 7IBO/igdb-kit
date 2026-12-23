@@ -38,8 +38,8 @@ jobs:
           bun-version: 1.5.0
       - run: bun install --frozen-lockfile
       - run: bun run lint
-      - name: Generated schema is up to date
-        run: bun run codegen && git diff --exit-code packages/igdb-kit/src/generated
+      - name: Generated schema and igdb.md are up to date
+        run: bun run codegen && git diff --exit-code packages/igdb-kit
       - run: bun run typecheck
       - run: bun run test
       - name: Repository scripts

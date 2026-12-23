@@ -1,20 +1,39 @@
-# MCP server
+# With an AI
 
-`npx igdb-kit mcp` runs an [MCP](https://modelcontextprotocol.io) server over stdio, so that an assistant (Claude Code, Claude Desktop, Cursor and other MCP clients) can read IGDB with your own Twitch credentials. It sends every call through igdb-kit's client (the shared rate limit and token renewal, multiquery batching for the tools built on the query builder) and keeps answers 10 minutes.
+An assistant needs two things: igdb-kit's docs to write the right code, and IGDB's data to answer questions about games.
 
-## Setting it up
+## To write code
 
-It needs Node.js 20 or later on the `PATH` the client starts it with (a desktop app may not see the one of your shell), and `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` ([IGDB's account creation](https://api-docs.igdb.com/#account-creation)) in its environment.
+Add this to the `AGENTS.md` or `CLAUDE.md` of your project. The docs are in the npm package, at the version you installed:
 
-Claude Code:
+```md
+IGDB goes through igdb-kit. Before writing or changing code that uses it,
+read node_modules/igdb-kit/llms.txt, then the guide it names for the task.
+```
+
+An assistant without your project reads them here:
+
+| Address | What it holds |
+|---|---|
+| [llms.txt](https://igdb-kit.7ibo.dev/llms.txt) | The rules to know first, ten common tasks, and the list of every page |
+| Any page with `.md` after its address | The same page in Markdown, such as [guides/releases.md](https://igdb-kit.7ibo.dev/guides/releases.md). **Copy page** copies it |
+| [llms-full.txt](https://igdb-kit.7ibo.dev/llms-full.txt) | Every guide in one file |
+| [igdb.md](../igdb.md) | IGDB's API without igdb-kit: how to write a query, each endpoint with its fields, the ids of the fixed values |
+| [openapi.json](https://igdb-kit.7ibo.dev/openapi.json) | IGDB's API in OpenAPI 3.1, for Postman or a client generator |
+
+`igdb.md` is for a project in another language. It is in the package too.
+
+## To read IGDB: the MCP server
+
+`npx igdb-kit mcp` gives an assistant IGDB's data over [MCP](https://modelcontextprotocol.io), with your own Twitch key. It only reads.
+
+In Claude Code, `--scope user` makes it available in every project:
 
 ```sh
 claude mcp add igdb --scope user --env TWITCH_CLIENT_ID=… --env TWITCH_CLIENT_SECRET=… -- npx -y igdb-kit mcp
 ```
 
-`--scope user` makes it available in every project; without it, only in the current one.
-
-Claude Desktop (Settings, Developer, Edit Config, which opens `claude_desktop_config.json`), Cursor (`~/.cursor/mcp.json`, or `.cursor/mcp.json` in a project) and most other clients take the same block:
+Claude Desktop (Settings, Developer, Edit Config), Cursor (`~/.cursor/mcp.json`) and most others take this block:
 
 ```json
 {
@@ -28,35 +47,29 @@ Claude Desktop (Settings, Developer, Edit Config, which opens `claude_desktop_co
 }
 ```
 
-## Tools
-
-Every tool reads; none writes. Answers are compact JSON, cut at 100,000 characters with a note asking for fewer rows. Dates are Unix seconds, except the `YYYY-MM-DD` days of `upcoming_releases`.
+It needs Node.js 20 or later on the `PATH` of the app that starts it, which can differ from the one of your terminal.
 
 | Tool | What it does |
 |---|---|
-| `search_games` | Games by title in any language, ranked like `searchAll()`, with the title that matched; mods, DLCs, bundles and editions left out unless `include_all` |
-| `get_game` | One game by id or slug: summary, type, status, genres, themes, modes, platforms, developers and publishers, release dates with their status, series, rating, cover image id, websites by type, time to beat |
-| `upcoming_releases` | Games released in a window of up to 92 days (`from`, `days`, `platform`, `offset`), one entry per game, like `releases()` |
-| `popular_games` | A PopScore ranking (`metric`: `IGDBPlaying`, `IGDBVisits`, `Steam24hrPeakPlayers`…), like `popular()` |
-| `query` | An Apicalypse body on one endpoint, with the total number of matches |
-| `describe_endpoint` | The endpoints, or one endpoint's fields, types, named values and descriptions, from `igdb-kit/schema` |
+| `search_games` | Finds games by title in any language, without mods, DLCs, bundles and editions unless `include_all` asks for them |
+| `get_game` | One game by id or slug: dates, platforms, studios, genres, series, rating, websites, time to beat |
+| `upcoming_releases` | The games released in a window of up to 92 days, by platform |
+| `popular_games` | A ranking: `IGDBPlaying`, `IGDBVisits`, `Steam24hrPeakPlayers`… |
+| `query` | Any query in Apicalypse, with the number of matches |
+| `describe_endpoint` | The endpoints, or the fields and named values of one |
 
-A wrong argument, or an error from IGDB, comes back as a tool error the assistant can read and correct.
+An answer is cut at 100,000 characters, with a note that asks for fewer rows, and kept for 10 minutes. IGDB also has [an official server](https://api-docs.igdb.com), in beta, with credentials of its own.
 
 ## In your own server
 
-`igdb-kit/mcp` exports the same server for another transport, or for a client you configure yourself (a Redis token store, limiter and cache; `cacheTtlMs` sets how long get_game and query answers are kept):
+`igdb-kit/mcp` exports the same server, for another transport or a client of your own:
 
 ```ts
 import { createIGDB } from "igdb-kit";
 import { createMcpServer } from "igdb-kit/mcp";
 
 const mcp = createMcpServer(createIGDB({ clientId, clientSecret }), { version: "1.0.0" });
-const answer = await mcp.handle(message); // a JSON-RPC message in, its answer out (undefined for a notification)
+const answer = await mcp.handle(message); // a JSON-RPC message in, its answer out, undefined for a notification
 ```
 
-`serveLines(mcp, lines, write)` is the stdio loop: one message per line in, one answer per line out.
-
-## Next to IGDB's official server
-
-IGDB announced an official MCP server, in beta, on its blog on 17 June 2026. This one needs no beta access, runs on your machine with the credentials you already use, and answers with igdb-kit's handling of IGDB's data: search ranking that puts the original before its mods, release windows by date precision, and PopScore rankings with game names.
+`serveLines(mcp, lines, write)` is the loop over stdio. `cacheTtlMs` sets how long answers are kept.
