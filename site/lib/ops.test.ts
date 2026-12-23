@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createIGDB } from "../../packages/igdb-kit/src/index.ts";
 import { kitQuery } from "./kit-run";
-import { type FieldInfo, isList, noValue, opApi, opFor, opsFor, type QueryState } from "./query";
+import { isList, noValue, opApi, opFor, opsFor } from "./ops";
+import type { FieldInfo, QueryState } from "./query";
 
 const WHERE = readFileSync(path.join(import.meta.dir, "../../packages/igdb-kit/src/query/where.ts"), "utf8");
 

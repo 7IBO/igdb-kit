@@ -3,8 +3,8 @@
 // the network (lib/tables.ts).
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import type { Consts } from "./code";
 import type { Entry } from "./functions";
-import type { Consts } from "./query";
 import type { RefRow } from "./tables";
 
 const once = <T>(file: string) => {

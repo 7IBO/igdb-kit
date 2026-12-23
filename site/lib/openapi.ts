@@ -1,6 +1,6 @@
 import { endpointNames, endpointSchema, jsonSchema } from "../../packages/igdb-kit/src/schema/index.ts";
+import { apicalypse, type Consts } from "./code";
 import { opening } from "./opens";
-import { apicalypse, type Consts } from "./query";
 import { fields, KIT, sideGroups } from "./schema";
 import { leadOf } from "./seo";
 import { SITE } from "./site";

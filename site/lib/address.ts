@@ -3,7 +3,9 @@
 // shared, kept in a ticket or found again after a reload. On the page of an
 // enum the value the query filters on is an anchor, /reference/genres#Shooter:
 // short, and the same one the search and the guides link to.
-import { type Cond, checkState, filled, type Op, type QueryState } from "./query";
+
+import { filled } from "./ops";
+import { type Cond, checkState, type Op, type QueryState } from "./query";
 
 /** A value of an enum. */
 export type Value = {

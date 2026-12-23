@@ -1,10 +1,10 @@
 "use client";
+import { highlight } from "@/lib/code";
 // The raw view of a Try it that took more than one request: what a
 // developer without igdb-kit would send, one request after the other, each
 // with its Apicalypse body and IGDB's answer. How each one was answered
 // (IGDB, the cache, a block of a multiquery) is said beside it.
 import type { Exchange } from "@/lib/exchanges";
-import { highlight } from "@/lib/query";
 import { answered, count } from "@/lib/summary";
 import { Breaks, Facts } from "../breaks";
 import { Chevron } from "./icons";

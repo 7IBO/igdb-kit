@@ -3,9 +3,9 @@ import { readdirSync } from "node:fs";
 import { createLabels } from "../../packages/igdb-kit/src/i18n/index.ts";
 import * as kit from "../../packages/igdb-kit/src/index.ts";
 import { exampleErrors } from "../scripts/functions.ts";
+import { constsOf, kitCode } from "./code";
 import { enumOf, enums, LONG, MEANT, PICKED } from "./enums";
 import { LANGUAGES } from "./names-in";
-import { constsOf, kitCode } from "./query";
 import { fieldOf } from "./schema";
 import { az } from "./tables";
 

@@ -3,24 +3,22 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { told } from "@/lib/advice";
 import { cn } from "@/lib/cn";
 import {
-  type Cond,
-  choose,
   isList,
   joinList,
   noValue,
   OP_HELP,
   OP_LABEL,
-  type Op,
   oneValue,
   opApi,
   opFor,
   opNote,
   opsFor,
-  pills,
-  singular,
   splitList,
   valueError,
-} from "@/lib/query";
+} from "@/lib/ops";
+import type { Cond, Op } from "@/lib/query";
+import { choose, pills } from "@/lib/select";
+import { singular } from "@/lib/singular";
 import { Breaks } from "../breaks";
 import { control } from "../ui/menu";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";

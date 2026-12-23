@@ -4,9 +4,11 @@
 // switching view never asks IGDB again. A query igdb-kit refuses before
 // sending anything is then sent as written, so the raw view shows what IGDB
 // itself says of it.
+
+import { apicalypse } from "@/lib/code";
 import { answer, refuse } from "@/lib/kit-client";
 import { kitQuery } from "@/lib/kit-run";
-import { apicalypse, checkState } from "@/lib/query";
+import { checkState } from "@/lib/query";
 import { allEndpoints, fieldOf } from "@/lib/schema";
 
 export async function POST(request: Request) {

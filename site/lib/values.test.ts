@@ -1,15 +1,9 @@
 // The values of a condition: what is typed or read from the address, and
 // what the code and the query do with it.
 import { describe, expect, test } from "bun:test";
-import {
-  apicalypse,
-  type FieldInfo,
-  joinList,
-  kitCode,
-  type QueryState,
-  splitList,
-  valueError,
-} from "./query";
+import { apicalypse, kitCode } from "./code";
+import { joinList, splitList, valueError } from "./ops";
+import type { FieldInfo, QueryState } from "./query";
 import { fields } from "./schema";
 
 const list = fields("games");

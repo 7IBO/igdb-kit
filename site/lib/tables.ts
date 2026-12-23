@@ -1,7 +1,8 @@
 // The files the browser reads once, on demand: the whole schema, for the
 // fields of linked tables, and the reference tables shipped with igdb-kit
 // (both written by scripts/prebuild.ts).
-import type { Consts, FieldInfo } from "./query";
+import type { Consts } from "./code";
+import type { FieldInfo } from "./query";
 
 const load = (path: string): Promise<unknown> => fetch(`/${path}`).then((r) => (r.ok ? r.json() : null));
 

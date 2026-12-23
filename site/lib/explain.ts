@@ -5,7 +5,7 @@
 import { countryName } from "../../packages/igdb-kit/src/game/display.ts";
 import { formatPlaytime } from "../../packages/igdb-kit/src/game/playtime.ts";
 import { IMAGES, imageCode } from "./images";
-import { inCode } from "./query";
+import { inCode } from "./singular";
 
 export type Note = {
   title: string;

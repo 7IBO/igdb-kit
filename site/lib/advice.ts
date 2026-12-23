@@ -2,7 +2,7 @@
 // wrong: said after it, never in its place (a wrong line is corrected in
 // igdb-kit's codegen). Each was read on IGDB's own rows on 23/12/2026.
 
-import { singular } from "./query";
+import { singular } from "./singular";
 
 type Advice = {
   say: string;

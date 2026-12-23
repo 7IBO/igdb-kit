@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { checkState, pills } from "./query";
+import { checkState } from "./query";
+import { pills } from "./select";
 import { setsOf } from "./sets";
 
 const state = (select: string[]) =>

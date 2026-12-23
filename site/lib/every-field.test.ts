@@ -3,8 +3,10 @@
 // the builder offers for it, must give the same text.
 import { expect, test } from "bun:test";
 import { createIGDB } from "../../packages/igdb-kit/src/index.ts";
+import { apicalypse } from "./code";
 import { kitQuery } from "./kit-run";
-import { apicalypse, type FieldInfo, KIT_FILTERS, noValue, type Op, opsFor, type QueryState } from "./query";
+import { KIT_FILTERS, noValue, opsFor } from "./ops";
+import type { FieldInfo, Op, QueryState } from "./query";
 import { allEndpoints, fieldOf, fields, searchable } from "./schema";
 
 const igdb = createIGDB({ clientId: "test", clientSecret: "test" });

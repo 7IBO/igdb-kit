@@ -4,7 +4,8 @@
 // library's own (toRequest), for the tabs that show the raw API.
 import type { IGDBClient } from "../../packages/igdb-kit/src/index.ts";
 import { and } from "../../packages/igdb-kit/src/index.ts";
-import { type FieldInfo, filled, noValue, type QueryState, sortOf } from "./query";
+import { filled, noValue } from "./ops";
+import { type FieldInfo, type QueryState, sortOf } from "./query";
 
 // biome-ignore lint/suspicious/noExplicitAny: the query is built from a state checked against the schema
 type AnyQuery = any;

@@ -1,7 +1,8 @@
 // A field and what it opens are one choice: IGDB gives a path one shape
 // (checked on 23/12: forks with forks.* answers forks.* byte for byte).
 import { expect, test } from "bun:test";
-import { broughtBy, checkState, type FieldInfo, type Op, pickField, searchNote, slim } from "./query";
+import { checkState, type FieldInfo, type Op, searchNote } from "./query";
+import { broughtBy, pickField, slim } from "./select";
 
 test("a linked field gives way to what is asked inside it", () => {
   expect(slim(["cover.image_type", "cover.image_type.name"])).toEqual(["cover.image_type.name"]);

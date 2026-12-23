@@ -4,12 +4,13 @@
 import { addsOf, guideHref, guidesFrom } from "./adds";
 import { counts, told } from "./advice";
 import { changelogText } from "./changelog";
+import { apicalypse, constsOf, kitCode } from "./code";
 import { ENUMS_INTRO, type Enum, enumOf, enums, type Held, heldIn } from "./enums";
 import { listed, TOPICS, topicEntries, topicText } from "./functions";
 import { grouped, guideOrder, guidePath, guides, guideText, packageFile, taught } from "./guides";
 import { opening } from "./opens";
 import { groupsOf } from "./order";
-import { apicalypse, article, constsOf, kitCode, type QueryState, singular } from "./query";
+import type { QueryState } from "./query";
 import {
   allEndpoints,
   type Field,
@@ -22,6 +23,7 @@ import {
   title,
 } from "./schema";
 import { leadOf } from "./seo";
+import { article, singular } from "./singular";
 import { mdPath, SITE } from "./site";
 import { constants } from "./written";
 

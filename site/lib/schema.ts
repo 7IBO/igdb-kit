@@ -6,7 +6,7 @@ import fill from "../data/fill.json";
 import { ADVICE } from "./advice";
 import { IMAGES, imageSrc } from "./images";
 import type { Pointing } from "./links";
-import { KIT_FILTERS } from "./query";
+import { KIT_FILTERS } from "./ops";
 import side from "./side.json";
 
 export type Field = {

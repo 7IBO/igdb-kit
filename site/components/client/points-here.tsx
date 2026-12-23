@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Fragment } from "react";
-import { article, singular } from "@/lib/query";
+import { article, singular } from "@/lib/singular";
 import type { Pointed } from "./store";
 
 /** Tables named after the first, before the others are only counted. */

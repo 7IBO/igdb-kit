@@ -1,6 +1,7 @@
 "use client";
 import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { told } from "@/lib/advice";
+import type { Consts } from "@/lib/code";
 import type { Note } from "@/lib/explain";
 import { sizeIn } from "@/lib/images";
 import {
@@ -20,7 +21,8 @@ import {
   widest,
 } from "@/lib/json-lines";
 import { usePhone } from "@/lib/phone";
-import { type Consts, type FieldInfo, inCode } from "@/lib/query";
+import type { FieldInfo } from "@/lib/query";
+import { inCode } from "@/lib/singular";
 import { count } from "@/lib/summary";
 import { constants, labelKey, type RefRow, refTables, rowLabel, schema } from "@/lib/tables";
 import { Ahead, Cover } from "./cover";

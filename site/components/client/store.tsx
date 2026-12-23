@@ -10,19 +10,12 @@ import {
   useState,
 } from "react";
 import { type Asked, addressOf, asked, askedFor, askFor, type Use, type Value, valueAt } from "@/lib/address";
+import { type ConstOf, type Consts, constsOf } from "@/lib/code";
 import { readCreds } from "@/lib/creds";
 import type { Exchange } from "@/lib/exchanges";
 import { CLOSED, fieldAt, type Schema } from "@/lib/links";
-import {
-  type Cond,
-  type ConstOf,
-  type Consts,
-  constsOf,
-  type FieldInfo,
-  KIT_FILTERS,
-  type QueryState,
-  valueError,
-} from "@/lib/query";
+import { KIT_FILTERS, valueError } from "@/lib/ops";
+import type { Cond, FieldInfo, QueryState } from "@/lib/query";
 import { constants, type RefRow, refTables, rowLabel, schema } from "@/lib/tables";
 
 type Ctx = {

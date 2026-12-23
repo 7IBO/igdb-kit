@@ -4,8 +4,8 @@ import { expect, test } from "bun:test";
 import { ADVICE, counts, share } from "./advice";
 import { gameGroups } from "./groups";
 import { closest } from "./names";
-import { choose } from "./query";
 import { allEndpoints, fieldOf, fields } from "./schema";
+import { choose } from "./select";
 import { setOf, setsOf } from "./sets";
 
 test("every list holds fields IGDB has, through its own link", () => {

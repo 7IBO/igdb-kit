@@ -1,4 +1,4 @@
-import { highlight } from "./query";
+import { highlight } from "./code";
 
 // A line too long for its box wraps under its own start, two characters
 // in, as a formatter would indent it, never back at the left edge.

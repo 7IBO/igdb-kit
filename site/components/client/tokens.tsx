@@ -4,7 +4,7 @@ import { Popover as P } from "@base-ui/react/popover";
 import { Fragment, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { usePhone } from "@/lib/phone";
-import { article } from "@/lib/query";
+import { article } from "@/lib/singular";
 import { menu, sheet } from "../ui/menu";
 import { SheetContent, surface } from "../ui/popover";
 import { Clear } from "./clear";

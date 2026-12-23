@@ -2,17 +2,10 @@
 // igdb-kit's (toRequest). They must be the same text for every operator.
 import { describe, expect, test } from "bun:test";
 import { createIGDB } from "../../packages/igdb-kit/src/index.ts";
+import { apicalypse, type Consts, constsOf, EMPTY_BODY, sentCode } from "./code";
 import { kitQuery } from "./kit-run";
-import {
-  apicalypse,
-  type Cond,
-  type Consts,
-  constsOf,
-  EMPTY_BODY,
-  opsFor,
-  type QueryState,
-  sentCode,
-} from "./query";
+import { opsFor } from "./ops";
+import type { Cond, QueryState } from "./query";
 import { fields } from "./schema";
 
 const igdb = createIGDB({ clientId: "test", clientSecret: "test" });
