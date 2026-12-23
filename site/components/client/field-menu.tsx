@@ -135,7 +135,7 @@ export function FieldMenu({
       // What IGDB's docs get wrong or leave out is told in their place.
       desc: f.advice ?? f.description,
       counts: counts(f, here.endpoint),
-      rare: rare && `${rare} of ${here.endpoint.replace(/_/g, " ")}`,
+      rare: f.empty ? "never filled" : rare && `${rare} of ${here.endpoint.replace(/_/g, " ")}`,
       group: grouped ? (GROUP.get(f.name)?.label ?? "Other") : undefined,
     };
     if (f.type === "kit")

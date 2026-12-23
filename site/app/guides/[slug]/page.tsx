@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { html, markdown } = await guide(slug);
+  const html = await guide(slug);
   // The reading order of the sidebar, for "previous" and "next".
   const all = (await guides()).sort((a, b) => guideOrder.indexOf(a.slug) - guideOrder.indexOf(b.slug));
   const at = all.findIndex((g) => g.slug === slug);
@@ -43,7 +43,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
       />
       <Sidebar kind="guides" active={`guide:${slug}`} guides={await guides()} />
       <main className="main" id="main">
-        <Doc crumb="Guides" html={html} markdown={markdown} foot={foot} />
+        <Doc crumb="Guides" path={`/guides/${slug}`} html={html} foot={foot} />
       </main>
     </div>
   );

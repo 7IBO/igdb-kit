@@ -1201,11 +1201,15 @@ li {
     grid-template-columns: minmax(0, 720px) 240px;
   }
 }
-.doc .head {
+.page-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 8px;
+}
+.as-md {
+  display: inline-flex;
+  flex: none;
 }
 .toc {
   position: sticky;
@@ -1403,7 +1407,8 @@ li {
     color: var(--tx);
   }
 }
-@media (max-width: 760px) {
+/* The key's name leaves the bar before the menu does: at 768 px, a tablet's width, both did not fit. */
+@media (max-width: 820px) {
   .key-txt {
     display: none;
   }
@@ -1579,6 +1584,15 @@ li {
   font: 13px / 20px var(--font-geist-sans);
   text-indent: 0;
   user-select: none;
+}
+/* Read by a page taken as text, never seen. */
+.cn-s {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: pre;
 }
 .cn code {
   font: 13px var(--font-geist-mono);

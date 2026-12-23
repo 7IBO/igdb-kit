@@ -187,9 +187,9 @@ export const GUIDE: Record<string, { title: string; description: string }> = {
       "Copy IGDB tables to your database with sync(), then only what changed: webhooks, deletions, tables without updated_at, and the schema.",
   },
   mcp: {
-    title: "IGDB MCP server for AI assistants",
+    title: "IGDB with an AI: MCP server, llms.txt",
     description:
-      "Run npx igdb-kit mcp to let Claude, Cursor and other MCP clients read IGDB with your own Twitch key. Setup, tools, and use in your own server.",
+      "Give an assistant the docs in Markdown and IGDB's data over MCP: a line for AGENTS.md, llms.txt, openapi.json, and npx igdb-kit mcp with your Twitch key.",
   },
   migrating: {
     title: "Migrate from igdb-api-node or fetch",
@@ -205,6 +205,11 @@ export const GUIDE: Record<string, { title: string; description: string }> = {
     title: "Typed IGDB queries in TypeScript",
     description:
       "Select, filter, sort and page any IGDB endpoint with exact result types: relations by name, dates, named filters, count and iterate, no Apicalypse by hand.",
+  },
+  "raw-api": {
+    title: "IGDB API without a library: curl, Python",
+    description:
+      "Call the IGDB API from any language: get a Twitch key and a token, write an Apicalypse query, read images, limits and errors, with curl and Python examples.",
   },
   releases: {
     title: "Game release calendar with IGDB",

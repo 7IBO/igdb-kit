@@ -1,21 +1,22 @@
 import { sections } from "@/lib/md";
-import { CopyPage } from "./client/copy-page";
 import { Prose } from "./client/prose";
 import { FoldedToc, type Section, Toc } from "./client/toc";
+import { PageTop } from "./page-top";
 
-/** A page of text: crumbs and Copy page above it, its sections beside it. */
+/** A page of text: crumbs and its Markdown above it, its sections beside it. */
 export function Doc({
   crumb,
+  path,
   html,
-  markdown,
   children,
   foot,
   toc = sections(html),
   tocLabel = "On this page",
 }: {
   crumb: string;
+  /** The page's address. */
+  path: string;
   html: string;
-  markdown: string;
   /** What follows the text when it is not Markdown: the lists of the enums. */
   children?: React.ReactNode;
   foot?: React.ReactNode;
@@ -32,10 +33,7 @@ export function Doc({
   return (
     <div className="doc">
       <div>
-        <div className="head">
-          <span className="crumbs flat">{crumb}</span>
-          <CopyPage text={markdown} />
-        </div>
+        <PageTop path={path}>{crumb}</PageTop>
         {folds ? (
           <>
             <Prose html={html.slice(0, cut)} />

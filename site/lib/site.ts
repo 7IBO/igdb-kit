@@ -8,6 +8,14 @@ export const SITE = "https://igdb-kit.7ibo.dev";
  */
 export const OPEN = false;
 export const NAME = "igdb-kit";
+/** The headers of a file served as text, which has no robots tag. */
+export const textHeaders = (type: string) => ({
+  "Content-Type": `${type}; charset=utf-8`,
+  ...(OPEN ? {} : { "X-Robots-Tag": "noindex" }),
+});
+
+/** The address of a page's Markdown: /guides/queries.md for /guides/queries, /index.md for the home page. */
+export const mdPath = (path: string) => (path === "/" ? "/index.md" : `${path}.md`);
 
 /** What one page says of itself: its own title and description, its address, its share card. */
 export function pageMeta(path: string, title: string, description: string): Metadata {
@@ -15,7 +23,7 @@ export function pageMeta(path: string, title: string, description: string): Meta
   return {
     title: { absolute: full },
     description,
-    alternates: { canonical: path },
+    alternates: { canonical: path, types: { "text/markdown": mdPath(path) } },
     openGraph: { type: "website", siteName: NAME, title, description, url: path },
     twitter: { card: "summary_large_image", title, description },
   };

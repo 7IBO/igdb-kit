@@ -2,6 +2,7 @@
 // say what one of its rows is. An empty column in a first answer reads like
 // a mistake, so the rule leaves out what IGDB fills on few rows (fill.json).
 import { mainField } from "./links";
+import type { QueryState } from "./query";
 import { type Field, fields } from "./schema";
 
 /** Tables whose rows the rule below shows badly, in the order they read. */
@@ -63,3 +64,20 @@ export function opensOn(endpoint: string): string[] {
     return link ? `${n}.${mainField(link, `${endpoint}.${n}`)}` : n;
   });
 }
+
+/**
+ * The query each reference page opens on, the plainest one: a few of the
+ * endpoint's own fields, no filter, in id order. Filters and options are one
+ * click away, never in the way of reading the data. Search alone opens with
+ * its words: without them IGDB answers with rows of any kind, people first.
+ */
+export const opening = (endpoint: string): QueryState => ({
+  endpoint,
+  ...(endpoint === "search" ? { search: "zelda" } : {}),
+  select: opensOn(endpoint),
+  where: [],
+  sort: { field: "id", dir: "asc" },
+  limit: 10,
+  offset: 0,
+  returns: "list",
+});

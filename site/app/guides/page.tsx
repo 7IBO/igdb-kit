@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageTop } from "@/components/page-top";
 import { Sidebar } from "@/components/sidebar";
 import { guideOrder, guides } from "@/lib/md";
 import { GUIDES } from "@/lib/seo";
@@ -14,6 +15,7 @@ export default async function Page() {
       <Sidebar kind="guides" active="" guides={g} />
       <main className="main" id="main">
         <div className="prose">
+          <PageTop path="/guides">Guides</PageTop>
           <h1>Guides</h1>
           <ol>
             {g.map((x) => (

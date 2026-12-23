@@ -628,7 +628,7 @@ function Missing({
         {f.filled &&
           of.length === 1 &&
           !better &&
-          ` Filled on ${share(...f.filled)} of ${table.replace(/_/g, " ")}.`}
+          ` ${f.empty ? f.advice : `Filled on ${share(...f.filled)} of ${table.replace(/_/g, " ")}.`}`}
         {better && ` ${better.advice}`}
       </p>
       {better?.use && (

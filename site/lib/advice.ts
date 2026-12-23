@@ -64,10 +64,15 @@ export function share(filled: number, rows: number): string {
 /** Under this part, a menu says it beside the field: most answers come back without it. */
 export const RARE = 0.1;
 
-type Counted = { filled?: [number, number]; lists?: [usual: number, most: number, mean: number] };
+type Counted = {
+  filled?: [number, number];
+  empty?: boolean;
+  lists?: [usual: number, most: number, mean: number];
+};
 /** What a field's counts tell before it is chosen: often empty, or long. Null when it is neither. */
 export function counts(f: Counted, endpoint: string): string | null {
-  const rare = f.filled && f.filled[0] / f.filled[1] < RARE;
+  // A field that is never filled has its own sentence (lib/schema.ts).
+  const rare = !f.empty && f.filled && f.filled[0] / f.filled[1] < RARE;
   const [usual, most] = f.lists ?? [0, 0];
   const n = (x: number) => x.toLocaleString("en-US");
   const said = [

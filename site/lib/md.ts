@@ -6,8 +6,8 @@ import { breaks } from "./breaks";
 import { DEMOS, demoFor } from "./demos";
 import { EXAMPLES } from "./examples.gen";
 import { functionPages, type Guide, topicText } from "./functions";
-import { BROUGHT, CHANGELOG_FILE, releaseDates } from "./releases";
 import { allEndpoints } from "./schema";
+import { SITE } from "./site";
 import { constants } from "./written";
 
 const PKG = path.join(process.cwd(), "..", "packages", "igdb-kit");
@@ -16,11 +16,18 @@ const README = `${PKG}/README.md`;
 const GH = "https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/";
 
 let hl: ReturnType<typeof createHighlighter> | null = null;
+/** What the box of a code block calls its language. Any other one is plain text. */
+const LANGS: Record<string, string> = {
+  ts: "TypeScript",
+  tsx: "TypeScript",
+  js: "JavaScript",
+  sh: "Shell",
+  json: "JSON",
+  sql: "SQL",
+  python: "Python",
+};
 const highlighter = () =>
-  (hl ??= createHighlighter({
-    themes: ["github-dark-default"],
-    langs: ["ts", "js", "sh", "json", "sql", "bash", "tsx"],
-  }));
+  (hl ??= createHighlighter({ themes: ["github-dark-default"], langs: Object.keys(LANGS) }));
 
 export async function guides() {
   const files = (await readdir(DOCS)).filter((f) => f.endsWith(".md")).sort();
@@ -47,6 +54,7 @@ export const slugOf = (t: string) =>
 
 export const guideOrder = [
   "compared",
+  "raw-api",
   "migrating",
   "queries",
   "finding-games",
@@ -97,13 +105,12 @@ export async function taught() {
 
 /** A page of functions, from the comments of igdb-kit's code. */
 export async function functionTopic(slug: string) {
-  const where = await taught();
-  const [page, markdown] = await Promise.all([topicText(slug, true, where), topicText(slug, false, where)]);
+  const page = await topicText(slug, true, await taught());
   // Their examples run too, each its own: a demo of the guides would answer another call.
   const runs = new Map(
     Object.entries(EXAMPLES).map(([key, e]) => [annotate(e.code.trim()).code, `fn-${key}`]),
   );
-  return { html: await render(page, { names: true, example: (code) => runs.get(code.trim()) }), markdown };
+  return render(page, { names: true, example: (code) => runs.get(code.trim()) });
 }
 
 /** The enums' names and their tables, so that `Platform.PlayStation5` in a text opens on its value. */
@@ -155,10 +162,11 @@ const isOpen = (t: string) =>
   /^\s*[{[]/.test(t) && (t.match(/[{[]/g) ?? []).length > (t.match(/[}\]]/g) ?? []).length;
 /** A note that is a value, and reads as code. */
 const VALUE = /^\s*([{["'`\d-]|null\b|undefined\b|true\b|false\b|=>|→)/;
-const noteHtml = (n: CodeNote) => {
+const noteHtml = (n: CodeNote, before: string) => {
   const value = /^\s*(?:[{["'`]|-?\d+$|null$|true$|false$)/.test(n.text);
   const text = esc(n.text).replace(/`([^`]+)`/g, "<code>$1</code>");
-  return `<span class="cn${value ? " cn-v" : ""}">${text}</span>`;
+  // The // is there for who reads the page without its styles, an assistant or a reader mode.
+  return `<span class="cn${value ? " cn-v" : ""}"><span class="cn-s">${before}// </span>${text}</span>`;
 };
 // On a phone a long line goes on under itself, two characters in, and a call
 // breaks before a dot: "norma" ended one line and "lly" began the next (23/12).
@@ -179,7 +187,7 @@ export async function render(md: string, { names = false, example = demoFor } = 
   const marked = new Marked({
     renderer: {
       code({ text, lang }) {
-        const l = ["ts", "js", "sh", "json", "sql", "bash", "tsx"].includes(lang ?? "") ? lang! : "ts";
+        const l = lang && LANGS[lang] ? lang : "text";
         const { code, notes } = ["ts", "js", "tsx"].includes(l) ? annotate(text) : { code: text, notes: [] };
         const lines = code.split("\n");
         let html = h.codeToHtml(code, { lang: l, theme: "github-dark-default" });
@@ -192,20 +200,12 @@ export async function render(md: string, { names = false, example = demoFor } = 
             .filter((x) => x.above)
             .map(
               (x) =>
-                `<span class="line cn-up" style="--in:${indentOf(lines[i]) - 2}ch">${noteHtml(x)}</span>`,
+                `<span class="line cn-up" style="--in:${indentOf(lines[i]) - 2}ch">${noteHtml(x, " ".repeat(indentOf(lines[i]) - 2))}\n</span>`,
             );
-          const beside = mine.filter((x) => !x.above).map(noteHtml);
-          return `${up.join("")}<span class="line" style="--in:${indentOf(lines[i])}ch">${atDots(inner) || " "}${beside.join("")}</span>`;
+          const beside = mine.filter((x) => !x.above).map((x) => noteHtml(x, " "));
+          // Each line ends on a real line break: without one, a page read as text gave the code on a single line.
+          return `${up.join("")}<span class="line" style="--in:${l === "text" ? 0 : indentOf(lines[i])}ch">${atDots(inner) || " "}${beside.join("")}\n</span>`;
         });
-        const name = {
-          ts: "TypeScript",
-          tsx: "TypeScript",
-          js: "JavaScript",
-          sh: "Shell",
-          bash: "Shell",
-          json: "JSON",
-          sql: "SQL",
-        }[l];
         // An example the docs can run gets Try it, and a place for its answer.
         const demo = example(code);
         const run = demo ? `<button type="button" class="cb-run" data-run="${demo}">Try it</button>` : "";
@@ -213,7 +213,7 @@ export async function render(md: string, { names = false, example = demoFor } = 
         const out = demo
           ? `<div class="cb-out" data-out="${demo}"${part ? ` data-part="${part}"` : ""}></div>`
           : "";
-        return `<div class="codeblock" data-code="${esc(code)}"><div class="cb-head"><span>${name}</span><span class="cb-tools">${run}<button type="button" class="cb-copy" aria-label="Copy the code">Copy</button></span></div>${html}${out}</div>`;
+        return `<div class="codeblock" data-code="${esc(code)}"><div class="cb-head"><span>${LANGS[l] ?? "Text"}</span><span class="cb-tools">${run}<button type="button" class="cb-copy" aria-label="Copy the code">Copy</button></span></div>${html}${out}</div>`;
       },
       codespan({ text: raw }) {
         // Inline code is text: <img src> or QueryOf<"x"> must show, not render.
@@ -242,13 +242,14 @@ export async function render(md: string, { names = false, example = demoFor } = 
         inLink = true;
         const text = this.parser.parseInline(tokens);
         inLink = false;
-        let url = href;
+        // The guides give the site's own address where GitHub has no such page.
+        let url = href.startsWith(SITE) ? href.slice(SITE.length) || "/" : href.replace(/^\.\.\//, "/");
         const m =
           /^(?:\.\/)?([a-z-]+)\.md(#.*)?$/.exec(href) ??
           (href.startsWith(GH) ? /([a-z-]+)\.md(#.*)?$/.exec(href) : null);
         if (m) url = `/guides/${m[1]}${m[2] ?? ""}`;
-        // A link that leaves the site says so with an arrow and opens apart.
-        if (/^https?:\/\//.test(url))
+        // A link that leaves the site, or opens a file of text, says so with an arrow and opens apart.
+        if (/^https?:\/\/|^\/[^#]*\.\w+$/.test(url))
           return `<a class="ext" href="${url}" target="_blank" rel="noreferrer">${text}<span class="sr"> (opens in a new tab)</span></a>`;
         return `<a href="${url}">${text}</a>`;
       },
@@ -261,7 +262,9 @@ export async function render(md: string, { names = false, example = demoFor } = 
         // A function keeps its capitals on the pages of functions.
         const fn = names && /^(\w+)\(\)$|^([A-Z]\w*[A-Z_]\w*|[a-z]\w*)$/.exec(plain);
         const id = /^\d+\.\d+\.\d+$/.test(plain) ? `v${plain}` : fn ? (fn[1] ?? fn[2]) : slugOf(plain);
-        return `<h${depth} id="${id}"${fn ? ' class="mono"' : ""}>${this.parser.parseInline(tokens)}</h${depth}>`;
+        // The page's own title takes none: the page Companies holds the function companies().
+        const at = depth === 1 ? "" : ` id="${id}"`;
+        return `<h${depth}${at}${fn ? ' class="mono"' : ""}>${this.parser.parseInline(tokens)}</h${depth}>`;
       },
     },
   });
@@ -304,70 +307,15 @@ export function sections(html: string) {
   }));
 }
 
-export async function guide(slug: string) {
-  const text = await readFile(`${DOCS}${slug}.md`, "utf8");
-  return { html: await render(text), markdown: text };
-}
+export const guideText = (slug: string) => readFile(`${DOCS}${slug}.md`, "utf8");
+export const guide = async (slug: string) => render(await guideText(slug));
 
-const day = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
-/** What a changeset writes over the changes that break code: under 1.0 they come in a minor version. */
-const BREAKS = /\bBreaking(?: changes?)?(?:, in types only)?:/;
-
-/**
- * The changelog as a reader wants it: dated versions, what was added and what
- * was fixed, no changeset ids. Its menu has a line for each minor version, its
- * patches with it, and what it brought. The versions that break code are named
- * once, above: four yellow words in the menu hid the numbers (23/12).
- */
-export async function changelog() {
-  const raw = await readFile(CHANGELOG_FILE, "utf8");
-  const dates = await releaseDates();
-  const versions = raw
-    .split(/^## (?=\d)/m)
-    .slice(1)
-    .map((text) => ({ version: text.slice(0, text.search(/\s/)), breaks: BREAKS.test(text) }));
-  const minors = Map.groupBy(versions, (x) => x.version.split(".").slice(0, 2).join("."));
-  const broke = [...minors].flatMap(([minor, all]) => {
-    const at = all.find((x) => x.breaks);
-    return at ? [`[${minor}](#v${at.version})`] : [];
-  });
-  const intro = `Breaking changes came in ${new Intl.ListFormat("en-GB").format(broke)}. Before 1.0, they come in a minor version, never in a patch.`;
-  const text = raw
-    .replace(/^# .+$/m, broke.length ? `# Changelog\n\n${intro}` : "# Changelog")
-    .replace(/^## (\d+\.\d+\.\d+)$/gm, (_, v) => {
-      const breaks = versions.some((x) => x.version === v && x.breaks);
-      const said = [
-        dates[v] && day.format(new Date(dates[v])),
-        breaks && '<b class="breaks">Breaking changes</b>',
-      ].filter(Boolean);
-      return `## ${v}${said.length ? ` <span class="date">${said.join("")}</span>` : ""}`;
-    })
-    .replace(/^### Major Changes$/gm, '<p class="kind">Breaking</p>')
-    .replace(/^### Minor Changes$/gm, '<p class="kind">New</p>')
-    .replace(/^### Patch Changes$/gm, '<p class="kind">Fixes and small changes</p>')
-    .replace(/^- [0-9a-f]{7}: /gm, "- ");
-  const toc = [...minors].map(([minor, all]) => ({
-    id: `v${all[0]?.version ?? minor}`,
-    lead: minor,
-    title: BROUGHT[minor] ?? "",
-    covers: all.map((x) => `v${x.version}`),
-  }));
-  return { html: await render(text), markdown: text, toc };
-}
-
-export async function start() {
+/** The home page: the README's install and tour. */
+export async function startText() {
   const text = await readFile(README, "utf8");
   const from = text.indexOf("## Install");
   const to = text.indexOf("\n## ", text.indexOf("## A quick tour") + 5);
-  const body = text.slice(from, to > 0 ? to : undefined);
-  const markdown = `# Getting started\n\n${body}`;
-  return { html: await render(markdown), markdown };
+  return `# Getting started\n\n${text.slice(from, to > 0 ? to : undefined)}`;
 }
 
 /** One sentence of Markdown, for a line of a list. */

@@ -14,6 +14,8 @@ export type FieldInfo = {
   named?: boolean;
   /** How many of the table's rows IGDB fills it on, of how many. */
   filled?: [number, number];
+  /** On no row at all: IGDB lists it and never fills it. */
+  empty?: boolean;
   /** What IGDB's docs leave out, and the field to take instead when there is a better one. */
   advice?: string;
   use?: string;

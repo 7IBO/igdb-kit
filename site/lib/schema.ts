@@ -1,4 +1,5 @@
 import docsFields from "../../packages/igdb-kit/codegen/docs-fields.json";
+import neverFilled from "../../packages/igdb-kit/codegen/never-filled.json";
 import { endpoints } from "../../packages/igdb-kit/src/generated/schema.ts";
 import { endpointNames, endpointSchema } from "../../packages/igdb-kit/src/schema/index.ts";
 import fill from "../data/fill.json";
@@ -19,6 +20,8 @@ export type Field = {
   named?: boolean;
   /** How many of the table's rows IGDB fills it on, of how many (data/fill.json). */
   filled?: [number, number];
+  /** On no row at all: IGDB lists it and never fills it. */
+  empty?: boolean;
   /** A list: how many rows it holds on the rows people try, usually, at most and on average. */
   lists?: [usual: number, most: number, mean: number];
   /** What it weighs in a row, in bytes, on average. */
@@ -70,11 +73,18 @@ const tables = fill.tables as unknown as Record<
 export const USED = fill.used as unknown as Record<string, number[]>;
 /** The day the rows were counted. */
 export const COUNTED = fill.measured;
+/** A field IGDB lists and never fills, with the one that holds the same. Another table's is said, not offered. */
+const emptyField = (instead: string | null) => ({
+  empty: true,
+  advice: `IGDB never fills it${instead ? `: ${instead} holds the same` : ""}.`,
+  use: instead?.includes(".") ? undefined : (instead ?? undefined),
+});
 const read = new Map<string, Field[]>();
 export function fields(endpoint: string): Field[] {
   const known = read.get(endpoint);
   if (known) return known;
   const t = tables[endpoint];
+  const never = (neverFilled as unknown as Record<string, Record<string, string | null>>)[endpoint] ?? {};
   const all = endpointSchema(endpoint as never).fields.map((f) => ({
     name: f.name,
     type: f.type,
@@ -91,6 +101,7 @@ export function fields(endpoint: string): Field[] {
     ...(ADVICE[`${endpoint}.${f.name}`]
       ? { advice: ADVICE[`${endpoint}.${f.name}`].say, use: ADVICE[`${endpoint}.${f.name}`].use }
       : {}),
+    ...(f.name in never ? emptyField(never[f.name] ?? null) : {}),
   }));
   // A field with a better one comes after it, wherever fields are listed.
   const list = all.filter((f) => !f.use);

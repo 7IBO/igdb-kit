@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ topic: st
 
 export default async function Page({ params }: { params: Promise<{ topic: string }> }) {
   const { topic } = await params;
-  const { html, markdown } = await functionTopic(topic);
+  const html = await functionTopic(topic);
   const at = all.findIndex((t) => t.slug === topic);
   const page = (t: (typeof all)[number] | undefined) => t && { title: t.title, href: `/functions/${t.slug}` };
   return (
@@ -34,8 +34,8 @@ export default async function Page({ params }: { params: Promise<{ topic: string
       <main className="main" id="main">
         <Doc
           crumb="Functions"
+          path={`/functions/${topic}`}
           html={html}
-          markdown={markdown}
           foot={<PrevNext label="Functions" prev={page(all[at - 1])} next={page(all[at + 1])} />}
         />
       </main>

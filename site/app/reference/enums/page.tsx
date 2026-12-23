@@ -82,9 +82,6 @@ export default async function Page() {
     all.reduce((n, e) => n + e.values.length, 0),
     all.filter((e) => e.translated).length,
   );
-  const markdown = `${text}\n${all
-    .map((e) => `## ${e.name}\n\n${e.values.map((v) => `- ${e.name}.${v.key} = ${v.id}`).join("\n")}`)
-    .join("\n\n")}\n`;
   return (
     <div className="lay">
       <Trail
@@ -97,8 +94,8 @@ export default async function Page() {
       <main className="main" id="main">
         <Doc
           crumb="API reference"
+          path="/reference/enums"
           html={await render(text)}
-          markdown={markdown}
           toc={all.map((e) => ({ id: e.name, title: e.name }))}
         >
           <div className="prose">

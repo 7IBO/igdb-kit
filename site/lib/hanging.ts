@@ -23,7 +23,7 @@ export function hanging(code: string) {
     .split("\n")
     .map((l) => {
       const n = (l.match(/^ */)?.[0].length ?? 0) + 2;
-      return `<span class="cl" style="padding-left:${n}ch;text-indent:-${n}ch">${wordBreaks(highlight(l)) || " "}</span>`;
+      return `<span class="cl" style="padding-left:${n}ch;text-indent:-${n}ch">${wordBreaks(highlight(l)) || " "}\n</span>`;
     })
     .join("");
 }

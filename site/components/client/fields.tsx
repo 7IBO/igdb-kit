@@ -110,7 +110,9 @@ export function FieldsCard({
                   {f.deprecated && <span className="dep">deprecated</span>}
                   {f.description && <p>{f.description}</p>}
                   {(f.advice || counts(f, s.endpoint)) && (
-                    <p className="fmore">{[f.advice, counts(f, s.endpoint)].filter(Boolean).join(" ")}</p>
+                    <p className="fmore">
+                      <Breaks>{[f.advice, counts(f, s.endpoint)].filter(Boolean).join(" ")}</Breaks>
+                    </p>
                   )}
                 </div>
               ))}

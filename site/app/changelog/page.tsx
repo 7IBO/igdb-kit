@@ -1,18 +1,19 @@
 import { Doc } from "@/components/doc";
 import { Sidebar } from "@/components/sidebar";
-import { changelog, guides } from "@/lib/md";
+import { changelog } from "@/lib/changelog";
+import { guides } from "@/lib/md";
 import { CHANGELOG } from "@/lib/seo";
 import { pageMeta } from "@/lib/site";
 
 export const metadata = pageMeta("/changelog", CHANGELOG.title, CHANGELOG.description);
 
 export default async function Page() {
-  const { html, markdown, toc } = await changelog();
+  const { html, toc } = await changelog();
   return (
     <div className="lay">
       <Sidebar kind="guides" active="changelog" guides={await guides()} />
       <main className="main" id="main">
-        <Doc crumb="Project" html={html} markdown={markdown} toc={toc} tocLabel="Versions" />
+        <Doc crumb="Project" path="/changelog" html={html} toc={toc} tocLabel="Versions" />
       </main>
     </div>
   );

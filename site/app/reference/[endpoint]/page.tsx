@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { Breaks } from "@/components/breaks";
 import { Values } from "@/components/client/values";
+import { PageTop } from "@/components/page-top";
 import { Playground } from "@/components/playground";
 import { Sidebar } from "@/components/sidebar";
 import { Trail } from "@/components/trail";
@@ -9,8 +10,7 @@ import { addsOf } from "@/lib/adds";
 import { translated, valuesOf } from "@/lib/enums";
 import { rowsHref } from "@/lib/links";
 import { guides } from "@/lib/md";
-import { opensOn } from "@/lib/opens";
-import type { QueryState } from "@/lib/query";
+import { opening } from "@/lib/opens";
 import {
   allEndpoints,
   COUNTED,
@@ -44,21 +44,6 @@ const GUIDES: Record<string, [string, string][]> = {
   release_dates: [["releases", "Release calendar"]],
   popularity_primitives: [["popularity", "Popularity"]],
 };
-
-// Every page opens on the plainest query: a few of the endpoint's own fields
-// (lib/opens), no filter, in id order. Filters and options are one click
-// away, never in the way of reading the data. Search alone opens with its
-// words: without them IGDB answers with rows of any kind, people first.
-const initial = (endpoint: string): QueryState => ({
-  endpoint,
-  ...(endpoint === "search" ? { search: "zelda" } : {}),
-  select: opensOn(endpoint),
-  where: [],
-  sort: { field: "id", dir: "asc" },
-  limit: 10,
-  offset: 0,
-  returns: "list",
-});
 
 // igdb-kit's constants for the reference tables this endpoint's fields hold.
 async function constsOf(list: { name: string; endpoint?: string }[]) {
@@ -177,7 +162,7 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
       <Sidebar kind="reference" active={`ep:${endpoint}`} guides={await guides()} />
       <main className="main" id="main">
         <Playground
-          initial={initial(endpoint)}
+          initial={opening(endpoint)}
           consts={await constsOf(list)}
           fields={list}
           groups={groupsOf(endpoint, list)}
@@ -225,9 +210,9 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
           }
           head={
             <div className="pagehead">
-              <div className="crumbs">
+              <PageTop path={`/reference/${endpoint}`}>
                 <Link href="/reference">API reference</Link> / {group}
-              </div>
+              </PageTop>
               <h1>{title(endpoint)}</h1>
               <p className="lead">
                 {leadOf(endpoint)} {`${list.length}\u00a0fields.`}
