@@ -78,7 +78,7 @@ const trending = await igdb.games.select("name").limit(20).popular(PopularityTyp
 const october = await igdb.games.select("name").releases({ from: "2026-10-01", to: "2026-11-01" });
 ```
 
-**Show a game in the user's language** with helpers that send no request: title, release date, age rating, store links, and IGDB's labels in 9 languages ([Displaying a game](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/display.md), [Languages](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/languages.md)):
+**Show a game in the user's language** with helpers that send no request: title, release date, age rating, store links, and IGDB's labels in 9 languages ([A game page](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/display.md), [Languages](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/languages.md)):
 
 ```ts
 import { formatReleaseDate, localizedName, localizedNameFields, releaseDate, releaseDateFields } from "igdb-kit/game";

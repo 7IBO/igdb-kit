@@ -18,7 +18,7 @@ const october = await igdb.games
 // release: { precision: "day", start: Date, end: Date, year: 2026, month: 10, day: 20, human: "Oct 20, 2026", platform, region, status }
 ```
 
-`release` is the game's most precise release in the window, then the earliest; `releases` lists them all. To show a date in the user's language, pass it to [`formatReleaseDate()`](display.md#release-dates).
+`release` is the game's most precise release in the window, then the earliest; `releases` lists them all. To show a date in the user's language, pass it to [`formatReleaseDate()`](display.md#the-date).
 
 ## Precision
 

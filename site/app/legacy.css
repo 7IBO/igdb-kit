@@ -1609,6 +1609,9 @@ li {
   padding-left: var(--in);
   text-indent: calc(-1 * var(--in));
 }
+.prose pre .cu {
+  word-break: break-all;
+}
 .cn {
   display: inline-block;
   max-width: 100%;

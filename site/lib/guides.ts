@@ -7,7 +7,7 @@ import type { Taught } from "./functions";
 
 const PKG = path.join(process.cwd(), "..", "packages", "igdb-kit");
 export const DOCS = `${PKG}/docs/`;
-/** A file of the package beside docs/: llms.txt, igdb.md. */
+/** A file of the package beside docs/: llms.txt, igdb.md, functions.md. */
 export const packageFile = (name: string) => readFile(`${PKG}/${name}`, "utf8");
 
 /** By what a reader came to do (23/12). A new guide takes its place here: lib/seo.test.ts asks for it. */

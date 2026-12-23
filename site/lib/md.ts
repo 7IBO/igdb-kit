@@ -170,6 +170,11 @@ export async function render(
         const { code, notes } = ["ts", "js", "tsx"].includes(l) ? annotate(own) : { code: own, notes: [] };
         const lines = code.split("\n");
         let html = h.codeToHtml(code, { lang: l, theme: "github-dark-default" });
+        // An address goes on from where it starts: whole on the next line, it left an empty one before it.
+        html = html.replace(
+          /<span style="([^"]*)">(?=\s*["']?https?:\/\/[^\s<]*<\/span>)/g,
+          '<span class="cu" style="$1">',
+        );
         let i = -1;
         html = html.replace(/<span class="line">([\s\S]*?)<\/span>(?:\n|(?=<\/code>))/g, (_, inner) => {
           i++;
@@ -231,6 +236,8 @@ export async function render(
           /^(?:\.\/)?([a-z-]+)\.md(#.*)?$/.exec(href) ??
           (href.startsWith(GH) ? /([a-z-]+)\.md(#.*)?$/.exec(href) : null);
         if (m) url = `${guidePath(m[1] as string)}${m[2] ?? ""}`;
+        // The package's list of functions is a page here.
+        if (url === "/functions.md") url = "/functions";
         led.add(url);
         // A link that leaves the site, or opens a file of text, says so with an arrow and opens apart.
         if (/^https?:\/\/|^\/[^#]*\.\w+$/.test(url))
@@ -272,9 +279,11 @@ export async function render(
     (_, head: string, name: string) => `<li class="def" id="fn-${name}"><span class="sig">${head}</span>`,
   );
   // A wide table scrolls inside its own box, never the page.
-  // On a phone each row stacks, every cell under its column's name.
+  // On a phone each row stacks, every cell under its column's name. With two
+  // columns the name says nothing more: "Use" came back twelve times in a page.
   html = html.replace(/<table>([\s\S]*?)<\/table>/g, (t) => {
     const heads = [...t.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]+>/g, ""));
+    if (heads.length < 3) return t;
     return t.replace(/<tr>([\s\S]*?)<\/tr>/g, (row) => {
       let i = 0;
       return row.replace(/<td([^>]*)>/g, (_, a) => `<td${a} data-label="${heads[i++] ?? ""}">`);

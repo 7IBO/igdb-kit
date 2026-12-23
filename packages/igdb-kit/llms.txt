@@ -52,7 +52,7 @@ const games = await igdb.games
 - [Next.js](docs/nextjs.md): one page per game on the server, asked once a day: the key, the client, the cache, the cover
 - [The raw API](docs/raw-api.md): IGDB without igdb-kit, from the key to the errors, in any language
 - [With an AI](docs/mcp.md): a line for `AGENTS.md`, the docs in Markdown, and `npx igdb-kit mcp`, IGDB's data for an assistant
-- [A game page](docs/display.md): dates, companies, stores, ratings, images, logos
+- [A game page](docs/display.md): one query to a page, with its date, studios, stores, score, images and logo
 - [Finding games](docs/finding-games.md): by text, by store id, by title, and duplicates
 - [Release calendar](docs/releases.md): `releases()`, date precision, regions and statuses
 - [Popularity](docs/popularity.md): rankings, and what climbed or fell between two days
@@ -66,6 +66,7 @@ const games = await igdb.games
 
 ## Other files
 
+- [functions.md](functions.md): every function of igdb-kit in a line, by what it is for, and its enums
 - [igdb.md](igdb.md): IGDB's whole API in one file, every endpoint with its fields and the ids of the fixed values
 - [README](README.md): install, a quick tour, the entry points
 - [CHANGELOG](CHANGELOG.md): what changed in each version

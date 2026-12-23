@@ -2,7 +2,8 @@ import type { RawResponse } from "./query/query";
 
 /**
  * Where cached responses live. Values are JSON strings, so any key-value store fits: memory (the
- * default `memoryCache()`), Redis (`igdb-kit/redis`), a database.
+ * default `memoryCache()`), Redis (`igdb-kit/redis`), a database. A query does not wait for the
+ * write: a function that stops once it answers, such as a Worker, hands it to `ctx.waitUntil()`.
  */
 export interface CacheStore {
   /** The value kept under the key, null or undefined when there is none or when it is too old. */

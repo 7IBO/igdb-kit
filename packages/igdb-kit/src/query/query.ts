@@ -98,7 +98,10 @@ export interface ExecuteOptions {
    * other queries is wanted.
    */
   signal?: AbortSignal | undefined;
-  /** `background` requests wait behind `interactive` ones. Default `interactive`. */
+  /**
+   * `background` requests wait behind `interactive` ones. Default `interactive`, except `sync()`,
+   * which reads in the background.
+   */
   priority?: Priority | undefined;
   /**
    * Group this query with others sent at the same time into one multiquery. Default: the client's
@@ -415,6 +418,15 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * await igdb.games.select("name").sort("rating_count", "desc").limit(3);
    * // [{ id: 1020, name: "Grand Theft Auto V" }, { id: 1942, … }, { id: 72, name: "Portal 2" }]
    * ```
+   *
+   * To rank by a rating, keep the games with enough votes, or games with a single one come first:
+   *
+   * ```ts
+   * await igdb.games
+   *   .select("name", "total_rating")
+   *   .where((g) => g.total_rating_count.gte(50))
+   *   .sort("total_rating", "desc");
+   * ```
    */
   sort(field: ScalarKeys<Endpoints[N]>, direction: "asc" | "desc" = "asc"): this {
     if (field.includes("."))
@@ -426,7 +438,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   }
 
   /**
-   * Full-text search, sorted by relevance. Only on searchable endpoints, and never with `sort`.
+   * Full-text search, on searchable endpoints only and never with `sort()`: IGDB returns the rows by
+   * relevance, except those of the `search` endpoint, highest id first.
    *
    * IGDB filters a search differently, without an error (measured on the 375 games of "zelda"):
    * - `ne()` or `notIn()` on a field that holds one value also leaves out the rows where it is
@@ -1392,8 +1405,9 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
   /**
    * The release calendar of a window: one entry per game released in it, with its most precise
    * release and every release in the window (platforms, regions, statuses). Imprecise dates (`Q4
-   * 2026`) are labeled by `precision` and included when their period overlaps the window. The fields
-   * and `where` of this query apply to the games; its `limit` and `offset`, when set, page the entries,
+   * 2026`) are labeled by `precision` and included when their whole period is in the window
+   * (`match: "overlap"` takes every period that overlaps it). The fields and `where` of this query
+   * apply to the games; its `limit` and `offset`, when set, page the entries,
    * and `sort` throws. Costs 1 + `ceil(dates / 500)` requests, batched, plus `ceil(games / 500)`.
    *
    * ```ts

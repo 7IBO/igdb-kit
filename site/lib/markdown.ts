@@ -31,11 +31,11 @@ const whole = (href: string) => {
   const at = hash ? `#${hash}` : "";
   const onSite = address.startsWith(SITE) ? address.slice(SITE.length) || "/" : address;
   const guide =
-    /^(?:\.\/|\.\.\/|docs\/|https:\/\/github\.com\/7IBO\/igdb-kit\/blob\/main\/packages\/igdb-kit\/docs\/)?([a-z-]+)\.md$/.exec(
+    /^(?:\.\/|\.\.\/|docs\/|https:\/\/github\.com\/7IBO\/igdb-kit\/blob\/main\/packages\/igdb-kit\/(?:docs\/)?)?([a-z-]+)\.md$/.exec(
       onSite,
     )?.[1];
   if (guide && guideOrder.includes(guide)) return `${SITE}${mdPath(guidePath(guide))}${at}`;
-  if (guide === "igdb") return `${SITE}/igdb.md`;
+  if (guide === "igdb" || guide === "functions") return `${SITE}/${guide}.md`;
   // The README is on GitHub and npm alone: its install and first query are Getting started here.
   if (/^(\.\.\/)?README\.md$/.test(onSite)) return `${GITHUB}README.md`;
   if (/^(\.\.\/)?CHANGELOG\.md$/.test(onSite)) return `${SITE}/changelog.md`;

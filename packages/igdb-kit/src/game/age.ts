@@ -124,6 +124,9 @@ const categories: Record<number, [organization: number, label: string, minimumAg
  * local organization alone finds 28 to 52%. Null when none did: 79% of games have no rating at all.
  * When an organization rated a game twice, the strictest rating wins.
  *
+ * It reads the content descriptors as text, which `age_ratings.*` leaves as ids: select
+ * {@link ageRatingFields}, or add `age_ratings.rating_content_descriptions.description`.
+ *
  * ```ts
  * const game = await igdb.games
  *   .select("age_ratings.organization", "age_ratings.rating_category")

@@ -75,8 +75,9 @@ export type FormatReleaseDateInput =
  * table (English, French, German, Spanish, Italian, Portuguese, Dutch, Polish, Russian, Turkish,
  * Japanese, Chinese and Korean), with English for other languages unless `labels` gives them.
  *
- * A date stored with its precision works too, with its year and quarter read from the date. Dates
- * are written in the Gregorian calendar, as IGDB's are, whatever the locale's calendar: a Thai or
+ * A date stored with its precision works too, with its year and quarter read from the date, and so
+ * does a result of {@link releaseDate} that went through JSON. Dates are written in the Gregorian
+ * calendar, as IGDB's are, whatever the locale's calendar: a Thai or
  * Persian page shows 2026, not 2569 or 1405 next to "Q4 2026". An invalid date, or a number in
  * milliseconds, throws a `QueryError`.
  *

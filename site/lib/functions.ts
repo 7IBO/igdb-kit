@@ -8,6 +8,8 @@ export type Member = {
   deprecated?: string;
   /** What it can be, when its type is a name for many words: ParentRelation. */
   values?: string[];
+  /** The functions it takes, such as those of `hooks`, each with what it is called with. */
+  calls?: Member[];
 };
 export type Param = {
   name: string;
@@ -167,7 +169,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "releases",
         title: "Release dates",
         lead: "From the `release_dates` of a game to the date a page shows.",
-        read: ["display#release-dates", "releases"],
+        read: ["display#the-date", "releases"],
         items: [
           "releaseDate releaseDateFields",
           "releasesByPlatform",
@@ -183,7 +185,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "names",
         title: "Names",
         lead: "The title and the box art of a game for a locale.",
-        read: ["display#names-and-languages"],
+        read: ["languages", "display#from-one-query-to-a-page"],
         items: [
           "localizedName localizedNameFields",
           "localizedCover localizedCoverFields",
@@ -196,7 +198,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "languages",
         title: "Languages and labels",
         lead: "What a locale picks in IGDB, the languages of a game, and IGDB's labels in the user's language.",
-        read: ["languages", "display#names-and-languages"],
+        read: ["languages"],
         items: [
           "languages languageFields",
           "supportsLanguage",
@@ -214,7 +216,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "images",
         title: "Images and logos",
         lead: "The picture to show, and its address at the size the page needs.",
-        read: ["display#image-urls"],
+        read: ["display#images"],
         items: [
           "imageUrl",
           "imageSrcSet",
@@ -227,14 +229,14 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "companies",
         title: "Companies",
         lead: "Who made a game, and in which role.",
-        read: ["display#companies-stores-and-links"],
+        read: ["display#studios-and-stores"],
         items: ["companies companyFields"],
       },
       {
         slug: "links",
         title: "Stores and links",
         lead: "The store pages, sites, videos and store ids of a game.",
-        read: ["display#companies-stores-and-links"],
+        read: ["display#studios-and-stores"],
         items: [
           "storeLinks storeLinkFields",
           "localizeStoreUrl",
@@ -251,14 +253,14 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "ratings",
         title: "Ratings and age ratings",
         lead: "The score to show with its number of votes, and the age rating of the user's country.",
-        read: ["display#age-ratings", "display#ratings"],
+        read: ["display#the-score"],
         items: ["ratingOf ratingFields", "ageRating ageRatingFields", "ageRatings"],
       },
       {
         slug: "play",
         title: "Playtime and players",
         lead: "How long a game takes, with how many players, and the versions of a console.",
-        read: ["display#multiplayer-and-playtime"],
+        read: ["display#more-for-the-page"],
         items: [
           "timeToBeat timeToBeatFields",
           "playtimes",
@@ -271,7 +273,10 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "relations",
         title: "Related games",
         lead: "Editions, DLCs, remakes and franchises, read on the rows you already have.",
-        read: ["display#related-games", "finding-games#duplicate-games-duplicatecandidates"],
+        read: [
+          "linked-data#related-games-family-series-catalog",
+          "finding-games#duplicate-games-duplicatecandidates",
+        ],
         items: [
           "gameKind gameKindFields",
           "parentGame parentGameFields",
@@ -597,6 +602,12 @@ function section(
     } else {
       seen.push({ of: e.name, has: new Map(p.members.map((m) => [m.name, m.doc])) });
       out.push(view.rows(several ? p.name : "Option", p.members.map(rowOf)));
+      for (const m of p.members)
+        if (m.calls)
+          out.push(
+            `The functions of ${code(m.name)}, each with what it is called with:`,
+            view.rows("Function", m.calls.map(rowOf)),
+          );
     }
   }
   for (const f of helpers) {
@@ -639,16 +650,8 @@ export async function topicText(slug: string, forPage: boolean, taught = new Map
     return e;
   };
   const view = forPage ? PAGE : TEXT;
-  // The module most of the page comes from; what comes from another says so. A method is not imported.
-  const modules = new Map<string, string[]>();
-  for (const item of topic.items) {
-    const e = item.endsWith(".*") ? undefined : get(item.split(" ")[0] ?? item);
-    if (e && e.kind !== "method")
-      modules.set(e.from, [...(modules.get(e.from) ?? []), code(`${e.name}${callable(e) ? "()" : ""}`)]);
-  }
-  const [[from] = [""], ...others] = [...modules].toSorted(([, a], [, b]) => b.length - a.length);
-  const rest = others.map(([module, names]) => `${list(names)} from ${code(module)}`);
-  const imported = from && ` Imported from ${code(from)}${rest.length ? `, but ${list(rest)}` : ""}.`;
+  const { main: from, others } = await topicModules(topic);
+  const imported = from && ` Imported from ${code(from)}${others && `, ${others}`}.`;
   const said: Said = { gives: new Map(), values: new Map(), options: [] };
   const parts = topic.items.map((item) => {
     const [main = item, ...fields] = item.split(" ");
@@ -665,11 +668,25 @@ export async function topicText(slug: string, forPage: boolean, taught = new Map
   return `# ${topic.title}\n\n${topic.lead}${imported}${guides}\n\n${parts.join("\n\n")}\n`;
 }
 
+/** The module most of a topic comes from, and what comes from another. A method is not imported. */
+export async function topicModules(topic: Topic) {
+  const byKey = new Map((await exported()).map((e) => [keyOf(e), e]));
+  const modules = new Map<string, string[]>();
+  for (const item of topic.items) {
+    const e = byKey.get(item.split(" ")[0] ?? item);
+    if (e && e.kind !== "method")
+      modules.set(e.from, [...(modules.get(e.from) ?? []), code(`${e.name}${callable(e) ? "()" : ""}`)]);
+  }
+  const [[main] = [""], ...rest] = [...modules].toSorted(([, a], [, b]) => b.length - a.length);
+  const others = rest.map(([module, names]) => `${list(names)} from ${code(module)}`);
+  return { main, others: others.length ? `but ${list(others)}` : "" };
+}
+
 /** The page's sections, for its menu and the list of every function. */
 export async function topicEntries(topic: Topic) {
   const all = await exported();
   return topic.items.map((item) => {
-    const main = item.split(" ")[0] ?? item;
+    const [main = item, ...fields] = item.split(" ");
     const e = main.endsWith(".*") ? undefined : all.find((x) => keyOf(x) === main);
     const names = main.endsWith(".*") ? all.filter((x) => `${x.of}.*` === main).map((x) => x.name) : [];
     return {
@@ -677,9 +694,15 @@ export async function topicEntries(topic: Topic) {
       title: e ? `${e.name}${callable(e) ? "()" : ""}` : groupOf(main),
       text: e ? summary(e) : [...new Set(names)].map((n) => `\`${n}()\``).join(", "),
       code: Boolean(e),
+      ...(fields.length ? { fields } : {}),
     };
   });
 }
 
-/** The first sentence of a function's comment, for the list of them all. */
-export const summary = (e: Entry) => told(e.doc).lead.replace(/:( .*)?$/, ".");
+/**
+ * The first sentence of a function's comment, for the list of them all: what
+ * a colon opens, an example or a list, stays on its page. A colon inside code
+ * or parentheses opens nothing.
+ */
+export const summary = (e: Entry) =>
+  told(e.doc).lead.replace(/^((?:`[^`]*`|\((?:`[^`]*`|[^()`])*\)|[^`(:])*):( .*)?$/, "$1.");

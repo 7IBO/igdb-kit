@@ -34,6 +34,25 @@ export interface TokenStore {
  * const tokenStore = memoryTokenStore();
  * const igdb = createIGDB({ clientId, clientSecret, tokenStore });
  * ```
+ *
+ * A store of your own has the same functions. With Cloudflare Workers KV:
+ *
+ * ```ts
+ * const kvTokenStore = (kv: KVNamespace, key = "igdb-token"): TokenStore => ({
+ *   get: () => kv.get<StoredToken>(key, "json"),
+ *   set: (token) =>
+ *     kv.put(key, JSON.stringify(token), {
+ *       expiration: Math.floor(token.expiresAt / 1000),
+ *     }),
+ *   async delete(token) {
+ *     const kept = await kv.get<StoredToken>(key, "json");
+ *     if (kept?.token === token) await kv.delete(key);
+ *   },
+ * });
+ * ```
+ *
+ * KV has no lock and takes up to a minute to show a write everywhere, so Workers that start together
+ * may each ask for a token before they share one.
  */
 export function memoryTokenStore(): TokenStore {
   let current: StoredToken | null = null;

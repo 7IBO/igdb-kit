@@ -113,7 +113,7 @@ game.genres?.map((genre) => label("genres", genre, "fr"));    // ["Jeu de rôle 
 | [Next.js](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/nextjs.md) | A page for each game: the key, one client, a cache of a day, the cover |
 | [The raw API](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/raw-api.md) | IGDB without igdb-kit, in any language: key, token, queries, images, limits and errors, with curl and Python |
 | [With an AI](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/mcp.md) | A line for `AGENTS.md`, the docs in Markdown, and `npx igdb-kit mcp`, IGDB's data for an assistant |
-| [A game page](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/display.md) | Every helper of `igdb-kit/game`: dates, companies, stores, the hero image, the logo, image URLs |
+| [A game page](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/display.md) | One query and the functions of `igdb-kit/game`: the date, studios, stores, score, images and logo to show |
 | [Finding games](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/finding-games.md) | `searchAll()`, titles in other languages, `findByExternalIds()`, `games.match()`, `duplicateCandidates()` |
 | [Release calendar](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/releases.md) | `releases()`, date precision, regions and statuses |
 | [Popularity](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/popularity.md) | `popular()`, `weightedPopular()`, `popularitySnapshot()`, `rankChanges()` |
@@ -124,6 +124,7 @@ game.genres?.map((genre) => label("genres", genre, "fr"));    // ["Jeu de rôle 
 | [Client, batching and servers](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/client.md) | Rate limit and tokens, options, hooks, `batch()`, caching, Redis, browser proxy, errors |
 | [Moving to igdb-kit](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/migrating.md) | From fetch, igdb-api-node or apicalypse, one query at a time; steps for an AI assistant doing the move |
 | [Conventions](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/conventions.md) | The naming, laziness, options, dates and missing values rules the whole API follows |
+| [Functions](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/functions.md) | Every function in a line, by what it is for, and the enums |
 
 ## Entry points
 

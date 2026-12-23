@@ -33,6 +33,12 @@ import { Task } from "./query/task";
 import type { FieldPath, SelectResult } from "./query/types";
 import { Webhooks } from "./webhooks/api";
 
+/** The functions of the `hooks` option. */
+export type ClientHooks = TransportHooks & {
+  /** The client got a new token, which expires at `expiresAt`, in milliseconds. */
+  onTokenRefresh?: (info: { expiresAt: number }) => void;
+};
+
 interface CommonClientOptions extends BatcherOptions {
   /**
    * Rate limiter. Default: one limiter per client id (or proxy URL) shared by every client in the
@@ -46,7 +52,9 @@ interface CommonClientOptions extends BatcherOptions {
   retryTimeoutMs?: number | undefined;
   /**
    * Timeout of one HTTP attempt, reading the response included. Default 45 s: IGDB gives up after
-   * 29 s, and the rest leaves time to download a large response.
+   * 29 s, and the rest leaves time to download a large response. When nothing answers at all, a
+   * request fails after about 90 s with the defaults, and a page of 500 rows after about 4 minutes,
+   * once its halves have timed out too.
    */
   attemptTimeoutMs?: number | undefined;
   /** The `fetch` to send requests with. Default: the global one. */
@@ -55,7 +63,7 @@ interface CommonClientOptions extends BatcherOptions {
    * Functions called as requests go, for logs, metrics and alerts: `onRequest`, `onRetry`,
    * `onRateLimited`, `onAuthError` and `onTokenRefresh`.
    */
-  hooks?: (TransportHooks & { onTokenRefresh?: (info: { expiresAt: number }) => void }) | undefined;
+  hooks?: ClientHooks | undefined;
   /**
    * Where `cache()`d responses are kept. Default: in memory, per client. Use `redisCache()` from
    * `igdb-kit/redis` to share them across processes. A store that fails, takes more than a second
@@ -67,6 +75,7 @@ interface CommonClientOptions extends BatcherOptions {
   /**
    * Dictionaries of `igdb-kit/i18n` whose labels `named()` also matches on reference tables:
    * with `labels: [fr]`, `g.genres.named("Jeu de rôle")` filters on the RPG genre. Sends nothing more.
+   * IGDB's English names match without them: `en` adds the spellings igdb-kit fixes.
    */
   labels?: readonly LabelDictionary[] | undefined;
 }
@@ -79,7 +88,11 @@ export interface IGDBServerClientOptions extends CommonClientOptions {
   clientSecret?: string | undefined;
   /** A token you manage yourself, instead of `clientSecret`. Never renewed. */
   accessToken?: string | undefined;
-  /** Where to keep the token. Default: in memory. Use a shared store across processes. */
+  /**
+   * Where to keep the token. Default: in memory. Use a shared store across processes. The token is
+   * asked once for all the requests that wait for it, renewed before it expires, and after a 401,
+   * whose request is then sent again once.
+   */
   tokenStore?: TokenStore | undefined;
   /** IGDB's address. Default `https://api.igdb.com/v4`. */
   baseUrl?: string | undefined;

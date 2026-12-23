@@ -285,7 +285,8 @@ export function toStoreId(store: Store, kind: StoreIdKind, id: string): StoreId 
  * ones before the others (IGDB never marks Xbox, PlayStation and Nintendo links as trusted).
  * Links to the Xbox 360 Marketplace, closed in 2024, are left out (its ids are in `externalIds()`);
  * Kartridge and Utomik links are kept, as IGDB still lists them: to leave them out, list the stores
- * you want in `stores`.
+ * you want in `stores`. With `websites` alone, the pages that only `external_games` holds are
+ * missed: {@link storeLinkFields} selects both.
  *
  * ```ts
  * const game = await igdb.games

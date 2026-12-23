@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { exampleErrors, functions } from "../scripts/functions.ts";
+import { functionsFile } from "../scripts/functions-file.ts";
 import { appErrors, appFiles } from "../scripts/guide-app.ts";
 import { type Entry, LEFT_OUT, summary, TOPICS, topicText } from "./functions";
 import { DOCS, guides, guideText, packageFile, taught } from "./guides";
@@ -18,6 +19,18 @@ test("every function and method of igdb-kit is on one page of functions, or left
   // Nothing named that is gone.
   const known = new Set(all.flatMap((e) => [key(e), `${e.of}.*`]));
   expect([...items, ...left].filter((i) => !known.has(i))).toEqual([]);
+});
+
+test("functions.md, which ships with the package, is written from the comments of today", async () => {
+  // After a change: bun scripts/prebuild.ts && bun scripts/functions-file.ts
+  expect(await packageFile("functions.md")).toBe(await functionsFile());
+});
+
+test("a function's line in the list closes the code and the parentheses it opens", () => {
+  const lines = all.filter((e) => covered(e, items) && e.doc).map(summary);
+  const open = (t: string) =>
+    t.split("`").length % 2 === 0 || t.split("(").length !== t.split(")").length || /[:,]\.$/.test(t);
+  expect(lines.filter(open)).toEqual([]);
 });
 
 test("every function on a page says what it does", () => {

@@ -16,6 +16,7 @@
   "files": [
     "dist",
     "docs",
+    "functions.md",
     "igdb.md",
     "llms.txt",
     "CHANGELOG.md",

@@ -6,17 +6,22 @@ import {
   ageRatingFields,
   companies,
   companyFields,
+  formatReleaseDate,
+  localizedName,
+  localizedNameFields,
+  ratingFields,
+  ratingOf,
   releaseDate,
   releaseDateFields,
   storeLinkFields,
   storeLinks,
 } from "../../packages/igdb-kit/src/game/index.ts";
 import {
-  AgeRatingOrganization,
   and,
   ExternalGameSource,
   GameType,
   type IGDBClient,
+  imageUrl,
   Platform,
   PopularityType,
   ReleaseDateRegion,
@@ -69,23 +74,31 @@ export const DEMOS: Record<string, Demo> = {
         .limit(10)
         .execute(),
   },
-  "game-helpers": {
-    find: 'releaseDate(game, { locale: "fr-FR", platform: Platform.NintendoSwitch })',
+  "game-page": {
+    find: "const release = releaseDate(game, { locale });\n\nconst page = {",
+    part: "page",
     run: async (igdb) => {
+      const locale = "fr-FR";
       const game = await igdb.games
         .select(
-          "name",
+          "cover.image_id",
+          ...localizedNameFields(),
           ...releaseDateFields(),
           ...companyFields("name"),
           ...storeLinkFields(),
+          ...ratingFields(),
           ...ageRatingFields(),
         )
         .findByIdOrThrow(1942);
+      const release = releaseDate(game, { locale });
       return {
-        releaseDate: releaseDate(game, { locale: "fr-FR", platform: Platform.NintendoSwitch }),
-        developers: companies(game).developers,
-        storeLinks: storeLinks(game),
-        ageRating: ageRating(game, [AgeRatingOrganization.PEGI, AgeRatingOrganization.ESRB]),
+        title: localizedName(game, locale)?.name,
+        cover: imageUrl(game.cover?.image_id, "cover_big"),
+        released: release && formatReleaseDate(release, { locale }),
+        studios: companies(game).developers.map((studio) => studio.name),
+        stores: storeLinks(game, { locale, stores: ["steam", "playstation"] }).map((link) => link.url),
+        score: ratingOf(game, { minCount: 5 })?.value,
+        age: ageRating(game, { locale })?.label,
       };
     },
   },

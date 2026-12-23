@@ -160,7 +160,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
   ],
   [
     ["top rated", "best games", "score", "metacritic", "rating of a game"],
-    ["Ratings", "games.total_rating", "ratingOf()"],
+    ["The score", "ratingOf()", "games.total_rating"],
   ],
   [
     ["how long to beat", "hltb", "playtime", "duration"],
@@ -168,7 +168,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
   ],
   [
     ["image size", "small image", "bigger image", "blurry", "resolution", "thumbnail", "image url"],
-    ["imageUrl()", "Image URLs", "Show an image"],
+    ["imageUrl()", "Images", "Show an image"],
   ],
   [
     ["cover of a game", "cover image", "cover url", "cover size"],

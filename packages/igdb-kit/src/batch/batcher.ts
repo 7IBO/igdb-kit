@@ -18,7 +18,11 @@ export const MAX_BLOCKS = 10;
 const RESPONSE_CAP_BYTES = 10_000_000;
 
 export interface BatcherOptions {
-  /** Group queries started at the same time into multiqueries. Default true. */
+  /**
+   * Group queries started at the same time into multiqueries, 10 at most in each. Default true. A
+   * query IGDB refuses fails alone: its batch is cut to find it. Identical queries in flight are sent
+   * once. `search()` and `withCount()` always go alone.
+   */
   autoBatch?: boolean | undefined;
   /** How long to wait for more queries before sending a batch. Default 2 ms. */
   batchWindowMs?: number | undefined;

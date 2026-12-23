@@ -2,10 +2,11 @@ import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// Every value the package exports is named in the README or a guide, so that a feature added without
-// its docs fails here rather than staying unknown. What is left out on purpose says why.
+// Every value the package exports is named in the README, in functions.md or in a guide, so that a
+// feature added without its docs fails here rather than staying unknown. functions.md is written from
+// the comments (bun scripts/functions-file.ts in site/). What is left out on purpose says why.
 const root = join(import.meta.dir, "../..");
-const docs = ["README.md", ...readdirSync(join(root, "docs")).map((f) => `docs/${f}`)]
+const docs = ["README.md", "functions.md", ...readdirSync(join(root, "docs")).map((f) => `docs/${f}`)]
   .map((f) => readFileSync(join(root, f), "utf8"))
   .join("\n");
 
@@ -26,21 +27,16 @@ const LEFT_OUT: Record<string, string> = {
   GameVersionFeatureCategoryEnum: "the same",
   GameVersionFeatureValueIncludedFeatureEnum: "the same",
   Condition: "the type a filter returns, never written by hand",
+  Executable: "what batch() takes, never written by hand",
   Count: "a result type, inferred",
   Single: "the same",
   SingleOrThrow: "the same",
   WithCount: "the same",
   View: "the type of a view, made by igdb.view()",
-  MAX_BLOCKS: "IGDB's limit, said in words in the Client guide",
-  MAX_LIMIT: "IGDB's limit, said in words in the Queries guide",
-  REFERENCE_TTL_MS: "the day reference tables stay cached, said in words",
-  SEARCH_KINDS: "the kinds of searchAll(), listed in Finding games",
-  errorFromResponse: "for a custom transport, which the guides do not cover",
   removedFields: "what throws on a replaced field, said in Queries",
   timestampFields: "what takes a date, said in Queries",
   listKinds: "the fields whose lists are written in another form, said in Queries",
   WebhookRouter: "the class behind webhookRouter(), which the guide shows",
-  MCP_PROTOCOL_VERSIONS: "the protocol versions the MCP server answers, for its tests",
 };
 
 for (const [entry, file] of Object.entries(ENTRIES)) {

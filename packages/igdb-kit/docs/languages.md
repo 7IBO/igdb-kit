@@ -1,60 +1,66 @@
 # Languages
 
-IGDB's data is mostly in English, with the other languages spread over localizations, alternative names and language supports. igdb-kit gathers them so a page can follow the user's locale (`"fr-FR"`, `"ja"`, `"pt-BR"`).
+IGDB writes in English. The other languages are spread over several tables: titles by region, covers by region, names with a comment that says their language. Give a function the visitor's locale, `"fr-FR"` or just `"fr"`, and it picks the right row.
 
-Every function that takes a locale types it as `Locale`: editors suggest the locales of IGDB's languages (`"fr-FR"`, `"es-MX"`, `"zh-TW"`) and their language codes (`"fr"`), and any other string is accepted, since a locale usually comes from `navigator.language` or a request. Underscore tags, as Java and Android write them (`"pt_BR"`), read as `"pt-BR"`.
+| To show | Use |
+|---|---|
+| A game's title | `localizedName(game, locale)` |
+| The box art of the visitor's region | `localizedCover(game, locale)` |
+| Its genres, themes and other labels | `label("genres", id, locale)`, [below](#genres-themes-and-other-labels) |
+| The release date of the visitor's region | `releaseDate(game, { locale })`, then `formatReleaseDate(release, { locale })` |
+| The age rating of the visitor's country | `ageRating(game, { locale })` |
+| Store pages in the visitor's language | `storeLinks(game, { locale })` |
+| The Wikipedia article, else the English one | `wikipediaLink(game, { locale })` |
+| Whether the game is in the visitor's language | `supportsLanguage(game, locale)`, `languages(game, { locale })` |
+| The name of a region, a country, a language | `releaseRegionName()`, `countryName()`, `languageName()` |
+| When an event starts, in the visitor's time zone | `eventTime(event, { locale, timeZone })` |
 
-| To | Use | In |
-|---|---|---|
-| Show a game's title in the user's language | `localizedName(game, locale)` | [`igdb-kit/game`](display.md#names-and-languages) |
-| Show the box art of the user's region | `localizedCover(game, locale)` | [`igdb-kit/game`](display.md#names-and-languages) |
-| Show genres, themes, statuses and other labels | `createLabels([fr, ja]).label(table, id, locale)` | [`igdb-kit/i18n`](#translated-labels-igdb-kiti18n) |
-| Show the release date of the user's region | `releaseDate(game, { locale })`, then `formatReleaseDate(release, { locale })` | [`igdb-kit/game`](display.md#release-dates) |
-| Show the age rating of the user's country | `ageRating(game, { locale })` | [`igdb-kit/game`](display.md#age-ratings) |
-| Link to stores in the user's language | `storeLinks(game, { locale })` | [`igdb-kit/game`](display.md#companies-stores-and-links) |
-| Link to the Wikipedia article in the user's language, else in English | `wikipediaLink(game, { locale })` | [`igdb-kit/game`](display.md#companies-stores-and-links) |
-| Say whether a game has audio, subtitles or interface in the user's language | `supportsLanguage(game, locale)`, `languages(game, { locale })` | [`igdb-kit/game`](display.md#names-and-languages) |
-| Filter on a genre or theme typed in the user's language | `createIGDB({ ..., labels: [fr] })`, then `g.genres.named("Jeu de rôle")` | [Queries](queries.md#relations-by-name) |
-| Keep only games with a French voice-over | `where((g) => g.supportsLanguage("fr-FR", "audio"))` | [Queries](queries.md#named-filters-on-games) |
-| Name regions, countries and languages | `releaseRegionName()`, `countryName()`, `languageName()` | [`igdb-kit/game`](display.md#names-and-languages) |
-| Show an event's time in the user's zone | `eventTime(event, { locale, timeZone })` | [`igdb-kit/game`](display.md#names-and-languages) |
-| Find games by a title in another language | `searchAll("ウィッチャー")`, `games.match({ name: "Pokémon Épée" })` | [Finding games](finding-games.md#titles-in-other-languages) |
-| Read IGDB's alternative names | `alternativeTitles(game)`, `parseAlternativeName(comment)` | [`igdb-kit/game`](display.md#names-and-languages) |
-| Store every title of a game with the language it is written in, as its comment and script say | `alternativeTitles(game)`, with `locale` | [`igdb-kit/game`](display.md#names-and-languages) |
+| To find games | Use |
+|---|---|
+| By a title in another language | `igdb.searchAll("ウィッチャー")` |
+| By a genre typed in the visitor's language | `createIGDB({ …, labels: [fr] })`, then `g.genres.named("Jeu de rôle")` |
+| With a French voice-over | `g.supportsLanguage("fr-FR", "audio")` |
+
+The locale is the browser's `navigator.language`, or the first language of the `Accept-Language` header on a server.
 
 ## What a locale picks
 
-`resolveLocale(locale)` says what a locale picks in IGDB, and the `locale` options of `igdb-kit/game` and the `supportsLanguage()` filter read it: its release region, its game localization regions, its age rating organizations and its IGDB languages, best first. `"en-GB"` prefers English (UK) then English, `"de-DE"` takes USK then PEGI and ESRB, and `"ja-JP"` CERO then ESRB and PEGI. A locale without a country takes its likely one: `"fr"` is France, `"en"` the US, `"zh"` China.
+`resolveLocale("de-DE")` gives the choices the functions above make:
+
+| | For `de-DE` | Read by |
+|---|---|---|
+| `releaseRegion` | 1, Europe | `releaseDate()` |
+| `localizationRegions` | 4, Europe | `localizedName()`, `localizedCover()` |
+| `ageRatingOrganizations` | 4, 2, 1: USK, then PEGI and ESRB | `ageRating()` |
+| `languages` | 27, German | `supportsLanguage()` |
+
+A locale without a country takes its likely one: `"fr"` is France, `"en"` the United States, `"zh"` China. Call `resolveLocale()` yourself only for a query of your own.
+
+## Genres, themes and other labels
+
+`igdb-kit/i18n` has the labels of 27 tables, such as `genres`, `themes`, `game_modes` and `release_date_statuses`, in nine languages. English is built in, and an app ships only the other ones it imports:
 
 ```ts
-import { resolveLocale } from "igdb-kit/game";
-
-resolveLocale("fr");
-// { locale: "fr", language: "fr", script: "Latn", country: "FR", releaseRegion: 1 (Europe),
-//   localizationRegions: [4] (Europe), ageRatingOrganizations: [2, 1] (PEGI, ESRB), languages: [12] (French) }
-```
-
-## Translated labels: igdb-kit/i18n
-
-IGDB names its genres, themes, game modes, statuses and other reference rows in English only. `igdb-kit/i18n` has them in French, German, Spanish, Brazilian Portuguese, Polish, Russian, Japanese and Simplified Chinese, and in English with IGDB's slips fixed (`Operating_system`, `Postitive Reviews`, lowercase regions). Each language is an entry point of its own, so an app ships only the languages it imports.
-
-```ts
+import { Genre } from "igdb-kit";
 import { createLabels } from "igdb-kit/i18n";
 import { fr } from "igdb-kit/i18n/fr";
 import { ja } from "igdb-kit/i18n/ja";
-import { Genre, ReleaseDateStatus } from "igdb-kit";
 
-const { label, description, entries } = createLabels([fr, ja]);
-label("genres", Genre.RolePlayingRPG, "fr-FR");      // "Jeu de rôle (RPG)"
+const { label, entries } = createLabels([fr, ja]);
+
+label("genres", Genre.RolePlayingRPG, "fr-FR"); // "Jeu de rôle (RPG)"
 game.genres?.map((genre) => label("genres", genre, locale)); // ids or rows
-rating.row.rating_content_descriptions?.map((d) => label("age_rating_content_descriptions_v2", d, "ja"));
-description("release_date_statuses", ReleaseDateStatus.EarlyAccess, "fr"); // for a tooltip
-entries("themes", "fr");                              // [{ id: 1, label: "Action" }, ...]: a filter's options
+entries("themes", "fr"); // [{ id: 1, label: "Action" }, …], the options of a filter
 ```
 
-- **Tables:** 27 tables by endpoint name (`genres`, `themes`, `game_modes`, `player_perspectives`, `game_types`, `game_statuses`, `release_date_statuses`, `release_date_regions`, `website_types`, `popularity_types`, `company_sizes`, `image_types`, `artwork_types`…) and the 97 content descriptors of the ESRB, PEGI, CERO, GRAC and ClassInd, with descriptions for release statuses and collection types. Platforms, companies and games keep their names: for a game's title in the user's language, see [`localizedName()`](display.md#names-and-languages).
-- **Locales:** a locale reads the dictionaries of its language and script, the one of its country first (`fr-CA` reads `fr`, `pt-PT` reads `pt-BR`, `zh-TW` does not read `zh-CN`), then English.
-- **Types:** `label()` takes the tables above only, and `description()` only release statuses and collection types. A known id, such as `Genre.RolePlayingRPG` or `AgeRatingContentDescriptionV2.PEGI_Fear`, returns a `string`, since English has every one; any other number or a row returns `string | null`. `entries("genres", locale)` returns the ids of genres (type the list as `LabelEntry[]` to add an "All" option), and a `LabelDictionary` only takes each table's ids.
-- **New rows:** a row passed as an object (`{ id, name }`) keeps its own English label when its id was added to IGDB after this version; an id alone gives `null`.
-- **Filters:** pass the same dictionaries to `createIGDB({ labels: [fr, ja] })`, and `named()` matches them on reference tables: `g.genres.named("Jeu de rôle")` (see [Relations by name](queries.md#relations-by-name)). IGDB's English names match without them; add `en` to also match its fixed spellings.
-- **Your own texts:** a `LabelDictionary` is a plain object. Pass one for another language, or before a built-in one to change some labels: an id it leaves out comes from the next dictionary.
+The others are `de`, `es`, `pt-BR`, `pl`, `ru` and `zh-CN`. A label that is missing in one language is given in English. For a language of your own, or to change a word, pass an object of the type `LabelDictionary`.
+
+## Every title of a game
+
+To store the titles of all the languages, for a search of your own, `alternativeTitles(game)` gives each name with its language and the kind of name it is. IGDB marks some romanizations as a “Japanese title”: `inScript` says whether a title is written in the letters of its language, and `localizedName()` skips those that are not.
+
+## Next
+
+- [Finding games](finding-games.md): a search that reads every title
+- [A game page](display.md): the title, date, stores and age rating for a locale, in one query
+- [Queries](queries.md): filters by name, by language and by date

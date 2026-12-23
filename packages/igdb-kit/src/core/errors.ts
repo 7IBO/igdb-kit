@@ -19,7 +19,8 @@ export interface IGDBErrorOptions {
 }
 
 /**
- * Base class of every error thrown by igdb-kit.
+ * Base class of every error thrown by igdb-kit. Thrown itself for an answer that is not IGDB's, such
+ * as a page of HTML at `proxyUrl`.
  *
  * ```ts
  * try {
@@ -112,7 +113,12 @@ export class TierError extends IGDBError {
   override name = "TierError";
 }
 
-/** IGDB gave up on the query after ~27 s (408), typically a `where` on a deeply expanded field. */
+/**
+ * IGDB gave up on the query after about 27 s (408), typically a `where` on a deeply expanded field.
+ * An answer too long to build ends after 29 s with a 504 instead: igdb-kit reads the pages of
+ * `iterate()`, `sync()` and `findByIds()` again in halves, and retries any other query, then throws a
+ * `NetworkError`.
+ */
 export class QueryTimeoutError extends IGDBError {
   override name = "QueryTimeoutError";
 }

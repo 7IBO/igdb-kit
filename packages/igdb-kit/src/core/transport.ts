@@ -33,24 +33,28 @@ export interface RequestLog {
 export interface TransportHooks {
   /**
    * A request ended, with a response or an error, or a response came from the cache: for logs and
-   * metrics. Called once per try, so a retried request reports each one. An error thrown here is
-   * ignored.
+   * metrics. Called once per try, `attempt` counting them from 1. `status` is 0 when no answer came,
+   * and `blocks` is the number of queries in a multiquery. An error thrown here is ignored.
    */
   onRequest?: (info: RequestLog) => void;
   /**
    * A request is about to be retried after a 429, a 5xx or a network error. Also called with the
-   * path `oauth2/token` when renewing the token ahead of its expiry failed: the token still works,
-   * and the renewal is tried again after `delayMs`.
+   * path `oauth2/token` when renewing the token ahead of its expiry failed, in the last 5% of its
+   * life (about 3 days): the token still works, and the renewal is tried again after 1 minute, then
+   * 2, 4 and so on up to 30.
    */
   onRetry?: (info: { path: string; attempt: number; delayMs: number; reason: unknown }) => void;
   /** IGDB answered 429. */
   onRateLimited?: (info: { path: string }) => void;
   /**
-   * The credentials were refused, which no retry fixes: Twitch refused the client id or secret, or
-   * IGDB answered 401, or 403 for another reason than the tier or the query (a token refused after its renewal, a fixed `accessToken`, a proxy's
-   * own credentials). Called once per token request Twitch refuses, in each process, and once per
-   * request IGDB refuses: it repeats until the credentials are fixed. What it throws or rejects is
-   * ignored.
+   * The credentials were refused, which no retry fixes: the one to alert on. Twitch refused the
+   * client id or secret, or IGDB answered 401, or 403 for another reason than the tier or the query
+   * (a token refused after its renewal, a fixed `accessToken`, a proxy's own credentials).
+   * `expiresAt` says when requests start to fail, as long as the token in use still works, and is
+   * `null` when they fail now. Called once per token request Twitch refuses, in each process, and
+   * once per request IGDB refuses, until the credentials are fixed: group the alerts. Through a
+   * proxy, alert from the server, since each visitor's browser hears it too. What it throws or
+   * rejects is ignored.
    */
   onAuthError?: (info: AuthErrorInfo) => unknown;
 }

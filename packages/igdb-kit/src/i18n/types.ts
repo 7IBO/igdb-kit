@@ -150,7 +150,8 @@ export interface Labels {
   description<T extends DescribedTable>(table: T, row: KnownId<T>, locale: Locale): string;
   description<T extends DescribedTable>(table: T, row: LabelInput, locale: Locale): string | null;
   /**
-   * Every id of a table with its label, in IGDB's id order: the options of a filter.
+   * Every id of a table with its label, in IGDB's id order: the options of a filter. To add an
+   * option of your own, such as "All", type the list as `LabelEntry[]`.
    *
    * ```ts
    * const labels = createLabels([fr]);

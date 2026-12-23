@@ -22,8 +22,7 @@ const G = {
   popular: "popularity",
   releases: "releases",
   display: "display",
-  images: "display#image-urls",
-  pictures: "display#pictures-and-platform-versions",
+  images: "display#images",
   i18n: "languages",
 };
 
@@ -143,8 +142,8 @@ const BY: Record<string, Add[]> = {
   ],
   genres: [{ code: 'named("RPG")', text: "Games by genre, by its name.", guide: G.named }],
   themes: [{ code: 'named("Horror")', text: "Games by theme, by its name.", guide: G.named }],
-  artworks: [{ code: "bestImage()", text: "The game's hero image, else its cover.", guide: G.pictures }],
-  logos: [{ code: "bestLogo()", text: "The logo for a dark or a light page.", guide: G.pictures }],
+  artworks: [{ code: "bestImage()", text: "The game's hero image, else its cover.", guide: G.images }],
+  logos: [{ code: "bestLogo()", text: "The logo for a dark or a light page.", guide: G.images }],
   game_localizations: [
     { code: "searchAll()", text: "Finds games by their localized titles.", guide: G.langs },
     { code: "igdb-kit/i18n", text: "The title in the user's language.", guide: G.i18n },

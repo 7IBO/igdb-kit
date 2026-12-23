@@ -147,6 +147,7 @@ function members(type: ts.Type | undefined, deep = 0, own?: ts.Node): Member[] |
     if (p.name.startsWith("__@") || (ts.isPropertyDeclaration(d) && !node && !about.text)) return [];
     const returns = ts.isMethodSignature(d) || ts.isMethodDeclaration(d);
     const values = !returns && valuesOf(node);
+    const calls = deep || returns ? undefined : callsOf(node);
     return [
       {
         name: p.name + (returns ? "()" : ""),
@@ -155,9 +156,24 @@ function members(type: ts.Type | undefined, deep = 0, own?: ts.Node): Member[] |
         doc: about.text,
         ...(about.deprecated ? { deprecated: about.deprecated } : {}),
         ...(values ? { values } : {}),
+        ...(calls ? { calls } : {}),
       },
     ];
   });
+}
+
+/** The functions an option takes, when it takes nothing else, such as `hooks`: each with what it is called with. */
+function callsOf(node: ts.TypeNode | undefined): Member[] | undefined {
+  if (!node) return undefined;
+  const type = checker.getNonNullableType(checker.getTypeFromTypeNode(node));
+  if (!(type.flags & (ts.TypeFlags.Object | ts.TypeFlags.Intersection))) return undefined;
+  const all = checker.getPropertiesOfType(type).map((p) => {
+    const d = p.declarations?.[0];
+    const call = d && ours(d) && ts.isPropertySignature(d) && d.type;
+    if (!call || !ts.isFunctionTypeNode(call)) return undefined;
+    return { name: p.name, optional: true, type: written(call.parameters[0]?.type), doc: doc(p).text };
+  });
+  return all.length && all.every((m) => m !== undefined) ? all : undefined;
 }
 
 /** The words an argument takes, when they are too many to stand in the call. */
@@ -554,23 +570,28 @@ export function runnable(): string {
   const names = new Map(
     all.flatMap((x) => x.used.map((n) => [n, importOf(n, x, "../../packages/igdb-kit/src/")])),
   );
-  const runs = all.map((x) => {
+  // A function's second example runs as sort-2.
+  const keyAt = (at: number) => {
+    const nth = all.slice(0, at + 1).filter((x) => x.key === all[at]?.key).length;
+    return `${all[at]?.key}${nth > 1 ? `-${nth}` : ""}`;
+  };
+  const runs = all.map((x, at) => {
     const file = ts.createSourceFile("x.ts", x.own, ts.ScriptTarget.Latest, true);
     const asked = file.statements.filter(ts.isExpressionStatement).length;
-    const lines = file.statements.map((s, at) => {
+    const lines = file.statements.map((s, line) => {
       if (ts.isExpressionStatement(s)) {
         const text = s.expression.getText();
         return asked > 1 ? `out[${JSON.stringify(flat(text))}] = ${text};` : `return ${text};`;
       }
       // Nothing after it: what the last line reads is the answer.
-      if (!asked && at === file.statements.length - 1 && ts.isVariableStatement(s)) {
+      if (!asked && line === file.statements.length - 1 && ts.isVariableStatement(s)) {
         const name = s.declarationList.declarations[0]?.name;
         return `${s.getText()}\nreturn ${name && ts.isObjectBindingPattern(name) ? `{ ${name.elements.map((n) => n.name.getText()).join(", ")} }` : name?.getText()};`;
       }
       return s.getText();
     });
     const body = asked > 1 ? ["const out: Record<string, unknown> = {};", ...lines, "return out;"] : lines;
-    return `  ${JSON.stringify(x.key)}: {\n    code: ${JSON.stringify(x.code)},\n    run: async (igdb) => {\n${body.join("\n")}\n    },\n  },`;
+    return `  ${JSON.stringify(keyAt(at))}: {\n    code: ${JSON.stringify(x.code)},\n    run: async (igdb) => {\n${body.join("\n")}\n    },\n  },`;
   });
   return `// Written by scripts/prebuild.ts from the examples in igdb-kit's comments.
 import type { IGDBClient } from "../../packages/igdb-kit/src/index";

@@ -91,7 +91,8 @@ const regionLanguages: Record<number, string> = { [Region.Korea]: "ko-KR", [Regi
 /**
  * The localization of a game for a locale (`ja-JP`, `ko`, `en-GB`): the one of its language
  * (Japan, Korea), else Europe for a European country. It can have no `name` (8% of them only carry a
- * regional `cover`). Null when there is none, as for 89% of games.
+ * regional `cover`). Null when there is none, as for 89% of games: for a title, use
+ * {@link localizedName}, which falls back to the other names, and for box art `localizedCover()`.
  *
  * ```ts
  * const game = await igdb.games
