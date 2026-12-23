@@ -81,6 +81,26 @@ export function Provider({
   useEffect(() => {
     refTables().then(setRefs);
   }, []);
+  // The query lives in the address (?q=), so a query can be shared, kept in
+  // a ticket, or found again after a reload. The page's own query leaves the
+  // address bare. Next's history state is kept, or its router loses the page.
+  const [read, setRead] = useState(false);
+  useEffect(() => {
+    try {
+      const q = new URLSearchParams(location.search).get("q");
+      const got = q ? (JSON.parse(q) as QueryState) : null;
+      if (got && got.endpoint === initial.endpoint && Array.isArray(got.select) && Array.isArray(got.where))
+        setS({ ...initial, ...got });
+    } catch {}
+    setRead(true);
+  }, [initial]);
+  useEffect(() => {
+    if (!read) return;
+    const url = new URL(location.href);
+    if (JSON.stringify(s) === JSON.stringify(initial)) url.searchParams.delete("q");
+    else url.searchParams.set("q", JSON.stringify(s));
+    if (url.href !== location.href) history.replaceState(history.state, "", url);
+  }, [s, initial, read]);
   const value = useMemo<Ctx>(() => {
     const field = (n: string) => fields.find((f) => f.name === n);
     const label = (endpoint: string, id: number) => {

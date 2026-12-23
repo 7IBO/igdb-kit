@@ -62,6 +62,7 @@ Ids match as IGDB writes them. A Steam, Microsoft Store or PlayStation Store add
 
 ```ts
 import { parseStoreUrl } from "igdb-kit/game";
+import { ExternalGameSource } from "igdb-kit";
 
 const id = parseStoreUrl(input); // "store.steampowered.com/app/292030/The_Witcher_3_Wild_Hunt/"
 if (id?.store === "steam") await igdb.games.select("name").findByExternalIds(ExternalGameSource.Steam, [id.id]);
@@ -76,6 +77,8 @@ Sony names a product by title id (`PPSA01234_00` on PS5, `CUSA05678_00` on PS4),
 Go through the title's store concept instead, which IGDB stores as a `PlaystationStoreUS` id: the concepts of 189 of the same 200 titles find a game, never more than one. The list gives each title's concept; elsewhere, Sony gives it through its own catalogue or as `concept.id` in a player's played games. igdb-kit does not call Sony.
 
 ```ts
+import { ExternalGameSource } from "igdb-kit";
+
 const byConcept = await igdb.games
   .select("name")
   .findByExternalIds(ExternalGameSource.PlaystationStoreUS, ["201930"]); // GTA V

@@ -7,7 +7,7 @@ import { DEMOS, demoFor } from "./demos";
 import { allEndpoints } from "./schema";
 
 const PKG = path.join(process.cwd(), "..", "packages", "igdb-kit");
-const DOCS = `${PKG}/docs/`;
+export const DOCS = `${PKG}/docs/`;
 const README = `${PKG}/README.md`;
 const GH = "https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/";
 

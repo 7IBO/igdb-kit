@@ -20,7 +20,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   const gt = new Map(g.map((x) => [x.slug, x.title]));
   const items = [
     { title: "Getting started", href: HOME, kind: "Start" },
-    ...g.map((x) => ({ title: x.title, href: `${BASE}/guides/${x.slug}${IX}`, kind: "Guide" })),
+    ...g.map((x) => ({ title: x.title, name: x.slug, href: `${BASE}/guides/${x.slug}${IX}`, kind: "Guide" })),
     ...g.flatMap((x) =>
       x.heads.map((h) => ({
         title: h.title,
@@ -46,6 +46,9 @@ export default async function Layout({ children }: { children: React.ReactNode }
   return (
     <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
       <body>
+        <a className="skip" href="#main">
+          Skip to content
+        </a>
         <TopBar version={KIT.version} items={items} />
         {children}
       </body>

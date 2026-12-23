@@ -523,6 +523,12 @@ function KitErrorView({ error }: { error: KitError }) {
       {error.suggestions && error.suggestions.length > 0 && (
         <p className="note">Did you mean: {error.suggestions.join(", ")}?</p>
       )}
+      {error.name === "TierError" && (
+        <p className="note">
+          IGDB keeps this table for a paid tier: the free key of a Twitch app, the docs' one included, gets
+          403. igdb-kit throws TierError, so your code can tell it from a wrong query.
+        </p>
+      )}
       <p className="note">
         {error.before
           ? "igdb-kit sent nothing to IGDB. Raw API shows what IGDB answers to the same query written by hand."

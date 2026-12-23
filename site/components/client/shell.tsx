@@ -8,15 +8,56 @@ import { BASE, HOME, IX } from "@/lib/base";
 import { Find, Hub, Menu } from "./icons";
 import { KeyButton } from "./key";
 
-type Item = { title: string; href: string; kind: string; name?: string; in?: string };
-const KINDS = ["Start", "Guide", "Endpoint", "Function", "Section"];
+type Item = { title: string; href: string; kind: string; name?: string; in?: string; also?: string };
+const KINDS = ["Start", "Guide", "Endpoint", "Function", "Method", "Constant", "Field", "Section", "Text"];
 const HEAD: Record<string, string> = {
   Start: "Start",
   Guide: "Guides",
   Endpoint: "API reference",
   Function: "Functions",
+  Method: "Methods",
+  Constant: "Constants",
+  Field: "Fields",
   Section: "In the guides",
+  Text: "In the text of the guides",
 };
+const SAID: Record<string, string> = {
+  pagination: "offset",
+  paginate: "offset",
+  page: "offset",
+  "total count": "withcount",
+  migrate: "moving to igdb-kit",
+  migration: "moving to igdb-kit",
+  enum: "constant",
+  enums: "constant",
+};
+/** Letter by letter, for a typo: "relese" is in first_release_date. */
+const loose = (name: string, w: string) => {
+  let at = 0;
+  for (const ch of name) if (ch === w[at]) at++;
+  return at === w.length;
+};
+const MONO = new Set(["Function", "Method", "Constant", "Field"]);
+// The full index (methods, fields, constants, the guides' words) is fetched
+// once, when the search first opens: the pages carry only their titles.
+let index: Promise<Item[]> | null = null;
+const loadIndex = () => {
+  index ??= fetch(`${BASE}/search.json`)
+    .then((r) => (r.ok ? r.json() : []))
+    .catch(() => {
+      index = null;
+      return [];
+    });
+  return index;
+};
+/** Words around the match in a section's text, so a result says why it came. */
+function around(text: string, w: string) {
+  const i = text.toLowerCase().indexOf(w);
+  if (i < 0) return "";
+  const from = Math.max(0, text.lastIndexOf(" ", Math.max(0, i - 40)) + 1);
+  const to = text.indexOf(" ", i + w.length + 60);
+  return `${from ? "…" : ""}${text.slice(from, to < 0 ? undefined : to)}${to < 0 ? "" : "…"}`;
+}
 // With no text, the list shows the pages; sections and functions come with
 // a search, a few of each kind so that one kind never fills the list.
 const PER = 6;
@@ -55,6 +96,10 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
     setSide(false);
   }, [path]);
   const [text, setText] = useState("");
+  const [more, setMore] = useState<Item[]>([]);
+  useEffect(() => {
+    if (open) loadIndex().then((all) => setMore(all));
+  }, [open]);
   const input = useRef<HTMLInputElement>(null);
   const [active, setActive] = useState(0);
   useEffect(() => {
@@ -78,21 +123,46 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
     if (t.startsWith(w) || n.startsWith(w)) return 1;
     return 2;
   };
-  const found = KINDS.flatMap((k) =>
-    items
-      .filter(
-        (i) =>
-          i.kind === k &&
-          (w
-            ? i.title.toLowerCase().includes(w) || i.name?.toLowerCase().includes(w.replace(/ /g, "_"))
-            : k === "Start" || k === "Guide" || (k === "Endpoint" && i.name && TOP.includes(i.name))),
-      )
+  const names = new Set(items.map((i) => i.title));
+  const pool = [...items, ...more.filter((m) => !(m.kind === "Method" && names.has(m.title)))];
+  // Words a developer types that the docs say otherwise.
+  const said = SAID[w];
+  const matches = (i: Item): boolean => {
+    if (said && matchesWord(i, said)) return true;
+    return matchesWord(i, w);
+  };
+  const matchesWord = (i: Item, w: string): boolean => {
+    const under = w.replace(/ /g, "_");
+    if (!w)
+      return (
+        i.kind === "Start" || i.kind === "Guide" || (i.kind === "Endpoint" && TOP.includes(i.name ?? ""))
+      );
+    const t = i.title.toLowerCase();
+    if (i.kind === "Text") return Boolean(i.also?.toLowerCase().includes(w));
+    if (t.includes(w) || t.includes(under) || i.name?.toLowerCase().includes(under)) return true;
+    // A constant by its name in IGDB or its abbreviation (PS5); a field by
+    // its description only once the text is a real word.
+    if (i.kind === "Constant") return Boolean(i.also?.toLowerCase().includes(w));
+    if (i.kind === "Field" && w.length > 3) return Boolean(i.also?.toLowerCase().includes(w));
+    return false;
+  };
+  let found = KINDS.flatMap((k) =>
+    pool
+      .filter((i) => i.kind === k && matches(i))
       .sort((a, b) => rank(a) - rank(b) || a.title.length - b.title.length)
-      .slice(0, w ? PER : 8),
+      .slice(0, w ? (k === "Text" ? 4 : PER) : 8),
   );
+  // Nothing found: a typo, matched letter by letter on names.
+  if (!found.length && w.length > 3)
+    found = KINDS.flatMap((k) =>
+      pool
+        .filter((i) => i.kind === k && k !== "Text" && loose((i.name ?? i.title).toLowerCase(), w))
+        .sort((a, b) => a.title.length - b.title.length)
+        .slice(0, PER),
+    );
   const [mac, setMac] = useState(false);
   useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform)), []);
-  const ref = path?.includes("/reference/");
+  const ref = path?.startsWith(`${BASE}/reference`);
   const log = path?.includes("/changelog");
   return (
     <header className="top">
@@ -121,7 +191,7 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
       </Link>
       <span className="ver">{version}</span>
       <nav aria-label="Sections">
-        <Link href={HOME} aria-current={!ref && !log ? "page" : undefined}>
+        <Link href={`${BASE}/guides${IX}`} aria-current={!ref && !log ? "page" : undefined}>
           Guides
         </Link>
         <Link href={`${BASE}/reference/games${IX}`} aria-current={ref ? "page" : undefined}>
@@ -161,7 +231,7 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
               <Find />
               <input
                 ref={input}
-                placeholder="Search guides, endpoints and functions"
+                placeholder="Search guides, tables, fields, methods, constants"
                 value={text}
                 aria-controls="search-res"
                 aria-activedescendant={found[active] ? `sr-${active}` : undefined}
@@ -200,11 +270,13 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
                         onMouseMove={() => setActive(n)}
                         ref={n === active ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
                       >
-                        <span className={i.kind === "Function" ? "mono" : undefined}>
-                          {hit(i.title, text)}
-                        </span>
+                        <span className={MONO.has(i.kind) ? "mono" : undefined}>{hit(i.title, text)}</span>
                         {i.kind === "Endpoint" && i.name && <small className="mono">{i.name}</small>}
                         {i.in && <small>{i.in}</small>}
+                        {i.kind === "Text" && i.also && (
+                          <small className="res-snip">{hit(around(i.also, w), text)}</small>
+                        )}
+                        {i.kind === "Constant" && i.also && <small>{i.also}</small>}
                       </Link>
                     ))}
                   </div>
@@ -212,7 +284,8 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
               })}
               {found.length === 0 && (
                 <div className="empty">
-                  Nothing matches “{text}”. Try a table name, like covers or release_dates.
+                  Nothing matches “{text}”. Try a table, a field or a method, like covers, first_release_date
+                  or withCount.
                 </div>
               )}
             </div>

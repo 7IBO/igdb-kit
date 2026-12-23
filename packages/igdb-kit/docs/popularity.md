@@ -25,6 +25,8 @@ The metrics are `IGDBVisits`, `IGDBWantToPlay`, `IGDBPlaying` and `IGDBPlayed`, 
 Popularity rows are read 500 at a time until enough games pass the filter. The games a filter matches are counted along with the first page: if it falls short and they are at most 10,000, their own rows are read instead, which gives the exact ranking in a few requests (the 20 most visited games released only on Switch 2 take 4 requests, where reading rows in value order found 14 of them in 20). Above 10,000 games, reading stops after `maxRows` rows (5000 by default, or the rows up to a deeper page), and the list is then shorter than the page if those rows did not hold enough of the games. Pass `incomplete: "throw"` to get a `QueryError` instead, which says how many games it found:
 
 ```ts
+import { PopularityType, Theme } from "igdb-kit";
+
 const page = await igdb.games
   .where((g) => g.themes.any(Theme.Horror))
   .limit(20)
@@ -36,6 +38,8 @@ const page = await igdb.games
 `weightedPopular()` ranks by several metrics at once, paged the same way. Their scales differ by orders of magnitude (IGDB visits top at 0.005, Steam peak players at 0.19), so each is divided by its top value before weighting:
 
 ```ts
+import { PopularityType } from "igdb-kit";
+
 const top = await igdb.games
   .select("name")
   .limit(20)

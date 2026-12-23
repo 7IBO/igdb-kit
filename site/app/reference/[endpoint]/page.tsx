@@ -158,7 +158,7 @@ async function constantsCard(endpoint: string) {
         </thead>
         <tbody>
           {ids.map((id) => (
-            <tr key={id}>
+            <tr key={id} id={`const-${consts.keys[id]}`}>
               <td>
                 <code className="mono">
                   {consts.name}.{consts.keys[id]}
@@ -219,7 +219,7 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
   return (
     <div className="lay">
       <Sidebar kind="reference" active={`ep:${endpoint}`} guides={await guides()} />
-      <main className="main">
+      <main className="main" id="main">
         <Playground
           initial={initial(endpoint)}
           first={await first(initial(endpoint))}
@@ -268,7 +268,9 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
           }
           head={
             <div className="pagehead">
-              <div className="crumbs">API reference / {group}</div>
+              <div className="crumbs">
+                <Link href={`${BASE}/reference${IX}`}>API reference</Link> / {group}
+              </div>
               <h1>{title(endpoint)}</h1>
               <p className="lead">
                 {leads[endpoint] ?? lead(endpoint, rel.from)} {list.length} fields.

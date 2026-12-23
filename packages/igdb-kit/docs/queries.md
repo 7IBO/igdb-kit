@@ -65,6 +65,7 @@ With the client's `labels` option, a reference table with names (genres, themes,
 
 ```ts
 import { fr } from "igdb-kit/i18n/fr";
+import { createIGDB } from "igdb-kit";
 
 const igdb = createIGDB({ clientId, clientSecret, labels: [fr] });
 igdb.games.where((g) => g.genres.named("Jeu de rôle", "aventure")); // genres = (12,31)
@@ -111,7 +112,7 @@ These filters rely on how IGDB filters arrays of relations: every condition on `
 Reference tables come with named ids, so you don't hard-code `game_type = 0` or `platforms = 48`:
 
 ```ts
-import { GameType, Platform, Theme } from "igdb-kit";
+import { and, GameType, Platform, Theme } from "igdb-kit";
 
 igdb.games.where((g) =>
   and(

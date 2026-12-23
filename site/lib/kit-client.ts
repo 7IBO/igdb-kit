@@ -88,7 +88,7 @@ export function runClient(request: Request, log: RequestLog[], sent: Exchange[] 
  */
 export function kitError(e: unknown, log: RequestLog[], sent: Exchange[] = [], before = log.length === 0) {
   const err = e as { name?: string; message?: string; status?: number; suggestions?: unknown };
-  const query = err?.name === "QueryError" || err?.name === "NotFoundError";
+  const query = err?.name === "QueryError" || err?.name === "NotFoundError" || err?.name === "TierError";
   return Response.json(
     {
       error: {

@@ -1,0 +1,93 @@
+// The search's full index, loaded the first time the search opens so pages
+// stay light: every method named in the guides, every field of every table,
+// every constant (with the platform abbreviations: PS5 finds PlayStation5),
+// and each section of a guide with its words, for a full-text match.
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { BASE, IX } from "@/lib/base";
+import { DOCS, guideOrder, guides, slugOf } from "@/lib/md";
+import { allEndpoints, fields } from "@/lib/schema";
+
+export const dynamic = "force-static";
+
+export type Entry = {
+  title: string;
+  href: string;
+  kind: "Method" | "Field" | "Constant" | "Text";
+  in?: string;
+  /** Words that find the entry without being its title. */
+  also?: string;
+};
+
+const plain = (md: string) =>
+  md
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/[`*_>#|]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+export async function GET() {
+  const out: Entry[] = [];
+  const methods = new Map<string, Entry>();
+  // The guides in reading order, so a method's first mention is the one
+  // that teaches it (where() in Queries, not in Conventions).
+  const at = (slug: string) => (guideOrder.includes(slug) ? guideOrder.indexOf(slug) : guideOrder.length);
+  for (const g of (await guides()).sort((a, b) => at(a.slug) - at(b.slug))) {
+    const text = await readFile(`${DOCS}${g.slug}.md`, "utf8");
+    const href = `${BASE}/guides/${g.slug}${IX}`;
+    // Each section, cut at its second-level heading, with its plain words.
+    for (const part of text.split(/^(?=## )/m)) {
+      const head = /^## (.+)$/m.exec(part)?.[1]?.replace(/`/g, "").trim();
+      out.push({
+        title: head ?? g.title,
+        href: head ? `${href}#${slugOf(head)}` : href,
+        kind: "Text",
+        in: g.title,
+        also: plain(part).slice(0, 4000),
+      });
+      // A method the section names (`.withCount()`, `named(`): its first
+      // mention is where the search sends.
+      for (const m of part.matchAll(/`\.?(\w+)\(/g)) {
+        const name = m[1];
+        if (!methods.has(name))
+          methods.set(name, {
+            title: `${name}()`,
+            href: head ? `${href}#${slugOf(head)}` : href,
+            kind: "Method",
+            in: g.title,
+          });
+      }
+    }
+  }
+  out.push(...methods.values());
+  for (const e of allEndpoints)
+    for (const f of fields(e))
+      out.push({
+        title: `${e}.${f.name}`,
+        href: `${BASE}/reference/${e}${IX}#field-${f.name}`,
+        kind: "Field",
+        also: f.description,
+      });
+  const read = async (f: string) => JSON.parse(await readFile(path.join(process.cwd(), "public", f), "utf8"));
+  const consts = (await read("consts.json")) as Record<
+    string,
+    { name: string; keys: Record<string, string> }
+  >;
+  const ref = (await read("ref.json")) as Record<
+    string,
+    { id: number; name?: string; abbreviation?: string }[]
+  >;
+  for (const [table, c] of Object.entries(consts))
+    for (const [id, key] of Object.entries(c.keys)) {
+      const row = ref[table]?.find((r) => String(r.id) === id);
+      out.push({
+        title: `${c.name}.${key}`,
+        href: `${BASE}/reference/${table}${IX}#const-${key}`,
+        kind: "Constant",
+        in: `${table}, id ${id}`,
+        also: [row?.name, row?.abbreviation].filter(Boolean).join(" "),
+      });
+    }
+  return Response.json(out);
+}

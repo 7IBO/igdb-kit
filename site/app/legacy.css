@@ -2243,7 +2243,7 @@ html {
 }
 .adds ul {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 6px 24px;
   margin: 0;
   padding: 0;
@@ -2435,4 +2435,78 @@ pre.code .cl {
     height: max(100%, 44px);
     transform: translate(-50%, -50%);
   }
+}
+/* A match in a guide's text: the section, then the words around the match. */
+.dlg .res a:has(.res-snip) {
+  flex-wrap: wrap;
+  row-gap: 2px;
+  padding-block: 6px;
+}
+.dlg .res a small.res-snip {
+  flex-basis: 100%;
+  margin-left: 0;
+  line-height: 1.45;
+}
+.ref-lead {
+  color: var(--tx2);
+}
+.ref-ix ul {
+  padding-left: 18px;
+}
+.lost {
+  max-width: 640px;
+  padding-top: 24px;
+}
+/* Previous and next guide, under the text. */
+.pn {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 48px;
+}
+.pn a:not(.edit) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--tx);
+}
+.pn a:not(.edit):hover {
+  border-color: var(--tx3);
+  text-decoration: none;
+}
+.pn .next {
+  text-align: right;
+}
+.pn small {
+  color: var(--tx3);
+  font-size: 12px;
+}
+.pn .edit {
+  grid-column: 1 / -1;
+  color: var(--tx3);
+  font-size: 13px;
+}
+/* Seen only from the keyboard: the first Tab goes past the bar and the menu. */
+.skip {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--tx);
+  color: var(--bg);
+  transform: translateY(-200%);
+}
+.skip:focus-visible {
+  transform: none;
+}
+/* A long field name (platform_version_release_dates) breaks at its
+   underscores rather than push a 320 px page sideways. */
+.frow .n,
+.frow .ty {
+  overflow-wrap: anywhere;
 }

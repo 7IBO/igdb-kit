@@ -3,7 +3,17 @@ import { CopyPage } from "./client/copy-page";
 import { Prose } from "./client/prose";
 
 /** A page of text: crumbs and Copy page above it, its sections beside it. */
-export function Doc({ crumb, html, markdown }: { crumb: string; html: string; markdown: string }) {
+export function Doc({
+  crumb,
+  html,
+  markdown,
+  foot,
+}: {
+  crumb: string;
+  html: string;
+  markdown: string;
+  foot?: React.ReactNode;
+}) {
   const toc = sections(html);
   return (
     <div className="doc">
@@ -13,6 +23,7 @@ export function Doc({ crumb, html, markdown }: { crumb: string; html: string; ma
           <CopyPage text={markdown} />
         </div>
         <Prose html={html} />
+        {foot}
       </div>
       {toc.length > 1 && (
         <nav className="toc" aria-label="On this page">

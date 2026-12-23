@@ -126,7 +126,8 @@ export function opsFor(f: FieldInfo): Op[] {
   const byName: Op[] = f.named ? ["named"] : [];
   if (f.type === "relation" && f.array)
     return [...byName, "any", "all", "none", "exactly", "notNull", "isNull"];
-  if (f.type === "relation") return [...byName, "in", "notIn", "eq", "ne", "notNull", "isNull"];
+  // One linked row: "is" first, "is one of" for several.
+  if (f.type === "relation") return [...byName, "eq", "in", "ne", "notIn", "notNull", "isNull"];
   // An array is tested on its members, whatever their type.
   if (f.array) return ["any", "all", "none", "exactly", "notNull", "isNull"];
   if (f.type === "string")

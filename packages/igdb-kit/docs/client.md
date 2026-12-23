@@ -18,6 +18,8 @@
 ## Options
 
 ```ts
+import { createIGDB } from "igdb-kit";
+
 createIGDB({
   clientId,
   clientSecret,               // or accessToken: a token you manage (never renewed)
@@ -46,6 +48,8 @@ The defaults are exported for a client built by hand or a test: `memoryTokenStor
 `hooks.onRequest` is called after every request, for logs and metrics: `{ path, method, status, durationMs, bytes, attempt, blocks, cached }`, where `status` is 0 when no answer came, `attempt` counts retries from 1, `blocks` is the number of queries in a multiquery and `cached` marks a response read from the cache. What it throws is ignored.
 
 ```ts
+import { createIGDB } from "igdb-kit";
+
 const igdb = createIGDB({
   clientId,
   clientSecret,
@@ -63,6 +67,8 @@ const igdb = createIGDB({
 It repeats until the credentials are fixed (a refused renewal ahead of expiry is tried again after 1 minute, then 2, 4 and so on up to 30), in each process, so deduplicate the alerts. What it throws or rejects is ignored.
 
 ```ts
+import { createIGDB } from "igdb-kit";
+
 const igdb = createIGDB({
   clientId,
   clientSecret,
@@ -143,6 +149,7 @@ A serverless function starts cold often, and each start of a client with the def
 
 ```ts
 import { Redis } from "@upstash/redis";
+import { createIGDB } from "igdb-kit";
 
 const redis = Redis.fromEnv();
 const send = (args: string[]) => redis.exec(args as [string, ...string[]]);
@@ -180,6 +187,7 @@ IGDB does not allow CORS, and your client secret must stay on the server. `igdbP
 ```ts
 // Server: a catch-all route, e.g. app/api/igdb/[...path]/route.ts in Next.js
 import { igdbProxy } from "igdb-kit/proxy";
+import { createIGDB } from "igdb-kit";
 
 export const POST = igdbProxy({
   igdb,                                   // your server-side createIGDB() client
@@ -192,6 +200,8 @@ export const POST = igdbProxy({
 
 ```ts
 // Browser: the same typed API, no credentials
+import { createIGDB } from "igdb-kit";
+
 const igdb = createIGDB({ proxyUrl: "/api/igdb" });
 const games = await igdb.games.select("name", "cover.image_id").search("zelda").limit(10);
 ```
