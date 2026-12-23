@@ -5,8 +5,9 @@
 // that really left. A multiquery igdb-kit grouped is split back into its
 // queries, since by hand each would be its own request, and an answer
 // served from the cache is replayed from the call that first fetched it.
-import type { CacheStore } from "../../packages/igdb-kit/src/index.ts";
+
 import { cacheKey } from "../../packages/igdb-kit/src/cache.ts";
+import type { CacheStore } from "../../packages/igdb-kit/src/index.ts";
 
 export type Exchange = {
   path: string;

@@ -1,9 +1,9 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RELAY, readCreds } from "@/lib/creds";
+import { openKeyMenu, RELAY, readCreds } from "@/lib/creds";
 import { BASE, type KitError, type Result, rawOf, run } from "@/lib/engine";
-import { apicalypse, curlCode, fetchCode, highlight, kitCode, sentCode } from "@/lib/query";
-import { runLive, type Shape } from "@/lib/relay";
+import { apicalypse, curlCode, EMPTY_BODY, fetchCode, highlight, kitCode, sentCode } from "@/lib/query";
+import { KEY_REFUSED, runLive, type Shape } from "@/lib/relay";
 import { Braces, Check, Chevron, Copy, Find, Fold, Lines, Play } from "./icons";
 import { JsonView, TypeView } from "./json";
 import { Seg } from "./seg";
@@ -26,7 +26,7 @@ export function CodePanel() {
       : real
         ? sentCode(tab, real)
         : tab === "apicalypse"
-          ? body
+          ? body || (s.returns === "count" ? `// POST /${s.endpoint}/count\n${EMPTY_BODY}` : "")
           : tab === "curl"
             ? curlCode(s, body)
             : fetchCode(s, body);
@@ -244,12 +244,14 @@ export function ResponsePanel() {
     ? [
         // The raw answer's status is its dot; the call is in the bubble.
         // A count or a first row is one small value: its size says nothing.
-        counted || at.returns === "first"
-          ? ""
-          : listed
-            ? range
-            : `${res.count} ${s.endpoint.replace(/_/g, " ")}`,
-        listed || counted || at.returns === "first" ? "" : `${(res.bytes / 1024).toFixed(1)} kB`,
+        many
+          ? `${sent?.length} requests`
+          : counted || at.returns === "first"
+            ? ""
+            : listed
+              ? range
+              : `${res.count} ${s.endpoint.replace(/_/g, " ")}`,
+        listed || many || counted || at.returns === "first" ? "" : `${(res.bytes / 1024).toFixed(1)} kB`,
         live && !listed ? `${ms} ms` : "",
         live && !listed && res.trace.some((t) => t.detail?.startsWith("Served from the docs cache"))
           ? "from cache"
@@ -468,14 +470,20 @@ export function ResponsePanel() {
         <div className="empty">
           {failed}
           <div>
-            <button type="button" className="btn retry" onClick={again}>
-              Retry
-            </button>
+            {failed === KEY_REFUSED ? (
+              <button type="button" className="btn retry" onClick={openKeyMenu}>
+                Change key
+              </button>
+            ) : (
+              <button type="button" className="btn retry" onClick={again}>
+                Retry
+              </button>
+            )}
           </div>
         </div>
       )}
       {!busy && !failed && res && view === "json" && many && sent && (
-        <SentList key={ranFor} sent={sent} endpoint={s.endpoint} />
+        <SentList key={ranFor} sent={sent} endpoint={s.endpoint} bodies={false} />
       )}
       {!busy && !failed && res && view === "json" && kitErr && <KitErrorView error={kitErr} />}
       {!busy && !failed && res && (hasRows || one) && view === "json" && !many && !kitErr && (

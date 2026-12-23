@@ -3,7 +3,7 @@ import { Popover as P } from "@base-ui/react/popover";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { type RefRow, rowLabel, schema } from "@/lib/engine";
-import { article, type FieldInfo } from "@/lib/query";
+import { article, type FieldInfo, singular } from "@/lib/query";
 import { menu } from "../ui/menu";
 import { surface } from "../ui/popover";
 import { Check, Chevron, Close, Find } from "./icons";
@@ -308,7 +308,25 @@ export function FieldMenu({
     (f) => (f.name !== "id" || path.length) && !f.deprecated,
   );
   const w = text.toLowerCase();
-  const rows: { key: string; path: string; label: string; hint: string; desc: string; into?: string }[] = [
+  // A typo still finds its field: "relese" is in first_release_date, letter
+  // by letter. Those come after the plain matches.
+  const loose = (name: string) => {
+    if (w.length < 4) return false;
+    let at = 0;
+    for (const ch of name) if (ch === w[at]) at++;
+    return at === w.length;
+  };
+  const plain = (f: { name: string; description: string }) =>
+    !w || f.name.includes(w) || f.description.toLowerCase().includes(w);
+  const rows: {
+    key: string;
+    path: string;
+    label: string;
+    hint: string;
+    desc: string;
+    into?: string;
+    many?: boolean;
+  }[] = [
     ...(path.length && !w
       ? [
           {
@@ -320,16 +338,15 @@ export function FieldMenu({
           },
         ]
       : []),
-    ...list
-      .filter((f) => !w || f.name.includes(w) || f.description.toLowerCase().includes(w))
-      .map((f) => ({
-        key: f.name,
-        path: `${here.prefix}${f.name}`,
-        label: f.name,
-        hint: f.endpoint ? f.endpoint : `${f.type}${f.array ? "[]" : ""}`,
-        desc: f.description,
-        into: f.endpoint,
-      })),
+    ...[...list.filter(plain), ...list.filter((f) => !plain(f) && loose(f.name))].map((f) => ({
+      key: f.name,
+      path: `${here.prefix}${f.name}`,
+      label: f.name,
+      hint: f.endpoint ? f.endpoint : `${f.type}${f.array ? "[]" : ""}`,
+      desc: f.description,
+      into: f.endpoint,
+      many: f.array,
+    })),
   ];
   const cur = rows[Math.min(active, rows.length - 1)];
   const open = (r: (typeof rows)[number]) => {
@@ -349,16 +366,22 @@ export function FieldMenu({
   useEffect(() => {
     const row = ref.current?.querySelector(`[data-i="${active}"]`);
     row?.scrollIntoView({ block: "nearest" });
-    if (!row || !cur) return close();
+    // On a phone the bubble would sit over the list it describes.
+    if (!row || !cur || matchMedia("(max-width: 760px)").matches) return close();
     show(
       { currentTarget: row },
       <>
-        <span className="tip-k">{cur.into ? `${cur.into} ids` : cur.hint}</span>
+        <span className="tip-k">
+          {cur.into ? (cur.many ? `${cur.into} ids` : `${singular(cur.into)} id`) : cur.hint}
+        </span>
         {cur.desc || "No description in IGDB's docs."}
         {cur.into && (
           <span className="tip-k mt-1.5 block">
-            Picked alone it returns ids, like [12, 34]. For the {cur.into} themselves, open it (› or arrow
-            right) and pick their fields, or {cur.label}.* for all of them.
+            {cur.many
+              ? "Picked alone it returns ids, like [12, 34]."
+              : "Picked alone it returns one id, like 12."}{" "}
+            For the {cur.many ? cur.into : singular(cur.into)} themselves, open it (› or arrow right) and pick
+            {cur.many ? " their" : " its"} fields, or {cur.label}.* for all of them.
           </span>
         )}
       </>,

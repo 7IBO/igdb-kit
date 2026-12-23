@@ -9,7 +9,16 @@ import { highlight } from "@/lib/query";
 import { Chevron } from "./icons";
 import { JsonView } from "./json";
 
-export function SentList({ sent, endpoint }: { sent: Exchange[]; endpoint: string }) {
+export function SentList({
+  sent,
+  endpoint,
+  bodies = true,
+}: {
+  sent: Exchange[];
+  endpoint: string;
+  /** False where the code panel above already shows each body. */
+  bodies?: boolean;
+}) {
   const [open, setOpen] = useState<number | null>(sent.length - 1);
   const fetched = sent.filter((e) => !e.cached).length;
   const grouped = sent.some((e) => e.grouped);
@@ -54,16 +63,18 @@ export function SentList({ sent, endpoint }: { sent: Exchange[]; endpoint: strin
             </button>
             {open === i && (
               <div className="sent-body">
-                <pre className="code">
-                  {/* biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by highlight() */}
-                  <code
-                    dangerouslySetInnerHTML={{
-                      __html: e.body
-                        ? highlight(e.body.replace(/; /g, ";\n"))
-                        : "(no body: every row counts)",
-                    }}
-                  />
-                </pre>
+                {bodies && (
+                  <pre className="code">
+                    {/* biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by highlight() */}
+                    <code
+                      dangerouslySetInnerHTML={{
+                        __html: e.body
+                          ? highlight(e.body.replace(/; /g, ";\n"))
+                          : "(no body: every row counts)",
+                      }}
+                    />
+                  </pre>
+                )}
                 <JsonView data={e.data} find="" collapse={0} endpoint={e.path.replace(/\/count$/, "")} />
                 {e.rows > 50 && <p className="note">The first 50 of {e.rows} rows.</p>}
               </div>

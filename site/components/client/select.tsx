@@ -62,7 +62,8 @@ export function Select({
       onItemHighlighted={(v) => {
         const o = options.find((x) => x.value === v);
         const row = pop.current?.querySelector(`[data-v="${CSS.escape(String(v))}"]`);
-        if (!o?.desc || !row) return side.close();
+        // On a phone the bubble would sit over the list it describes.
+        if (!o?.desc || !row || matchMedia("(max-width: 760px)").matches) return side.close();
         side.show(
           { currentTarget: row },
           <>

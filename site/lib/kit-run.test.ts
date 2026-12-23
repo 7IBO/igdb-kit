@@ -1,9 +1,18 @@
 // The Apicalypse the code tabs show is the site's; the one Try it sends is
 // igdb-kit's (toRequest). They must be the same text for every operator.
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { createIGDB } from "../../packages/igdb-kit/src/index.ts";
 import { kitQuery } from "./kit-run";
-import { apicalypse, type Cond, type Consts, constsOf, opsFor, type QueryState } from "./query";
+import {
+  apicalypse,
+  type Cond,
+  type Consts,
+  constsOf,
+  EMPTY_BODY,
+  opsFor,
+  type QueryState,
+  sentCode,
+} from "./query";
 import { fields } from "./schema";
 
 const igdb = createIGDB({ clientId: "test", clientSecret: "test" });
@@ -67,4 +76,20 @@ test("a field takes the constants of the table it points to", async () => {
   expect(constOf("platforms", "167")).toEqual({ name: "Platform", key: "PlayStation5" });
   expect(constOf("game_type", "0")?.name).toBe("GameType");
   expect(constOf("rating", "90")).toBeNull();
+});
+
+describe("sentCode", () => {
+  const sent = [
+    { path: "franchises", body: 'fields id; where name ~ "The Witcher"; limit 500;', data: [{ id: 452 }] },
+    { path: "games", body: "fields name; where franchises = (452); limit 10;", data: [] },
+    { path: "games/count", body: "", data: { count: 3 } },
+  ];
+  test("fetch reads the ids of an earlier answer, not the ones tried", () => {
+    const code = sentCode("fetch", sent);
+    expect(code).toContain('where franchises = (${data1.map((r) => r.id).join(",")})');
+    expect(code).not.toContain("(452)");
+  });
+  test("an empty body says what IGDB does with it", () => {
+    expect(sentCode("apicalypse", sent)).toContain(EMPTY_BODY);
+  });
 });

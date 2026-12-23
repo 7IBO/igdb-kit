@@ -346,7 +346,12 @@ export function fetchCode(s: QueryState, body: string) {
  * order, so a call that took two requests shows both, not a one-request
  * stand-in with another meaning.
  */
-export function sentCode(tab: "apicalypse" | "curl" | "fetch", sent: { path: string; body: string }[]) {
+export function sentCode(
+  tab: "apicalypse" | "curl" | "fetch",
+  sent: { path: string; body: string; data?: unknown }[],
+) {
+  const idsOf = (d: unknown) =>
+    Array.isArray(d) ? d.map((r) => (r as { id?: number }).id).filter((n) => typeof n === "number") : [];
   return sent
     .map((r, i) => {
       const head = `${tab === "curl" ? "#" : "//"} ${i + 1}. POST /${r.path}`;
@@ -355,16 +360,25 @@ export function sentCode(tab: "apicalypse" | "curl" | "fetch", sent: { path: str
         returns: r.path.endsWith("/count") ? "count" : "list",
       };
       const body = r.body.replace(/; /g, ";\n");
-      const code =
-        tab === "apicalypse"
-          ? body
-          : tab === "curl"
-            ? curlCode(s as QueryState, body)
-            : fetchCode(s as QueryState, body).replace(/\b(res|data)\b/g, `$1${i + 1}`);
+      if (tab === "apicalypse") return `${head}\n${body || EMPTY_BODY}`;
+      if (tab === "curl") return `${head}\n${curlCode(s as QueryState, body)}`;
+      let code = fetchCode(s as QueryState, body).replace(/\b(res|data)\b/g, `$1${i + 1}`);
+      // A list of ids that an earlier answer gave is read from that answer,
+      // so the code still works for another name than the one tried.
+      const flat = r.body.replace(/\n/g, " ");
+      const fed = flat.replace(/\(([\d,]+)\)/g, (all, list: string) => {
+        const want = list.split(",").map(Number).sort().join(",");
+        const j = sent.slice(0, i).findIndex((e) => idsOf(e.data).sort().join(",") === want);
+        return j < 0 ? all : `(\${data${j + 1}.map((r) => r.id).join(",")})`;
+      });
+      if (fed !== flat) code = code.replace(/ {2}body: ".*",/, `  body: \`${fed.replace(/`/g, "\\`")}\`,`);
       return `${head}\n${code}`;
     })
     .join("\n\n");
 }
+
+/** What the Apicalypse tab says for a request sent with no body. */
+export const EMPTY_BODY = "// No body: IGDB counts every row.";
 
 /** A small highlighter for TypeScript, shell and Apicalypse, enough for the code panel. */
 export function highlight(code: string) {

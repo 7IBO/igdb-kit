@@ -32,7 +32,11 @@ function Cover({ id, size }: { id: string; size: string }) {
         onLoad={() => setState("ok")}
         onError={() => setState("bad")}
       />
-      {state === "ok" && <div className="tip-sub mt-1.5 font-mono">{size}</div>}
+      {state === "ok" && (
+        <div className="tip-sub mt-1.5 font-mono">
+          imageUrl("{id}", "{size.replace(/^t_/, "")}")
+        </div>
+      )}
     </>
   );
 }

@@ -3,7 +3,12 @@
 // key or the visitor's own. One answer holds both views: what igdb-kit
 // returns, and the requests it sent to IGDB with IGDB's answers.
 import type { RequestLog } from "../../packages/igdb-kit/src/index.ts";
-import { readCreds } from "./creds";
+import { markRefused, readCreds } from "./creds";
+
+/** The failure of a run on a key Twitch refuses: the answer offers "Change key". */
+export const KEY_REFUSED =
+  "Twitch refused your key: its Client ID or client secret is wrong, or the app was deleted.";
+
 import type { KitError, Result } from "./engine";
 import type { Exchange } from "./exchanges";
 import type { QueryState } from "./query";
@@ -34,6 +39,10 @@ export async function runLive(s: QueryState): Promise<Result> {
   const a = json as Answer;
   // IGDB's or the network's error fails the run; one igdb-kit raised about
   // the query is an answer of its own, beside what IGDB says of it.
+  if (a.error?.name === "AuthError" && creds) {
+    markRefused();
+    throw new Error(KEY_REFUSED);
+  }
   if (a.error && !a.error.query) throw new Error(`${a.error.name}: ${a.error.message}`);
   const who = creds ? "your key" : "the docs key";
   const d = a.data as { data?: unknown[]; total?: number } | unknown[] | number | null;

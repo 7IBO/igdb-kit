@@ -37,9 +37,8 @@ export const useQ = () => useContext(C)!;
 // Tables igdb-kit names by "name" (and a platform by its abbreviation).
 import { NAMED } from "@/lib/named";
 
-export { NAMED };
-
 export type { Consts };
+export { NAMED };
 export type LastRun = { for: string; sent: Exchange[] };
 
 export function Provider({

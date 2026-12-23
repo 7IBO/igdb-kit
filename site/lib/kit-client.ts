@@ -10,7 +10,7 @@ import {
   type RequestLog,
   type TokenStore,
 } from "../../packages/igdb-kit/src/index.ts";
-import { type Exchange, ExchangeMemo, capturingFetch, replayingCache } from "./exchanges";
+import { capturingFetch, type Exchange, ExchangeMemo, replayingCache } from "./exchanges";
 
 const env = (a: string, b: string) => process.env[a] ?? process.env[b] ?? "";
 

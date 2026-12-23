@@ -1782,6 +1782,14 @@ h3,
 .dot.on {
   background: var(--ok);
 }
+.dot.bad {
+  background: var(--err);
+}
+.key-bad {
+  margin: 8px 0 0;
+  color: var(--err);
+  font-size: 13px;
+}
 .key-ic {
   position: relative;
   display: inline-flex;
@@ -2350,11 +2358,11 @@ html {
   line-height: 20px;
   text-align: center;
 }
+.sent-head {
+  flex-wrap: wrap;
+}
 .sent-head .note {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .sent-body .code {
   margin: 0;
@@ -2409,4 +2417,24 @@ pre.code .cl {
 .consts code {
   overflow-wrap: anywhere;
   white-space: normal;
+}
+/* On a touch screen every button answers a 44 px finger, the look unchanged:
+   the hit area grows past the box, centred on it. */
+@media (pointer: coarse) {
+  button,
+  [role="tab"],
+  .top a {
+    position: relative;
+  }
+  button::before,
+  [role="tab"]::before,
+  .top a::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
 }
