@@ -8,6 +8,7 @@ import { traceOf, UNREACHED } from "@/lib/relay";
 import { fill } from "@/lib/same-rows";
 import { plural, requests } from "@/lib/summary";
 import type { RequestLog } from "../../../packages/igdb-kit/src/index.ts";
+import { Facts } from "../breaks";
 import { Calls } from "./calls";
 import { JsonView } from "./json";
 import { Seg } from "./seg";
@@ -76,12 +77,7 @@ function Out({ a, part }: { a: Answer | "busy"; part?: string }) {
         </div>
       )}
       {raw ? (
-        <SentList
-          sent={a.sent}
-          endpoint={a.sent[0]?.path ?? ""}
-          open={open ?? a.sent.length - 1}
-          onOpen={(i) => setOpen(i ?? -1)}
-        />
+        <SentList sent={a.sent} open={open ?? a.sent.length - 1} onOpen={(i) => setOpen(i ?? -1)} />
       ) : a.error ? (
         <div className="px-4 py-3 text-destructive">
           {typeof a.error === "string" ? a.error : `${a.error.name}: ${a.error.message}`}
@@ -94,7 +90,7 @@ function Out({ a, part }: { a: Answer | "busy"; part?: string }) {
       {a.sent.length > 0 && (
         <div className="panel-foot resp-foot">
           <span className="note sum" {...hov(details)}>
-            {[rows, requests(a.calls, a.sent.length)].filter(Boolean).join(" · ")}
+            <Facts of={[rows, requests(a.calls, a.sent.length)].filter(Boolean)} />
           </span>
         </div>
       )}

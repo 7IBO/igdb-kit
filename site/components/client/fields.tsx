@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { FieldInfo } from "@/lib/query";
+import { Breaks } from "../breaks";
 import { Seg } from "./seg";
 import { useQ } from "./store";
 import { useTip } from "./tip";
@@ -22,8 +23,8 @@ function typeOf(f: FieldInfo, hov: ReturnType<typeof useTip>["hov"]) {
     return (
       <>
         {f.array ? "array of " : ""}
-        <Link className="tl" href={`/reference/${f.endpoint}`} {...hov(tip, false)}>
-          {f.endpoint}
+        <Link className="tl name" href={`/reference/${f.endpoint}`} {...hov(tip, false)}>
+          <Breaks>{f.endpoint as string}</Breaks>
         </Link>
       </>
     );
@@ -85,7 +86,9 @@ export function FieldsCard({ groups, total }: { groups: Group[]; total: number }
             <div>
               {g.fields.map((f) => (
                 <div className="frow" key={f.name} id={`field-${f.name}`}>
-                  <span className="n">{f.name}</span>
+                  <span className="n name">
+                    <Breaks>{f.name}</Breaks>
+                  </span>
                   <span className="ty">{typeOf(f, hov)}</span>
                   {f.name === "id" ? (
                     <span className="ty">always returned</span>

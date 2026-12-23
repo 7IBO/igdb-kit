@@ -5,20 +5,19 @@
 // (IGDB, the cache, a block of a multiquery) is said beside it.
 import type { Exchange } from "@/lib/exchanges";
 import { highlight } from "@/lib/query";
-import { count, plural } from "@/lib/summary";
+import { answered, count } from "@/lib/summary";
+import { Breaks, Facts } from "../breaks";
 import { Chevron } from "./icons";
 import { type JsonTools, JsonView } from "./json";
 
 export function SentList({
   sent,
-  endpoint,
   open,
   onOpen,
   bodies = true,
   json,
 }: {
   sent: Exchange[];
-  endpoint: string;
   /** The request whose answer is shown, or null. */
   open: number | null;
   onOpen: (i: number | null) => void;
@@ -39,18 +38,15 @@ export function SentList({
               aria-expanded={open === i}
               onClick={() => onOpen(open === i ? null : i)}
             >
-              <span className="n">{i + 1}</span>
-              <span className="mono">POST /{e.path}</span>
-              <span className="note">
-                {e.status >= 400
-                  ? `${e.status}`
-                  : e.path.endsWith("/count")
-                    ? "count"
-                    : plural(e.rows, "row")}
-                {e.total !== null && e.path !== `${endpoint}/count` ? `, x-count ${count(e.total)}` : ""}
-                {e.cached ? ", from cache" : e.grouped ? ", in the multiquery" : `, ${e.ms} ms`}
+              {sent.length > 1 && <span className="n">{i + 1}</span>}
+              <span className="what">
+                <span className="mono">
+                  POST <Breaks>{`/${e.path}`}</Breaks>
+                </span>
+                <span className="note">
+                  <Facts of={answered(e)} />
+                </span>
               </span>
-              <span className="push" />
               <Chevron open={open === i} />
             </button>
             {open === i && (

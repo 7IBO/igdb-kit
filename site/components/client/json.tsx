@@ -124,8 +124,12 @@ const WHOLE = 400;
  * side. The rest keeps its height as an empty box, so the scroll bar is the
  * answer's own.
  */
-function useBlocks(box: React.RefObject<HTMLDivElement | null>, blocks: number) {
+function useBlocks(box: React.RefObject<HTMLDivElement | null>, blocks: number, lines: JsonLine[]) {
   const [near, setNear] = useState<[number, number]>([0, 1]);
+  // On a phone a long value takes several lines: a block drawn once keeps
+  // the height it had, or the answer moved as it left the screen.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: other lines have other heights
+  const tall = useMemo(() => new Map<number, number>(), [lines]);
   const [height, setHeight] = useState(20.8);
   useEffect(() => {
     const root = box.current;
@@ -145,12 +149,15 @@ function useBlocks(box: React.RefObject<HTMLDivElement | null>, blocks: number) 
     for (const el of root.querySelectorAll("[data-block]")) io.observe(el);
     return () => io.disconnect();
   }, [box, blocks]);
-  // Every line has one height, a taller one on a phone: read on the page.
+  // The first line is a bracket: the height of a line that does not wrap.
   useLayoutEffect(() => {
     const h = blocks ? box.current?.querySelector(".ln")?.getBoundingClientRect().height : 0;
-    if (h) setHeight((x) => (Math.abs(x - h) > 0.01 ? h : x));
+    if (!h) return;
+    setHeight((x) => (Math.abs(x - h) > 0.01 ? h : x));
+    for (const el of box.current?.querySelectorAll<HTMLElement>("[data-block]") ?? [])
+      if (el.childElementCount) tall.set(Number(el.dataset.block), el.getBoundingClientRect().height);
   });
-  return { near, height };
+  return { near, height, tall };
 }
 
 /** An id of the answer chosen by the reader: where it is, and the link that holds it. */
@@ -242,7 +249,7 @@ function JsonTree({
   );
   const long = lines.length > WHOLE;
   const blocks = long ? Math.ceil(lines.length / BLOCK) : 0;
-  const { near, height } = useBlocks(box, blocks);
+  const { near, height, tall } = useBlocks(box, blocks, lines);
   const width = useMemo(() => (long ? `${widest(lines) + 4}ch` : undefined), [lines, long]);
   // The line to bring in view: the match shown, or the link just completed.
   // A member of a short list is on its list's line.
@@ -430,6 +437,7 @@ function JsonTree({
         className="ln"
         key={l.kind === "close" ? `${l.path})` : l.path}
         data-here={isTarget(l) ? "" : undefined}
+        style={{ "--in": l.depth } as React.CSSProperties}
       >
         {folds ? (
           <button
@@ -525,7 +533,12 @@ function JsonTree({
                   // biome-ignore lint/suspicious/noArrayIndexKey: a block is its place in the answer
                   key={b}
                   data-block={b}
-                  style={{ minWidth: width, height: on ? undefined : part.length * height }}
+                  style={
+                    {
+                      "--w": width,
+                      height: on ? undefined : (tall.get(b) ?? part.length * height),
+                    } as React.CSSProperties
+                  }
                 >
                   {on && part.map((l, i) => draw(l, from + i))}
                 </div>
@@ -563,7 +576,7 @@ export function TypeView({ endpoint }: { endpoint: string }) {
   const pun = (t: string) => <span className="t-p">{t}</span>;
   const line = (depth: number, ...parts: React.ReactNode[]) =>
     lines.push(
-      <div className="ln" key={lines.length}>
+      <div className="ln" key={lines.length} style={{ "--in": depth } as React.CSSProperties}>
         <span className="fold" />
         <span>
           {"  ".repeat(depth)}

@@ -1,0 +1,17 @@
+import { expect, test } from "bun:test";
+import { breaks } from "./breaks";
+
+test("a long name breaks between its words, and stays the same text", () => {
+  for (const [name, parts] of [
+    ["release_dates", ["release_", "dates"]],
+    ["ExternalGameSource.EpicGamesStore", ["External", "Game", "Source", ".Epic", "Games", "Store"]],
+    ["AgeRatingCategory.ESRB_RP", ["Age", "Rating", "Category", ".ESRB_", "RP"]],
+    ["g.rating.gte(80)", ["g", ".rating", ".gte(", "80)"]],
+    ["api.igdb.com/v4/games", ["api", ".igdb", ".com/", "v4/", "games"]],
+    ["121", ["121"]],
+    ["popular()", ["popular()"]],
+  ] as const) {
+    expect(breaks(name)).toEqual([...parts]);
+    expect(breaks(name).join("")).toBe(name);
+  }
+});

@@ -18,6 +18,7 @@ import {
   splitList,
   valueError,
 } from "@/lib/query";
+import { Breaks } from "../breaks";
 import { control } from "../ui/menu";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { FieldMenu } from "./field-menu";
@@ -189,7 +190,7 @@ function FieldButton({ value, onChange }: { value: string; onChange: (path: stri
           aria-label={`Field: ${value || "none"}`}
           className={cn(
             control,
-            "group flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 text-left in-[.qf]:shadow-none in-[.qf]:hover:bg-secondary",
+            "cond-field group flex h-auto min-h-8 w-full min-w-0 cursor-pointer items-center justify-between gap-2 py-1.5 text-left leading-5 in-[.qf]:shadow-none in-[.qf]:hover:bg-secondary",
           )}
           onPointerEnter={(e) => {
             if (e.pointerType === "mouse" && f && !open)
@@ -204,9 +205,9 @@ function FieldButton({ value, onChange }: { value: string; onChange: (path: stri
           }}
           onPointerLeave={close}
         >
-          {/* A path is cut at its start: its last name says what is compared. */}
-          <span className={cn("truncate", value ? "font-mono" : "text-muted-foreground")}>
-            {value ? `${shortPath(value)}${f?.type === "kit" ? "()" : ""}` : "Field"}
+          {/* Read whole, on two lines when it is long: a tap shows no bubble. */}
+          <span className={cn("min-w-0 wrap-break-word", value ? "font-mono" : "text-muted-foreground")}>
+            {value ? <Breaks>{`${value}${f?.type === "kit" ? "()" : ""}`}</Breaks> : "Field"}
           </span>
           <Down className="flex-none text-muted-foreground transition-transform group-data-popup-open:rotate-180" />
         </PopoverTrigger>
@@ -274,6 +275,7 @@ function WhereRow({ c }: { c: Cond }) {
       ) : (
         <Select
           label="Operator"
+          className="cond-op"
           placeholder="Operator"
           value={f ? c.op : ""}
           options={ops.map((o) => ({
@@ -298,7 +300,7 @@ function WhereRow({ c }: { c: Cond }) {
       </div>
       <button
         type="button"
-        className="icon-btn"
+        className="icon-btn cond-x"
         aria-label={`Remove the condition on ${c.field}`}
         onClick={(e) => {
           const add = e.currentTarget.parentElement?.parentElement?.querySelector<HTMLElement>(".add-cond");
@@ -525,7 +527,7 @@ export function QueryCard() {
           // chosen in them, so every condition's value still starts on one line.
           style={
             {
-              "--fw": `${Math.min(280, Math.max(96, 8 * Math.max(1, ...s.where.map((c) => shortPath(c.field).length + (field(c.field)?.type === "kit" ? 2 : 0))) + 52))}px`,
+              "--fw": `${Math.min(280, Math.max(96, 8 * Math.max(1, ...s.where.map((c) => c.field.length + (field(c.field)?.type === "kit" ? 2 : 0))) + 52))}px`,
               // A row with no field yet shows "Operator", 8 characters.
               "--opw": `${8 * Math.max(1, ...s.where.map((c) => (!c.field ? 8 : field(c.field)?.type === "kit" ? 0 : OP_LABEL[c.op].length))) + 56}px`,
             } as React.CSSProperties
@@ -547,6 +549,7 @@ export function QueryCard() {
         <div className="qf-c qf-row">
           <Select
             label="Sort by"
+            noun="field"
             mono
             // As wide as the field chosen, like the fields of the conditions.
             style={{

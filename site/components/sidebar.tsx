@@ -27,6 +27,20 @@ export function Sidebar({
   const ep = (e: string) => link(`/reference/${e}`, title(e), `ep:${e}`, `${title(e)} ${e}`);
   return (
     <aside className="side" aria-label="Pages">
+      {/* The bar's three sections, where a phone has no room for them: without
+          them its menu led to no table from a guide (23/12). Each opens the
+          list of its pages. */}
+      <nav className="side-nav" aria-label="Sections">
+        <Link href="/guides" aria-current={kind === "guides" && active !== "changelog" ? "page" : undefined}>
+          Guides
+        </Link>
+        <Link href="/reference" aria-current={kind === "reference" ? "page" : undefined}>
+          API reference
+        </Link>
+        <Link href="/changelog" aria-current={active === "changelog" ? "page" : undefined}>
+          Changelog
+        </Link>
+      </nav>
       <SideFilter />
       <h4>Start</h4>
       {link("/", "Getting started", "start")}

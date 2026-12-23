@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import Link from "next/link";
+import { Fragment } from "react";
+import { Breaks } from "@/components/breaks";
 import { Playground } from "@/components/playground";
 import { Sidebar } from "@/components/sidebar";
 import { addsOf } from "@/lib/adds";
@@ -140,17 +142,20 @@ async function constantsCard(endpoint: string) {
       <h2 id="c-h">Constants</h2>
       <p className="sub">
         igdb-kit names every row of {endpoint}: write{" "}
-        <code className="mono">
-          {consts.name}.{consts.keys[ids[0] as string]}
+        <code className="mono name">
+          <Breaks>{`${consts.name}.${consts.keys[ids[0] as string]}`}</Breaks>
         </code>{" "}
         rather than its id. TypeScript checks it and completes it, and no request looks it up.
       </p>
       <table>
         <thead>
           <tr>
-            <th>Constant</th>
+            {/* Said once: written on every row, it took the column's width twice over on a phone. */}
+            <th>
+              <code className="mono">{consts.name}</code>
+            </th>
             <th>Id</th>
-            <th>Name in IGDB</th>
+            <th>IGDB name</th>
           </tr>
         </thead>
         <tbody>
@@ -158,7 +163,7 @@ async function constantsCard(endpoint: string) {
             <tr key={id} id={`const-${consts.keys[id]}`}>
               <td>
                 <code className="mono">
-                  {consts.name}.{consts.keys[id]}
+                  <Breaks>{`.${consts.keys[id]}`}</Breaks>
                 </code>
               </td>
               <td className="mono">{id}</td>
@@ -188,15 +193,26 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
       {rel.renamed.length > 0 && <div className="small-h">Points to, through a field with another name</div>}
       {rel.renamed.map(([t, names]) => (
         <div className="rel" key={t}>
-          <Link href={`/reference/${t}`}>{t}</Link>
-          <span>{names.join(", ")}</span>
+          <Link href={`/reference/${t}`}>
+            <Breaks>{t}</Breaks>
+          </Link>
+          <span>
+            {names.map((n, i) => (
+              <Fragment key={n}>
+                {i > 0 && " "}
+                <span className="name">
+                  <Breaks>{i < names.length - 1 ? `${n},` : n}</Breaks>
+                </span>
+              </Fragment>
+            ))}
+          </span>
         </div>
       ))}
       {rel.same.length > 0 && <div className="small-h">Points to, through a field of the same name</div>}
       <div className="links">
         {rel.same.map((t) => (
           <Link key={t} href={`/reference/${t}`}>
-            {t}
+            <Breaks>{t}</Breaks>
           </Link>
         ))}
       </div>
@@ -204,7 +220,7 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
       <div className="links">
         {rel.from.map((p) => (
           <Link key={p} href={`/reference/${p.split(".")[0]}#field-${p.split(".")[1]}`}>
-            {p}
+            <Breaks>{p}</Breaks>
           </Link>
         ))}
       </div>
@@ -258,7 +274,7 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
                 </p>
               )}
               <Link className="adds-all" href="/guides/compared">
-                Everything igdb-kit does that the raw API leaves to you
+                igdb-kit and the raw API, side by side
               </Link>
             </section>
           }
@@ -269,11 +285,15 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
               </div>
               <h1>{title(endpoint)}</h1>
               <p className="lead">
-                {leads[endpoint] ?? lead(endpoint, rel.from)} {list.length} fields.
+                {leads[endpoint] ?? lead(endpoint, rel.from)} {`${list.length}\u00a0fields.`}
               </p>
               <div className="meta">
-                <code className="mono">igdb.{endpoint}</code>
-                <span className="soft">sends POST api.igdb.com/v4/{endpoint}</span>
+                <code className="mono">
+                  <Breaks>{`igdb.${endpoint}`}</Breaks>
+                </code>
+                <span className="soft">
+                  sends POST <Breaks>{`api.igdb.com/v4/${endpoint}`}</Breaks>
+                </span>
                 {g && (
                   <span className="soft">
                     Guides:{" "}

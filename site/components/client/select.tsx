@@ -20,6 +20,7 @@ export function Select({
   options,
   onChange,
   label,
+  noun = label.toLowerCase(),
   mono,
   className,
   style,
@@ -30,6 +31,8 @@ export function Select({
   options: Option[];
   onChange: (v: string) => void;
   label: string;
+  /** What the list holds, for its find box: "Find a field". */
+  noun?: string;
   mono?: boolean;
   className?: string;
   style?: React.CSSProperties;
@@ -139,8 +142,8 @@ export function Select({
                 <Find />
                 <S.Input
                   onChange={(e) => setQ(e.currentTarget.value)}
-                  placeholder={`Find a ${label.toLowerCase()}`}
-                  aria-label={`Find a ${label.toLowerCase()}`}
+                  placeholder={`Find a ${noun}`}
+                  aria-label={`Find a ${noun}`}
                 />
               </div>
             )}

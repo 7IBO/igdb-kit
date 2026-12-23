@@ -2,6 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { Marked } from "marked";
 import { createHighlighter } from "shiki";
+import { breaks } from "./breaks";
 import { DEMOS, demoFor } from "./demos";
 import { allEndpoints } from "./schema";
 
@@ -150,16 +151,18 @@ export async function render(md: string) {
           .replace(/&(?![#\w]+;)/g, "&amp;")
           .replace(/</g, "&lt;")
           .replace(/>/g, "&gt;");
-        const nb = text.includes(" ") || text.length > 32 ? "" : ' class="nb"';
+        const whole = !text.includes(" ") && text.length <= 32;
+        const nb = whole ? ' class="nb"' : "";
+        const shown = whole ? text : breaks(text).join("<wbr>");
         const m = /^(\w+)\(/.exec(text.replace(/&#39;/g, "'"));
         const where = m ? fns.get(m[1]) : undefined;
         if (!inLink && where && m)
-          return `<a class="fn" href="/guides/${where}#fn-${m[1]}"><code${nb}>${text}</code></a>`;
+          return `<a class="fn" href="/guides/${where}#fn-${m[1]}"><code${nb}>${shown}</code></a>`;
         // An endpoint named alone, as in `games` or `release_dates`, opens its
         // reference; inside a link it stays plain.
         if (!inLink && allEndpoints.includes(text))
           return `<a class="fn" href="/reference/${text}"><code${nb}>${text}</code></a>`;
-        return `<code${nb}>${text}</code>`;
+        return `<code${nb}>${shown}</code>`;
       },
       link({ href, tokens }) {
         inLink = true;
@@ -193,7 +196,7 @@ export async function render(md: string) {
   html = html.replace(
     /<li><strong>(<a class="fn" href="[^"]*#fn-(\w+)">(?:(?!<\/strong>)[\s\S])*)<\/strong>/g,
     (_, head: string, name: string) =>
-      `<li class="def" id="fn-${name}"><span class="sig">${head.replace(/<a class="fn" href="[^"]*"><code[^>]*>([^<]*)<\/code><\/a>/g, "<code>$1</code>")}</span>`,
+      `<li class="def" id="fn-${name}"><span class="sig">${head.replace(/<a class="fn" href="[^"]*"><code[^>]*>((?:[^<]|<wbr>)*)<\/code><\/a>/g, "<code>$1</code>")}</span>`,
   );
   // A wide table scrolls inside its own box, never the page.
   // On a phone each row stacks, every cell under its column's name.

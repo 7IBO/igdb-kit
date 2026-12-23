@@ -4,7 +4,7 @@ import { memoryCache } from "../../packages/igdb-kit/src/index.ts";
 import { type Exchange, ExchangeMemo, replayingCache, trim } from "./exchanges";
 import { checkState } from "./query";
 import { fill, SAME_ROWS } from "./same-rows";
-import { kb, requests } from "./summary";
+import { answered, kb, requests } from "./summary";
 
 const call = (cached: boolean) => ({ cached });
 
@@ -12,7 +12,8 @@ test("a run's requests are the ones that reached IGDB", () => {
   expect(requests([call(false)])).toBe("1 request");
   expect(requests([call(false), call(false)])).toBe("2 requests");
   expect(requests([call(true), call(false)])).toBe("1 request, 1 from cache");
-  expect(requests([call(true), call(true)])).toBe("0 requests, 2 from cache");
+  expect(requests([call(true), call(true)])).toBe("all 2 from cache");
+  expect(requests([call(true)])).toBe("from cache");
   // A multiquery of six is one request.
   expect(requests([call(false)], 6)).toBe("6 queries in 1 request");
 });
@@ -32,6 +33,17 @@ const exchange = (data: unknown): Exchange => ({
   cached: false,
   grouped: false,
 });
+
+test("a request's answer is said once: the total only when IGDB holds more", () => {
+  const e = exchange([{ id: 1 }, { id: 2 }]);
+  expect(answered({ ...e, total: 2 })).toEqual(["2 rows", "10 ms"]);
+  expect(answered({ ...e, total: 1998 })).toEqual(["2 of 1,998 rows", "10 ms"]);
+  expect(answered({ ...e, cached: true })).toEqual(["2 rows", "from cache"]);
+  expect(answered({ ...e, grouped: true })).toEqual(["2 rows", "in the multiquery"]);
+  expect(answered({ ...exchange({ count: 442 }), path: "games/count" })).toEqual(["count 442", "10 ms"]);
+  expect(answered({ ...exchange(null), status: 403 })).toEqual(["403", "10 ms"]);
+});
+
 const rows = (n: number) => Array.from({ length: n }, (_, id) => ({ id }));
 
 test("igdb-kit's own rows travel once, whatever their number, and come back whole", () => {

@@ -1,0 +1,8 @@
+/**
+ * The pieces of a name written as one word, so that a narrow column breaks it
+ * where a reader would: after an underscore, a slash, a bracket or a comma,
+ * before a dot, and between the words of a camelCase name. Without these the
+ * browser cut release_dates or 121 anywhere (23/12).
+ */
+export const breaks = (name: string) =>
+  name.split(/(?<=[_/(,])(?=[^_/(,)])|(?<=\w)(?=\.\w)|(?<=[a-z0-9])(?=[A-Z][a-z])/);

@@ -5,6 +5,7 @@ import { openKeyMenu } from "@/lib/creds";
 import { pickField, searchNote } from "@/lib/query";
 import { KEY_REFUSED, runLive } from "@/lib/relay";
 import { count, plural, requests } from "@/lib/summary";
+import { Facts } from "../breaks";
 import { Popover, PopoverContent } from "../ui/popover";
 import { fieldMenu } from "./builder";
 import { Calls } from "./calls";
@@ -379,7 +380,6 @@ export function ResponsePanel() {
           ) : many ? (
             <SentList
               sent={sent}
-              endpoint={at.endpoint}
               bodies={false}
               open={open}
               onOpen={(i) => {
@@ -424,7 +424,7 @@ export function ResponsePanel() {
       {ready && view === "json" && (
         <div className="panel-foot resp-foot">
           <span className="note sum" {...hov(details)}>
-            {[rows, calls].filter(Boolean).join(" · ")}
+            <Facts of={[rows, calls].filter(Boolean)} />
           </span>
           <span className="push" />
           {paged && !stale && (
