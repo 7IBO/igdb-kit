@@ -38,6 +38,11 @@
   font-size: 0.9em;
   color: var(--tx);
 }
+/* What the code gives stands out, not the code. */
+.prose .both code {
+  font-size: 13px;
+  color: var(--tx2);
+}
 .prose .tw {
   overflow-x: auto;
   margin: 12px 0;

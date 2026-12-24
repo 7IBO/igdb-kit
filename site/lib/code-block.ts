@@ -2,6 +2,7 @@
 // beside the lines, and under tabs where the docs write the same request
 // without igdb-kit too.
 import { createHighlighter } from "shiki";
+import type { Both } from "./both-ways";
 import { highlight } from "./code";
 import { DEMOS } from "./demos";
 import { LANGUAGE, TOKEN } from "./way";
@@ -150,6 +151,18 @@ const twice = `<div class="twice"><p>The same call, twice</p><dl>${[
     return `<div><dt>${when}</dt><dd><b>${requests}</b>${how ? `, ${how}` : ""}</dd></div>`;
   })
   .join("")}</dl></div>`;
+/** Under releaseDate(), what the field says alone, then what the call gives. */
+const readings = ({ of, field, call }: Both) =>
+  `<div class="both"><p>${esc(of)}, without and with igdb-kit</p><dl>${[field, call]
+    .map(({ code, as, gives, note }) => {
+      const said = esc(note).replace(/`([^`]+)`/g, "<code>$1</code>");
+      const parts = code
+        .split(/(?=\.\w)/)
+        .map(esc)
+        .join("<wbr>");
+      return `<div><dt><code>${parts}</code>${as ? ` ${as}` : ""}</dt><dd><b>${esc(gives)}</b><span>, </span></dd><dd>${said}</dd></div>`;
+    })
+    .join("")}</dl></div>`;
 
 /**
  * A block of a page. `example` gives the demo that runs its code: it then has
@@ -160,6 +173,7 @@ export function codeBlock(
   text: string,
   lang = "",
   example: (code: string) => string | undefined = () => undefined,
+  both?: Both,
 ) {
   const l = lang === "apicalypse" || LANGS[lang] ? lang : "text";
   const [, file, inFile] = FILE.exec(text) ?? [];
@@ -170,7 +184,7 @@ export function codeBlock(
     ? `<div class="cb-out" data-out="${demo}"${part ? ` data-part="${part}"` : ""}></div>`
     : "";
   const block = (attributes: string, title: string, body: string) =>
-    `<div class="codeblock"${attributes}><div class="cb-head">${title}<span class="cb-tools">${COPY}${demo ? runs(demo) : ""}</span></div>${body}${answer}</div>`;
+    `<div class="codeblock"${attributes}><div class="cb-head">${title}<span class="cb-tools">${COPY}${demo ? runs(demo) : ""}</span></div>${body}${answer}${both ? readings(both) : ""}</div>`;
   const others = file ? [] : waysOf(demo);
   if (!others.length)
     return block(

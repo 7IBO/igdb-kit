@@ -137,12 +137,6 @@
     color: var(--tx);
   }
 }
-/* On paper nothing can be clicked. */
-@media print {
-  .fold::details-content {
-    content-visibility: visible;
-  }
-}
 @media (max-width: 760px) {
   .fold > summary {
     min-height: 44px;

@@ -149,7 +149,7 @@ const backgroundTypes: readonly (number | null)[] = [
  *   .select(...bestImageFields())
  *   .findByIdOrThrow(119133);
  * const hero = bestImage(game, { prefer: "background" });
- * imageUrl(hero?.image_id, "1080p"); // the 1920x620 artwork of Elden Ring, not one of its logos
+ * imageUrl(hero?.image_id, "1080p"); // Elden Ring's key art, not one of its logos
  * ```
  */
 export function bestImage<G extends object, C extends object = CoverRow>(

@@ -82,12 +82,16 @@ async function look(page: Page, where: string) {
   for (const c of await page.evaluate(covered)) problems.push(`${where}: ${c}`);
 }
 
-/** The tables of a text that scroll: their last column is cut, or a word is wider than its cell on a phone. */
+const WIDE = ".prose :is(.tw, .both)";
+/**
+ * What a text holds that is wider than its frame: the last column of a table
+ * is cut, or a word is wider than its cell on a phone.
+ */
 async function tables(page: Page, where: string) {
   const over = await page
-    .locator(".prose .tw")
+    .locator(WIDE)
     .evaluateAll((all) => all.map((t) => t.scrollWidth - t.clientWidth).filter((px) => px > 1));
-  for (const px of over) problems.push(`${where}: a table scrolls ${px} px sideways`);
+  for (const px of over) problems.push(`${where}: a table or a reading is ${px} px too wide`);
 }
 
 /** On paper nothing opens: a function folded on the screen is printed whole. */
@@ -144,7 +148,7 @@ async function each(browser: Browser, paths: string[], size: Size) {
     for (path = left.pop() ?? ""; path; path = left.pop() ?? "") {
       await page.goto(SITE + path, { waitUntil: "load" });
       await look(page, `${path} at ${size.viewport.width} px`);
-      if (await page.locator(".prose .tw").count()) {
+      if (await page.locator(WIDE).count()) {
         const width = size === SCREEN ? TIGHT.screen : TIGHT.phone;
         await page.setViewportSize({ ...size.viewport, width });
         await tables(page, `${path} at ${width} px`);

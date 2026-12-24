@@ -1,5 +1,6 @@
 // The text of a page of functions, for the page itself and for its Markdown.
 import { code, list, split, told } from "../../packages/igdb-kit/scripts/functions/tsdoc";
+import { BOTH_WAYS, type Reading } from "./both-ways";
 import { escaped, folded, sentence } from "./details";
 import { callable, type Entry, keyOf, type Member, summary, topicModules } from "./functions";
 import { groupOf, topicOf } from "./topics";
@@ -49,6 +50,8 @@ export const MAIN: Record<string, string[]> = {
  */
 type Writer = {
   call: (text: string) => string;
+  /** The function's first example, and under it what its row says both ways. */
+  example: (block: string, name: string) => string;
   anchor: (id: string) => string;
   /** The first `open` rows, or all of them: a click shows the others. `named` when two lists follow each other. */
   rows: (head: string, of: Row[], open?: number, named?: boolean) => string;
@@ -61,6 +64,8 @@ const nameOf = (e: Entry) => `${e.name}${callable(e) ? "()" : ""}`;
 const fromOf = (module: string) => `From ${code(module)}.`;
 const PAGE: Writer = {
   call: (t) => `<p class="call"><code>${escaped(t)}</code></p>`,
+  // The block draws it in its own frame: it is told whose.
+  example: (block, name) => (BOTH_WAYS.has(name) ? block.replace("```ts", `$& ${name}`) : block),
   anchor: (id) => `<span id="${id}"></span>`,
   rows: (head, of, open = of.length, named = false) => {
     const said = (rows: Row[]) =>
@@ -96,6 +101,13 @@ const PAGE: Writer = {
 };
 const TEXT: Writer = {
   call: (t) => `\`\`\`ts\n${t}\n\`\`\``,
+  example: (block, name) => {
+    const both = BOTH_WAYS.get(name);
+    if (!both) return block;
+    const line = ({ code: of, as, gives, note }: Reading) =>
+      `| ${[`${code(of)}${as ? ` ${as}` : ""}`, gives, note].map(cell).join(" | ")} |`;
+    return `${block}\n\n| ${cell(both.of)} | Gives | |\n|---|---|---|\n${line(both.field)}\n${line(both.call)}`;
+  },
   anchor: () => "",
   rows: (head, of) => {
     const typed = of.some((r) => r.type);
@@ -183,7 +195,7 @@ function section(
   // first() under "first()" says nothing more.
   if (callable(e) && e.params.length) out.push(view.call(call));
   const { notes, rest: rare } = split(more);
-  out.push(lead, ...blocks, ...notes);
+  out.push(lead, ...blocks.map((b) => view.example(b, e.name)), ...notes);
   for (const p of e.params) {
     if (p.values) {
       const key = p.values.join();

@@ -1,4 +1,5 @@
 import { Marked, type Token, type Tokens } from "marked";
+import { BOTH_WAYS } from "./both-ways";
 import { breaks, inCode } from "./breaks";
 import { annotate, codeBlock, highlighter } from "./code-block";
 import { demoFor } from "./demos";
@@ -116,7 +117,10 @@ export async function render(
       }
     },
     renderer: {
-      code: ({ text, lang }) => codeBlock(h, text, lang, example),
+      code({ text, lang = "" }) {
+        const [language, name = ""] = lang.split(" ");
+        return codeBlock(h, text, language, example, BOTH_WAYS.get(name));
+      },
       codespan({ text: raw, plain, defined, table: named, alone }: Code) {
         // Inline code is text: <img src> or QueryOf<"x"> must show, not render.
         const text = raw

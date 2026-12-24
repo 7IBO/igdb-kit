@@ -70,6 +70,9 @@ the session has no working credentials, rely on the report in the pull request's
   version's few words to `BROUGHT` in `site/lib/releases.ts`. A pull request that changes nothing users see
   (a section IGDB moved on its docs page) gets an empty changeset instead: `bunx changeset --empty`.
   Either way there is a commit to push.
+- The docs site shows a few rows of IGDB beside what igdb-kit makes of them. Read them again with the
+  Twitch credentials (`cd site && bun install --frozen-lockfile && bun scripts/both-ways.ts`): its
+  test, below, names each pair whose words no longer hold. Correct them in `site/lib/both-ways.ts`.
 - Commit, then run the checks of CI's main job, plus the type tests (`git diff --exit-code` stops on any change not
   committed, not only on what codegen writes): `bun run lint && bun run codegen && git diff --exit-code packages/igdb-kit && bun run typecheck && bun run test && bun run test:types && bun run build && bun run --filter igdb-kit lint:package`.
   Then the docs site's: `cd site && bun install --frozen-lockfile && bun run build && bun run typecheck && bun run test`.
