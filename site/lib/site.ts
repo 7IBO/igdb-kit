@@ -4,7 +4,8 @@ import type { Metadata } from "next";
 export const SITE = "https://igdb-kit.7ibo.dev";
 /**
  * Whether search engines may list the docs. One switch for the robots tag of
- * every page, to turn the day the site opens to the public.
+ * every page, turned the day the site opens to the public: CONTRIBUTING.md
+ * gives the order of that day, and the way back.
  */
 export const OPEN = false;
 export const NAME = "igdb-kit";

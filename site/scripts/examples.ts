@@ -6,7 +6,9 @@ import { flat } from "../../packages/igdb-kit/scripts/functions/tsdoc.ts";
 /**
  * The examples that read IGDB, as a module the docs' server runs: Try it on
  * the page of a function gives what its own example gives. Those that need a
- * name of the reader's, build a client, or read a table to its end stay out.
+ * name of the reader's, build a client, or read a table to its end stay out,
+ * and so does anything of webhooks: it would write to the docs' Twitch
+ * application.
  */
 export function runnable(): string {
   const all = compiled(comments()).filter(
@@ -14,8 +16,8 @@ export function runnable(): string {
       !x.said.length &&
       // Told under its function, without its example.
       !x.key.endsWith("Fields") &&
-      /(?<![.\w])igdb\s*\.(?!webhooks)/.test(x.own) &&
-      !/\bfor\b|createIGDB|popularitySnapshot/.test(x.own),
+      /(?<![.\w])igdb\s*\./.test(x.own) &&
+      !/\bfor\b|createIGDB|popularitySnapshot|webhook/i.test(x.own),
   );
   const names = new Map(
     all.flatMap((x) => x.used.map((n) => [n, importOf(n, x, "../../packages/igdb-kit/src/")])),

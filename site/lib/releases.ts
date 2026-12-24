@@ -13,9 +13,11 @@ export const releaseDates = (): Promise<Record<string, string>> => published().c
 /**
  * What each minor version brought, in a few words, for the menu of the
  * changelog: numbers alone in a column tell nothing apart. A test asks for
- * the words of every version but the latest.
+ * the next version's as soon as a changeset calls for one, and never of a
+ * release: without them, a version shows its number.
  */
 export const BROUGHT: Record<string, string> = {
+  "0.13": "Next.js 16, API in one file",
   "0.12": "Duplicate games, awards",
   "0.11": "Webhook routes, ratings",
   "0.10": "MCP server, rank changes",

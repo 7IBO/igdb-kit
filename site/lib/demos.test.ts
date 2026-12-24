@@ -17,6 +17,15 @@ test("a demo belongs to one block of the guides", () => {
   expect(held.toSorted()).toEqual(Object.keys(DEMOS).toSorted());
 });
 
+// They run on the docs' own key: a subscription would be one of its Twitch application.
+test("no example the docs server runs touches webhooks", () => {
+  const code = [
+    ...Object.values(EXAMPLES).map((x) => x.code),
+    ...Object.values(DEMOS).map((x) => `${x.find}${x.run}`),
+  ];
+  expect(code.filter((text) => /webhook/i.test(text))).toEqual([]);
+});
+
 test("the example of a function runs from its page, and is its own", async () => {
   const pages = await Promise.all(TOPICS.flatMap((g) => g.topics).map((t) => functionTopic(t.slug)));
   const shown = pages.flatMap((html) => [...html.matchAll(/data-run="([^"]+)"/g)].map(([, id = ""]) => id));
