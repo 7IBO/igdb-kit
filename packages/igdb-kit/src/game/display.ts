@@ -64,7 +64,10 @@ export type FormatReleaseDateInput =
   | {
       /** How much of the date is known: `"day"`, `"month"`, `"quarter"`, `"year"` or `"tbd"`. */
       precision: ReleasePrecision;
-      /** Any day of the period, such as IGDB's `release_dates.date`; `null` or `undefined` for `tbd`. */
+      /**
+       * Instead of `start`: any day of the period, such as IGDB's `release_dates.date`; `null` or
+       * `undefined` for `tbd`.
+       */
       date: DateInput | null | undefined;
     };
 

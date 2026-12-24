@@ -9,6 +9,8 @@ export type Member = {
   type: string;
   doc: string;
   deprecated?: string | undefined;
+  /** Only in another form of the object than its first: `proxyUrl`, beside `clientId`. */
+  other?: boolean | undefined;
   /** What it can be, when its type is a name for many words: ParentRelation. */
   values?: string[] | undefined;
   /** The functions it takes, such as those of `hooks`, each with what it is called with. */

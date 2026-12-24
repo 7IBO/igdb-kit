@@ -78,9 +78,10 @@ export function members(type: ts.Type | undefined, deep = 0, own?: ts.Node): Mem
   // clientId?: undefined says that an option belongs to the other form.
   const absent = (p: ts.Symbol) =>
     (p.declarations?.[0] as ts.PropertySignature | undefined)?.type?.kind === ts.SyntaxKind.UndefinedKeyword;
-  const props = (bare.isUnion() ? bare.types : [bare])
-    .flatMap((t) => checker.getPropertiesOfType(t))
-    .filter((p, at, all) => !absent(p) && all.findIndex((q) => q.name === p.name && !absent(q)) === at);
+  const forms = (bare.isUnion() ? bare.types : [bare]).map((t) =>
+    checker.getPropertiesOfType(t).filter((p) => !absent(p)),
+  );
+  const props = forms.flat().filter((p, at, all) => all.findIndex((q) => q.name === p.name) === at);
   const mine = props.filter((p) =>
     p.declarations?.some((d) => ours(d) && !d.getSourceFile().fileName.includes("/generated/")),
   );
@@ -103,6 +104,7 @@ export function members(type: ts.Type | undefined, deep = 0, own?: ts.Node): Mem
         optional: Boolean(p.flags & ts.SymbolFlags.Optional),
         type: returns ? written(d.type, deep) : written(node, deep),
         doc: about.text,
+        ...(forms[0]?.some((q) => q.name === p.name) ? {} : { other: true }),
         ...(about.deprecated ? { deprecated: about.deprecated } : {}),
         ...(values ? { values } : {}),
         ...(calls ? { calls } : {}),

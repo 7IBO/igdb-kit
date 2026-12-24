@@ -179,7 +179,7 @@ Add `_2x` to any size for twice the pixels: `t_cover_big_2x`. `.webp` and `.png`
 |---|---|---|
 | 400 | The query cannot be read, or a number is too large, such as a date in milliseconds | `cause` says where |
 | 401 | The token or the client id is wrong, missing or out of date | Ask for a new token |
-| 403 | `limit` is above 500, or your key does not open this endpoint | Read 500 rows at a time |
+| 403 | `limit` is above 500, or the endpoint is closed to free keys: the three of content safety ratings | Read 500 rows at a time, and leave those three out |
 | 406 | `search` and `sort` together | Keep one |
 | 413 | The answer is larger than 10 MB | Ask for fewer rows, or fewer fields |
 | 429 | Too many requests | Wait a second, then send it again |
