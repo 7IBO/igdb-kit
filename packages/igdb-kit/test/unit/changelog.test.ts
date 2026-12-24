@@ -20,13 +20,14 @@ const changes = [
 ];
 
 describe("changelog", () => {
-  // The docs site lists these lines alone, and folds what follows.
-  test("a change opens on one short sentence, its details after an empty line", () => {
+  // The docs site lists these lines alone, folds what follows, and a click on the line opens it.
+  test("a change opens on one short sentence with no link, its details after an empty line", () => {
     expect(changes.length).toBeGreaterThan(90);
     const wrong = changes.flatMap((change) => {
       const [line = "", next = ""] = change.split("\n");
       const said = line.trim();
-      return said.split(/\s+/).length > 22 || !/[.)]$/.test(said) || next.trim() ? [said] : [];
+      const plain = !/\]\(|\*\*/.test(said) && /[.)]$/.test(said);
+      return said.split(/\s+/).length > 22 || !plain || next.trim() ? [said] : [];
     });
     expect(wrong).toEqual([]);
   });
