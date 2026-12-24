@@ -21,8 +21,8 @@ nothing outside this repository is needed to work here.
 
 Commands are in [CONTRIBUTING.md](CONTRIBUTING.md). Before a pull request:
 `bun run lint`, `bun run typecheck`, `bun run test`, `bun test scripts/`,
-`bun run build`; for `site/`, a guide or the README, `bun run typecheck`
-and `bun run test` in `site/` too.
+`bun run build`, then `bun run typecheck` and `bun run test` in `site/`,
+which read the guides, the README, the changesets and the comments too.
 
 ## Rules
 
@@ -49,14 +49,15 @@ and `bun run test` in `site/` too.
   in the same pull request. A legal text waits for Thibault's written word.
 - **The docs are not a business** (`site/texts/legal.md`). The notice
   leaves out its publisher's postal address, which French law allows to a
-  site published on a non-professional basis (law no. 2004-575 of 21 June
-  2004, article 1-1, II). An advert, a donation, a sponsor or affiliate
-  link, a paid offer, or another product or service of the publisher named
-  in `site/`, the guides, the README, the changelog or `package.json` ends
-  that: the full notice (postal address, phone, registration number) goes
-  in first, on Thibault's written word. The two legal pages name a new
-  host before the docs move. `site/lib/legal.test.ts` holds the list of
-  the sites the docs link to.
+  site published on a non-professional basis whose host holds its
+  publisher's details (law no. 2004-575 of 21 June 2004, article 1-1, II).
+  An advert, a donation, a sponsor or affiliate link, a paid offer, or
+  another product or service of the publisher named in `site/`, the guides,
+  the README, the changelog or `package.json` ends that: the full notice
+  (postal address, phone, registration number) goes in first, on
+  Thibault's written word. A new host is given the details before the docs
+  move, and the two legal pages name it. `site/lib/legal.test.ts` holds
+  the list of the sites the docs link to.
 - **No secret in the repository**: the Twitch credentials are GitHub
   secrets (`TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`), npm publishes
   through trusted publishing with no token.
