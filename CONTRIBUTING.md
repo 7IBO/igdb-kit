@@ -18,7 +18,7 @@ The generated types take their descriptions from `codegen/docs-fields.json` (IGD
 
 A function's comment is its documentation: its first sentence is its line in `functions.md` (`bun run codegen` writes it), the rest is its place on the docs site, and its example has to compile. An export that is new goes under a topic of `packages/igdb-kit/scripts/functions/topics.ts`. The unit tests check all three.
 
-A change that users will notice comes with a changeset (`bunx changeset`), which writes its line in the changelog and sets the next version. It opens on one sentence of about 20 words that says what changes for the reader, then an empty line, then the details, with a "Breaking changes:" list when code has to change. The docs site and the GitHub releases show the sentence first; a test checks it.
+A change that users will notice comes with a changeset (`bunx changeset`), which writes its line in the changelog and sets the next version. It opens on one sentence of about 20 words that says what changes for the reader, then an empty line, then the details, with a "Breaking changes:" list when code has to change. The docs site and the GitHub releases show the sentence first; a test checks it. The first `minor` changeset after a release also adds what the version brings, in two to five words, to `BROUGHT` in `site/lib/releases.ts`: the site's menu of versions shows it, and the site's tests ask for it.
 
 The weekly "Update IGDB schema" pull request is finished the same day by following [`.github/schema-update.md`](.github/schema-update.md).
 

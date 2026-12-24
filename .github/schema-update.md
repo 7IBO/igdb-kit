@@ -66,7 +66,8 @@ the session has no working credentials, rely on the report in the pull request's
 - Add a changeset by hand (`bunx changeset` waits for answers): a file `.changeset/<name>.md` with
   `"igdb-kit": patch` between two `---` lines, then the user-facing change, as in the other files of
   `.changeset/`. `patch` for new fields and rows, `minor` with a "Breaking changes" list when a public
-  type narrows or loses a field (igdb-kit is in 0.x). A pull request that changes nothing users see
+  type narrows or loses a field (igdb-kit is in 0.x). The first `minor` after a release also adds the
+  version's few words to `BROUGHT` in `site/lib/releases.ts`. A pull request that changes nothing users see
   (a section IGDB moved on its docs page) gets an empty changeset instead: `bunx changeset --empty`.
   Either way there is a commit to push.
 - Commit, then run the checks of CI's main job, plus the type tests (`git diff --exit-code` stops on any change not
