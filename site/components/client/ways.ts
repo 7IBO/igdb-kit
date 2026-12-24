@@ -22,7 +22,11 @@ export function useWays() {
     scrollBy({ top: tab.getBoundingClientRect().top - top, behavior: "instant" });
   };
   const move = (e: React.KeyboardEvent) => {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    // Alt and an arrow is the browser's way back.
+    const step =
+      !e.altKey && !e.ctrlKey && !e.metaKey
+        ? { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
+        : undefined;
     const tabs = [...((e.target as HTMLElement).parentElement?.children ?? [])] as HTMLElement[];
     const at = tabs.indexOf(e.target as HTMLElement);
     if (!step || !tabs[at]?.dataset.tab) return;

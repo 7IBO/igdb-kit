@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { glide } from "@/lib/motion";
 import { type Answer, ask, Failure, traceOf } from "@/lib/relay";
@@ -14,12 +14,13 @@ import { SentList } from "./sent";
 import { useTip } from "./tip";
 import { useWay, wayOf } from "./ways";
 
-/** The last run of an example, or of its code by hand; the answer before stays on screen while it runs again. */
-type Run = { got?: Answer | Failure; busy: boolean };
-type Runs = Record<string, Run>;
-/** What the code shown runs: the example with igdb-kit, and without it where the two send other requests. */
+type Got = Answer | Failure;
+/** What an example gave, or its code by hand; the answer before stays on screen while it runs again. */
+type Runs = Record<string, { got?: Got; busy: boolean }>;
+const HAND = "?by=hand";
+/** What the code shown runs: the example with igdb-kit, or without it where the two are not one answer. */
 const runOf = (demo: string, block: HTMLElement | null, way?: string) =>
-  way && way !== "kit" && block?.dataset.apart !== undefined ? `${demo}?by=hand` : demo;
+  way && way !== "kit" && block?.dataset.apart !== undefined ? demo + HAND : demo;
 
 /** The rows of an answer, then the requests it took. */
 const facts = (a: Answer) =>
@@ -30,15 +31,20 @@ const facts = (a: Answer) =>
 const wrong = ({ error }: Answer) => error && `${error.name}: ${error.message}`;
 
 /**
- * What igdb-kit returned, or the requests with IGDB's answer to each. Under
- * an example with tabs, the code shown says which; else the answer has its own.
+ * What the code gave, or the requests with IGDB's answer to each. Under an
+ * example with tabs, the code shown says which: Apicalypse gives nothing but
+ * IGDB's answer. Else the answer has tabs of its own.
  */
 function Out({ a, part, way }: { a: Answer; part?: string; way?: string }) {
-  const [own, setView] = useState<"kit" | "raw">("kit");
+  const [view, setView] = useState<"kit" | "raw">("kit");
   const [open, setOpen] = useState<number | null>(null);
   const { el, hov } = useTip();
-  const view = way ? (way === "kit" ? "kit" : "raw") : own;
-  const raw = view === "raw";
+  const raw = way ? way === "apicalypse" : view === "raw";
+  const first = part && (
+    <code className="note font-mono" {...hov("The answer to the first example of the block")}>
+      {part}
+    </code>
+  );
   const status = a.sent.at(-1)?.status ?? 200;
   const grouped = a.sent.some((e) => e.grouped);
   const details = (
@@ -72,11 +78,7 @@ function Out({ a, part, way }: { a: Answer; part?: string; way?: string }) {
           {raw
             ? status >= 400 && <span className="status">{status}</span>
             : a.error && <span className="status">Error</span>}
-          {part && (
-            <code className="note font-mono" {...hov("The answer to the first example of the block")}>
-              {part}
-            </code>
-          )}
+          {first}
         </div>
       )}
       {raw && a.sent.length ? (
@@ -84,8 +86,8 @@ function Out({ a, part, way }: { a: Answer; part?: string; way?: string }) {
           sent={a.sent}
           open={open ?? a.sent.length - 1}
           onOpen={(i) => setOpen(i ?? -1)}
-          // The code above shows the body of one request; of several, a part comes from the answer before.
-          bodies={!way || a.sent.length > 1}
+          // Under its tab, the code above is the body of each.
+          bodies={!way}
         />
       ) : a.error ? (
         <div className="px-4 py-3 text-destructive">{wrong(a)}</div>
@@ -99,6 +101,7 @@ function Out({ a, part, way }: { a: Answer; part?: string; way?: string }) {
           <span className="note sum" {...hov(details)}>
             <Facts of={facts(a)} />
           </span>
+          {way && first}
         </div>
       )}
     </>
@@ -108,21 +111,26 @@ function Out({ a, part, way }: { a: Answer; part?: string; way?: string }) {
 function Shown({ runs, demo, box }: { runs: Runs; demo: string; box: HTMLElement }) {
   const block = box.closest<HTMLElement>(".codeblock");
   const way = wayOf(block, useWay());
-  const { got, busy } = runs[runOf(demo, block, way)] ?? {};
-  if (!got) return <div className="px-4 py-3 text-sm text-muted-foreground">Running</div>;
+  const run = runOf(demo, block, way);
+  const { got, busy } = runs[run] ?? { busy: true };
+  // Under a tab whose answer is still to come, that of the tab before stays as it was.
+  const [last, setLast] = useState<{ got: Got; way?: string; run: string }>();
+  if (got && (got !== last?.got || way !== last.way)) setLast({ got, way, run });
+  const shown = got ? { got, way, run } : last;
+  if (!shown) return <div className="px-4 py-3 text-sm text-muted-foreground">Running</div>;
   return (
     <div className="text-sm" data-filling={busy ? "" : undefined}>
-      {got instanceof Failure ? (
+      {shown.got instanceof Failure ? (
         <div className="px-4 py-3">
-          <p className="text-destructive">{got.message}</p>
-          {got.offer === "key" && (
+          <p className="text-destructive">{shown.got.message}</p>
+          {shown.got.offer === "key" && (
             <div className="retry">
               <KeyOffer />
             </div>
           )}
         </div>
       ) : (
-        <Out a={got} part={box.dataset.part} way={way} />
+        <Out key={shown.run} a={shown.got} part={box.dataset.part} way={shown.way} />
       )}
     </div>
   );
@@ -133,34 +141,42 @@ export function useRuns(root: React.RefObject<HTMLElement | null>) {
   const [runs, setRuns] = useState<Runs>({});
   // Read out by a screen reader, as the answer opens away from the button.
   const [said, setSaid] = useState("");
+  const way = useWay();
   const boxOf = (demo: string) => root.current?.querySelector<HTMLElement>(`[data-out="${demo}"]`);
+  const demos = [...new Set(Object.keys(runs).map((run) => run.replace(HAND, "")))];
+  const start = (run: string) => setRuns((all) => ({ ...all, [run]: { got: all[run]?.got, busy: true } }));
+  const send = async (run: string) => {
+    const got = await ask(`/api/run/${run}`).catch((e) => (e instanceof Failure ? e : new Failure()));
+    setRuns((all) => ({ ...all, [run]: { got, busy: false } }));
+    return got;
+  };
+  // An example that ran under one tab runs under the next one chosen, where that is another run.
+  useEffect(() => {
+    for (const demo of demos) {
+      const block = boxOf(demo)?.closest<HTMLElement>(".codeblock") ?? null;
+      const run = runOf(demo, block, wayOf(block, way));
+      if (runs[run]) continue;
+      start(run);
+      send(run);
+    }
+  });
   const run = async (b: HTMLElement) => {
     const demo = b.dataset.run;
     // Not disabled while it runs: a button that is loses the focus it had.
     if (!demo || b.ariaDisabled === "true") return;
     b.ariaDisabled = "true";
     const block = b.closest<HTMLElement>(".codeblock");
-    // Both at once: a change of tab then finds its answer.
-    const asked = [...new Set([demo, runOf(demo, block, "fetch")])];
+    const run = runOf(demo, block, wayOf(block, chosenWay()));
     flushSync(() => {
       setSaid("Running");
-      setRuns((all) => ({
-        ...all,
-        ...Object.fromEntries(asked.map((run) => [run, { got: all[run]?.got, busy: true }])),
-      }));
+      start(run);
     });
     // Under a long example the answer opens below the window, and the click seems to do nothing.
     const top = boxOf(demo)?.getBoundingClientRect().top ?? 0;
     if (top > innerHeight * 0.6) scrollBy({ top: top - innerHeight * 0.4, behavior: glide() });
-    await Promise.all(
-      asked.map(async (run) => {
-        const got = await ask(`/api/run/${run}`).catch((e) => (e instanceof Failure ? e : new Failure()));
-        setRuns((all) => ({ ...all, [run]: { got, busy: false } }));
-        if (run !== runOf(demo, block, wayOf(block, chosenWay()))) return;
-        const problem = got instanceof Failure ? got.message : wrong(got);
-        setSaid(problem ? `Failed: ${problem}` : `Answered: ${facts(got as Answer).join(", ") || "done"}`);
-      }),
-    );
+    const got = await send(run);
+    const problem = got instanceof Failure ? got.message : wrong(got);
+    setSaid(problem ? `Failed: ${problem}` : `Answered: ${facts(got as Answer).join(", ") || "done"}`);
     b.ariaDisabled = "false";
     (b.firstElementChild as HTMLElement).textContent = "Run again";
   };
@@ -169,8 +185,7 @@ export function useRuns(root: React.RefObject<HTMLElement | null>) {
       <span className="sr" aria-live="polite">
         {said}
       </span>
-      {Object.keys(runs).map((demo) => {
-        // The run of a code by hand has no box of its own: it is shown in its example's.
+      {demos.map((demo) => {
         const box = boxOf(demo);
         return box ? createPortal(<Shown runs={runs} demo={demo} box={box} />, box, demo) : null;
       })}

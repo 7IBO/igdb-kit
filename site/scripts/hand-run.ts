@@ -1,46 +1,122 @@
-// Code of the docs as text, run or recognised: what scripts/by-hand.ts and its test share.
+// The code of an example, igdb-kit's or by hand, run as the page shows it:
+// what scripts/by-hand.ts and the tests share.
 import { createHash } from "node:crypto";
 import ts from "typescript-5.9";
+import * as game from "../../packages/igdb-kit/src/game/index.ts";
+import * as kit from "../../packages/igdb-kit/src/index.ts";
 import { BY_HAND } from "../lib/by-hand.ts";
+import { fetchCode } from "../lib/code.ts";
 import { DEMOS } from "../lib/demos.ts";
 import { EXAMPLES } from "../lib/examples.gen.ts";
+import { splitMultiquery } from "../lib/exchanges.ts";
 import { guides, guideText } from "../lib/guides.ts";
+import { fieldOf } from "../lib/schema.ts";
+import { endOf, namesOf } from "./named.ts";
 
-type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+/** What code gives: the value it ends on, or the list of them, and each variable it names. */
+export type Ran = { value: unknown; names: Record<string, unknown> };
 
-/** Runs code as a page shows it, and gives what it ends on: its last expressions, or its last variable. */
-export async function run(code: string, fetch: Fetch): Promise<unknown> {
+/** Runs code; `scope` holds what it reads from elsewhere: its imports, or `fetch`. */
+export async function run(code: string, scope: Record<string, unknown>): Promise<Ran> {
   const file = ts.createSourceFile("x.ts", code, ts.ScriptTarget.Latest, true);
-  const asked: string[] = [];
+  let asked = false;
   let last = "undefined";
-  const lines = file.statements.map((s) => {
+  const lines = file.statements.flatMap((s) => {
+    if (ts.isImportDeclaration(s)) return [];
     if (ts.isExpressionStatement(s)) {
-      const text = s.expression.getText().replace(/^console\.log\(([\s\S]*)\)$/, "$1");
-      asked.push(text);
-      return `out.push(${text});`;
+      asked = true;
+      return `out.push(${s.expression.getText().replace(/^console\.log\(([\s\S]*)\)$/, "$1")});`;
     }
-    const name = ts.isVariableStatement(s) && s.declarationList.declarations[0]?.name;
-    // const { count } and const [game] hold one name.
-    if (name) last = name.getText().replace(/[^\w$]/g, "");
-    return s.getText();
+    if (!ts.isVariableStatement(s)) return s.getText();
+    last = endOf(s);
+    const names = s.declarationList.declarations.flatMap((d) => namesOf(d.name));
+    return [s.getText(), `Object.assign(names, { ${names.join(", ")} });`];
   });
-  if (!asked.length) lines.push(`out.push(${last});`);
+  if (!asked) lines.push(`out.push(${last});`);
   const js = ts.transpile(
-    `return (async () => { const out: unknown[] = [];\n${lines.join("\n")}\nreturn out; })()`,
+    `return (async () => { const out: unknown[] = [], names = {};\n${lines.join("\n")}\nreturn { value: out.length > 1 ? out : out[0], names }; })()`,
     { target: ts.ScriptTarget.ESNext },
   );
-  const out = (await new Function("fetch", js)(fetch)) as unknown[];
-  return out.length > 1 ? out : out[0];
+  return new Function(...Object.keys(scope), js)(...Object.values(scope));
 }
+/** What an example of igdb-kit reads from elsewhere: this client, and what the package exports. */
+export const kitScope = (igdb: kit.IGDBClient) => ({ ...kit, ...game, createIGDB: () => igdb, igdb });
 
+/** The examples that Try it runs: those of the guides, then those of the functions. */
+export const NAMES = [...Object.keys(DEMOS), ...Object.keys(EXAMPLES).map((name) => `fn-${name}`)];
 const blocks = Promise.all((await guides()).map((g) => guideText(g.slug))).then((all) =>
   all.flatMap((md) => [...md.matchAll(/```ts\n([\s\S]*?)```/g)].map(([, code = ""]) => code)),
 );
-/** What an example says, its comments aside: another text is to be run again on IGDB. */
-export async function keyOf(name: string) {
-  const own = name.startsWith("fn-") ? EXAMPLES[name.slice(3)]?.code : undefined;
+/** igdb-kit's code, as the page shows it. */
+export async function codeOf(name: string) {
   const find = DEMOS[name]?.find;
-  const code = own ?? (find && (await blocks).find((b) => b.includes(find))) ?? "";
-  const said = `${code}\n${BY_HAND[name]?.code ?? ""}`.replace(/(?<!:)\/\/.*$/gm, "").replace(/\s+/g, "");
-  return createHash("sha256").update(said).digest("hex").slice(0, 12);
+  const code = find ? (await blocks).find((b) => b.includes(find)) : EXAMPLES[name.slice(3)]?.code;
+  if (!code) throw new Error(`No code for ${name}`);
+  return code;
+}
+/** What Try it runs for it. */
+export const triedOf = (name: string) => (DEMOS[name] ?? EXAMPLES[name.slice(3)])?.run;
+
+/** IGDB without a network: each query gets one row that has every field it asks for. */
+export function pretend() {
+  const asked: string[] = [];
+  const send = async (url: string | URL | Request, init?: RequestInit) => {
+    const path = /\/v4\/(.+)$/.exec(String(url))?.[1];
+    if (!path) return Response.json({ access_token: "token", expires_in: 5_000_000 });
+    const body = String(init?.body ?? "")
+      .replace(/\s+/g, " ")
+      .trim();
+    // A request that asks for what is next holds the second it leaves at.
+    asked.push(`${path} ${body}`.replace(/\b\d{10}\b/g, "now"));
+    const data =
+      path === "multiquery"
+        ? splitMultiquery(body).map((q) => ({ name: q.name, ...answerTo(q.path, q.body) }))
+        : answerTo(path, body).result;
+    return Response.json(data ?? { count: 1 }, { headers: { "x-count": "1" } });
+  };
+  return { asked, fetch: send as typeof fetch };
+}
+type Row = { [field: string]: unknown };
+/** A row has the id asked for and the name looked up, 7 stands for any other number or text. */
+function answerTo(path: string, body: string): { result?: Row[]; count?: number } {
+  if (path.endsWith("/count")) return { count: 1 };
+  const [, name = "Nintendo Switch"] = /"([^"]+)"/.exec(body) ?? [];
+  const words: Record<string, string> = { name, abbreviation: "PS5", alternative_name: "PS4" };
+  const row: Row = { id: Number(/\bwhere id = \(?(\d+)/.exec(body)?.[1] ?? 7) };
+  for (const field of /fields ([^;]*)/.exec(body)?.[1]?.split(/\s*,\s*/) ?? []) {
+    const through = field.split(".");
+    let at = row;
+    for (const [i, name] of through.entries()) {
+      const { type, array } = fieldOf(path, through.slice(0, i + 1).join(".")) ?? {};
+      const [before] = [at[name]].flat();
+      const linked = typeof before === "object" ? before : i < through.length - 1 && { id: 7 };
+      const own = type === "string" ? (words[name] ?? "7") : type === "boolean" || 7;
+      if (name !== "*") at[name] = array ? [linked || own] : linked || own;
+      at = linked as Row;
+    }
+  }
+  return { result: [row] };
+}
+/**
+ * The client the examples run on: each query in a request of its own, as grouped
+ * none is as a reader would send it, and no wait between them.
+ */
+export const clientOn = (network: typeof fetch, key = { clientId: "id", accessToken: "token" }) =>
+  kit.createIGDB({
+    ...key,
+    autoBatch: false,
+    limiter: { acquire: async () => () => {}, reportRateLimited: () => {} },
+    fetch: network,
+  });
+
+/** What an example says and asks for, its comments aside: once one of them changes, it is run again on IGDB. */
+export async function keyOf(name: string) {
+  const code = await codeOf(name);
+  const { asked, fetch } = pretend();
+  await run(code, kitScope(clientOn(fetch)));
+  const hand =
+    BY_HAND[name]?.code ??
+    (["list", "first", "count"] as const).map((returns) => fetchCode({ endpoint: "x", returns }, "x"));
+  const said = [code, hand, asked].join("\n").replace(/(?<!:)\/\/.*$/gm, "");
+  return createHash("sha256").update(said.replace(/\s+/g, "")).digest("hex").slice(0, 12);
 }

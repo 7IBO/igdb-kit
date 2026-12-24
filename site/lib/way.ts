@@ -12,8 +12,8 @@ export const WAY = "igdb-kit-docs-code";
  */
 export function openWay(name: string) {
   try {
-    const way = localStorage.getItem(name);
-    if (way) document.documentElement.dataset.way = way;
+    const way = localStorage.getItem(name) ?? "";
+    if (/^(fetch|apicalypse|curl)$/.test(way)) document.documentElement.dataset.way = way;
   } catch {}
 }
 
@@ -44,12 +44,16 @@ export function watchWay(tell: () => void) {
 }
 export const chosenWay = () => document.documentElement.dataset.way ?? "kit";
 
-export function chooseWay(way: string) {
+/** `kept` is false for a switch that is no tab over a code: it holds for this visit alone. */
+export function chooseWay(way: string, kept = true) {
   document.documentElement.dataset.way = way;
+  if (kept) keep(way);
+  for (const tell of readers) tell();
+}
+function keep(way: string) {
   try {
     // igdb-kit's is the one shown to whoever never chose: nothing to keep.
     if (way === "kit") localStorage.removeItem(WAY);
     else localStorage.setItem(WAY, way);
   } catch {}
-  for (const tell of readers) tell();
 }

@@ -1,12 +1,13 @@
 // The examples of the docs as they are written without igdb-kit, for the tab
 // "fetch" over the code. An example that is one request, and gives its rows,
 // needs nothing here: its code comes from the request itself. These are the
-// others, as short as a careful developer writes them. scripts/by-hand.ts runs
-// each on IGDB beside igdb-kit's own, and refuses it when the answers differ.
+// others, as short as a careful developer writes them, and still right for
+// another game than the one asked for. scripts/by-hand.ts runs each on IGDB
+// beside igdb-kit's own, and refuses it when the answers differ.
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: the code shown fills its own strings
 import { fetchCode } from "./code";
 
-/** The request, then what reads its answer; `query` holds `${…}` when an earlier line gives a part of it. */
+/** One request, then what reads its answer; `query` holds `${…}` when an earlier line gives a part of it. */
 function one(path: string, query: string, { before = "", after = "" } = {}) {
   const lines = fetchCode({ endpoint: path, returns: "list" }, "", "", `\`${query}\``).split("\n");
   return [before, [...lines.slice(0, -1), after].join("\n")].filter(Boolean).join("\n\n");
@@ -27,31 +28,64 @@ const several = (code: string) => `const query = async <T>(path: string, body: s
 ${code.trim()}`;
 
 /** The games of some store ids, with the fields asked, then the one read at the end. */
-const byStoreId = (source: number, uids: string[], fields: string[], read: string) =>
+const byStoreId = (source: number, uids: string[], fields: string[], read = "") =>
   one(
     "external_games",
-    `fields uid, ${fields.map((f) => `game.${f}`).join(", ")}; where external_game_source = ${source} & uid = (${uids.map((uid) => `"${uid}"`).join(",")});`,
+    `fields uid, ${fields.map((f) => `game.${f}`).join(", ")}; where external_game_source = ${source} & uid = (${uids.map((uid) => `"${uid}"`).join(",")}); sort id asc; limit 500;`,
     {
-      after: `const rows: { uid: string; game: { id: number; name: string } }[] =
-  await res.json();
-const games = new Map(rows.map((row) => [row.uid, row.game]));
+      after: `type Game = { id: number; name: string };
+const rows: { uid: string; game?: Game }[] = await res.json();
+const games = new Map<string, Game>();
+// One store id can have several rows.
+for (const { uid, game } of rows)
+  if (game && !games.has(uid)) games.set(uid, game);
 games.get("${uids[0]}")${read};`,
     },
   );
 
+/** The rows of the reader's own, with their platforms in place of their ids. */
+const expanded = (name: string, read: string) =>
+  one("platforms", "fields name; where id = (${ids}); limit ${ids.length};", {
+    before: `// From your own database:
+const rows = [{ title: "The Witcher 3", platforms: [48, 6] }];
+
+const ids = [...new Set(rows.flatMap((row) => row.platforms))];`,
+    after: `const platforms: { id: number; name: string }[] = await res.json();
+const byId = new Map(platforms.map((platform) => [platform.id, platform]));
+const ${name} = rows.map((row) => ({
+  ...row,
+  platforms: row.platforms.flatMap((id) => byId.get(id) ?? []),
+}));
+${read};`,
+  });
+
+/** What a company's name asks for first: IGDB takes up to 25 seconds to filter games by it. */
+const idsOf = (company: string) => `const companies = await query<{ id: number }[]>(
+  "companies",
+  'fields id; where name ~ "${company}"; limit 500;',
+);
+const ids = companies.map((company) => company.id);`;
+
 const MAIN_GAMES =
   "game_type = (0,2,4,8,9,10,11) & version_parent = null & themes != (42) & (game_status = null | game_status != (5,6,7))";
+const MORE = "IGDB gives 500 rows at most. igdb-kit reads the next ones too";
 
+/** The variables a code names, by their name. */
+// biome-ignore lint/suspicious/noExplicitAny: each example has its own
+type Names = any;
 type ByHand = {
   code: string;
-  /** What to know before writing it. */
+  /** Said under it. */
   note?: string;
-  /** Apicalypse has no word for what this code does. */
+  /** Apicalypse has no word for what this code does, or its text would be right for a day only. */
   only?: "fetch";
-  /** What to compare in the two answers, where igdb-kit's holds more than this code gives. */
-  // biome-ignore lint/suspicious/noExplicitAny: each example has its own answer
-  same?: (kit: any, hand: any) => [unknown, unknown];
+  /** In a guide, the variable whose value is the answer shown, as for igdb-kit's code. */
+  answer?: string;
+  /** What to compare, where the two codes hold the same answer in another shape. */
+  same?: (kit: Names, hand: Names) => [unknown, unknown];
 };
+/** A Map in the order of its ids. */
+const byId = <T>(map: Map<number, T>) => [...map].sort(([a], [b]) => a - b);
 
 /** By the name of the example: `fn-` for a function's own, the others stand in a guide. */
 export const BY_HAND: Record<string, ByHand> = {
@@ -84,69 +118,59 @@ const games = await res.json();
 console.log(games);`,
   },
   upcoming: {
+    only: "fetch",
+    answer: "upcoming",
     code: one("release_dates", "fields date, human, game.name; where date >= ${now}; sort date asc;", {
       before: "const now = Math.floor(Date.now() / 1000);",
       after: `const upcoming: { date?: number }[] = await res.json();
 
 const dates = upcoming.map((r) => r.date && new Date(r.date * 1000));`,
     }),
-    same: (kit: { date: number }[], hand) => [kit.map((r) => new Date(r.date * 1000)), hand],
   },
   steam: {
     code: byStoreId(1, ["292030", "570"], ["name", "cover.image_id"], "?.name"),
-    same: (kit, hand) => [kit["292030"].name, hand],
+    answer: "games",
   },
   concepts: {
     code: byStoreId(36, ["201930", "204794"], ["name", "game_type", "version_parent"], "?.name"),
-    same: (kit, hand) => [kit["201930"].name, hand],
+    answer: "games",
   },
   "time-to-beat": {
-    code: one("game_time_to_beats", "fields normally, game_id; where game_id = (1942,1020);", {
-      after: `const rows: { game_id: number; normally?: number }[] = await res.json();
+    code: one("game_time_to_beats", "fields normally, game_id; where game_id = (1942,1020); limit 500;", {
+      after: `type Times = { id: number; game_id: number; normally?: number };
+const rows: Times[] = await res.json();
 const times = new Map(rows.map((row) => [row.game_id, row]));
 
 times.get(1942);`,
     }),
-    same: (kit, hand) => [kit["1942"][0].normally, hand.normally],
+    answer: "times",
+    same: (kit, hand) => [
+      byId<{ normally: number }[]>(kit.times).map(([game, [row]]) => [game, row?.normally]),
+      byId<{ normally: number }>(hand.times).map(([game, row]) => [game, row.normally]),
+    ],
   },
   "first-dates": {
-    code: one(
-      "release_dates",
-      "fields human, game; where game = (1942,1020) & date != null; sort date asc; limit 500;",
-      {
-        after: `const rows: { game: number; human: string }[] = await res.json();
+    note: MORE,
+    code: one("release_dates", "fields human, game; where game = (1942,1020); sort date asc; limit 500;", {
+      after: `const rows: { game: number; human: string }[] = await res.json();
 const first = new Map<number, string>();
 for (const { game, human } of rows)
   if (!first.has(game)) first.set(game, human);`,
-      },
-    ),
-    same: (kit: Record<string, { human: string }[]>, hand: Map<number, string>) => [
-      Object.entries(kit).map(([game, [row]]) => [Number(game), row?.human]),
-      [...hand].sort(([a], [b]) => a - b),
+    }),
+    answer: "first",
+    same: (kit, hand) => [
+      byId<{ human: string }[]>(kit.first).map(([game, [row]]) => [game, row?.human]),
+      byId(hand.first),
     ],
   },
   subsidiaries: {
     code: one("companies", "fields name; where parent = 104; sort id asc; limit 500;", {
       after: "const studios = await res.json();",
     }),
-    same: (kit, hand) => [kit["104"], hand],
+    answer: "studios",
+    same: (kit, hand) => [kit.studios.get(104), hand.studios],
   },
-  expand: {
-    code: one("platforms", "fields name; where id = (${ids}); limit ${ids.length};", {
-      before: `const rows = [{ title: "The Witcher 3", platforms: [48, 6] }]; // from your database
-
-const ids = [...new Set(rows.flatMap((row) => row.platforms))];`,
-      after: `const platforms: { id: number; name: string }[] = await res.json();
-const byId = new Map(platforms.map((platform) => [platform.id, platform]));
-const full = rows.map((row) => ({
-  ...row,
-  platforms: row.platforms.map((id) => byId.get(id)),
-}));
-
-full[0]?.platforms;`,
-    }),
-    same: (kit, hand) => [kit[0].platforms, hand],
-  },
+  expand: { code: expanded("full", "full[0]?.platforms"), answer: "full" },
   "fn-NamedFilter.named": {
     code: fetchCode(
       { endpoint: "games", returns: "count" },
@@ -154,26 +178,43 @@ full[0]?.platforms;`,
     ),
   },
   "fn-GameFilters.developedBy": {
-    note: "IGDB takes up to 25 seconds to filter by the name of a large company",
-    code: fetchCode(
-      { endpoint: "games", returns: "list" },
-      'fields name; where involved_companies.company.name ~ "FromSoftware" & involved_companies.developer = true; sort rating_count desc;',
-    ),
+    code: several(`
+${idsOf("FromSoftware")}
+const games = await query<{ id: number; name: string }[]>(
+  "games",
+  \`fields name; where involved_companies.company = (\${ids}) & involved_companies.developer = true; sort rating_count desc;\`,
+);`),
   },
   "fn-GameFilters.publishedBy": {
-    code: fetchCode(
-      { endpoint: "games", returns: "count" },
-      `where ${MAIN_GAMES} & involved_companies.company.name ~ "Nintendo" & involved_companies.publisher = true;`,
+    code: several(`
+${idsOf("Nintendo")}
+const { count } = await query<{ count: number }>(
+  "games/count",
+  \`where ${MAIN_GAMES} & involved_companies.company = (\${ids}) & involved_companies.publisher = true;\`,
+);`),
+  },
+  "fn-Executable.execute": {
+    code: fetchCode({ endpoint: "games", returns: "list" }, "fields name; limit 5;").replace(
+      /^\}\);/m,
+      "  signal: AbortSignal.timeout(5_000),\n});",
     ),
   },
   "fn-Query.cache": {
     only: "fetch",
-    code: `const kept = new Map<string, { until: number; rows: unknown }>();
+    note: "What nobody asks for again stays in memory. igdb-kit keeps 1,000 answers at most, 50 MB in all",
+    code: `const kept = new Map<string, { until: number; rows: Promise<unknown> }>();
 
-async function cached(path: string, body: string, ms: number) {
+function cached(path: string, body: string, ms: number) {
   const key = \`\${path} \${body}\`;
   const hit = kept.get(key);
   if (hit && hit.until > Date.now()) return hit.rows;
+  const rows = ask(path, body);
+  kept.set(key, { until: Date.now() + ms, rows });
+  rows.catch(() => kept.delete(key)); // an error is not kept
+  return rows;
+}
+
+async function ask(path: string, body: string): Promise<unknown> {
   const res = await fetch(\`https://api.igdb.com/v4/\${path}\`, {
     method: "POST",
     headers: {
@@ -182,9 +223,8 @@ async function cached(path: string, body: string, ms: number) {
     },
     body,
   });
-  const rows = await res.json();
-  kept.set(key, { until: Date.now() + ms, rows });
-  return rows;
+  if (!res.ok) throw new Error(\`IGDB answered \${res.status}\`);
+  return res.json();
 }
 
 await cached("genres", "fields name; limit 500;", 86_400_000);`,
@@ -220,7 +260,7 @@ game.name;`,
       before: "const ids = [1942, 1020];",
       after: `const rows: { id: number; name: string }[] = await res.json();
 // IGDB gives them in its own order.
-ids.flatMap((id) => rows.find((row) => row.id === id) ?? []);`,
+rows.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));`,
     }),
   },
   "fn-Query.findBy": {
@@ -228,122 +268,132 @@ ids.flatMap((id) => rows.find((row) => row.id === id) ?? []);`,
       after: `const editions = await res.json();
 editions[0];`,
     }),
+    same: (kit, hand) => [kit.editions.get(1942), hand.editions],
   },
   "fn-Query.linkedBy": {
-    code: several(`
-type Game = { id: number; name: string; version_title?: string };
-
-const [game] = await query<Game[]>("games", "fields name; where id = 1942;");
-const editions = await query<Game[]>(
-  "games",
-  "fields name, version_title; where version_parent = 1942; sort id asc; limit 500;",
-);
-const page = game && { ...game, editions };
-page?.editions[0];`),
+    code: one(
+      "multiquery",
+      `
+    query games "game" {
+      fields name;
+      where id = 1942;
+    };
+    query games "editions" {
+      fields name, version_title;
+      where version_parent = 1942;
+      sort id asc;
+      limit 500;
+    };
+  `,
+      {
+        after: `type Game = { id: number; name: string; version_title?: string };
+const answers: { name: string; result: Game[] }[] = await res.json();
+const read = (name: string) =>
+  answers.find((answer) => answer.name === name)?.result ?? [];
+const [game] = read("game");
+const witcher = game && { ...game, editions: read("editions") };
+witcher?.editions[0];`,
+      },
+    ),
   },
   "fn-Query.withCount": {
     code: one("games", "fields name; where rating >= 90; limit 20;", {
-      after: `const rows = await res.json();
+      after: `const data = await res.json();
 const total = Number(res.headers.get("x-count"));
 total;
-rows.length < total;`,
+data.length < total; // on the next pages, add the offset`,
     }),
+    same: (kit, hand) => [
+      [kit.page.data, kit.page.total],
+      [hand.data, hand.total],
+    ],
   },
-  "fn-GamesQuery.findByExternalIds": {
-    code: byStoreId(1, ["292030"], ["name"], ""),
-  },
+  "fn-GamesQuery.findByExternalIds": { code: byStoreId(1, ["292030"], ["name"]) },
   "fn-GamesQuery.popular": {
+    only: "fetch",
     code: several(`
 const rows = await query<{ game_id: number; value: number }[]>(
   "popularity_primitives",
   "fields game_id, value; where popularity_type = 3; sort value desc; limit 10;",
 );
-const ids = rows.map((row) => row.game_id);
 const games = await query<{ id: number; name: string }[]>(
   "games",
-  \`fields name; where id = (\${ids}); limit 10;\`,
+  \`fields name; where id = (\${rows.map((row) => row.game_id)}); limit 10;\`,
 );
-const [top] = rows.flatMap(({ game_id, value }) => {
+const trending = rows.flatMap(({ game_id, value }) => {
   const game = games.find((g) => g.id === game_id);
   return game ? [{ game, value }] : [];
 });
-top;`),
-  },
-  "fn-GamesQuery.series": {
-    code: several(`
-type Member = {
-  game: { id: number; name: string; first_release_date?: number };
-  collection: { id: number; name: string };
-};
-
-const children = await query<{ child_collection: number }[]>(
-  "collection_relations",
-  "fields child_collection; where parent_collection = 106; limit 500;",
-);
-const ids = [106, ...children.map((row) => row.child_collection)];
-const rows = await query<Member[]>(
-  "collection_memberships",
-  \`fields collection.name, game.name, game.first_release_date; where collection = (\${ids}); limit 500;\`,
-);
-const day = (row: Member) => row.game.first_release_date ?? Infinity;
-const zelda = rows.sort((a, b) => day(a) - day(b));
-zelda[0];`),
-    same: (kit, hand) => [
-      [kit.game, kit.collection],
-      [hand.game, hand.collection],
-    ],
+trending[0];`),
   },
   "fn-GamesQuery.catalog": {
+    note: MORE,
     code: one(
       "involved_companies",
-      "fields game.name, game.first_release_date; where company = 1012 & developer = true; limit 500;",
+      "fields game.name, game.first_release_date; where company = 1012 & developer = true; sort id asc; limit 500;",
       {
         after: `type Game = { id: number; name: string; first_release_date?: number };
 const rows: { game: Game }[] = await res.json();
+// A company can have two rows on one game.
+const games = new Map(rows.map((row) => [row.game.id, row.game]));
 const day = (game: Game) => game.first_release_date ?? Infinity;
-const fromSoftware = rows
-  .map((row) => row.game)
-  .sort((a, b) => day(a) - day(b));
+const fromSoftware = [...games.values()].sort(
+  (a, b) => day(a) - day(b) || a.id - b.id,
+);
 fromSoftware[0];`,
       },
     ),
-    same: (kit, hand) => [kit.game.id, hand.id],
+    same: (kit, hand) => [
+      kit.fromSoftware.map((entry: { game: { id: number } }) => entry.game.id),
+      hand.fromSoftware.map((game: { id: number }) => game.id),
+    ],
   },
   "fn-GameLinkedQuery.findByGames": {
+    note: MORE,
     code: one(
       "release_dates",
       "fields date, platform.name, game; where game = (1942,1020); sort id asc; limit 500;",
       {
         after: `type Row = { id: number; game: number; date?: number; platform: { name: string } };
 const rows: Row[] = await res.json();
-const dates = Map.groupBy(rows, (row) => row.game);
+const dates = new Map<number, Row[]>();
+for (const row of rows) dates.set(row.game, [...(dates.get(row.game) ?? []), row]);
 dates.get(1942)?.[0];`,
       },
     ),
-    same: (kit, hand) => [{ ...kit, game: 1942 }, hand],
+    same: (kit, hand) => [
+      byId<object[]>(kit.dates).map(([game, rows]) => [game, rows.map((row) => ({ ...row, game }))]),
+      byId(hand.dates),
+    ],
   },
   "fn-IGDBClient.batch": {
-    code: several(`
-const [[game], { count: total }] = await Promise.all([
-  query<{ id: number; name: string }[]>("games", "fields name; where id = 1942;"),
-  query<{ count: number }>("games/count", "where rating >= 90;"),
-]);
+    code: one(
+      "multiquery",
+      `
+    query games "game" {
+      fields name;
+      where id = 1942;
+    };
+    query games/count "total" {
+      where rating >= 90;
+    };
+  `,
+      {
+        after: `type Answer = {
+  name: string;
+  result?: { id: number; name: string }[];
+  count?: number;
+};
+const answers: Answer[] = await res.json();
+const read = (name: string) => answers.find((answer) => answer.name === name);
+const game = read("game")?.result?.[0];
+const total = read("total")?.count;
 game;
-total;`),
+total;`,
+      },
+    ),
   },
   "fn-IGDBClient.expand": {
-    code: several(`
-type Game = { id: number; name: string; platforms: number[] };
-type Platform = { id: number; name: string };
-
-const [game] = await query<Game[]>("games", "fields name, platforms; where id = 1942;");
-const ids = game?.platforms ?? [];
-const platforms = await query<Platform[]>(
-  "platforms",
-  \`fields name; where id = (\${ids}); limit \${ids.length};\`,
-);
-const byId = new Map(platforms.map((platform) => [platform.id, platform]));
-const witcher = { ...game, platforms: ids.map((id) => byId.get(id)) };
-witcher.platforms[0];`),
+    code: expanded("[witcher]", "witcher?.platforms[0]"),
   },
 };

@@ -25,7 +25,8 @@ export function Seg<T extends string>({
         : e.key === "ArrowLeft" || e.key === "ArrowUp"
           ? -1
           : 0;
-    if (!d) return;
+    // Alt and an arrow is the browser's way back.
+    if (!d || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     const n = (i + d + options.length) % options.length;
     onChange(options[n][0]);

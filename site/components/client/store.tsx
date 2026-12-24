@@ -140,7 +140,7 @@ export function Provider({
   // code with igdb-kit's answer, a raw tab with IGDB's, whichever is chosen.
   const src: Src = tab === "kit" ? "kit" : "raw";
   const setSrc = useCallback(
-    (v: Src) => chooseWay(v === "kit" ? "kit" : tab === "kit" ? "apicalypse" : tab),
+    (v: Src) => chooseWay(v === "kit" ? "kit" : tab === "kit" ? "apicalypse" : tab, false),
     [tab],
   );
   const setError = useCallback(

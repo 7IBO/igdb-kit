@@ -9,9 +9,13 @@ export type Kept = {
   key: string;
   /** What igdb-kit gives, when it is the answer to one request: its rows, the first of them, or a count. */
   gives?: "list" | "first" | "count";
-  /** The requests of the code without igdb-kit. */
-  sent: { path: string; body: string }[];
-  /** igdb-kit sends others: Try it then runs this code too, for the answer under its tabs. */
+  /**
+   * The requests of the code without igdb-kit, as Apicalypse shows them: an
+   * empty list where it shows none, no list where a few lines cannot give the
+   * answer.
+   */
+  sent?: { path: string; body: string }[];
+  /** igdb-kit sends others, or gives its answer in another shape: under its tabs, Try it runs this code. */
   apart?: true;
 };
 export const KEPT = record as Record<string, Kept>;
@@ -26,32 +30,36 @@ export type Way = {
   to?: string;
 };
 
-/** The same answer without igdb-kit. None where a few lines cannot give it. */
+/** The same answer without igdb-kit. */
 export function waysOf(demo = ""): Way[] {
-  const kept = KEPT[demo];
-  const [first, second] = kept?.sent ?? [];
-  if (!kept || !first) return [];
-  const { code, note, only } = BY_HAND[demo] ?? {};
-  const endpoint = first.path.replace(/\/count$/, "");
-  const ways: Way[] = [
-    {
-      id: "fetch",
-      name: "fetch",
-      code: code ?? fetchCode({ endpoint, returns: kept.gives ?? "list" }, first.body),
-      note,
-    },
-    second
-      ? { id: "apicalypse", name: "Apicalypse", code: sentCode("apicalypse", kept.sent), note }
-      : { id: "apicalypse", name: "Apicalypse", code: first.body, note, to: `POST /${first.path}` },
+  const { sent, gives = "list" } = KEPT[demo] ?? {};
+  if (!sent) return [];
+  const { code, note } = BY_HAND[demo] ?? {};
+  const [first, second] = sent;
+  const fetched =
+    code ??
+    (first && fetchCode({ endpoint: first.path.replace(/\/count$/, ""), returns: gives }, first.body));
+  return [
+    ...(fetched ? [{ id: "fetch", name: "fetch", code: fetched, note } as const] : []),
+    ...(first
+      ? [
+          {
+            id: "apicalypse",
+            name: "Apicalypse",
+            ...(second
+              ? { code: sentCode("apicalypse", sent) }
+              : { code: first.body, to: `POST /${first.path}` }),
+          } as const,
+        ]
+      : []),
   ];
-  return ways.filter((w) => !only || w.id === only);
 }
 
+/** The example of cache(). */
+export const CACHED = "fn-Query.cache";
 /**
  * What a cache is for: the same call again, and two at once. Its proof is not
- * IGDB's answer, the same each time. Held to the two codes by a test.
+ * IGDB's answer, the same each time. Held to igdb-kit and to the code by hand
+ * by a test.
  */
-export const TWICE = {
-  kit: ["1 request", "no request, under 1 ms", "1 request, shared by both"],
-  fetch: ["1 request", "no request, under 1 ms", "2 requests, one each"],
-};
+export const TWICE = ["1 request", "no request, under 1 ms", "1 request, shared by both"];

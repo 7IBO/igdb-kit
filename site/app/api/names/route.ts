@@ -38,7 +38,7 @@ export async function GET(request: Request) {
     return refuse(400, "Nothing to read", `Give 1 to ${MOST_IDS} ids, or a part of a name.`);
 
   const isImage = main === "image_id";
-  const igdb = runClient(request, [], [], "names");
+  const igdb = runClient(request, {}, "names");
   if (igdb instanceof Response) return igdb;
   const run = async (where: Omit<Cond, "id">[], limit: number, sort: QueryState["sort"] = null) => {
     const state: QueryState = {

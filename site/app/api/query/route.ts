@@ -39,9 +39,11 @@ export async function POST(request: Request) {
     (igdb) => kitQuery(igdb, state, field),
     // As a developer would write it by hand. IGDB's own refusal is among
     // what was sent, written by the client's fetch.
-    async (igdb) => {
-      const path = state.returns === "count" ? `${state.endpoint}/count` : state.endpoint;
-      await igdb.raw(path, apicalypse(state, field).replace(/\n/g, " ")).catch(() => {});
+    {
+      refused: async (igdb) => {
+        const path = state.returns === "count" ? `${state.endpoint}/count` : state.endpoint;
+        await igdb.raw(path, apicalypse(state, field).replace(/\n/g, " ")).catch(() => {});
+      },
     },
   );
 }

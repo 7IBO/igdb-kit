@@ -1,91 +1,109 @@
 // The code beside igdb-kit's, under the tabs of an example: what it asks IGDB
-// for, what it compiles to and what a cache saves are what the page says.
+// for, what it gives, what it compiles to and what a cache saves are what the
+// page says.
 import { expect, test } from "bun:test";
-import { createIGDB } from "../../packages/igdb-kit/src/index";
+import { memoryCache } from "../../packages/igdb-kit/src/index";
 import { codeErrors } from "../scripts/guide-app.ts";
-import { keyOf, run } from "../scripts/hand-run.ts";
+import { clientOn, codeOf, keyOf, kitScope, NAMES, pretend, run, triedOf } from "../scripts/hand-run.ts";
 import { BY_HAND } from "./by-hand";
 import { HANDS } from "./by-hand.gen";
-import { EXAMPLES } from "./examples.gen";
 import { guides } from "./guides";
 import { functionTopic, guide } from "./md";
+import { plain } from "./plain";
 import { TOPICS } from "./topics";
-import { KEPT, TWICE, waysOf } from "./ways";
+import { CACHED, KEPT, TWICE, waysOf } from "./ways";
 
-const names = Object.keys(KEPT);
-const fetchOf = (name: string) => waysOf(name).find((w) => w.id === "fetch")?.code ?? "";
-/** A network that answers every request with the same rows, and writes down those to IGDB. */
-function network(rows: unknown = []) {
-  const asked: string[] = [];
-  const send = async (url: string, init?: RequestInit) => {
-    const path = url.split("https://api.igdb.com/v4/")[1];
-    if (!path) return Response.json({ access_token: "" });
-    asked.push(`${path} ${init?.body}`);
-    return Response.json(rows);
-  };
-  return { asked, send };
+process.env.IGDB_TOKEN ??= "token";
+const tabbed = NAMES.filter((name) => waysOf(name).length);
+const wayOf = (name: string, id: string) => waysOf(name).find((w) => w.id === id);
+const fetchOf = (name: string) => wayOf(name, "fetch")?.code ?? "";
+/** A request on one line, spaced in one way: what each writes is IGDB's same words. */
+const line = (request: string) => request.replace(/\s+/g, " ").replace(/, /g, ",").trim();
+/** The requests a code sends to a network where each query finds a row, and what it gives. */
+async function on(code: (network: typeof fetch) => Promise<unknown>) {
+  const { asked, fetch } = pretend();
+  const given = await code(fetch);
+  return { asked: asked.map(line).toSorted(), given: JSON.stringify(plain(given)) };
 }
-/** A request on one line, whatever the second it was written in. */
-const line = (request = "") =>
-  request
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/\b\d{10}\b/g, "now");
+const hand = (name: string) =>
+  on(async (fetch) => {
+    const { value, names } = await run(fetchOf(name), { fetch });
+    const { answer } = BY_HAND[name] ?? {};
+    return answer ? names[answer] : value;
+  });
 
-test("each code ran on IGDB beside igdb-kit's as it is today, else: bun scripts/by-hand.ts", async () => {
-  const today = await Promise.all(names.map(async (name) => [name, await keyOf(name)]));
-  expect(today).toEqual(names.map((name) => [name, KEPT[name]?.key]));
-  expect(Object.keys(BY_HAND).filter((name) => !KEPT[name])).toEqual([]);
+test("each example ran on IGDB as it is today, else: bun scripts/by-hand.ts", async () => {
+  const today = await Promise.all(NAMES.map(async (name) => [name, await keyOf(name)]));
+  expect(Object.fromEntries(today)).toEqual(
+    Object.fromEntries(Object.entries(KEPT).map(([name, { key }]) => [name, key])),
+  );
+  expect(Object.keys(BY_HAND).filter((name) => !tabbed.includes(name))).toEqual([]);
 });
 
-test("the request a code sends is the one its answer and the tab beside it show", async () => {
-  for (const name of names) {
-    const { asked, send } = network();
-    // No row comes back: a code that reads one stops there.
-    await run(fetchOf(name), send).catch(() => {});
-    const { path, body } = KEPT[name]?.sent[0] ?? {};
-    expect([name, line(asked[0])]).toEqual([name, line(`${path} ${body}`)]);
+test("Try it runs the code its reader has, igdb-kit's and by hand", async () => {
+  for (const name of NAMES) {
+    const shown = await on(async (fetch) => (await run(await codeOf(name), kitScope(clientOn(fetch)))).value);
+    const tried = await on(async (fetch) => triedOf(name)?.(clientOn(fetch)));
+    expect([name, ...tried.asked]).toEqual([name, ...shown.asked]);
+  }
+  expect(Object.keys(HANDS).toSorted()).toEqual(tabbed.filter((name) => KEPT[name]?.apart).toSorted());
+  for (const [name, tried] of Object.entries(HANDS))
+    expect([name, ...(await on(tried as never)).asked]).toEqual([name, ...(await hand(name)).asked]);
+});
+
+test("where one run answers for the two codes, each gives what is shown", async () => {
+  for (const name of tabbed.filter((name) => !KEPT[name]?.apart)) {
+    const kit = await on(async (fetch) => triedOf(name)?.(clientOn(fetch)));
+    expect([name, await hand(name)]).toEqual([name, kit]);
   }
 });
 
-test("the docs' server runs the code its reader has", async () => {
-  expect(Object.keys(HANDS)).toEqual(names.filter((name) => KEPT[name]?.apart));
-  for (const [name, hand] of Object.entries(HANDS)) {
-    const [theirs, ours] = [network(), network()];
-    await run(fetchOf(name), theirs.send).catch(() => {});
-    await hand(ours.send).catch(() => {});
-    expect([name, ...ours.asked.map(line)]).toEqual([name, ...theirs.asked.map(line)]);
+test("Apicalypse shows each request of the code by hand, and none that is right for a day only", async () => {
+  for (const name of tabbed) {
+    const { asked } = await hand(name);
+    const sent = KEPT[name]?.sent ?? [];
+    const passes = /Date\.now/.test(fetchOf(name)) || asked.some((r) => r.startsWith("popularity"));
+    expect([name, Boolean(wayOf(name, "apicalypse"))]).toEqual([name, !passes]);
+    if (passes) continue;
+    // A request can hold the ids of the answer before it, IGDB's own on the page.
+    const any = (request: string) => line(request).replace(/\d+|\bnow\b/g, "7");
+    expect([name, ...asked.map(any)]).toEqual([
+      name,
+      ...sent.map(({ path, body }) => any(`${path} ${body}`)).toSorted(),
+    ]);
   }
 });
 
 test("a reader can copy each code: it compiles alone", () => {
-  expect(codeErrors(new Map(names.map((name) => [`${name}.ts`, `${fetchOf(name)}\nexport {};`])))).toEqual(
+  expect(codeErrors(new Map(tabbed.map((name) => [`${name}.ts`, `${fetchOf(name)}\nexport {};`])))).toEqual(
     [],
   );
 }, 20_000);
 
 test("a call asked twice costs what the page of cache() says, with igdb-kit and by hand", async () => {
-  const code = fetchOf("fn-Query.cache");
+  const [requests, , shared] = TWICE.map((said) => Number(/^\d+/.exec(said)?.[0] ?? 0));
+  const said = [requests, 0, shared];
+  const code = fetchOf(CACHED);
   const call = /await (cached\(.*\));$/.exec(code)?.[1];
   const byHand = async (calls: string) => {
-    const { asked, send } = network([{ id: 4 }]);
-    await run(code.replace(/await cached\(.*\);$/, calls), send);
+    const { asked, fetch } = pretend();
+    await run(code.replace(/await cached\(.*\);$/, calls), { fetch });
     return asked.length;
   };
-  const kit = async (calls: (get: () => Promise<unknown>) => Promise<unknown>) => {
-    const { asked, send } = network([{ id: 4 }]);
-    const igdb = createIGDB({ clientId: "id", accessToken: "token", fetch: send as typeof fetch });
-    await calls(async () => EXAMPLES["Query.cache"]?.run(igdb));
-    return asked.length;
-  };
-  const requests = (said: string) => Number(/^\d+/.exec(said)?.[0] ?? 0);
-  const [once, twice, atOnce] = [
-    await byHand(`await ${call};`),
-    await byHand(`await ${call}; await ${call};`),
+  const once = await byHand(`await ${call};`);
+  expect([
+    once,
+    (await byHand(`await ${call}; await ${call};`)) - once,
     await byHand(`await Promise.all([${call}, ${call}]);`),
-  ];
-  expect([once, twice - once, atOnce]).toEqual(TWICE.fetch.map(requests));
-  const one = await kit((get) => get());
+  ]).toEqual(said);
+
+  const kit = async (calls: (get: () => Promise<unknown>) => Promise<unknown>) => {
+    const { asked, fetch } = pretend();
+    const igdb = clientOn(fetch);
+    await calls(async () => triedOf(CACHED)?.(igdb));
+    return asked.length;
+  };
+  const first = await kit((get) => get());
   // The fastest of many: another program can slow one down.
   let ms = Number.POSITIVE_INFINITY;
   const more = await kit(async (get) => {
@@ -96,9 +114,21 @@ test("a call asked twice costs what the page of cache() says, with igdb-kit and 
       ms = Math.min(ms, performance.now() - from);
     }
   });
-  const both = await kit((get) => Promise.all([get(), get()]));
-  expect([one, more - one, both]).toEqual(TWICE.kit.map(requests));
+  expect([first, more - first, await kit((get) => Promise.all([get(), get()]))]).toEqual(said);
   expect(ms).toBeLessThan(1);
+});
+
+test("the memory of igdb-kit's cache has the bounds its page says", async () => {
+  expect(wayOf(CACHED, "fetch")?.note).toContain("1,000 answers at most, 50 MB in all");
+  const left = async (entries: number, bytes: number) => {
+    const cache = memoryCache();
+    for (let i = 0; i < entries; i++) await cache.set(`${i}`, "x".repeat(bytes), 60_000);
+    return [await cache.get("0"), await cache.get(`${entries - 1}`)].map(Boolean);
+  };
+  expect(await left(1000, 1)).toEqual([true, true]);
+  expect(await left(1001, 1)).toEqual([false, true]);
+  expect(await left(49, 1_000_000)).toEqual([true, true]);
+  expect(await left(51, 1_000_000)).toEqual([false, true]);
 });
 
 test("a page gives each of these examples a tab for each way to write it, igdb-kit's first", async () => {
@@ -113,6 +143,6 @@ test("a page gives each of these examples a tab for each way to write it, igdb-k
     ]),
   );
   expect(Object.fromEntries(shown)).toEqual(
-    Object.fromEntries(names.map((name) => [name, ["kit", ...waysOf(name).map((w) => w.id)].join(" ")])),
+    Object.fromEntries(tabbed.map((name) => [name, ["kit", ...waysOf(name).map((w) => w.id)].join(" ")])),
   );
 }, 20_000);

@@ -274,8 +274,9 @@ async function guide(browser: Browser) {
 /**
  * The tabs over an example: one press shows that code in every example that
  * has it, igdb-kit's in the others, and the one pressed stays under the
- * finger. Copy takes the code shown, a run answers it, and the choice holds
- * on the next page, after a reload, and on the reference.
+ * finger. Copy takes the code shown, Try it runs it, and an example that ran
+ * shows what each tab chosen gives. The choice holds on the next page, after a
+ * reload, and on the reference.
  */
 async function tabs(browser: Browser) {
   const page = await browser.newPage({
@@ -285,8 +286,9 @@ async function tabs(browser: Browser) {
   });
   const asked: string[] = [];
   await page.route("**/api/run/**", (r) => {
-    asked.push(r.request().url().split("/api/run/")[1] ?? "");
-    return r.fulfill({ json: ANSWER });
+    const byHand = r.request().url().endsWith("?by=hand");
+    asked.push(byHand ? "by hand" : "with igdb-kit");
+    return r.fulfill({ json: { ...ANSWER, data: [{ ...row, name: asked.at(-1) }] } });
   });
   /** The code each example shows, and the tab it marks. The answer of the reference has tabs without a code. */
   const shown = () =>
@@ -307,23 +309,39 @@ async function tabs(browser: Browser) {
     }
   };
   await page.goto(`${SITE}/functions/games`, { waitUntil: "networkidle" });
-  const block = page.locator(".codeblock[data-apart]").nth(1);
-  const tab = block.getByRole("radio", { name: "fetch" });
-  await tab.scrollIntoViewIfNeeded();
-  const top = async () => (await tab.boundingBox())?.y ?? 0;
+  // The page alone has to hold the tab in place: a browser that does it too would hide a fault.
+  await page.addStyleTag({ content: "* { overflow-anchor: none }" });
+  const block = page.locator('.codeblock[data-apart][data-ways~="apicalypse"]').nth(1);
+  const tab = (name: string) => block.getByRole("radio", { name });
+  await tab("fetch").scrollIntoViewIfNeeded();
+  const top = async () => (await tab("fetch").boundingBox())?.y ?? 0;
   const before = await top();
-  await tab.click();
+  await tab("fetch").click();
   if (Math.abs((await top()) - before) > 1) problems.push("a tab leaves the finger that presses it");
   await on("fetch", "pressed");
+  await tab("fetch").press("Alt+ArrowRight");
+  await on("fetch", "after the browser's own arrows");
   await block.getByRole("button", { name: "Copy the code" }).click();
   if (!(await page.evaluate(() => navigator.clipboard.readText())).includes("await fetch("))
     problems.push("Copy under fetch does not copy its code");
+  /** The answer shown is that code's, and nothing more was asked than what was missing. */
+  const gives = async (whose: string, runs: string[]) => {
+    await block
+      .locator(".cb-out")
+      .getByText(`"${whose}"`)
+      .waitFor({ timeout: 5000 })
+      .catch(() => problems.push(`an example that ran: its tab does not show what it gives ${whose}`));
+    if (asked.join() !== runs.join()) problems.push(`an example asks for ${asked.join()}: ${runs} expected`);
+  };
   await block.getByRole("button", { name: "Try it" }).click();
-  await block.locator(".cb-out .sent").waitFor();
-  if (!asked.some((run) => run.endsWith("?by=hand")))
-    problems.push("Try it under fetch does not run its code");
-  await tab.press("ArrowRight");
+  await gives("by hand", ["by hand"]);
+  await tab("igdb-kit").click();
+  await gives("with igdb-kit", ["by hand", "with igdb-kit"]);
+  await tab("fetch").click();
+  await gives("by hand", ["by hand", "with igdb-kit"]);
+  await tab("fetch").press("ArrowRight");
   await on("apicalypse", "after an arrow");
+  await block.locator(".cb-out .sent").waitFor();
   await page.locator('a[href="/functions/query"]').first().dispatchEvent("click");
   await page.locator("h1", { hasText: "Building a query" }).waitFor();
   await on("apicalypse", "on the next page");
@@ -333,6 +351,11 @@ async function tabs(browser: Browser) {
   if (!(await page.getByRole("radio", { name: "Raw API" }).isChecked()))
     problems.push("the reference does not follow the code chosen over an example");
   await on("apicalypse", "on the reference");
+  // The answer's own switch is for what is on screen: the next visit opens on the tab chosen.
+  await page.getByRole("region", { name: "Answer" }).getByRole("radio", { name: "igdb-kit" }).click();
+  await on("kit", "after the answer's own switch");
+  await page.reload({ waitUntil: "networkidle" });
+  await on("apicalypse", "on a visit after the answer's own switch");
   await page.close();
 }
 

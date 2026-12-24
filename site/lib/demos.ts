@@ -58,7 +58,6 @@ export const DEMOS: Record<string, Demo> = {
             g.themes.none(Theme.Erotic),
           ),
         )
-        .limit(10)
         .execute(),
   },
   upcoming: {
@@ -69,7 +68,6 @@ export const DEMOS: Record<string, Demo> = {
         .select("date", "human", "game.name")
         .where((r) => r.date.gte(new Date()))
         .sort("date", "asc")
-        .limit(10)
         .execute(),
   },
   best: {
@@ -222,13 +220,10 @@ export const DEMOS: Record<string, Demo> = {
   },
   catalog: {
     find: '.catalog(1012, { roles: ["developer"] })',
-    run: async (igdb) => {
-      const [zelda, fromSoftware] = await Promise.all([
-        igdb.games.select("name").series(106, { subseries: true }),
-        igdb.games.select("name").catalog(1012, { roles: ["developer"] }),
-      ]);
-      return { zelda, fromSoftware };
-    },
+    run: async (igdb) => ({
+      zelda: await igdb.games.select("name").series(106, { subseries: true }),
+      fromSoftware: await igdb.games.select("name").catalog(1012, { roles: ["developer"] }),
+    }),
   },
   view: {
     find: "const witcher = await gamePage.findById(1942)",

@@ -166,6 +166,18 @@ select.ctl {
     content: none;
   }
 }
+/* The chosen one is told by its background alone, which neither a page printed
+   nor colours the browser imposes keep. */
+.seg {
+  print-color-adjust: exact;
+}
+@media (forced-colors: active) {
+  .seg button[aria-checked="true"] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}
 .seg[aria-disabled] {
   opacity: 0.45;
 }

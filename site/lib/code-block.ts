@@ -4,7 +4,7 @@
 import { createHighlighter } from "shiki";
 import { highlight } from "./code";
 import { DEMOS } from "./demos";
-import { KEPT, TWICE, waysOf } from "./ways";
+import { CACHED, KEPT, TWICE, waysOf } from "./ways";
 
 /** What a block without tabs calls its language. Any other one is plain text. */
 const LANGS: Record<string, string> = {
@@ -20,8 +20,9 @@ let hl: ReturnType<typeof createHighlighter> | null = null;
 export const highlighter = () =>
   (hl ??= createHighlighter({ themes: ["github-dark-default"], langs: Object.keys(LANGS) }));
 
-/** The part of the docs that says how a query is written. */
-const LANGUAGE = "/guides/raw-api#write-a-query";
+/** Where the docs say what a code without igdb-kit takes for granted. */
+const TOKEN = '<a href="/guides/raw-api#get-a-token">What is IGDB_TOKEN?</a>';
+const LANGUAGE = '<a href="/guides/raw-api#write-a-query">What is Apicalypse?</a>';
 
 type CodeNote = { line: number; text: string; above: boolean };
 
@@ -142,17 +143,16 @@ const runs = (demo: string) =>
 const foot = (note?: string) =>
   note ? `<div class="panel-foot"><span class="note">${note}</span></div>` : "";
 /** Under the code of cache(), what each call costs. */
-const twice = ([first, second, both]: string[]) =>
-  `<div class="twice"><p>The same call, twice</p><dl>${[
-    ["First call", first],
-    ["Second call", second],
-    ["Two at once", both],
-  ]
-    .map(([when, cost = ""]) => {
-      const [requests, how] = cost.split(", ");
-      return `<div><dt>${when}</dt><dd><b>${requests}</b>${how ? `, ${how}` : ""}</dd></div>`;
-    })
-    .join("")}</dl></div>`;
+const twice = `<div class="twice"><p>The same call, twice</p><dl>${[
+  "First call",
+  "Second call",
+  "Two at once",
+]
+  .map((when, i) => {
+    const [requests, how] = (TWICE[i] ?? "").split(", ");
+    return `<div><dt>${when}</dt><dd><b>${requests}</b>${how ? `, ${how}` : ""}</dd></div>`;
+  })
+  .join("")}</dl></div>`;
 
 /**
  * A block of a page. `example` gives the demo that runs its code: it then has
@@ -183,21 +183,14 @@ export function codeBlock(
         : `<span>${l === "apicalypse" ? "Apicalypse" : (LANGS[l] ?? "Text")}</span>`,
       html,
     );
-  const cache = demo === "fn-Query.cache";
+  const under = demo === CACHED ? twice : "";
   const ways = [
-    { id: "kit", name: "igdb-kit", code, body: html + (cache ? twice(TWICE.kit) : "") },
+    { id: "kit", name: "igdb-kit", code, body: html + under },
     ...others.map((w) => {
       const own = drawn(h, w.code, w.id === "fetch" ? "ts" : w.id);
-      const to =
-        w.id === "apicalypse"
-          ? `<div class="way-to"><span>${w.to ?? ""}</span><a href="${LANGUAGE}">What is Apicalypse?</a></div>`
-          : "";
-      return {
-        id: w.id,
-        name: w.name,
-        code: own.code,
-        body: to + own.html + (cache ? twice(TWICE.fetch) : foot(w.note)),
-      };
+      const asks = w.id === "apicalypse" ? LANGUAGE : own.code.includes("IGDB_TOKEN") ? TOKEN : "";
+      const to = asks && `<div class="way-to">${w.to ? `<span>${w.to}</span>` : ""}${asks}</div>`;
+      return { id: w.id, name: w.name, code: own.code, body: to + own.html + under + foot(w.note) };
     }),
   ];
   const tabs = ways.map(
@@ -208,7 +201,11 @@ export function codeBlock(
     ` data-ways="${ways.map((w) => w.id).join(" ")}"${KEPT[demo as string]?.apart ? " data-apart" : ""}`,
     `<span class="seg" role="radiogroup" aria-label="Written with">${tabs.join("")}</span>`,
     ways
-      .map((w) => `<div class="way" data-way="${w.id}" data-code="${esc(w.code)}">${w.body}</div>`)
+      .map(
+        (w) =>
+          // Its name, for who reads the codes one after the other, without the tabs.
+          `<div class="way" data-way="${w.id}" data-code="${esc(w.code)}"><span class="sr">${w.id === "apicalypse" ? "In" : "With"} ${w.name}:</span>${w.body}</div>`,
+      )
       .join(""),
   );
 }

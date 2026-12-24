@@ -169,6 +169,14 @@
   opacity: 0.6;
   cursor: progress;
 }
+/* Under colours the browser imposes, a sign drawn by its background has none left. */
+@media (forced-colors: active) {
+  .cb-copy::after,
+  .cb-run::after {
+    background: ButtonText;
+    forced-color-adjust: none;
+  }
+}
 .cb-out:empty {
   display: none;
 }
@@ -209,16 +217,39 @@
 :root[data-way="curl"] [data-ways] > .way[data-way="curl"] {
   display: block;
 }
-/* Where the request goes, over its body. */
+/* Each code says its name to who has no tabs: heard, never copied with it. */
+.way > .sr {
+  user-select: none;
+}
+/* Without JavaScript no tab answers: the codes stand one under the other. */
+@media (scripting: none) {
+  .codeblock[data-ways] > .cb-head {
+    display: none;
+  }
+  .codeblock > .way:not([data-way="kit"]) {
+    display: block;
+  }
+  .way > .sr {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    padding: 12px 16px 0;
+    font-size: 13px;
+    color: var(--tx3);
+  }
+}
+/* Over a code: where its request goes, and what it takes for known. */
 .way-to {
   display: flex;
-  justify-content: space-between;
   gap: 12px;
   padding: 14px 16px 0;
   font: 13px / 20px var(--font-geist-mono);
   color: var(--tx3);
 }
 .prose .way-to a {
+  margin-left: auto;
   font-family: var(--font-geist-sans);
   color: var(--tx3);
 }
