@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useState } from "react";
 import type { Value } from "@/lib/address";
 import { fold } from "@/lib/fold";
 import { LANGUAGES, nameIn, useNames } from "@/lib/names-in";
@@ -12,6 +12,7 @@ import { PageLink } from "./page-link";
 import { Seg } from "./seg";
 import { Select } from "./select";
 import { type EnumOf, useQ } from "./store";
+import { usePartAsked } from "./use-address";
 
 type By = EnumOf["by"];
 const OPTIONS = LANGUAGES.map((l) => ({ value: l.locale, label: l.name, hint: l.locale }));
@@ -32,7 +33,7 @@ export function EnumCard() {
  * one the query beside it asks for, and the one the address names.
  */
 function Card({ of }: { of: EnumOf }) {
-  const { s, marked, mark, rev } = useQ();
+  const { s, marked, mark } = useQ();
   const { locale, texts } = useNames();
   const [sort, setSort] = useState<{ by: By; down: boolean }>({ by: of.by, down: false });
   const [text, setText] = useState("");
@@ -64,12 +65,10 @@ function Card({ of }: { of: EnumOf }) {
       ? head.flatMap((id) => of.values.find((v) => v.id === id) ?? [])
       : sorted;
   const rows = short ? [...shown, ...of.values.filter((v) => !shown.includes(v))] : shown;
-  // A value asked for from elsewhere, the search or an address, is shown past the words typed here.
-  const reveal = useEffectEvent(() => {
-    if (marked.some((id) => !shown.some((v) => v.id === id))) setText("");
+  // A value that a link asks for is shown past the words typed here.
+  usePartAsked((part) => {
+    if (of.values.some((v) => v.key === part)) setText("");
   });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another query took the place of the form's
-  useEffect(() => reveal(), [rev]);
 
   const title = (column: By, name: string) => {
     if (short || w) return <th>{name}</th>;

@@ -70,13 +70,24 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
     setText("");
   }, []);
   useBackCloses(open, close);
+  // The result chosen, until its page is there and the window closed: the page then goes to it once
+  // more. The router does not go to a value that a long list folds, and Safari before 18.2, with a
+  // mouse, puts the page back where it was as the window closes.
+  const chosen = useRef<URL | null>(null);
+  const goToIt = () => {
+    const to = chosen.current;
+    if (to?.pathname !== location.pathname) return;
+    chosen.current = null;
+    // Later than the timer with which Base UI puts the page back.
+    setTimeout(() => toPart(to));
+  };
   // The page of a result closes the window, which stays mounted across navigations.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the page is what it waits for
-  useEffect(close, [path]);
-  // The path of the result chosen. Once the window is closed on it, the page goes where its address
-  // says once more: the router does not go to a value that a long list folds, and Safari before
-  // 18.2, with a mouse, puts the page back where it was as the window closes.
-  const chosen = useRef("");
+  useEffect(() => {
+    if (open) return close();
+    goToIt();
+    chosen.current = null;
+  }, [path]);
   const load = useCallback(() => {
     setLost(false);
     theRest().then((all) => (all ? setMore(all) : setLost(true)));
@@ -141,12 +152,7 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
           setOpen(o);
           if (!o) setText("");
         }}
-        onOpenChangeComplete={(o) => {
-          if (o) return;
-          // Later than the timer with which Base UI puts the page back.
-          if (location.pathname === chosen.current) setTimeout(() => toPart(location));
-          chosen.current = "";
-        }}
+        onOpenChangeComplete={(o) => !o && goToIt()}
       >
         <Dialog.Portal>
           <Dialog.Backdrop className="fixed inset-0 z-[60] bg-[var(--veil)]" />
@@ -246,9 +252,9 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
                             aria-selected={n === active}
                             href={i.href}
                             onNavigate={() => {
-                              chosen.current = new URL(i.href, location.href).pathname;
+                              chosen.current = new URL(i.href, location.href);
                               // No other page comes to close the window.
-                              if (chosen.current === path) close();
+                              if (chosen.current.pathname === path) close();
                             }}
                           >
                             <span className={MONO.has(i.kind) ? "mono" : undefined}>

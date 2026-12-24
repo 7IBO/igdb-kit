@@ -11,6 +11,8 @@ const SITE = process.argv[2] ?? "http://localhost:3000";
 const PHONE = { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true };
 const SMALL = { ...PHONE, viewport: { width: 320, height: 568 } };
 const SCREEN = { viewport: { width: 1280, height: 900 } };
+/** A computer with a mouse, whose scrollbars take room, and an old browser. */
+const OLD = { viewport: { width: 1280, height: 800 } };
 type Size = typeof PHONE | typeof SCREEN;
 /** Pages read at the same time. */
 const AT_ONCE = 4;
@@ -187,15 +189,21 @@ async function guide(browser: Browser) {
     problems.push("the menu stays open on the line of its own page");
 }
 
-/** A reader's page. The phone's browser is the oldest Safari that Next.js supports, for what the docs ask of one. */
+/**
+ * A reader's page. But on the screen, their browser lacks what the oldest
+ * Safari that Next.js supports lacks, of all that the docs or Base UI ask of
+ * one.
+ */
 async function reader(browser: Browser, size: Size) {
   const page = await browser.newPage({ ...size, reducedMotion: "reduce" });
-  if (size === PHONE)
+  if (size !== SCREEN)
     await page.addInitScript(() => {
       Object.defineProperty(window, "navigation", { value: undefined });
       Object.defineProperty(Element.prototype, "checkVisibility", { value: undefined });
+      const supports = CSS.supports.bind(CSS) as (...asked: string[]) => boolean;
+      CSS.supports = (...asked: string[]) => asked[0] !== "scrollbar-gutter" && supports(...asked);
     });
-  const at = `at ${size.viewport.width} px`;
+  const at = size === OLD ? "in an old browser" : `at ${size.viewport.width} px`;
   const search = async (words: string, result: string) => {
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await page.locator(".dlg input").fill(words);
@@ -220,8 +228,9 @@ async function reader(browser: Browser, size: Size) {
 
 /**
  * What a reader asks of the page already open: a field of a folded group, a
- * game by its name, a value while the form is on its own table, a part of the
- * page while the form holds a query of their own, the page itself.
+ * game by its name, a part of the page while the form holds a query of their
+ * own, a field while it is on a value, a value while it is on the page's own
+ * table or behind the words typed in the list, the page itself.
  */
 async function samePage(browser: Browser, size: Size) {
   const { page, at, search, press, inView } = await reader(browser, size);
@@ -255,12 +264,18 @@ async function samePage(browser: Browser, size: Size) {
   await page.waitForTimeout(300);
   if (!before?.includes("Fighting") || (await code.textContent()) !== before || runs)
     problems.push(`/reference/genres ${at}: a link of the page changes the query`);
+  await page.goto(`${SITE}/reference/genres#Fighting`, { waitUntil: "networkidle" });
+  await search("slug", "/reference/genres#field-slug");
+  if (!(await inView("field-slug"))) problems.push(`the search ${at}: a field is not shown past a value`);
 
   await page.goto(`${SITE}/reference/platforms?q={"endpoint":"platforms"}`, { waitUntil: "networkidle" });
   await page.evaluate(() => window.scrollTo(0, 1500));
   await search("dreamcast", "/reference/platforms#Dreamcast");
   if (!(await inView("Dreamcast")) || !(await code.textContent())?.includes("Platform.Dreamcast"))
     problems.push(`the search ${at}: Dreamcast is not asked for on its own table`);
+  await page.getByRole("textbox", { name: "Find a value of Platform" }).fill("nintendo");
+  await search("dreamcast", "/reference/platforms#Dreamcast");
+  if (!(await inView("Dreamcast"))) problems.push(`the search ${at}: Dreamcast stays behind the words typed`);
 
   await page.goto(`${SITE}/changelog`, { waitUntil: "networkidle" });
   await press("#v0.10.0");
@@ -328,6 +343,16 @@ async function otherPages(browser: Browser, size: Size) {
   await page.waitForTimeout(1200);
   if ((new URL(page.url()).pathname === path) !== (await title.isVisible()))
     problems.push(`${path} ${at}: a page slow to come shows under the address of this one`);
+
+  await page.goto(SITE + path, { waitUntil: "networkidle" });
+  await page.evaluate(() => window.scrollTo(0, 1500));
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.locator(".dlg input").fill("dreamcast");
+  await press("/reference/platforms#Dreamcast");
+  await page.keyboard.press("Escape");
+  await title.waitFor({ state: "detached" });
+  await page.waitForTimeout(300);
+  if (!(await inView("Dreamcast"))) problems.push(`the search ${at}: closed early, it loses Dreamcast`);
   await page.close();
 }
 
@@ -368,7 +393,9 @@ const map = await (await fetch(`${SITE}/sitemap.xml`)).text();
 const paths = [...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1] as string).pathname);
 if (!paths.length) throw new Error(`${SITE}/sitemap.xml lists no page`);
 // A session whose Playwright has another version than its browser gives the browser's path.
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
+const executablePath = process.env.CHROMIUM;
+const browser = await chromium.launch({ executablePath });
+const old = await chromium.launch({ executablePath, ignoreDefaultArgs: ["--hide-scrollbars"] });
 await Promise.all([
   each(browser, paths, SCREEN),
   each(browser, paths, PHONE),
@@ -377,8 +404,10 @@ await Promise.all([
   answer(browser, SCREEN),
   samePage(browser, PHONE),
   samePage(browser, SCREEN),
+  samePage(old, OLD),
   otherPages(browser, PHONE),
   otherPages(browser, SCREEN),
+  otherPages(old, OLD),
   guide(browser),
 ]);
 const folded: [link: string, from: string][] = [];
@@ -389,7 +418,7 @@ await Promise.all(
     for (let l = folded.pop(); l; l = folded.pop()) await unfold(browser, ...l);
   }),
 );
-await browser.close();
+await Promise.all([browser.close(), old.close()]);
 
 for (const p of [...new Set(problems)].sort()) console.log(p);
 const n = new Set(problems).size;
