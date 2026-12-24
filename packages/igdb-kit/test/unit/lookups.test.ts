@@ -226,4 +226,18 @@ describe("named() on relations", () => {
     expect((franchise as NotFoundError).suggestions).toEqual(["The Witcher", "Witcher Fan Games"]);
     expect(gameCalls(mock.calls)).toHaveLength(0);
   });
+
+  test("names that match nothing are told in the order of the query, whichever table is read first", async () => {
+    const igdb = testClient(namesApi().fetch);
+    // The genres are in the cache from here on: they answer before the platforms.
+    await igdb.games.where((g) => g.genres.named("RPG"));
+    const error = await igdb.games
+      .where((g) => and(g.platforms.named("PlayStation 6"), g.genres.named("Baking")))
+      .execute()
+      .catch((e: unknown) => e);
+    expect((error as NotFoundError).message).toBe(
+      'No platform named "PlayStation 6"; No genre named "Baking"',
+    );
+    expect((error as NotFoundError).endpoint).toBe("platforms");
+  });
 });

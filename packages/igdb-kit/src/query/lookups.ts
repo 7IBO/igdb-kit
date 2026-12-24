@@ -99,31 +99,28 @@ async function findNames(
   send: ExecuteOptions,
   query?: string,
 ): Promise<Map<string, number[]>> {
-  const idsOf = new Map<string, number[]>();
-  const missing: { endpoint: EndpointName; names: string[]; suggestions: string[] }[] = [];
-  await Promise.all(
-    [...namesBy].map(async ([endpoint, names]) => {
-      const found = REFERENCE_ENDPOINTS.has(endpoint)
-        ? await fromTable(runner, endpoint, names, send)
-        : await byName(runner, endpoint, names, send);
-      for (const [name, ids] of found.ids) idsOf.set(nameKey(endpoint, name), ids);
-      if (found.missing.length > 0)
-        missing.push({ endpoint, names: found.missing, suggestions: found.suggestions });
-    }),
+  const found = await Promise.all(
+    [...namesBy].map(async ([endpoint, names]) => ({
+      endpoint,
+      ...(await (REFERENCE_ENDPOINTS.has(endpoint) ? fromTable : byName)(runner, endpoint, names, send)),
+    })),
   );
+  const missing = found.filter((f) => f.missing.length > 0);
 
   if (missing.length > 0) {
     const list = (values: string[]) => values.map((value) => `"${value}"`).join(", ");
-    const message = missing
-      .map(({ endpoint, names }) => `No ${label(endpoint)} named ${list(names)}`)
-      .join("; ");
+    const message = missing.map((f) => `No ${label(f.endpoint)} named ${list(f.missing)}`).join("; ");
     const suggestions = [...new Set(missing.flatMap((m) => m.suggestions))];
     throw new NotFoundError(
       `${message}${suggestions.length > 0 ? `. Close names: ${list(suggestions)}` : ""}`,
       { endpoint: missing[0]?.endpoint, query, suggestions },
     );
   }
-  return idsOf;
+  return new Map(
+    found.flatMap(({ endpoint, ids }) =>
+      [...ids].map(([name, of]) => [nameKey(endpoint, name), of] as const),
+    ),
+  );
 }
 
 interface Found {
