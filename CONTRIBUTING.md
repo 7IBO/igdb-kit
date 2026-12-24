@@ -47,7 +47,7 @@ On Vercel (project `igdb-kit`, root directory `site`, settings in `site/vercel.j
 
 The site describes the version of the package on npm, so it goes out with it: once "Version packages" is merged and published, deploy `main`. Between two versions, a change of `site/` alone goes out only while `.changeset` is empty: past that, `main` describes what npm does not have yet. A fix that cannot wait, to the privacy page or to `OPEN`, then goes out from a branch cut at the commit deployed last.
 
-`GET /api/health` answers 503 when Twitch refuses the docs key, or when there is none: every page still opens then, and Try it answers only those who enter their own. It is what a probe reads. It answers 200 while IGDB or Twitch is down, and each instance of the server asks once every five minutes at most: a probe waits for a second refusal before it says so.
+`GET /api/health` answers 503 when Twitch refuses the docs key, or when there is none: every page still opens then, and Try it answers only those who enter their own. It is what a probe reads. It answers 200 while IGDB or Twitch is down. An instance of the server asks again after five minutes, or thirty seconds after a refusal: a probe waits for a second refusal, a minute later, before it says so.
 
 The way back:
 

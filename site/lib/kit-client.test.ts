@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { GET as health } from "../app/api/health/route";
 import { POST } from "../app/api/query/route";
-import { answer, CHECKED_MS, docsKeyTaken, runClient } from "./kit-client";
+import { answer, CHECKED_MS, docsKeyTaken, REFUSED_MS, runClient } from "./kit-client";
 
 const env = { ...process.env };
 const NAMES = ["CLIENT_ID", "CLIENT_SECRET", "TWITCH_CLIENT_ID"];
@@ -146,8 +146,11 @@ test("a probe is told that Twitch refuses the docs key, and of nothing else", as
   expect(await next()).toBe(false);
   const said = await health();
   expect([said.status, await said.json()]).toEqual([503, { ok: false }]);
+  // Asked again sooner than a good answer.
   [status, refused] = [200, false];
-  expect(await next()).toBe(true);
+  expect(await docsKeyTaken(at + REFUSED_MS - 1)).toBe(false);
+  at += REFUSED_MS;
+  expect(await docsKeyTaken(at)).toBe(true);
   expect((await health()).status).toBe(200);
   delete process.env.CLIENT_ID;
   delete process.env.TWITCH_CLIENT_ID;

@@ -44,9 +44,10 @@ const REFUSED = [
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
-      { userAgent: "*", allow: "/", disallow: RUNS },
+      // With no « Allow: / » beside it: some robots stop at the first line that fits.
+      { userAgent: "*", disallow: RUNS },
       // A robot named in a group reads no other: the rule on the runs is written again.
-      { userAgent: TRAINING, allow: "/", disallow: RUNS, crawlDelay: 10 },
+      { userAgent: TRAINING, disallow: RUNS, crawlDelay: 10 },
       { userAgent: REFUSED, disallow: "/" },
     ],
     sitemap: `${SITE}/sitemap.xml`,

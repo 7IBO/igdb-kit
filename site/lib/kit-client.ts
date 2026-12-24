@@ -139,9 +139,11 @@ export function runClient(
 
 /** How long an answer on the docs key holds: asking again and again cannot spend it. */
 export const CHECKED_MS = 5 * 60_000;
-/** The longest a probe waits for it: the library tries a request that hangs again, for up to 15 s. */
+/** A refusal is asked again sooner: one odd answer of Twitch is no lost key. */
+export const REFUSED_MS = 30_000;
+/** The longest a probe waits for it: a request that hangs is tried again, for up to 20 s in all. */
 export const PROBE_MS = 5000;
-let checked: { at: number; takes: Promise<boolean> } | undefined;
+let checked: { until: number; takes: Promise<boolean> } | undefined;
 
 /**
  * Whether Twitch takes the docs key. Without it every page still opens and
@@ -149,7 +151,13 @@ let checked: { at: number; takes: Promise<boolean> } | undefined;
  * Twitch slow or down is not the key's fault, and says nothing of it.
  */
 export function docsKeyTaken(now = Date.now(), wait = PROBE_MS) {
-  if (!checked || now - checked.at >= CHECKED_MS) checked = { at: now, takes: askTwitch() };
+  if (!checked || now >= checked.until) {
+    const asked = { until: now + CHECKED_MS, takes: askTwitch() };
+    asked.takes.then((ok) => {
+      if (!ok) asked.until = now + REFUSED_MS;
+    });
+    checked = asked;
+  }
   const { takes } = checked;
   return within(
     wait,

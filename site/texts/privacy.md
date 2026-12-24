@@ -13,7 +13,7 @@ Thibault Fayard EI (SIREN 949 130 231), 24 avenue Monnot, 71100 Chalon-sur-Saôn
 | What | What for | Legal basis | How long |
 |---|---|---|---|
 | Your IP address, your browser and the addresses it asks for, in the host's logs | Send you the pages, find what fails, stop abuse | Our legitimate interest: docs that work | 30 days at most |
-| A hash of your IP address | Count your runs of Try it and the names it looks up for you, so that nobody uses up the docs key | Our legitimate interest: a key that answers every visitor | In the server's memory only: ten minutes, then the next run erases it |
+| A hash of your IP address | Count your runs of Try it and the names it looks up for you, so that nobody uses up the docs key or the server's time | Our legitimate interest: a key that answers every visitor | In the server's memory only: ten minutes, then the next run erases it |
 | Your own Twitch key, if you enter one | Run your queries with it | Our legitimate interest: answer the queries you run | In your browser, until you close the tab. In the server's memory, the token Twitch gives for it and the last queries it ran with their answers, until the server restarts |
 | Your e-mail, if you write to us | Answer you | Our legitimate interest: answer whoever writes. For a request about your rights, a legal obligation | While we answer, then one year |
 
@@ -51,7 +51,7 @@ Nothing, to read these docs or to run a query. Your own Twitch key is optional: 
 
 These docs set no cookie, so they ask for no consent. Your browser keeps two things, each because you asked for it:
 
-- your own Twitch key (`igdb-kit-docs-key`), and whether Twitch refused it (`igdb-kit-docs-key-refused`), until you close the tab. The page sends the key to our server with each query it runs and each name it looks up
+- your own Twitch key (`igdb-kit-docs-key`), and whether Twitch refused it (`igdb-kit-docs-key-refused`), until you close the tab. The page sends the key to our server when you enter it, to check it with Twitch and IGDB, then with each query it runs and each name it looks up
 - the language you chose for names (`igdb-kit-docs-names`), until you clear your browser's data. The page asks our server for the names in that language
 
 No decision about you is made on automated processing alone.

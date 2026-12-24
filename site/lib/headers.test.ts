@@ -24,7 +24,11 @@ test("every page says what it may load, and refuses to be framed", async () => {
 test("no robot that may read the pages may run a query", () => {
   const rules = [robots().rules].flat();
   expect(rules.length).toBeGreaterThan(1);
-  for (const r of rules) expect(["/", "/api/"]).toContain(r.disallow as string);
+  for (const r of rules) {
+    expect(["/", "/api/"]).toContain(r.disallow as string);
+    // Read before it, "Allow: /" opens everything to a robot that stops at the first line that fits.
+    expect(r.allow).toBeUndefined();
+  }
 });
 
 test("a file made for tools is read from any page, a run from the docs alone", async () => {
