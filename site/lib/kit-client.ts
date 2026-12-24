@@ -15,6 +15,11 @@ import { capturingFetch, type Exchange, ExchangeMemo, replayingCache, trim } fro
 import { fromElsewhere, MOST, visitorOf, waitOf } from "./visitors";
 
 const env = (a: string, b: string) => process.env[a] ?? process.env[b] ?? "";
+/** The docs' own Twitch key, which every visitor without one shares. */
+const docsKey = () => ({
+  id: env("CLIENT_ID", "TWITCH_CLIENT_ID"),
+  secret: env("CLIENT_SECRET", "TWITCH_CLIENT_SECRET"),
+});
 
 // Each run gets its own client, whose hook writes that run's requests; the
 // token, the cache and the limiter are the key's, shared by its runs, in this
@@ -113,8 +118,7 @@ export function runClient(
   const own = request.headers.get("x-igdb-client-id");
   const ownSecret = request.headers.get("x-igdb-client-secret");
   const mine = Boolean(own && ownSecret);
-  const id = mine ? (own as string) : env("CLIENT_ID", "TWITCH_CLIENT_ID");
-  const secret = mine ? (ownSecret as string) : env("CLIENT_SECRET", "TWITCH_CLIENT_SECRET");
+  const { id, secret } = mine ? { id: own as string, secret: ownSecret as string } : docsKey();
   if (!id || !secret) return refuse(503, "No key", "The docs have no Twitch key. Enter yours at the top.");
   const count = mine ? "own" : use;
   const wait = waitOf(visitorOf(request), count);
@@ -129,6 +133,31 @@ export function runClient(
     );
   }
   return clientFor(id, secret, mine, log, sent, signal);
+}
+
+/** How long an answer on the docs key holds: asking again and again cannot spend it. */
+export const CHECKED_MS = 5 * 60_000;
+let checked: { at: number; takes: Promise<boolean> } | undefined;
+
+/**
+ * Whether Twitch takes the docs key. Without it every page still answers and
+ * Try it answers nobody, so a probe has to ask. IGDB slow or down is not the
+ * key's fault, and says nothing of it.
+ */
+export function docsKeyTaken(now = Date.now()) {
+  if (!checked || now - checked.at >= CHECKED_MS) checked = { at: now, takes: askTwitch() };
+  return checked.takes;
+}
+async function askTwitch() {
+  const { id, secret } = docsKey();
+  if (!id || !secret) return false;
+  try {
+    // The smallest request IGDB answers, which no cache holds.
+    await clientFor(id, secret, false, [], [], AbortSignal.timeout(RUN_MS)).raw("platforms/count", "");
+    return true;
+  } catch (e) {
+    return (e as { name?: string }).name !== "AuthError";
+  }
 }
 
 /**

@@ -1,34 +1,40 @@
 // The docs server's clients. The docs key is shared by every visitor: what
 // one of them does must not take it from the others.
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
+import { GET as health } from "../app/api/health/route";
 import { POST } from "../app/api/query/route";
-import { answer, runClient } from "./kit-client";
+import { answer, CHECKED_MS, docsKeyTaken, runClient } from "./kit-client";
 
 const env = { ...process.env };
-/** The tokens asked of Twitch, and how long IGDB takes to answer. */
+const NAMES = ["CLIENT_ID", "CLIENT_SECRET", "TWITCH_CLIENT_ID"];
+/** The tokens asked of Twitch, whether it refuses the key, and how long IGDB takes to answer. */
 let tokens = 0;
+let refused = false;
 let slow = 0;
+/** The status IGDB answers with, when it refuses. */
+let status = 200;
 let network: ReturnType<typeof spyOn>;
 
 beforeEach(() => {
   Object.assign(process.env, { CLIENT_ID: "docs", CLIENT_SECRET: "docs secret" });
-  [tokens, slow] = [0, 0];
+  [tokens, refused, slow, status] = [0, false, 0, 200];
   const fake = async (url: string | URL | Request, init?: RequestInit) => {
     if (String(url).includes("twitch")) {
       tokens++;
+      if (refused) return Response.json({ message: "invalid client secret" }, { status: 403 });
       return Response.json({ access_token: "token", expires_in: 5_000_000, token_type: "bearer" });
     }
     await new Promise((done, stop) => {
       setTimeout(done, slow);
       init?.signal?.addEventListener("abort", () => stop(init.signal?.reason));
     });
-    return Response.json([{ id: 1 }], { headers: { "x-count": "1" } });
+    return Response.json([{ id: 1 }], { status, headers: { "x-count": "1" } });
   };
   network = spyOn(globalThis, "fetch").mockImplementation(fake as typeof fetch);
 });
 afterEach(() => {
   network.mockRestore();
-  for (const k of ["CLIENT_ID", "CLIENT_SECRET"]) {
+  for (const k of NAMES) {
     if (env[k] === undefined) delete process.env[k];
     else process.env[k] = env[k];
   }
@@ -120,4 +126,30 @@ test("a query too long, or that names too many values, is refused before it runs
   const long = await send(query(["x".repeat(64_000)]));
   expect([long.status, tokens]).toEqual([400, 0]);
   expect((await send("no query")).status).toBe(400);
+});
+
+test("a probe is told that Twitch refuses the docs key, and of nothing else", async () => {
+  let at = Date.now();
+  /** Asked once what was told before is too old. */
+  const next = () => {
+    at += CHECKED_MS;
+    return docsKeyTaken(at);
+  };
+  expect(await next()).toBe(true);
+  const sent = network.mock.calls.length;
+  await Promise.all(Array.from({ length: 50 }, () => docsKeyTaken(at + 1)));
+  expect(network.mock.calls.length).toBe(sent);
+  // IGDB refuses the query, or is down: the key is as good as before.
+  status = 413;
+  expect(await next()).toBe(true);
+  [status, refused] = [401, true];
+  expect(await next()).toBe(false);
+  const said = await health();
+  expect([said.status, await said.json()]).toEqual([503, { ok: false }]);
+  [status, refused] = [200, false];
+  expect(await next()).toBe(true);
+  expect((await health()).status).toBe(200);
+  delete process.env.CLIENT_ID;
+  delete process.env.TWITCH_CLIENT_ID;
+  expect(await next()).toBe(false);
 });
