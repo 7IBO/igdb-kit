@@ -51,8 +51,11 @@
   list-style: disc;
 }
 @media (max-width: 760px) {
-  .prose .log > li:not(:has(> .fold)),
   .log .fold > summary {
+    padding-block: 9px;
+  }
+  /* Apart: a browser that does not know :has() drops every selector beside it. */
+  .prose .log > li:not(:has(> .fold)) {
     padding-block: 9px;
   }
 }
