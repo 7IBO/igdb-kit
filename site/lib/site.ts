@@ -9,9 +9,10 @@ export const SITE = "https://igdb-kit.7ibo.dev";
  */
 export const OPEN = false;
 export const NAME = "igdb-kit";
-/** The headers of a file served as text, which has no robots tag. */
+/** The headers of a file written for tools: an online OpenAPI viewer reads it from its own page. It has no robots tag. */
 export const textHeaders = (type: string) => ({
   "Content-Type": `${type}; charset=utf-8`,
+  "Access-Control-Allow-Origin": "*",
   ...(OPEN ? {} : { "X-Robots-Tag": "noindex" }),
 });
 
