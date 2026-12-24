@@ -6,3 +6,4 @@ public/consts.json
 public/npm.json
 public/functions.json
 lib/examples.gen.ts
+lib/by-hand.gen.ts

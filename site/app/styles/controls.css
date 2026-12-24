@@ -119,6 +119,7 @@ select.ctl {
   background: var(--s3);
 }
 .seg button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   height: 24px;
@@ -141,10 +142,40 @@ select.ctl {
   color: var(--tx);
   cursor: default;
 }
+/* A thin line between two that are not chosen, which else read as one
+   sentence: the chosen one has its box, and needs none. */
+.seg button + button::after {
+  content: "";
+  position: absolute;
+  left: -1px;
+  width: 1px;
+  height: 14px;
+  background: var(--line2);
+}
+.seg button[aria-checked="true"]::after,
+.seg button[aria-checked="true"] + button::after {
+  content: none;
+}
 @media (hover: hover) {
   .seg button:hover:not([aria-checked="true"]):not(:disabled) {
     color: var(--tx);
     background: var(--s4);
+  }
+  .seg button:hover::after,
+  .seg button:hover + button::after {
+    content: none;
+  }
+}
+/* The chosen one is told by its background alone, which neither a page printed
+   nor colours the browser imposes keep. */
+.seg {
+  print-color-adjust: exact;
+}
+@media (forced-colors: active) {
+  .seg button[aria-checked="true"] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
   }
 }
 .seg[aria-disabled] {

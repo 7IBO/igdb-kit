@@ -21,9 +21,16 @@ const docsKey = () => ({
   secret: env("CLIENT_SECRET", "TWITCH_CLIENT_SECRET"),
 });
 
+/** The visitor's own key, when the page sends one whole. */
+function ownKey(request: Request) {
+  const id = request.headers.get("x-igdb-client-id");
+  const secret = request.headers.get("x-igdb-client-secret");
+  return id && secret ? { id, secret } : undefined;
+}
+
 // Each run gets its own client, whose hook writes that run's requests; the
-// token, the cache and the limiter are the key's, shared by its runs, in this
-// process only.
+// token, the limiter and the cache are the key's, shared by its runs, in this
+// process only. The run of an example has a cache of its own.
 type Shared = { tokens: TokenStore; cache: CacheStore; limiter: LocalLimiter; memo: ExchangeMemo };
 const make = (own: boolean): Shared => ({
   tokens: memoryTokenStore(),
@@ -35,6 +42,8 @@ const make = (own: boolean): Shared => ({
   memo: new ExchangeMemo(),
 });
 
+/** How long an answer serves whoever asks the same on the same key. */
+const SHARED_MS = 5 * 60_000;
 /** The docs key has a place of its own: no key typed in the page can push it out. */
 const docs = make(false);
 /** The last 50 keys of visitors. */
@@ -48,20 +57,19 @@ function sharedBy(clientId: string, clientSecret: string) {
   return shared;
 }
 
+/** What a run writes down as it goes, when it gives up, and whether it starts from an empty cache. */
+type Run = { log?: RequestLog[]; sent?: Exchange[]; signal?: AbortSignal; fresh?: boolean };
+
 function clientFor(
-  clientId: string,
-  clientSecret: string,
-  own: boolean,
-  log: RequestLog[],
-  sent: Exchange[],
-  signal: AbortSignal,
+  key: { id: string; secret: string; own: boolean },
+  { log = [], sent = [], signal = AbortSignal.timeout(RUN_MS), fresh = false }: Run = {},
 ): IGDBClient {
-  const k = own ? sharedBy(clientId, clientSecret) : docs;
+  const k = key.own ? sharedBy(key.id, key.secret) : docs;
   return createIGDB({
-    clientId,
-    clientSecret,
+    clientId: key.id,
+    clientSecret: key.secret,
     tokenStore: k.tokens,
-    cache: replayingCache(k.cache, k.memo, sent),
+    cache: replayingCache(fresh ? memoryCache() : k.cache, k.memo, sent),
     fetch: capturingFetch(k.memo, sent, signal),
     limiter: {
       // A run past its time leaves the queue, instead of taking its turn for an answer nobody reads.
@@ -69,7 +77,8 @@ function clientFor(
         k.limiter.acquire({ ...o, signal: o?.signal ? AbortSignal.any([o.signal, signal]) : signal }),
       reportRateLimited: () => k.limiter.reportRateLimited(),
     },
-    cacheTtlMs: 5 * 60_000,
+    // An example keeps what its own code says to keep.
+    ...(fresh ? {} : { cacheTtlMs: SHARED_MS }),
     retryTimeoutMs: 3000,
     hooks: { onRequest: (info) => log.push(info) },
   });
@@ -110,17 +119,13 @@ export const refuse = (status: number, title: string, cause: string, headers?: H
  */
 export function runClient(
   request: Request,
-  log: RequestLog[],
-  sent: Exchange[] = [],
+  run: Run = {},
   use: "runs" | "names" = "runs",
-  signal = AbortSignal.timeout(RUN_MS),
 ): IGDBClient | Response {
   if (fromElsewhere(request))
     return refuse(403, "Another website", "Queries run here from the pages of these docs only.");
-  const own = request.headers.get("x-igdb-client-id");
-  const ownSecret = request.headers.get("x-igdb-client-secret");
-  const mine = Boolean(own && ownSecret);
-  const { id, secret } = mine ? { id: own as string, secret: ownSecret as string } : docsKey();
+  const mine = ownKey(request);
+  const { id, secret } = mine ?? docsKey();
   if (!id || !secret) return refuse(503, "No key", "The docs have no Twitch key. Enter yours at the top.");
   const count = mine ? "own" : use;
   const wait = waitOf(visitorOf(request), count);
@@ -134,7 +139,7 @@ export function runClient(
       { "retry-after": String(wait) },
     );
   }
-  return clientFor(id, secret, mine, log, sent, signal);
+  return clientFor({ id, secret, own: Boolean(mine) }, run);
 }
 
 /** How long an answer on the docs key holds: asking again and again cannot spend it. */
@@ -170,7 +175,7 @@ async function askTwitch() {
   if (!id || !secret) return false;
   try {
     // The smallest request IGDB answers, which no cache holds.
-    await clientFor(id, secret, false, [], [], AbortSignal.timeout(RUN_MS)).raw("platforms/count", "");
+    await clientFor({ id, secret, own: false }).raw("platforms/count", "");
     return true;
   } catch (e) {
     return (e as { name?: string }).name !== "AuthError";
@@ -205,40 +210,64 @@ function kitError(e: unknown, log: RequestLog[], sent: Exchange[] = [], before =
   );
 }
 
+/** What the examples gave on the docs key, by their name. */
+const given = new Map<string, { until: number; answer: Promise<{ status: number; body: object }> }>();
+
+/** The answer of an example, asked once for the visitors of the next minutes: it says what it cost then. */
+async function once(example: string, ask: () => Promise<Response>) {
+  let last = given.get(example);
+  if (!last || last.until < Date.now()) {
+    const asked = {
+      until: Date.now() + SHARED_MS,
+      answer: ask().then(async (res) => ({ status: res.status, body: await res.json() })),
+    };
+    const forget = () => given.get(example) === asked && given.delete(example);
+    asked.answer.then(({ status, body }) => (status !== 200 || "error" in body) && forget(), forget);
+    given.set(example, asked);
+    last = asked;
+  }
+  const { status, body } = await last.answer;
+  return Response.json(body, { status });
+}
+
 /**
  * One Try it: what the run returns, with the requests igdb-kit made for it
- * and what IGDB answered, or its error. `refused` is called when igdb-kit
- * threw before it sent anything.
+ * and what IGDB answered, or its error. The run of an `example` starts from
+ * an empty cache, so that its requests are those its code costs. `refused`
+ * is called when igdb-kit threw before it sent anything.
  */
-export function answer(
+export async function answer(
   request: Request,
   run: (igdb: IGDBClient) => Promise<unknown>,
-  refused?: (igdb: IGDBClient) => Promise<void>,
-): Response | Promise<Response> {
+  { example, refused }: { example?: string; refused?: (igdb: IGDBClient) => Promise<void> } = {},
+): Promise<Response> {
   const log: RequestLog[] = [];
   const sent: Exchange[] = [];
-  const igdb = runClient(request, log, sent);
+  const igdb = runClient(request, { log, sent, fresh: Boolean(example) });
   if (igdb instanceof Response) return igdb;
-  const t0 = performance.now();
-  return inTime(async () => {
-    try {
-      const data = (await run(igdb)) ?? null;
-      return Response.json({
-        data,
-        sent: trim(sent, data),
-        calls: log,
-        ms: Math.round(performance.now() - t0),
-      });
-    } catch (e) {
-      const name = (e as { name?: string } | null)?.name;
-      if (name === "QueueFullError")
-        return refuse(503, "Busy", "Many queries are waiting for their turn. Try again in a moment.");
-      // Seen by nobody else: the page offers each visitor to use their own key.
-      if (name === "AuthError" && !request.headers.has("x-igdb-client-id"))
-        console.error("Twitch refuses the docs key.");
-      const before = refused ? sent.length === 0 : undefined;
-      if (before) await refused?.(igdb);
-      return kitError(e, log, trim(sent, null), before);
-    }
-  });
+  const onDocsKey = !ownKey(request);
+  const ask = () => {
+    const t0 = performance.now();
+    return inTime(async () => {
+      try {
+        const data = (await run(igdb)) ?? null;
+        return Response.json({
+          data,
+          sent: trim(sent, data),
+          calls: log,
+          ms: Math.round(performance.now() - t0),
+        });
+      } catch (e) {
+        const name = (e as { name?: string } | null)?.name;
+        if (name === "QueueFullError")
+          return refuse(503, "Busy", "Many queries are waiting for their turn. Try again in a moment.");
+        // Seen by nobody else: the page offers each visitor to use their own key.
+        if (name === "AuthError" && onDocsKey) console.error("Twitch refuses the docs key.");
+        const before = refused ? sent.length === 0 : undefined;
+        if (before) await refused?.(igdb);
+        return kitError(e, log, trim(sent, null), before);
+      }
+    });
+  };
+  return example && onDocsKey ? once(example, ask) : ask();
 }

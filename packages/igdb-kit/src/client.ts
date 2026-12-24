@@ -275,13 +275,14 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    * Replaces the ids under `key` in each row by the rows `target` returns, in one batched call.
    *
    * ```ts
-   * const games = await igdb.games.select("name", "platforms").findByIds([1942]);
+   * // From your own database:
+   * const rows = [{ title: "The Witcher 3", platforms: [48, 6] }];
    * const [witcher] = await igdb.expand(
-   *   games,
+   *   rows,
    *   "platforms",
    *   igdb.platforms.select("name"),
    * );
-   * witcher?.platforms?.[0]; // { id: 169, name: "Xbox Series X|S" }
+   * witcher?.platforms[0]; // { id: 48, name: "PlayStation 4" }
    * ```
    *
    * Reference endpoints (platforms, genres, themes, languages…) are read whole and cached for a day,

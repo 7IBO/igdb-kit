@@ -100,9 +100,9 @@ function join(op: "&" | "|", conditions: Condition[]): Condition {
  *
  * ```ts
  * await igdb.games
- *   .where((g) => and(g.rating.gte(90), g.platforms.named("PS5")))
+ *   .where((g) => and(g.rating.gte(90), g.platforms.any(Platform.PlayStation5)))
  *   .count();
- * // 75
+ * // 76
  * ```
  */
 export const and = (...conditions: Condition[]): Condition => join("&", conditions);
@@ -111,9 +111,9 @@ export const and = (...conditions: Condition[]): Condition => join("&", conditio
  *
  * ```ts
  * await igdb.games
- *   .where((g) => or(g.genres.named("Puzzle"), g.themes.named("Horror")))
+ *   .where((g) => or(g.genres.any(Genre.Puzzle), g.themes.any(Theme.Horror)))
  *   .count();
- * // 58914
+ * // 58989
  * ```
  */
 export const or = (...conditions: Condition[]): Condition => join("|", conditions);
@@ -409,8 +409,8 @@ export interface GameFilters {
    * one company only: "Ubisoft" is not "Ubisoft Montreal". Ids and names can't be mixed in one call.
    *
    * Names are looked up in `companies` before the query is sent (one request, cached for a day), and
-   * the query filters on their ids: IGDB takes 10 to 25 seconds on a company name filter. A name that
-   * matches no company throws a `NotFoundError` listing close names.
+   * the query filters on their ids: IGDB takes up to 25 seconds to filter by the name of a large
+   * company. A name that matches no company throws a `NotFoundError` listing close names.
    *
    * ```ts
    * await igdb.games

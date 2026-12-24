@@ -689,7 +689,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    *       .linkedBy("version_parent"),
    *   },
    * });
-   * (await page.findById(1942))?.editions[0];
+   * const witcher = await page.findById(1942);
+   * witcher?.editions[0];
    * // { id: 22439, version_title: "Game of the Year Edition", … }
    * ```
    */
@@ -724,7 +725,10 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * Number of rows matching the `where` (and `search`).
    *
    * ```ts
-   * await igdb.games.where((g) => g.platforms.named("PS5")).count(); // 15170
+   * await igdb.games
+   *   .where((g) => g.platforms.any(Platform.PlayStation5))
+   *   .count();
+   * // 15187
    * ```
    */
   count(): Count {
@@ -764,7 +768,9 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * added meanwhile, and fast at any depth unlike `offset`.
    *
    * ```ts
-   * const ps5 = igdb.games.select("name").where((g) => g.platforms.named("PS5"));
+   * const ps5 = igdb.games
+   *   .select("name")
+   *   .where((g) => g.platforms.any(Platform.PlayStation5));
    * for await (const game of ps5.iterate()) {
    *   console.log(game.id, game.name);
    * }
@@ -1242,11 +1248,11 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * `PopularityType.SteamGlobalTopSellers`, each with its score.
    *
    * ```ts
-   * const [top] = await igdb.games
+   * const trending = await igdb.games
    *   .select("name")
    *   .limit(10)
    *   .popular(PopularityType.IGDBPlaying);
-   * top; // { game: { id: 17269, name: "Roblox" }, value: 0.0073 }
+   * trending[0]; // { game: { id: 17269, name: "Roblox" }, value: 0.0073 }
    * ```
    *
    * The query's fields and `where` apply to the games, its `limit` (10 by default) and `offset`

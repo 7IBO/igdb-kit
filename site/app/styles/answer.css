@@ -85,14 +85,46 @@
   text-overflow: ellipsis;
 }
 @media (max-width: 760px) {
-  /* The tabs take the first line, the actions the second, on the right. */
-  .panel-head:not(.resp-head) > .seg {
-    order: -1;
-    flex: 1 1 100%;
-  }
-  .panel-head > .seg + .push,
   .panel-head > .push {
     flex: 1;
+  }
+}
+@media (max-width: 480px) {
+  /* The head of an example on a phone, its tabs and its actions on one line. */
+  .panel > .panel-head {
+    min-height: 44px;
+    padding: 5px 6px;
+  }
+  .panel-head:not(.resp-head) {
+    gap: 4px;
+  }
+}
+@media (max-width: 520px) {
+  /* "Copy page", at the top of the page, does as much. */
+  .panel-head > .for-ai {
+    display: none;
+  }
+}
+@media (min-width: 360px) and (max-width: 480px) {
+  /* The sign alone, its word said to who hears the page. */
+  .panel-head > .btn.primary:has(.word) {
+    justify-content: center;
+    width: 32px;
+    padding: 0;
+  }
+  .panel-head > .btn.primary .word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (max-width: 359px) {
+  /* Four tabs fill the line: the actions go under them, on the right. */
+  .panel-head:not(.resp-head) > .seg {
+    flex: 1 1 100%;
   }
 }
 @container (max-width: 560px) {
@@ -102,6 +134,11 @@
   /* Narrower tabs, so Try it keeps its margin at 1280 px. */
   .panel-head .seg button {
     padding-inline: 10px;
+  }
+}
+@media (min-width: 360px) and (max-width: 389px) {
+  .panel-head:not(.resp-head) > .seg button {
+    padding-inline: 6px;
   }
 }
 @container (max-width: 400px) {

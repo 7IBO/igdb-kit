@@ -9,7 +9,7 @@ import { createLabels, en } from "../../packages/igdb-kit/src/i18n/index.ts";
 import { ordered } from "../lib/order.ts";
 import { allEndpoints, USED } from "../lib/schema.ts";
 import { az, rowLabel } from "../lib/tables.ts";
-import { runnable } from "./examples.ts";
+import { byHand, runnable } from "./examples.ts";
 
 const pub = fileURLToPath(new URL("../public/", import.meta.url));
 // Every file of it is written here, so git holds no such folder.
@@ -92,7 +92,9 @@ await writeFile(`${pub}npm.json`, JSON.stringify(time));
 const fns = functions();
 if (!fns.length) throw new Error("No function read from igdb-kit's source: its pages would be empty");
 await writeFile(`${pub}functions.json`, JSON.stringify(fns));
-await writeFile(fileURLToPath(new URL("../lib/examples.gen.ts", import.meta.url)), runnable());
+const lib = fileURLToPath(new URL("../lib/", import.meta.url));
+await writeFile(`${lib}examples.gen.ts`, runnable());
+await writeFile(`${lib}by-hand.gen.ts`, byHand());
 console.log(
   `schema.json, ref.json, consts.json (${Object.keys(consts).length} tables) and functions.json (${fns.length}) written`,
 );

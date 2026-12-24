@@ -25,7 +25,8 @@ export function Seg<T extends string>({
         : e.key === "ArrowLeft" || e.key === "ArrowUp"
           ? -1
           : 0;
-    if (!d) return;
+    // Alt and an arrow is the browser's way back.
+    if (!d || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     const n = (i + d + options.length) % options.length;
     onChange(options[n][0]);
@@ -38,6 +39,9 @@ export function Seg<T extends string>({
         <button
           key={v}
           type="button"
+          // The code chosen is marked before React comes (lib/way.ts).
+          data-tab={v}
+          suppressHydrationWarning
           role="radio"
           aria-checked={v === value}
           tabIndex={v === (value ?? options[0]?.[0]) ? 0 : -1}

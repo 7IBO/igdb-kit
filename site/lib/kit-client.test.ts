@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { GET as health } from "../app/api/health/route";
 import { POST } from "../app/api/query/route";
+import { POST as runExample } from "../app/api/run/[demo]/route";
 import { answer, CHECKED_MS, docsKeyTaken, REFUSED_MS, runClient } from "./kit-client";
 
 const env = { ...process.env };
@@ -56,15 +57,15 @@ const read = (c: ReturnType<typeof runClient>) => {
 };
 
 test("a key typed in the page never pushes the docs key out", async () => {
-  await read(runClient(asked("192.0.2.1"), []));
-  await Promise.all(Array.from({ length: 60 }, (_, n) => read(runClient(asked("192.0.2.2", key(n)), []))));
+  await read(runClient(asked("192.0.2.1")));
+  await Promise.all(Array.from({ length: 60 }, (_, n) => read(runClient(asked("192.0.2.2", key(n))))));
   expect(tokens).toBe(61);
-  await read(runClient(asked("192.0.2.1"), []));
+  await read(runClient(asked("192.0.2.1")));
   expect(tokens).toBe(61);
 });
 
 test("Next.js is told to keep nothing of a key: neither its token nor its answers", async () => {
-  await read(runClient(asked("192.0.2.12", key("kept nowhere")), []));
+  await read(runClient(asked("192.0.2.12", key("kept nowhere"))));
   const sent = network.mock.calls as [url: string, init?: RequestInit][];
   expect(sent.map(([url]) => new URL(url).host)).toEqual(["id.twitch.tv", "api.igdb.com"]);
   for (const [url, init] of sent) expect([url, init?.cache]).toEqual([url, "no-store"]);
@@ -73,12 +74,12 @@ test("Next.js is told to keep nothing of a key: neither its token nor its answer
 test("a run past its time leaves its place to the next one", async () => {
   slow = 60_000;
   const late = Array.from({ length: 30 }, () =>
-    read(runClient(asked("192.0.2.3", key("late")), [], [], "runs", AbortSignal.timeout(50))),
+    read(runClient(asked("192.0.2.3", key("late")), { signal: AbortSignal.timeout(50) })),
   );
   expect((await Promise.allSettled(late)).every((r) => r.status === "rejected")).toBe(true);
   slow = 0;
   const from = performance.now();
-  await read(runClient(asked("192.0.2.3", key("late")), []));
+  await read(runClient(asked("192.0.2.3", key("late"))));
   // The requests of a second at most, not the 26 that waited before it.
   expect(performance.now() - from).toBeLessThan(2000);
 });
@@ -97,15 +98,15 @@ test("a run behind too many others is told at once", async () => {
 
 test("the runs of a visitor are counted, and the refusal says when to come back", async () => {
   const ip = "192.0.2.5";
-  for (let i = 0; i < 40; i++) expect(runClient(asked(ip), [])).not.toBeInstanceOf(Response);
-  const no = runClient(asked(ip), []) as Response;
+  for (let i = 0; i < 40; i++) expect(runClient(asked(ip))).not.toBeInstanceOf(Response);
+  const no = runClient(asked(ip)) as Response;
   expect(no.status).toBe(429);
   expect(Number(no.headers.get("retry-after"))).toBeGreaterThan(590);
   expect(await why(no)).toBe(
     "40 runs in 10 minutes, the most on the docs key. The next one in 10 minutes, or now with your own key.",
   );
-  expect(runClient(asked(ip, key("own")), [])).not.toBeInstanceOf(Response);
-  expect(runClient(asked(ip), [], [], "names")).not.toBeInstanceOf(Response);
+  expect(runClient(asked(ip, key("own")))).not.toBeInstanceOf(Response);
+  expect(runClient(asked(ip), {}, "names")).not.toBeInstanceOf(Response);
 });
 
 test("another website's request runs nothing", async () => {
@@ -114,6 +115,67 @@ test("another website's request runs nothing", async () => {
     ran = true;
   });
   expect([no.status, ran, tokens]).toEqual([403, false, 0]);
+});
+
+/** Presses Try it on an example, igdb-kit's code or the one by hand. */
+const press = async (demo: string, headers = {}, by = "") => {
+  const request = new Request(`https://docs.test/api/run/${demo}${by}`, {
+    method: "POST",
+    headers: { "x-forwarded-for": "192.0.2.7", ...headers },
+  });
+  const res = await runExample(request, { params: Promise.resolve({ demo }) });
+  return (await res.json()) as { data: unknown; sent: unknown[]; calls: { cached: boolean }[] };
+};
+/** The requests to IGDB so far, or to one of its endpoints. */
+const toIgdb = (path = "") =>
+  network.mock.calls.filter(([url]: unknown[]) => String(url).includes(`igdb.com/v4/${path}`)).length;
+
+test("under its tab, the code by hand is the one that runs", async () => {
+  expect((await press("fn-Query.withCount")).data).toEqual({ "page.total": 1, "page.hasMore": false });
+  expect((await press("fn-Query.withCount", {}, "?by=hand")).data).toEqual({
+    total: 1,
+    "data.length < total": false,
+  });
+});
+
+test("an example says what its code costs, and is asked once for the visitors that follow", async () => {
+  const first = await press("fn-Query.first");
+  expect(first.calls.map((c) => c.cached)).toEqual([false]);
+  const before = toIgdb();
+  expect(await press("fn-Query.first")).toEqual(first);
+  expect(toIgdb()).toBe(before);
+  // On a visitor's own key nothing is kept: it is asked again, from an empty cache.
+  for (const _ of [1, 2])
+    expect((await press("fn-Query.first", key("mine"))).calls.map((c) => c.cached)).toEqual([false]);
+  expect(toIgdb()).toBe(before + 2);
+  // Half a key is no key: this run is one of the docs' own.
+  await press("fn-Query.first", { "x-igdb-client-id": "half" });
+  expect(toIgdb()).toBe(before + 2);
+});
+
+test("an example is asked again five minutes later", async () => {
+  const now = Date.now();
+  // The limiter keeps the real clock, and with it the turns of the tests that follow.
+  const clock = spyOn(Date, "now");
+  const after = async (ms: number) => {
+    clock.mockImplementation(() => now + ms);
+    await press("fn-Query.count", { "x-forwarded-for": "192.0.2.8" });
+    return toIgdb("games/count");
+  };
+  expect([await after(0), await after(299_000), await after(301_000)]).toEqual([1, 1, 2]);
+  clock.mockRestore();
+});
+
+test("an example that failed is asked again", async () => {
+  status = 400;
+  expect(await press("fn-Query.limit")).toHaveProperty("error");
+  status = 200;
+  expect(await press("fn-Query.limit")).toHaveProperty("data");
+});
+
+test("the example of cache() finds what the run before it kept", async () => {
+  await press("fn-Query.cache");
+  expect((await press("fn-Query.cache")).calls.map((c) => c.cached)).toEqual([true]);
 });
 
 test("a query too long, or that names too many values, is refused before it runs", async () => {

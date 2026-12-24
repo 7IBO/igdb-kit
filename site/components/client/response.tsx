@@ -68,7 +68,7 @@ export function ResponsePanel() {
       {/* First, so that Tab from a button with a bubble never meets it. */}
       {el}
       {/* One row at every width: the view, what went wrong if anything did, the tools of the answer. */}
-      <div className="panel-head resp-head">
+      <div className="panel-head resp-head" data-ways="raw kit">
         <Seg
           label="Answer of"
           options={[

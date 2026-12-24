@@ -1,0 +1,605 @@
+{
+  "first-query": {
+    "key": "f728766b88d0",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, first_release_date, cover.image_id;\nwhere platforms = (167);\nsort total_rating_count desc;\nlimit 2;"
+      }
+    ]
+  },
+  "exclude": {
+    "key": "c76eff6013f1",
+    "gives": "list",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields *, cover.*;\nexclude summary,storyline,cover.url;"
+      }
+    ]
+  },
+  "combined": {
+    "key": "56cd2beb80c5",
+    "gives": "list",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, first_release_date;\nwhere game_type = (0,8,9) & version_parent = null & platforms = (167,6) & themes != (42);"
+      }
+    ]
+  },
+  "upcoming": {
+    "key": "48ebc859e2ad",
+    "sent": []
+  },
+  "best": {
+    "key": "ec76b0b44581",
+    "gives": "list",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, total_rating;\nwhere (game_type = (0,2,4,8,9,10,11) & version_parent = null & themes != (42) & (game_status = null | game_status != (5,6,7))) & total_rating_count >= 500;\nsort total_rating desc;\nlimit 20;"
+      }
+    ]
+  },
+  "game-page": {
+    "key": "a92c7bfca677"
+  },
+  "search-witcher": {
+    "key": "c1f1282888d5"
+  },
+  "search-known": {
+    "key": "7dc3bc731fdf"
+  },
+  "search-zelda": {
+    "key": "04bd3404835e"
+  },
+  "steam": {
+    "key": "4ba92c03d39a",
+    "sent": [
+      {
+        "path": "external_games",
+        "body": "fields uid, game.name, game.cover.image_id;\nwhere external_game_source = 1 & uid = (\"292030\",\"570\");\nsort id asc;\nlimit 500;"
+      }
+    ],
+    "apart": true
+  },
+  "concepts": {
+    "key": "e728a0784101",
+    "sent": [
+      {
+        "path": "external_games",
+        "body": "fields uid, game.name, game.game_type, game.version_parent;\nwhere external_game_source = 36 & uid = (\"201930\",\"204794\");\nsort id asc;\nlimit 500;"
+      }
+    ],
+    "apart": true
+  },
+  "match": {
+    "key": "e598b37594e5"
+  },
+  "popular": {
+    "key": "075df48d2a32"
+  },
+  "awaited": {
+    "key": "a793b7287293"
+  },
+  "weighted": {
+    "key": "d00b5fc4db94"
+  },
+  "releases": {
+    "key": "9d31d06dc136"
+  },
+  "time-to-beat": {
+    "key": "3469fc9ee81a",
+    "sent": [
+      {
+        "path": "game_time_to_beats",
+        "body": "fields normally, game_id;\nwhere game_id = (1942,1020);\nlimit 500;"
+      }
+    ],
+    "apart": true
+  },
+  "first-dates": {
+    "key": "5133ba8852de",
+    "sent": [
+      {
+        "path": "release_dates",
+        "body": "fields human, game;\nwhere game = (1942,1020);\nsort date asc;\nlimit 500;"
+      }
+    ],
+    "apart": true
+  },
+  "subsidiaries": {
+    "key": "d716eec06218",
+    "sent": [
+      {
+        "path": "companies",
+        "body": "fields name;\nwhere parent = 104;\nsort id asc;\nlimit 500;"
+      }
+    ],
+    "apart": true
+  },
+  "family": {
+    "key": "dfe505a477a5"
+  },
+  "catalog": {
+    "key": "4afd6ffca942"
+  },
+  "view": {
+    "key": "a3d5b2a46bf2"
+  },
+  "expand": {
+    "key": "8ce38ad76c07",
+    "sent": [
+      {
+        "path": "platforms",
+        "body": "fields name;\nwhere id = (48,6);\nlimit 2;"
+      }
+    ],
+    "apart": true
+  },
+  "fn-artworkType": {
+    "key": "60c49af33f37"
+  },
+  "fn-and": {
+    "key": "d0e5cf0aca41",
+    "gives": "count",
+    "sent": [
+      {
+        "path": "games/count",
+        "body": "where rating >= 90 & platforms = (167);"
+      }
+    ]
+  },
+  "fn-or": {
+    "key": "8bd80de0795c",
+    "gives": "count",
+    "sent": [
+      {
+        "path": "games/count",
+        "body": "where genres = (9) | themes = (19);"
+      }
+    ]
+  },
+  "fn-ageRating": {
+    "key": "fd8d9cf35ecd"
+  },
+  "fn-ageRatings": {
+    "key": "a396a9f7ad3b"
+  },
+  "fn-alternativeTitles": {
+    "key": "50b70d944b9a"
+  },
+  "fn-companies": {
+    "key": "85b7bb4fe469"
+  },
+  "fn-eventTime": {
+    "key": "ce288e944df9"
+  },
+  "fn-duplicateCandidates": {
+    "key": "3e09df3be55e"
+  },
+  "fn-externalId": {
+    "key": "538f15505308"
+  },
+  "fn-externalIds": {
+    "key": "63b5c0e734c9"
+  },
+  "fn-bestImage": {
+    "key": "5e626060fc4a"
+  },
+  "fn-languages": {
+    "key": "6cf083a2bebb"
+  },
+  "fn-videoLinks": {
+    "key": "6dd49f6b976a"
+  },
+  "fn-websiteLinks": {
+    "key": "0c87456d55ca"
+  },
+  "fn-bestLogo": {
+    "key": "173e992bae40"
+  },
+  "fn-multiplayer": {
+    "key": "065fbf750772"
+  },
+  "fn-localization": {
+    "key": "91f9be5f80b5"
+  },
+  "fn-localizedCover": {
+    "key": "96115455bbf0"
+  },
+  "fn-localizedName": {
+    "key": "f9b43066054c"
+  },
+  "fn-platformVersions": {
+    "key": "0fc4c58ab32c"
+  },
+  "fn-playtimes": {
+    "key": "d8d69c345a92"
+  },
+  "fn-timeToBeat": {
+    "key": "9e2d51940617"
+  },
+  "fn-ratingOf": {
+    "key": "afdf0fdbd1e6"
+  },
+  "fn-franchisesOf": {
+    "key": "c7b02d51f3e0"
+  },
+  "fn-gameKind": {
+    "key": "1ab4c8d32905"
+  },
+  "fn-groupByParent": {
+    "key": "e23b61103237"
+  },
+  "fn-parentGame": {
+    "key": "e1a8689650eb"
+  },
+  "fn-relatedGames": {
+    "key": "bce3a3647b61"
+  },
+  "fn-regionalReleases": {
+    "key": "ee91bced40ff"
+  },
+  "fn-releaseDate": {
+    "key": "62565a3e8b23"
+  },
+  "fn-releasesByPlatform": {
+    "key": "7d0dc614fa6f"
+  },
+  "fn-storeLinks": {
+    "key": "7b9085e98a10"
+  },
+  "fn-NamedFilter.named": {
+    "key": "6f74d6461c98",
+    "sent": [
+      {
+        "path": "games/count",
+        "body": "where platforms.abbreviation = \"PS5\" | platforms.name = \"Nintendo Switch\";"
+      }
+    ],
+    "apart": true
+  },
+  "fn-GameFilters.developedBy": {
+    "key": "f9e4c7088f19",
+    "sent": [
+      {
+        "path": "companies",
+        "body": "fields id;\nwhere name ~ \"FromSoftware\";\nlimit 500;"
+      },
+      {
+        "path": "games",
+        "body": "fields name;\nwhere involved_companies.company = (1012) & involved_companies.developer = true;\nsort rating_count desc;"
+      }
+    ]
+  },
+  "fn-GameFilters.publishedBy": {
+    "key": "c4c409c168ae",
+    "sent": [
+      {
+        "path": "companies",
+        "body": "fields id;\nwhere name ~ \"Nintendo\";\nlimit 500;"
+      },
+      {
+        "path": "games/count",
+        "body": "where game_type = (0,2,4,8,9,10,11) & version_parent = null & themes != (42) & (game_status = null | game_status != (5,6,7)) & involved_companies.company = (70) & involved_companies.publisher = true;"
+      }
+    ],
+    "apart": true
+  },
+  "fn-GameFilters.releasedIn": {
+    "key": "ba7dc825f6f9",
+    "gives": "list",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name;\nwhere (game_type = (0,2,4,8,9,10,11) & version_parent = null & themes != (42) & (game_status = null | game_status != (5,6,7))) & (release_dates.platform = (167) & release_dates.date >= 1767225600 & release_dates.date < 1769904000 & (release_dates.status = null | release_dates.status != (4,5)));"
+      }
+    ]
+  },
+  "fn-GameFilters.supportsLanguage": {
+    "key": "5f1b23d1d60c",
+    "gives": "count",
+    "sent": [
+      {
+        "path": "games/count",
+        "body": "where (game_type = (0,2,4,8,9,10,11) & version_parent = null & themes != (42) & (game_status = null | game_status != (5,6,7))) & (language_supports.language = (12) & language_supports.language_support_type = 1);"
+      }
+    ]
+  },
+  "fn-GameFilters.mainGames": {
+    "key": "a9e92ba30882",
+    "gives": "list",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name;\nsearch \"zelda\";\nwhere game_type = (0,2,4,8,9,10,11) & version_parent = null & themes != (42) & (game_status = null | game_status != (5,6,7));\nlimit 3;"
+      }
+    ]
+  },
+  "fn-GameFilters.playableTogether": {
+    "key": "13739dbcdad0",
+    "gives": "list",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name;\nwhere (multiplayer_modes.platform = (130) | multiplayer_modes.platform = null) & (multiplayer_modes.offlinemax >= 4 | multiplayer_modes.offlinecoopmax >= 4 | multiplayer_modes.onlinemax >= 4 | multiplayer_modes.onlinecoopmax >= 4);"
+      }
+    ]
+  },
+  "fn-Executable.execute": {
+    "key": "55b2d1b06f75",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name;\nlimit 5;"
+      }
+    ]
+  },
+  "fn-Executable.toApicalypse": {
+    "key": "00316e32da29"
+  },
+  "fn-Query.select": {
+    "key": "d589352d2984",
+    "gives": "first",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, cover.image_id, platforms.abbreviation;\nwhere id = 1942;\nlimit 1;"
+      }
+    ]
+  },
+  "fn-Query.exclude": {
+    "key": "d94d166cd387",
+    "gives": "first",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields *, cover.*;\nexclude tags,cover.checksum;\nwhere id = 1942;\nlimit 1;"
+      }
+    ]
+  },
+  "fn-Query.where": {
+    "key": "d5de167229fa",
+    "gives": "list",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name;\nwhere (game_type = (0,2,4,8,9,10,11) & version_parent = null & themes != (42) & (game_status = null | game_status != (5,6,7))) & rating >= 95 & rating_count >= 1000;"
+      }
+    ]
+  },
+  "fn-Query.sort": {
+    "key": "9e7a2eaa420a",
+    "gives": "list",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name;\nsort rating_count desc;\nlimit 3;"
+      }
+    ]
+  },
+  "fn-Query.sort-2": {
+    "key": "7ab1e8f818f0",
+    "gives": "list",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, total_rating;\nwhere (game_type = (0,2,4,8,9,10,11) & version_parent = null & themes != (42) & (game_status = null | game_status != (5,6,7))) & total_rating_count >= 500;\nsort total_rating desc;\nlimit 3;"
+      }
+    ]
+  },
+  "fn-Query.search": {
+    "key": "88a8dd353c0a",
+    "gives": "list",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name;\nsearch \"elden ring\";\nlimit 2;"
+      }
+    ]
+  },
+  "fn-Query.limit": {
+    "key": "5039be9d17ff",
+    "gives": "list",
+    "sent": [
+      {
+        "path": "genres",
+        "body": "fields name;\nlimit 500;"
+      }
+    ]
+  },
+  "fn-Query.offset": {
+    "key": "029628310de0",
+    "gives": "list",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name;\nsort rating_count desc;\nlimit 20;\noffset 40;"
+      }
+    ]
+  },
+  "fn-Query.cache": {
+    "key": "8ad776fbd271",
+    "sent": []
+  },
+  "fn-Query.first": {
+    "key": "72dc518bfc2c",
+    "gives": "first",
+    "sent": [
+      {
+        "path": "platforms",
+        "body": "fields name;\nwhere abbreviation = \"PS5\";\nlimit 1;"
+      }
+    ]
+  },
+  "fn-Query.findById": {
+    "key": "614618f624e6",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name;\nwhere id = 1942;"
+      },
+      {
+        "path": "games",
+        "body": "fields name;\nwhere id = 999999999;"
+      }
+    ],
+    "apart": true
+  },
+  "fn-Query.firstOrThrow": {
+    "key": "7941f9b01c5d",
+    "sent": [
+      {
+        "path": "platforms",
+        "body": "where slug = \"ps5\";\nlimit 1;"
+      }
+    ]
+  },
+  "fn-Query.findByIdOrThrow": {
+    "key": "7711856a08b2",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name;\nwhere id = 1942;"
+      }
+    ],
+    "apart": true
+  },
+  "fn-Query.findByIds": {
+    "key": "2b6049a94940",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name;\nwhere id = (1942,1020);\nlimit 2;"
+      }
+    ]
+  },
+  "fn-Query.findBy": {
+    "key": "7dcef6fa29cf",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name;\nwhere version_parent = 1942;\nsort id asc;\nlimit 500;"
+      }
+    ],
+    "apart": true
+  },
+  "fn-Query.linkedBy": {
+    "key": "773fe0b5955d",
+    "sent": [
+      {
+        "path": "multiquery",
+        "body": "query games \"game\" {\n  fields name;\n  where id = 1942;\n};\nquery games \"editions\" {\n  fields name, version_title;\n  where version_parent = 1942;\n  sort id asc;\n  limit 500;\n};"
+      }
+    ],
+    "apart": true
+  },
+  "fn-Query.count": {
+    "key": "b36b3bc3d579",
+    "gives": "count",
+    "sent": [
+      {
+        "path": "games/count",
+        "body": "where platforms = (167);"
+      }
+    ]
+  },
+  "fn-Query.withCount": {
+    "key": "ec63699e529b",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name;\nwhere rating >= 90;\nlimit 20;"
+      }
+    ],
+    "apart": true
+  },
+  "fn-GamesQuery.findByExternalIds": {
+    "key": "cb42c1d2335e",
+    "sent": [
+      {
+        "path": "external_games",
+        "body": "fields uid, game.name;\nwhere external_game_source = 1 & uid = (\"292030\");\nsort id asc;\nlimit 500;"
+      }
+    ],
+    "apart": true
+  },
+  "fn-GamesQuery.popular": {
+    "key": "ce35395daf08",
+    "sent": [],
+    "apart": true
+  },
+  "fn-GamesQuery.weightedPopular": {
+    "key": "e14dc9a39446"
+  },
+  "fn-GamesQuery.releases": {
+    "key": "0d375114873f"
+  },
+  "fn-GamesQuery.family": {
+    "key": "3f433615ff0c"
+  },
+  "fn-GamesQuery.series": {
+    "key": "606fd9285058"
+  },
+  "fn-GamesQuery.catalog": {
+    "key": "5e1af3c12094",
+    "sent": [
+      {
+        "path": "involved_companies",
+        "body": "fields game.name, game.first_release_date;\nwhere company = 1012 & developer = true;\nsort id asc;\nlimit 500;"
+      }
+    ],
+    "apart": true
+  },
+  "fn-GamesQuery.match": {
+    "key": "e835cd086505"
+  },
+  "fn-GameLinkedQuery.findByGames": {
+    "key": "cdf0cb0f2e64",
+    "sent": [
+      {
+        "path": "release_dates",
+        "body": "fields date, platform.name, game;\nwhere game = (1942,1020);\nsort id asc;\nlimit 500;"
+      }
+    ],
+    "apart": true
+  },
+  "fn-IGDBClient.batch": {
+    "key": "6749c2bd15bb",
+    "sent": [
+      {
+        "path": "multiquery",
+        "body": "query games \"game\" {\n  fields name;\n  where id = 1942;\n};\nquery games/count \"total\" {\n  where rating >= 90;\n};"
+      }
+    ],
+    "apart": true
+  },
+  "fn-IGDBClient.searchAll": {
+    "key": "e2951228c0d4"
+  },
+  "fn-IGDBClient.raw": {
+    "key": "6fe5acfd8e90",
+    "gives": "list",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name;\nwhere id = 1942;"
+      }
+    ]
+  },
+  "fn-IGDBClient.defineView": {
+    "key": "1e5d5f5f7769"
+  },
+  "fn-IGDBClient.expand": {
+    "key": "277ddf1e98e6",
+    "sent": [
+      {
+        "path": "platforms",
+        "body": "fields name;\nwhere id = (48,6);\nlimit 2;"
+      }
+    ],
+    "apart": true
+  }
+}

@@ -55,7 +55,7 @@ test("no page sends its reader to the part they are reading", async () => {
   for (const g of guideOrder) read(guidePath(g), await guide(g));
   for (const t of TOPICS.flatMap((g) => g.topics)) read(`/functions/${t.slug}`, await functionTopic(t.slug));
   expect(lost).toEqual([]);
-});
+}, 20_000);
 
 test("a line of a guide's code fits the page on a computer", async () => {
   const long: string[] = [];

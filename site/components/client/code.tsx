@@ -9,7 +9,7 @@ import { searchNote } from "@/lib/query";
 import { HeavyNote, useWeight } from "./heavy";
 import { Check, Copy, Lines, Play } from "./icons";
 import { Seg } from "./seg";
-import { useQ } from "./store";
+import { TABS, type Tab, useQ } from "./store";
 import { useTip } from "./tip";
 
 export function CodePanel() {
@@ -21,16 +21,12 @@ export function CodePanel() {
   // tabs show those requests; before, a call igdb-kit splits says so.
   const real = lastRun && lastRun.for === JSON.stringify(s) && lastRun.sent.length > 1 ? lastRun.sent : null;
   const named = s.where.some((c) => c.op === "named" && filled(c));
-  const code =
-    tab === "kit"
-      ? kitCode(s, field, constOf)
-      : real
-        ? sentCode(tab, real)
-        : tab === "apicalypse"
-          ? body || (s.returns === "count" ? `// POST /${s.endpoint}/count\n${EMPTY_BODY}` : "")
-          : tab === "curl"
-            ? curlCode(s, body)
-            : fetchCode(s, body);
+  const raw: { [T in Exclude<Tab, "kit">]: string } = {
+    fetch: fetchCode(s, body),
+    apicalypse: body || (s.returns === "count" ? `// POST /${s.endpoint}/count\n${EMPTY_BODY}` : ""),
+    curl: curlCode(s, body),
+  };
+  const codeOf = (t: Tab) => (t === "kit" ? kitCode(s, field, constOf) : real ? sentCode(t, real) : raw[t]);
   const far = searchNote(s, field);
   const weight = useWeight();
   const split = named && tab !== "kit" && !real;
@@ -53,16 +49,16 @@ export function CodePanel() {
     } catch {}
   };
   return (
-    <section className="panel" aria-label="Code">
+    <section className="panel" aria-label="Code" data-ways={TABS.join(" ")}>
       {el}
       <div className="panel-head">
         <Seg
           label="Language"
           options={[
             ["kit", "igdb-kit"],
+            ["fetch", "fetch"],
             ["apicalypse", "Apicalypse"],
             ["curl", "curl"],
-            ["fetch", "fetch"],
           ]}
           value={tab}
           onChange={setTab}
@@ -70,7 +66,7 @@ export function CodePanel() {
         <span className="push" />
         <button
           type="button"
-          className="icon-btn"
+          className="icon-btn for-ai"
           {...hov(copied === "ai" ? "Copied" : "Copy for AI: the code and the query", false)}
           aria-label={copied === "ai" ? "Copied" : "Copy for AI"}
           onClick={() =>
@@ -87,7 +83,7 @@ export function CodePanel() {
           className="icon-btn"
           {...hov(copied === "code" ? "Copied" : "Copy the code", false)}
           aria-label={copied === "code" ? "Copied" : "Copy the code"}
-          onClick={() => copy(code, "code")}
+          onClick={() => copy(codeOf(tab), "code")}
         >
           {copied === "code" ? <Check /> : <Copy />}
         </button>
@@ -102,13 +98,16 @@ export function CodePanel() {
           title="Ctrl Enter"
           onClick={go}
         >
-          <Play /> {busy ? "Running" : "Try it"}
+          <Play /> <span className="word">{busy ? "Running" : "Try it"}</span>
         </button>
       </div>
-      <pre className="code">
-        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by hanging() */}
-        <code dangerouslySetInnerHTML={{ __html: hanging(code) }} />
-      </pre>
+      {/* The styles show the one chosen, from the first paint: written once React comes, it would move the answer. */}
+      {TABS.map((t) => (
+        <pre key={t} className="code way" data-way={t}>
+          {/* biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by hanging() */}
+          <code dangerouslySetInnerHTML={{ __html: hanging(codeOf(t)) }} />
+        </pre>
+      ))}
       {/* Said only when there is something to say: the head holds the actions. */}
       {(blocked || far || split || weight) && (
         <div className="panel-foot">

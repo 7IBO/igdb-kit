@@ -30,8 +30,8 @@ export type Exchange = {
 const KEEP_ROWS = 50;
 const rowsOf = (data: unknown) => (Array.isArray(data) ? data.length : data == null ? 0 : 1);
 
-/** The blocks of a multiquery body: `query <path> "<name>" { <body> };` on each line. */
-function splitMultiquery(body: string) {
+/** The blocks of a multiquery igdb-kit wrote, each on a line: `query <path> "<name>" { <body> };`. */
+export function splitMultiquery(body: string) {
   const out: { path: string; name: string; body: string }[] = [];
   for (const m of body.matchAll(/query (\S+) "([^"]+)" \{ ([\s\S]*?) \};/g))
     out.push({ path: m[1] as string, name: m[2] as string, body: (m[3] as string).trim() });
@@ -94,8 +94,9 @@ export function capturingFetch(memo: ExchangeMemo, out: Exchange[], run?: AbortS
       data = await res.clone().json();
     } catch {}
     const count = res.headers.get("x-count");
-    if (path === "multiquery" && Array.isArray(data)) {
-      const blocks = splitMultiquery(body);
+    // One written by hand goes over several lines, and stays the request it is.
+    const blocks = path === "multiquery" ? splitMultiquery(body) : [];
+    if (blocks.length && Array.isArray(data)) {
       for (const b of blocks) {
         const part = (data as { name: string; result?: unknown; count?: number }[]).find(
           (d) => d.name === b.name,

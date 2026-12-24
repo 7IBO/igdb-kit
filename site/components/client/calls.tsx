@@ -11,9 +11,7 @@ export function callRows(trace: Trace[]): [string, React.ReactNode][] {
       <>
         <span className="mono">{t.name}</span>
         <small>
-          {[t.cached ? "kept 5 min in the cache" : `${t.ms} ms`, t.size, t.detail]
-            .filter(Boolean)
-            .join(" · ")}
+          {[t.cached ? "from the cache" : `${t.ms} ms`, t.size, t.detail].filter(Boolean).join(" · ")}
         </small>
       </>,
     ]),

@@ -7,6 +7,7 @@
  * in a page. With the site started: `bun run check [its address]`.
  */
 import { type Browser, chromium, type Page } from "playwright";
+import { WAY } from "../lib/way";
 import { client } from "./check-client";
 
 const SITE = process.argv[2] ?? "http://localhost:3000";
@@ -217,8 +218,12 @@ async function early(browser: Browser) {
   }
 }
 
-/** On a phone, one page of each kind keeps the height its HTML gives it: what loads later pushes nothing down. */
-async function still(browser: Browser) {
+/**
+ * On a phone, one page of each kind keeps the height its HTML gives it, on
+ * igdb-kit's code or on the one its reader chose: what loads later pushes
+ * nothing down.
+ */
+async function still(browser: Browser, way?: string) {
   for (const path of [
     "/guides/queries",
     "/functions/conditions",
@@ -226,6 +231,8 @@ async function still(browser: Browser) {
     "/reference/platforms",
   ]) {
     const page = await browser.newPage(PHONE);
+    if (way)
+      await page.addInitScript(([name, value]) => localStorage.setItem(name, value), [WAY, way] as const);
     const release = await hold(page);
     await page.goto(SITE + path, { waitUntil: "domcontentloaded" });
     // The font it is painted with is the one it keeps: another load can have the other.
@@ -236,8 +243,9 @@ async function still(browser: Browser) {
     release();
     await page.waitForLoadState("networkidle");
     const px = (await height()) - first;
-    if (Math.abs(px) > 1) problems.push(`${path}: its height changes by ${px} px once it is ready`);
-    if ((await words()) !== said) problems.push(`${path}: its words change once it is ready`);
+    const on = way ? `${path} on ${way}` : path;
+    if (Math.abs(px) > 1) problems.push(`${on}: its height changes by ${px} px once it is ready`);
+    if ((await words()) !== said) problems.push(`${on}: its words change once it is ready`);
     await page.close();
   }
 }
@@ -263,7 +271,95 @@ async function guide(browser: Browser) {
     problems.push("the menu stays open on the line of its own page");
 }
 
-/** What a run, a key that Twitch refuses and a language leave in the browser: what the privacy page names, and no cookie. */
+/**
+ * The tabs over an example: one press shows that code in every example that
+ * has it, igdb-kit's in the others, and the one pressed stays under the
+ * finger. Copy takes the code shown, Try it runs it, and an example that ran
+ * shows what each tab chosen gives. The choice holds on the next page, after a
+ * reload, and on the reference.
+ */
+async function tabs(browser: Browser) {
+  const page = await browser.newPage({
+    ...PHONE,
+    reducedMotion: "reduce",
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
+  const asked: string[] = [];
+  await page.route("**/api/run/**", (r) => {
+    const byHand = r.request().url().endsWith("?by=hand");
+    asked.push(byHand ? "by hand" : "with igdb-kit");
+    return r.fulfill({ json: { ...ANSWER, data: [{ ...row, name: asked.at(-1) }] } });
+  });
+  /** The code each example shows, and the tab it marks. The answer of the reference has tabs without a code. */
+  const shown = () =>
+    page.locator("[data-ways]").evaluateAll((all) =>
+      all.map((block) => ({
+        has: block.getAttribute("data-ways")?.split(" ") ?? [],
+        codes: [...block.querySelectorAll<HTMLElement>(".way")]
+          .filter((w) => w.offsetParent)
+          .map((w) => w.dataset.way),
+        marked: block.querySelector<HTMLElement>('[data-tab][aria-checked="true"]')?.dataset.tab,
+      })),
+    );
+  const on = async (way: string, where: string) => {
+    for (const { has, codes, marked } of await shown()) {
+      const own = has.includes(way) ? way : has[0];
+      if ((codes.length && codes.join() !== own) || marked !== own)
+        problems.push(`the tabs ${where}: ${way} chosen shows ${codes.join()}, marked ${marked}`);
+    }
+  };
+  await page.goto(`${SITE}/functions/games`, { waitUntil: "networkidle" });
+  // The page alone has to hold the tab in place: a browser that does it too would hide a fault.
+  await page.addStyleTag({ content: "* { overflow-anchor: none }" });
+  const block = page.locator('.codeblock[data-apart][data-ways~="apicalypse"]').nth(1);
+  const tab = (name: string) => block.getByRole("radio", { name });
+  await tab("fetch").scrollIntoViewIfNeeded();
+  const top = async () => (await tab("fetch").boundingBox())?.y ?? 0;
+  const before = await top();
+  await tab("fetch").click();
+  if (Math.abs((await top()) - before) > 1) problems.push("a tab leaves the finger that presses it");
+  await on("fetch", "pressed");
+  await tab("fetch").press("Alt+ArrowRight");
+  await on("fetch", "after the browser's own arrows");
+  await block.getByRole("button", { name: "Copy the code" }).click();
+  if (!(await page.evaluate(() => navigator.clipboard.readText())).includes("await fetch("))
+    problems.push("Copy under fetch does not copy its code");
+  /** The answer shown is that code's, and nothing more was asked than what was missing. */
+  const gives = async (whose: string, runs: string[]) => {
+    await block
+      .locator(".cb-out")
+      .getByText(`"${whose}"`)
+      .waitFor({ timeout: 5000 })
+      .catch(() => problems.push(`an example that ran: its tab does not show what it gives ${whose}`));
+    if (asked.join() !== runs.join()) problems.push(`an example asks for ${asked.join()}: ${runs} expected`);
+  };
+  await block.getByRole("button", { name: "Try it" }).click();
+  await gives("by hand", ["by hand"]);
+  await tab("igdb-kit").click();
+  await gives("with igdb-kit", ["by hand", "with igdb-kit"]);
+  await tab("fetch").click();
+  await gives("by hand", ["by hand", "with igdb-kit"]);
+  await tab("fetch").press("ArrowRight");
+  await on("apicalypse", "after an arrow");
+  await block.locator(".cb-out .sent").waitFor();
+  await page.locator('a[href="/functions/query"]').first().dispatchEvent("click");
+  await page.locator("h1", { hasText: "Building a query" }).waitFor();
+  await on("apicalypse", "on the next page");
+  await page.reload({ waitUntil: "networkidle" });
+  await on("apicalypse", "after a reload");
+  await page.goto(`${SITE}/reference/games`, { waitUntil: "networkidle" });
+  if (!(await page.getByRole("radio", { name: "Raw API" }).isChecked()))
+    problems.push("the reference does not follow the code chosen over an example");
+  await on("apicalypse", "on the reference");
+  // The answer's own switch is for what is on screen: the next visit opens on the tab chosen.
+  await page.getByRole("region", { name: "Answer" }).getByRole("radio", { name: "igdb-kit" }).click();
+  await on("kit", "after the answer's own switch");
+  await page.reload({ waitUntil: "networkidle" });
+  await on("apicalypse", "on a visit after the answer's own switch");
+  await page.close();
+}
+
+/** What a run, a key that Twitch refuses, a language and a tab leave in the browser: what the privacy page names, and no cookie. */
 async function kept(browser: Browser) {
   const context = await browser.newContext({ ...SCREEN, reducedMotion: "reduce" });
   const page = await context.newPage();
@@ -287,9 +383,12 @@ async function kept(browser: Browser) {
   json = { ...ANSWER, error: { name: "AuthError", message: "invalid client secret" } };
   await run.click();
   await page.getByRole("button", { name: /refused by Twitch$/ }).waitFor();
+  await page.getByRole("radio", { name: "curl" }).click();
   const names = await page.evaluate(() => [...Object.keys(sessionStorage), ...Object.keys(localStorage)]);
-  if (names.length < 3)
-    problems.push(`the browser keeps ${names.length} things: a key, its refusal and a language expected`);
+  if (names.length < 4)
+    problems.push(
+      `the browser keeps ${names.length} things: a key, its refusal, a language and a tab expected`,
+    );
   const told = await (await fetch(`${SITE}/privacy.md`)).text();
   for (const name of names)
     if (!told.includes(`\`${name}\``))
@@ -573,6 +672,8 @@ const walks = await Promise.allSettled([
   otherPages(old, OLD),
   early(browser),
   still(browser),
+  still(browser, "fetch"),
+  tabs(browser),
   guide(browser),
   kept(browser),
   client(browser, SITE).then((found) => problems.push(...found)),

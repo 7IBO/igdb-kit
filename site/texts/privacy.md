@@ -49,10 +49,11 @@ Nothing, to read these docs or to run a query. Your own Twitch key is optional: 
 
 ## Cookies
 
-These docs set no cookie, so they ask for no consent. Your browser keeps two things, each because you asked for it:
+These docs set no cookie, so they ask for no consent. Your browser keeps three things, each because you asked for it:
 
 - your own Twitch key (`igdb-kit-docs-key`), and whether Twitch refused it (`igdb-kit-docs-key-refused`), until you close the tab. The page sends the key to our server when you enter it, to check it with Twitch and IGDB, then with each query it runs and each name it looks up
 - the language you chose for names (`igdb-kit-docs-names`), until you clear your browser's data. The page asks our server for the names in that language
+- the tab you chose for the examples, fetch, Apicalypse or curl (`igdb-kit-docs-code`), until you choose igdb-kit again or clear your browser's data
 
 No decision about you is made on automated processing alone.
 
