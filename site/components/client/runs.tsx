@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { glide } from "@/lib/motion";
 import { type Answer, ask, Failure, traceOf } from "@/lib/relay";
@@ -105,47 +105,41 @@ function Shown({ run: { got, busy }, part }: { run: Run; part?: string }) {
   );
 }
 
-/** Runs a guide's examples on a click of their Try it, and shows each answer under its code. */
-export function Runs({ root }: { root: React.RefObject<HTMLElement | null> }) {
+/** Runs a guide's examples from their Try it, and shows each answer under its code. */
+export function useRuns(root: React.RefObject<HTMLElement | null>) {
   const [runs, setRuns] = useState<Record<string, Run>>({});
   // Read out by a screen reader, as the answer opens away from the button.
   const [said, setSaid] = useState("");
   const boxOf = (demo: string) => root.current?.querySelector<HTMLElement>(`[data-out="${demo}"]`);
-  useEffect(() => {
-    const el = root.current;
-    if (!el) return;
-    const click = async (e: MouseEvent) => {
-      const b = (e.target as HTMLElement).closest<HTMLElement>(".cb-run");
-      const demo = b?.dataset.run;
-      // Not disabled while it runs: a button that is loses the focus it had.
-      if (!b || !demo || b.ariaDisabled === "true") return;
-      b.ariaDisabled = "true";
-      flushSync(() => {
-        setSaid("Running");
-        setRuns((all) => ({ ...all, [demo]: { got: all[demo]?.got, busy: true } }));
-      });
-      // Under a long example the answer opens below the window, and the click seems to do nothing.
-      const top = el.querySelector(`[data-out="${demo}"]`)?.getBoundingClientRect().top ?? 0;
-      if (top > innerHeight * 0.6) scrollBy({ top: top - innerHeight * 0.4, behavior: glide() });
-      const got = await ask(`/api/run/${demo}`).catch((e) => (e instanceof Failure ? e : new Failure()));
-      setRuns((all) => ({ ...all, [demo]: { got, busy: false } }));
-      const problem = got instanceof Failure ? got.message : wrong(got);
-      setSaid(problem ? `Failed: ${problem}` : `Answered: ${facts(got as Answer).join(", ") || "done"}`);
-      b.ariaDisabled = "false";
-      b.textContent = "Run again";
-    };
-    el.addEventListener("click", click);
-    return () => el.removeEventListener("click", click);
-  }, [root]);
-  return (
+  const run = async (b: HTMLElement) => {
+    const demo = b.dataset.run;
+    // Not disabled while it runs: a button that is loses the focus it had.
+    if (!demo || b.ariaDisabled === "true") return;
+    b.ariaDisabled = "true";
+    flushSync(() => {
+      setSaid("Running");
+      setRuns((all) => ({ ...all, [demo]: { got: all[demo]?.got, busy: true } }));
+    });
+    // Under a long example the answer opens below the window, and the click seems to do nothing.
+    const top = boxOf(demo)?.getBoundingClientRect().top ?? 0;
+    if (top > innerHeight * 0.6) scrollBy({ top: top - innerHeight * 0.4, behavior: glide() });
+    const got = await ask(`/api/run/${demo}`).catch((e) => (e instanceof Failure ? e : new Failure()));
+    setRuns((all) => ({ ...all, [demo]: { got, busy: false } }));
+    const problem = got instanceof Failure ? got.message : wrong(got);
+    setSaid(problem ? `Failed: ${problem}` : `Answered: ${facts(got as Answer).join(", ") || "done"}`);
+    b.ariaDisabled = "false";
+    b.textContent = "Run again";
+  };
+  const answers = (
     <>
       <span className="sr" aria-live="polite">
         {said}
       </span>
-      {Object.entries(runs).map(([demo, run]) => {
+      {Object.entries(runs).map(([demo, r]) => {
         const box = boxOf(demo);
-        return box ? createPortal(<Shown run={run} part={box.dataset.part} />, box, demo) : null;
+        return box ? createPortal(<Shown run={r} part={box.dataset.part} />, box, demo) : null;
       })}
     </>
   );
+  return { run, answers };
 }

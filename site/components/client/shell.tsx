@@ -16,6 +16,11 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
   const path = usePathname();
   useEntries(path);
   useArrival(path);
+  useEffect(() => {
+    // A task later, every part of the page has run its effects too.
+    const ready = setTimeout(() => window.releaseClicks?.());
+    return () => clearTimeout(ready);
+  }, []);
   const [side, setSide] = useState(false);
   const burger = useRef<HTMLButtonElement>(null);
   // The phone menu is the page's sidebar, opened in place: a backdrop under

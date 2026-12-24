@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useRef } from "react";
 import { isFile } from "./page-link";
-import { Runs } from "./runs";
+import { useRuns } from "./runs";
 
 /** The other page of the docs that a link of the text leads to, if it does. */
 function pageOf(at: EventTarget) {
@@ -18,7 +18,10 @@ function pageOf(at: EventTarget) {
 export function Prose({ html }: { html: string }) {
   const router = useRouter();
   const ref = useRef<HTMLElement>(null);
+  const { run, answers } = useRuns(ref);
   const click = (e: React.MouseEvent) => {
+    const example = (e.target as HTMLElement).closest<HTMLElement>(".cb-run");
+    if (example) return void run(example);
     const copy = (e.target as HTMLElement).closest<HTMLButtonElement>(".cb-copy");
     if (copy) {
       const code = copy.closest<HTMLElement>(".codeblock")?.dataset.code ?? "";
@@ -52,7 +55,7 @@ export function Prose({ html }: { html: string }) {
         // biome-ignore lint/security/noDangerouslySetInnerHtml: built from the package's own Markdown
         dangerouslySetInnerHTML={{ __html: html }}
       />
-      <Runs root={ref} />
+      {answers}
     </>
   );
 }

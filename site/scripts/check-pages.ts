@@ -168,11 +168,45 @@ async function answer(browser: Browser, size: Size) {
   await bubbles(page, `the fields of covers ${at}`);
 }
 
+/**
+ * On a phone, what is pressed before the scripts of the page have come: it is
+ * answered once they are there. React draws the button of the key again, as
+ * it opens a sheet there.
+ */
+async function early(browser: Browser) {
+  const page = await browser.newPage({ ...PHONE, reducedMotion: "reduce" });
+  await page.route("**/api/run/**", (r) => r.fulfill({ json: ANSWER }));
+  for (const [path, name, answer] of [
+    ["/guides/queries", "Menu", ".side[data-open]"],
+    ["/guides/queries", "Search", ".dlg input"],
+    ["/guides/queries", "Try it", ".cb-out .json"],
+    ["/reference/games", "Key for Try it", ".sheet"],
+  ] as const) {
+    const held: (() => void)[] = [];
+    await page.route("**/_next/**/*.js", (r) => {
+      held.push(() => r.continue());
+    });
+    await page.goto(SITE + path, { waitUntil: "commit" });
+    const button = page.getByRole("button", { name }).first();
+    // Twice, as one does when nothing comes.
+    await button.click();
+    await button.click();
+    await page.unroute("**/_next/**/*.js");
+    for (const come of held) come();
+    await page
+      .locator(answer)
+      .first()
+      .waitFor({ timeout: 5000 })
+      .catch(() => problems.push(`${path}: ${name}, pressed before the scripts have come, is lost`));
+  }
+  await page.close();
+}
+
 /** On a phone, an example of a guide that runs under its code, and the menu, which its page's own line closes. */
 async function guide(browser: Browser) {
   const page = await browser.newPage({ ...PHONE, reducedMotion: "reduce" });
   await page.route("**/api/run/**", (r) => r.fulfill({ json: ANSWER }));
-  await page.goto(`${SITE}/guides/queries`, { waitUntil: "networkidle" });
+  await page.goto(`${SITE}/guides/queries`, { waitUntil: "load" });
   const run = page.locator(".cb-run").first();
   // From the foot of the window, where the code itself is still to come.
   await run.evaluate((e) => scrollBy(0, e.getBoundingClientRect().bottom - innerHeight + 20));
@@ -451,6 +485,7 @@ const walks = await Promise.allSettled([
   otherPages(browser, PHONE),
   otherPages(browser, SCREEN),
   otherPages(old, OLD),
+  early(browser),
   guide(browser),
 ]);
 for (const w of walks) if (w.status === "rejected") problems.push(`a walk stopped: ${w.reason.stack}`);

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { TopBar } from "@/components/client/shell";
+import { holdClicks } from "@/lib/early-clicks";
 import { KIT } from "@/lib/schema";
 import { pages } from "@/lib/search-index";
 import { HOME } from "@/lib/seo";
@@ -19,6 +20,10 @@ export default async function Layout({ children }: { children: React.ReactNode }
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>
+        <script
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: our own function, as text
+          dangerouslySetInnerHTML={{ __html: `(${holdClicks})()` }}
+        />
         <a className="skip" href="#main">
           Skip to content
         </a>
