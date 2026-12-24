@@ -40,6 +40,7 @@ const hintOf = (r: RefRow) =>
 /** The rows of a table igdb-kit ships, chosen by name; the query holds their ids. */
 export function RefPicker({
   rows,
+  whole,
   values,
   onChange,
   noun,
@@ -47,6 +48,8 @@ export function RefPicker({
   onError,
 }: {
   rows: RefRow[];
+  /** False until the table is read: only the rows of the values are known. */
+  whole: boolean;
   values: string[];
   onChange: (v: string[]) => void;
   noun: string;
@@ -64,11 +67,12 @@ export function RefPicker({
     return 2;
   };
   // Rows come from A to Z. A long table opens on its most used ones, under a heading that says so.
-  const top = rows.filter((r) => r.top).toSorted((a, b) => (a.top ?? 0) - (b.top ?? 0));
+  const listed = whole ? rows : [];
+  const top = listed.filter((r) => r.top).toSorted((a, b) => (a.top ?? 0) - (b.top ?? 0));
   const groups: { name?: string; rows: RefRow[] }[] = w
     ? [
         {
-          rows: rows
+          rows: listed
             .filter((r) => texts(r).some((t) => t.includes(w)))
             .map((r) => ({ r, n: score(r) }))
             .sort((a, b) => a.n - b.n)
@@ -78,9 +82,9 @@ export function RefPicker({
     : top.length
       ? [
           { name: "Most used", rows: top },
-          { name: "From A to Z", rows },
+          { name: "From A to Z", rows: listed },
         ]
-      : [{ rows }];
+      : [{ rows: listed }];
   const found = groups.some((g) => g.rows.length);
   const type = (t: string) => {
     setText(t);
@@ -116,12 +120,12 @@ export function RefPicker({
       onAdd={(v) => add([Number(v)])}
       onRemove={(v) => onChange(values.filter((x) => x !== v))}
       onEnter={() => {
-        const ids = idsOf(rows, text);
+        const ids = idsOf(listed, text);
         if (ids.length) add(ids);
-        else if (!found) onError(`No ${noun} named "${text.trim()}": pick one from the list.`);
+        else if (!found && whole) onError(`No ${noun} named "${text.trim()}": pick one from the list.`);
         return ids.length > 0;
       }}
-      empty={`No ${noun} holds "${text.trim()}".`}
+      empty={whole ? `No ${noun} holds "${text.trim()}".` : "Reading the names"}
       // One line per name; the id, which the code uses, shows for the row
       // under the pointer or the arrows.
       foot={(c) => (

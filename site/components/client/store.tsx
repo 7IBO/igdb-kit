@@ -36,7 +36,8 @@ type Ctx = {
   field: (n: string) => FieldInfo | undefined;
   /** The fields of every table: undefined until they are read, null once they could not be. */
   tables: Schema | null | undefined;
-  refs: Record<string, RefRow[] | undefined>;
+  /** The rows of each table with an enum, told apart in the same way. */
+  refs: Record<string, RefRow[]> | null | undefined;
   constOf: ConstOf;
   /** The enum the page is about, the values its query asks for, and how to ask for another. */
   of?: EnumOf;
@@ -126,8 +127,7 @@ export function Provider({
   const [s, setS] = useState(queries[0]);
   const here = openings.find((o) => o.query.endpoint === s.endpoint) ?? openings[0];
   const { fields, far, searchable, pointing } = here;
-  // The names of every table come later: until then, the page's own query reads PS5, not 167.
-  const [refs, setRefs] = useState<Ctx["refs"]>(() => (of ? { [of.table]: of.asked } : {}));
+  const [refs, setRefs] = useState<Ctx["refs"]>();
   const [ran, setRan] = useState(0);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -175,7 +175,7 @@ export function Provider({
   useEffect(() => {
     // Read again once the connection is back: what was read is kept, what failed is asked for.
     const load = () => {
-      refTables().then((r) => r && setRefs(r));
+      refTables().then(setRefs);
       schema().then(setAll);
       constants().then((c) => c && setConsts(c));
     };
@@ -303,7 +303,8 @@ export function Provider({
       KIT_FILTERS[s.endpoint]?.find((f) => f.name === n) ??
       (all ? fieldAt(all, s.endpoint, n) : undefined);
     const label = (endpoint: string, id: number) => {
-      const r = refs[endpoint]?.find((x) => x.id === id);
+      const rows = refs?.[endpoint] ?? (endpoint === of?.table ? of.asked : undefined);
+      const r = rows?.find((x) => x.id === id);
       return r ? rowLabel(r) : null;
     };
     return {
