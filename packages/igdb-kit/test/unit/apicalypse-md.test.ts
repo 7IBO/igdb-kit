@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { and, createIGDB, or } from "../../src";
 
-// docs/apicalypse.md sets each part and each filter of a query beside igdb-kit's: a pair is true only as
+// docs/apicalypse.md sets the parts of a query and its filters beside igdb-kit's: a pair is true only as
 // long as igdb-kit writes the text beside it.
 const page = readFileSync(join(import.meta.dir, "../../docs/apicalypse.md"), "utf8");
 const igdb = createIGDB({ clientId: "id", accessToken: "token" });
@@ -31,7 +31,7 @@ test("each part of the page is what igdb-kit's method writes", () => {
 
 test("each filter of the page is what igdb-kit's condition writes", () => {
   const filters = pairs("Filters");
-  expect(filters.length).toBe(14);
+  expect(filters.length).toBe(18);
   for (const [raw, kit] of filters) {
     const query = igdb.games
       .select("name")

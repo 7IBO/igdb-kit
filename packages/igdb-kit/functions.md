@@ -90,7 +90,7 @@ What `where((g) => …)` can say. Each field offers the operators of its type, a
 
 ### Release dates
 
-From the `release_dates` of a game to the date a page shows. Mostly from `igdb-kit/game`, but `toDate()` and `toUnix()` from `igdb-kit`.
+From the `release_dates` of a game to the date a page shows. From `igdb-kit/game`, but `toDate()` and `toUnix()` from `igdb-kit`.
 
 - `releaseDate()`, with `releaseDateFields()`: The release date to show for a game, with its precision and status.
 - `releasesByPlatform()`: One release per platform, chosen as `releaseDate()` does, sorted by date (TBD last).
@@ -113,7 +113,7 @@ The title and the box art of a game for a locale. From `igdb-kit/game`.
 
 ### Languages and labels
 
-What a locale picks in IGDB, the languages of a game, and IGDB's labels in the user's language. Mostly from `igdb-kit/game`, but `createLabels()` and `en` from `igdb-kit/i18n`.
+What a locale picks in IGDB, the languages of a game, and IGDB's labels in the user's language. From `igdb-kit/game`, but `createLabels()` and `en` from `igdb-kit/i18n`.
 
 - `languages()`, with `languageFields()`: The languages of a game, each with its audio, subtitles and interface support, the visitor's first when `locale` is given.
 - `supportsLanguage()`: Whether a game has audio, subtitles and interface in the visitor's language (any of the locale's IGDB languages: Spanish (Spain) counts for `es-MX`).
@@ -128,7 +128,7 @@ What a locale picks in IGDB, the languages of a game, and IGDB's labels in the u
 
 ### Images and logos
 
-The picture to show, and its address at the size the page needs. Mostly from `igdb-kit`, but `bestImage()` and `bestLogo()` from `igdb-kit/game`.
+The picture to show, and its address at the size the page needs. From `igdb-kit`, but `bestImage()` and `bestLogo()` from `igdb-kit/game`.
 
 - `imageUrl()`: URL of an IGDB image from its `image_id` (covers, screenshots, artworks, logos...), or from the `url` field IGDB returns (always `t_thumb`, without protocol).
 - `imageSrcSet()`: A `srcset` for an IGDB image, its size at 1x and 2x for high-density screens.
@@ -189,7 +189,7 @@ Editions, DLCs, remakes and franchises, read on the rows you already have. From 
 
 ### Errors
 
-Every error of a request is an `IGDBError`, so one `catch` tells them from yours. Mostly from `igdb-kit`, but `WebhookError` from `igdb-kit/webhooks`.
+Every error of a request is an `IGDBError`, so one `catch` tells them from yours. From `igdb-kit`, but `WebhookError` from `igdb-kit/webhooks`.
 
 - `IGDBError`: Base class of every error of a request, whether IGDB, Twitch or igdb-kit refuses it.
 - `QueryError`: The query was rejected.
@@ -206,7 +206,7 @@ Every error of a request is an `IGDBError`, so one `catch` tells them from yours
 
 ### Cache, tokens and rate limit
 
-Where the client keeps its answers, its token and its place in IGDB's quota: in memory by default, in Redis when several processes share them. Mostly from `igdb-kit/redis`, but `memoryCache()`, `memoryTokenStore()`, `sharedLimiter()` and `LocalLimiter` from `igdb-kit`.
+Where the client keeps its answers, its token and its place in IGDB's quota: in memory by default, in Redis when several processes share them. From `igdb-kit`, but `redisCache()`, `redisTokenStore()`, `redisLimiter()`, `RedisLimiter` and `redisCommand()` from `igdb-kit/redis`.
 
 - `memoryCache()`: An in-process LRU cache.
 - `memoryTokenStore()`: The default token store.
@@ -236,7 +236,7 @@ Registering webhooks with `igdb.webhooks`, and receiving what IGDB sends. From `
 
 ### Proxy and MCP server
 
-IGDB for a browser through your own server, and for an assistant. Mostly from `igdb-kit/mcp`, but `igdbProxy()` from `igdb-kit/proxy`.
+IGDB for a browser through your own server, and for an assistant. From `igdb-kit/proxy`, but `createMcpServer()`, `serveLines()` and `MCP_PROTOCOL_VERSIONS` from `igdb-kit/mcp`.
 
 - `igdbProxy()`: A fetch-style handler, `(request: Request) => Promise<Response>`, that lets a browser client (`createIGDB({ proxyUrl })`) query IGDB without seeing your credentials.
 - `createMcpServer()`: An MCP server for an igdb-kit client, with the tools search_games, get_game, upcoming_releases, popular_games, query and describe_endpoint.
@@ -245,7 +245,7 @@ IGDB for a browser through your own server, and for an assistant. Mostly from `i
 
 ### Schema
 
-IGDB's endpoints and fields as data, with no request. Mostly from `igdb-kit`, but `endpointSchema()`, `endpointNames` and `jsonSchema()` from `igdb-kit/schema`.
+IGDB's endpoints and fields as data, with no request. From `igdb-kit/schema`, but `gameLink()`, `REFERENCE_ENDPOINTS`, `REFERENCE_TTL_MS`, `SEARCH_KINDS` and `MAX_BLOCKS` from `igdb-kit`.
 
 - `endpointSchema()`: An endpoint with its fields, their types and descriptions, and the fields that point to it.
 - `endpointNames`: Every endpoint name, sorted.

@@ -87,7 +87,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
   ],
   [["chatgpt", "claude", "cursor", "copilot", "ai", "llm", "llms.txt", "agents.md"], ["With an AI"]],
   [["migrate", "migration"], ["Moving to igdb-kit"]],
-  [["apicalypse", "query language", "query syntax", "syntax"], ["Apicalypse"]],
+  [["apicalypse", "query language", "query syntax"], ["Apicalypse"]],
   [
     ["igdb-api-node", "apicalypse npm", "apicalypse library"],
     ["From igdb-api-node or apicalypse", "Moving to igdb-kit"],
@@ -205,7 +205,10 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["join", "nested", "relations", "include"],
     ["Linked data", "Selecting fields"],
   ],
-  [["multiquery"], ["Several queries at once", "batch()"]],
+  [
+    ["multiquery", "multi query", "apicalypse multiquery"],
+    ["Several queries at once", "batch()"],
+  ],
   [
     ["n+1", "one query per game", "many games at once", "bulk"],
     ["Rows that point to a game", "findByGames()", "Send queries together"],

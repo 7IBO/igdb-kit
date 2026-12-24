@@ -17,10 +17,8 @@ export const breaks = (name: string) =>
 export const inCode = (text: string) => {
   const words = text.match(/(?:[{[] )?\S+(?: [}\]]\S*)?/g) ?? [];
   if (words.length === 1 && text.length <= 30) return `<code class="nb">${text}</code>`;
-  const shown = words.map((w) => {
-    if (w.length > 30) return breaks(w).join("<wbr>");
-    // Where a browser would break by itself: a space, a hyphen, a slash.
-    return /[ /-]/.test(w) ? `<span class="nb">${w}</span>` : w;
-  });
+  // Where a browser would break by itself: a space, a hyphen, a slash.
+  const whole = (w: string) => (/[ /-]/.test(w) && w.length <= 30 ? `<span class="nb">${w}</span>` : w);
+  const shown = words.map((w) => (w.length > 30 ? breaks(w).map(whole).join("<wbr>") : whole(w)));
   return `<code>${shown.join(" ")}</code>`;
 };

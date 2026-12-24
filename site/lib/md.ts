@@ -40,6 +40,8 @@ type Code = Extract<Token, { type: "codespan" }> & {
   defined?: boolean;
   /** Stands under "Table": one word is an endpoint there, not a field. */
   table?: boolean;
+  /** The whole cell of a table. */
+  alone?: boolean;
 };
 /**
  * Four names in a row or more are a list to read, not places to go: they keep
@@ -59,6 +61,8 @@ function plainLists(of: Token[]) {
 }
 /** One call and nothing around it: `releaseDate(game, { locale })`. A line of code that calls three is no name. */
 const CALL = /^(?:\.|g\.|igdb\.(?:(?!webhooks)\w+\.)?)?((?:webhooks\.)?\w+)\([^()]*\)$/;
+/** Alone in its cell, `.where((g) => g.rating.gt(80))` is a name too, as `.limit(50)` in the next one. */
+const CELL = /^\.(\w+)\(\(\w+\) =&gt; [^()]*\([^()]*\)\)$/;
 
 type Rendering = {
   /** The page's address: its text sends nobody to the part they are reading. */
@@ -97,6 +101,7 @@ export async function render(
             const head = token.header[at]?.text;
             for (const t of c.tokens as Code[]) {
               if (head === "Endpoint") t.table = true;
+              t.alone = c.tokens.length === 1;
               // The code of another library, or of the raw API: its `.where()` is not igdb-kit's.
               if (head === "Before" || head === "Apicalypse") t.plain = true;
             }
@@ -112,7 +117,7 @@ export async function render(
     },
     renderer: {
       code: ({ text, lang }) => codeBlock(h, text, lang, example),
-      codespan({ text: raw, plain, defined, table: named }: Code) {
+      codespan({ text: raw, plain, defined, table: named, alone }: Code) {
         // Inline code is text: <img src> or QueryOf<"x"> must show, not render.
         const text = raw
           .replace(/&(?![#\w]+;)/g, "&amp;")
@@ -121,7 +126,7 @@ export async function render(
         const shown = inCode(text);
         if (plain) return shown;
         // releaseDate(…), .withCount(), igdb.batch(…), g.mainGames(): its page.
-        const page = pages.get(CALL.exec(text)?.[1] ?? "");
+        const page = pages.get((CALL.exec(text) ?? ((alone && CELL.exec(text)) || []))[1] ?? "");
         if (page && defined) {
           led.add(page);
           return `<a data-def class="fn" href="${page}">${shown}</a>`;
@@ -139,8 +144,8 @@ export async function render(
         // One word is more often the field or the option of that name: the
         // option `regions`, where Europe is 1, opened the table where it is 4.
         // And `search` is a part of a query before it is a table.
-        const alone = endpoints && text !== "search";
-        if (allEndpoints.includes(text) && (alone || named || text.includes("_")))
+        const oneWord = endpoints && text !== "search";
+        if (allEndpoints.includes(text) && (oneWord || named || text.includes("_")))
           return once(`/reference/${text}`, shown);
         return shown;
       },

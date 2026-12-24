@@ -268,7 +268,7 @@ export async function topicText(slug: string, forPage: boolean, taught = new Map
   const view = forPage ? PAGE : TEXT;
   const rare = new Set(topic.rare);
   const open = topic.items.filter((i) => !rare.has(i));
-  const { main: from, others } = await topicModules({ ...topic, items: open });
+  const { main: from, others } = await topicModules(topic);
   const imported = from && ` Imported from ${code(from)}${others && `, ${others}`}.`;
   const runs = get("Executable.execute").params.flatMap((p) => p.members ?? []);
   const said: Said = {

@@ -58,17 +58,23 @@ export const callable = (e?: Entry) => e?.kind === "function" || e?.kind === "me
 export const idOf = (item: string) =>
   item.endsWith(".*") ? groupOf(item).toLowerCase().replace(/ /g, "-") : (item.split(".").at(-1) ?? item);
 
-/** The module most of a topic comes from, and what comes from another. A method is not imported. */
+/**
+ * The module most of a topic comes from, and what comes from another. A method is not imported, and the
+ * functions few readers need do not choose the module: their page opens on the others.
+ */
 export function topicModules(topic: Topic, all: Entry[]) {
   const byKey = new Map(all.map((e) => [keyOf(e), e]));
-  const modules = new Map<string, string[]>();
+  const modules = new Map<string, { names: string[]; common: number }>();
   for (const item of topic.items) {
     const e = byKey.get(item.split(" ")[0] ?? item);
-    if (e && e.kind !== "method")
-      modules.set(e.from, [...(modules.get(e.from) ?? []), code(`${e.name}${callable(e) ? "()" : ""}`)]);
+    if (!e || e.kind === "method") continue;
+    const of = modules.get(e.from) ?? { names: [], common: 0 };
+    of.names.push(code(`${e.name}${callable(e) ? "()" : ""}`));
+    if (!topic.rare?.includes(item)) of.common++;
+    modules.set(e.from, of);
   }
-  const [[main] = [""], ...rest] = [...modules].sort(([, a], [, b]) => b.length - a.length);
-  const others = rest.map(([module, names]) => `${list(names)} from ${code(module)}`);
+  const [[main] = [""], ...rest] = [...modules].sort(([, a], [, b]) => b.common - a.common);
+  const others = rest.map(([module, { names }]) => `${list(names)} from ${code(module)}`);
   return { main, others: others.length ? `but ${list(others)}` : "" };
 }
 

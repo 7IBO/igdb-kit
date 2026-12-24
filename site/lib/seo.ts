@@ -66,7 +66,7 @@ export const TOPIC: Record<string, { title: string; description: string }> = {
       "Every operator of where() by type of field, with the Apicalypse it sends, and the filters of games: mainGames(), developedBy(), releasedIn().",
   },
   releases: {
-    title: "Release dates: releaseDate(), eventTime()",
+    title: "Release dates: releaseDate(), formatReleaseDate()",
     description:
       "Functions that pick the release date of a game for a region and a platform, list one per platform, and write it in the visitor's language.",
   },
@@ -96,12 +96,12 @@ export const TOPIC: Record<string, { title: string; description: string }> = {
       "The Steam, PlayStation, Xbox, Epic and GOG pages of a game, its store ids, websites, Wikipedia article and videos, from IGDB's rows.",
   },
   ratings: {
-    title: "Ratings and age ratings: ratingOf()",
+    title: "Ratings and age ratings: ratingOf(), ageRating()",
     description:
       "The rating of a game with its number of votes, from critics or users, and its age rating by PEGI, ESRB, USK, CERO and the others.",
   },
   play: {
-    title: "Playtime and players: timeToBeat()",
+    title: "Playtime and players: timeToBeat(), multiplayer()",
     description:
       "The time a game takes to finish, its player counts and co-op modes for each platform, and the versions of a console.",
   },
@@ -169,7 +169,7 @@ export const GUIDE: Record<string, { title: string; description: string }> = {
   apicalypse: {
     title: "Apicalypse, IGDB's query language",
     description:
-      "Each part and each filter of an IGDB query, with the same line in igdb-kit: fields, where, sort, search and limit, lists of ids, text and dates.",
+      "How to read or write an IGDB query: fields, search, sort, limit, and the filters of where, with the same in igdb-kit.",
   },
   client: {
     title: "IGDB rate limits, errors and cache",

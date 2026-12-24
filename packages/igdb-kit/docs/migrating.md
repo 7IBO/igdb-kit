@@ -56,7 +56,7 @@ const games = await igdb.games
   .limit(10);
 ```
 
-[Apicalypse](apicalypse.md) sets each part and each filter beside igdb-kit's. `/games/count` becomes `.count()`, the `x-count` header `.withCount()`, and `/multiquery` [queries started together](client.md#send-queries-together). For a search box, [`searchAll()`](finding-games.md#a-search-box) finds more than `search`.
+[Apicalypse](apicalypse.md) sets the parts of a query and its filters beside igdb-kit's. `/games/count` becomes `.count()`, the `x-count` header `.withCount()`, and `/multiquery` [queries started together](client.md#send-queries-together). For a search box, [`searchAll()`](finding-games.md#a-search-box) finds more than `search`.
 
 ## From fetch
 

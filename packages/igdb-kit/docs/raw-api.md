@@ -90,7 +90,7 @@ In Postman, the query goes in Body, raw, Text. Ten rows with nothing but an `id`
 
 ## Write a query
 
-The body is a query in [Apicalypse](apicalypse.md), IGDB's own language: what to read, which rows, in what order and how many. That page explains each part and each filter.
+The body is a query in [Apicalypse](apicalypse.md), IGDB's own language: what to read, which rows, in what order and how many. That page explains its parts and its filters.
 
 ## Common queries
 
@@ -130,7 +130,7 @@ The body is a query in [Apicalypse](apicalypse.md), IGDB's own language: what to
 - The number of rows that match is in the `x-count` header. For the number alone, send the `where` to `/games/count`.
 - Past 500 rows, sort by id and ask for `where id > 1942;`, with the last id you got.
 - A `search` cannot be sorted: read its pages with `offset`, until one is empty. Some hold fewer rows than their `limit` before the last.
-- `/multiquery` answers up to ten queries in one request, each with a name: `query games "witcher" { fields name; where id = 1942; }; query games/count "ps5" { where platforms = (167); };`
+- `/multiquery` answers up to ten queries in one request, each with a name: `query games "witcher" { fields name; where id = 1942; }; query games/count "ps5" { where platforms = (167); };`. A `search` in one of them empties the whole answer.
 
 ## Show an image
 

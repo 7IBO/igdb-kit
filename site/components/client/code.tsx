@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
-import { apicalypse, curlCode, EMPTY_BODY, fetchCode, kitCode, pathOf, sentCode } from "@/lib/code";
+import { apicalypse, curlCode, fetchCode, kitCode, pathOf, sentCode } from "@/lib/code";
 import { hanging } from "@/lib/hanging";
 import { CLOSED_NOTE } from "@/lib/links";
 import { filled } from "@/lib/ops";
@@ -25,9 +25,10 @@ export function CodePanel() {
   const named = s.where.some((c) => c.op === "named" && filled(c));
   const raw: { [T in Exclude<Tab, "kit">]: string } = {
     fetch: fetchCode(s, body),
-    apicalypse: body || (s.returns === "count" ? EMPTY_BODY : ""),
+    apicalypse: body,
     curl: curlCode(s, body),
   };
+  // Empty for the Apicalypse of a count of every row, which IGDB takes with no body.
   const codeOf = (t: Tab) => (t === "kit" ? kitCode(s, field, constOf) : real ? sentCode(t, real) : raw[t]);
   const far = searchNote(s, field);
   const weight = useWeight();
@@ -73,7 +74,7 @@ export function CodePanel() {
           aria-label={copied === "ai" ? "Copied" : "Copy for AI"}
           onClick={() =>
             copy(
-              `igdb-kit ${s.endpoint} query.\n\nTypeScript:\n${kitCode(s, field, constOf)}\n\nApicalypse body:\n${body}`,
+              `igdb-kit ${s.endpoint} query.\n\nTypeScript:\n${kitCode(s, field, constOf)}\n\nApicalypse body:\n${body || "none, which counts every row"}`,
               "ai",
             )
           }
@@ -85,7 +86,8 @@ export function CodePanel() {
           className="icon-btn"
           {...hov(copied === "code" ? "Copied" : "Copy the code", false)}
           aria-label={copied === "code" ? "Copied" : "Copy the code"}
-          onClick={() => copy(codeOf(tab), "code")}
+          aria-disabled={!codeOf(tab)}
+          onClick={() => codeOf(tab) && copy(codeOf(tab), "code")}
         >
           {copied === "code" ? <Check /> : <Copy />}
         </button>
@@ -115,10 +117,14 @@ export function CodePanel() {
                 <PageLink href={asks.href}>{asks.text}</PageLink>
               </div>
             )}
-            <pre className="code">
-              {/* biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by hanging() */}
-              <code dangerouslySetInnerHTML={{ __html: hanging(codeOf(t)) }} />
-            </pre>
+            {codeOf(t) ? (
+              <pre className="code">
+                {/* biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by hanging() */}
+                <code dangerouslySetInnerHTML={{ __html: hanging(codeOf(t)) }} />
+              </pre>
+            ) : (
+              <p className="note">No body: IGDB counts every row.</p>
+            )}
           </div>
         );
       })}

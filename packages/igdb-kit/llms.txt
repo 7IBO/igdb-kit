@@ -51,7 +51,7 @@ const games = await igdb.games
 - [igdb-kit and the raw API](docs/compared.md): what you write yourself against IGDB's API, line by line, and what igdb-kit does instead
 - [Next.js](docs/nextjs.md): one page per game on the server, asked once a day: the key, the client, the cache, the cover
 - [The raw API](docs/raw-api.md): IGDB without igdb-kit, from the key to the errors, in any language
-- [Apicalypse](docs/apicalypse.md): the language of IGDB's queries, each part and each filter beside igdb-kit's
+- [Apicalypse](docs/apicalypse.md): the language of IGDB's queries, its parts and its filters beside igdb-kit's
 - [With an AI](docs/mcp.md): a line for `AGENTS.md`, the docs in Markdown, and `npx igdb-kit mcp`, IGDB's data for an assistant
 - [A game page](docs/display.md): one query to a page, with its date, studios, stores, score, images and logo
 - [Finding games](docs/finding-games.md): a search box, ids from a store, a title alone

@@ -76,8 +76,9 @@ function language(page: string): string {
       .replace(/^(\|.*) \| [^|]*(?:\\\|[^|]*)*\|$/gm, "$1 |")
       .replace(/^\|---\|---\|---\|$/gm, "|---|---|")
       .replace(/^## /gm, "### ")
-      // The request itself is told a few lines up in igdb.md.
+      // igdb.md tells the request itself a few lines up, and lists the fields and the ids at its end.
       .replaceAll("](raw-api.md#", "](#")
+      .replace(/in the \[API reference\]\([^)]+\)/, "in the lists at the end")
       .trim()
   );
 }

@@ -4,7 +4,12 @@ import { anchorOf } from "./address";
 export const isShown = (e: Element | null) =>
   e !== null && (e.checkVisibility?.() ?? !e.closest("details:not([open]), [hidden]"));
 
-/** Opens the line of a text that holds the part named: a link to a function few readers need asks for all of it. */
+/**
+ * Opens the line of a text that holds the part named: a link to a function few
+ * readers need asks for all of it. The root layout writes this function in the
+ * page too, to run before the first paint, so it calls nothing but the browser:
+ * opened later, the line would stand low on the screen and push what follows it.
+ */
 export function reveal(id: string) {
   const fold = document.getElementById(id)?.closest<HTMLDetailsElement>("details.fold");
   if (fold) fold.open = true;

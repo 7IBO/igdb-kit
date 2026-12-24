@@ -37,6 +37,11 @@ test("a page of functions is written whole: no empty type, no internal name", as
   }
 });
 
+test("where() shows the function it takes, not the text it takes too", async () => {
+  expect(await topicText("query", true)).toContain("<code>where((fields) => condition)</code>");
+  expect(await topicText("query", false)).toContain("where((fields) => condition)");
+});
+
 test("what few readers need is a line each at the end of its page, whole in its Markdown", async () => {
   const topics = TOPICS.flatMap((g) => g.topics).filter((t) => t.rare);
   expect(topics.length).toBeGreaterThan(0);

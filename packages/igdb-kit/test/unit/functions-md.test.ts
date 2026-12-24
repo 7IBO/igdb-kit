@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Entry, keyOf, summary } from "../../scripts/functions/entry";
+import { type Entry, keyOf, summary, topicModules } from "../../scripts/functions/entry";
 import { exampleErrors, notImported } from "../../scripts/functions/examples";
 import { functions } from "../../scripts/functions/read";
 import { LEFT_OUT, TOPICS } from "../../scripts/functions/topics";
@@ -31,6 +31,23 @@ test("every function and method is under one topic, or left out for a reason", (
 test("what few readers need comes last on its page", () => {
   const topics = TOPICS.flatMap((g) => g.topics).filter((t) => t.rare);
   expect(topics.map((t) => t.items.slice(-(t.rare?.length ?? 0)))).toEqual(topics.map((t) => t.rare ?? []));
+});
+
+test("a page names the module of its common functions, then each function that comes from another", () => {
+  for (const topic of TOPICS.flatMap((g) => g.topics)) {
+    const { main, others } = topicModules(topic, all);
+    const named = topic.items.flatMap((i) => all.filter((e) => keyOf(e) === i.split(" ")[0]));
+    const elsewhere = named.filter((e) => e.kind !== "method" && e.from !== main);
+    for (const e of elsewhere) expect(others).toMatch(new RegExp(`\\b${e.name}\\b.* from \`${e.from}\``));
+    expect(others === "").toBe(elsewhere.length === 0);
+  }
+  const from = (slug: string) =>
+    topicModules(
+      TOPICS.flatMap((g) => g.topics).find((t) => t.slug === slug) as (typeof TOPICS)[0]["topics"][0],
+      all,
+    );
+  expect(from("schema").main).toBe("igdb-kit/schema");
+  expect(from("stores").others).toContain("`RedisLimiter` and `redisCommand()` from `igdb-kit/redis`");
 });
 
 test("a parameter that is a text or a function says the function: a reader writes where((g) => …)", () => {

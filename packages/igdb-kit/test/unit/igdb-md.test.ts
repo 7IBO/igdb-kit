@@ -38,7 +38,8 @@ describe("igdb.md", () => {
   test("holds the language of the queries, without igdb-kit's way to write them", () => {
     const [, part = ""] = /\n## Write a query\n([\s\S]*?)\n## /.exec(text) ?? [];
     expect(part).toContain("| `platforms != (48,167)` | it is on neither, or has no platform |");
-    expect(part).toContain("| `rating > 80 \\| hypes > 10` | one of the two is |");
+    expect(part).toContain("| `rating > 80 \\| hypes > 10` | at least one of the two is true |");
+    expect(part).toContain("Fields and ids are in the lists at the end.");
     expect(part).not.toMatch(/igdb-kit|`g\.|raw-api\.md/);
   });
 

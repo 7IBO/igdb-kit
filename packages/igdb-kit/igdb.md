@@ -99,44 +99,56 @@ sort rating desc;
 limit 10;
 ```
 
-Every part ends with a `;`, the last one too, and they come in any order. Keywords are in lower case, and a comment is a syntax error. The endpoint is not in the text but in the address: `POST https://api.igdb.com/v4/games`. [The whole request](#send-a-request) also carries a key and a token.
+Line by line: the name, the rating and the cover of each game, among those on PS4 (48) or PS5 (167) with more than 500 ratings, the best rated first, ten of them. Fields and ids are in the lists at the end.
+
+Every part ends with a `;`, the last one too, and they come in any order. Keywords are in lower case, and a comment is a syntax error. The endpoint is not in the text but in the address: `POST https://api.igdb.com/v4/games`. [The whole request](#send-a-request) also carries your client id and a token.
 
 ### Parts
 
 | Apicalypse | What it says |
 |---|---|
-| `fields name, cover.image_id;` | What to read. A dot follows a relation, `*` takes every field. Without it, ids alone |
+| `fields name, cover.image_id;` | What to read: a dot follows a relation, `*` takes every field. With no `fields`, a row holds its id alone |
 | `exclude summary;` | What to leave out of `fields *` |
 | `where rating > 80;` | Which rows to keep |
-| `search "zelda";` | Rows found by whole words, best match first. Never with `sort` |
+| `search "zelda";` | Rows found by words, best match first. Never with `sort` |
 | `sort rating desc;` | In what order, `asc` or `desc`, by one field |
 | `limit 50;` | How many rows: 10 without it, 500 at most |
 | `offset 100;` | How many rows to skip |
 
-`search` works on `games`, `characters`, `collections`, `platforms` and `themes`, and finds whole words: `"zeld"` finds nothing. On `companies` it always gives an empty list, with no error: write `where name ~ "nintendo"*;` there.
+`search` works on `games`, `characters`, `collections`, `platforms` and `themes`. It finds words, not parts of them: `"zeld"` finds nothing. On `companies` it always gives an empty list, with no error: write `where name ~ "nintendo"*;` there.
 
-Some examples on the web shorten the keywords to `f`, `x`, `w`, `s`, `l` and `o`: IGDB reads both.
+Some examples on the web shorten the keywords to `f`, `x`, `w`, `s` for `sort`, `l` and `o`: IGDB reads both.
 
 ### Filters
 
+What goes after `where`, here to choose games:
+
 | Apicalypse | Kept when |
 |---|---|
-| `platforms = (48,167)` | it is on at least one of the two |
-| `platforms = [48,167]` | it is on both |
-| `platforms = {48,167}` | it is on these two and nothing else |
+| `game_type = 0` | its type is 0, a full game |
+| `game_type = (0,8,9)` | its type is one of the three |
+| `rating >= 80` | its rating is 80 or more. `>`, `<` and `<=` work too |
+| `first_release_date >= 1767225600` | it came out in 2026 or later |
+| `platforms = (48,167)` | it is on 48, on 167 or on both |
+| `platforms = [48,167]` | it is on 48 and on 167 |
+| `platforms = {48,167}` | it is on 48 and 167, and on nothing else |
 | `platforms = 48` | it is on 48 alone. For every game on 48, write `(48)` |
 | `platforms != (48,167)` | it is on neither, or has no platform |
-| `game_type = (0,8,9)` | its type is one of these |
-| `name = "Portal"` | its name is exactly this one, capitals included |
-| `name ~ *"zelda"*` | its name contains it, in any case |
-| `name ~ "zelda"*` | its name starts with it, in any case |
+| `name = "Portal"` | its name is Portal, capitals included. With `~`, whatever the capitals |
+| `name ~ "zelda"*` | its name starts with zelda, whatever the capitals |
+| `name ~ *"zelda"` | its name ends with zelda, whatever the capitals |
+| `name ~ *"zelda"*` | its name contains zelda, whatever the capitals |
 | `cover = null` | it has no cover |
-| `cover != null` | it has one |
-| `first_release_date >= 1767225600` | it came out in 2026 or later |
-| `rating > 80 & hypes > 10` | both are true |
-| `rating > 80 \| hypes > 10` | one of the two is |
+| `cover != null` | it has a cover |
+| `genres.name = "Adventure"` | one of its genres has this name. A dot follows a relation |
+| `rating > 80 & hypes > 10` | both conditions are true |
+| `rating > 80 \| hypes > 10` | at least one of the two is true |
 
-Parentheses group conditions. A date is a number of seconds: 1767225600 is 1 January 2026. Numbers are whole: IGDB refuses `rating > 80.5`.
+- `&` is read before `|`, and parentheses group conditions.
+- `!=` and a value also keep the rows where the field is empty.
+- A text goes between double quotes, a number, `true` and `false` without them.
+- Numbers are whole: IGDB refuses `rating > 80.5`.
+- A date is in Unix seconds, counted from 1 January 1970 in UTC: 1767225600 is 1 January 2026.
 
 ## Common queries
 
@@ -176,7 +188,7 @@ Parentheses group conditions. A date is a number of seconds: 1767225600 is 1 Jan
 - The number of rows that match is in the `x-count` header. For the number alone, send the `where` to `/games/count`.
 - Past 500 rows, sort by id and ask for `where id > 1942;`, with the last id you got.
 - A `search` cannot be sorted: read its pages with `offset`, until one is empty. Some hold fewer rows than their `limit` before the last.
-- `/multiquery` answers up to ten queries in one request, each with a name: `query games "witcher" { fields name; where id = 1942; }; query games/count "ps5" { where platforms = (167); };`
+- `/multiquery` answers up to ten queries in one request, each with a name: `query games "witcher" { fields name; where id = 1942; }; query games/count "ps5" { where platforms = (167); };`. A `search` in one of them empties the whole answer.
 
 ## Show an image
 

@@ -265,6 +265,10 @@
 .prose .way-to + pre {
   padding-top: 6px;
 }
+.way-to + .note {
+  margin: 0;
+  padding: 6px 16px 16px;
+}
 /* What a cache is for: each call, and what it costs. */
 .twice {
   padding: 10px 16px 14px;

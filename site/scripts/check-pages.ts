@@ -642,14 +642,15 @@ async function unfold(browser: Browser, link: string, from: string) {
   const seen = (id: string) => {
     const e = document.getElementById(id);
     const top = e?.getBoundingClientRect().top ?? -1;
-    return (
-      Boolean(e?.checkVisibility()) && !e?.matches("details:not([open])") && top >= 0 && top < innerHeight
-    );
+    // A line that opens stands at the top of the screen, or as near as the end of the page lets it come.
+    const end = scrollY + innerHeight > document.documentElement.scrollHeight - 2;
+    const most = e?.matches(".fold") && !end ? 160 : innerHeight;
+    return Boolean(e?.checkVisibility()) && !e?.matches("details:not([open])") && top >= 0 && top < most;
   };
   const opens = (how: string) =>
     page
       .waitForFunction(seen, decodeURIComponent(link.split("#")[1] ?? ""), { timeout: 5000 })
-      .catch(() => problems.push(`${how}: ${link} stays folded`));
+      .catch(() => problems.push(`${how}: ${link} stays folded, or low on the screen`));
   if (clicked) await opens(from);
   await page.goto("about:blank");
   await page.goto(SITE + link, { waitUntil: "load" });
