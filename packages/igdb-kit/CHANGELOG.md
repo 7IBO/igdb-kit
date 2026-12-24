@@ -1,5 +1,18 @@
 # igdb-kit
 
+## 0.13.1
+
+### Patch Changes
+
+- 2dae15f: The client now works in a browser, through a proxy, and on Cloudflare Workers, where every request failed.
+  
+  Both refused its requests with "Illegal invocation", because it called their `fetch` as a method of its own object: a `fetch` option given to work around it can go. On Workers, each client now has its own queue too, since a request there cannot wait for another one's. Create the client inside the request, as the [guide](https://igdb-kit.7ibo.dev/guides/production#serverless) shows, and a `redisLimiter()` there too to share the 4 requests a second.
+- 2dae15f: `releaseDate()` with a locale or a region gives the worldwide launch rather than the date of a later port.
+  
+  A region's own date came first whatever its platform. The Witcher 2, out on PC in May 2011, showed April 2012 to a French visitor: its date on the Xbox 360 in Europe. The worldwide date of another platform now wins when the region's platform came more than two weeks later everywhere, or when the region's date comes more than 90 days later. Japan, China, Korea and Asia, where games often launch months later, keep theirs in that second case. A region's TBD gives way to a worldwide date, in `releasesByPlatform()` too.
+  
+  Behavior change: such a date now has `match: "worldwide"`, where it had `"exact"`. A launch a few days later keeps its own: March 9, 2012 in Europe for Mass Effect 3. For the region's own date whatever the platform, use `regionalReleases()`.
+
 ## 0.13.0
 
 ### Minor Changes
