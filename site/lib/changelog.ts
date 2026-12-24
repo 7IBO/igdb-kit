@@ -21,7 +21,11 @@ async function read() {
     .split(/^## (?=\d)/m)
     .slice(1)
     .map((text) => ({ version: text.slice(0, text.search(/\s/)), breaks: BREAKS.test(text) }));
-  const minors = Map.groupBy(versions, (x) => x.version.split(".").slice(0, 2).join("."));
+  const minors = new Map<string, typeof versions>();
+  for (const x of versions) {
+    const minor = x.version.split(".").slice(0, 2).join(".");
+    minors.set(minor, [...(minors.get(minor) ?? []), x]);
+  }
   const broke = [...minors].flatMap(([minor, all]) => {
     const at = all.find((x) => x.breaks);
     return at ? [`[${minor}](#v${at.version})`] : [];

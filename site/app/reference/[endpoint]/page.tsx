@@ -28,14 +28,9 @@ const day = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC
 /** The tables that link to one that has no field for them, games first, each asked for the rows of a value. */
 async function pointingTo(endpoint: string) {
   const sample = (await enumOf(endpoint))?.picked;
-  const first = new Map(
-    relations(endpoint)
-      .oneWay.toReversed()
-      .map((p) => [p.table, p]),
-  );
-  return [...first.values()]
-    .toReversed()
-    .toSorted((a, b) => Number(b.table === "games") - Number(a.table === "games"))
+  return relations(endpoint)
+    .oneWay.filter((p, i, all) => all.findIndex((x) => x.table === p.table) === i)
+    .sort((a, b) => Number(b.table === "games") - Number(a.table === "games"))
     .map((p) => ({
       table: p.table,
       field: p.field,
@@ -65,7 +60,6 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
     values: found.values,
     by: found.by,
     first: found.first,
-    asked: found.asked,
     translated: found.translated,
     uses: found.uses.map(({ query: _query, ...use }) => use),
   };

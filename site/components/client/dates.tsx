@@ -34,7 +34,7 @@ export function DateInputs({
   const say = (of: string[], typing?: number) =>
     onError(of.map((t, i) => fault(t, i === typing)).find(Boolean) ?? null);
   const type = (i: number, typed: string) => {
-    const next = texts.with(i, dateText(typed.trim()));
+    const next = texts.map((t, at) => (at === i ? dateText(typed.trim()) : t));
     setTexts(next);
     say(next, i);
     onChange(next.map((t) => String(daySeconds(t) ?? "")));

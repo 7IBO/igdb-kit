@@ -8,7 +8,7 @@ import { constsOf, kitCode } from "./code";
 import { enumOf, enums, LONG, MEANT } from "./enums";
 import { LANGUAGES } from "./names-in";
 import { fieldOf } from "./schema";
-import { az } from "./tables";
+import { az, type RefRow, rowLabel, rowsOf } from "./tables";
 
 const read = (file: string) => Bun.file(`${import.meta.dir}/../public/${file}`).json();
 const consts = (await read("consts.json")) as Record<string, { name: string; keys: Record<string, string> }>;
@@ -38,15 +38,22 @@ test("the enums read from A to Z, their values by id, and those of a long one fr
   expect((await enumOf("genres"))?.first).toEqual([]);
 });
 
+test("the form of its page has its rows from the start, as the file read later gives them", async () => {
+  const rows = (await read("ref.json")) as Record<string, RefRow[]>;
+  const told = (r: RefRow) => [r.id, rowLabel(r), r.abbreviation || undefined, r.by, r.top];
+  for (const e of await enums()) {
+    const named = rows[e.table]?.filter((r) => e.values.some((v) => v.id === r.id)) ?? [];
+    expect([e.name, rowsOf(e).map(told)]).toEqual([e.name, named.map(told)]);
+  }
+});
+
 test("each opens on a query that compiles and asks for a value it has", async () => {
   const all = await enums();
   const examples = all.flatMap((e) =>
     e.uses.map(({ query, endpoint, field, only }) => {
       const at = (path: string) => fieldOf(endpoint, path);
       expect([e.name, at(field)?.endpoint]).toEqual([e.name, e.table]);
-      const id = only?.[0] ?? e.picked.id;
-      expect([e.name, query.where[0]?.values]).toEqual([e.name, [String(id)]]);
-      expect([e.name, e.asked.some((r) => r.id === id)]).toEqual([e.name, true]);
+      expect([e.name, query.where[0]?.values]).toEqual([e.name, [String(only?.[0] ?? e.picked.id)]]);
       const code = kitCode(query, at, constsOf(consts, at));
       expect(code).toContain(`${e.name}.`);
       return { key: e.name, doc: `@example\n\`\`\`ts\n${code}\n\`\`\`` };

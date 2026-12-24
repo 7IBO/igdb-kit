@@ -18,7 +18,7 @@ import type { Exchange } from "@/lib/exchanges";
 import { CLOSED, CLOSED_NOTE, fieldAt, type Schema } from "@/lib/links";
 import { KIT_FILTERS, opFor, secondsOf, valueError, valuesFor, valueText } from "@/lib/ops";
 import type { FieldInfo, Op, QueryState } from "@/lib/query";
-import { constants, type RefRow, refTables, rowLabel, schema } from "@/lib/tables";
+import { constants, type RefRow, refTables, rowLabel, rowsOf, schema } from "@/lib/tables";
 import { useAddress } from "./use-address";
 
 type Ctx = {
@@ -36,8 +36,8 @@ type Ctx = {
   field: (n: string) => FieldInfo | undefined;
   /** The fields of every table: undefined until they are read, null once they could not be. */
   tables: Schema | null | undefined;
-  /** The rows of each table with an enum, told apart in the same way. */
-  refs: Record<string, RefRow[]> | null | undefined;
+  /** The rows of the tables igdb-kit ships, those of the page's own from the start. */
+  refs: Record<string, RefRow[] | undefined>;
   constOf: ConstOf;
   /** The enum the page is about, the values its query asks for, and how to ask for another. */
   of?: EnumOf;
@@ -94,8 +94,6 @@ export type EnumOf = {
   by: "key" | "id";
   /** The ids a long one shows before the others. */
   first: number[];
-  /** The rows that the page's queries ask for. */
-  asked: RefRow[];
   translated: boolean;
   uses: Use[];
 };
@@ -127,7 +125,7 @@ export function Provider({
   const [s, setS] = useState(queries[0]);
   const here = openings.find((o) => o.query.endpoint === s.endpoint) ?? openings[0];
   const { fields, far, searchable, pointing } = here;
-  const [refs, setRefs] = useState<Ctx["refs"]>();
+  const [refs, setRefs] = useState<Ctx["refs"]>(() => (of ? { [of.table]: rowsOf(of) } : {}));
   const [ran, setRan] = useState(0);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -175,7 +173,7 @@ export function Provider({
   useEffect(() => {
     // Read again once the connection is back: what was read is kept, what failed is asked for.
     const load = () => {
-      refTables().then(setRefs);
+      refTables().then((r) => r && setRefs(r));
       schema().then(setAll);
       constants().then((c) => c && setConsts(c));
     };
@@ -303,8 +301,7 @@ export function Provider({
       KIT_FILTERS[s.endpoint]?.find((f) => f.name === n) ??
       (all ? fieldAt(all, s.endpoint, n) : undefined);
     const label = (endpoint: string, id: number) => {
-      const rows = refs?.[endpoint] ?? (endpoint === of?.table ? of.asked : undefined);
-      const r = rows?.find((x) => x.id === id);
+      const r = refs[endpoint]?.find((x) => x.id === id);
       return r ? rowLabel(r) : null;
     };
     return {

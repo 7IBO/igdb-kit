@@ -23,7 +23,7 @@ export class Failure extends Error {
 /** Longer than the docs server gives a run (RUN_MS in lib/kit-client), so its own words arrive first. */
 const WAIT_MS = 13_000;
 const UNREACHED = "The docs could not be reached. Check your connection and try again.";
-const DOWN = (status: number) => `The docs server failed, with status ${status}. Try again in a moment.`;
+const DOWN = (status: number) => `The docs server failed with status ${status}. Try again in a moment.`;
 const CROWDED = "Too many runs from your network. Try again in a few minutes.";
 const KEY_REFUSED =
   "Twitch refused your key: its Client ID or client secret is wrong, or the application was deleted.";

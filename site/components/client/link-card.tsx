@@ -77,7 +77,7 @@ export function LinkCard({
   // The one touched comes first, so that it is read without scrolling; those
   // IGDB deleted come last, once their names are back.
   const place = (id: number) => (id === link.id ? 0 : names && !failed && names.get(id) === null ? 2 : 1);
-  const ids = link.ids.slice(0, SHOWN).toSorted((a, b) => place(a) - place(b));
+  const ids = link.ids.slice(0, SHOWN).sort((a, b) => place(a) - place(b));
   const last = main.split(".").pop() as string;
   const image = last === "image_id";
   const what = main === "name" || /\.name$/.test(main) ? (many ? "their names" : "the name") : last;

@@ -50,7 +50,7 @@ export function Toc({ label, of }: { label: string; of: Section[] }) {
         ? named
         : end
           ? heads.at(-1)
-          : heads.findLast((h) => h.el && h.el.getBoundingClientRect().top <= 120);
+          : heads.filter((h) => h.el && h.el.getBoundingClientRect().top <= 120).at(-1);
       setAt((last || heads[0])?.section);
     };
     const later = () => {

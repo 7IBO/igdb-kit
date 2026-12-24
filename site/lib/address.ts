@@ -14,8 +14,10 @@ export type Value = {
   id: number;
   /** As a reader says it: PlayStation 5. */
   label: string;
-  /** Other names it answers to: PS5. */
-  also?: string;
+  /** Its short name: PS5. */
+  abbreviation?: string;
+  /** Who gives this age rating: PEGI. */
+  by?: string;
 };
 /** The rows that hold a value of an enum, and the field that says it. */
 export type Use = {
@@ -61,7 +63,7 @@ export function askFor(id: number, s: QueryState, openings: QueryState[], of: En
   const at = from.where.findIndex((c) => c.field === use.field);
   const number = from.where[at]?.id ?? nextId(from.where);
   const cond: Cond = { id: number, field: use.field, op: use.op, values: [String(id)] };
-  const where = at < 0 ? [cond, ...from.where] : from.where.with(at, cond);
+  const where = at < 0 ? [cond, ...from.where] : from.where.map((c, i) => (i === at ? cond : c));
   return { ...from, where, offset: 0 };
 }
 

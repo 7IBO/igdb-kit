@@ -144,7 +144,7 @@ const letters = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 /** The enums and their values, the ones people meet most first: two of them have a Europe. */
 async function values(): Promise<Item[]> {
   const onGames = (used: string[]) => Number(used[0]?.startsWith("games."));
-  const all = (await enums()).toSorted(
+  const all = [...(await enums())].sort(
     (a, b) => onGames(b.used) - onGames(a.used) || b.used.length - a.used.length,
   );
   return all.flatMap((e) => {
@@ -159,7 +159,7 @@ async function values(): Promise<Item[]> {
         in: `${e.table} · ${e.values.length} ${e.values.length > 1 ? "values" : "value"}`,
       },
       ...[...first, ...e.values.filter((v) => !first.includes(v))].map((v) => {
-        const also = [v.label, v.also].filter((x) => x !== undefined);
+        const also = [...new Set([v.label, v.abbreviation, v.by])].filter((x) => x !== undefined);
         // Its other names are shown where igdb-kit's does not say them already: PS5, not Twitch.
         const told = also.filter((x) => !letters(`${e.name}${v.key}`).includes(letters(x)));
         return {

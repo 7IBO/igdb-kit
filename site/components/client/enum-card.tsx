@@ -51,12 +51,12 @@ function Card({ of }: { of: EnumOf }) {
   const long = of.first.length > 0;
   const w = fold(text);
   const place = (v: Value) => {
-    const all = [v.key, nameOf(v), v.label, v.also ?? "", String(v.id)].map(fold);
+    const all = [v.key, nameOf(v), v.label, v.abbreviation ?? "", v.by ?? "", String(v.id)].map(fold);
     if (all.some((t) => t.startsWith(w))) return 0;
     if (all.some((t) => t.includes(` ${w}`))) return 1;
     return all.some((t) => t.includes(w)) ? 2 : -1;
   };
-  const sorted = of.values.toSorted((a, b) => compare[sort.by](a, b) * (sort.down ? -1 : 1));
+  const sorted = [...of.values].sort((a, b) => compare[sort.by](a, b) * (sort.down ? -1 : 1));
   const head = [...marked.filter((id) => !of.first.includes(id)), ...of.first];
   const short = long && !whole && !w;
   const shown = w

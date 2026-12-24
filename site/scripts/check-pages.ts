@@ -210,18 +210,25 @@ async function early(browser: Browser) {
 
 /** On a phone, one page of each kind keeps the height its HTML gives it: what loads later pushes nothing down. */
 async function still(browser: Browser) {
-  for (const path of ["/guides/queries", "/functions/search", "/reference/games", "/reference/platforms"]) {
+  for (const path of [
+    "/guides/queries",
+    "/functions/conditions",
+    "/reference/games",
+    "/reference/platforms",
+  ]) {
     const page = await browser.newPage(PHONE);
     const release = await hold(page);
     await page.goto(SITE + path, { waitUntil: "domcontentloaded" });
     // The font it is painted with is the one it keeps: another load can have the other.
     await page.waitForFunction(() => performance.getEntriesByType("paint").length > 0);
     const height = () => page.evaluate(() => document.documentElement.scrollHeight);
-    const first = await height();
+    const words = () => page.locator("#main").textContent();
+    const [first, said] = [await height(), await words()];
     release();
     await page.waitForLoadState("networkidle");
     const px = (await height()) - first;
     if (Math.abs(px) > 1) problems.push(`${path}: its height changes by ${px} px once it is ready`);
+    if ((await words()) !== said) problems.push(`${path}: its words change once it is ready`);
     await page.close();
   }
 }
@@ -248,9 +255,9 @@ async function guide(browser: Browser) {
 }
 
 /**
- * A reader's page. But for SCREEN, their browser has nothing of what the docs
- * and Base UI use when it is there, and that the oldest Safari Next.js
- * supports does not have.
+ * A reader's page. But for SCREEN, their browser has nothing of what the
+ * oldest ones Next.js supports lack, Safari 16.4 and Firefox 111: some of it
+ * the docs and Base UI use when it is there, the rest stops the page.
  */
 async function reader(browser: Browser, size: Size) {
   const page = await browser.newPage({ ...size, reducedMotion: "reduce" });
@@ -259,6 +266,8 @@ async function reader(browser: Browser, size: Size) {
       for (const name of ["navigation", "CloseWatcher"])
         Object.defineProperty(window, name, { value: undefined });
       Object.defineProperty(Element.prototype, "checkVisibility", { value: undefined });
+      for (const name of ["toSorted", "toReversed", "toSpliced", "with"])
+        Object.defineProperty(Array.prototype, name, { value: undefined });
       const supports = CSS.supports.bind(CSS) as (...asked: string[]) => boolean;
       CSS.supports = (...asked: string[]) => asked[0] !== "scrollbar-gutter" && supports(...asked);
     });

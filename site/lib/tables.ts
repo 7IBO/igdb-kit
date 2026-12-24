@@ -1,6 +1,7 @@
 // The files the browser reads once, on demand: the whole schema, for the
 // fields of linked tables, and the reference tables shipped with igdb-kit
 // (both written by scripts/prebuild.ts).
+import type { Value } from "./address";
 import type { Consts } from "./code";
 import type { Schema } from "./links";
 import { once } from "./once";
@@ -68,6 +69,8 @@ export type RefRow = {
   id: number;
   /** igdb-kit's name for it, where IGDB's has a typo or no capital. */
   label?: string;
+  /** A platform's: PS5. Some have none. */
+  abbreviation?: string | null;
   /** Who gives this age rating: PEGI. */
   by?: string;
   /** Its place among the most used of a long table, from 1. */
@@ -95,3 +98,8 @@ export function rowLabel(r: RefRow): string {
   const k = labelKey(r);
   return k ? (r[k] as string) : String(r.id);
 }
+/** The rows of the enum a page is about, as ref.json holds them: its form says PS5, not 167, before any file is read. */
+export const rowsOf = ({ values, first }: { values: Value[]; first: number[] }): RefRow[] =>
+  [...values]
+    .sort((a, b) => az.compare(a.key, b.key))
+    .map((v) => ({ ...v, top: first.indexOf(v.id) + 1 || undefined }));

@@ -280,7 +280,7 @@ export function endpointDescription(e: string): string {
   const order = USED[e] ?? [];
   const at = (r: RefRow) => order.indexOf(r.id) + 1 || 999;
   const names = own
-    ? own.toSorted((a, b) => at(a) - at(b)).map((r) => `${rowLabel(r)} ${r.id}`)
+    ? [...own].sort((a, b) => at(a) - at(b)).map((r) => `${rowLabel(r)} ${r.id}`)
     : fields(e)
         .filter((f) => !f.deprecated && !TECHNICAL.has(f.name))
         .sort(

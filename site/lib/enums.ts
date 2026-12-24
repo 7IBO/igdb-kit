@@ -30,8 +30,6 @@ export type Enum = {
   translated: boolean;
   /** The rows that hold a value, and a query for them. The first is the one its page opens on. */
   uses: (Use & { query: QueryState })[];
-  /** Its own rows that those queries ask for. */
-  asked: RefRow[];
 };
 
 /** Past this many values, a reader looks for a name, and a list no longer shows whole. */
@@ -64,8 +62,8 @@ function valuesOf(rows: RefRow[], keys: Record<string, string>): Value[] {
   return rows.flatMap((row) => {
     const key = keys[row.id];
     if (!key) return [];
-    const also = [row.abbreviation, row.by].filter((t) => typeof t === "string" && t !== key).join(" ");
-    return [{ key, id: row.id, label: rowLabel(row), ...(also ? { also } : {}) }];
+    const { id, abbreviation, by } = row;
+    return [{ key, id, label: rowLabel(row), ...(abbreviation && { abbreviation }), ...(by && { by }) }];
   });
 }
 
@@ -73,7 +71,7 @@ function valuesOf(rows: RefRow[], keys: Record<string, string>): Value[] {
 async function users() {
   const consts = await constants();
   const used = new Map<string, string[]>();
-  for (const endpoint of allEndpoints.toSorted((a, b) => Number(b === "games") - Number(a === "games")))
+  for (const endpoint of [...allEndpoints].sort((a, b) => Number(b === "games") - Number(a === "games")))
     for (const field of fields(endpoint))
       if (field.endpoint && consts[field.endpoint])
         used.set(field.endpoint, [...(used.get(field.endpoint) ?? []), `${endpoint}.${field.name}`]);
@@ -93,8 +91,8 @@ async function read(): Promise<Enum[]> {
       const long = all.length > LONG;
       // IGDB's own order goes from Released to Cancelled, or from the exact
       // day to the year; a long list is looked up by name.
-      const values = all.toSorted(long ? (a, b) => az.compare(a.key, b.key) : (a, b) => a.id - b.id);
-      const top = (rows[table] ?? []).filter((r) => r.top).toSorted((a, b) => (a.top ?? 0) - (b.top ?? 0));
+      const values = all.sort(long ? (a, b) => az.compare(a.key, b.key) : (a, b) => a.id - b.id);
+      const top = (rows[table] ?? []).filter((r) => r.top).sort((a, b) => (a.top ?? 0) - (b.top ?? 0));
       const named = (key: string | undefined) => values.find((v) => v.key === key);
       // The most used of a long list, the first of a short one.
       const picked =
@@ -128,15 +126,12 @@ async function read(): Promise<Enum[]> {
         values,
         by: long ? ("key" as const) : ("id" as const),
         first: long ? top.map((r) => r.id) : [],
-        asked: (rows[table] ?? []).filter((r) =>
-          uses.some((u) => u.query.where.some((c) => c.values.includes(String(r.id)))),
-        ),
         picked,
         translated: translated(table),
         uses,
       };
     })
-    .toSorted((a, b) => az.compare(a.name, b.name));
+    .sort((a, b) => az.compare(a.name, b.name));
 }
 let all: Promise<Enum[]> | undefined;
 

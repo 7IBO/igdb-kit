@@ -45,17 +45,14 @@ function ValueEditor({
   onChange: (v: string[]) => void;
   onError: (e: string | null) => void;
 }) {
-  const { field, refs, of } = useQ();
+  const { field, refs } = useQ();
   const f = field(c.field);
   if (!f || noValue(c.op)) return <div />;
-  const table = f.endpoint ? refs?.[f.endpoint] : undefined;
-  // Before the names are read, the page's own condition says PS5, not 167.
-  const rows = table ?? (refs === undefined && f.endpoint === of?.table ? of?.asked : undefined);
-  if (f.endpoint && rows) {
+  const table = f.endpoint ? refs[f.endpoint] : undefined;
+  if (f.endpoint && table) {
     return (
       <RefPicker
-        rows={rows}
-        whole={Boolean(table)}
+        rows={table}
         values={c.values}
         onChange={onChange}
         noun={singular(f.endpoint).replace(/_/g, " ")}

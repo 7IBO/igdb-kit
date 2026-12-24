@@ -28,7 +28,7 @@ export function pickField(select: string[], path: string): string[] {
   const inside = (p: string) => p.startsWith(`${path}.`);
   const at = select.findIndex((p) => inside(p) || broughtBy([path], p) !== null);
   const rest = select.filter((p) => !inside(p));
-  return slim(at < 0 ? [...rest, path] : rest.toSpliced(Math.min(at, rest.length), 0, path));
+  return slim(at < 0 ? [...rest, path] : [...rest.slice(0, at), path, ...rest.slice(at)]);
 }
 
 /** Whether a query asks for all of these, each by itself or by a field that brings it. */

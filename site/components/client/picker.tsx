@@ -11,7 +11,7 @@ function texts(r: RefRow) {
   const all = [
     rowLabel(r),
     ...(key ? [r[key] as string] : []),
-    ...(typeof r.abbreviation === "string" ? r.abbreviation.split(",") : []),
+    ...(r.abbreviation?.split(",") ?? []),
     ...(r.by ? [`${r.by} ${rowLabel(r)}`] : []),
   ].map(fold);
   const parts = all.flatMap(
@@ -28,19 +28,15 @@ function texts(r: RefRow) {
 const idsOf = (rows: RefRow[], name: string) =>
   rows.filter((r) => texts(r).includes(fold(name))).map((r) => r.id);
 
-function short(r: RefRow) {
-  if (r.by) return `${r.by} ${rowLabel(r)}`;
-  return (typeof r.abbreviation === "string" && r.abbreviation) || rowLabel(r);
-}
+const short = (r: RefRow) => (r.by ? `${r.by} ${rowLabel(r)}` : r.abbreviation || rowLabel(r));
 
 /** Beside a name: its short form, or who gives this age rating. */
 const hintOf = (r: RefRow) =>
-  r.by ?? (typeof r.abbreviation === "string" && r.abbreviation !== rowLabel(r) ? r.abbreviation : undefined);
+  r.by ?? (r.abbreviation && r.abbreviation !== rowLabel(r) ? r.abbreviation : undefined);
 
 /** The rows of a table igdb-kit ships, chosen by name; the query holds their ids. */
 export function RefPicker({
   rows,
-  whole,
   values,
   onChange,
   noun,
@@ -48,8 +44,6 @@ export function RefPicker({
   onError,
 }: {
   rows: RefRow[];
-  /** False until the table is read: only the rows of the values are known. */
-  whole: boolean;
   values: string[];
   onChange: (v: string[]) => void;
   noun: string;
@@ -67,12 +61,11 @@ export function RefPicker({
     return 2;
   };
   // Rows come from A to Z. A long table opens on its most used ones, under a heading that says so.
-  const listed = whole ? rows : [];
-  const top = listed.filter((r) => r.top).toSorted((a, b) => (a.top ?? 0) - (b.top ?? 0));
+  const top = rows.filter((r) => r.top).sort((a, b) => (a.top ?? 0) - (b.top ?? 0));
   const groups: { name?: string; rows: RefRow[] }[] = w
     ? [
         {
-          rows: listed
+          rows: rows
             .filter((r) => texts(r).some((t) => t.includes(w)))
             .map((r) => ({ r, n: score(r) }))
             .sort((a, b) => a.n - b.n)
@@ -82,9 +75,9 @@ export function RefPicker({
     : top.length
       ? [
           { name: "Most used", rows: top },
-          { name: "From A to Z", rows: listed },
+          { name: "From A to Z", rows },
         ]
-      : [{ rows: listed }];
+      : [{ rows }];
   const found = groups.some((g) => g.rows.length);
   const type = (t: string) => {
     setText(t);
@@ -120,12 +113,12 @@ export function RefPicker({
       onAdd={(v) => add([Number(v)])}
       onRemove={(v) => onChange(values.filter((x) => x !== v))}
       onEnter={() => {
-        const ids = idsOf(listed, text);
+        const ids = idsOf(rows, text);
         if (ids.length) add(ids);
-        else if (!found && whole) onError(`No ${noun} named "${text.trim()}": pick one from the list.`);
+        else if (!found) onError(`No ${noun} named "${text.trim()}": pick one from the list.`);
         return ids.length > 0;
       }}
-      empty={whole ? `No ${noun} holds "${text.trim()}".` : "Reading the names"}
+      empty={`No ${noun} holds "${text.trim()}".`}
       // One line per name; the id, which the code uses, shows for the row
       // under the pointer or the arrows.
       foot={(c) => (

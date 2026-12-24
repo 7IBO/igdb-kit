@@ -42,7 +42,7 @@ export function ordered(endpoint: string): Field[] {
     if (at >= 0) return at;
     return of.deprecated || filledOn(of) < RARE ? 2000 : 1000;
   };
-  const list = all.toSorted((a, b) => place(a) - place(b) || a.name.localeCompare(b.name));
+  const list = [...all].sort((a, b) => place(a) - place(b) || a.name.localeCompare(b.name));
   read.set(endpoint, list);
   return list;
 }
