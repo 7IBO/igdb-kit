@@ -47,7 +47,6 @@
   overflow-wrap: anywhere;
 }
 .cb-copy {
-  margin-left: auto;
   height: 24px;
   padding: 0 8px;
   border: 0;
@@ -107,15 +106,53 @@
 .prose .codeblock pre code {
   white-space: inherit;
 }
-/* Try it in a guide: the run button beside Copy, then the answer under the
-   code: the requests igdb-kit made, then the result. */
+/* The two actions of an example, in the order of the reference's: Copy, then
+   Try it at the end of the line, whose answer opens under the code. */
 .cb-tools {
   display: flex;
+  flex: none;
+  align-items: center;
   gap: 4px;
   margin-left: auto;
 }
-.cb-tools .cb-copy {
-  margin-left: 0;
+.cb-copy,
+.cb-run {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.cb-copy::after,
+.cb-run::after {
+  content: "";
+  flex: none;
+  background: currentColor;
+  mask: var(--sign) center / contain no-repeat;
+}
+.cb-run::after {
+  order: -1;
+  width: 10px;
+  height: 10px;
+}
+/* The signs of components/client/icons.tsx: the buttons are written with the page's text. */
+.cb-run {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 4v16l13-8z'/%3E%3C/svg%3E");
+}
+.cb-copy {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='12' height='12' rx='2'/%3E%3Cpath d='M5 15V5a2 2 0 0 1 2-2h8'/%3E%3C/svg%3E");
+}
+.cb-copy[data-copied="yes"] {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E");
+  color: var(--tx);
+}
+.cb-copy[data-copied="no"] {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E");
+  color: var(--err);
+}
+.cb-copy::after {
+  display: none;
+  width: 16px;
+  height: 16px;
 }
 .cb-run {
   height: 24px;
@@ -152,4 +189,115 @@
   color: var(--tx2);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The same request written each way, under tabs, here and on the reference.
+   The page's root says which one the reader chose, before the first paint: an
+   example that has not that one shows igdb-kit's. */
+.codeblock[data-ways] > .cb-head {
+  height: 48px;
+  padding: 0 8px;
+}
+.way:not([data-way="kit"]),
+:root[data-way="fetch"] [data-ways~="fetch"] > .way,
+:root[data-way="apicalypse"] [data-ways~="apicalypse"] > .way,
+:root[data-way="curl"] [data-ways~="curl"] > .way {
+  display: none;
+}
+:root[data-way="fetch"] [data-ways] > .way[data-way="fetch"],
+:root[data-way="apicalypse"] [data-ways] > .way[data-way="apicalypse"],
+:root[data-way="curl"] [data-ways] > .way[data-way="curl"] {
+  display: block;
+}
+/* Where the request goes, over its body. */
+.way-to {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 0;
+  font: 13px / 20px var(--font-geist-mono);
+  color: var(--tx3);
+}
+.prose .way-to a {
+  font-family: var(--font-geist-sans);
+  color: var(--tx3);
+}
+.prose .way-to a:hover {
+  color: var(--tx);
+}
+.prose .way-to + pre {
+  padding-top: 6px;
+}
+/* What a cache is for: each call, and what it costs. */
+.twice {
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.prose .twice p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--tx3);
+}
+.twice dl {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+.twice dl > div {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 24px;
+}
+.twice dt,
+.twice dd {
+  margin: 0;
+  color: var(--tx2);
+}
+.twice b {
+  font-weight: 500;
+  color: var(--tx);
+}
+
+@media (max-width: 480px) {
+  /* On a phone the tabs and the two actions hold on one line: the signs
+     alone, their words said to who hears the page. */
+  .codeblock > .cb-head,
+  .codeblock[data-ways] > .cb-head {
+    height: 44px;
+    padding-right: 6px;
+  }
+  .codeblock[data-ways] > .cb-head {
+    padding-left: 6px;
+  }
+  .cb-head > .seg button {
+    padding-inline: 10px;
+  }
+  .cb-copy,
+  .cb-run {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 8px;
+  }
+  .cb-run::after {
+    width: 12px;
+    height: 12px;
+  }
+  .cb-copy::after {
+    display: block;
+  }
+  .cb-tools button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (max-width: 345px) {
+  .cb-head > .seg button {
+    padding-inline: 6px;
+  }
 }

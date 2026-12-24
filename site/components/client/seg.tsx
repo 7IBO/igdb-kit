@@ -38,6 +38,9 @@ export function Seg<T extends string>({
         <button
           key={v}
           type="button"
+          // The code chosen is marked before React comes (lib/way.ts).
+          data-tab={v}
+          suppressHydrationWarning
           role="radio"
           aria-checked={v === value}
           tabIndex={v === (value ?? options[0]?.[0]) ? 0 : -1}

@@ -1,6 +1,7 @@
-// The files a guide gives, its blocks that open on a path (`// lib/igdb.ts`),
-// compiled together as the app they make: each block alone proves little when
-// one imports the other. In memory, at a folder that does not exist.
+// Code of the docs, compiled as its reader would, in memory, at a folder that
+// does not exist. The files a guide gives, its blocks that open on a path
+// (`// lib/igdb.ts`), go together as the app they make: each block alone
+// proves little when one imports the other.
 import path from "node:path";
 import ts from "typescript-5.9";
 
@@ -43,10 +44,16 @@ export const appFiles = (md: string) =>
 
 /** What the compiler says of the app a guide makes: nothing, when a reader can copy it whole. */
 export function appErrors(md: string): string[] {
-  const files = new Map([...appFiles(md)].map(([at, code]) => [ROOT + at, code]));
+  const files = appFiles(md);
   if (!files.size) return [];
-  files.set(`${ROOT}next.d.ts`, NEXT);
-  if (!files.has(`${ROOT}lib/igdb.ts`)) files.set(`${ROOT}lib/igdb.ts`, CLIENT);
+  files.set("next.d.ts", NEXT);
+  if (!files.has("lib/igdb.ts")) files.set("lib/igdb.ts", CLIENT);
+  return codeErrors(files);
+}
+
+/** What the compiler says of files, each by its path in the app. */
+export function codeErrors(app: Map<string, string>): string[] {
+  const files = new Map([...app].map(([at, code]) => [ROOT + at, code]));
   const host = ts.createCompilerHost(options);
   const { fileExists, readFile, getSourceFile } = host;
   host.directoryExists = undefined;

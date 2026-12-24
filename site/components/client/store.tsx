@@ -19,7 +19,9 @@ import { CLOSED, CLOSED_NOTE, fieldAt, type Schema } from "@/lib/links";
 import { KIT_FILTERS, opFor, secondsOf, valueError, valuesFor, valueText } from "@/lib/ops";
 import type { FieldInfo, Op, QueryState } from "@/lib/query";
 import { constants, type RefRow, refTables, rowLabel, rowsOf, schema } from "@/lib/tables";
+import { chooseWay } from "@/lib/way";
 import { useAddress } from "./use-address";
+import { useWay } from "./ways";
 
 type Ctx = {
   s: QueryState;
@@ -98,10 +100,9 @@ export type EnumOf = {
   uses: Use[];
 };
 type Src = "kit" | "raw";
-type Tab = "kit" | "apicalypse" | "curl" | "fetch";
+export const TABS = ["kit", "fetch", "apicalypse", "curl"] as const;
+export type Tab = (typeof TABS)[number];
 const C = createContext<Ctx | null>(null);
-/** The code a reader last chose, igdb-kit's or the raw API's: the next pages open on it too. */
-const last = { tab: "kit" as Tab };
 const CUT =
   "The query in this address could not be read: it was cut short, or changed by hand. This is the page's own query.";
 const OFFLINE =
@@ -129,20 +130,18 @@ export function Provider({
   const [ran, setRan] = useState(0);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
-  const [tab, setTabState] = useState(last.tab);
+  // The code the reader chose here or over an example: every page opens on it.
+  const way = useWay();
+  const tab = TABS.find((t) => t === way) ?? "kit";
   // The requests the last Try it sent, and the query they were for: the code
   // tabs show them when that query is still the one on screen.
   const [lastRun, setLastRun] = useState<LastRun | null>(null);
   // The code and the answer beside it speak of the same thing: igdb-kit's
   // code with igdb-kit's answer, a raw tab with IGDB's, whichever is chosen.
   const src: Src = tab === "kit" ? "kit" : "raw";
-  const setTab = useCallback((t: Tab) => {
-    last.tab = t;
-    setTabState(t);
-  }, []);
   const setSrc = useCallback(
-    (v: Src) => setTab(v === "kit" ? "kit" : tab === "kit" ? "apicalypse" : tab),
-    [setTab, tab],
+    (v: Src) => chooseWay(v === "kit" ? "kit" : tab === "kit" ? "apicalypse" : tab),
+    [tab],
   );
   const setError = useCallback(
     (id: number, e: string | null) => setErrors((x) => ((x[id] ?? null) === e ? x : { ...x, [id]: e })),
@@ -337,7 +336,7 @@ export function Provider({
       errors,
       setError,
       tab,
-      setTab,
+      setTab: chooseWay,
       src,
       setSrc,
       lastRun,
@@ -364,7 +363,6 @@ export function Provider({
     errors,
     setError,
     tab,
-    setTab,
     src,
     setSrc,
     lastRun,

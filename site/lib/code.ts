@@ -10,6 +10,9 @@ const MAIN_GAMES =
   "game_type = (0,2,4,8,9,10,11) & version_parent = null & themes != (42) & (game_status = null | game_status != (5,6,7))";
 
 const q = (s: string) => JSON.stringify(s);
+const camel = (t: string) => t.replace(/_(.)/g, (_, c) => c.toUpperCase());
+/** The variable that holds one row of a table: `releaseDate` for `release_dates`. */
+const oneOf = (endpoint: string) => camel(singular(endpoint));
 const num = (s: string) => (s.trim() === "" || Number.isNaN(Number(s)) ? null : Number(s));
 
 /** A value as igdb-kit takes it: a quoted name, a number, a date string. */
@@ -69,9 +72,8 @@ export function kitCode(s: QueryState, field: (n: string) => FieldInfo | undefin
     used.add(k.name);
     return `${k.name}.${k.key}`;
   };
-  const camel = (t: string) => t.replace(/_(.)/g, (_, c) => c.toUpperCase());
   const name =
-    s.returns === "count" ? "count" : s.returns === "first" ? camel(singular(s.endpoint)) : camel(s.endpoint);
+    s.returns === "count" ? "count" : s.returns === "first" ? oneOf(s.endpoint) : camel(s.endpoint);
   const head = `const ${name} = await igdb.${s.endpoint}`;
   const lines: string[] = [];
   if (s.returns !== "count") {
@@ -247,8 +249,19 @@ export function curlCode(s: Path, body: string) {
   ].join("\n");
 }
 
+/** A body as the code writes it: between backquotes when it holds a quote, which would need a backslash. */
+const quoted = (body: string) => (body.includes('"') ? `\`${inTemplate(body)}\`` : JSON.stringify(body));
+
+/** Reads what igdb-kit gives from the answer: its rows, the first one, or a count. */
+function readAnswer(s: Path) {
+  if (s.returns === "count") return ["const { count } = await res.json();"];
+  if (s.returns === "first") return [`const [${oneOf(s.endpoint)}] = await res.json();`];
+  const rows = "const data = await res.json();";
+  return s.returns === "total" ? [rows, 'const total = Number(res.headers.get("x-count"));'] : [rows];
+}
+
 /** `n` is the number of a request among several, `text` its body when it is more than a plain string. */
-export function fetchCode(s: Path, body: string, n = "", text = JSON.stringify(oneLine(body))) {
+export function fetchCode(s: Path, body: string, n = "", text = quoted(oneLine(body))) {
   return [
     `const res${n} = await fetch("https://api.igdb.com/v4/${pathOf(s)}", {`,
     `  method: "POST",`,
@@ -258,7 +271,7 @@ export function fetchCode(s: Path, body: string, n = "", text = JSON.stringify(o
     `  },`,
     `  body: ${text},`,
     `});`,
-    `const data${n} = await res${n}.json();`,
+    ...(n ? [`const data${n} = await res${n}.json();`] : readAnswer(s)),
   ].join("\n");
 }
 
@@ -318,7 +331,7 @@ export const EMPTY_BODY = "// No body: IGDB counts every row.";
 export function highlight(code: string) {
   const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const re =
-    /((?<!:)\/\/[^\n]*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|(?<![.\w])(const|await|new|import|from|return|async|function|fields|where|sort|limit|offset|curl)(?![\w(])|\b(\d+(?:\.\d+)?)\b|([A-Za-z_$][\w$]*)(?=\()|([{}()[\];,.=>&|!~*:<-])/g;
+    /((?<!:)\/\/[^\n]*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|(?<![.\w])(const|await|new|import|from|return|async|function|fields|where|sort|limit|offset|curl|search(?= ")|exclude(?= \w)|query(?= [\w/]+ "))(?![\w(])|\b(\d+(?:\.\d+)?)\b|([A-Za-z_$][\w$]*)(?=\()|([{}()[\];,.=>&|!~*:<-])/g;
   let out = "";
   let last = 0;
   for (const m of code.matchAll(re)) {

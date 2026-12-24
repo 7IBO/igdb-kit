@@ -6,6 +6,7 @@ import { pages } from "@/lib/search-index";
 import { HOME } from "@/lib/seo";
 import { showLine } from "@/lib/show-line";
 import { NAME, OPEN, SITE } from "@/lib/site";
+import { markWays, openWay, WAY } from "@/lib/way";
 import { mono, sans } from "./fonts";
 import "./globals.css";
 
@@ -19,21 +20,24 @@ export const metadata: Metadata = {
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
+    // The code the reader chose is said on it before React comes.
+    <html lang="en" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <body>
         <script
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: our own function, as text
-          dangerouslySetInnerHTML={{ __html: `(${holdClicks})()` }}
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: our own functions, as text
+          dangerouslySetInnerHTML={{ __html: `(${openWay})("${WAY}");(${holdClicks})()` }}
         />
         <a className="skip" href="#main">
           Skip to content
         </a>
         <TopBar version={KIT.version} items={await pages()} />
         {children}
-        {/* Before the first paint: the menu opens on the line of the page, with no jump once React runs. */}
+        {/* Before the first paint: the menu opens on the line of the page, each example on the code chosen. */}
         <script
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: our own function, as text
-          dangerouslySetInnerHTML={{ __html: `(${showLine})(document.querySelector(".side"))` }}
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: our own functions, as text
+          dangerouslySetInnerHTML={{
+            __html: `(${showLine})(document.querySelector(".side"));(${markWays})()`,
+          }}
         />
       </body>
     </html>

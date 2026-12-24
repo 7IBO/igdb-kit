@@ -1,7 +1,9 @@
-// The examples of igdb-kit's comments that Try it runs, written as a module.
+// The examples that Try it runs, written as modules: those of igdb-kit's comments, and the code by hand.
 import ts from "typescript-5.9";
 import { comments, compiled, importOf } from "../../packages/igdb-kit/scripts/functions/examples.ts";
 import { flat } from "../../packages/igdb-kit/scripts/functions/tsdoc.ts";
+import { BY_HAND } from "../lib/by-hand.ts";
+import { KEPT } from "../lib/ways.ts";
 
 /**
  * The examples that read IGDB, as a module the docs' server runs: Try it on
@@ -50,6 +52,25 @@ import type { IGDBClient } from "../../packages/igdb-kit/src/index";
 ${[...names.values()].join("\n")}
 
 export const EXAMPLES: Record<string, { code: string; run: (igdb: IGDBClient) => Promise<unknown> }> = {
+${runs.join("\n")}
+};
+`;
+}
+
+/**
+ * The code by hand of the examples that igdb-kit asks for otherwise, as a
+ * module the docs' server runs: under its tab, Try it answers what this code
+ * gets from IGDB, in its own requests.
+ */
+export function byHand(): string {
+  const runs = Object.entries(KEPT)
+    .filter(([, kept]) => kept.apart)
+    .map(([name]) => `  ${JSON.stringify(name)}: async (fetch) => {\n${BY_HAND[name]?.code}\n  },`);
+  return `// Written by scripts/prebuild.ts from lib/by-hand.ts, whose test checks its types.
+// @ts-nocheck
+type Fetch = (url: string, init: RequestInit & { body: string }) => Promise<Response>;
+
+export const HANDS: Record<string, (fetch: Fetch) => Promise<void>> = {
 ${runs.join("\n")}
 };
 `;

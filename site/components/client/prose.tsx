@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useRef } from "react";
 import { isFile } from "./page-link";
 import { useRuns } from "./runs";
+import { useWays } from "./ways";
 
 /** The other page of the docs that a link of the text leads to, if it does. */
 function pageOf(at: EventTarget) {
@@ -13,15 +14,23 @@ function pageOf(at: EventTarget) {
 
 /** Copies an example's code, and says on its button whether it could: a browser can refuse. */
 async function copyCode(button: HTMLElement) {
+  const block = button.closest<HTMLElement>(".codeblock");
+  // Under tabs, the one that is shown.
+  const ways = [...(block?.querySelectorAll<HTMLElement>(".way") ?? [])];
+  const code = (ways.find((w) => w.offsetParent) ?? block)?.dataset.code ?? "";
+  const say = (word: string, copied?: "yes" | "no") => {
+    (button.firstElementChild as HTMLElement).textContent = word;
+    button.setAttribute("aria-label", copied ? word : "Copy the code");
+    if (copied) button.dataset.copied = copied;
+    else delete button.dataset.copied;
+  };
   try {
-    await navigator.clipboard.writeText(button.closest<HTMLElement>(".codeblock")?.dataset.code ?? "");
-    button.textContent = "Copied";
+    await navigator.clipboard.writeText(code);
+    say("Copied", "yes");
   } catch {
-    button.textContent = "Not copied";
+    say("Not copied", "no");
   }
-  setTimeout(() => {
-    button.textContent = "Copy";
-  }, 1500);
+  setTimeout(() => say("Copy"), 1500);
 }
 
 /**
@@ -32,7 +41,10 @@ export function Prose({ html }: { html: string }) {
   const router = useRouter();
   const ref = useRef<HTMLElement>(null);
   const { run, answers } = useRuns(ref);
+  const { choose, move } = useWays();
   const click = (e: React.MouseEvent) => {
+    const tab = (e.target as HTMLElement).closest<HTMLElement>("[data-tab]");
+    if (tab) return choose(tab);
     const example = (e.target as HTMLElement).closest<HTMLElement>(".cb-run");
     if (example) return void run(example);
     const copy = (e.target as HTMLElement).closest<HTMLElement>(".cb-copy");
@@ -44,11 +56,13 @@ export function Prose({ html }: { html: string }) {
   };
   return (
     <>
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: links and buttons keep their own keyboard behaviour */}
       <article
         ref={ref}
         className="prose"
+        // The code chosen is marked over each example before React comes.
+        suppressHydrationWarning
         onClick={click}
+        onKeyDown={move}
         onPointerOver={(e) => {
           const page = pageOf(e.target);
           if (page) router.prefetch(page);

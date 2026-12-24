@@ -8,7 +8,7 @@
       "!**/.next",
       "!site/public",
       "!site/data",
-      "!site/lib/examples.gen.ts",
+      "!site/lib/*.gen.ts",
       "!packages/igdb-kit/src/generated",
       "!packages/igdb-kit/codegen",
       "!**/*.md"
