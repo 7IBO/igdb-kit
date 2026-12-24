@@ -29,7 +29,7 @@ Every query has `findBy()`. `QueryOf<"release_dates">` names the type of an endp
 
 - A method that returns an endpoint's rows is on that endpoint, even when it reads others along the way: `igdb.games.popular()`, `igdb.release_dates.findByGames()`.
 - The rest is on the client: `igdb.batch()`, `igdb.searchAll()`, `igdb.expand()`, `igdb.popularitySnapshot()`.
-- Helpers that send no request are in `igdb-kit/game`. Those over the rows of a client method sit beside it in `igdb-kit`, such as `rankChanges()` over `popularitySnapshot()`.
+- Functions that send no request are in `igdb-kit/game`. Those over the rows of a client method sit beside it in `igdb-kit`, such as `rankChanges()` over `popularitySnapshot()`.
 - The schema as data is in `igdb-kit/schema`. Server pieces are in `igdb-kit/proxy`, `igdb-kit/redis` and `igdb-kit/webhooks`.
 
 ## Laziness
@@ -47,7 +47,7 @@ The methods that return a task: `findByIds()`, `findByGames()`, `findBy()`, `fin
 
 | Option | Means |
 |---|---|
-| `limit` | The number of results: 10 by default, 500 at most. `popularitySnapshot()` takes it per metric. |
+| `limit` | The number of results: 10 by default, 500 at most. `match()` gives 5 by default, `releases()` the whole window. `popularitySnapshot()` takes it per measure. |
 | `offset` | The results to skip. |
 | `pageSize` | The rows of one page read by `iterate()`. |
 | `concurrency` | The pages `sync()` requests at once. |
@@ -77,7 +77,7 @@ IGDB's ids everywhere, in options and in computed objects, written with igdb-kit
 
 ## Read-only rows
 
-Identical queries sent at the same time share one response, so treat rows as read-only. igdb-kit never changes a row it received.
+Identical queries sent at the same time share one answer, so treat rows as read-only. igdb-kit never changes a row it received.
 
 ## Errors
 
@@ -95,5 +95,5 @@ A renamed method or option, or a replaced way to pass options, keeps working for
 
 ## Next
 
-- [Functions](../functions.md): each one with its options and what it returns
+- [Functions](../functions.md): every one in a line, by what it is for
 - [Queries](queries.md): these rules at work, from `select()` to `limit()`

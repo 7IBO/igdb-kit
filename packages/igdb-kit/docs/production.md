@@ -38,12 +38,12 @@ export const igdb = createIGDB({
 
 ## Serverless
 
-A serverless function starts often, and each start would ask Twitch for a new token, when a key keeps 25 at most. Keep the token in a store that every instance reads, here [Upstash](https://upstash.com):
+A serverless function starts often, in several copies. Each would ask Twitch for a new token, when a key keeps 25 at most, and send 4 requests a second of its own. Share the token and the queue through a store that all of them read, here [Upstash](https://upstash.com):
 
 ```ts
 import { Redis } from "@upstash/redis";
 import { createIGDB } from "igdb-kit";
-import { redisCache, redisTokenStore } from "igdb-kit/redis";
+import { redisCache, redisLimiter, redisTokenStore } from "igdb-kit/redis";
 
 const redis = Redis.fromEnv();
 const send = (args: string[]) => redis.exec(args as [string, ...string[]]);
@@ -52,6 +52,7 @@ export const igdb = createIGDB({
   clientId,
   clientSecret,
   tokenStore: redisTokenStore(send, { clientId }),
+  limiter: redisLimiter(send, { clientId }),
   cache: redisCache(send),
 });
 ```
@@ -103,7 +104,7 @@ const igdb = createIGDB({
 });
 ```
 
-`onAuthError` is the one to be told of: Twitch refuses the key, often because its secret was changed. When `expiresAt` is a date, your app still works until then.
+Set an alert on `onAuthError` first: Twitch refuses the key, often because its secret was changed. `expiresAt` says until when your app still works, in milliseconds, or is `null` when it no longer does.
 
 ## Next
 

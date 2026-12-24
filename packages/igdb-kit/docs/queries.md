@@ -83,7 +83,7 @@ Your editor lists the operators of a field after its dot. All of them are in [Co
 
 ### By name
 
-`Platform.PlayStation5` or `Genre.Adventure`: igdb-kit names IGDB's fixed values ([Enums](../functions.md#enums)). For the others (companies, franchises, keywords), or for a name that a user typed, there is `named()`:
+`Platform.PlayStation5` or `Genre.Adventure`: igdb-kit names IGDB's fixed values ([Enums](../functions.md#enums)). For the others (companies, franchises, keywords), or for a name that a visitor typed, there is `named()`:
 
 ```ts
 igdb.games.where((g) => g.platforms.named("PS5", "Switch"));
@@ -96,7 +96,7 @@ igdb-kit asks IGDB for the id, keeps it for a day, and filters on it. A name tha
 
 | Filter | Keeps |
 |---|---|
-| `g.mainGames()` | full games, and expansions such as Blood and Wine: no DLC, mod, bundle or edition |
+| `g.mainGames()` | full games, and expansions such as Blood and Wine: no DLC, mod, bundle or edition, no erotic game, and none that is cancelled, offline or only a rumor |
 | `g.developedBy("FromSoftware")` | the games of a studio, by its whole name or its id |
 | `g.publishedBy("Nintendo")` | the games of a publisher |
 | `g.releasedIn({ platforms: Platform.NintendoSwitch, from: "2026-01-01" })` | those released on a platform, in a region, between two dates |

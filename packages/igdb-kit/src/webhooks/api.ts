@@ -80,7 +80,7 @@ export interface EnsureWebhooksOptions<N extends EndpointName> {
   routes?: readonly { readonly endpoint: N; readonly operation: WebhookOperation }[] | undefined;
 }
 
-/** Registers, lists and removes the webhooks of your Twitch app. */
+/** Registers, lists and removes the webhooks of your Twitch application. */
 export class Webhooks {
   /** @internal */
   constructor(private readonly request: WebhookRequest) {}
@@ -137,7 +137,7 @@ export class Webhooks {
   }
 
   /**
-   * Every webhook of your Twitch app, those IGDB deactivated included.
+   * Every webhook of your Twitch application, those IGDB deactivated included.
    *
    * ```ts
    * const off = (await igdb.webhooks.list()).filter((hook) => !hook.active);

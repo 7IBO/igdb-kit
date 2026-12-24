@@ -224,7 +224,7 @@ Registering webhooks with `igdb.webhooks`, and receiving what IGDB sends. From `
 
 - `ensure()`: Registers every endpoint and operation on one handler, adding `?endpoint=…&operation=…` to its URL.
 - `register()`: Registers a webhook.
-- `list()`: Every webhook of your Twitch app, those IGDB deactivated included.
+- `list()`: Every webhook of your Twitch application, those IGDB deactivated included.
 - `get()`: One webhook by its id, or null.
 - `test()`: Asks IGDB to send the row `entityId` to the webhook now.
 - `delete()`: Removes a webhook.

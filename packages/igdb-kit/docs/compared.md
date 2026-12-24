@@ -23,7 +23,7 @@ You can call IGDB without igdb-kit, from any language: [The raw API](raw-api.md)
 | An id: PlayStation 5 is 167 | Look for it in `platforms`, and copy it | [34 enums](queries.md#by-name), such as `Platform` |
 | A name: “The Witcher” | A first request, for its id | `g.franchises.named("The Witcher")` |
 | A date | A number of seconds | [`"2026-01-01"`](queries.md#dates), or a `Date` |
-| A field that IGDB replaced | `category = 0` gives nothing, and no error | It does not compile, and [says which one to use](raw-api.md#replaced-fields) |
+| A field that IGDB replaced | `category = 0` gives nothing, and no error | It does not compile: [the list of replaced fields](raw-api.md#replaced-fields) gives the new one |
 | Games without DLCs, mods and editions | Conditions on `game_type`, `version_parent`, `themes` and `game_status` | [`g.mainGames()`](queries.md#filters-made-for-games) |
 | A page and the total | Read the `x-count` header | [`withCount()`](queries.md#reading-results) |
 | Every row | Pages, and an id to start each one from | [`iterate()`](queries.md#reading-results) |
@@ -36,7 +36,7 @@ You can call IGDB without igdb-kit, from any language: [The raw API](raw-api.md)
 | The games of a Steam library | A query on `external_games`, 500 ids at a time | [`findByExternalIds()`](finding-games.md#ids-from-a-store) |
 | A game from its title in a store | Search, then compare the titles | [`match()`](finding-games.md#a-title-alone), with a score |
 | Its DLCs, editions and series | Six queries | [`family()`](linked-data.md#dlcs-editions-and-series), in one request |
-| The games of a studio | 3 seconds for FromSoftware, no answer for Nintendo | [`catalog()`](linked-data.md#the-games-of-a-series-or-a-studio): 0.1 and 1.6 seconds |
+| The games of a studio | Look for its id, then read pages of 500 | [`catalog()`](linked-data.md#the-games-of-a-series-or-a-studio): all of them in one call, each with the studio's role |
 | The most played | Read the scores, then the games | [`popular()`](popularity.md) |
 | A release calendar | Several dates for each game, to put in order | [`releases()`](releases.md), one line for a game |
 | A date, a studio or a store to show | Pick the right rows, and name their values | [The functions of a game page](display.md) |
@@ -48,7 +48,7 @@ You can call IGDB without igdb-kit, from any language: [The raw API](raw-api.md)
 
 - **To install**: Node.js 20 or later, or Bun. No other package comes with it, and its license is MIT.
 - **To load**: 36 KB compressed, on your server. In a browser, `imageUrl()` alone takes less than 1 KB, and all the functions of [A game page](display.md) 15 KB.
-- **To leave**: `toApicalypse()` gives the text of any query, ready for the raw API. `igdb.raw()` does the reverse, and sends yours as it is.
+- **To leave**: `toApicalypse()` gives the text of a query, for the raw API. Only a name given to `named()` has to be replaced by its id. `igdb.raw()` does the reverse, and sends yours as it is.
 
 ## Next
 

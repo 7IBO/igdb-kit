@@ -10,7 +10,7 @@ IGDB limits what one key can ask. igdb-kit keeps to these limits by itself: send
 | 10 queries in one request | Groups the queries sent together |
 | 500 rows in an answer | Reads the next pages with `iterate()` and `findByIds()` |
 | 10 MB in an answer | Keeps its groups and its pages smaller |
-| 27 seconds of work on a query | Reads a page that takes too long again, in two halves |
+| 27 seconds of work on a query | Throws a `QueryTimeoutError`. A page of `iterate()` that is too long to build is read again in two halves |
 | 25 tokens alive for one key | Keeps one, and renews it before it ends |
 
 The limits belong to the key: two servers share them ([Several servers](production.md#several-servers)).
@@ -50,7 +50,7 @@ To keep every answer, give `cacheTtlMs` to `createIGDB()`. `cache(false)` then l
 
 ## Errors
 
-Every error of IGDB, of Twitch and of igdb-kit is an `IGDBError`:
+Every error of a request is an `IGDBError`, whether IGDB, Twitch or igdb-kit refuses it:
 
 ```ts
 import { IGDBError } from "igdb-kit";

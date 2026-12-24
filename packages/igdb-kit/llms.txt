@@ -37,7 +37,7 @@ const games = await igdb.games
 - A search box, in any language: `igdb.searchAll("zelda")`. [Finding games](docs/finding-games.md)
 - Games from their Steam, GOG or Epic ids: `igdb.games.select("name").findByExternalIds(ExternalGameSource.Steam, ["292030"])`. [Finding games](docs/finding-games.md), and [PlayStation ids](docs/playstation.md)
 - Games from store titles: `igdb.games.select("name").match({ name: "DARK SOULS™ III", platforms: ["PS4"] })`. [Finding games](docs/finding-games.md)
-- A game page, with its date, studios, stores and images: the helpers of `igdb-kit/game`. [A game page](docs/display.md)
+- A game page, with its date, studios, stores and images: the functions of `igdb-kit/game`. [A game page](docs/display.md)
 - A release calendar: `igdb.games.select("name").releases({ from: "2027-01-01", to: "2027-02-01" })`. [Release calendar](docs/releases.md)
 - What people play now: `igdb.games.select("name").popular(PopularityType.IGDBPlaying)`. [Popularity](docs/popularity.md)
 - The DLCs, editions and remakes of a game: `igdb.games.select("name").family(1942)`. [Linked data](docs/linked-data.md)
@@ -55,7 +55,7 @@ const games = await igdb.games
 - [A game page](docs/display.md): one query to a page, with its date, studios, stores, score, images and logo
 - [Finding games](docs/finding-games.md): a search box, ids from a store, a title alone
 - [PlayStation ids](docs/playstation.md): from a concept or a title id (PPSA, CUSA) to the game
-- [Release calendar](docs/releases.md): `releases()`, date precision, regions and statuses
+- [Release calendar](docs/releases.md): a page for each month with `releases()`, and which dates count
 - [Popularity](docs/popularity.md): rankings, and what climbed or fell between two days
 - [Languages](docs/languages.md): everything that follows a locale, and IGDB's labels in nine languages
 - [Queries](docs/queries.md): fields, filters, relations by name, named ids, dates, reading and paging
