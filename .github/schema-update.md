@@ -1,8 +1,9 @@
 # Finishing the weekly schema update
 
 Each Monday at 06:00 UTC (GitHub often starts it hours later), `.github/workflows/schema.yml` downloads
-IGDB's `igdbapi.proto` and reference tables, refreshes the field descriptions from IGDB's API docs, regenerates `src/generated` and `igdb.md`, runs the field audit and
-the unit tests on the fresh tables, and opens or updates the pull request
+IGDB's `igdbapi.proto` and reference tables, refreshes the field descriptions from IGDB's API docs,
+regenerates `src/generated`, `igdb.md` and `functions.md`, runs the field audit and the unit tests on
+the fresh tables, and opens or updates the pull request
 "Update IGDB schema: <what changed>" (branch `chore/schema-update`), whose title and first line say
 what changed for a user. The pull request's `ci` check comes from the same workflow
 (`verify-bot-pr.yml`), which runs the main checks on it; its own CI runs wait for an approval that is
@@ -68,7 +69,8 @@ the session has no working credentials, rely on the report in the pull request's
   type narrows or loses a field (igdb-kit is in 0.x). A pull request that changes nothing users see
   (a section IGDB moved on its docs page) gets an empty changeset instead: `bunx changeset --empty`.
   Either way there is a commit to push.
-- Run the checks of CI's main job, plus the type tests: `bun run lint && bun run codegen && git diff --exit-code packages/igdb-kit && bun run typecheck && bun run test && bun run test:types && bun run build && bun run --filter igdb-kit lint:package`.
+- Commit, then run the checks of CI's main job, plus the type tests (`git diff --exit-code` stops on any change not
+  committed, not only on what codegen writes): `bun run lint && bun run codegen && git diff --exit-code packages/igdb-kit && bun run typecheck && bun run test && bun run test:types && bun run build && bun run --filter igdb-kit lint:package`.
 - Two independent reviews by agents that did not write the fixes, always, regenerated files alone
   included (a removed field narrows a public type without any fix), on the local diff before the
   push. Fix what they find, then write the reviews in the pull request's body with an answer to each

@@ -184,7 +184,7 @@ function byDate(a: ReleaseDetails, b: ReleaseDetails): number {
 }
 
 /**
- * One release per region, sorted by date, as in "Japan: Jun 24, 2021 · Worldwide: Sep 17, 2020".
+ * One release per region, sorted by date.
  *
  * ```ts
  * const game = await igdb.games
@@ -194,7 +194,8 @@ function byDate(a: ReleaseDetails, b: ReleaseDetails): number {
  * releases.map((r) => [r.region, r.human]); // [[8, "Mar 03, 2017"], [10, "Oct 25, 2022"]]
  * ```
  *
- * It is for a game that came out on other dates in other regions. Each is chosen as
+ * It is for a game that came out on other dates in other regions, as in "Japan: Jun 24, 2021 ·
+ * Worldwide: Sep 17, 2020". Each is chosen as
  * {@link releaseDate} does within its region, worldwide rows being a region of their own. A region
  * with only cancelled or offline dates is left out unless `statuses` asks for them.
  */

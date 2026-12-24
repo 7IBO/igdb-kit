@@ -1239,7 +1239,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
 
   /**
    * The most popular games by one PopScore type, such as `PopularityType.IGDBPlaying` or
-   * `PopularityType.Steam24hrPeakPlayers`, each with its score.
+   * `PopularityType.SteamGlobalTopSellers`, each with its score.
    *
    * ```ts
    * const [top] = await igdb.games

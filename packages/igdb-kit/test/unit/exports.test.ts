@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 // Every value the package exports is named in the README, in functions.md or in a guide, so that a
 // feature added without its docs fails here rather than staying unknown. functions.md is written from
-// the comments (bun scripts/functions-file.ts in site/). What is left out on purpose says why.
+// the comments (bun run codegen). What is left out on purpose says why.
 const root = join(import.meta.dir, "../..");
 const docs = ["README.md", "functions.md", ...readdirSync(join(root, "docs")).map((f) => `docs/${f}`)]
   .map((f) => readFileSync(join(root, f), "utf8"))

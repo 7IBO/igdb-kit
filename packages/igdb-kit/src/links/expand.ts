@@ -4,8 +4,8 @@ import { type ExecuteOptions, MAX_LIMIT, type Query, toId } from "../query/query
 import type { Prettify } from "../query/types";
 
 /**
- * Reference endpoints: small, and they rarely change (measured October 2026: 220 platforms, 28
- * languages, 23 genres, 3 regions…, all under 500 rows). `expand()` reads them whole once and keeps
+ * The endpoints whose rows rarely change, each small enough for one request (measured October 2026: 220
+ * platforms, 28 languages, 23 genres, 3 regions…). `expand()` reads them whole once and keeps
  * them in the client's cache, so expanding their ids usually costs no request.
  */
 export const REFERENCE_ENDPOINTS: ReadonlySet<EndpointName> = new Set<EndpointName>([

@@ -1,4 +1,5 @@
-// Generates src/generated/schema.ts from the official protobuf schema merged with the parsed API docs.
+// Generates src/generated from the official protobuf schema merged with the parsed API docs, igdb.md and
+// the replaced fields of docs/raw-api.md from the same facts, and functions.md from the source's comments.
 //
 //   bun scripts/codegen.ts            regenerate from the committed codegen/igdbapi.proto
 //   bun scripts/codegen.ts --fetch    download the latest proto first
@@ -19,6 +20,7 @@ const outPath = join(root, "src/generated/schema.ts");
 const fieldsPath = join(root, "src/generated/fields.ts");
 const guidePath = join(root, "docs/raw-api.md");
 const markdownPath = join(root, "igdb.md");
+const functionsPath = join(root, "functions.md");
 
 const referencePath = join(root, "codegen/reference-tables.json");
 /**
@@ -688,6 +690,9 @@ const markdown = igdbMarkdown(guide, {
   closed: Object.values(TIER_RESTRICTED),
 });
 writeFileSync(markdownPath, markdown);
+// Last, and loaded here: it reads the comments of the source, the schema just written included.
+const { functionsMarkdown } = await import("./functions-md");
+writeFileSync(functionsPath, functionsMarkdown());
 console.log(
   `Wrote ${outPath}: ${messages.size} entities, ${endpointOf.size} endpoints, ${usedEnums.size} enums (${(out.length / 1024).toFixed(0)} KB)`,
 );

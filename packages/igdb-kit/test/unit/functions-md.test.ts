@@ -1,0 +1,88 @@
+import { expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { type Entry, keyOf, summary } from "../../scripts/functions/entry";
+import { exampleErrors, notImported } from "../../scripts/functions/examples";
+import { functions } from "../../scripts/functions/read";
+import { LEFT_OUT, TOPICS } from "../../scripts/functions/topics";
+import { functionsMarkdown } from "../../scripts/functions-md";
+import * as kit from "../../src/index";
+
+// functions.md, and what the docs site shows of each function, are written from the comments of the
+// source: these tests hold the comments.
+const root = join(import.meta.dir, "../..");
+const read = (file: string) => readFileSync(join(root, file), "utf8").replace(/\r\n/g, "\n");
+
+const all = functions();
+const items = TOPICS.flatMap((g) => g.topics.flatMap((t) => t.items.flatMap((i) => i.split(" "))));
+const covered = (e: Entry, by: string[]) =>
+  by.includes(keyOf(e)) || (e.of !== undefined && by.includes(`${e.of}.*`));
+const told = all.filter((e) => covered(e, items));
+
+test("every function and method is under one topic, or left out for a reason", () => {
+  const left = Object.keys(LEFT_OUT);
+  expect(all.filter((e) => !covered(e, items) && !covered(e, left)).map(keyOf)).toEqual([]);
+  expect(items.filter((i, at) => items.indexOf(i) !== at)).toEqual([]);
+  // Nothing named that is gone.
+  const known = new Set(all.flatMap((e) => [keyOf(e), `${e.of}.*`]));
+  expect([...items, ...left].filter((i) => !known.has(i))).toEqual([]);
+});
+
+test("functions.md is written from the comments of today", () => {
+  // After a change of a comment: bun run codegen
+  expect(read("functions.md")).toBe(functionsMarkdown());
+});
+
+test("every function says what it does, in a first sentence that stands alone", () => {
+  expect(told.filter((e) => !e.doc && !e.deprecated).map(keyOf)).toEqual([]);
+  // The code, the parentheses and the quotes it opens are closed, and it does not stop on a colon.
+  const open = (t: string) =>
+    t.split("`").length % 2 === 0 ||
+    t.split('"').length % 2 === 0 ||
+    t.split("(").length !== t.split(")").length ||
+    /[:,]\.$/.test(t);
+  expect(
+    told
+      .filter((e) => e.doc)
+      .map(summary)
+      .filter(open),
+  ).toEqual([]);
+  expect(summary(told.find((e) => e.name === "releaseDate") as Entry)).toBe(
+    "The release date to show for a game, with its precision and status.",
+  );
+});
+
+test("every option and every key of an answer says what it is", () => {
+  const empty = told
+    .filter((e) => !/Filter$/.test(e.of ?? ""))
+    .flatMap((e) =>
+      [...e.params.flatMap((p) => p.members ?? []), ...(e.givesName === "QueryOf" ? [] : (e.gives ?? []))]
+        .filter((m) => !m.doc)
+        .map((m) => `${keyOf(e)} ${m.name}`),
+    );
+  expect(empty).toEqual([]);
+});
+
+test("an enum's value named in a comment is one igdb-kit has", () => {
+  const enums = kit as unknown as Record<string, object | undefined>;
+  const named = [...JSON.stringify(all).matchAll(/`([A-Z]\w+)\.([A-Z]\w+)`/g)].filter(
+    ([, name = ""]) => enums[name],
+  );
+  expect(named.length).toBeGreaterThan(5);
+  expect(named.filter(([, name = "", key = ""]) => !(key in (enums[name] ?? {}))).map(([t]) => t)).toEqual(
+    [],
+  );
+});
+
+test("the examples of the comments compile", () => {
+  expect(exampleErrors()).toEqual([]);
+});
+
+test("the examples of the guides and of the README compile", () => {
+  const texts = ["README.md", ...readdirSync(join(root, "docs")).map((f) => `docs/${f}`)].map((key) => ({
+    key,
+    doc: read(key),
+  }));
+  expect(exampleErrors(texts)).toEqual([]);
+  expect(notImported(texts)).toEqual([]);
+});

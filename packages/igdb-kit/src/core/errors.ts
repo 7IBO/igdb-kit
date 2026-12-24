@@ -19,8 +19,8 @@ export interface IGDBErrorOptions {
 }
 
 /**
- * Base class of every error thrown by igdb-kit. Thrown itself for an answer that is not IGDB's, such
- * as a page of HTML at `proxyUrl`.
+ * Base class of every error of a request, whether IGDB, Twitch or igdb-kit refuses it. Thrown itself
+ * for an answer that is not IGDB's, such as a page of HTML at `proxyUrl`.
  *
  * ```ts
  * try {
