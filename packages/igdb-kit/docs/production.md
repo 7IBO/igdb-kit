@@ -84,7 +84,7 @@ export default {
 };
 ```
 
-Each request then counts its own 4 requests a second, and each copy of the Worker asks for its own token. When visitors come together, share the queue and the token through a store, as above: create `redisLimiter()` and `redisTokenStore()` inside the request too.
+Each visitor then has 4 requests a second to IGDB, and those who come together on a new copy of the Worker each ask for a token. For many visitors, share the queue and the token as above, with `Redis` from `@upstash/redis/cloudflare`: create `redisLimiter()` and `redisTokenStore()` inside the request too.
 
 ## From the browser
 

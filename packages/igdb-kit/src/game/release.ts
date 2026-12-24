@@ -137,11 +137,11 @@ export interface ReleaseDateOptions {
  * the earliest. Offline and Cancelled dates are left out unless `statuses` asks for them. Null when
  * no row is left, as for a cancelled game.
  *
- * A later port does not count: The Witcher 2, out on PC in May 2011, only has a European date for
- * the Xbox 360, in April 2012. The worldwide date of another platform wins when the region's
- * platform came more than two weeks later everywhere, or when the region's date comes more than 90
- * days later. Japan, China, Korea and Asia, where games often launch months later, keep theirs in
- * that second case.
+ * The region's date gives way to the worldwide one of another platform when it is not the launch:
+ * its platform came more than two weeks later everywhere (a port), or it comes more than 90 days
+ * later. The Witcher 2, out on PC in May 2011, only has a European date for the Xbox 360, in April
+ * 2012. Japan, China, Korea and Asia, where games often launch months later, keep theirs in the
+ * second case.
  *
  * Periods are compared by their end, so a precise date wins over the month or year that contains it
  * ("Mar 04, 1991" over "1991"), where IGDB's `first_release_date` takes the period's stored
@@ -305,11 +305,12 @@ function launchBefore(own: Ranked, released: readonly Ranked[]): Ranked | undefi
   const launch = rows.find((r) => r.applies && !regional.some((o) => platformOf(o) === platformOf(r)));
   if (!launch) return undefined;
   const daysAfter = (r: Ranked) => (endOf(r.release) - endOf(launch.release)) / DAY_MS;
-  // A port's when each platform the region got that day came later everywhere.
+  // The first day, anywhere, of the platforms the region got on its own day: a port's comes later.
   const thatDay = regional.filter((r) => endOf(r.release) === endOf(own.release)).map(platformOf);
-  const isPort = rows.every((r) => daysAfter(r) > 14 || !thatDay.includes(platformOf(r)));
-  const isSecond = daysAfter(own) > 90 && !lateRegions.includes(own.release.region);
-  return isPort || isSecond ? launch : undefined;
+  const first = Math.min(...rows.filter((r) => thatDay.includes(platformOf(r))).map(daysAfter));
+  // Out well before the worldwide date, that platform had the launch, and that date is a port's.
+  const isSecond = first >= -14 && daysAfter(own) > 90 && !lateRegions.includes(own.release.region);
+  return first > 14 || isSecond ? launch : undefined;
 }
 
 const precisionOrder: Record<ReleasePrecision, number> = { day: 0, month: 1, quarter: 2, year: 3, tbd: 4 };

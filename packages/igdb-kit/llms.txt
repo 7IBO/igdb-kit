@@ -1,8 +1,8 @@
 # igdb-kit
 
-> Fully typed client for the IGDB API, for Node.js and Bun. IGDB is Twitch's video game database: games, release dates, covers, companies, 91 endpoints in all. igdb-kit writes the queries from TypeScript, types each answer from the fields you select, and takes care of the token, the rate limit and the batching.
+> Fully typed client for the IGDB API, for Node.js, Bun and Cloudflare Workers. IGDB is Twitch's video game database: games, release dates, covers, companies, 91 endpoints in all. igdb-kit writes the queries from TypeScript, types each answer from the fields you select, and takes care of the token, the rate limit and the batching.
 
-`npm install igdb-kit`: no dependency, Node.js 20 or later. The key is the client id and secret of a Twitch application. The secret stays on the server.
+`npm install igdb-kit`: no dependency. It runs on Node.js 20 or later, Bun and Cloudflare Workers. The key is the client id and secret of a Twitch application. The secret stays on the server.
 
 ```ts
 import { createIGDB, Platform } from "igdb-kit";

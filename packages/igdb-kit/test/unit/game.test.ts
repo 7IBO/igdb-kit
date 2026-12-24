@@ -203,6 +203,12 @@ describe("releaseDate()", () => {
       Xbox360,
       NintendoSwitch,
     } = Platform;
+    const {
+      Arcade,
+      NintendoEntertainmentSystem: NES,
+      SuperFamicom,
+      SuperNintendoEntertainmentSystem: SNES,
+    } = Platform;
     const { Worldwide, Europe, Japan, NorthAmerica } = ReleaseDateRegion;
     type Row = [day: string | undefined, platform: number, region: number, status?: number];
     /** The rows of a game: a day or none for TBD, a platform, a region, and a status if not a full release. */
@@ -286,6 +292,25 @@ describe("releaseDate()", () => {
         game(["2010-01-05", PC, Worldwide], ["2010-01-05", PS3, NorthAmerica], [day, PS3, Europe]);
       expect(shown(second("2010-04-05"), "fr-FR")).toBe("2010-04-05 exact");
       expect(shown(second("2010-04-06"), "fr-FR")).toBe("2010-01-05 worldwide");
+      // The day of another platform says nothing of this one.
+      const twoPlatforms = game(
+        ["2010-01-05", PC, Worldwide],
+        ["2010-03-02", PS3, Europe],
+        ["2010-01-05", Xbox360, NorthAmerica],
+        ["2010-09-03", Xbox360, Europe],
+      );
+      expect(shown(twoPlatforms, "fr-FR")).toBe("2010-01-05 worldwide");
+    });
+
+    test("a worldwide date that is a port's itself changes nothing", () => {
+      const megaMan3 = (day: string) =>
+        game([day, NES, Japan], ["1990-12-31", Arcade, Worldwide], ["1992-06-23", NES, Europe]);
+      expect(shown(megaMan3("1990-09-28"), "fr-FR")).toBe("1992-06-23 exact");
+      expect(shown(megaMan3("1990-12-16"), "fr-FR")).toBe("1992-06-23 exact");
+      expect(shown(megaMan3("1990-12-17"), "fr-FR")).toBe("1990-12-31 worldwide");
+      // Nor does the date of another region, when no date is worldwide.
+      const superMarioWorld = game(["1990-11-21", SuperFamicom, Japan], ["1992-04-11", SNES, Europe]);
+      expect(shown(superMarioWorld, "fr-FR")).toBe("1992-04-11 exact");
     });
 
     test("but in Asia, where the launch itself often comes months after", () => {

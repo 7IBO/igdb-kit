@@ -506,8 +506,8 @@ function proxyTransport(options: IGDBProxyClientOptions): Transport {
 
 function limiterFor(key: string, limiter: Limiter | LocalLimiterOptions | undefined): Limiter {
   if (limiter && "acquire" in limiter) return limiter;
-  // Cloudflare Workers, where only this global is always there, end a visitor's request that waits
-  // for a timer of another one's.
+  // Cloudflare Workers end a visitor's request that waits for a timer of another one's. They all have
+  // `WebSocketPair`, but no `navigator` with an old compatibility date.
   if ("WebSocketPair" in globalThis) return new LocalLimiter(limiter);
   return sharedLimiter(key, limiter);
 }

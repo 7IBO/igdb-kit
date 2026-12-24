@@ -4,7 +4,7 @@
 [![CI](https://github.com/7IBO/igdb-kit/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/7IBO/igdb-kit/actions/workflows/release.yml)
 [![license](https://img.shields.io/npm/l/igdb-kit)](https://github.com/7IBO/igdb-kit/blob/main/LICENSE)
 
-A fully typed client for [IGDB](https://api-docs.igdb.com/), Twitch's video game database: almost 400,000 games with their dates, covers, studios, stores and ratings. For Node.js and Bun, and for the browser through your own proxy.
+A fully typed client for [IGDB](https://api-docs.igdb.com/), Twitch's video game database: almost 400,000 games with their dates, covers, studios, stores and ratings. For Node.js, Bun and Cloudflare Workers, and for the browser through your own proxy.
 
 **[Docs](https://igdb-kit.7ibo.dev)**: the guides, every function, and all 91 endpoints with queries to run in the page.
 

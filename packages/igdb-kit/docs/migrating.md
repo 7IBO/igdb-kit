@@ -2,7 +2,7 @@
 
 igdb-kit sends any Apicalypse text as it is. Your code can then move one query at a time, and work after each one.
 
-It needs Node.js 20 or Bun, brings no other package, and you can leave it the same way: `toApicalypse()` gives back the text of a query. Only replace a name given to `named()`, `developedBy()` or `publishedBy()` by its id: IGDB is slow to filter on a name.
+It needs Node.js 20, Bun or Cloudflare Workers, brings no other package, and you can leave it the same way: `toApicalypse()` gives back the text of a query. Only replace a name given to `named()`, `developedBy()` or `publishedBy()` by its id: IGDB is slow to filter on a name.
 
 ## 1. Make the client
 
@@ -17,7 +17,7 @@ export const igdb = createIGDB({
 });
 ```
 
-If your app runs on several servers, add Redis now: [Several servers](production.md#several-servers).
+If your app runs on several servers, add Redis now: [Several servers](production.md#several-servers). On Cloudflare Workers, create the client inside each request instead: [Serverless](production.md#serverless).
 
 ## 2. Send the same text
 
@@ -138,7 +138,7 @@ The token and its renewal, the queue, the retries, the types of the answers, you
 The steps to give to an assistant, or to follow as one. The guides are in the package: `node_modules/igdb-kit/llms.txt` lists them.
 
 1. Search the code for `api.igdb.com`, `igdb-api-node`, `apicalypse`, `oauth2/token` and `Client-ID`. List each call with its file before you change anything.
-2. Add one module for the client, with the id and the secret read from the environment. Delete the token's code only when nothing calls it.
+2. Add one module for the client, with the id and the secret read from the environment. On Cloudflare Workers, make it a function to call inside each request. Delete the token's code only when nothing calls it.
 3. Move each call in two steps, and run the tests after each: `igdb.raw(path, body)` with the same body first, then the typed query.
 4. Write the typed query from the table of [step 3](#3-write-the-query). Take an enum for a fixed value (`Platform`, `GameType`, `Genre`…). Keep `named()` for a name that the code learns when it runs, and for an endpoint without an enum.
 5. Give each caller what it had: `first()` and `findById()` give the row and not a list of one, `count()` a number.
