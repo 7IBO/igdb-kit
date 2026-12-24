@@ -9,16 +9,17 @@ export interface FormatReleaseDateOptions {
   /** BCP 47 locale: `"fr-FR"`, `"ja"`. */
   locale: Locale;
   /**
-   * `"medium"` (default): "19 nov. 2026", "nov. 2026". `"long"`: "19 novembre 2026", "novembre 2026".
-   * `"short"`: "19/11/2026", "11/2026". Quarters, years and TBD are the same in every style.
+   * `"medium"` (default): "Nov 19, 2026", "Nov 2026" in `en-US`. `"long"`: "November 19, 2026",
+   * "November 2026". `"short"`: "11/19/26", "11/2026". Quarters, years and TBD are the same in
+   * every style.
    */
   dateStyle?: "long" | "medium" | "short" | undefined;
   /** Your own texts, for a language igdb-kit has none for (English is the fallback). */
   labels?:
     | {
-        /** "TBD", "À déterminer". */
+        /** Such as "TBD". */
         tbd?: string | undefined;
-        /** "Q4 2026", "T4 2026". */
+        /** Such as "Q4 2026". */
         quarter?: ((quarter: number, year: number) => string) | undefined;
       }
     | undefined;
@@ -72,8 +73,8 @@ export type FormatReleaseDateInput =
     };
 
 /**
- * A release date as text in the user's language, from what {@link releaseDate} or `releases()`
- * gives: "19 nov. 2026", "T4 2026", "À déterminer".
+ * A release date as text in the visitor's language, from what {@link releaseDate} or `releases()`
+ * gives: "Nov 19, 2026", "Q4 2026" or "TBD" in `en-US`.
  *
  * ```ts
  * const release = releaseDate(game, { locale: "fr-FR" });
@@ -139,8 +140,8 @@ const releaseRegionCodes: Record<number, [code: string, english: string]> = {
 };
 
 /**
- * The name of a `ReleaseDateRegion` in the user's language: "Europe", "Amérique du Nord", "Japon",
- * "Monde" for worldwide. Null for an id added to IGDB after this version.
+ * The name of a `ReleaseDateRegion` in the visitor's language: "North America", "Japan", or "world"
+ * for a worldwide release. Null for an id added to IGDB after this version.
  *
  * ```ts
  * releaseRegionName(ReleaseDateRegion.NorthAmerica, "fr-FR"); // "Amérique du Nord"
@@ -154,7 +155,7 @@ export function releaseRegionName(region: number, locale: Locale): string | null
 
 /**
  * The name of a country from an ISO 3166-1 code, numeric as IGDB stores them (`companies.country`,
- * `external_games.countries`: 250) or alpha-2 (`"FR"`): "France", "Frankreich". Null when unknown.
+ * `external_games.countries`: 250) or alpha-2 (`"FR"`). Null when unknown.
  *
  * ```ts
  * countryName(250, "fr-FR"); // "France"
@@ -218,9 +219,10 @@ export interface LanguageNameOptions {
 }
 
 /**
- * The name of a language in the user's language: "français", "anglais britannique", "chinois
- * simplifié". Takes a `Language` id, IGDB's `languages.locale` (`"zh-TW"`, `"es-MX"`) or any BCP 47
- * tag. Names are as `Intl` writes them, in lowercase in some languages. Null when unknown.
+ * The name of a language in the visitor's language: "French", "British English", "Simplified
+ * Chinese" in `en-US`. Takes a `Language` id, IGDB's `languages.locale` (`"zh-TW"`, `"es-MX"`) or
+ * any BCP 47 tag. Names are as `Intl` writes them, in lowercase in some languages. Null when
+ * unknown.
  *
  * ```ts
  * languageName("zh-TW", "fr-FR"); // "chinois traditionnel"
@@ -284,9 +286,9 @@ const timeZones: Record<string, string> = {
 };
 
 export interface EventTimeOptions {
-  /** The user's locale: `"fr-FR"`. */
+  /** The visitor's locale: `"fr-FR"`. */
   locale: Locale;
-  /** IANA zone to show the time in, such as the user's. Default: the event's own zone. */
+  /** IANA zone to show the time in, such as the visitor's. Default: the event's own zone. */
   timeZone?: string | undefined;
 }
 
@@ -297,12 +299,12 @@ export interface EventTime {
   end: Date | null;
   /** The event's zone as an IANA name (`"America/Los_Angeles"` for IGDB's `"PST"`), null when unknown. */
   timeZone: string | null;
-  /** The start in the user's language and zone: "10 juin 2026, 19:00 UTC+2". Null without a start. */
+  /** The start in the locale's words, in the zone asked for. Null without a start. */
   text: string | null;
 }
 
 /**
- * When an event starts, in the user's language and time zone. IGDB stores `start_time` and
+ * When an event starts, in the visitor's language and time zone. IGDB stores `start_time` and
  * `end_time` in UTC and the event's zone as an abbreviation (`"PST"`, `"JST"`, `"CET"`), which is
  * turned into an IANA zone here: Bun rejects most of them.
  *

@@ -61,13 +61,16 @@ const kinds = [
 ] as const;
 
 export interface LanguagesOptions {
-  /** The user's locale: its languages come first (`fr-CA`: French; `en-GB`: English (UK), then English). */
+  /**
+   * The visitor's locale: its languages come first (`fr-CA`: French; `en-GB`: English (UK), then
+   * English).
+   */
   locale?: Locale | undefined;
 }
 
 /**
- * The languages of a game, each with its audio, subtitles and interface support, the user's first
- * when `locale` is given.
+ * The languages of a game, each with its audio, subtitles and interface support, the visitor's
+ * first when `locale` is given.
  *
  * ```ts
  * const game = await igdb.games
@@ -124,7 +127,7 @@ function entriesOf(rows: readonly LanguageSupportRow[], locale: string | undefin
   });
 }
 
-/** Whether a game is in the user's language, from {@link supportsLanguage}. */
+/** Whether a game is in the visitor's language, from {@link supportsLanguage}. */
 export interface LanguageSupport {
   /**
    * The `Language` id the answer is for: the first of the locale's languages the game lists
@@ -143,7 +146,7 @@ export interface LanguageSupport {
 }
 
 /**
- * Whether a game has audio, subtitles and interface in the user's language (any of the locale's
+ * Whether a game has audio, subtitles and interface in the visitor's language (any of the locale's
  * IGDB languages: Spanish (Spain) counts for `es-MX`). Each is `true`, `false`, or `null` when IGDB
  * has no data of that kind for the game; all three are `null` when it has no language data at all.
  *

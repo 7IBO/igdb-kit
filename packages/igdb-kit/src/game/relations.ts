@@ -132,8 +132,8 @@ export type GameKind = "main_game" | "bundle" | ParentRelation;
  * Gold, GOTY and Complete editions as bundles. Otherwise the kind comes from `game_type`; a missing
  * one, or a type added to IGDB after this version, is `other`.
  *
- * For a label in the user's language, use `label("game_types", …)` from `igdb-kit/i18n`, which has
- * no word for an edition. {@link parentGame} gives the game it belongs to.
+ * For a label in the visitor's language, use `label("game_types", …)` from `igdb-kit/i18n`, which
+ * has no word for an edition. {@link parentGame} gives the game it belongs to.
  */
 export function gameKind<G extends object>(game: G & Requires<G, GameKindFields>): GameKind {
   const input = game as ParentGameInput;

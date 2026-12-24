@@ -55,7 +55,7 @@ export interface PlatformVersionsInput {
 export interface PlatformVersionReleases<V, R> {
   /** The `platform_versions` row as selected. */
   version: V;
-  /** The release date for the user's region, chosen as `releaseDate()` does; null when there is none. */
+  /** The release date for the visitor's region, chosen as `releaseDate()` does; null without one. */
   release: GameRelease<R> | null;
   /** One release per region, earliest first: the Switch came out in China in 2019, in Brazil in 2020. */
   releases: GameRelease<R>[];

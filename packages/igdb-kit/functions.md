@@ -95,9 +95,9 @@ From the `release_dates` of a game to the date a page shows. Mostly from `igdb-k
 - `releaseDate()`, with `releaseDateFields()`: The release date to show for a game, with its precision and status.
 - `releasesByPlatform()`: One release per platform, chosen as `releaseDate()` does, sorted by date (TBD last).
 - `regionalReleases()`: One release per region, sorted by date.
-- `formatReleaseDate()`: A release date as text in the user's language, from what `releaseDate` or `releases()` gives.
-- `releaseRegionName()`: The name of a `ReleaseDateRegion` in the user's language.
-- `eventTime()`, with `eventTimeFields()`: When an event starts, in the user's language and time zone.
+- `formatReleaseDate()`: A release date as text in the visitor's language, from what `releaseDate` or `releases()` gives.
+- `releaseRegionName()`: The name of a `ReleaseDateRegion` in the visitor's language.
+- `eventTime()`, with `eventTimeFields()`: When an event starts, in the visitor's language and time zone.
 - `toDate()`: A `Date` from an IGDB timestamp (Unix seconds), such as `first_release_date`.
 - `toUnix()`: Unix seconds, the unit of IGDB's timestamps, of a `Date`, a `"YYYY-MM-DD"` or ISO string, or a number of seconds.
 
@@ -115,13 +115,13 @@ The title and the box art of a game for a locale. From `igdb-kit/game`.
 
 What a locale picks in IGDB, the languages of a game, and IGDB's labels in the user's language. Mostly from `igdb-kit/game`, but `createLabels()` and `en` from `igdb-kit/i18n`.
 
-- `languages()`, with `languageFields()`: The languages of a game, each with its audio, subtitles and interface support, the user's first when `locale` is given.
-- `supportsLanguage()`: Whether a game has audio, subtitles and interface in the user's language (any of the locale's IGDB languages: Spanish (Spain) counts for `es-MX`).
-- `languageName()`: The name of a language in the user's language.
+- `languages()`, with `languageFields()`: The languages of a game, each with its audio, subtitles and interface support, the visitor's first when `locale` is given.
+- `supportsLanguage()`: Whether a game has audio, subtitles and interface in the visitor's language (any of the locale's IGDB languages: Spanish (Spain) counts for `es-MX`).
+- `languageName()`: The name of a language in the visitor's language.
 - `countryName()`: The name of a country from an ISO 3166-1 code, numeric as IGDB stores them (`companies.country`, `external_games.countries`: 250) or alpha-2 (`"FR"`).
 - `resolveLocale()`: What IGDB data a locale (`"fr-FR"`, `"ja"`, `"zh-Hant"`, `"pt_BR"`) picks.
-- `createLabels()`: Labels of IGDB's fixed values in the user's language.
-- `label()`: The label of a row in the user's language, from its id or from the row itself.
+- `createLabels()`: Labels of IGDB's fixed values in the visitor's language.
+- `label()`: The label of a row in the visitor's language, from its id or from the row itself.
 - `description()`: The description of a release status or collection type, as `label()` does labels.
 - `entries()`: Every id of an endpoint with its label, in IGDB's id order.
 - `en`: English labels of IGDB's fixed values, with IGDB's typos and lowercase names fixed.
@@ -147,7 +147,7 @@ Who made a game, and in which role. From `igdb-kit/game`.
 The store pages, sites, videos and store ids of a game. From `igdb-kit/game`.
 
 - `storeLinks()`, with `storeLinkFields()`: The store pages of a game, one per product, from its `websites` and `external_games`.
-- `localizeStoreUrl()`: A store page's address in the user's language, when the store writes the language in it.
+- `localizeStoreUrl()`: A store page's address in the visitor's language, when the store writes the language in it.
 - `storeOf()`: The store a URL belongs to, from its host; null for anything else.
 - `parseStoreUrl()`: The id an address names, for a pasted link or a stored one.
 - `externalIds()`, with `externalIdFields()`: The ids of a game in other services (stores, Twitch, GiantBomb...), one per product, in IGDB's order.
@@ -161,7 +161,7 @@ The store pages, sites, videos and store ids of a game. From `igdb-kit/game`.
 The score to show with its number of votes, and the age rating of the user's country. From `igdb-kit/game`.
 
 - `ratingOf()`, with `ratingFields()`: The rating to show for a game.
-- `ageRating()`, with `ageRatingFields()`: The age rating a game has from one organization, from the first of several that rated it, or for the user's country.
+- `ageRating()`, with `ageRatingFields()`: The age rating a game has from one organization, from the first of several that rated it, or for the visitor's country.
 - `ageRatings()`: Every age rating of a game, one per organization (the strictest when there are two).
 
 ### Playtime and players

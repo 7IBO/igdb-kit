@@ -85,7 +85,7 @@ A function takes one game: for a list, `games.map((game) => releaseDate(game, { 
 
 `releaseDate()` takes the full release rather than the early access, in the visitor's region, else worldwide. With `platform`, it reads one platform only.
 
-IGDB does not always know the day. `formatReleaseDate()` writes what is known: “nov. 2026”, “T4 2026”, “À déterminer”.
+IGDB does not always know the day. `formatReleaseDate()` writes what is known: “Nov 2026”, “Q4 2026” or “TBD” in English.
 
 ## Studios and stores
 

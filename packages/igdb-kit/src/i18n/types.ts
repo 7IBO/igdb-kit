@@ -116,13 +116,13 @@ export interface LabelRow {
 export interface LabelEntry<Id extends number = number> {
   /** The row's id in IGDB. */
   id: Id;
-  /** Its label in the user's language. */
+  /** Its label in the visitor's language. */
   label: string;
 }
 
 export interface Labels {
   /**
-   * The label of a row in the user's language, from its id or from the row itself.
+   * The label of a row in the visitor's language, from its id or from the row itself.
    *
    * ```ts
    * const labels = createLabels([fr]);
