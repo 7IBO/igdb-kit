@@ -2,9 +2,9 @@
 //
 //   TWITCH_CLIENT_ID=… TWITCH_CLIENT_SECRET=… bun scripts/both-ways.ts
 //
-// Its test then says whether the page's words still hold of them.
+// The test of lib/both-ways.ts then names each pair whose words no longer hold.
 import { createIGDB } from "../../packages/igdb-kit/src/index.ts";
-import { asked } from "../lib/both-ways.ts";
+import { asked } from "../lib/both-rows.ts";
 
 const clientId = process.env.TWITCH_CLIENT_ID;
 const clientSecret = process.env.TWITCH_CLIENT_SECRET;

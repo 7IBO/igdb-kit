@@ -4,66 +4,32 @@
 import {
   ageRating,
   bestImage,
-  bestImageFields,
   companies,
-  companyFields,
   franchisesOf,
-  languageFields,
   languages,
-  ratingFields,
   ratingOf,
   releaseDate,
-  releaseDateFields,
   releasesByPlatform,
   storeLinks,
 } from "../../packages/igdb-kit/src/game/index";
 import {
   AgeRatingOrganization,
-  type IGDBClient,
   ImageType,
   imageUrl,
   Platform,
   toDate,
 } from "../../packages/igdb-kit/src/index";
 import kept from "../data/both-ways.json";
+import type { asked } from "./both-rows";
 
-/**
- * The rows read. Their games came out long ago: the date of one to come
- * changes, and the page would then say something false of it.
- */
-export const asked = ({ games }: Pick<IGDBClient, "games">) => ({
-  /** Its only date is a year. */
-  dota: games.select("name", "first_release_date", ...releaseDateFields()).findByIdOrThrow(2283),
-  /** Out on one console in six regions, not all on the same day. */
-  nier: games.select("name", ...releaseDateFields()).findByIdOrThrow(11208),
-  witcher3: games
-    .select(
-      "name",
-      "cover.url",
-      "cover.image_id",
-      "franchise.name",
-      "franchises.name",
-      "websites.url",
-      "websites.trusted",
-      "age_ratings.organization",
-      "age_ratings.rating_category",
-      ...companyFields("name"),
-      ...languageFields(),
-    )
-    .findByIdOrThrow(1942),
-  /** Its first artwork is a logo. */
-  eldenRing: games.select("name", ...bestImageFields()).findByIdOrThrow(119133),
-  /** Rated 100 by one person. */
-  robotronX: games.select("name", ...ratingFields()).findByIdOrThrow(9186),
-});
 type Asked = ReturnType<typeof asked>;
 /** As if IGDB left no field out: it leaves out `franchise`, and that is what the page shows. */
 type Whole<T> = T extends object ? { [K in keyof T]-?: Whole<NonNullable<T[K]>> } : T;
-const { dota, eldenRing, nier, robotronX, witcher3 } = kept as unknown as {
+const { dota, lastOfUs, nier, robotronX, witcher3 } = kept as unknown as {
   [K in keyof Asked]: Whole<Awaited<Asked[K]>>;
 };
 
-type Reading = {
+export type Reading = {
   code: string;
   /** What the code gives: a test runs it. */
   value: unknown;
@@ -83,15 +49,16 @@ const read = <V>(
 ): Reading => ({ code, value, gives: gives(value) ?? "empty", note, as });
 
 const day = (d: Date) => d.toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" });
-/** The pixels of the two sizes, as the comment of imageUrl() gives them. */
-const wide = (url: string) => (url.includes("/t_cover_big/") ? "264 px wide" : "90 px wide");
+/** The widths of the two sizes, as the comment of imageUrl() gives them. */
+const WIDTHS: Record<string, number> = { t_thumb: 90, t_cover_big: 264 };
+const px = (url: string) => `${WIDTHS[url.split("/").at(-2) ?? ""]} px wide`;
 const PICTURES: Record<number, string> = {
-  [ImageType.GameLogoBlack]: "its logo",
+  [ImageType.ConceptArt]: "concept art",
   [ImageType.KeyArtWithoutLogo]: "its key art",
 };
 const onPS4 = nier.release_dates.filter((r) => r.platform === Platform.PlayStation4);
-const background = bestImage(eldenRing, { prefer: "background" });
-const { developers } = companies(witcher3);
+const background = bestImage(lastOfUs, { prefer: "background" });
+const spoken = languages(witcher3).filter((l) => l.audio);
 const pegi = witcher3.age_ratings.findIndex((r) => r.organization === AgeRatingOrganization.PEGI);
 
 /** By the name of the function. */
@@ -103,15 +70,10 @@ export const BOTH_WAYS: Record<string, Both> = {
       "first_release_date",
       dota.first_release_date,
       (seconds) => day(toDate(seconds)),
-      "a day nobody recorded",
+      "how IGDB stores a year alone",
       "as a date",
     ),
-    call: read(
-      "releaseDate(game)",
-      releaseDate(dota),
-      (r) => r?.human ?? undefined,
-      "only the year is known",
-    ),
+    call: read("releaseDate(game)?.human", releaseDate(dota)?.human, String, "only the year is known"),
   },
   releasesByPlatform: {
     of: nier.name,
@@ -138,22 +100,22 @@ export const BOTH_WAYS: Record<string, Both> = {
   imageUrl: {
     of: witcher3.name,
     row: witcher3,
-    field: read("cover.url", witcher3.cover.url, wide, "cropped to a square, with no `https:`"),
+    field: read("cover.url", witcher3.cover.url, px, "cropped to a square"),
     call: read(
       'imageUrl(cover.image_id, "cover_big")',
       imageUrl(witcher3.cover.image_id, "cover_big"),
-      wide,
+      px,
       "the whole cover",
     ),
   },
   bestImage: {
-    of: eldenRing.name,
-    row: eldenRing,
+    of: lastOfUs.name,
+    row: lastOfUs,
     field: read(
       "artworks[0]",
-      eldenRing.artworks[0],
+      lastOfUs.artworks[0],
       (a) => PICTURES[a?.image_type ?? 0],
-      `in black, the first of ${eldenRing.artworks.length} artworks`,
+      "a sketch, first in the list",
     ),
     call: read(
       'bestImage(game, { prefer: "background" })',
@@ -169,28 +131,28 @@ export const BOTH_WAYS: Record<string, Both> = {
       "language_supports",
       witcher3.language_supports,
       (r) => `${r.length} rows`,
-      "up to three for one language",
+      "up to three a language: audio, subtitles, interface",
     ),
     call: read(
       "languages(game)",
       languages(witcher3),
       (r) => `${r.length} languages`,
-      "each with its audio and subtitles",
+      `${spoken.length} of them with audio`,
     ),
   },
   companies: {
     of: witcher3.name,
     row: witcher3,
     field: read(
-      "involved_companies[0]",
-      witcher3.involved_companies[0],
-      (c) => c?.company.name,
+      "involved_companies[0].company.name",
+      witcher3.involved_companies[0]?.company.name,
+      String,
       `the first of ${witcher3.involved_companies.length}, a publisher`,
     ),
     call: read(
-      "companies(game).developers",
-      developers,
-      (r) => r.map((c) => c.name).join(", "),
+      "companies(game).developers[0]?.name",
+      companies(witcher3).developers[0]?.name,
+      String,
       "read by role, not by order",
     ),
   },
@@ -203,17 +165,17 @@ export const BOTH_WAYS: Record<string, Both> = {
       (r) => `${r.length} links`,
       "wikis and social networks among them",
     ),
-    call: read("storeLinks(game)", storeLinks(witcher3), (r) => `${r.length} stores`, "one link each"),
+    call: read("storeLinks(game)", storeLinks(witcher3), (r) => `${r.length} links`, "all to stores"),
   },
   ratingOf: {
     of: robotronX.name,
     row: robotronX,
-    field: read("total_rating", robotronX.total_rating, String, "from one vote"),
+    field: read("total_rating", robotronX.total_rating, String, "from one critic's review"),
     call: read(
       "ratingOf(game, { minCount: 20 })",
       ratingOf(robotronX, { minCount: 20 }),
-      (r) => String(r?.value ?? r),
-      "too few votes to show it",
+      String,
+      "too few reviews to show it",
     ),
   },
   ageRating: {
@@ -226,20 +188,20 @@ export const BOTH_WAYS: Record<string, Both> = {
       "the id of a label, not an age",
     ),
     call: read(
-      'ageRating(game, { locale: "fr-FR" })',
-      ageRating(witcher3, { locale: "fr-FR" }),
-      (r) => r?.label ?? undefined,
+      'ageRating(game, { locale: "fr-FR" })?.label',
+      ageRating(witcher3, { locale: "fr-FR" })?.label,
+      String,
       "PEGI's label, for a visitor in France",
     ),
   },
   franchisesOf: {
     of: witcher3.name,
     row: witcher3,
-    field: read("franchise", witcher3.franchise, (f) => f?.name, "as on most games that have one"),
+    field: read("franchise", witcher3.franchise, (f) => f?.name, "IGDB rarely fills it"),
     call: read(
-      "franchisesOf(game).main",
-      franchisesOf(witcher3).main,
-      (f) => f?.name,
+      "franchisesOf(game).main?.name",
+      franchisesOf(witcher3).main?.name,
+      String,
       "found in `franchises`",
     ),
   },

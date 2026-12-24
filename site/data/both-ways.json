@@ -576,117 +576,171 @@
       }
     ]
   },
-  "eldenRing": {
-    "id": 119133,
+  "lastOfUs": {
+    "id": 1009,
     "artworks": [
       {
-        "id": 168540,
-        "height": 920,
-        "image_id": "ar3m1o",
-        "width": 5981,
-        "artwork_type": 6,
-        "image_type": 6
+        "id": 168634,
+        "height": 1080,
+        "image_id": "ar3m4a",
+        "width": 1100,
+        "artwork_type": 4,
+        "image_type": 4
       },
       {
-        "id": 168541,
-        "height": 920,
-        "image_id": "ar3m1p",
-        "width": 5981,
-        "artwork_type": 5,
-        "image_type": 5
+        "id": 168639,
+        "height": 580,
+        "image_id": "ar3m4f",
+        "width": 1300,
+        "artwork_type": 4,
+        "image_type": 4
       },
       {
-        "id": 335387,
-        "height": 1240,
-        "image_id": "ar76sb",
-        "width": 3840,
+        "id": 259433,
+        "height": 680,
+        "image_id": "ar5k6h",
+        "width": 1100,
         "artwork_type": 2,
         "image_type": 2
       },
       {
-        "id": 52129,
-        "height": 620,
-        "image_id": "ar1481",
-        "width": 1920,
-        "artwork_type": 1,
-        "image_type": 1
+        "id": 259431,
+        "height": 720,
+        "image_id": "ar5k6f",
+        "width": 1200,
+        "artwork_type": 3,
+        "image_type": 3
       },
       {
-        "id": 168539,
-        "height": 920,
-        "image_id": "ar3m1n",
-        "width": 5981,
-        "artwork_type": 7,
-        "image_type": 7
+        "id": 168633,
+        "height": 720,
+        "image_id": "ar3m49",
+        "width": 1200,
+        "artwork_type": 4,
+        "image_type": 4
+      },
+      {
+        "id": 168641,
+        "height": 600,
+        "image_id": "ar3m4h",
+        "width": 1440,
+        "artwork_type": 4,
+        "image_type": 4
+      },
+      {
+        "id": 168637,
+        "height": 580,
+        "image_id": "ar3m4d",
+        "width": 1260,
+        "artwork_type": 4,
+        "image_type": 4
+      },
+      {
+        "id": 168642,
+        "height": 600,
+        "image_id": "ar3m4i",
+        "width": 1130,
+        "artwork_type": 4,
+        "image_type": 4
+      },
+      {
+        "id": 168636,
+        "height": 760,
+        "image_id": "ar3m4c",
+        "width": 1260,
+        "artwork_type": 4,
+        "image_type": 4
+      },
+      {
+        "id": 259432,
+        "height": 670,
+        "image_id": "ar5k6g",
+        "width": 1100,
+        "artwork_type": 4,
+        "image_type": 4
+      },
+      {
+        "id": 168638,
+        "height": 745,
+        "image_id": "ar3m4e",
+        "width": 1260,
+        "artwork_type": 4,
+        "image_type": 4
+      },
+      {
+        "id": 168635,
+        "height": 600,
+        "image_id": "ar3m4b",
+        "width": 1260,
+        "artwork_type": 4,
+        "image_type": 4
+      },
+      {
+        "id": 258405,
+        "height": 430,
+        "image_id": "ar5jdx",
+        "width": 2000,
+        "artwork_type": 5,
+        "image_type": 5
+      },
+      {
+        "id": 258406,
+        "height": 1081,
+        "image_id": "ar5jdy",
+        "width": 4918,
+        "artwork_type": 6,
+        "image_type": 6
       }
     ],
     "cover": {
-      "id": 212094,
-      "height": 2468,
-      "image_id": "co4jni",
-      "width": 1851
+      "id": 81915,
+      "height": 3857,
+      "image_id": "co1r7f",
+      "width": 2893
     },
-    "name": "Elden Ring",
+    "name": "The Last of Us",
     "screenshots": [
       {
-        "id": 487788,
-        "height": 1080,
-        "image_id": "scagdo",
-        "width": 1920
+        "id": 1570246,
+        "height": 675,
+        "image_id": "scxnly",
+        "width": 1200
       },
       {
-        "id": 1406912,
-        "height": 1440,
-        "image_id": "scu5kw",
-        "width": 2560
+        "id": 1570247,
+        "height": 675,
+        "image_id": "scxnlz",
+        "width": 1200
       },
       {
-        "id": 1406913,
-        "height": 1440,
-        "image_id": "scu5kx",
-        "width": 2560
+        "id": 1570248,
+        "height": 675,
+        "image_id": "scxnm0",
+        "width": 1200
       },
       {
-        "id": 703441,
-        "height": 1215,
-        "image_id": "scf2s1",
-        "width": 2160
+        "id": 1570249,
+        "height": 675,
+        "image_id": "scxnm1",
+        "width": 1200
       },
       {
-        "id": 487790,
-        "height": 1080,
-        "image_id": "scagdq",
-        "width": 1920
+        "id": 1570250,
+        "height": 675,
+        "image_id": "scxnm2",
+        "width": 1200
       },
       {
-        "id": 487791,
-        "height": 1080,
-        "image_id": "scagdr",
-        "width": 1920
+        "id": 1570251,
+        "height": 675,
+        "image_id": "scxnm3",
+        "width": 1200
       },
       {
-        "id": 487792,
-        "height": 1080,
-        "image_id": "scagds",
-        "width": 1920
-      },
-      {
-        "id": 487786,
-        "height": 1080,
-        "image_id": "scagdm",
-        "width": 1920
-      },
-      {
-        "id": 487789,
-        "height": 1080,
-        "image_id": "scagdp",
-        "width": 1920
-      },
-      {
-        "id": 487787,
-        "height": 1080,
-        "image_id": "scagdn",
-        "width": 1920
+        "id": 1570252,
+        "height": 675,
+        "image_id": "scxnm4",
+        "width": 1200
       }
     ]
   },

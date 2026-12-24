@@ -151,13 +151,13 @@ const twice = `<div class="twice"><p>The same call, twice</p><dl>${[
     return `<div><dt>${when}</dt><dd><b>${requests}</b>${how ? `, ${how}` : ""}</dd></div>`;
   })
   .join("")}</dl></div>`;
-/** Under the code of releaseDate(), what the field says alone, then what the call gives. */
+/** Under releaseDate(), what the field says alone, then what the call gives. */
 const readings = ({ of, field, call }: Both) =>
-  `<div class="both"><p>${of}, read both ways</p><dl>${[field, call]
-    .map(
-      (r) =>
-        `<div><dt><code>${esc(r.code)}</code>${r.as ? ` ${r.as}` : ""}</dt><dd><b>${esc(r.gives)}</b></dd><dd>${esc(r.note).replace(/`([^`]+)`/g, "<code>$1</code>")}</dd></div>`,
-    )
+  `<div class="both"><p>${esc(of)}, without and with igdb-kit</p><dl>${[field, call]
+    .map(({ code, as, gives, note }) => {
+      const said = esc(note).replace(/`([^`]+)`/g, "<code>$1</code>");
+      return `<div><dt><code>${esc(code)}</code>${as ? ` ${as}` : ""}</dt><dd><b>${esc(gives)}</b><span>, </span></dd><dd>${said}</dd></div>`;
+    })
     .join("")}</dl></div>`;
 
 /**
@@ -180,7 +180,7 @@ export function codeBlock(
     ? `<div class="cb-out" data-out="${demo}"${part ? ` data-part="${part}"` : ""}></div>`
     : "";
   const block = (attributes: string, title: string, body: string) =>
-    `<div class="codeblock"${attributes}><div class="cb-head">${title}<span class="cb-tools">${COPY}${demo ? runs(demo) : ""}</span></div>${body}${answer}</div>`;
+    `<div class="codeblock"${attributes}><div class="cb-head">${title}<span class="cb-tools">${COPY}${demo ? runs(demo) : ""}</span></div>${body}${answer}${both ? readings(both) : ""}</div>`;
   const others = file ? [] : waysOf(demo);
   if (!others.length)
     return block(
@@ -188,7 +188,7 @@ export function codeBlock(
       file
         ? `<span class="cb-file">${file}</span>`
         : `<span>${l === "apicalypse" ? "Apicalypse" : (LANGS[l] ?? "Text")}</span>`,
-      both ? html + readings(both) : html,
+      html,
     );
   const under = demo === CACHED ? twice : "";
   const ways = [

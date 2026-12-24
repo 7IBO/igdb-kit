@@ -82,6 +82,7 @@
   color: var(--tx3);
   font: 13px / 20px var(--font-geist-sans);
   text-indent: 0;
+  text-wrap: pretty;
   user-select: none;
 }
 /* Read by a page taken as text, never seen. */
@@ -302,19 +303,24 @@
 }
 .both {
   container-type: inline-size;
+  break-inside: avoid;
 }
 /* The code has a line of its own where the three do not fit side by side: a
    long one was cut in a word there. */
 .both dl {
   row-gap: 10px;
 }
+.both dl > div {
+  text-wrap: pretty;
+}
+.both dt {
+  text-wrap: balance;
+}
 .both dd {
   display: inline;
 }
-.both dd + dd::before {
-  content: ", ";
-}
-@container (min-width: 640px) {
+/* In em: larger letters alone need the lines of a phone sooner. */
+@container (min-width: 49em) {
   .both dl {
     grid-template-columns: auto auto 1fr;
     row-gap: 6px;
@@ -322,8 +328,8 @@
   .both dl > div {
     display: contents;
   }
-  .both dd + dd::before {
-    content: none;
+  .both dd > span {
+    display: none;
   }
 }
 
