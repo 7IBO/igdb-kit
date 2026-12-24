@@ -156,7 +156,11 @@ const readings = ({ of, field, call }: Both) =>
   `<div class="both"><p>${esc(of)}, without and with igdb-kit</p><dl>${[field, call]
     .map(({ code, as, gives, note }) => {
       const said = esc(note).replace(/`([^`]+)`/g, "<code>$1</code>");
-      return `<div><dt><code>${esc(code)}</code>${as ? ` ${as}` : ""}</dt><dd><b>${esc(gives)}</b><span>, </span></dd><dd>${said}</dd></div>`;
+      const parts = code
+        .split(/(?=\.\w)/)
+        .map(esc)
+        .join("<wbr>");
+      return `<div><dt><code>${parts}</code>${as ? ` ${as}` : ""}</dt><dd><b>${esc(gives)}</b><span>, </span></dd><dd>${said}</dd></div>`;
     })
     .join("")}</dl></div>`;
 

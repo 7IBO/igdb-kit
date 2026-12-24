@@ -1,0 +1,49 @@
+/* On paper: dark ink on white, everything open, and no button. */
+@media print {
+  :root {
+    --bg: #fff;
+    --s1: #fff;
+    --s2: #f4f4f5;
+    --s3: #ececef;
+    --s4: #e4e4e7;
+    --sel: #d4d4d8;
+    --line: #d4d4d8;
+    --line2: #a1a1aa;
+    --tx: #111113;
+    --tx-body: #27272a;
+    --tx2: #3f3f46;
+    --tx3: #52525b;
+    --link: #1d4ed8;
+    --k: #b91c1c;
+    --str: #0a3069;
+    --num: #0550ae;
+    --pun: #57606a;
+    --fn: #6639ba;
+    --key: #116329;
+    --var: #953800;
+    --ok: #15803d;
+    --warn: #92400e;
+    --err: #b91c1c;
+    --pop: #fff;
+    --pop-line: #d4d4d8;
+    --row: #f4f4f5;
+    --hl: #fef08a;
+    color-scheme: light;
+  }
+  .shiki,
+  :is(.shiki, .call) [style] {
+    /* biome-ignore lint/complexity/noImportantStyles: the highlighter writes the dark theme's colours on each word */
+    color: var(--tx) !important;
+  }
+  .fold::details-content {
+    content-visibility: visible;
+  }
+  .both {
+    break-inside: avoid;
+  }
+  .skip,
+  .cb-tools,
+  .btn.primary {
+    display: none;
+  }
+}

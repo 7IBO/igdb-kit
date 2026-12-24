@@ -303,7 +303,6 @@
 }
 .both {
   container-type: inline-size;
-  break-inside: avoid;
 }
 /* The code has a line of its own where the three do not fit side by side: a
    long one was cut in a word there. */

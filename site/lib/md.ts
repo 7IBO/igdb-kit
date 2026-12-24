@@ -119,7 +119,7 @@ export async function render(
     renderer: {
       code({ text, lang = "" }) {
         const [language, name = ""] = lang.split(" ");
-        return codeBlock(h, text, language, example, BOTH_WAYS[name]);
+        return codeBlock(h, text, language, example, BOTH_WAYS.get(name));
       },
       codespan({ text: raw, plain, defined, table: named, alone }: Code) {
         // Inline code is text: <img src> or QueryOf<"x"> must show, not render.

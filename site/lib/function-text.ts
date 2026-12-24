@@ -65,7 +65,7 @@ const fromOf = (module: string) => `From ${code(module)}.`;
 const PAGE: Writer = {
   call: (t) => `<p class="call"><code>${escaped(t)}</code></p>`,
   // The block draws it in its own frame: it is told whose.
-  example: (block, name) => (BOTH_WAYS[name] ? block.replace("```ts", `$& ${name}`) : block),
+  example: (block, name) => (BOTH_WAYS.has(name) ? block.replace("```ts", `$& ${name}`) : block),
   anchor: (id) => `<span id="${id}"></span>`,
   rows: (head, of, open = of.length, named = false) => {
     const said = (rows: Row[]) =>
@@ -102,11 +102,11 @@ const PAGE: Writer = {
 const TEXT: Writer = {
   call: (t) => `\`\`\`ts\n${t}\n\`\`\``,
   example: (block, name) => {
-    const both = BOTH_WAYS[name];
+    const both = BOTH_WAYS.get(name);
     if (!both) return block;
     const line = ({ code: of, as, gives, note }: Reading) =>
-      `| ${code(of)}${as ? ` ${as}` : ""} | ${gives} | ${note} |`;
-    return `${block}\n\n| ${both.of} | Gives | |\n|---|---|---|\n${line(both.field)}\n${line(both.call)}`;
+      `| ${[`${code(of)}${as ? ` ${as}` : ""}`, gives, note].map(cell).join(" | ")} |`;
+    return `${block}\n\n| ${cell(both.of)} | Gives | |\n|---|---|---|\n${line(both.field)}\n${line(both.call)}`;
   },
   anchor: () => "",
   rows: (head, of) => {

@@ -61,8 +61,7 @@ const background = bestImage(lastOfUs, { prefer: "background" });
 const spoken = languages(witcher3).filter((l) => l.audio);
 const pegi = witcher3.age_ratings.findIndex((r) => r.organization === AgeRatingOrganization.PEGI);
 
-/** By the name of the function. */
-export const BOTH_WAYS: Record<string, Both> = {
+const PAIRS: Record<string, Both> = {
   releaseDate: {
     of: dota.name,
     row: dota,
@@ -206,3 +205,5 @@ export const BOTH_WAYS: Record<string, Both> = {
     ),
   },
 };
+/** By the name of the function. */
+export const BOTH_WAYS = new Map(Object.entries(PAIRS));

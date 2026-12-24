@@ -23,6 +23,7 @@
 @import "./styles/bubbles.css" layer(components);
 @import "./styles/sheet.css" layer(components);
 @import "./styles/search.css" layer(components);
+@import "./styles/print.css" layer(components);
 
 @theme inline {
   --color-background: var(--bg);

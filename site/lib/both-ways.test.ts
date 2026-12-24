@@ -12,17 +12,18 @@ import { allTopics } from "./topics";
 const { dota, lastOfUs, nier, robotronX, witcher3 } = kept;
 
 test("each code gives what is shown, the field something else than the call", async () => {
-  for (const { row, field, call } of Object.values(BOTH_WAYS)) {
+  const same: string[] = [];
+  const empty: string[] = [];
+  for (const [name, { row, field, call }] of BOTH_WAYS) {
     const scope = { ...kitScope(clientOn(pretend().fetch)), franchise: undefined, ...row, game: row };
     for (const { code, value } of [field, call])
-      expect([code, (await run(code, scope)).value]).toEqual([code, value]);
-    expect(call.gives).not.toBe(field.gives);
+      expect([name, code, (await run(code, scope)).value]).toEqual([name, code, value]);
+    if (field.gives === call.gives) same.push(name);
+    if (/empty|undefined/.test(field.gives + call.gives)) empty.push(name);
   }
+  expect(same).toEqual([]);
   // IGDB leaves an empty field out. Any other one shown as empty is gone from its row.
-  const empty = Object.entries(BOTH_WAYS).filter(([, b]) =>
-    [b.field, b.call].some((r) => /empty|undefined/.test(r.gives)),
-  );
-  expect(empty.map(([name]) => name)).toEqual(["franchisesOf"]);
+  expect(empty).toEqual(["franchisesOf"]);
 });
 
 /** What the words of a pair say, where no code computes it. */
@@ -55,7 +56,7 @@ test("each stands under the example of its function, once, and in the Markdown",
       .flatMap((text) => text.split(head))
       .flatMap((part) => [...part.matchAll(pair)].map(() => /^(\w+)/.exec(part)?.[1]))
       .toSorted();
-  const names = Object.keys(BOTH_WAYS).toSorted();
+  const names = [...BOTH_WAYS.keys()].toSorted();
   expect(await found(functionTopic, /<h2 id="/, /<div class="both">/g)).toEqual(names);
   expect(await found((slug) => topicText(slug, false), /^## /m, /```\n\n\| .+ \| Gives \| \|\n/g)).toEqual(
     names,
