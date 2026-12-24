@@ -144,11 +144,15 @@ export function useRuns(root: React.RefObject<HTMLElement | null>) {
   const way = useWay();
   const boxOf = (demo: string) => root.current?.querySelector<HTMLElement>(`[data-out="${demo}"]`);
   const demos = [...new Set(Object.keys(runs).map((run) => run.replace(HAND, "")))];
-  const start = (run: string) => setRuns((all) => ({ ...all, [run]: { got: all[run]?.got, busy: true } }));
+  const start = (run: string) => {
+    setSaid("Running");
+    setRuns((all) => ({ ...all, [run]: { got: all[run]?.got, busy: true } }));
+  };
   const send = async (run: string) => {
     const got = await ask(`/api/run/${run}`).catch((e) => (e instanceof Failure ? e : new Failure()));
     setRuns((all) => ({ ...all, [run]: { got, busy: false } }));
-    return got;
+    const problem = got instanceof Failure ? got.message : wrong(got);
+    setSaid(problem ? `Failed: ${problem}` : `Answered: ${facts(got as Answer).join(", ") || "done"}`);
   };
   // An example that ran under one tab runs under the next one chosen, where that is another run.
   useEffect(() => {
@@ -167,16 +171,11 @@ export function useRuns(root: React.RefObject<HTMLElement | null>) {
     b.ariaDisabled = "true";
     const block = b.closest<HTMLElement>(".codeblock");
     const run = runOf(demo, block, wayOf(block, chosenWay()));
-    flushSync(() => {
-      setSaid("Running");
-      start(run);
-    });
+    flushSync(() => start(run));
     // Under a long example the answer opens below the window, and the click seems to do nothing.
     const top = boxOf(demo)?.getBoundingClientRect().top ?? 0;
     if (top > innerHeight * 0.6) scrollBy({ top: top - innerHeight * 0.4, behavior: glide() });
-    const got = await send(run);
-    const problem = got instanceof Failure ? got.message : wrong(got);
-    setSaid(problem ? `Failed: ${problem}` : `Answered: ${facts(got as Answer).join(", ") || "done"}`);
+    await send(run);
     b.ariaDisabled = "false";
     (b.firstElementChild as HTMLElement).textContent = "Run again";
   };

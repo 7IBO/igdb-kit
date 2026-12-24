@@ -14,7 +14,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ dem
   const { demo } = await params;
   const hand = Object.hasOwn(HANDS, demo) ? HANDS[demo] : undefined;
   if (hand && new URL(request.url).searchParams.get("by") === "hand")
-    // The key's own client sends its requests, in its queue: the key that the code reads is not there.
+    // The key's own client sends its requests, in its queue: the token the code reads is not there.
     return answer(
       request,
       async (igdb) =>

@@ -118,6 +118,47 @@ test("a call asked twice costs what the page of cache() says, with igdb-kit and 
   expect(ms).toBeLessThan(1);
 });
 
+/** A network whose first request to IGDB fails. */
+function failing() {
+  const { asked, fetch } = pretend();
+  const send = async (url: string, init?: RequestInit) => {
+    const res = await fetch(url, init);
+    if (!url.includes("igdb") || asked.length > 1) return res;
+    return Response.json([{ title: "Syntax Error", status: 400, cause: "a test" }], { status: 400 });
+  };
+  return { asked, fetch: send as typeof fetch };
+}
+
+test("by hand too, an error of IGDB is never read as rows", async () => {
+  for (const name of tabbed)
+    expect([name, await run(fetchOf(name), { fetch: failing().fetch }).catch(String)]).toEqual([
+      name,
+      "Error: IGDB answered 400",
+    ]);
+});
+
+test("a cache keeps no error, igdb-kit's and the one by hand", async () => {
+  const code = fetchOf(CACHED).replace(/await (cached\(.*\));$/, "const get = () => $1;\nget;");
+  const costs = async (caller: (network: typeof fetch) => Promise<unknown>) => {
+    const { asked, fetch } = failing();
+    const get = (await caller(fetch)) as () => Promise<unknown>;
+    const each: number[] = [];
+    for (const _ of [1, 2, 3]) {
+      await get().catch(() => {});
+      each.push(asked.length);
+    }
+    return each;
+  };
+  // The first fails, the second asks again, the third finds its answer.
+  expect(await costs(async (fetch) => (await run(code, { fetch })).value)).toEqual([1, 2, 2]);
+  expect(
+    await costs(async (fetch) => {
+      const igdb = clientOn(fetch);
+      return async () => triedOf(CACHED)?.(igdb);
+    }),
+  ).toEqual([1, 2, 2]);
+});
+
 test("the memory of igdb-kit's cache has the bounds its page says", async () => {
   expect(wayOf(CACHED, "fetch")?.note).toContain("1,000 answers at most, 50 MB in all");
   const left = async (entries: number, bytes: number) => {

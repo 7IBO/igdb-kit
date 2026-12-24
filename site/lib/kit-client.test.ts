@@ -126,8 +126,9 @@ const press = async (demo: string, headers = {}, by = "") => {
   const res = await runExample(request, { params: Promise.resolve({ demo }) });
   return (await res.json()) as { data: unknown; sent: unknown[]; calls: { cached: boolean }[] };
 };
-/** The requests to IGDB so far. */
-const toIgdb = () => network.mock.calls.filter(([url]: unknown[]) => String(url).includes("igdb")).length;
+/** The requests to IGDB so far, or to one of its endpoints. */
+const toIgdb = (path = "") =>
+  network.mock.calls.filter(([url]: unknown[]) => String(url).includes(`igdb.com/v4/${path}`)).length;
 
 test("under its tab, the code by hand is the one that runs", async () => {
   expect((await press("fn-Query.withCount")).data).toEqual({ "page.total": 1, "page.hasMore": false });
@@ -147,6 +148,22 @@ test("an example says what its code costs, and is asked once for the visitors th
   for (const _ of [1, 2])
     expect((await press("fn-Query.first", key("mine"))).calls.map((c) => c.cached)).toEqual([false]);
   expect(toIgdb()).toBe(before + 2);
+  // Half a key is no key: this run is one of the docs' own.
+  await press("fn-Query.first", { "x-igdb-client-id": "half" });
+  expect(toIgdb()).toBe(before + 2);
+});
+
+test("an example is asked again five minutes later", async () => {
+  const now = Date.now();
+  // The limiter keeps the real clock, and with it the turns of the tests that follow.
+  const clock = spyOn(Date, "now");
+  const after = async (ms: number) => {
+    clock.mockImplementation(() => now + ms);
+    await press("fn-Query.count", { "x-forwarded-for": "192.0.2.8" });
+    return toIgdb("games/count");
+  };
+  expect([await after(0), await after(299_000), await after(301_000)]).toEqual([1, 1, 2]);
+  clock.mockRestore();
 });
 
 test("an example that failed is asked again", async () => {

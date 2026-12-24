@@ -22,6 +22,7 @@ const several = (code: string) => `const query = async <T>(path: string, body: s
     },
     body,
   });
+  if (!res.ok) throw new Error(\`IGDB answered \${res.status}\`);
   return res.json();
 };
 
@@ -113,6 +114,7 @@ const res = await fetch("https://api.igdb.com/v4/games", {
     limit 2;
   \`,
 });
+if (!res.ok) throw new Error(\`IGDB answered \${res.status}\`);
 const games = await res.json();
 
 console.log(games);`,

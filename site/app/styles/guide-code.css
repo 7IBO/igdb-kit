@@ -243,7 +243,8 @@
 /* Over a code: where its request goes, and what it takes for known. */
 .way-to {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 0 12px;
   padding: 14px 16px 0;
   font: 13px / 20px var(--font-geist-mono);
   color: var(--tx3);

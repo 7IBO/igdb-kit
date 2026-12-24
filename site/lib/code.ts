@@ -271,6 +271,8 @@ export function fetchCode(s: Path, body: string, n = "", text = quoted(oneLine(b
     `  },`,
     `  body: ${text},`,
     `});`,
+    // IGDB answers an error with a list too, which would pass for rows.
+    `if (!res${n}.ok) throw new Error(\`IGDB answered \${res${n}.status}\`);`,
     ...(n ? [`const data${n} = await res${n}.json();`] : readAnswer(s)),
   ].join("\n");
 }
@@ -331,7 +333,7 @@ export const EMPTY_BODY = "// No body: IGDB counts every row.";
 export function highlight(code: string) {
   const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const re =
-    /((?<!:)\/\/[^\n]*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|(?<![.\w])(const|await|new|import|from|return|async|function|fields|where|sort|limit|offset|curl|search(?= ")|exclude(?= \w)|query(?= [\w/]+ "))(?![\w(])|\b(\d+(?:\.\d+)?)\b|([A-Za-z_$][\w$]*)(?=\()|([{}()[\];,.=>&|!~*:<-])/g;
+    /((?<!:)\/\/[^\n]*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|(?<![.\w])(const|await|new|import|from|return|if|throw|async|function|fields|where|sort|limit|offset|curl|search(?= ")|exclude(?= \w)|query(?= [\w/]+ "))(?![\w(])|\b(\d+(?:\.\d+)?)\b|([A-Za-z_$][\w$]*)(?=\()|([{}()[\];,.=>&|!~*:<-])/g;
   let out = "";
   let last = 0;
   for (const m of code.matchAll(re)) {

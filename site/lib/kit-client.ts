@@ -21,9 +21,16 @@ const docsKey = () => ({
   secret: env("CLIENT_SECRET", "TWITCH_CLIENT_SECRET"),
 });
 
+/** The visitor's own key, when the page sends one whole. */
+function ownKey(request: Request) {
+  const id = request.headers.get("x-igdb-client-id");
+  const secret = request.headers.get("x-igdb-client-secret");
+  return id && secret ? { id, secret } : undefined;
+}
+
 // Each run gets its own client, whose hook writes that run's requests; the
-// token, the cache and the limiter are the key's, shared by its runs, in this
-// process only.
+// token, the limiter and the cache are the key's, shared by its runs, in this
+// process only. The run of an example has a cache of its own.
 type Shared = { tokens: TokenStore; cache: CacheStore; limiter: LocalLimiter; memo: ExchangeMemo };
 const make = (own: boolean): Shared => ({
   tokens: memoryTokenStore(),
@@ -117,10 +124,8 @@ export function runClient(
 ): IGDBClient | Response {
   if (fromElsewhere(request))
     return refuse(403, "Another website", "Queries run here from the pages of these docs only.");
-  const own = request.headers.get("x-igdb-client-id");
-  const ownSecret = request.headers.get("x-igdb-client-secret");
-  const mine = Boolean(own && ownSecret);
-  const { id, secret } = mine ? { id: own as string, secret: ownSecret as string } : docsKey();
+  const mine = ownKey(request);
+  const { id, secret } = mine ?? docsKey();
   if (!id || !secret) return refuse(503, "No key", "The docs have no Twitch key. Enter yours at the top.");
   const count = mine ? "own" : use;
   const wait = waitOf(visitorOf(request), count);
@@ -134,7 +139,7 @@ export function runClient(
       { "retry-after": String(wait) },
     );
   }
-  return clientFor({ id, secret, own: mine }, run);
+  return clientFor({ id, secret, own: Boolean(mine) }, run);
 }
 
 /** How long an answer on the docs key holds: asking again and again cannot spend it. */
@@ -240,7 +245,7 @@ export async function answer(
   const sent: Exchange[] = [];
   const igdb = runClient(request, { log, sent, fresh: Boolean(example) });
   if (igdb instanceof Response) return igdb;
-  const onDocsKey = !request.headers.has("x-igdb-client-id");
+  const onDocsKey = !ownKey(request);
   const ask = () => {
     const t0 = performance.now();
     return inTime(async () => {
