@@ -126,3 +126,13 @@ export function usePartAsked(look: (part: string) => void) {
     return () => document.removeEventListener("click", clicked);
   }, []);
 }
+
+/** Told of the part that Back, Forward or an address typed by hand leads to, even when the address was the same. */
+export function useBackTo(look: (part: string) => void) {
+  const now = useEffectEvent(look);
+  useEffect(() => {
+    const came = () => now(anchorOf(location));
+    window.addEventListener("popstate", came);
+    return () => window.removeEventListener("popstate", came);
+  }, []);
+}

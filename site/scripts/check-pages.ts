@@ -290,6 +290,13 @@ async function samePage(browser: Browser, size: Size) {
   await page.waitForTimeout(300);
   if (!(await page.locator("#Dreamcast").isVisible()))
     problems.push(`/reference/platforms ${at}: Back leaves Dreamcast behind the words typed`);
+  await typed.fill("nintendo");
+  for (const table of [/^platforms\b/, /^games\b/]) {
+    await page.getByLabel(/^Endpoint: /).click();
+    await page.getByRole("option", { name: table }).click();
+  }
+  if ((await typed.inputValue()) !== "nintendo")
+    problems.push(`/reference/platforms ${at}: another table in the form drops the words typed`);
   await page.getByRole("radio", { name: "All" }).click();
   await page.evaluate(() => window.scrollTo(0, 3000));
   await search("platforms", "/reference/platforms");
@@ -370,6 +377,17 @@ async function otherPages(browser: Browser, size: Size) {
   await title.waitFor({ state: "detached" });
   await page.waitForTimeout(300);
   if (!(await inView("Dreamcast"))) problems.push(`the search ${at}: closed early, it loses Dreamcast`);
+  // Asked for again, after a reload, a page comes back at the place it was left.
+  await page.goto(SITE + path, { waitUntil: "networkidle" });
+  await page.evaluate(() => window.scrollTo(0, 1500));
+  await press("/guides/releases");
+  await title.waitFor({ state: "detached" });
+  await page.reload({ waitUntil: "networkidle" });
+  await page.goBack();
+  await title.waitFor();
+  await page.waitForTimeout(300);
+  const place = await page.evaluate(() => scrollY);
+  if (place !== 1500) problems.push(`${path} ${at}: Back leads to ${place}, not to the place it was left`);
   // Given up before its page comes, a result leaves nothing to the plain link that leads there.
   await page.goto(`${SITE}/guides/releases`, { waitUntil: "networkidle" });
   await choose("order and number", path + part);
@@ -435,8 +453,7 @@ const walks = await Promise.allSettled([
   otherPages(old, OLD),
   guide(browser),
 ]);
-for (const w of walks)
-  if (w.status === "rejected") problems.push(`a walk stopped: ${w.reason}`.split("\n")[0]);
+for (const w of walks) if (w.status === "rejected") problems.push(`a walk stopped: ${w.reason.stack}`);
 const folded: [link: string, from: string][] = [];
 await Promise.all([...links].map(async (l) => (await follow(...l)) && folded.push(l)));
 const tried = folded.length;
