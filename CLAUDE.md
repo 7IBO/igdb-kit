@@ -46,15 +46,16 @@ Commands are in [CONTRIBUTING.md](CONTRIBUTING.md). Before a pull request:
 - **The privacy page stays true** (`site/texts/privacy.md`): a change to
   what the docs keep about a visitor, or to who receives it, changes it
   in the same pull request. A legal text waits for Thibault's written word.
-- **The docs belong to no business** (`site/texts/legal.md`). The notice
-  shows a name, an e-mail and the host: French law allows it for a site
-  published on a non-professional basis, whose host holds the publisher's
-  address and phone number. What ends that changes the notice first, on
-  Thibault's written word: an advert, a donation, a sponsor or affiliate
-  link, a paid offer, another product or service of the publisher named
-  in `site/`, the guides, the README, the changelog or `package.json`,
-  another host. `site/lib/legal.test.ts` refuses a link to a site that is
-  not in its list.
+- **The docs are not a business** (`site/texts/legal.md`). The notice
+  leaves out its publisher's postal address: French law allows it to a
+  site published on a non-professional basis, whose host has the address
+  and a phone number. An advert, a donation, a sponsor or affiliate link,
+  a paid offer, or another product or service of the publisher named in
+  `site/`, the guides, the README, the changelog or `package.json` ends
+  that: the full notice (postal address, phone, registration number) goes
+  in first, on Thibault's written word. A new host is given both before
+  the docs move, and the two legal pages name it. `site/lib/legal.test.ts`
+  holds the list of the sites the docs link to.
 - **No secret in the repository**: the Twitch credentials are GitHub
   secrets (`TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`), npm publishes
   through trusted publishing with no token.

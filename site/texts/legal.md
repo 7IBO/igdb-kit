@@ -9,7 +9,7 @@ These docs are published by Thibault Fayard, a private individual in France, on 
 - Publication director: Thibault Fayard
 - Contact: [hello@7ibo.dev](mailto:hello@7ibo.dev)
 
-The law lets the publisher of such a site leave a postal address and a phone number off it once the host has them, as is the case here (law no. 2004-575 of 21 June 2004, article 1-1, II).
+French law lets someone who publishes on that basis leave their postal address and phone number off the site, once the host has them. The host of these docs has them (law no. 2004-575 of 21 June 2004, article 1-1, II).
 
 ## Hosting
 
