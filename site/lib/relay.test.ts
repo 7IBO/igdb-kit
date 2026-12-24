@@ -59,9 +59,9 @@ test("a server that cannot be reached says so", async () => {
 
 test("what the host answers in the docs server's place is said too", async () => {
   const error = { code: "FUNCTION_INVOCATION_TIMEOUT", message: "An error occurred." };
-  const down = [expect.stringContaining("did not answer"), undefined];
-  expect(await failure(Response.json({ error }, { status: 504 }))).toEqual(down);
-  expect(await failure(new Response("<h1>Bad gateway</h1>", { status: 502 }))).toEqual(down);
+  const down = (status: number) => [expect.stringContaining(`status ${status}`), undefined];
+  expect(await failure(Response.json({ error }, { status: 504 }))).toEqual(down(504));
+  expect(await failure(new Response("<h1>Bad gateway</h1>", { status: 502 }))).toEqual(down(502));
   const crowded = Response.json({ error }, { status: 429 });
   expect(await failure(crowded)).toEqual([expect.stringContaining("Too many runs"), undefined]);
 });
