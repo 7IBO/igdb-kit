@@ -1,0 +1,58 @@
+import type { Metadata } from "next";
+
+/** The address of the docs, once they are public. */
+export const SITE = "https://igdb-kit.7ibo.dev";
+/**
+ * Whether search engines may list the docs. One switch for the robots tag of
+ * every page, turned the day the site opens to the public: CONTRIBUTING.md
+ * gives the order of that day, and the way back.
+ */
+export const OPEN = false;
+export const NAME = "igdb-kit";
+/** The headers of a file written for tools: an online OpenAPI viewer reads it from its own page. It has no robots tag. */
+export const textHeaders = (type: string) => ({
+  "Content-Type": `${type}; charset=utf-8`,
+  "Access-Control-Allow-Origin": "*",
+  ...(OPEN ? {} : { "X-Robots-Tag": "noindex" }),
+});
+
+/** The address of a page's Markdown: /guides/queries.md for /guides/queries, /index.md for the home page. */
+export const mdPath = (path: string) => (path === "/" ? "/index.md" : `${path}.md`);
+
+/** What one page says of itself: its own title and description, its address, its share card. */
+export function pageMeta(path: string, title: string, description: string): Metadata {
+  const full = path === "/" ? title : `${title} · ${NAME}`;
+  return {
+    title: { absolute: full },
+    description,
+    alternates: { canonical: path, types: { "text/markdown": mdPath(path) } },
+    openGraph: { type: "website", siteName: NAME, title, description, url: path },
+    twitter: { card: "summary_large_image", title, description },
+  };
+}
+
+/** The trail over a page's title, as search engines read it. */
+export const trail = (steps: [name: string, path: string][]) => ({
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: steps.map(([name, path], i) => ({
+    "@type": "ListItem",
+    position: i + 1,
+    name,
+    item: `${SITE}${path}`,
+  })),
+});
+
+/** What the package is, for search engines: read on the home page alone. */
+export const product = (version: string, description: string) => ({
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  name: NAME,
+  description,
+  url: SITE,
+  codeRepository: "https://github.com/7IBO/igdb-kit",
+  programmingLanguage: "TypeScript",
+  runtimePlatform: ["Node.js", "Bun"],
+  license: "https://opensource.org/license/mit",
+  version,
+});

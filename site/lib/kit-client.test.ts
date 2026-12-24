@@ -1,0 +1,123 @@
+// The docs server's clients. The docs key is shared by every visitor: what
+// one of them does must not take it from the others.
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
+import { POST } from "../app/api/query/route";
+import { answer, runClient } from "./kit-client";
+
+const env = { ...process.env };
+/** The tokens asked of Twitch, and how long IGDB takes to answer. */
+let tokens = 0;
+let slow = 0;
+let network: ReturnType<typeof spyOn>;
+
+beforeEach(() => {
+  Object.assign(process.env, { CLIENT_ID: "docs", CLIENT_SECRET: "docs secret" });
+  [tokens, slow] = [0, 0];
+  const fake = async (url: string | URL | Request, init?: RequestInit) => {
+    if (String(url).includes("twitch")) {
+      tokens++;
+      return Response.json({ access_token: "token", expires_in: 5_000_000, token_type: "bearer" });
+    }
+    await new Promise((done, stop) => {
+      setTimeout(done, slow);
+      init?.signal?.addEventListener("abort", () => stop(init.signal?.reason));
+    });
+    return Response.json([{ id: 1 }], { headers: { "x-count": "1" } });
+  };
+  network = spyOn(globalThis, "fetch").mockImplementation(fake as typeof fetch);
+});
+afterEach(() => {
+  network.mockRestore();
+  for (const k of ["CLIENT_ID", "CLIENT_SECRET"]) {
+    if (env[k] === undefined) delete process.env[k];
+    else process.env[k] = env[k];
+  }
+});
+
+const asked = (ip: string, headers: Record<string, string> = {}) =>
+  new Request("https://docs.test/api/query", {
+    method: "POST",
+    headers: { "x-forwarded-for": ip, ...headers },
+  });
+const key = (n: number | string) => ({ "x-igdb-client-id": `id ${n}`, "x-igdb-client-secret": "secret" });
+/** Why the docs server refused a run. */
+const why = async (r: Response) => ((await r.json()) as { cause: string }[])[0]?.cause;
+/** One request of a run that no cache holds. */
+let page = 0;
+const read = (c: ReturnType<typeof runClient>) => {
+  if (c instanceof Response) throw new Error(`refused: ${c.status}`);
+  return c.games.select("name").limit(1).offset(page++);
+};
+
+test("a key typed in the page never pushes the docs key out", async () => {
+  await read(runClient(asked("192.0.2.1"), []));
+  await Promise.all(Array.from({ length: 60 }, (_, n) => read(runClient(asked("192.0.2.2", key(n)), []))));
+  expect(tokens).toBe(61);
+  await read(runClient(asked("192.0.2.1"), []));
+  expect(tokens).toBe(61);
+});
+
+test("a run past its time leaves its place to the next one", async () => {
+  slow = 60_000;
+  const late = Array.from({ length: 30 }, () =>
+    read(runClient(asked("192.0.2.3", key("late")), [], [], "runs", AbortSignal.timeout(50))),
+  );
+  expect((await Promise.allSettled(late)).every((r) => r.status === "rejected")).toBe(true);
+  slow = 0;
+  const from = performance.now();
+  await read(runClient(asked("192.0.2.3", key("late")), []));
+  // The requests of a second at most, not the 26 that waited before it.
+  expect(performance.now() - from).toBeLessThan(2000);
+});
+
+test("a run behind too many others is told at once", async () => {
+  slow = 60_000;
+  const said: Response[] = [];
+  const run = (igdb: Exclude<ReturnType<typeof runClient>, Response>) => Promise.resolve(read(igdb));
+  for (let i = 0; i < 40; i++)
+    Promise.resolve(answer(asked("192.0.2.4", key("busy")), run)).then((r) => said.push(r));
+  await Bun.sleep(100);
+  // Four leave in the first second, 32 wait.
+  expect(said.map((r) => r.status)).toEqual([503, 503, 503, 503]);
+  expect(await why(said[0] as Response)).toStartWith("Many queries are waiting");
+});
+
+test("the runs of a visitor are counted, and the refusal says when to come back", async () => {
+  const ip = "192.0.2.5";
+  for (let i = 0; i < 40; i++) expect(runClient(asked(ip), [])).not.toBeInstanceOf(Response);
+  const no = runClient(asked(ip), []) as Response;
+  expect(no.status).toBe(429);
+  expect(Number(no.headers.get("retry-after"))).toBeGreaterThan(590);
+  expect(await why(no)).toBe(
+    "40 runs in 10 minutes, the most on the docs key. The next one in 10 minutes, or now with your own key.",
+  );
+  expect(runClient(asked(ip, key("own")), [])).not.toBeInstanceOf(Response);
+  expect(runClient(asked(ip), [], [], "names")).not.toBeInstanceOf(Response);
+});
+
+test("another website's request runs nothing", async () => {
+  let ran = false;
+  const no = await answer(asked("192.0.2.6", { "sec-fetch-site": "cross-site" }), async () => {
+    ran = true;
+  });
+  expect([no.status, ran, tokens]).toEqual([403, false, 0]);
+});
+
+test("a query too long, or that names too many values, is refused before it runs", async () => {
+  const query = (values: string[]) => ({
+    state: {
+      ...{ endpoint: "games", select: ["name"], sort: null, limit: 1, offset: 0, returns: "list" },
+      where: [{ id: 1, field: "genres", op: "named", values }],
+    },
+  });
+  const send = (body: unknown) =>
+    POST(new Request("https://docs.test/api/query", { method: "POST", body: JSON.stringify(body) }));
+  const many = await send(query(Array.from({ length: 21 }, (_, i) => `genre ${i}`)));
+  expect([many.status, await why(many)]).toEqual([
+    400,
+    "A query names 20 values at most here. Give their ids.",
+  ]);
+  const long = await send(query(["x".repeat(64_000)]));
+  expect([long.status, tokens]).toEqual([400, 0]);
+  expect((await send("no query")).status).toBe(400);
+});

@@ -62,5 +62,5 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/check-runs" -f name=ci -f head_sha="$SHA" \
             -f status=completed -f conclusion="$conclusion" -f details_url="$RUN" \
             -f "output[title]=CI run by the workflow that opened this pull request" \
-            -f "output[summary]=Every job of ci.yml (lint, types, Node 20/22/24, Redis, IGDB integration): $RESULT. Run: $RUN" >/dev/null
+            -f "output[summary]=Every job of ci.yml (lint, types, Node 20/22/24, Redis, docs site, IGDB integration): $RESULT. Run: $RUN" >/dev/null
           [ "$conclusion" = success ]

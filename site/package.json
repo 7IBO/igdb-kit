@@ -1,0 +1,35 @@
+{
+  "name": "igdb-kit-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "bun scripts/prebuild.ts && next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts",
+    "test": "bun test lib",
+    "check": "bun scripts/check-pages.ts"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.10.0",
+    "clsx": "^2.1.1",
+    "geist": "^1.10.0",
+    "marked": "^18.4.4",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "shiki": "^4.8.2",
+    "tailwind-merge": "^3.7.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/bun": "1.5.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "babel-plugin-react-compiler": "^1.0.0",
+    "playwright": "^1.66.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2"
+  }
+}

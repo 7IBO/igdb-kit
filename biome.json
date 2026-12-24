@@ -5,11 +5,28 @@
       "**",
       "!**/dist",
       "!**/node_modules",
+      "!**/.next",
+      "!site/public",
+      "!site/data",
+      "!site/lib/examples.gen.ts",
       "!packages/igdb-kit/src/generated",
       "!packages/igdb-kit/codegen",
       "!**/*.md"
     ]
   },
-  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 110 },
-  "javascript": { "formatter": { "quoteStyle": "double" } }
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 110
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double"
+    }
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  }
 }

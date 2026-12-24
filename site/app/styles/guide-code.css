@@ -1,0 +1,155 @@
+/* The code of a guide, its notes, and the answer under it once it ran. */
+
+.prose pre {
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--s1) !important;
+  border: 1px solid var(--line);
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.prose pre code {
+  padding: 0;
+  background: none;
+  font-size: 13px;
+}
+/* Inline code breaks at its spaces, and inside a word only when a single
+   word is wider than the column; a name without a space (igdb-kit/game,
+   release_dates) never breaks in a table, which then scrolls. */
+.prose :not(pre) > code {
+  overflow-wrap: break-word;
+}
+.codeblock {
+  margin: 16px 0;
+  border-radius: 12px;
+  background: var(--s1);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.cb-head {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--tx3);
+}
+/* Guide code wraps at the column instead of scrolling: a long call reads
+   on two lines, with its notes where they belong. */
+.prose .codeblock pre {
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+  border: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cb-copy {
+  margin-left: auto;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tx2);
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    background-color 0.15s;
+}
+@media (hover: hover) {
+  .cb-copy:hover {
+    background: var(--s3);
+    color: var(--tx);
+  }
+}
+/* What a line of code gives or why it is there, in the text's face so that
+   it never reads as code: after the line, or under it when it is long. */
+.prose pre .line {
+  display: block;
+  padding-left: var(--in);
+  text-indent: calc(-1 * var(--in));
+}
+.prose pre .cu {
+  word-break: break-all;
+}
+.cn {
+  display: inline-block;
+  max-width: 100%;
+  margin-left: 2ch;
+  color: var(--tx3);
+  font: 13px / 20px var(--font-geist-sans);
+  text-indent: 0;
+  user-select: none;
+}
+/* Read by a page taken as text, never seen. */
+.cn-s {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: pre;
+}
+.cn code {
+  font: 13px var(--font-geist-mono);
+  color: var(--tx2);
+}
+.cn-v {
+  font: 13px / 20px var(--font-geist-mono);
+}
+.cn-up .cn {
+  margin-left: var(--in);
+}
+.prose .codeblock pre code {
+  white-space: inherit;
+}
+/* Try it in a guide: the run button beside Copy, then the answer under the
+   code: the requests igdb-kit made, then the result. */
+.cb-tools {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.cb-tools .cb-copy {
+  margin-left: 0;
+}
+.cb-run {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--tx);
+  color: var(--s1);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.cb-run[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: progress;
+}
+.cb-out:empty {
+  display: none;
+}
+.cb-out {
+  border-top: 1px solid var(--line);
+}
+/* A guide's answer, and any answer on a phone, keeps to a part of the
+   window: a long one otherwise pushed the page's rest 11,000 px away. */
+.cb-out .sent {
+  max-height: min(70vh, 760px);
+  overflow: auto;
+}
+/* A block that is a file says which, where the others say their language. */
+.cb-file {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  color: var(--tx2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

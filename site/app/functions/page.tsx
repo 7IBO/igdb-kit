@@ -1,0 +1,54 @@
+import { PageLink } from "@/components/client/page-link";
+import { Doc } from "@/components/doc";
+import { topicEntries } from "@/lib/functions";
+import { inline } from "@/lib/md";
+import { FUNCTIONS } from "@/lib/seo";
+import { pageMeta } from "@/lib/site";
+import { TOPICS } from "@/lib/topics";
+
+export const metadata = pageMeta("/functions", FUNCTIONS.title, FUNCTIONS.description);
+
+/** Every function on one page, by topic: what to look through when its name is not known. */
+export default async function Page() {
+  const topics = await Promise.all(
+    TOPICS.flatMap((g) => g.topics).map(async (t) => ({
+      ...t,
+      list: await Promise.all(
+        (await topicEntries(t)).map(async (e) => ({ ...e, html: await inline(e.text) })),
+      ),
+    })),
+  );
+  const lead =
+    "What igdb-kit exports and what its queries can do, each with its options, what it returns and an example. The text is the one your editor shows.";
+  return (
+    <main className="main" id="main">
+      <Doc
+        crumb="igdb-kit"
+        path="/functions"
+        html={`<h1>Functions</h1><p>${lead}</p>`}
+        toc={topics.map((t) => ({ id: t.slug, title: t.title }))}
+      >
+        <div className="prose">
+          {topics.map((t) => (
+            <section key={t.slug} aria-labelledby={t.slug}>
+              <h2 id={t.slug}>
+                <PageLink href={`/functions/${t.slug}`}>{t.title}</PageLink>
+              </h2>
+              <ul className="ix">
+                {t.list.map((e) => (
+                  <li key={e.id}>
+                    <PageLink href={`/functions/${t.slug}#${e.id}`}>
+                      {e.code ? <code>{e.title}</code> : e.title}
+                    </PageLink>
+                    {/* biome-ignore lint/security/noDangerouslySetInnerHtml: igdb-kit's own comments */}
+                    <span dangerouslySetInnerHTML={{ __html: e.html }} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </Doc>
+    </main>
+  );
+}

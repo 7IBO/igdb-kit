@@ -1,0 +1,66 @@
+import { expect, test } from "bun:test";
+import { Glob } from "bun";
+import { guideOrder, guides } from "./guides";
+import { allEndpoints, leads } from "./schema";
+import {
+  CHANGELOG,
+  ENUMS,
+  endpointDescription,
+  endpointTitle,
+  FUNCTIONS,
+  GUIDE,
+  GUIDES,
+  HOME,
+  INDEX,
+  TOPIC,
+} from "./seo";
+import { NAME } from "./site";
+import { TOPICS } from "./topics";
+
+const pages = [
+  { path: "/", ...HOME },
+  ...[INDEX, ENUMS, FUNCTIONS, GUIDES, CHANGELOG, ...Object.values(GUIDE), ...Object.values(TOPIC)].map(
+    (p) => ({ ...p, path: p.title }),
+  ),
+  ...allEndpoints.map((e) => ({ path: e, title: endpointTitle(e), description: endpointDescription(e) })),
+];
+
+test("every page has a title and a description of its own, of a length search results show", () => {
+  const wrong = pages.filter((p) => {
+    const title = p.path === "/" ? p.title : `${p.title} · ${NAME}`;
+    return title.length > 60 || p.description.length > 160 || p.description.length < 70;
+  });
+  expect(wrong.map((p) => `${p.path} ${p.title.length} ${p.description.length}`)).toEqual([]);
+  expect(new Set(pages.map((p) => p.title)).size).toBe(pages.length);
+  expect(new Set(pages.map((p) => p.description)).size).toBe(pages.length);
+});
+
+test("every page has its share image beside it", () => {
+  // A page states its own openGraph, which drops the image of a folder above, a route group's
+  // parent included.
+  const app = `${import.meta.dir}/../app`;
+  const beside = (name: string) =>
+    [...new Glob(`**/${name}.tsx`).scanSync(app)].map((f) => f.replace(`${name}.tsx`, "")).sort();
+  expect(beside("opengraph-image")).toEqual(beside("page"));
+});
+
+test("every guide is described, and none that is gone", async () => {
+  const all = await guides();
+  // The home page has its own title, above.
+  const under = all.filter((g) => g.path !== "/").map((g) => g.slug);
+  expect(Object.keys(GUIDE).sort()).toEqual(under.sort());
+  expect([...guideOrder].sort()).toEqual(all.map((g) => g.slug).sort());
+  // Each one says where to go after it, and why.
+  for (const g of all) expect(`${g.slug}: ${g.heads.at(-1)?.title}`).toMatch(/: (Next|Where to go next)$/);
+  expect(all.filter((g) => !g.lead).map((g) => g.slug)).toEqual([]);
+});
+
+test("every page of functions is described, and none that is gone", () => {
+  expect(Object.keys(TOPIC).sort()).toEqual(TOPICS.flatMap((g) => g.topics.map((t) => t.slug)).sort());
+});
+
+test("every table says what it holds in a sentence of its own", () => {
+  // leadOf() still builds one for a table IGDB adds, until it is written.
+  expect(allEndpoints.filter((e) => !leads[e])).toEqual([]);
+  expect(Object.keys(leads).filter((e) => !allEndpoints.includes(e))).toEqual([]);
+});

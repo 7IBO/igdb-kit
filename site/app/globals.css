@@ -1,0 +1,66 @@
+/* Tailwind 4 without its preflight: the site keeps its own base
+   (styles/base.css). The theme maps shadcn's names onto the site's tokens;
+   the colours, fonts and radii stay ours. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+/* From the whole to the part. The order counts: a file may adjust what one
+   above it sets, as the form does with controls and the changelog with prose. */
+@import "./styles/base.css" layer(components);
+@import "./styles/controls.css" layer(components);
+@import "./styles/shell.css" layer(components);
+@import "./styles/menu.css" layer(components);
+@import "./styles/page.css" layer(components);
+@import "./styles/prose.css" layer(components);
+@import "./styles/guide-code.css" layer(components);
+@import "./styles/functions.css" layer(components);
+@import "./styles/changelog.css" layer(components);
+@import "./styles/fields.css" layer(components);
+@import "./styles/enums.css" layer(components);
+@import "./styles/query.css" layer(components);
+@import "./styles/answer.css" layer(components);
+@import "./styles/key.css" layer(components);
+@import "./styles/bubbles.css" layer(components);
+@import "./styles/sheet.css" layer(components);
+@import "./styles/search.css" layer(components);
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--tx);
+  --color-card: var(--s1);
+  --color-popover: var(--pop);
+  --color-muted: var(--s2);
+  --color-muted-foreground: var(--tx3);
+  --color-secondary: var(--s3);
+  --color-secondary-foreground: var(--tx2);
+  --color-accent: var(--row);
+  --color-border: var(--line);
+  --color-popover-border: var(--pop-line);
+  --color-input: var(--line2);
+  --color-ring: var(--link);
+  --color-link: var(--link);
+  --color-destructive: var(--err);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-body: var(--tx-body);
+  --color-code-key: var(--key);
+  --color-code-str: var(--str);
+  --color-code-num: var(--num);
+  --color-code-fn: var(--fn);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --shadow-pop: var(--pop-shadow);
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 20px;
+  --text-base: 14px;
+  --text-base--line-height: 22px;
+}
+
+@source not "../public";
+@source not "../out";

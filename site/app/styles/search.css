@@ -1,0 +1,201 @@
+/* The search dialog. */
+
+.dlg {
+  width: min(560px, calc(100vw - 32px));
+  border-radius: 12px;
+  background: var(--pop);
+  box-shadow: var(--pop-shadow);
+  overflow: hidden;
+}
+.dlg-in {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid var(--line);
+  color: var(--tx3);
+}
+.dlg-in input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--tx);
+  font-size: 16px;
+  outline: none;
+}
+.dlg kbd {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--s3);
+  color: var(--tx3);
+  font: 12px var(--font-geist-sans);
+}
+.res-h {
+  padding: 12px 12px 4px;
+  font-size: 12px;
+  color: var(--tx3);
+}
+.dlg .res mark {
+  background: none;
+  color: var(--link);
+}
+.dlg-foot {
+  display: flex;
+  gap: 16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--tx3);
+}
+.dlg-foot kbd {
+  margin-right: 4px;
+}
+@media (max-width: 760px) {
+  .dlg-foot {
+    display: none;
+  }
+}
+.dlg .res {
+  max-height: 50vh;
+  overflow: auto;
+  padding: 4px;
+}
+.dlg .empty {
+  margin: 0;
+  padding: 12px;
+}
+.res-row {
+  display: flex;
+  border-radius: 6px;
+}
+.res-row[data-active] {
+  background: var(--row);
+}
+.dlg .res a {
+  flex: 1;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 6px;
+  color: var(--tx);
+  text-decoration: none;
+}
+/* The id of a value, which a click copies: its target is as high as the row. */
+.res-id {
+  flex: none;
+  padding: 0 8px 0 0;
+  border: 0;
+  background: none;
+  color: var(--tx2);
+  font-size: 13px;
+  cursor: pointer;
+}
+.res-id > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  height: 24px;
+  padding: 0 6px 0 8px;
+  border-radius: 6px;
+  background: var(--s4);
+}
+.res-id svg {
+  width: 14px;
+  height: 14px;
+  color: var(--tx3);
+}
+.res-id[data-copied] svg {
+  color: var(--ok);
+}
+@media (hover: hover) {
+  .res-id:hover,
+  .res-id:hover svg {
+    color: var(--tx);
+  }
+}
+.dlg .res small {
+  color: var(--tx3);
+}
+.dlg .res a small {
+  margin-left: auto;
+  font-size: 12px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  /* A table's name in code is its title with underscores: on a phone the
+     title alone leaves the line whole. */
+  .dlg .res a small.mono {
+    display: none;
+  }
+}
+/* A match in a guide's text: the section, then the words around the match. */
+.dlg .res a:has(.res-snip) {
+  flex-wrap: wrap;
+  row-gap: 2px;
+  padding-block: 6px;
+}
+/* The name whole; where it stands gives way to it. */
+.dlg .res a > span {
+  flex: none;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.dlg .res a small.res-snip {
+  flex-basis: 100%;
+  margin-left: 0;
+  white-space: normal;
+  line-height: 1.45;
+}
+.dlg-x {
+  display: none;
+}
+@media (max-width: 760px) {
+  /* The bottom sheets' twin, hung from the top: its field stays above the keyboard. */
+  .dlg {
+    max-height: calc(var(--room, 100dvh) - 48px);
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    border-radius: 0 0 12px 12px;
+  }
+  .dlg[data-typing] {
+    max-height: calc(var(--room, 100dvh) - 8px);
+  }
+  .dlg-in {
+    flex: none;
+    gap: 8px;
+    height: 53px;
+    padding-right: 16px;
+  }
+  .dlg .res {
+    max-height: none;
+    min-height: 0;
+  }
+  /* At the right of the name, or under it from the left when it has no room. */
+  .dlg .res a {
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    min-height: 44px;
+    padding-block: 8px;
+    justify-content: space-between;
+  }
+  .dlg .res a small {
+    margin-left: 0;
+    white-space: normal;
+  }
+  .dlg-x {
+    display: inline-flex;
+  }
+}

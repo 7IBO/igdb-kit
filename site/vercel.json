@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "bun install --frozen-lockfile --cwd .. && bun install --frozen-lockfile",
+  "regions": ["fra1"],
+  "fluid": true,
+  "git": { "deploymentEnabled": false },
+  "functions": { "app/api/**/*": { "maxDuration": 20 } }
+}

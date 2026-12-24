@@ -1,0 +1,198 @@
+// The docs' igdb-kit clients, for Try it: the guides' examples and the
+// reference pages' queries both run on them.
+import { createHash } from "node:crypto";
+import {
+  type CacheStore,
+  createIGDB,
+  type IGDBClient,
+  LocalLimiter,
+  memoryCache,
+  memoryTokenStore,
+  type RequestLog,
+  type TokenStore,
+} from "../../packages/igdb-kit/src/index.ts";
+import { capturingFetch, type Exchange, ExchangeMemo, replayingCache, trim } from "./exchanges";
+import { fromElsewhere, MOST, visitorOf, waitOf } from "./visitors";
+
+const env = (a: string, b: string) => process.env[a] ?? process.env[b] ?? "";
+
+// Each run gets its own client, whose hook writes that run's requests; the
+// token, the cache and the limiter are the key's, shared by its runs, in this
+// process only.
+type Shared = { tokens: TokenStore; cache: CacheStore; limiter: LocalLimiter; memo: ExchangeMemo };
+const make = (own: boolean): Shared => ({
+  tokens: memoryTokenStore(),
+  // 50 visitors' caches at the library's 50 MB each would fill the
+  // server; the docs key, which most runs share, keeps that size.
+  cache: memoryCache(own ? { maxBytes: 4_000_000 } : {}),
+  // Eight seconds of requests may wait: a run behind more than that would end before its turn.
+  limiter: new LocalLimiter({ maxQueueSize: 32 }),
+  memo: new ExchangeMemo(),
+});
+
+/** The docs key has a place of its own: no key typed in the page can push it out. */
+const docs = make(false);
+/** The last 50 keys of visitors. */
+const keys = new Map<string, Shared>();
+function sharedBy(clientId: string, clientSecret: string) {
+  const key = createHash("sha256").update(`${clientId}:${clientSecret}`).digest("base64url");
+  const shared = keys.get(key) ?? make(true);
+  keys.delete(key);
+  keys.set(key, shared);
+  if (keys.size > 50) keys.delete(keys.keys().next().value as string);
+  return shared;
+}
+
+function clientFor(
+  clientId: string,
+  clientSecret: string,
+  own: boolean,
+  log: RequestLog[],
+  sent: Exchange[],
+  signal: AbortSignal,
+): IGDBClient {
+  const k = own ? sharedBy(clientId, clientSecret) : docs;
+  return createIGDB({
+    clientId,
+    clientSecret,
+    tokenStore: k.tokens,
+    cache: replayingCache(k.cache, k.memo, sent),
+    fetch: capturingFetch(k.memo, sent, signal),
+    limiter: {
+      // A run past its time leaves the queue, instead of taking its turn for an answer nobody reads.
+      acquire: (o) =>
+        k.limiter.acquire({ ...o, signal: o?.signal ? AbortSignal.any([o.signal, signal]) : signal }),
+      reportRateLimited: () => k.limiter.reportRateLimited(),
+    },
+    cacheTtlMs: 5 * 60_000,
+    retryTimeoutMs: 3000,
+    hooks: { onRequest: (info) => log.push(info) },
+  });
+}
+
+/**
+ * How long a run may ask IGDB. IGDB gives up on its heaviest queries after
+ * 29 s, and the library then tries them again: the server would stay busy
+ * long after its visitor left.
+ */
+const RUN_MS = 10_000;
+
+/** The run's answer, or the reason it is too long to wait for. */
+export async function inTime(run: () => Promise<Response>): Promise<Response> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<Response>((done) => {
+    timer = setTimeout(
+      () =>
+        done(refuse(504, "Too long", "No answer in 10 seconds: IGDB is slow, or many queries are waiting.")),
+      RUN_MS,
+    );
+  });
+  try {
+    return await Promise.race([run(), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export const refuse = (status: number, title: string, cause: string, headers?: HeadersInit) =>
+  Response.json([{ title, status, cause }], { status, headers });
+
+/**
+ * The client of a run, on the visitor's key or the docs key, or the answer
+ * that refuses it (another website, no key, too many runs).
+ */
+export function runClient(
+  request: Request,
+  log: RequestLog[],
+  sent: Exchange[] = [],
+  use: "runs" | "names" = "runs",
+  signal = AbortSignal.timeout(RUN_MS),
+): IGDBClient | Response {
+  if (fromElsewhere(request))
+    return refuse(403, "Another website", "Queries run here from the pages of these docs only.");
+  const own = request.headers.get("x-igdb-client-id");
+  const ownSecret = request.headers.get("x-igdb-client-secret");
+  const mine = Boolean(own && ownSecret);
+  const id = mine ? (own as string) : env("CLIENT_ID", "TWITCH_CLIENT_ID");
+  const secret = mine ? (ownSecret as string) : env("CLIENT_SECRET", "TWITCH_CLIENT_SECRET");
+  if (!id || !secret) return refuse(503, "No key", "The docs have no Twitch key. Enter yours at the top.");
+  const count = mine ? "own" : use;
+  const wait = waitOf(visitorOf(request), count);
+  if (wait) {
+    const minutes = Math.ceil(wait / 60);
+    const again = `The next one in ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+    return refuse(
+      429,
+      `Too many ${use}`,
+      `${MOST[count]} ${use} in 10 minutes, the most ${mine ? "for one visitor" : "on the docs key"}. ${again}${mine ? "" : ", or now with your own key"}.`,
+      { "retry-after": String(wait) },
+    );
+  }
+  return clientFor(id, secret, mine, log, sent, signal);
+}
+
+/**
+ * An error as igdb-kit throws it: its class, its message, and its status when
+ * IGDB sent one. A QueryError or a NotFoundError is the query's fault, and the
+ * run's answer: 200, or the browser's console calls it a failed request, as
+ * if the docs were broken. Any other is IGDB's or the network's (502).
+ * `before` says igdb-kit sent nothing. The requests sent are kept, for the
+ * raw view.
+ */
+function kitError(e: unknown, log: RequestLog[], sent: Exchange[] = [], before = log.length === 0) {
+  const err = e as { name?: string; message?: string; status?: number; suggestions?: unknown };
+  const query = err?.name === "QueryError" || err?.name === "NotFoundError" || err?.name === "TierError";
+  return Response.json(
+    {
+      error: {
+        name: err?.name ?? "Error",
+        message: err?.message ?? "The query failed.",
+        status: err?.status,
+        before,
+        query,
+        suggestions: Array.isArray(err?.suggestions) ? err.suggestions : undefined,
+      },
+      calls: log,
+      sent,
+    },
+    { status: query ? 200 : 502 },
+  );
+}
+
+/**
+ * One Try it: what the run returns, with the requests igdb-kit made for it
+ * and what IGDB answered, or its error. `refused` is called when igdb-kit
+ * threw before it sent anything.
+ */
+export function answer(
+  request: Request,
+  run: (igdb: IGDBClient) => Promise<unknown>,
+  refused?: (igdb: IGDBClient) => Promise<void>,
+): Response | Promise<Response> {
+  const log: RequestLog[] = [];
+  const sent: Exchange[] = [];
+  const igdb = runClient(request, log, sent);
+  if (igdb instanceof Response) return igdb;
+  const t0 = performance.now();
+  return inTime(async () => {
+    try {
+      const data = (await run(igdb)) ?? null;
+      return Response.json({
+        data,
+        sent: trim(sent, data),
+        calls: log,
+        ms: Math.round(performance.now() - t0),
+      });
+    } catch (e) {
+      const name = (e as { name?: string } | null)?.name;
+      if (name === "QueueFullError")
+        return refuse(503, "Busy", "Many queries are waiting for their turn. Try again in a moment.");
+      // Seen by nobody else: the page offers each visitor to use their own key.
+      if (name === "AuthError" && !request.headers.has("x-igdb-client-id"))
+        console.error("Twitch refuses the docs key.");
+      const before = refused ? sent.length === 0 : undefined;
+      if (before) await refused?.(igdb);
+      return kitError(e, log, trim(sent, null), before);
+    }
+  });
+}

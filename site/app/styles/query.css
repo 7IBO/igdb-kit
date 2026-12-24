@@ -1,0 +1,276 @@
+/* The form of Try it. */
+
+/* A condition keeps the columns of sort: field, operator, value, remove, on
+   one line when the form is wide enough. */
+.where {
+  display: grid;
+  grid-template-columns: minmax(0, 124px) var(--opw, 84px) minmax(0, 360px) 32px;
+  justify-content: start;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.where .vcell {
+  min-width: 0;
+}
+.where .vcell > .stepper {
+  display: inline-flex;
+}
+.where .val {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  align-items: center;
+  min-height: 32px;
+  padding: 2px 4px;
+  border-radius: 8px;
+  background: var(--s2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.where .val input {
+  flex: 1 1 0;
+  min-width: 0;
+  cursor: text;
+  height: 24px;
+  border: 0;
+  background: transparent;
+  color: var(--tx);
+  padding: 0 0 0 4px;
+  box-sizing: border-box;
+  flex-basis: 4px;
+  font: 13px var(--font-geist-mono);
+}
+.where .tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  padding: 0 4px 0 8px;
+  border-radius: 4px;
+  background: var(--sel);
+  font-size: 13px;
+}
+.where .tag button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--tx3);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .where .tag button:hover {
+    background: var(--s4);
+    color: var(--tx);
+  }
+}
+.where .val:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--link),
+    0 0 0 3px color-mix(in srgb, var(--link) 25%, transparent);
+}
+.qf .where .val {
+  width: 100%;
+  min-width: min(240px, 100%);
+}
+/* Under the value it is about, whose column it does not widen. */
+.qf .where > .err-line {
+  grid-column: 3 / -1;
+  width: 0;
+  min-width: 100%;
+  margin: 0;
+}
+/* The name of a chip with a linked table opens that table's fields. */
+.qf .chip button.chip-name {
+  display: inline;
+  flex: 0 1 auto;
+  width: auto;
+  height: auto;
+  text-align: left;
+  min-width: 0;
+  margin: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .qf .chip button.chip-name:hover {
+    text-decoration-color: currentcolor;
+  }
+}
+/* The query, as a form: one label column, one control column, one height
+   (32 px) for every control, one frame (the card); fields inside are
+   filled, and show an edge only under the pointer or the focus. */
+.qf {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 12px 16px;
+  align-items: start;
+  container-type: inline-size;
+}
+.qf-l {
+  padding-top: 7px;
+  font: 13px var(--font-geist-mono);
+  color: var(--tx3);
+}
+.qf-c {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.qf-row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.qf .chips {
+  position: relative;
+  align-self: stretch;
+  gap: 4px;
+  padding: 4px;
+  min-height: 32px;
+  border-radius: 8px;
+  background: var(--s2);
+  box-shadow: none;
+}
+.qf .chip {
+  padding: 0 2px 0 8px;
+  gap: 2px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--s4);
+  box-shadow: none;
+  font-size: 13px;
+}
+.qf .chip.locked {
+  padding: 0 8px;
+  background: none;
+  color: var(--tx3);
+}
+.qf .chip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+}
+.qf .add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--tx2);
+}
+@media (hover: hover) {
+  .qf .add:hover {
+    background: transparent;
+    color: var(--tx);
+  }
+}
+.qf-c > .add {
+  height: 32px;
+  margin-left: -8px;
+}
+.qf .shortcuts {
+  margin: 0;
+  gap: 4px;
+}
+.qf .shortcuts .btn {
+  color: var(--tx3);
+}
+@media (hover: hover) {
+  .qf .shortcuts .btn:hover {
+    color: var(--tx);
+  }
+}
+.qf .where {
+  grid-template-columns: var(--fw, 160px) var(--opw, 112px) fit-content(360px) 32px;
+  justify-content: start;
+  align-self: stretch;
+  margin: 0;
+}
+@container (max-width: 560px) {
+  /* In a narrow form the field has the first line, beside its remove, and the
+     operator the second, beside its value: side by side, the operator leaves
+     the field 60 px for its name on a phone. */
+  .qf .where {
+    grid-template-columns: var(--opw, 112px) minmax(0, 1fr) 32px;
+    justify-content: stretch;
+    gap: 4px 8px;
+  }
+  .qf .where + .where {
+    margin-top: 4px;
+  }
+  /* By name, not by place: an open menu puts an element of its own first. */
+  .qf .where > .cond-field {
+    grid-area: 1 / 1 / auto / 3;
+  }
+  .qf .where > .cond-op {
+    grid-area: 2 / 1;
+  }
+  .qf .where > .vcell {
+    grid-area: 2 / 2 / auto / 4;
+  }
+  .qf .where > .cond-x {
+    grid-area: 1 / 3;
+  }
+  .qf .where > .err-line {
+    grid-column: 1 / -1;
+  }
+  .qf .where .val {
+    min-width: 0;
+  }
+  /* developedBy("…") has no operator, and mainGames() no value either. */
+  .qf .where > .no-op {
+    display: none;
+  }
+  .qf .where > .no-op + .vcell {
+    grid-column: 1 / 4;
+  }
+  .qf .where > .vcell:has(> div:empty) {
+    display: none;
+  }
+}
+/* No edge at rest; one under the pointer; the ring of every field once it has
+   the focus, which this rule hides if it weighs as much as the ring's own. */
+:where(.qf) .ctl,
+:where(.qf) .where .val,
+:where(.qf) .stepper {
+  background: var(--s2);
+  box-shadow: none;
+}
+@media (hover: hover) {
+  .qf .ctl:hover:not(:focus-visible),
+  .qf .where .val:hover:not(:focus-within),
+  .qf .stepper:hover:not(:focus-within) {
+    box-shadow: inset 0 0 0 1px var(--line2);
+  }
+}
+.qf-more {
+  color: var(--tx3);
+}
+@media (max-width: 760px) {
+  .qf {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .qf-l {
+    padding-top: 8px;
+  }
+}
+.where .val input.date {
+  flex: 0 0 11ch;
+}
