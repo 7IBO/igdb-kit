@@ -1,4 +1,5 @@
 import { Marked, type Token, type Tokens } from "marked";
+import { BOTH_WAYS } from "./both-ways";
 import { breaks, inCode } from "./breaks";
 import { annotate, codeBlock, highlighter } from "./code-block";
 import { demoFor } from "./demos";
@@ -92,6 +93,8 @@ export async function render(
     led.add(href);
     return `<a class="fn" href="${href}">${code}</a>`;
   };
+  /** The function whose first example comes next. */
+  let shows = "";
   const marked = new Marked({
     walkTokens(token) {
       if (token.type === "table") {
@@ -116,7 +119,11 @@ export async function render(
       }
     },
     renderer: {
-      code: ({ text, lang }) => codeBlock(h, text, lang, example),
+      code({ text, lang }) {
+        const both = BOTH_WAYS[shows];
+        shows = "";
+        return codeBlock(h, text, lang, example, both);
+      },
       codespan({ text: raw, plain, defined, table: named, alone }: Code) {
         // Inline code is text: <img src> or QueryOf<"x"> must show, not render.
         const text = raw
@@ -179,6 +186,7 @@ export async function render(
         const fn = names && /^(\w+)\(\)$|^([A-Z]\w*[A-Z_]\w*|[a-z]\w*)$/.exec(plain);
         const id = /^\d+\.\d+\.\d+$/.test(plain) ? `v${plain}` : fn ? (fn[1] ?? fn[2]) : slugOf(plain);
         led = new Set([`${at}#${id}`]);
+        shows = fn ? id : "";
         // The page's own title takes none: the page Companies holds the function companies().
         const anchor = depth === 1 ? "" : ` id="${id}"`;
         return `<h${depth}${anchor}${fn ? ' class="mono"' : ""}>${this.parser.parseInline(tokens)}</h${depth}>`;

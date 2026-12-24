@@ -1,0 +1,701 @@
+{
+  "dota": {
+    "id": 2283,
+    "first_release_date": 1072828800,
+    "name": "Defense of the Ancients",
+    "release_dates": [
+      {
+        "id": 4689,
+        "date": 1072828800,
+        "human": "2003",
+        "m": 12,
+        "platform": 6,
+        "y": 2003,
+        "date_format": 2,
+        "release_region": 8
+      }
+    ]
+  },
+  "nier": {
+    "id": 11208,
+    "name": "Nier: Automata",
+    "release_dates": [
+      {
+        "id": 831934,
+        "date": 1487808000,
+        "human": "Feb 23, 2017",
+        "m": 2,
+        "platform": 48,
+        "y": 2017,
+        "status": 6,
+        "date_format": 0,
+        "release_region": 5
+      },
+      {
+        "id": 831927,
+        "date": 1493251200,
+        "human": "Apr 27, 2017",
+        "m": 4,
+        "platform": 6,
+        "y": 2017,
+        "status": 6,
+        "date_format": 0,
+        "release_region": 7
+      },
+      {
+        "id": 831928,
+        "date": 1489708800,
+        "human": "Mar 17, 2017",
+        "m": 3,
+        "platform": 6,
+        "y": 2017,
+        "status": 6,
+        "date_format": 0,
+        "release_region": 8
+      },
+      {
+        "id": 831929,
+        "date": 1493251200,
+        "human": "Apr 27, 2017",
+        "m": 4,
+        "platform": 48,
+        "y": 2017,
+        "status": 6,
+        "date_format": 0,
+        "release_region": 7
+      },
+      {
+        "id": 831930,
+        "date": 1489104000,
+        "human": "Mar 10, 2017",
+        "m": 3,
+        "platform": 48,
+        "y": 2017,
+        "status": 6,
+        "date_format": 0,
+        "release_region": 4
+      },
+      {
+        "id": 831931,
+        "date": 1488844800,
+        "human": "Mar 07, 2017",
+        "m": 3,
+        "platform": 48,
+        "y": 2017,
+        "status": 6,
+        "date_format": 0,
+        "release_region": 2
+      },
+      {
+        "id": 831932,
+        "date": 1489104000,
+        "human": "Mar 10, 2017",
+        "m": 3,
+        "platform": 48,
+        "y": 2017,
+        "status": 6,
+        "date_format": 0,
+        "release_region": 3
+      },
+      {
+        "id": 831933,
+        "date": 1489104000,
+        "human": "Mar 10, 2017",
+        "m": 3,
+        "platform": 48,
+        "y": 2017,
+        "status": 6,
+        "date_format": 0,
+        "release_region": 1
+      },
+      {
+        "id": 899433,
+        "date": 1529971200,
+        "human": "Jun 26, 2018",
+        "m": 6,
+        "platform": 49,
+        "y": 2018,
+        "status": 6,
+        "date_format": 0,
+        "release_region": 8
+      }
+    ]
+  },
+  "witcher3": {
+    "id": 1942,
+    "age_ratings": [
+      {
+        "id": 222156,
+        "organization": 7,
+        "rating_category": 38
+      },
+      {
+        "id": 32441,
+        "organization": 2,
+        "rating_category": 12
+      },
+      {
+        "id": 67455,
+        "organization": 3,
+        "rating_category": 17
+      },
+      {
+        "id": 78139,
+        "organization": 6,
+        "rating_category": 32
+      },
+      {
+        "id": 46963,
+        "organization": 4,
+        "rating_category": 22
+      },
+      {
+        "id": 78138,
+        "organization": 5,
+        "rating_category": 26
+      },
+      {
+        "id": 187952,
+        "organization": 1,
+        "rating_category": 6
+      }
+    ],
+    "cover": {
+      "id": 480513,
+      "image_id": "coaarl",
+      "url": "//images.igdb.com/igdb/image/upload/t_thumb/coaarl.jpg"
+    },
+    "franchises": [
+      {
+        "id": 452,
+        "name": "The Witcher"
+      }
+    ],
+    "involved_companies": [
+      {
+        "id": 17436,
+        "company": {
+          "id": 50,
+          "name": "WB Games"
+        },
+        "developer": false,
+        "porting": false,
+        "publisher": true,
+        "supporting": false
+      },
+      {
+        "id": 17769,
+        "company": {
+          "id": 3119,
+          "name": "cdp.pl"
+        },
+        "developer": false,
+        "porting": false,
+        "publisher": true,
+        "supporting": false
+      },
+      {
+        "id": 17771,
+        "company": {
+          "id": 1217,
+          "name": "Spike Chunsoft"
+        },
+        "developer": false,
+        "porting": false,
+        "publisher": true,
+        "supporting": false
+      },
+      {
+        "id": 17768,
+        "company": {
+          "id": 248,
+          "name": "Bandai Namco Entertainment"
+        },
+        "developer": false,
+        "porting": false,
+        "publisher": true,
+        "supporting": false
+      },
+      {
+        "id": 64293,
+        "company": {
+          "id": 5696,
+          "name": "D3T Limited"
+        },
+        "developer": false,
+        "porting": false,
+        "publisher": false,
+        "supporting": true
+      },
+      {
+        "id": 196544,
+        "company": {
+          "id": 946,
+          "name": "Saber Interactive"
+        },
+        "developer": false,
+        "porting": true,
+        "publisher": false,
+        "supporting": false
+      },
+      {
+        "id": 418547,
+        "company": {
+          "id": 908,
+          "name": "CD Projekt RED"
+        },
+        "developer": true,
+        "porting": false,
+        "publisher": false,
+        "supporting": false
+      }
+    ],
+    "name": "The Witcher 3: Wild Hunt",
+    "websites": [
+      {
+        "id": 19103,
+        "trusted": true,
+        "url": "https://www.facebook.com/CDPROJEKTRED"
+      },
+      {
+        "id": 141346,
+        "trusted": true,
+        "url": "https://www.epicgames.com/store/en-US/product/the-witcher-3-wild-hunt/home"
+      },
+      {
+        "id": 793706,
+        "trusted": false,
+        "url": "https://www.xbox.com/en-us/games/store/the-witcher-3-wild-hunt/BR765873CQJD"
+      },
+      {
+        "id": 793707,
+        "trusted": false,
+        "url": "https://store.playstation.com/en-us/concept/204794"
+      },
+      {
+        "id": 793708,
+        "trusted": false,
+        "url": "https://www.nintendo.com/games/detail/the-witcher-3-wild-hunt-switch/"
+      },
+      {
+        "id": 19102,
+        "trusted": true,
+        "url": "https://en.wikipedia.org/wiki/The_Witcher_3:_Wild_Hunt"
+      },
+      {
+        "id": 19107,
+        "trusted": true,
+        "url": "https://store.steampowered.com/app/292030"
+      },
+      {
+        "id": 66471,
+        "trusted": false,
+        "url": "http://www.thewitcher.com"
+      },
+      {
+        "id": 119948,
+        "trusted": true,
+        "url": "https://www.gog.com/game/the_witcher_3_wild_hunt"
+      },
+      {
+        "id": 19101,
+        "trusted": false,
+        "url": "http://witcher.wikia.com/wiki/The_Witcher_3:_Wild_Hunt"
+      },
+      {
+        "id": 19104,
+        "trusted": true,
+        "url": "https://twitter.com/witchergame"
+      },
+      {
+        "id": 78076,
+        "trusted": true,
+        "url": "https://www.reddit.com/r/witcher"
+      },
+      {
+        "id": 19105,
+        "trusted": true,
+        "url": "https://www.instagram.com/cdpred"
+      },
+      {
+        "id": 19106,
+        "trusted": true,
+        "url": "https://www.youtube.com/user/WitcherGame"
+      },
+      {
+        "id": 512145,
+        "trusted": true,
+        "url": "https://www.twitch.tv/directory/game/The%20Witcher%203:%20Wild%20Hunt"
+      },
+      {
+        "id": 670803,
+        "trusted": true,
+        "url": "https://discord.gg/thewitcher"
+      }
+    ],
+    "language_supports": [
+      {
+        "id": 30,
+        "language": 19,
+        "language_support_type": 1
+      },
+      {
+        "id": 52,
+        "language": 27,
+        "language_support_type": 2
+      },
+      {
+        "id": 25,
+        "language": 7,
+        "language_support_type": 1
+      },
+      {
+        "id": 27,
+        "language": 12,
+        "language_support_type": 1
+      },
+      {
+        "id": 107,
+        "language": 7,
+        "language_support_type": 3
+      },
+      {
+        "id": 108,
+        "language": 12,
+        "language_support_type": 3
+      },
+      {
+        "id": 109,
+        "language": 15,
+        "language_support_type": 3
+      },
+      {
+        "id": 110,
+        "language": 27,
+        "language_support_type": 3
+      },
+      {
+        "id": 111,
+        "language": 9,
+        "language_support_type": 3
+      },
+      {
+        "id": 112,
+        "language": 1,
+        "language_support_type": 3
+      },
+      {
+        "id": 113,
+        "language": 4,
+        "language_support_type": 3
+      },
+      {
+        "id": 114,
+        "language": 14,
+        "language_support_type": 3
+      },
+      {
+        "id": 115,
+        "language": 16,
+        "language_support_type": 3
+      },
+      {
+        "id": 116,
+        "language": 17,
+        "language_support_type": 3
+      },
+      {
+        "id": 117,
+        "language": 19,
+        "language_support_type": 3
+      },
+      {
+        "id": 118,
+        "language": 21,
+        "language_support_type": 3
+      },
+      {
+        "id": 119,
+        "language": 22,
+        "language_support_type": 3
+      },
+      {
+        "id": 120,
+        "language": 3,
+        "language_support_type": 3
+      },
+      {
+        "id": 121,
+        "language": 2,
+        "language_support_type": 3
+      },
+      {
+        "id": 122,
+        "language": 24,
+        "language_support_type": 3
+      },
+      {
+        "id": 32,
+        "language": 22,
+        "language_support_type": 1
+      },
+      {
+        "id": 33,
+        "language": 7,
+        "language_support_type": 2
+      },
+      {
+        "id": 34,
+        "language": 9,
+        "language_support_type": 2
+      },
+      {
+        "id": 36,
+        "language": 15,
+        "language_support_type": 2
+      },
+      {
+        "id": 35,
+        "language": 12,
+        "language_support_type": 2
+      },
+      {
+        "id": 37,
+        "language": 14,
+        "language_support_type": 2
+      },
+      {
+        "id": 38,
+        "language": 19,
+        "language_support_type": 2
+      },
+      {
+        "id": 39,
+        "language": 4,
+        "language_support_type": 2
+      },
+      {
+        "id": 40,
+        "language": 22,
+        "language_support_type": 2
+      },
+      {
+        "id": 41,
+        "language": 3,
+        "language_support_type": 2
+      },
+      {
+        "id": 42,
+        "language": 21,
+        "language_support_type": 1
+      },
+      {
+        "id": 43,
+        "language": 16,
+        "language_support_type": 1
+      },
+      {
+        "id": 44,
+        "language": 10,
+        "language_support_type": 2
+      },
+      {
+        "id": 45,
+        "language": 21,
+        "language_support_type": 2
+      },
+      {
+        "id": 46,
+        "language": 24,
+        "language_support_type": 2
+      },
+      {
+        "id": 47,
+        "language": 1,
+        "language_support_type": 2
+      },
+      {
+        "id": 48,
+        "language": 2,
+        "language_support_type": 2
+      },
+      {
+        "id": 49,
+        "language": 16,
+        "language_support_type": 2
+      },
+      {
+        "id": 50,
+        "language": 17,
+        "language_support_type": 2
+      },
+      {
+        "id": 51,
+        "language": 27,
+        "language_support_type": 1
+      },
+      {
+        "id": 157788,
+        "language": 8,
+        "language_support_type": 3
+      },
+      {
+        "id": 157790,
+        "language": 8,
+        "language_support_type": 2
+      },
+      {
+        "id": 157789,
+        "language": 8,
+        "language_support_type": 1
+      },
+      {
+        "id": 157793,
+        "language": 10,
+        "language_support_type": 3
+      },
+      {
+        "id": 809055,
+        "language": 2,
+        "language_support_type": 1
+      },
+      {
+        "id": 1236427,
+        "language": 17,
+        "language_support_type": 1
+      },
+      {
+        "id": 1785321,
+        "language": 28,
+        "language_support_type": 3
+      },
+      {
+        "id": 1785322,
+        "language": 28,
+        "language_support_type": 2
+      }
+    ]
+  },
+  "eldenRing": {
+    "id": 119133,
+    "artworks": [
+      {
+        "id": 168540,
+        "height": 920,
+        "image_id": "ar3m1o",
+        "width": 5981,
+        "artwork_type": 6,
+        "image_type": 6
+      },
+      {
+        "id": 168541,
+        "height": 920,
+        "image_id": "ar3m1p",
+        "width": 5981,
+        "artwork_type": 5,
+        "image_type": 5
+      },
+      {
+        "id": 335387,
+        "height": 1240,
+        "image_id": "ar76sb",
+        "width": 3840,
+        "artwork_type": 2,
+        "image_type": 2
+      },
+      {
+        "id": 52129,
+        "height": 620,
+        "image_id": "ar1481",
+        "width": 1920,
+        "artwork_type": 1,
+        "image_type": 1
+      },
+      {
+        "id": 168539,
+        "height": 920,
+        "image_id": "ar3m1n",
+        "width": 5981,
+        "artwork_type": 7,
+        "image_type": 7
+      }
+    ],
+    "cover": {
+      "id": 212094,
+      "height": 2468,
+      "image_id": "co4jni",
+      "width": 1851
+    },
+    "name": "Elden Ring",
+    "screenshots": [
+      {
+        "id": 487788,
+        "height": 1080,
+        "image_id": "scagdo",
+        "width": 1920
+      },
+      {
+        "id": 1406912,
+        "height": 1440,
+        "image_id": "scu5kw",
+        "width": 2560
+      },
+      {
+        "id": 1406913,
+        "height": 1440,
+        "image_id": "scu5kx",
+        "width": 2560
+      },
+      {
+        "id": 703441,
+        "height": 1215,
+        "image_id": "scf2s1",
+        "width": 2160
+      },
+      {
+        "id": 487790,
+        "height": 1080,
+        "image_id": "scagdq",
+        "width": 1920
+      },
+      {
+        "id": 487791,
+        "height": 1080,
+        "image_id": "scagdr",
+        "width": 1920
+      },
+      {
+        "id": 487792,
+        "height": 1080,
+        "image_id": "scagds",
+        "width": 1920
+      },
+      {
+        "id": 487786,
+        "height": 1080,
+        "image_id": "scagdm",
+        "width": 1920
+      },
+      {
+        "id": 487789,
+        "height": 1080,
+        "image_id": "scagdp",
+        "width": 1920
+      },
+      {
+        "id": 487787,
+        "height": 1080,
+        "image_id": "scagdn",
+        "width": 1920
+      }
+    ]
+  },
+  "robotronX": {
+    "id": 9186,
+    "aggregated_rating": 100,
+    "aggregated_rating_count": 1,
+    "name": "Robotron X",
+    "total_rating": 100,
+    "total_rating_count": 1
+  }
+}

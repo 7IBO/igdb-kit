@@ -269,20 +269,22 @@
   margin: 0;
   padding: 6px 16px 16px;
 }
-/* What a cache is for: each call, and what it costs. */
-.twice {
+/* What a cache is for: each call, and what it costs. And a row of IGDB read
+   both ways: the field alone, then the call. */
+.twice,
+.both {
   padding: 10px 16px 14px;
   border-top: 1px solid var(--line);
   font-size: 13px;
 }
-.prose .twice p {
+.prose :is(.twice, .both) p {
   margin: 0;
   font-size: 12px;
   color: var(--tx3);
 }
-.twice dl {
+:is(.twice, .both) dl {
   display: grid;
-  gap: 6px;
+  gap: 6px 24px;
   margin: 8px 0 0;
 }
 .twice dl > div {
@@ -290,14 +292,39 @@
   grid-template-columns: 72px 1fr;
   gap: 24px;
 }
-.twice dt,
-.twice dd {
+:is(.twice, .both) :is(dt, dd) {
   margin: 0;
   color: var(--tx2);
 }
-.twice b {
+:is(.twice, .both) b {
   font-weight: 500;
   color: var(--tx);
+}
+.both {
+  container-type: inline-size;
+}
+/* The code has a line of its own where the three do not fit side by side: a
+   long one was cut in a word there. */
+.both dl {
+  row-gap: 10px;
+}
+.both dd {
+  display: inline;
+}
+.both dd + dd::before {
+  content: ", ";
+}
+@container (min-width: 640px) {
+  .both dl {
+    grid-template-columns: auto auto 1fr;
+    row-gap: 6px;
+  }
+  .both dl > div {
+    display: contents;
+  }
+  .both dd + dd::before {
+    content: none;
+  }
 }
 
 @media (max-width: 480px) {

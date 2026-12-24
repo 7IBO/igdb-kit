@@ -82,12 +82,15 @@ async function look(page: Page, where: string) {
   for (const c of await page.evaluate(covered)) problems.push(`${where}: ${c}`);
 }
 
-/** The tables of a text that scroll: their last column is cut, or a word is wider than its cell on a phone. */
+/**
+ * What a text holds that is wider than its frame: the last column of a table
+ * is cut, or a word is wider than its cell on a phone.
+ */
 async function tables(page: Page, where: string) {
   const over = await page
-    .locator(".prose .tw")
+    .locator(".prose :is(.tw, .both)")
     .evaluateAll((all) => all.map((t) => t.scrollWidth - t.clientWidth).filter((px) => px > 1));
-  for (const px of over) problems.push(`${where}: a table scrolls ${px} px sideways`);
+  for (const px of over) problems.push(`${where}: a table or a reading is ${px} px too wide`);
 }
 
 /** On paper nothing opens: a function folded on the screen is printed whole. */

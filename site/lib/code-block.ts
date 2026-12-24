@@ -2,6 +2,7 @@
 // beside the lines, and under tabs where the docs write the same request
 // without igdb-kit too.
 import { createHighlighter } from "shiki";
+import type { Both } from "./both-ways";
 import { highlight } from "./code";
 import { DEMOS } from "./demos";
 import { LANGUAGE, TOKEN } from "./way";
@@ -150,6 +151,14 @@ const twice = `<div class="twice"><p>The same call, twice</p><dl>${[
     return `<div><dt>${when}</dt><dd><b>${requests}</b>${how ? `, ${how}` : ""}</dd></div>`;
   })
   .join("")}</dl></div>`;
+/** Under the code of releaseDate(), what the field says alone, then what the call gives. */
+const readings = ({ of, field, call }: Both) =>
+  `<div class="both"><p>${of}, read both ways</p><dl>${[field, call]
+    .map(
+      (r) =>
+        `<div><dt><code>${esc(r.code)}</code>${r.as ? ` ${r.as}` : ""}</dt><dd><b>${esc(r.gives)}</b></dd><dd>${esc(r.note).replace(/`([^`]+)`/g, "<code>$1</code>")}</dd></div>`,
+    )
+    .join("")}</dl></div>`;
 
 /**
  * A block of a page. `example` gives the demo that runs its code: it then has
@@ -160,6 +169,7 @@ export function codeBlock(
   text: string,
   lang = "",
   example: (code: string) => string | undefined = () => undefined,
+  both?: Both,
 ) {
   const l = lang === "apicalypse" || LANGS[lang] ? lang : "text";
   const [, file, inFile] = FILE.exec(text) ?? [];
@@ -178,7 +188,7 @@ export function codeBlock(
       file
         ? `<span class="cb-file">${file}</span>`
         : `<span>${l === "apicalypse" ? "Apicalypse" : (LANGS[l] ?? "Text")}</span>`,
-      html,
+      both ? html + readings(both) : html,
     );
   const under = demo === CACHED ? twice : "";
   const ways = [
