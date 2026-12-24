@@ -2,6 +2,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { anchorOf } from "@/lib/address";
 import { once } from "@/lib/once";
 import { followKeyboard, useBackCloses, usePhone } from "@/lib/phone";
 import { find, type Item, marked } from "@/lib/search";
@@ -70,14 +71,16 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
   }, []);
   useBackCloses(open, close);
   // A page change closes the window, which stays mounted across navigations. A result of the page
-  // already open changes none: it closes the window itself, and goes to the top but for a part of it.
+  // already open changes none: it closes the window itself, and goes to its part of the page, or to
+  // the top. The router does not move when the address names that part already.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the page is what it waits for
   useEffect(close, [path]);
   const chosen = (href: string) => {
     const { pathname, hash } = new URL(href, location.href);
     if (pathname !== path) return;
     close();
-    if (!hash) window.scrollTo(0, 0);
+    if (hash) document.getElementById(anchorOf({ hash }))?.scrollIntoView();
+    else window.scrollTo(0, 0);
   };
   const load = useCallback(() => {
     setLost(false);

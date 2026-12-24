@@ -238,9 +238,15 @@ export function Provider({
     },
     [openings, put],
   );
+  /** The query the address held when it was last read or written: the form can be ahead of it. */
+  const held = useRef<string | null>(null);
   // Before the first paint, or the page shows its own query for an instant.
   // Once: a link to the page already open brings its queries again, in new objects.
-  const start = useEffectEvent(() => open(asked(new URL(location.href), queries, of)));
+  const start = useEffectEvent(() => {
+    const url = new URL(location.href);
+    held.current = url.searchParams.get("q");
+    open(asked(url, queries, of));
+  });
   useLayoutEffect(() => start(), []);
   const now = useRef(s);
   now.current = s;
@@ -258,27 +264,33 @@ export function Provider({
   const write = (query: QueryState) => {
     // The reader is on their way to another page, whose address this is.
     if (location.pathname !== path) return;
-    const href = addressOf(new URL(location.href), query, queries, of);
-    if (href !== location.href) history.replaceState(history.state, "", href);
+    // A query that waits for the connection stays in the address, for a reload to read.
+    if (refused === OFFLINE) return;
+    const to = addressOf(new URL(location.href), query, queries, of);
+    held.current = new URL(to).searchParams.get("q");
+    if (to !== location.href) history.replaceState(history.state, "", to);
   };
   useAddress((back) => {
     const url = new URL(location.href);
-    if (url.pathname !== path || addressOf(url, now.current, queries, of) === url.href) return;
+    if (url.pathname !== path) return;
+    const q = url.searchParams.get("q");
+    // A plain link to a part of the page keeps the query the address held.
+    const asks = q !== null && q !== held.current;
+    held.current = q;
+    if (addressOf(url, now.current, queries, of) === url.href) return;
     const value = of && valueAt(url, of);
-    if (back || url.searchParams.has("q")) open(asked(url, queries, of), back);
+    if (back || asks) open(asked(url, queries, of), back);
     else if (of && value !== undefined) change(askFor(value, now.current, queries, of));
-    // The address of a field, or of the page alone, asks for no other query: it takes the one on screen.
+    // The address of a part, or of the page alone, asks for no other query: it takes the one on screen.
     else write(now.current);
   });
   // After a pause: Safari refuses more than a hundred of these in ten seconds.
-  // A query that waits for the connection stays in the address, for a reload to read.
   const later = useEffectEvent(write);
-  const written = rev > 0 && refused !== OFFLINE;
   useEffect(() => {
-    if (!written) return;
+    if (!rev) return;
     const timer = setTimeout(() => later(s), 120);
     return () => clearTimeout(timer);
-  }, [s, written]);
+  }, [s, rev]);
   const value = useMemo<Ctx>(() => {
     const field = (n: string) =>
       fields.find((f) => f.name === n) ??

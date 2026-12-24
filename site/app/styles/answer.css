@@ -129,6 +129,15 @@
     margin-left: 6px;
   }
 }
+@container (max-width: 303px) {
+  /* The tabs and the four tools still hold on one line at 320 px, answered or not. */
+  .resp-head {
+    padding-inline: 6px;
+  }
+  .panel-head.resp-head .seg button {
+    padding-inline: 6px;
+  }
+}
 /* Under a quarter of a second nothing changes: most answers are there by then. */
 [data-filling] .json {
   opacity: 0.5;

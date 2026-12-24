@@ -186,8 +186,9 @@ async function guide(browser: Browser) {
 }
 
 /**
- * What a reader asks of the page already open: a field of a folded group,
- * twice, a game by its name, and, on the page of an enum, a part of it.
+ * What a reader asks of the page already open: a field of a folded group, a
+ * game by its name, a part of the page while the form holds a query of their
+ * own. Then Back to a part, from another page.
  */
 async function samePage(browser: Browser, size: Size) {
   const page = await browser.newPage({ ...size, reducedMotion: "reduce" });
@@ -195,7 +196,12 @@ async function samePage(browser: Browser, size: Size) {
   // As in a browser that does not say when the address changes.
   if (size === PHONE)
     await page.addInitScript(() => Object.defineProperty(window, "navigation", { value: undefined }));
-  await page.route("**/api/query", (r) => r.fulfill({ json: ANSWER }));
+  let runs = 0;
+  await page.route("**/api/query", (r) => {
+    runs++;
+    return r.fulfill({ json: ANSWER });
+  });
+  const code = page.locator("pre.code").first();
   await page.goto(`${SITE}/reference/games`, { waitUntil: "networkidle" });
   const search = async (words: string, result: string) => {
     await page.getByRole("button", { name: "Search", exact: true }).click();
@@ -205,26 +211,46 @@ async function samePage(browser: Browser, size: Size) {
       .locator(".dlg")
       .waitFor({ state: "detached", timeout: 3000 })
       .catch(() => problems.push(`the search ${at} stays open on ${result}`));
+    await page.waitForTimeout(300);
   };
   const row = page.locator("details:not([open]) .frow").first();
   const id = (await row.getAttribute("id")) ?? "";
   const field = page.locator(`#${id}`);
   const group = page.locator("details").filter({ has: field });
-  for (const time of ["once", "again"]) {
+  for (const time of ["once", "folded again", "scrolled away"]) {
+    if (time === "folded again" && (await field.isVisible())) await group.locator("summary").click();
+    if (time === "scrolled away") await page.evaluate(() => window.scrollTo(0, 0));
     await search(id.replace("field-", ""), `/reference/games#${id}`);
-    await field
-      .waitFor({ timeout: 3000 })
-      .catch(() => problems.push(`the search ${at}: ${id} stays folded, asked ${time}`));
-    if (await field.isVisible()) await group.locator("summary").click();
+    const top = (await field.boundingBox())?.y ?? -1;
+    if (top < 0 || top > size.viewport.height) problems.push(`the search ${at}: ${id} is not shown, ${time}`);
   }
   await search("majora mask zelda", "/reference/games?q=");
+  if (!(await code.textContent())?.includes("majora mask zelda"))
+    problems.push(`the search ${at}: the form does not take the game's name`);
+
   await page.goto(`${SITE}/reference/genres#Fighting`, { waitUntil: "networkidle" });
-  const code = page.locator("pre.code").first();
+  await page.getByRole("button", { name: "More limit" }).click();
+  await page.waitForURL(/\?q=/);
   const before = await code.textContent();
+  runs = 0;
   await page.locator('a[href="#fields"]').first().click();
   await page.waitForTimeout(300);
-  if (!before?.includes("Fighting") || (await code.textContent()) !== before)
+  if (!before?.includes("Fighting") || (await code.textContent()) !== before || runs)
     problems.push(`/reference/genres ${at}: a link of the page changes the query`);
+
+  await page.goto(`${SITE}/guides/queries`, { waitUntil: "networkidle" });
+  const press = (link: string) =>
+    page.evaluate((link) => document.querySelector<HTMLElement>(`a[href${link}]`)?.click(), link);
+  const title = page.locator("h1", { hasText: "Queries" });
+  await press('^="#order"');
+  await press('="/guides/releases"');
+  await title.waitFor({ state: "detached" });
+  await page.goBack();
+  await title
+    .waitFor({ timeout: 3000 })
+    .catch(() =>
+      problems.push(`/guides/queries ${at}: Back to one of its parts leaves the other page on screen`),
+    );
   await page.close();
 }
 

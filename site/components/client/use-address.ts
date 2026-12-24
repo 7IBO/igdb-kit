@@ -2,18 +2,59 @@
 import { useEffect, useEffectEvent } from "react";
 import { anchorOf } from "@/lib/address";
 
-/** The browser's word that the address changed. Safari has it since 26.2, Firefox since 147. */
-const moves = () => (window as { navigation?: EventTarget }).navigation;
+const told = new Set<(back: boolean) => void>();
+let traversed = false;
+let due = false;
+/** The address changed. Said a little later: React is still at work when the router writes it. */
+function moved(back: boolean) {
+  traversed ||= back;
+  if (due) return;
+  due = true;
+  setTimeout(() => {
+    const was = traversed;
+    traversed = due = false;
+    for (const tell of told) tell(was);
+  }, 0);
+}
+
+let listening = false;
+function listen() {
+  if (listening) return;
+  listening = true;
+  const { navigation } = window as { navigation?: EventTarget };
+  if (navigation) {
+    navigation.addEventListener("currententrychange", (e) =>
+      moved((e as { navigationType?: string }).navigationType === "traverse"),
+    );
+    return;
+  }
+  // Safari before 26.2 and Firefox before 147 say nothing of what a script
+  // writes in the address, the router's links included: they are made to.
+  for (const name of ["pushState", "replaceState"] as const) {
+    const write = history[name].bind(history);
+    history[name] = (...entry) => {
+      write(...entry);
+      moved(false);
+    };
+  }
+  // A plain link makes a popstate as well, for an entry that holds nothing yet.
+  window.addEventListener("popstate", ({ state }) => moved(state !== null));
+}
 
 /**
- * Whether the reader went back or forward. A plain link to a part of the page
- * makes a `popstate` as well: without the browser's own word, that one is
- * known by its entry, which holds nothing of the router's.
+ * Gives the router the entry that a plain link to a part of a page makes in
+ * the history. It knows nothing of it otherwise: back to it from another
+ * page, the address changed and that other page stayed on screen.
  */
-const wentBack = (e: Event) =>
-  moves()
-    ? (e as { navigationType?: string }).navigationType === "traverse"
-    : e.type === "popstate" && (e as PopStateEvent).state !== null;
+export function useEntries() {
+  useEffect(() => {
+    const hold = () => {
+      if (history.state === null) history.replaceState(null, "", location.href);
+    };
+    window.addEventListener("popstate", hold);
+    return () => window.removeEventListener("popstate", hold);
+  }, []);
+}
 
 /**
  * Looks at the address each time it changes, whoever changed it, and is told
@@ -25,36 +66,20 @@ export function useAddress(look: (back: boolean) => void) {
   const now = useEffectEvent(look);
   useEffect(() => {
     let seen = location.href;
-    let back = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // One change makes up to three events, and React is still at work when the router writes the address.
-    const later = (e: Event) => {
-      back ||= wentBack(e);
-      timer ??= setTimeout(() => {
-        const was = back;
-        timer = undefined;
-        back = false;
-        if (location.href === seen) return;
-        now(was);
-        seen = location.href;
-      }, 0);
+    const tell = (back: boolean) => {
+      if (location.href === seen) return;
+      now(back);
+      seen = location.href;
     };
-    window.addEventListener("hashchange", later);
-    window.addEventListener("popstate", later);
-    moves()?.addEventListener("currententrychange", later);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("hashchange", later);
-      window.removeEventListener("popstate", later);
-      moves()?.removeEventListener("currententrychange", later);
-    };
+    listen();
+    told.add(tell);
+    return () => void told.delete(tell);
   }, []);
 }
 
 /**
- * Told of a click on a link to a part of the page already open. The address
- * does not say it when it names that part already, nor, without the browser's
- * own word, when the router writes it.
+ * Told of a click on a link to a part of the page already open: the address
+ * does not change when it names that part already.
  */
 export function usePartAsked(look: (part: string) => void) {
   const now = useEffectEvent(look);
