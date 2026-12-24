@@ -2,6 +2,7 @@ export { type BatcherOptions, MAX_BLOCKS } from "./batch/batcher";
 export { type CacheStore, type MemoryCacheOptions, memoryCache } from "./cache";
 export {
   type BatchResult,
+  type ClientHooks,
   createIGDB,
   type IGDBClient,
   type IGDBClientOptions,
@@ -44,6 +45,7 @@ export type {
 } from "./query/popularity";
 export {
   Count,
+  type CountedPage,
   Executable,
   type ExecuteOptions,
   GameLinkedQuery,

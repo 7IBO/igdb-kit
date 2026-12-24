@@ -35,6 +35,7 @@ export interface BestLogo {
   type: number;
   /** Of the original image, when selected. */
   width: number | null;
+  /** Of the original image, when selected. */
   height: number | null;
   /** `width / height`, null when unknown. */
   ratio: number | null;

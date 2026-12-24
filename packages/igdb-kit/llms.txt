@@ -1,21 +1,75 @@
 # igdb-kit
 
-> Fully typed IGDB API client for Node.js and Bun: result types inferred from selected fields, typed filters, automatic multiquery batching, shared rate limit and token renewal.
+> Fully typed client for the IGDB API, for Node.js and Bun. IGDB is Twitch's video game database: games, release dates, covers, companies, 91 endpoints in all. igdb-kit writes the queries from TypeScript, types each answer from the fields you select, and takes care of the token, the rate limit and the batching.
 
-The types in `dist/*.d.ts` describe every IGDB endpoint and field. The guides below are shipped in this package; their copy on GitHub is at https://github.com/7IBO/igdb-kit/tree/main/packages/igdb-kit/docs.
+`npm install igdb-kit`: no dependency, Node.js 20 or later. The key is the client id and secret of a Twitch application. The secret stays on the server.
 
-## Docs
+```ts
+import { createIGDB, Platform } from "igdb-kit";
 
-- [Queries](docs/queries.md): Selecting fields, filters, relations by name, named filters on games, reference ids, dates, reading and paging results
-- [Finding games](docs/finding-games.md): `searchAll()`, titles in other languages, `findByExternalIds()`, `games.match()`, `duplicateCandidates()`
-- [Linked data](docs/linked-data.md): `findByGames()`, `findBy()`, `family()`, `series()`, `catalog()`, views, `expand()`, reusable selections
-- [Popularity](docs/popularity.md): `popular()`, `weightedPopular()`, `popularitySnapshot()`, `rankChanges()`
-- [Release calendar](docs/releases.md): `releases()`, date precision, regions and statuses
-- [Displaying a game](docs/display.md): Every helper of `igdb-kit/game`: dates, companies, stores, the hero image, the logo, image URLs
-- [Languages](docs/languages.md): Everything that follows a locale, `resolveLocale()`, translated labels in `igdb-kit/i18n`
-- [Keeping a local copy](docs/local-copy.md): `sync()`, webhooks, `removed()`, `igdb-kit/schema`
-- [Client, batching and servers](docs/client.md): Rate limit and tokens, options, hooks, `batch()`, caching, Redis, browser proxy, errors
-- [MCP server](docs/mcp.md): `npx igdb-kit mcp`: IGDB's data for Claude Code, Claude Desktop, Cursor and other assistants
-- [Conventions](docs/conventions.md): The naming, laziness, options, dates and missing values rules the whole API follows
-- [README](README.md): install, the first query, entry points
+const igdb = createIGDB({
+  clientId: process.env.TWITCH_CLIENT_ID!,
+  clientSecret: process.env.TWITCH_CLIENT_SECRET!,
+});
+
+const games = await igdb.games
+  .select("name", "cover.image_id", "first_release_date")
+  .where((g) => g.platforms.any(Platform.PlayStation5))
+  .sort("total_rating_count", "desc")
+  .limit(10);
+// { id: number; name?: string; cover?: { id: number; image_id?: string }; first_release_date?: number }[]
+```
+
+## Before writing code with it
+
+- Create one client and share it: it holds the token, the rate limit and the batching. Send queries at the same time with `Promise.all`, it groups them.
+- Select every field you read, linked rows with a dot: `"cover.image_id"`, `"involved_companies.company.name"`. A field left out is neither in the answer nor in its type.
+- Any field but `id` can be missing, since IGDB leaves out what it does not know.
+- Write the named ids, never the numbers: `Platform.PlayStation5`, `GameType.DLC`, `Genre.Adventure`.
+- On games, IGDB renamed `category` to `game_type`, `status` to `game_status` and `collection` to `collections`. The old names do not compile.
+- `searchAll()` and `mainGames()` leave out DLCs, mods and bundles but keep expansions, such as Blood and Wine. For full games alone, add `g.game_type.ne(GameType.Expansion)` to `where()`, or give `searchAll()` its `gameTypes`.
+- For several ids, call `findByIds()` or `findByGames()` once, not one query per id.
+- Rows hold dates in Unix seconds. `releaseDate()` picks the one to show and `formatReleaseDate()` writes it.
+- `limit()` is 10 by default and 500 at most. `iterate()` reads every page.
+
+## What people build
+
+- A search box, in any language: `igdb.searchAll("zelda")`. [Finding games](docs/finding-games.md)
+- Games from their Steam, GOG or Epic ids: `igdb.games.select("name").findByExternalIds(ExternalGameSource.Steam, ["292030"])`. [Finding games](docs/finding-games.md), and [PlayStation ids](docs/playstation.md)
+- Games from store titles: `igdb.games.select("name").match({ name: "DARK SOULS™ III", platforms: ["PS4"] })`. [Finding games](docs/finding-games.md)
+- A game page, with its date, studios, stores and images: the functions of `igdb-kit/game`. [A game page](docs/display.md)
+- A release calendar: `igdb.games.select("name").releases({ from: "2027-01-01", to: "2027-02-01" })`. [Release calendar](docs/releases.md)
+- What people play now: `igdb.games.select("name").popular(PopularityType.IGDBPlaying)`. [Popularity](docs/popularity.md)
+- The DLCs, editions and remakes of a game: `igdb.games.select("name").family(1942)`. [Linked data](docs/linked-data.md)
+- The games of a studio: `igdb.games.select("name").where((g) => g.developedBy("CD Projekt RED"))`. [Queries](docs/queries.md)
+- Titles, genres and dates in the visitor's language: `localizedName(game, "ja-JP")`, `label("genres", Genre.Adventure, "fr")`. [Languages](docs/languages.md)
+- A copy of IGDB in a database: `for await (const page of igdb.games.select("name").sync())`. [Local copy](docs/local-copy.md)
+
+## Guides
+
+- [Getting started](docs/getting-started.md): install, the first query and its answer, where to go next
+- [igdb-kit and the raw API](docs/compared.md): what you write yourself against IGDB's API, line by line, and what igdb-kit does instead
+- [Next.js](docs/nextjs.md): one page per game on the server, asked once a day: the key, the client, the cache, the cover
+- [The raw API](docs/raw-api.md): IGDB without igdb-kit, from the key to the errors, in any language
+- [With an AI](docs/mcp.md): a line for `AGENTS.md`, the docs in Markdown, and `npx igdb-kit mcp`, IGDB's data for an assistant
+- [A game page](docs/display.md): one query to a page, with its date, studios, stores, score, images and logo
+- [Finding games](docs/finding-games.md): a search box, ids from a store, a title alone
+- [PlayStation ids](docs/playstation.md): from a concept or a title id (PPSA, CUSA) to the game
+- [Release calendar](docs/releases.md): a page for each month with `releases()`, and which dates count
+- [Popularity](docs/popularity.md): rankings, and what climbed or fell between two days
+- [Languages](docs/languages.md): everything that follows a locale, and IGDB's labels in nine languages
+- [Queries](docs/queries.md): fields, filters, relations by name, named ids, dates, reading and paging
+- [Linked data](docs/linked-data.md): what points to a game, families, series, catalogs, reusable selections
+- [Local copy](docs/local-copy.md): `sync()`, webhooks, deletions, tables from the schema
+- [Limits, errors and cache](docs/client.md): what IGDB allows, `batch()`, how to keep an answer, each error and its cause
+- [In production](docs/production.md): several servers with Redis, serverless, a proxy for the browser, what to watch
+- [Moving to igdb-kit](docs/migrating.md): from fetch, igdb-api-node or apicalypse, one query at a time, with steps for an assistant doing the move
+- [Conventions](docs/conventions.md): the rules on names, options, dates and missing values that the whole library follows
+
+## Other files
+
+- [functions.md](functions.md): every function of igdb-kit in a line, by what it is for, and its enums
+- [igdb.md](igdb.md): IGDB's whole API in one file, every endpoint with its fields and the ids of the fixed values
+- [README](README.md): install, a quick tour, the entry points
 - [CHANGELOG](CHANGELOG.md): what changed in each version
+- `dist/*.d.ts`: every endpoint, field and option, with its description

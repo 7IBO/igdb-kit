@@ -49,6 +49,17 @@ class Refused extends Error {
  * (`createIGDB({ proxyUrl })`) query IGDB without seeing your credentials. Mount it on a catch-all
  * route (`/api/igdb/*`): the last path segment names the endpoint (`games`, `games/count`, `multiquery`).
  * Only Apicalypse reads are forwarded, never the webhooks API.
+ *
+ * A query it refuses throws a `QueryError` in the browser. When IGDB or Twitch refuses the proxy's own
+ * credentials, it answers 502 with the error `proxy_credentials`, which the browser client throws as
+ * an `AuthError` without retrying: a visitor can do nothing about it.
+ *
+ * ```ts
+ * // app/api/igdb/[...path]/route.ts in Next.js
+ * export const POST = igdbProxy({ igdb, endpoints: ["games", "platforms"] });
+ * // In the browser
+ * const client = createIGDB({ proxyUrl: "/api/igdb" });
+ * ```
  */
 export function igdbProxy(options: ProxyOptions): (request: Request) => Promise<Response> {
   const forward = (options.igdb as unknown as Record<symbol, Forward | undefined>)[forwardKey];

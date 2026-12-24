@@ -5,6 +5,7 @@ import type { ExecuteOptions, Query, QueryState } from "./query";
 
 /** A row IGDB no longer has, from `removed()`. */
 export interface RemovedRow {
+  /** The id asked about, which IGDB no longer has. */
   id: number;
   /**
    * Why IGDB removed it, as its report says: `"Duplicate"`, `"Invalid"` or `"Violates policies"`.

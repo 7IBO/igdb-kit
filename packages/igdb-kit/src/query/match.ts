@@ -10,8 +10,8 @@ export interface MatchInput {
   /** The title as a store or a list writes it: "DARK SOULS™ III", "Pokémon Épée", "NieR:Automata". */
   name: string;
   /**
-   * Platforms the game is on, by id (`Platform.PS5`) or by name, abbreviation or alternative name
-   * ("PS5", "Nintendo Switch"). Games released on none of them score lower.
+   * Platforms the game is on, by id (`Platform.PlayStation5`) or by name, abbreviation or
+   * alternative name ("PS5", "Nintendo Switch"). Games released on none of them score lower.
    */
   platforms?: number | string | readonly (number | string)[] | undefined;
   /** The year it came out, on `platforms` when given. Games released in another year score lower. */
@@ -22,17 +22,19 @@ export interface MatchInput {
 
 /** A candidate of `games.match()`. */
 export interface GameMatch<R> {
+  /** The game as selected. */
   game: R;
   /**
    * 0 to 1. 1: the title is the game's name and the platforms and year, when given, agree. 0.97: it
    * is one of its alternative or localized titles. 0.95: the name without an edition or platform
-   * ("GOTY Edition", "(PS5)"). Below 0.9, the title only resembles it. Times 0.7 when the game is on
+   * ("GOTY Edition", "PS5 Version"). Below 0.9, the title only resembles it. Times 0.7 when the game is on
    * none of the platforms, 0.9 or 0.6 when it came out a year or more apart, 0.9 when IGDB lacks the
    * platforms or dates, 0.9 for mods, forks and updates.
    */
   score: number;
   /** The title that matched: the game's name, or one of its alternative or localized titles. */
   title: string;
+  /** Which of its names the title was matched on. */
   matched: "name" | "alternative_name" | "localized_name";
 }
 
@@ -124,7 +126,7 @@ export async function matchGames<R>(
 
   const raw = name.trim().replace(/\s+/g, " ");
   const cleaned = clean(raw);
-  const base = withoutEdition(cleaned);
+  const base = withoutEdition(cleaned, { store: true });
   // IGDB's search needs every word, punctuation included: "NieR:Automata" finds nothing.
   const loose = base.replace(/[^\p{L}\p{N}'&]+/gu, " ").trim();
   const batch = { ...execute, batch: true };

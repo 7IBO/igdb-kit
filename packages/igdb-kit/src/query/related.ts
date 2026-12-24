@@ -13,6 +13,7 @@ type Row = Record<string, unknown> & { id: number };
 
 /** A game's family, from {@link gameFamily}: every game is as the query selected it. */
 export interface GameFamily<R> {
+  /** The game as selected. */
   game: R;
   /**
    * The game this one belongs to, by id: an `edition` of it (`version_parent`), or a DLC, mod, remake,
@@ -37,6 +38,7 @@ export interface GameFamily<R> {
 
 /** A game of a series, from {@link seriesGames}. */
 export interface SeriesGame<R> {
+  /** The game as selected. */
   game: R;
   /** The series or sub-series the game is in. */
   collection: { id: number; name: string };
@@ -61,6 +63,7 @@ const ROLES: readonly CompanyRole[] = ["developer", "publisher", "porting", "sup
 
 /** A game of a company's catalog, from {@link companyCatalog}. */
 export interface CatalogGame<R> {
+  /** The game as selected. */
   game: R;
   /** The roles the companies had in it, among those asked for. */
   roles: CompanyRole[];

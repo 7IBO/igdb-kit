@@ -1,7 +1,8 @@
 // Checks the generated schema against the live API, field by field:
 //   - the type of every returned value matches the proto (string, number, boolean, id, arrays),
 //   - every field the API returns is in the schema (or was removed on purpose),
-//   - which fields are never filled, and which deprecated fields still are,
+//   - which fields are never filled (codegen/never-filled.json must list the same), and which
+//     deprecated fields still are,
 //   - how much each replaced field is filled next to its replacement: a replaced field filled more
 //     than its replacement must stay (codegen/kept-deprecated.json), a kept one can go once its
 //     replacement catches up.
@@ -41,6 +42,11 @@ const count = (path: string, where: string) =>
     .raw(`${path}/count` as never, where ? `where ${where};` : "")
     .then((r) => (r as { count: number }).count);
 
+/** The fields the docs and igdb.md say hold nothing, by endpoint. */
+const knownEmpty: Record<string, Record<string, string | null>> = JSON.parse(
+  readFileSync(join(import.meta.dir, "../codegen/never-filled.json"), "utf8"),
+);
+
 const errors: string[] = [];
 const never: string[] = [];
 const deprecatedAlive: string[] = [];
@@ -66,7 +72,12 @@ for (const [endpoint, { entity }] of Object.entries(endpoints)) {
   ]);
   fields.forEach((field, i) => {
     checked++;
+    const known = field in (knownEmpty[endpoint] ?? {});
     if (filled[i] === 0) never.push(`\`${endpoint}.${field}\``);
+    if (filled[i] === 0 && !known)
+      errors.push(`\`${endpoint}.${field}\` holds nothing on any row: add it to codegen/never-filled.json`);
+    if (filled[i] !== 0 && known)
+      errors.push(`\`${endpoint}.${field}\` is filled now: drop it from codegen/never-filled.json`);
     const want = expected.get(`${entity}.${field}`);
     const got = new Set(
       sample

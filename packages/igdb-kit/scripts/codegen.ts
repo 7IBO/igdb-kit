@@ -1,4 +1,5 @@
-// Generates src/generated/schema.ts from the official protobuf schema merged with the parsed API docs.
+// Generates src/generated from the official protobuf schema merged with the parsed API docs, igdb.md and
+// the replaced fields of docs/raw-api.md from the same facts, and functions.md from the source's comments.
 //
 //   bun scripts/codegen.ts            regenerate from the committed codegen/igdbapi.proto
 //   bun scripts/codegen.ts --fetch    download the latest proto first
@@ -6,15 +7,20 @@
 // The proto is the source of truth for which fields exist and their types. The docs add descriptions,
 // deprecation notices and the endpoint paths.
 
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { type ApiFacts, igdbMarkdown, withReplaced } from "./igdb-md";
 
 const root = join(import.meta.dir, "..");
 const protoPath = join(root, "codegen/igdbapi.proto");
 const docsPath = join(root, "codegen/docs-fields.json");
 const notesPath = join(root, "codegen/field-notes.json");
+const correctionsPath = join(root, "codegen/field-corrections.json");
 const outPath = join(root, "src/generated/schema.ts");
 const fieldsPath = join(root, "src/generated/fields.ts");
+const guidePath = join(root, "docs/raw-api.md");
+const markdownPath = join(root, "igdb.md");
 
 const referencePath = join(root, "codegen/reference-tables.json");
 /**
@@ -209,6 +215,37 @@ for (const [message, path] of Object.entries(UNDOCUMENTED)) {
     );
 }
 
+// Our words where the docs describe another field (codegen/field-corrections.json), kept by the docs'
+// own line: the day they change it, theirs is read again.
+const corrections: Record<string, Record<string, string[]>> = JSON.parse(
+  readFileSync(correctionsPath, "utf8"),
+);
+const corrected = new Map(
+  Object.entries(corrections).flatMap(([docs, ours]) =>
+    docs === "_"
+      ? []
+      : Object.entries(ours).flatMap(([say, names]) => names.map((name) => [name, { docs, say }] as const)),
+  ),
+);
+const found = new Set<string>();
+for (const [message, doc] of docsByMessage) {
+  for (const f of doc.fields) {
+    const own = `${message}.${f.name}`;
+    const name = corrected.has(own) ? own : `*.${f.name}`;
+    const correction = corrected.get(name);
+    if (!correction) continue;
+    found.add(name);
+    const line = f.desc.trim();
+    if (line === correction.docs) f.desc = correction.say;
+    else
+      warnings.push(`${own} is described as "${line}" now: read ${name} in codegen/field-corrections.json`);
+  }
+}
+for (const name of corrected.keys()) {
+  if (!found.has(name))
+    warnings.push(`codegen/field-corrections.json corrects ${name}, which the docs do not have`);
+}
+
 // Our descriptions for the fields the docs leave empty (codegen/field-notes.json): by entity, then by
 // field name for every entity. The docs win when they describe a field.
 const notes: Record<string, Record<string, string>> = JSON.parse(readFileSync(notesPath, "utf8"));
@@ -235,6 +272,17 @@ for (const [message, fields] of Object.entries(notes)) {
   for (const field of Object.keys(fields)) {
     if (!messages.get(message)?.some((f) => f.name === field))
       warnings.push(`codegen/field-notes.json describes ${message}.${field}, which the proto does not have`);
+  }
+}
+// A field no row holds says so, with the one to read instead when there is one (codegen/never-filled.json).
+const never: ApiFacts["never"] = JSON.parse(readFileSync(join(root, "codegen/never-filled.json"), "utf8"));
+for (const [message, endpoint] of endpointOf) {
+  for (const [field, instead] of Object.entries(never[endpoint] ?? {})) {
+    const doc = docsByMessage.get(message)?.fields.find((f) => f.name === field);
+    const says = instead ? `Never filled: read ${instead} instead` : "Never filled by IGDB";
+    if (!doc) docsByMessage.get(message)?.fields.push({ name: field, type: "", desc: says });
+    else if (!doc.desc.startsWith("Never filled"))
+      doc.desc = [doc.desc.trim().replace(/\.$/, ""), says].filter(Boolean).join(". ");
   }
 }
 for (const name of messages.keys()) {
@@ -612,6 +660,38 @@ import type { FieldSchema } from "../schema/types";
 export const fieldSchemas: Record<EndpointName, Record<string, Omit<FieldSchema, "name">>> = ${JSON.stringify(described, null, 1)};
 `,
 );
+// The same facts for whoever calls IGDB without igdb-kit: the replaced fields in the guide, and igdb.md.
+for (const [endpoint, fields] of Object.entries(never)) {
+  for (const field of Object.keys(fields)) {
+    if (!described[endpoint]?.[field])
+      warnings.push(`codegen/never-filled.json names ${endpoint}.${field}, which the schema does not have`);
+  }
+}
+const replaced = Object.fromEntries(
+  [...removed].map(([message, fields]) => [endpointOf.get(message) as string, Object.fromEntries(fields)]),
+);
+const guide = withReplaced(readFileSync(guidePath, "utf8"), replaced);
+writeFileSync(guidePath, guide);
+const markdown = igdbMarkdown(guide, {
+  fields: described,
+  fixed: REFERENCE_TABLES.map((t) => ({
+    endpoint: t.endpoint,
+    values: (referenceTables[t.endpoint] ?? [])
+      .filter((row) => !/^DUPLICATE\b/.test(String(row[t.label])))
+      .map((row) => {
+        const by = t.extra === "organization" ? `${organizationNames.get(Number(row.organization))} ` : "";
+        const note = t.extra && NOTES.has(t.extra) && row[t.extra] ? ` (${row[t.extra]})` : "";
+        const label = String(row[t.label]);
+        return { id: row.id, label: `${by}${label}${note === ` (${label})` ? "" : note}` };
+      }),
+  })),
+  replaced,
+  never,
+  closed: Object.values(TIER_RESTRICTED),
+});
+writeFileSync(markdownPath, markdown);
+// Last, as it reads the schema just written, and in its own process: `--fetch` has loaded the old enums.
+execFileSync(process.execPath, [join(import.meta.dir, "functions-md.ts")], { stdio: "inherit" });
 console.log(
   `Wrote ${outPath}: ${messages.size} entities, ${endpointOf.size} endpoints, ${usedEnums.size} enums (${(out.length / 1024).toFixed(0)} KB)`,
 );

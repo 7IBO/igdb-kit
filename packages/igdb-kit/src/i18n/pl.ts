@@ -1,6 +1,6 @@
 import type { LabelDictionary } from "./types";
 
-/** Polish labels of IGDB's reference tables, for `createLabels()` of `igdb-kit/i18n`. */
+/** Polish labels of IGDB's fixed values, for `createLabels()` of `igdb-kit/i18n`. */
 export const pl: LabelDictionary = {
   locale: "pl",
   labels: {

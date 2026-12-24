@@ -1,0 +1,69 @@
+{
+  "_": "Our words where IGDB's API docs describe another field, or let the reader take it for something else: IGDB's own line, then ours, then the fields it is for (\"*\" for every entity that has no line of its own here). The day IGDB changes its line, ours is dropped and codegen says so.",
+  "The website address (URL) of the item": {
+    "The page of the item on igdb.com": ["*.url"],
+    "The address of the image at 90 px wide, without https:": [
+      "Artwork.url",
+      "AwardCategoryIcon.url",
+      "AwardCategoryTypeIcon.url",
+      "CharacterMugShot.url",
+      "CompanyLogo.url",
+      "Cover.url",
+      "EventLogo.url",
+      "GameEngineLogo.url",
+      "Logo.url",
+      "PlatformLogo.url",
+      "Screenshot.url"
+    ],
+    "The page of the game at the service": ["ExternalGame.url"],
+    "The address of the site": ["CompanyWebsite.url", "EventNetwork.url", "PlatformWebsite.url", "Website.url"]
+  },
+  "The format of the change date": {
+    "How precise the date is: a day, a month, a quarter, a year or to be decided": [
+      "PlatformVersionReleaseDate.date_format",
+      "ReleaseDate.date_format"
+    ]
+  },
+  "The allowed child collection type": {
+    "The allowed parent collection type": ["CollectionRelationType.allowed_parent_type"]
+  },
+  "The data when a company got a new ID": {
+    "The date when a company got a new ID": ["Company.change_date"]
+  },
+  "ISO 3166-1 country code": {
+    "The country of the company, as an ISO 3166-1 number: 392 is Japan": ["Company.country"]
+  },
+  "The ISO country code of the external game product.": {
+    "The countries of the product, as ISO 3166-1 numbers: 840 is the United States": ["ExternalGame.countries"]
+  },
+  "The PEGI rating": {
+    "The age ratings of the game, one per board: PEGI, ESRB, CERO and others": ["Game.age_ratings"]
+  },
+  "Other franchises the game belongs to": {
+    "The franchises the game belongs to, the main one included": ["Game.franchises"]
+  },
+  "Companies who developed this game": {
+    "The companies that developed, published, ported or supported the game: each row says which": [
+      "Game.involved_companies"
+    ]
+  },
+  "Related entities in the IGDB API": {
+    "The themes, genres, keywords and more of the game, as numbers that each pack a type and an id": [
+      "Game.tags"
+    ]
+  },
+  "The category of the feature description": {
+    "Whether the feature is a yes or no, or a text": ["GameVersionFeature.category"]
+  },
+  "The boole value of this feature": {
+    "Whether the edition has the feature, or has it for pre-orders only": [
+      "GameVersionFeatureValue.included_feature"
+    ]
+  },
+  "The game this video is associated with": {
+    "The game this screenshot is associated with": ["Screenshot.game"]
+  },
+  "The date this item was initially published by the third party": {
+    "The first release date of the game found": ["Search.published_at"]
+  }
+}

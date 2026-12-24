@@ -26,6 +26,7 @@ export interface LocalLimiterOptions {
   rateLimitPauseMs?: number | undefined;
   /** Delay between two +1 steps when recovering the rate after a 429. Default 2000 ms. */
   recoveryStepMs?: number | undefined;
+  /** The clock, in milliseconds: for tests. Default `Date.now`. */
   now?: (() => number) | undefined;
 }
 
@@ -73,14 +74,17 @@ export class LocalLimiter implements Limiter {
     return this.rate;
   }
 
+  /** Requests waiting for their turn. */
   get queued(): number {
     return this.queues.interactive.length + this.queues.background.length;
   }
 
+  /** Requests sent and not answered yet. */
   get inFlight(): number {
     return this.active;
   }
 
+  /** Resolves with a release function once a request may start. */
   acquire(options: AcquireOptions = {}): Promise<() => void> {
     const { signal, priority = "interactive" } = options;
     if (signal?.aborted) return Promise.reject(signal.reason);
@@ -105,6 +109,7 @@ export class LocalLimiter implements Limiter {
     });
   }
 
+  /** Called on a 429: pauses the queue and halves the rate. */
   reportRateLimited(): void {
     const now = this.now();
     this.pausedUntil = Math.max(this.pausedUntil, now + this.pauseMs + Math.random() * this.pauseMs);
@@ -174,6 +179,11 @@ function settingsOf(options: LocalLimiterOptions | undefined): string {
  * The limiter shared by every client created with the same client id in this process. IGDB counts the
  * quota per client id, so two clients must not each get 4 requests per second. The first options
  * apply: a later client that passes other options gets a console warning, once, and the same limiter.
+ *
+ * ```ts
+ * const limiter = sharedLimiter(clientId);
+ * console.log(limiter.queued, limiter.inFlight); // 0 0
+ * ```
  */
 export function sharedLimiter(clientId: string, options?: LocalLimiterOptions): LocalLimiter {
   const entry = registry.get(clientId);

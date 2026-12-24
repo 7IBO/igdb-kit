@@ -1,6 +1,6 @@
 import type { LabelDictionary } from "./types";
 
-/** Russian labels of IGDB's reference tables, for `createLabels()` of `igdb-kit/i18n`. */
+/** Russian labels of IGDB's fixed values, for `createLabels()` of `igdb-kit/i18n`. */
 export const ru: LabelDictionary = {
   locale: "ru",
   labels: {

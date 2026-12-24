@@ -34,7 +34,15 @@ async function answer(server: McpServer, line: string): Promise<object | undefin
   return answers.length ? answers : undefined;
 }
 
-/** Feeds `server` the lines of `input` and writes its answers to `write`, until `input` ends. */
+/**
+ * Feeds `server` the lines of `input` and writes its answers to `write`, until `input` ends.
+ *
+ * ```ts
+ * const lines = createInterface({ input: process.stdin });
+ * const mcp = createMcpServer(igdb, { version: "1.0.0" });
+ * await serveLines(mcp, lines, (line) => process.stdout.write(`${line}\n`));
+ * ```
+ */
 export async function serveLines(
   server: McpServer,
   input: AsyncIterable<string>,

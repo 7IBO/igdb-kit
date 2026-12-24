@@ -1,6 +1,6 @@
 import type { LabelDictionary } from "./types";
 
-/** English labels of IGDB's reference tables, with IGDB's typos and lowercase names fixed. */
+/** English labels of IGDB's fixed values, with IGDB's typos and lowercase names fixed. */
 export const en: LabelDictionary = {
   locale: "en",
   labels: {

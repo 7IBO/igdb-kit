@@ -11,7 +11,8 @@ nothing outside this repository is needed to work here.
 |---|---|
 | `packages/igdb-kit/src` | The library: client, queries, batching, `game` helpers, `webhooks`, `redis`, `proxy`, `schema`, `mcp`, `i18n` |
 | `packages/igdb-kit/src/generated` | Written by `bun run codegen` from `codegen/`: never edited by hand |
-| `packages/igdb-kit/codegen` | IGDB's proto and reference tables, the docs' field descriptions (`docs-fields.json`, sorted by endpoint), our notes for undocumented fields, the blog articles seen before they became `igdb-blog` issues |
+| `packages/igdb-kit/igdb.md`, `functions.md` | Written by `bun run codegen` too: IGDB's whole API in one file, and every function in a line, from the comments of the source and `scripts/functions/topics.ts` |
+| `packages/igdb-kit/codegen` | IGDB's proto and reference tables, the docs' field descriptions (`docs-fields.json`, sorted by endpoint), our notes for undocumented fields and our words where a description is wrong, the blog articles seen before they became `igdb-blog` issues |
 | `packages/igdb-kit/docs` | The guides, shipped in the npm package and listed in `llms.txt` (a test checks both) |
 | `packages/igdb-kit/README.md` | What npm shows: links to the guides are absolute GitHub URLs |
 | `.github/schema-update.md` | How to finish the weekly « Update IGDB schema » pull request |
@@ -25,8 +26,9 @@ Commands are in [CONTRIBUTING.md](CONTRIBUTING.md). Before a pull request:
 
 - **Every field comes from IGDB.** The proto says which fields exist and
   their types; IGDB's API docs give the descriptions. A field the docs
-  leave empty gets a note in `codegen/field-notes.json`, never a hand edit
-  of `src/generated`.
+  leave empty gets a note in `codegen/field-notes.json`, one they describe
+  wrong a line in `codegen/field-corrections.json`, never a hand edit of
+  `src/generated`.
 - **A change users notice carries a changeset** (`bunx changeset`): it
   writes the CHANGELOG line and the next version. Docs and CI alone do not.
 - **Publishing waits for Thibault.** Merging the « Version packages » pull

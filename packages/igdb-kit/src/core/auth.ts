@@ -1,5 +1,5 @@
 import { AuthError, IGDBError, NetworkError } from "./errors";
-import { reportAuthError, type TransportHooks } from "./transport";
+import { type Fetch, reportAuthError, type TransportHooks, uncachedFetch } from "./transport";
 import { backoffDelay, sleep } from "./util";
 
 export interface StoredToken {
@@ -13,7 +13,9 @@ export interface StoredToken {
  * lets every process reuse one token, which matters because Twitch keeps only 25 active tokens per app.
  */
 export interface TokenStore {
+  /** The token last kept, or null. */
   get(): Promise<StoredToken | null>;
+  /** Keeps a new token, with `expiresAt` in milliseconds. */
   set(value: StoredToken): Promise<void>;
   /** Removes the token, only if it is still `token` (another process may have renewed it already). */
   delete(token: string): Promise<void>;
@@ -24,7 +26,34 @@ export interface TokenStore {
   lock?(ttlMs: number): Promise<(() => Promise<void>) | null>;
 }
 
-/** The default token store: the token lives in this process only, and each process asks Twitch for its own. */
+/**
+ * The default token store: the token lives in this process only, and each process asks Twitch for its
+ * own.
+ *
+ * ```ts
+ * const tokenStore = memoryTokenStore();
+ * const igdb = createIGDB({ clientId, clientSecret, tokenStore });
+ * ```
+ *
+ * A store of your own has the same functions. With Cloudflare Workers KV:
+ *
+ * ```ts
+ * const kvTokenStore = (kv: KVNamespace, key = "igdb-token"): TokenStore => ({
+ *   get: () => kv.get<StoredToken>(key, "json"),
+ *   set: (token) =>
+ *     kv.put(key, JSON.stringify(token), {
+ *       expiration: Math.floor(token.expiresAt / 1000),
+ *     }),
+ *   async delete(token) {
+ *     const kept = await kv.get<StoredToken>(key, "json");
+ *     if (kept?.token === token) await kv.delete(key);
+ *   },
+ * });
+ * ```
+ *
+ * KV has no lock and takes up to a minute to show a write everywhere, so Workers that start together
+ * may each ask for a token before they share one.
+ */
 export function memoryTokenStore(): TokenStore {
   let current: StoredToken | null = null;
   return {
@@ -46,7 +75,7 @@ export interface TokenProviderOptions {
   /** A fixed token. Disables renewal; a 401 then throws `AuthError`. */
   accessToken?: string | undefined;
   store?: TokenStore | undefined;
-  fetch?: typeof fetch | undefined;
+  fetch?: Fetch | undefined;
   /** Renew in the background when less than this share of the lifetime is left. Default 0.05 (~3 days). */
   refreshThreshold?: number | undefined;
   onTokenRefresh?: ((info: { expiresAt: number }) => void) | undefined;
@@ -64,7 +93,7 @@ const TWITCH_TOKEN_URL = "https://id.twitch.tv/oauth2/token";
 /** Hands out a valid token, renewing it once at a time even when many requests ask concurrently. */
 export class TokenProvider {
   private readonly store: TokenStore;
-  private readonly fetchFn: typeof fetch;
+  private readonly fetchFn: Fetch;
   private inflight: Promise<StoredToken> | null = null;
   /** Until when the token in use works, while `inflight` is a renewal ahead of expiry. */
   private validUntil: number | null = null;
@@ -78,7 +107,7 @@ export class TokenProvider {
       throw new AuthError("Either clientSecret or accessToken is required");
     }
     this.store = options.store ?? memoryTokenStore();
-    this.fetchFn = options.fetch ?? globalThis.fetch;
+    this.fetchFn = options.fetch ?? uncachedFetch();
   }
 
   get canRefresh(): boolean {

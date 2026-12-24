@@ -1,8 +1,9 @@
 // How titles are compared: by `games.match()` and `duplicateCandidates()`.
 
-/** Without trademark signs and repeated spaces: "DARK SOULS™ III" -> "DARK SOULS III". */
+/** Without trademark signs and repeated spaces: "DARK SOULS™ III" -> "DARK SOULS III", "PlayStation®4" -> "PlayStation 4". */
 export function clean(title: string): string {
   return title
+    .replace(/(?<=[\p{L}\p{N}])[™®©℠]+(?=[\p{L}\p{N}])/gu, " ")
     .replace(/[™®©℠]/g, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -19,12 +20,30 @@ const SUFFIXES = [
   /\s*[-–—:,]?\s*\b(?:PS4|PS5|PS4\s*(?:&|and|\/)\s*PS5|Xbox One|Xbox Series X\|S|Nintendo Switch)(?:\s+edition)?\s*$/i,
 ];
 
+const CONSOLE =
+  "PS[2-5]|PS ?Vita|PlayStation ?[2-5]|Xbox 360|Xbox One|Xbox Series X(?: ?[|/&] ?S)?|Nintendo Switch(?: 2)?";
+
+/**
+ * What a store adds for the machine: "PS5 Version", "for Xbox One", "- Cross-Gen Bundle". IGDB has
+ * games of their own named this way ("Minecraft: PlayStation 4 Edition"): only a store's title loses it.
+ */
+const STORE_SUFFIXES = [
+  new RegExp(
+    `\\s*[-–—:,]?\\s*\\b(?:for\\s+)?(?:${CONSOLE})(?:\\s*(?:[,&/+|]|and)\\s*(?:${CONSOLE}))*(?:\\s+(?:edition|version))?\\s*$`,
+    "i",
+  ),
+  /\s*[-–—:,]?\s*\b(?:PC|Windows(?: 1[01])?|Mac|Steam)\s+(?:edition|version)\s*$/i,
+  /\s*[-–—:,]?\s*\bcross-gen(?:\s+[\w-]+)?\s+(?:bundle|edition|version)\s*$/i,
+];
+
 /** The title without its trailing edition and platform labels, or the title when that leaves nothing. */
-export function withoutEdition(title: string): string {
+export function withoutEdition(title: string, { store = false } = {}): string {
   let base = title;
+  // The longest first: "for PS5" before "PS5".
+  const suffixes = store ? [...STORE_SUFFIXES, ...SUFFIXES] : SUFFIXES;
   for (let changed = true; changed; ) {
     changed = false;
-    for (const suffix of SUFFIXES) {
+    for (const suffix of suffixes) {
       const next = base.replace(suffix, "");
       if (next !== base && next.trim() !== "") {
         base = next.trim();

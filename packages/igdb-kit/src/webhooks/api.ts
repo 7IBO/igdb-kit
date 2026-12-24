@@ -8,15 +8,21 @@ const OPERATIONS: Record<number, WebhookOperation> = { 0: "create", 1: "delete",
 
 /** A webhook registered on IGDB. */
 export interface Webhook {
+  /** Its id at IGDB. */
   id: number;
+  /** Where IGDB sends the deliveries. */
   url: string;
+  /** The change it reports. */
   operation: WebhookOperation;
   /** IGDB deactivates a webhook after 5 failed deliveries; registering it again reactivates it. */
   active: boolean;
   /** Failed deliveries in a row. */
   retries: number;
+  /** What IGDB sends back in the `X-Secret` header. */
   secret: string;
+  /** When it was registered. */
   createdAt: Date;
+  /** When it last changed. */
   updatedAt: Date;
 }
 
@@ -57,12 +63,14 @@ export interface RegisterWebhookOptions {
   url: string;
   /** Sent back in the `X-Secret` header of every delivery, so you can check it comes from IGDB. */
   secret: string;
+  /** The change to report: one webhook per operation. */
   operation: WebhookOperation;
 }
 
 export interface EnsureWebhooksOptions<N extends EndpointName> {
   /** Base URL of your handler. `endpoint` and `operation` query parameters are added to it. */
   url: string;
+  /** Sent back in the `X-Secret` header of every delivery, so you can check it comes from IGDB. */
   secret: string;
   /** Each of these endpoints with each of `operations`. Give `endpoints` or `routes`, not both. */
   endpoints?: readonly N[] | undefined;
@@ -72,7 +80,7 @@ export interface EnsureWebhooksOptions<N extends EndpointName> {
   routes?: readonly { readonly endpoint: N; readonly operation: WebhookOperation }[] | undefined;
 }
 
-/** Registers, lists and removes the webhooks of your Twitch app. */
+/** Registers, lists and removes the webhooks of your Twitch application. */
 export class Webhooks {
   /** @internal */
   constructor(private readonly request: WebhookRequest) {}
@@ -80,6 +88,11 @@ export class Webhooks {
   /**
    * Registers a webhook. Registering the same URL and operation again returns the existing webhook
    * and reactivates it if IGDB had deactivated it.
+   *
+   * ```ts
+   * const url = "https://example.com/igdb";
+   * await igdb.webhooks.register("games", { url, secret, operation: "update" });
+   * ```
    */
   async register(endpoint: EndpointName, options: RegisterWebhookOptions): Promise<Webhook> {
     const body = new URLSearchParams({ url: options.url, secret: options.secret, method: options.operation });
@@ -88,11 +101,20 @@ export class Webhooks {
   }
 
   /**
-   * Registers every endpoint and operation on one handler, adding `?endpoint=…&operation=…` to the
-   * URL. Call it at startup: it is idempotent and brings back webhooks IGDB deactivated. With
+   * Registers every endpoint and operation on one handler, adding `?endpoint=…&operation=…` to its
+   * URL.
+   *
+   * ```ts
+   * const url = "https://example.com/igdb";
+   * await igdb.webhooks.ensure({ url, secret, endpoints: ["games", "platforms"] });
+   * ```
+   *
+   * Call it at startup: it is safe to run again, and brings back webhooks IGDB deactivated. With
    * `routes`, only those pairs are registered. It never removes a webhook: pairs registered before
-   * and no longer wanted stay until `delete()`. Throws a `TypeError` when given both `endpoints`
-   * and `routes`, or neither, or `operations` with `routes`. A pair given twice is registered once.
+   * and no longer wanted stay until `delete()`.
+   *
+   * It throws a `TypeError` when given both `endpoints` and `routes`, or neither, or `operations`
+   * with `routes`. A pair given twice is registered once.
    */
   async ensure<N extends EndpointName>(options: EnsureWebhooksOptions<N>): Promise<Webhook[]> {
     const { endpoints, routes } = options;
@@ -114,23 +136,53 @@ export class Webhooks {
     return Promise.all(jobs);
   }
 
+  /**
+   * Every webhook of your Twitch application, those IGDB deactivated included.
+   *
+   * ```ts
+   * const off = (await igdb.webhooks.list()).filter((hook) => !hook.active);
+   * ```
+   */
   async list(): Promise<Webhook[]> {
     const { data } = await this.request("GET", "webhooks", undefined);
     return (data as RawWebhook[]).map(toWebhook);
   }
 
+  /**
+   * One webhook by its id, or null.
+   *
+   * ```ts
+   * const hook = await igdb.webhooks.get(1234);
+   * ```
+   */
   async get(id: number): Promise<Webhook | null> {
     const { data } = await this.request("GET", `webhooks/${id}`, undefined);
     const raw = (data as RawWebhook[])[0];
     return raw && typeof raw === "object" ? toWebhook(raw) : null;
   }
 
-  /** Removes a webhook. Removing one that does not exist is not an error. */
+  /**
+   * Removes a webhook. Removing one that does not exist is not an error.
+   *
+   * ```ts
+   * const all = await igdb.webhooks.list();
+   * const old = all.filter((hook) =>
+   *   hook.url.startsWith("https://old.example.com/"),
+   * );
+   * for (const hook of old) await igdb.webhooks.delete(hook.id);
+   * ```
+   */
   async delete(id: number): Promise<void> {
     await this.request("DELETE", `webhooks/${id}`, undefined);
   }
 
-  /** Asks IGDB to send entity `entityId` to the webhook now. Returns IGDB's report. */
+  /**
+   * Asks IGDB to send the row `entityId` to the webhook now. Returns IGDB's report.
+   *
+   * ```ts
+   * const report = await igdb.webhooks.test("games", hook.id, 1942);
+   * ```
+   */
   async test(endpoint: EndpointName, id: number, entityId: number): Promise<string> {
     const { data } = await this.request(
       "POST",

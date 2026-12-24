@@ -1,6 +1,6 @@
 import type { LabelDictionary } from "./types";
 
-/** French labels of IGDB's reference tables, for `createLabels()` of `igdb-kit/i18n`. */
+/** French labels of IGDB's fixed values, for `createLabels()` of `igdb-kit/i18n`. */
 export const fr: LabelDictionary = {
   locale: "fr",
   labels: {

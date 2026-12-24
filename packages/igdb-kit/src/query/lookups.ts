@@ -12,7 +12,7 @@ import {
 } from "./query";
 import { literal } from "./where";
 
-/** How long a name lookup is cached: a day, like the reference tables of `expand()`. */
+/** How long a name lookup is cached: a day, like the reference endpoints of `expand()`. */
 const LOOKUP_TTL_MS = 24 * 3600_000;
 
 interface Row {
@@ -28,16 +28,16 @@ interface Row {
 /** Most suggestions listed for a name that matches nothing. */
 const SUGGESTIONS = 5;
 
-/** Fields of a reference table a name is matched on, besides `name`: "PS5" is a platform's abbreviation. */
+/** Fields of a reference endpoint a name is matched on, besides `name`: "PS5" is a platform's abbreviation. */
 const otherNames: Partial<Record<EndpointName, (keyof Row)[]>> = {
   platforms: ["abbreviation", "alternative_name"],
 };
 
 /**
- * @internal The request with its names replaced by ids. A reference table (`platforms`, `genres`,
- * `themes`...) is read whole, once, and the names matched on it; any other endpoint gets one cached
- * `name ~ "..."` query per distinct name, all sent together so batching packs them. Each name
- * filter becomes `field = (ids)`. A name that matches nothing throws a `NotFoundError` with the rows
+ * @internal The request with its names replaced by ids. A reference endpoint (`platforms`,
+ * `genres`, `themes`...) is read whole, once, and the names matched on it; any other gets one
+ * cached `name ~ "..."` query per distinct name, all sent together so batching packs them. Each
+ * name filter becomes `field = (ids)`. A name that matches nothing throws a `NotFoundError` with the rows
  * that contain it, those with the most games first ("Ubisoft" suggests "Ubisoft Entertainment" and
  * "Ubisoft Montreal" before small studios).
  */
@@ -99,31 +99,28 @@ async function findNames(
   send: ExecuteOptions,
   query?: string,
 ): Promise<Map<string, number[]>> {
-  const idsOf = new Map<string, number[]>();
-  const missing: { endpoint: EndpointName; names: string[]; suggestions: string[] }[] = [];
-  await Promise.all(
-    [...namesBy].map(async ([endpoint, names]) => {
-      const found = REFERENCE_ENDPOINTS.has(endpoint)
-        ? await fromTable(runner, endpoint, names, send)
-        : await byName(runner, endpoint, names, send);
-      for (const [name, ids] of found.ids) idsOf.set(nameKey(endpoint, name), ids);
-      if (found.missing.length > 0)
-        missing.push({ endpoint, names: found.missing, suggestions: found.suggestions });
-    }),
+  const found = await Promise.all(
+    [...namesBy].map(async ([endpoint, names]) => ({
+      endpoint,
+      ...(await (REFERENCE_ENDPOINTS.has(endpoint) ? fromTable : byName)(runner, endpoint, names, send)),
+    })),
   );
+  const missing = found.filter((f) => f.missing.length > 0);
 
   if (missing.length > 0) {
     const list = (values: string[]) => values.map((value) => `"${value}"`).join(", ");
-    const message = missing
-      .map(({ endpoint, names }) => `No ${label(endpoint)} named ${list(names)}`)
-      .join("; ");
+    const message = missing.map((f) => `No ${label(f.endpoint)} named ${list(f.missing)}`).join("; ");
     const suggestions = [...new Set(missing.flatMap((m) => m.suggestions))];
     throw new NotFoundError(
       `${message}${suggestions.length > 0 ? `. Close names: ${list(suggestions)}` : ""}`,
       { endpoint: missing[0]?.endpoint, query, suggestions },
     );
   }
-  return idsOf;
+  return new Map(
+    found.flatMap(({ endpoint, ids }) =>
+      [...ids].map(([name, of]) => [nameKey(endpoint, name), of] as const),
+    ),
+  );
 }
 
 interface Found {
@@ -133,7 +130,7 @@ interface Found {
   suggestions: string[];
 }
 
-/** Names matched on a whole reference table, read once and cached for a day. */
+/** Names matched on a whole reference endpoint, read once and cached for a day. */
 async function fromTable(
   runner: QueryRunner,
   endpoint: EndpointName,

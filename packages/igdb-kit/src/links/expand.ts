@@ -4,9 +4,9 @@ import { type ExecuteOptions, MAX_LIMIT, type Query, toId } from "../query/query
 import type { Prettify } from "../query/types";
 
 /**
- * Small reference tables that rarely change (measured October 2026: 220 platforms, 28 languages,
- * 23 genres, 3 regions…, all under 500 rows). `expand()` loads them whole once and keeps them in
- * the client's cache, so expanding their ids usually costs no request.
+ * The endpoints whose rows rarely change, each small enough for one request (measured October 2026: 220
+ * platforms, 28 languages, 23 genres, 3 regions…). `expand()` reads them whole once and keeps
+ * them in the client's cache, so expanding their ids usually costs no request.
  */
 export const REFERENCE_ENDPOINTS: ReadonlySet<EndpointName> = new Set<EndpointName>([
   "age_rating_categories",
@@ -45,7 +45,7 @@ export const REFERENCE_ENDPOINTS: ReadonlySet<EndpointName> = new Set<EndpointNa
   "website_types",
 ]);
 
-/** How long `expand()` keeps a reference table when its query sets no `cache()`: a day. */
+/** How long `expand()` keeps a reference endpoint when its query sets no `cache()`: a day. */
 export const REFERENCE_TTL_MS = 24 * 3600_000;
 
 /** Keys of `T` holding ids (a number or an array of numbers), which `expand()` can replace. */
@@ -63,13 +63,13 @@ export type Expanded<T, K extends keyof T, E> = Prettify<{
 }>;
 
 /**
- * Replaces the ids under `key` in each row by the entities `target` returns for them, with its
- * fields. Ids are deduplicated across rows and fetched in one batched call (500 per query); an
- * entity used by several rows is the same object in each. Ids pointing to rows that no longer exist
+ * Replaces the ids under `key` in each row by the rows `target` returns for them, with its
+ * fields. Ids are deduplicated across rows and fetched in one batched call (500 per query); a row
+ * that several others point to is the same object in each. Ids pointing to rows that no longer exist
  * (or that the target's `where` excludes) are dropped from arrays, and a single id is removed.
  *
- * A reference table (`platforms`, `genres`, `themes`, `game_modes`, `languages`, `regions`…, see
- * `REFERENCE_ENDPOINTS`) is loaded whole and cached for a day in the client's cache (or as long as
+ * A reference endpoint (`platforms`, `genres`, `themes`, `game_modes`, `languages`, `regions`…, see
+ * `REFERENCE_ENDPOINTS`) is read whole and cached for a day in the client's cache (or as long as
  * the target's `cache()` says), so later calls cost nothing; `cache(false)` fetches by id instead.
  */
 export async function expand<T extends object, K extends IdKeys<T>, N extends EndpointName, E>(
@@ -102,7 +102,7 @@ export async function expand<T extends object, K extends IdKeys<T>, N extends En
 let values: Set<string> | undefined;
 
 /**
- * Fields that hold values in every IGDB entity that has them, never ids of a relation: `tags`,
+ * Fields that hold values on every endpoint that has them, never ids of a relation: `tags`,
  * `hypes`, `country`, `first_release_date`... `..._id` fields such as `game_id` are ids. Keys of your
  * own rows that IGDB does not have are accepted.
  */

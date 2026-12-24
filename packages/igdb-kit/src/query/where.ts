@@ -64,10 +64,12 @@ export class Condition {
     readonly lookups: readonly NameLookup[] = [],
   ) {}
 
+  /** This condition and the others must all hold. */
   and(...others: Condition[]): Condition {
     return and(this, ...others);
   }
 
+  /** This condition or one of the others must hold. */
   or(...others: Condition[]): Condition {
     return or(this, ...others);
   }
@@ -77,6 +79,7 @@ export class Condition {
     return this.composite ? `(${this.text})` : this.text;
   }
 
+  /** The condition as Apicalypse: `rating >= 90 & rating_count > 100`. */
   toString(): string {
     return this.text;
   }
@@ -92,7 +95,27 @@ function join(op: "&" | "|", conditions: Condition[]): Condition {
   );
 }
 
+/**
+ * Every condition must hold: Apicalypse's `a & b`.
+ *
+ * ```ts
+ * await igdb.games
+ *   .where((g) => and(g.rating.gte(90), g.platforms.named("PS5")))
+ *   .count();
+ * // 75
+ * ```
+ */
 export const and = (...conditions: Condition[]): Condition => join("&", conditions);
+/**
+ * At least one of the conditions must hold: Apicalypse's `a | b`.
+ *
+ * ```ts
+ * await igdb.games
+ *   .where((g) => or(g.genres.named("Puzzle"), g.themes.named("Horror")))
+ *   .count();
+ * // 58914
+ * ```
+ */
 export const or = (...conditions: Condition[]): Condition => join("|", conditions);
 
 interface NullFilter {
@@ -104,11 +127,20 @@ interface NullFilter {
 
 /** Filters on a number. IGDB takes whole numbers only: a decimal throws, on the ratings too. */
 export interface NumberFilter<T extends number = number> extends NullFilter {
+  /** `field = value`: equals it. */
   eq(value: T): Condition;
+  /**
+   * `field != value`: is another number, or none: rows where the field is empty match, except under
+   * `search()`.
+   */
   ne(value: T): Condition;
+  /** `field > value`: above it. */
   gt(value: number): Condition;
+  /** `field >= value`: at least it. */
   gte(value: number): Condition;
+  /** `field < value`: below it. */
   lt(value: number): Condition;
+  /** `field <= value`: at most it. */
   lte(value: number): Condition;
   /** `field = (a, b)`, or `field = a | field = b` on a rating: equals any of the values. */
   in(...values: T[]): Condition;
@@ -122,15 +154,23 @@ export interface NumberFilter<T extends number = number> extends NullFilter {
  * seconds, and a number is taken as seconds (one in milliseconds throws).
  */
 export interface TimestampFilter extends NullFilter {
+  /** `field = date`: at this second; for a whole day, use `between()`. */
   eq(value: DateInput): Condition;
+  /** `field != date`: at another second, or without a date. */
   ne(value: DateInput): Condition;
+  /** `field > date`: after it. */
   gt(value: DateInput): Condition;
+  /** `field >= date`: on it or after. */
   gte(value: DateInput): Condition;
+  /** `field < date`: before it. */
   lt(value: DateInput): Condition;
+  /** `field <= date`: on it or before. */
   lte(value: DateInput): Condition;
   /** `field >= from & field < to`: on or after `from`, before `to`. */
   between(from: DateInput, to: DateInput): Condition;
+  /** `field = (a, b)`: at one of these dates, to the second. */
   in(...values: DateInput[]): Condition;
+  /** `field != (a, b)`: at none of these dates, or without a date. */
   notIn(...values: DateInput[]): Condition;
 }
 
@@ -140,8 +180,11 @@ export interface StringFilter extends NullFilter {
    * false`. On a `checksum`, which IGDB compares in full only, `field = ("value")`.
    */
   eq(value: string, options?: { caseSensitive?: boolean }): Condition;
+  /** `field != "value"`: is another text, capitals counting, or none. */
   ne(value: string): Condition;
+  /** `field = ("a", "b")`: is one of these texts, capitals counting. */
   in(...values: string[]): Condition;
+  /** `field != ("a", "b")`: is none of these texts, capitals counting, or is empty. */
   notIn(...values: string[]): Condition;
   /** `field ~ "value"*` (case-insensitive unless `caseSensitive`). */
   startsWith(value: string, options?: { caseSensitive?: boolean }): Condition;
@@ -152,7 +195,9 @@ export interface StringFilter extends NullFilter {
 }
 
 export interface BooleanFilter extends NullFilter {
+  /** `field = true` or `field = false`. */
   eq(value: boolean): Condition;
+  /** `field != true` or `field != false`. */
   ne(value: boolean): Condition;
 }
 
@@ -173,17 +218,28 @@ export interface ArrayFilter<T extends Scalar> extends NullFilter {
   exactly(...values: T[]): Condition;
 }
 
-/** On a relation to an entity with a name: platforms, genres, themes, franchises, companies... */
+/** On a relation to rows with a name: platforms, genres, themes, franchises, companies... */
 export interface NamedFilter {
   /**
-   * The relation points to one of the rows with these names, matched in full, ignoring case:
-   * `g.platforms.named("PS5", "Nintendo Switch")`, `g.genres.named("Shooter")`,
-   * `g.franchises.named("The Witcher")`. A platform also matches by its abbreviation or alternative
-   * name. The client looks the names up before sending the query and filters on their ids: a
-   * reference table (platforms, genres, themes, game modes...) is read whole and cached for a day,
-   * any other is one cached request per name. On a reference table, accents are ignored too, and
-   * the labels of the client's `labels` dictionaries match (`labels: [fr]`: `g.genres.named("Jeu de
-   * rôle")`). A name that matches nothing throws a `NotFoundError` listing close names.
+   * The relation points to one of the rows with these names, written in full:
+   * `g.platforms.named("PS5", "Nintendo Switch")`.
+   *
+   * ```ts
+   * await igdb.games
+   *   .where((g) => g.platforms.named("PS5", "Nintendo Switch"))
+   *   .count(); // 37596
+   * ```
+   *
+   * Case does not count, and a platform also matches by its abbreviation or alternative name. A
+   * name that matches nothing throws a `NotFoundError` listing close names. When you know the value
+   * as you write the code, its enum (`Platform.PlayStation5`) is checked by TypeScript and sends no
+   * request more.
+   *
+   * The client looks the names up before the query and filters on their ids: a reference
+   * endpoint (platforms, genres, themes, game modes…) is read whole and cached for a day, any other
+   * takes one cached request per name. On a reference endpoint accents do not count either, and the
+   * client's `labels` match: with `labels: [fr]`, `g.genres.named("Jeu de rôle")`. A part in
+   * parentheses can then name several rows: "Logo du jeu" is the three game logos of `artwork_types`.
    */
   named(...names: string[]): Condition;
 }
@@ -330,15 +386,15 @@ const OPS = new Set(Object.keys(filterOps("")));
  */
 export interface ReleasedInOptions extends ReleaseFilter {
   /**
-   * Released on or after this date: a `Date`, a `"YYYY-MM-DD"` string or Unix seconds. IGDB stores a
-   * month-only date on its first day, a quarter on its last day and a year-only date on December 31;
-   * TBD releases have no date and never match `from` or `to`.
+   * Released on or after this date: a `Date`, a `"YYYY-MM-DD"` string or Unix seconds. IGDB stores
+   * a month on its first day, a quarter on its last and a year on December 31. TBD releases have no
+   * date and never match.
    */
   from?: DateInput | undefined;
 }
 
 /**
- * Named filters on games, on the root of `where(g => ...)`. IGDB matches every condition on one array
+ * Filters made for games, on the root of `where(g => ...)`. IGDB matches every condition on one array
  * of relations (`involved_companies`, `release_dates`) against the same entry, in the whole `where`:
  * `developedBy(908)` only matches games where company 908 is itself a developer. The flip side is that
  * two such filters joined with `and` must hold for one entry: `and(g.developedBy(908), g.publishedBy(50))`
@@ -355,40 +411,97 @@ export interface GameFilters {
    * Names are looked up in `companies` before the query is sent (one request, cached for a day), and
    * the query filters on their ids: IGDB takes 10 to 25 seconds on a company name filter. A name that
    * matches no company throws a `NotFoundError` listing close names.
+   *
+   * ```ts
+   * await igdb.games
+   *   .select("name")
+   *   .where((g) => g.developedBy("FromSoftware"))
+   *   .sort("rating_count", "desc");
+   * // [{ id: 119133, name: "Elden Ring" }, { id: 11133, name: "Dark Souls III" }, …]
+   * ```
    */
   developedBy(...companies: number[] | string[]): Condition;
-  /** Games one of these companies published, regional publishers included. Takes ids or names. */
+  /**
+   * Games one of these companies published, regional publishers included. Takes ids or names.
+   *
+   * ```ts
+   * await igdb.games
+   *   .where((g) => and(g.mainGames(), g.publishedBy("Nintendo")))
+   *   .count();
+   * // 1934
+   * ```
+   *
+   * With `developedBy()` in the same `where`, both ask for one company: for the games one made and
+   * another published, send two queries and keep the ids they share.
+   */
   publishedBy(...companies: number[] | string[]): Condition;
   /**
    * Games with a release date matching every option at once: `releasedIn({ platforms:
    * Platform.PlayStation5, regions: ReleaseDateRegion.Europe, from: "2026-01-01" })`. Unlike
    * `g.platforms.any()`, which lists every announced platform (cancelled ones included), it looks at
    * actual release dates and, unless `statuses` says otherwise, leaves out cancelled and offline ones.
+   *
+   * ```ts
+   * const january = {
+   *   platforms: Platform.PlayStation5,
+   *   from: "2026-01-01",
+   *   to: "2026-02-01",
+   * };
+   * await igdb.games
+   *   .select("name")
+   *   .where((g) => and(g.mainGames(), g.releasedIn(january)));
+   * ```
    */
   releasedIn(options: ReleasedInOptions): Condition;
   /**
-   * Games in a language: a `Language` id or several (`supportsLanguage(Language.French)`), or a
-   * locale, which stands for its IGDB languages (`"fr-CA"`: French; `"en-GB"`: English (UK) or
-   * English). With `kind`, only that kind of support: `supportsLanguage("fr", "audio")` keeps the
-   * games with a French voice-over, 11,579 of the 61,635 in French. Like the other named filters it
-   * holds for one `language_supports` row: `and(g.supportsLanguage("fr", "audio"),
-   * g.supportsLanguage("fr", "subtitles"))` matches no game.
+   * Games in a language: a `Language` id or several, or a locale (`"fr-CA"`: French; `"en-GB"`:
+   * English (UK) or English).
+   *
+   * ```ts
+   * await igdb.games
+   *   .where((g) => and(g.mainGames(), g.supportsLanguage("fr", "audio")))
+   *   .count();
+   * // 8214
+   * ```
+   *
+   * `kind` keeps one kind of support: `supportsLanguage("fr", "audio")` gives the games with a
+   * French voice-over. Like the other filters made for games it holds for one `language_supports`
+   * row: `and(g.supportsLanguage("fr", "audio"), g.supportsLanguage("fr", "subtitles"))` matches no
+   * game.
    */
   supportsLanguage(language: number | readonly number[] | Locale, kind?: LanguageSupportKind): Condition;
   /**
-   * Full games, as a catalog lists them: the {@link MAIN_GAME_TYPES} (no DLCs, mods, bundles,
-   * episodes, packs or updates), no editions (Gold, GOTY: `version_parent`), no Erotic theme, and
-   * not offline, cancelled or rumored. 326,261 games, 82% of IGDB; 24% of them have no release date,
-   * which `includeUndated: false` leaves out. `game_status` is empty on 92% of games, and those
-   * stay, as do games without themes.
+   * Full games, as a catalog lists them: no DLC, mod, bundle or edition, nothing erotic, offline,
+   * cancelled or rumored.
+   *
+   * ```ts
+   * await igdb.games
+   *   .select("name")
+   *   .search("zelda")
+   *   .where((g) => g.mainGames())
+   *   .limit(3);
+   * // [{ id: 1022, name: "The Legend of Zelda" }, { id: 1025, name: "Zelda II: …" }, …]
+   * ```
+   *
+   * These are the {@link MAIN_GAME_TYPES}, expansions included, without the editions (Gold, GOTY:
+   * `version_parent`) and the Erotic theme. One in four has no release date: `includeUndated: false`
+   * leaves those out. A game without a status, as most are, or without themes stays.
    */
   mainGames(options?: MainGamesOptions): Condition;
   /**
    * Games that several people can play together, from `multiplayer_modes`, where every condition
    * holds for one row: `playableTogether({ platforms: Platform.NintendoSwitch, players: 4, mode:
    * "local" })` is four players on one Switch, competitive or co-op. A row without a platform
-   * applies to every platform. Only 5.7% of main games have multiplayer data, so a game left out is
-   * not single-player for sure.
+   * applies to every platform. Few games have multiplayer data, so a game left out is not
+   * single-player for sure.
+   *
+   * ```ts
+   * const party = await igdb.games
+   *   .select("name")
+   *   .where((g) =>
+   *     g.playableTogether({ platforms: Platform.NintendoSwitch, players: 4 }),
+   *   );
+   * ```
    */
   playableTogether(options?: PlayableTogetherOptions): Condition;
 }
@@ -396,7 +509,7 @@ export interface GameFilters {
 export interface MainGamesOptions {
   /** Keep games without a release date. Default true. */
   includeUndated?: boolean | undefined;
-  /** Keep games with the Erotic theme (3% of games). Default false. */
+  /** Keep games with the Erotic theme. Default false. */
   includeAdult?: boolean | undefined;
   /** Keep editions (`version_parent`): Gold, Deluxe, GOTY editions. Default false. */
   includeEditions?: boolean | undefined;

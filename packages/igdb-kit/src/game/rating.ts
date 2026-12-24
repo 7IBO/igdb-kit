@@ -27,6 +27,7 @@ export interface GameRating {
   value: number;
   /** The votes or reviews behind it. */
   count: number;
+  /** Whose rating it is: users, critics, or both together. */
   source: RatingSource;
 }
 
@@ -55,16 +56,23 @@ function minimum(value: unknown): number {
 
 /**
  * The rating to show for a game: the first source of `prefer` with a value and at least `minCount`
- * votes, else null. IGDB's `total_rating` combines the critics' and users' ratings, so a game with
- * a single vote can have a total of 100: `minCount` keeps it out. Only the fields of the sources in
- * `prefer` are required, and they must be numbers: a `numeric` column of a local copy read as a
- * string must be converted.
+ * votes, else null.
  *
  * ```ts
- * const game = await igdb.games.select("name", ...ratingFields("critics", "users")).findByIdOrThrow(1942);
- * ratingOf(game, { prefer: ["critics", "users"], minCount: { critics: 3, users: 20 } });
+ * const game = await igdb.games
+ *   .select("name", ...ratingFields("critics", "users"))
+ *   .findByIdOrThrow(1942);
+ * ratingOf(game, {
+ *   prefer: ["critics", "users"],
+ *   minCount: { critics: 3, users: 20 },
+ * });
  * // { value, count, source: "critics" }, or the users' rating when fewer than 3 critics rated it
  * ```
+ *
+ * IGDB's `total_rating` mixes the critics' and users' ratings, so a game with a single vote can
+ * have a total of 100: `minCount` keeps it out. Only the fields of the sources in `prefer` are
+ * required, and they must be numbers: convert a `numeric` column of a local copy, which is read as
+ * a string.
  */
 export function ratingOf<G extends object, S extends RatingSource = "total">(
   game: G & Requires<G, RatingFields<NoInfer<S>>> & NumericFields<G, RatingFields<NoInfer<S>>>,

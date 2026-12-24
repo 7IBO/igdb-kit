@@ -61,21 +61,33 @@ const kinds = [
 ] as const;
 
 export interface LanguagesOptions {
-  /** The user's locale: its languages come first (`fr-CA`: French; `en-GB`: English (UK), then English). */
+  /**
+   * The visitor's locale: its languages come first (`fr-CA`: French; `en-GB`: English (UK), then
+   * English).
+   */
   locale?: Locale | undefined;
 }
 
 /**
- * The languages of a game with their audio, subtitles and interface support, one entry per
- * language in IGDB's order, the user's first when `locale` is given. IGDB lists only what is supported, so a kind of support the game has
- * no data for at all is `null` rather than false: 58% of the games with language data have no
- * audio row, 51% no subtitles row. Empty when IGDB has no language data (39% of main games).
+ * The languages of a game, each with its audio, subtitles and interface support, the visitor's
+ * first when `locale` is given.
  *
  * ```ts
- * const game = await igdb.games.select("language_supports.language.native_name",
- *   "language_supports.language.locale", "language_supports.language_support_type").findByIdOrThrow(1942);
- * languages(game).filter((l) => l.audio).map((l) => l.language.native_name); // ["Polski", "Deutsch", "English (US)", ...]
+ * const game = await igdb.games
+ *   .select(
+ *     "language_supports.language.native_name",
+ *     "language_supports.language.locale",
+ *     "language_supports.language_support_type",
+ *   )
+ *   .findByIdOrThrow(1942);
+ * languages(game)
+ *   .filter((l) => l.audio)
+ *   .map((l) => l.language.native_name); // ["Polski", "Deutsch", "English (US)", ...]
  * ```
+ *
+ * IGDB lists only what is supported. A kind of support that no row of the game mentions, as often
+ * for audio and subtitles, is `null` rather than false. The list is empty when IGDB has no language
+ * data, which is common too.
  */
 export function languages<G extends object>(
   game: G & Requires<G, LanguageFields>,
@@ -115,7 +127,7 @@ function entriesOf(rows: readonly LanguageSupportRow[], locale: string | undefin
   });
 }
 
-/** Whether a game is in the user's language, from {@link supportsLanguage}. */
+/** Whether a game is in the visitor's language, from {@link supportsLanguage}. */
 export interface LanguageSupport {
   /**
    * The `Language` id the answer is for: the first of the locale's languages the game lists
@@ -124,7 +136,7 @@ export interface LanguageSupport {
   language: number | null;
   /**
    * Voice-over in the language. `null` (unknown) when IGDB has no audio data at all for the game,
-   * as for 37% of the 1,000 most popular games with language data.
+   * which is common.
    */
   audio: boolean | null;
   /** Same rule as `audio`. */
@@ -134,7 +146,7 @@ export interface LanguageSupport {
 }
 
 /**
- * Whether a game has audio, subtitles and interface in the user's language (any of the locale's
+ * Whether a game has audio, subtitles and interface in the visitor's language (any of the locale's
  * IGDB languages: Spanish (Spain) counts for `es-MX`). Each is `true`, `false`, or `null` when IGDB
  * has no data of that kind for the game; all three are `null` when it has no language data at all.
  *

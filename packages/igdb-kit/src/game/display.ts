@@ -9,16 +9,17 @@ export interface FormatReleaseDateOptions {
   /** BCP 47 locale: `"fr-FR"`, `"ja"`. */
   locale: Locale;
   /**
-   * `"medium"` (default): "19 nov. 2026", "nov. 2026". `"long"`: "19 novembre 2026", "novembre 2026".
-   * `"short"`: "19/11/2026", "11/2026". Quarters, years and TBD are the same in every style.
+   * `"medium"` (default): "Nov 19, 2026", "Nov 2026" in `en-US`. `"long"`: "November 19, 2026",
+   * "November 2026". `"short"`: "11/19/26", "11/2026". Quarters, years and TBD are the same in
+   * every style.
    */
   dateStyle?: "long" | "medium" | "short" | undefined;
   /** Your own texts, for a language igdb-kit has none for (English is the fallback). */
   labels?:
     | {
-        /** "TBD", "À déterminer". */
+        /** Such as "TBD". */
         tbd?: string | undefined;
-        /** "Q4 2026", "T4 2026". */
+        /** Such as "Q4 2026". */
         quarter?: ((quarter: number, year: number) => string) | undefined;
       }
     | undefined;
@@ -52,6 +53,7 @@ const releaseLabels: Record<string, [tbd: string, quarter: QuarterLabel]> = {
  */
 export type FormatReleaseDateInput =
   | {
+      /** How much of the date is known: `"day"`, `"month"`, `"quarter"`, `"year"` or `"tbd"`. */
       precision: ReleasePrecision;
       /** First day of the period; `null` for `tbd`. */
       start: DateInput | null;
@@ -61,28 +63,37 @@ export type FormatReleaseDateInput =
       quarter?: number | null | undefined;
     }
   | {
+      /** How much of the date is known: `"day"`, `"month"`, `"quarter"`, `"year"` or `"tbd"`. */
       precision: ReleasePrecision;
-      /** Any day of the period, such as IGDB's `release_dates.date`; `null` or `undefined` for `tbd`. */
+      /**
+       * Instead of `start`: any day of the period, such as IGDB's `release_dates.date`; `null` or
+       * `undefined` for `tbd`.
+       */
       date: DateInput | null | undefined;
     };
 
 /**
- * A release date as text in the user's language, from the `precision` that {@link releaseDate} and
- * `releases()` work out: "19 nov. 2026", "nov. 2026", "T4 2026", "2026", "À déterminer". IGDB's own
- * `human` is always in English. Days and months come from `Intl`; quarters and TBD from a short
- * table (English, French, German, Spanish, Italian, Portuguese, Dutch, Polish, Russian, Turkish,
- * Japanese, Chinese and Korean), with English for other languages unless `labels` gives them.
- *
- * A date stored with its precision works too, with its year and quarter read from the date. Dates
- * are written in the Gregorian calendar, as IGDB's are, whatever the locale's calendar: a Thai or
- * Persian page shows 2026, not 2569 or 1405 next to "Q4 2026". An invalid date, or a number in
- * milliseconds, throws a `QueryError`.
+ * A release date as text in the visitor's language, from what {@link releaseDate} or `releases()`
+ * gives: "Nov 19, 2026", "Q4 2026" or "TBD" in `en-US`.
  *
  * ```ts
  * const release = releaseDate(game, { locale: "fr-FR" });
  * if (release) formatReleaseDate(release, { locale: "fr-FR" }); // "28 janv. 2021"
- * formatReleaseDate({ date: "2026-12-31", precision: "quarter" }, { locale: "fr-FR" }); // "T4 2026"
+ * formatReleaseDate(
+ *   { date: "2026-12-31", precision: "quarter" },
+ *   { locale: "fr-FR" },
+ * ); // "T4 2026"
  * ```
+ *
+ * IGDB's own `human` is always in English. Days and months come from `Intl`. Quarters and TBD are
+ * written in 13 languages (English, French, German, Spanish, Italian, Portuguese, Dutch, Polish,
+ * Russian, Turkish, Japanese, Chinese and Korean), in English for the others unless `labels` gives
+ * them.
+ *
+ * A date stored with its precision works too, with its year and quarter read from the date, and so
+ * does a result of `releaseDate()` that went through JSON. Dates are in the Gregorian calendar, as
+ * IGDB's are, whatever the locale's: a Thai page shows 2026, not 2569. An invalid date, or a number
+ * in milliseconds, throws a `QueryError`.
  */
 export function formatReleaseDate(
   release: FormatReleaseDateInput,
@@ -129,8 +140,12 @@ const releaseRegionCodes: Record<number, [code: string, english: string]> = {
 };
 
 /**
- * The name of a `ReleaseDateRegion` in the user's language: "Europe", "Amérique du Nord", "Japon",
- * "Monde" for worldwide. Null for an id added to IGDB after this version.
+ * The name of a `ReleaseDateRegion` in the visitor's language: "North America", "Japan", or "world"
+ * for a worldwide release. Null for an id added to IGDB after this version.
+ *
+ * ```ts
+ * releaseRegionName(ReleaseDateRegion.NorthAmerica, "fr-FR"); // "Amérique du Nord"
+ * ```
  */
 export function releaseRegionName(region: number, locale: Locale): string | null {
   const known = releaseRegionCodes[region];
@@ -140,7 +155,12 @@ export function releaseRegionName(region: number, locale: Locale): string | null
 
 /**
  * The name of a country from an ISO 3166-1 code, numeric as IGDB stores them (`companies.country`,
- * `external_games.countries`: 250) or alpha-2 (`"FR"`): "France", "Frankreich". Null when unknown.
+ * `external_games.countries`: 250) or alpha-2 (`"FR"`). Null when unknown.
+ *
+ * ```ts
+ * countryName(250, "fr-FR"); // "France"
+ * countryName("DE", "en-US"); // "Germany"
+ * ```
  */
 export function countryName(country: number | string, locale: Locale): string | null {
   const letters = typeof country === "number" ? alpha2(country) : country.toUpperCase();
@@ -199,9 +219,15 @@ export interface LanguageNameOptions {
 }
 
 /**
- * The name of a language in the user's language: "français", "anglais britannique", "chinois
- * simplifié". Takes a `Language` id, IGDB's `languages.locale` (`"zh-TW"`, `"es-MX"`) or any BCP 47
- * tag. Names are as `Intl` writes them, in lowercase in some languages. Null when unknown.
+ * The name of a language in the visitor's language: "French", "British English", "Simplified
+ * Chinese" in `en-US`. Takes a `Language` id, IGDB's `languages.locale` (`"zh-TW"`, `"es-MX"`) or
+ * any BCP 47 tag. Names are as `Intl` writes them, in lowercase in some languages. Null when
+ * unknown.
+ *
+ * ```ts
+ * languageName("zh-TW", "fr-FR"); // "chinois traditionnel"
+ * languageName(Language.Japanese, "en-US", { native: true }); // "日本語"
+ * ```
  */
 export function languageName(
   language: number | Locale,
@@ -260,28 +286,33 @@ const timeZones: Record<string, string> = {
 };
 
 export interface EventTimeOptions {
+  /** The visitor's locale: `"fr-FR"`. */
   locale: Locale;
-  /** IANA zone to show the time in, such as the user's. Default: the event's own zone. */
+  /** IANA zone to show the time in, such as the visitor's. Default: the event's own zone. */
   timeZone?: string | undefined;
 }
 
 export interface EventTime {
+  /** When the event starts, null when IGDB has no time. */
   start: Date | null;
+  /** When it ends, null when IGDB has no time. */
   end: Date | null;
   /** The event's zone as an IANA name (`"America/Los_Angeles"` for IGDB's `"PST"`), null when unknown. */
   timeZone: string | null;
-  /** The start in the user's language and zone: "10 juin 2026, 19:00 UTC+2". Null without a start. */
+  /** The start in the locale's words, in the zone asked for. Null without a start. */
   text: string | null;
 }
 
 /**
- * When an event starts, in the user's language and time zone. IGDB stores `start_time` and
+ * When an event starts, in the visitor's language and time zone. IGDB stores `start_time` and
  * `end_time` in UTC and the event's zone as an abbreviation (`"PST"`, `"JST"`, `"CET"`), which is
  * turned into an IANA zone here: Bun rejects most of them.
  *
  * ```ts
- * const event = await igdb.events.select("name", "start_time", "end_time", "time_zone").findByIdOrThrow(1);
- * eventTime(event, { locale: "fr-FR", timeZone: "Europe/Paris" }).text; // "10 juin 2026, 19:00 UTC+2"
+ * const event = await igdb.events
+ *   .select("name", "start_time", "end_time", "time_zone")
+ *   .findByIdOrThrow(1121); // Day of the Devs 2026, in Los Angeles
+ * eventTime(event, { locale: "fr-FR", timeZone: "Europe/Paris" }).text; // "6 juin 2026, 00:00 UTC+2"
  * ```
  */
 export function eventTime<E extends object>(
