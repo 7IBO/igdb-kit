@@ -190,32 +190,39 @@ async function guide(browser: Browser) {
 }
 
 /**
- * A reader's page. But on the screen, their browser lacks what the oldest
- * Safari that Next.js supports lacks, of all that the docs or Base UI ask of
- * one.
+ * A reader's page. But for SCREEN, their browser has nothing of what the docs
+ * and Base UI use when it is there, and that the oldest Safari Next.js
+ * supports does not have.
  */
 async function reader(browser: Browser, size: Size) {
   const page = await browser.newPage({ ...size, reducedMotion: "reduce" });
   if (size !== SCREEN)
     await page.addInitScript(() => {
-      Object.defineProperty(window, "navigation", { value: undefined });
+      for (const name of ["navigation", "CloseWatcher"])
+        Object.defineProperty(window, name, { value: undefined });
       Object.defineProperty(Element.prototype, "checkVisibility", { value: undefined });
       const supports = CSS.supports.bind(CSS) as (...asked: string[]) => boolean;
       CSS.supports = (...asked: string[]) => asked[0] !== "scrollbar-gutter" && supports(...asked);
     });
   const at = size === OLD ? "in an old browser" : `at ${size.viewport.width} px`;
-  const search = async (words: string, result: string) => {
+  const choose = async (words: string, result: string) => {
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await page.locator(".dlg input").fill(words);
-    await page.locator(`.dlg a[href^="${result}"]`).first().click();
+    await page
+      .locator(`.dlg a[href${result.endsWith("=") ? "^" : ""}="${result}"]`)
+      .first()
+      .click();
+  };
+  const search = async (words: string, result: string) => {
+    await choose(words, result);
     await page
       .locator(".dlg")
       .waitFor({ state: "detached", timeout: 3000 })
       .catch(() => problems.push(`the search ${at} stays open on ${result}`));
     await page.waitForTimeout(300);
   };
-  const press = (link: string) =>
-    page.evaluate((link) => document.querySelector<HTMLElement>(`a[href="${link}"]`)?.click(), link);
+  // Clicked where it is: a pointer would first bring it on screen.
+  const press = (link: string) => page.locator(`a[href="${link}"]`).first().dispatchEvent("click");
   const inView = async (id: string) => {
     const box = await page
       .locator(`#${id}`)
@@ -223,7 +230,7 @@ async function reader(browser: Browser, size: Size) {
       .catch(() => null);
     return box !== null && box.y >= 0 && box.y < size.viewport.height;
   };
-  return { page, at, search, press, inView };
+  return { page, at, choose, search, press, inView };
 }
 
 /**
@@ -273,9 +280,21 @@ async function samePage(browser: Browser, size: Size) {
   await search("dreamcast", "/reference/platforms#Dreamcast");
   if (!(await inView("Dreamcast")) || !(await code.textContent())?.includes("Platform.Dreamcast"))
     problems.push(`the search ${at}: Dreamcast is not asked for on its own table`);
-  await page.getByRole("textbox", { name: "Find a value of Platform" }).fill("nintendo");
+  const typed = page.getByRole("textbox", { name: "Find a value of Platform" });
+  await typed.fill("nintendo");
   await search("dreamcast", "/reference/platforms#Dreamcast");
   if (!(await inView("Dreamcast"))) problems.push(`the search ${at}: Dreamcast stays behind the words typed`);
+  await search("xbox one", "/reference/platforms#XboxOne");
+  await typed.fill("nintendo");
+  await page.goBack();
+  await page.waitForTimeout(300);
+  if (!(await page.locator("#Dreamcast").isVisible()))
+    problems.push(`/reference/platforms ${at}: Back leaves Dreamcast behind the words typed`);
+  await page.getByRole("radio", { name: "All" }).click();
+  await page.evaluate(() => window.scrollTo(0, 3000));
+  await search("platforms", "/reference/platforms");
+  if (await page.evaluate(() => scrollY))
+    problems.push(`the search ${at}: the page already open does not go to its top`);
 
   await page.goto(`${SITE}/changelog`, { waitUntil: "networkidle" });
   await press("#v0.10.0");
@@ -295,7 +314,7 @@ async function samePage(browser: Browser, size: Size) {
  * middle of another page.
  */
 async function otherPages(browser: Browser, size: Size) {
-  const { page, at, search, press, inView } = await reader(browser, size);
+  const { page, at, choose, search, press, inView } = await reader(browser, size);
   const [path, part] = ["/guides/queries", "#order-and-number"];
   const title = page.locator("h1", { hasText: "Queries" });
   await page.goto(SITE + path, { waitUntil: "networkidle" });
@@ -346,13 +365,19 @@ async function otherPages(browser: Browser, size: Size) {
 
   await page.goto(SITE + path, { waitUntil: "networkidle" });
   await page.evaluate(() => window.scrollTo(0, 1500));
-  await page.getByRole("button", { name: "Search", exact: true }).click();
-  await page.locator(".dlg input").fill("dreamcast");
-  await press("/reference/platforms#Dreamcast");
+  await choose("dreamcast", "/reference/platforms#Dreamcast");
   await page.keyboard.press("Escape");
   await title.waitFor({ state: "detached" });
   await page.waitForTimeout(300);
   if (!(await inView("Dreamcast"))) problems.push(`the search ${at}: closed early, it loses Dreamcast`);
+  // Given up before its page comes, a result leaves nothing to the plain link that leads there.
+  await page.goto(`${SITE}/guides/releases`, { waitUntil: "networkidle" });
+  await choose("order and number", path + part);
+  await page.keyboard.press("Escape");
+  await press(path);
+  await title.waitFor();
+  await page.waitForTimeout(300);
+  if (await page.evaluate(() => scrollY)) problems.push(`${path} ${at}: opens on a result that was given up`);
   await page.close();
 }
 
@@ -396,7 +421,7 @@ if (!paths.length) throw new Error(`${SITE}/sitemap.xml lists no page`);
 const executablePath = process.env.CHROMIUM;
 const browser = await chromium.launch({ executablePath });
 const old = await chromium.launch({ executablePath, ignoreDefaultArgs: ["--hide-scrollbars"] });
-await Promise.all([
+const walks = await Promise.allSettled([
   each(browser, paths, SCREEN),
   each(browser, paths, PHONE),
   answer(browser, SMALL),
@@ -410,6 +435,8 @@ await Promise.all([
   otherPages(old, OLD),
   guide(browser),
 ]);
+for (const w of walks)
+  if (w.status === "rejected") problems.push(`a walk stopped: ${w.reason}`.split("\n")[0]);
 const folded: [link: string, from: string][] = [];
 await Promise.all([...links].map(async (l) => (await follow(...l)) && folded.push(l)));
 const tried = folded.length;

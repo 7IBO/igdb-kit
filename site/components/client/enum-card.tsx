@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import type { Value } from "@/lib/address";
 import { fold } from "@/lib/fold";
 import { LANGUAGES, nameIn, useNames } from "@/lib/names-in";
@@ -33,7 +33,7 @@ export function EnumCard() {
  * one the query beside it asks for, and the one the address names.
  */
 function Card({ of }: { of: EnumOf }) {
-  const { s, marked, mark } = useQ();
+  const { s, marked, mark, rev } = useQ();
   const { locale, texts } = useNames();
   const [sort, setSort] = useState<{ by: By; down: boolean }>({ by: of.by, down: false });
   const [text, setText] = useState("");
@@ -65,7 +65,13 @@ function Card({ of }: { of: EnumOf }) {
       ? head.flatMap((id) => of.values.find((v) => v.id === id) ?? [])
       : sorted;
   const rows = short ? [...shown, ...of.values.filter((v) => !shown.includes(v))] : shown;
-  // A value that a link asks for is shown past the words typed here.
+  // A value asked for from elsewhere is shown past the words typed here: an address brings another
+  // query, a link to the value already asked for brings none.
+  const reveal = useEffectEvent(() => {
+    if (marked.some((id) => !shown.some((v) => v.id === id))) setText("");
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another query took the place of the form's
+  useEffect(() => reveal(), [rev]);
   usePartAsked((part) => {
     if (of.values.some((v) => v.key === part)) setText("");
   });

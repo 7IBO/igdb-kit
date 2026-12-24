@@ -70,24 +70,19 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
     setText("");
   }, []);
   useBackCloses(open, close);
-  // The result chosen, until its page is there and the window closed: the page then goes to it once
-  // more. The router does not go to a value that a long list folds, and Safari before 18.2, with a
-  // mouse, puts the page back where it was as the window closes.
+  // The page of a result closes the window, which stays mounted across navigations.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the page is what it waits for
+  useEffect(close, [path]);
+  // The result chosen, until the window is closed: the page then goes to it once more. Safari before
+  // 18.2, with a mouse, puts it back where it was, and the row of a value that the list folds has
+  // come since.
   const chosen = useRef<URL | null>(null);
   const goToIt = () => {
     const to = chosen.current;
-    if (to?.pathname !== location.pathname) return;
     chosen.current = null;
     // Later than the timer with which Base UI puts the page back.
-    setTimeout(() => toPart(to));
+    if (to?.pathname === location.pathname) setTimeout(() => toPart(to));
   };
-  // The page of a result closes the window, which stays mounted across navigations.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the page is what it waits for
-  useEffect(() => {
-    if (open) return close();
-    goToIt();
-    chosen.current = null;
-  }, [path]);
   const load = useCallback(() => {
     setLost(false);
     theRest().then((all) => (all ? setMore(all) : setLost(true)));

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { anchorOf } from "@/lib/address";
+import { toPart } from "@/lib/part";
 
 const told = new Set<(back: boolean) => void>();
 let traversed = false;
@@ -62,6 +63,28 @@ export function useEntries(path: string) {
     };
     window.addEventListener("popstate", fill);
     return () => window.removeEventListener("popstate", fill);
+  }, []);
+}
+
+/**
+ * Puts a page that a link opens at the part its address names, or at its top.
+ * The router does it too, but leaves the page where the one before was when a
+ * long list folds that part. Back and Forward are left to the browser, which
+ * has the place the page had.
+ */
+export function useArrival(path: string) {
+  const page = useRef({ path, back: false });
+  useLayoutEffect(() => {
+    const followed = path !== page.current.path && !page.current.back;
+    page.current = { path, back: false };
+    if (followed) toPart(location);
+  }, [path]);
+  useEffect(() => {
+    const back = () => {
+      page.current.back = location.pathname !== page.current.path;
+    };
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
   }, []);
 }
 

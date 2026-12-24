@@ -10,11 +10,12 @@ import { KeyButton } from "./key";
 import { PageLink } from "./page-link";
 import { Search } from "./search";
 import { Sections } from "./sections";
-import { useEntries } from "./use-address";
+import { useArrival, useEntries } from "./use-address";
 
 export function TopBar({ version, items }: { version: string; items: Item[] }) {
   const path = usePathname();
   useEntries(path);
+  useArrival(path);
   const [side, setSide] = useState(false);
   const burger = useRef<HTMLButtonElement>(null);
   // The phone menu is the page's sidebar, opened in place: a backdrop under
