@@ -166,6 +166,13 @@ const grouped = new Set([...mostUsed, ...sideGroups.flatMap((g) => g.endpoints)]
 const rest = allEndpoints.filter((e) => !grouped.has(e));
 if (rest.length) sideGroups.push({ label: "Other", endpoints: rest });
 
+/** What the index of the endpoints opens on, on its page and in Markdown. */
+export const REFERENCE_INTRO = `# API reference
+
+The ${allEndpoints.length} endpoints of IGDB, each with its fields, its links and a query to run. The ids of genres, platforms and statuses are in [Enums](/reference/enums).
+
+All of them in one file: [igdb.md](/igdb.md) for an assistant, [openapi.json](/openapi.json) (OpenAPI 3.1) for Postman or a client generator.`;
+
 /**
  * The fields of other tables that hold ids of this one, and those of them no
  * field of its own answers: a genre lists no game. A search result is found

@@ -34,7 +34,7 @@ export default async function Page() {
               <h2 id={t.slug}>
                 <PageLink href={`/functions/${t.slug}`}>{t.title}</PageLink>
               </h2>
-              <ul className="fn-ix">
+              <ul className="ix">
                 {t.list.map((e) => (
                   <li key={e.id}>
                     <PageLink href={`/functions/${t.slug}#${e.id}`}>

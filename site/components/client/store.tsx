@@ -15,7 +15,7 @@ import { type Asked, addressOf, asked, askedFor, askFor, type Use, type Value, v
 import { type ConstOf, type Consts, constsOf } from "@/lib/code";
 import { readCreds } from "@/lib/creds";
 import type { Exchange } from "@/lib/exchanges";
-import { CLOSED, fieldAt, type Schema } from "@/lib/links";
+import { CLOSED, CLOSED_NOTE, fieldAt, type Schema } from "@/lib/links";
 import { KIT_FILTERS, opFor, secondsOf, valueError, valuesFor, valueText } from "@/lib/ops";
 import type { FieldInfo, Op, QueryState } from "@/lib/query";
 import { constants, type RefRow, refTables, rowLabel, schema } from "@/lib/tables";
@@ -104,7 +104,6 @@ const CUT =
 const OFFLINE =
   "The query in this address could not be read: the docs could not be reached. This is the page's own query: reload the page to try again.";
 /** Said where Try it would fail for sure, and after it did with the visitor's own key. */
-export const CLOSED_NOTE = "Not in a free key's tier: IGDB answers 403.";
 export const useQ = () => useContext(C)!;
 
 type LastRun = { for: string; sent: Exchange[] };

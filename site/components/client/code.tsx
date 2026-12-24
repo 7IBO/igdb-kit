@@ -3,12 +3,13 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 import { apicalypse, curlCode, EMPTY_BODY, fetchCode, kitCode, sentCode } from "@/lib/code";
 import { hanging } from "@/lib/hanging";
+import { CLOSED_NOTE } from "@/lib/links";
 import { filled } from "@/lib/ops";
 import { searchNote } from "@/lib/query";
 import { HeavyNote, useWeight } from "./heavy";
 import { Check, Copy, Lines, Play } from "./icons";
 import { Seg } from "./seg";
-import { CLOSED_NOTE, useQ } from "./store";
+import { useQ } from "./store";
 import { useTip } from "./tip";
 
 export function CodePanel() {

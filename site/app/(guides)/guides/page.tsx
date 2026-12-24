@@ -25,7 +25,7 @@ export default async function Page() {
           {groups.map((g) => (
             <section key={g.label} aria-labelledby={slugOf(g.label)}>
               <h2 id={slugOf(g.label)}>{g.label}</h2>
-              <ul className="fn-ix">
+              <ul className="ix">
                 {g.guides.map((x) => (
                   <li key={x.slug}>
                     <PageLink href={x.path}>{x.title}</PageLink>

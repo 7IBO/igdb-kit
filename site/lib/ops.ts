@@ -128,7 +128,7 @@ export const KIT_FILTERS: Record<string, FieldInfo[]> = {
       array: false,
       deprecated: false,
       description:
-        "Full games only, as a catalog lists them: no DLC, mod, bundle or edition, no adult game, none cancelled.",
+        "Full games, and expansions such as Blood and Wine: no DLC, mod, bundle or edition, no erotic game, and none that is cancelled, offline or only a rumor.",
     },
   ],
 };

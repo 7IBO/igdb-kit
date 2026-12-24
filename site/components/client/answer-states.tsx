@@ -3,9 +3,9 @@
 import { share } from "@/lib/advice";
 import type { KitError } from "@/lib/answer";
 import { openKeyMenu, readCreds } from "@/lib/creds";
+import { CLOSED_NOTE } from "@/lib/links";
 import type { FieldInfo } from "@/lib/query";
 import { Breaks } from "../breaks";
-import { CLOSED_NOTE } from "./store";
 
 /**
  * A field asked for and in no row: IGDB leaves out what is empty, so nothing

@@ -138,12 +138,6 @@
 .adds-all {
   display: inline-block;
   margin-top: 10px;
-  color: var(--tx3);
-}
-@media (hover: hover) {
-  .adds-all:hover {
-    color: var(--tx);
-  }
 }
 .adds-more {
   margin: 8px 0 0;

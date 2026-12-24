@@ -100,7 +100,6 @@
 }
 .key-in::placeholder {
   font-family: var(--font-geist-sans);
-  color: var(--tx3);
 }
 .key-pw {
   position: relative;

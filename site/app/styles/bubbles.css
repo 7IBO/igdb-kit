@@ -24,6 +24,9 @@
   right: -4px;
   box-shadow: 1px -1px 0 var(--pop-line);
 }
+.tip {
+  overflow-wrap: anywhere;
+}
 .tip b {
   color: var(--tx);
   font-weight: 500;

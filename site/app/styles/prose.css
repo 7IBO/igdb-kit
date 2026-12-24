@@ -120,18 +120,9 @@
     display: none;
   }
 }
-.prose h2 > a {
-  color: inherit;
-}
 @media (max-width: 760px) {
   /* 16 px on a phone, where 14 px makes a long guide hard to read. */
   .prose {
     font-size: 16px;
   }
-}
-.ref-lead {
-  color: var(--tx2);
-}
-.ref-ix ul {
-  padding-left: 18px;
 }

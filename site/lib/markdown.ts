@@ -16,8 +16,8 @@ import {
   allEndpoints,
   type Field,
   fieldOf,
-  leads,
   mostUsed,
+  REFERENCE_INTRO,
   relations,
   searchable,
   sideGroups,
@@ -87,11 +87,9 @@ async function functionsText() {
 }
 
 function referenceText() {
-  const line = (e: string) => `- [${e}](/reference/${e})${leads[e] ? `: ${leads[e]}` : ""}`;
+  const line = (e: string) => `- [${e}](/reference/${e}): ${leadOf(e)}`;
   const groups = sideGroups.map((g) => `## ${g.label}\n\n${g.endpoints.map(line).join("\n")}`);
-  return `# API reference
-
-The ${allEndpoints.length} endpoints of IGDB, each with its fields, its relations and a query to start from. Their fixed values are in [Enums](/reference/enums). All of them in one file: [igdb.md](/igdb.md), or [openapi.json](/openapi.json) in OpenAPI 3.1.
+  return `${REFERENCE_INTRO}
 
 ## Most used
 

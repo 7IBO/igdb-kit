@@ -138,13 +138,13 @@
     min-height: 44px;
   }
 }
-/* Every function on one page: its name, then its first sentence. */
-.prose .fn-ix {
+/* An index, of the guides, the functions or the endpoints: a name, then what it is. */
+.prose .ix {
   margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
-.fn-ix li {
+.ix li {
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
   gap: 4px 24px;
@@ -153,8 +153,16 @@
   border-top: 1px solid var(--line);
   color: var(--tx2);
 }
+.ix a code {
+  color: inherit;
+}
+/* As wide as the longest name of an endpoint. */
+.ref-ix .ix li {
+  grid-template-columns: 264px minmax(0, 1fr);
+}
 @media (max-width: 760px) {
-  .fn-ix li {
+  .ix li,
+  .ref-ix .ix li {
     grid-template-columns: minmax(0, 1fr);
     padding: 12px 0;
   }

@@ -19,7 +19,9 @@ export default async function NotFound() {
   return (
     <Frame kind="guides">
       <main className="main" id="main">
-        <Lost pages={pages} />
+        <div className="doc">
+          <Lost pages={pages} />
+        </div>
       </main>
     </Frame>
   );

@@ -73,6 +73,7 @@ export const CLOSED = new Set([
   "content_safety_ratings",
   "game_content_safety_ratings",
 ]);
+export const CLOSED_NOTE = "Closed to free keys: IGDB answers 403.";
 
 // From one side of a table that joins two others, the first field is the way
 // back: with it, the awards of GTA V say "Grand Theft Auto V" 13 times.

@@ -4,6 +4,7 @@
 // lib/seo.test.ts.
 import refs from "../../packages/igdb-kit/codegen/reference-tables.json";
 import fill from "../data/fill.json";
+import { CLOSED, CLOSED_NOTE } from "./links";
 import { fields, leads, relations, rowName, USED } from "./schema";
 import { NAME } from "./site";
 import { plural } from "./summary";
@@ -261,7 +262,8 @@ export const endpointTitle = (e: string) =>
 
 /** A table IGDB does not describe gets one sentence built from what links to it. */
 export function leadOf(endpoint: string): string {
-  if (leads[endpoint]) return leads[endpoint];
+  const lead = leads[endpoint];
+  if (lead) return CLOSED.has(endpoint) ? `${lead} ${CLOSED_NOTE}` : lead;
   const from = [...new Set(relations(endpoint).from.map((p) => p.table))].slice(0, 3);
   const row = rowName(endpoint).toLowerCase();
   return from.length ? `One row per ${row}, read through ${from.join(", ")}.` : `One row per ${row}.`;

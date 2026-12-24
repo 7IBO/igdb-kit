@@ -48,7 +48,11 @@ const BY: Record<string, Add[]> = {
       text: "A release calendar, by region and platform.",
       guide: G.releases,
     },
-    { code: "mainGames()", text: "Full games in one filter: no DLC, mod or edition.", guide: G.games },
+    {
+      code: "mainGames()",
+      text: "Full games and expansions in one filter: no DLC, mod or edition.",
+      guide: G.games,
+    },
     {
       code: "igdb-kit/game",
       text: "Date, studios, stores and images to show.",

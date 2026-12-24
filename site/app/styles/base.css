@@ -68,6 +68,12 @@ h1 {
   line-height: 1.2;
   font-weight: 600;
   letter-spacing: -0.01em;
+  color: var(--tx);
+}
+/* Half the colour of the text, as Tailwind has it, reads at 3.9 to 1. */
+::placeholder {
+  color: var(--tx3);
+  opacity: 1;
 }
 @media (max-width: 760px) {
   h1 {
