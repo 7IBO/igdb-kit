@@ -18,7 +18,7 @@ export async function client(browser: Browser, site: string): Promise<string[]> 
   const found = await page.evaluate(
     async (code) => {
       const { createIGDB } = await import(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
-      const igdb = createIGDB({ proxyUrl: "/api/igdb" });
+      const igdb = createIGDB({ proxyUrl: "/api/igdb", retryTimeoutMs: 0 });
       return igdb.games
         .select("name")
         .findById(1942)

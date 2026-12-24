@@ -37,7 +37,7 @@ bun run test                        # the site's unit tests
 bun run check                       # every page in a browser, once the site is started
 ```
 
-`check` opens every page at phone and computer widths, and an answer of Try it: it refuses an error in the console, a page that scrolls sideways, a button whose touch area covers its neighbour, a link that leads nowhere, a text with no kind of font after its own, a cookie, and anything kept in the browser that the privacy page does not name. It needs Chromium (`bunx playwright install chromium`, or its path in `CHROMIUM`) and no key: the answer is a fixed one. CI runs the four commands on every pull request.
+`check` opens every page at phone and computer widths, and an answer of Try it: it refuses an error in the console, a page that scrolls sideways, a button whose touch area covers its neighbour, a link that leads nowhere, a text with no kind of font after its own, a cookie, anything kept in the browser that the privacy page does not name, and igdb-kit itself when it gets no answer in a page, through a proxy. It needs Chromium (`bunx playwright install chromium`, or its path in `CHROMIUM`) and no key: the answer is a fixed one. CI runs the four commands on every pull request.
 
 `site/texts` holds the legal notice and the privacy page. A change to what the site keeps about a visitor, for how long, or to who receives it changes the sentence and the date of `privacy.md` in the same pull request. The notice leaves out its publisher's postal address, which French law allows to a site published on a non-professional basis whose host holds its publisher's details. `site/lib/legal.test.ts` holds the list of the sites the docs may link to, and says when one may join it.
 

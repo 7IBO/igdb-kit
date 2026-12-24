@@ -98,7 +98,6 @@ describe("LocalLimiter", () => {
   });
 
   test("on Cloudflare Workers, a client does not wait for another one's requests", async () => {
-    const own = Object.getOwnPropertyDescriptor(globalThis, "navigator");
     const stop = new AbortController();
     /** The clients whose request left, when each of them may have only one open. */
     const sentBy = async (clientId: string) => {
@@ -120,13 +119,10 @@ describe("LocalLimiter", () => {
     };
     try {
       expect(await sentBy("elsewhere")).toEqual(["first"]);
-      Object.defineProperty(globalThis, "navigator", {
-        value: { userAgent: "Cloudflare-Workers" },
-        configurable: true,
-      });
+      Object.assign(globalThis, { WebSocketPair: class {} });
       expect(await sentBy("workers")).toEqual(["first", "second"]);
     } finally {
-      if (own) Object.defineProperty(globalThis, "navigator", own);
+      Reflect.deleteProperty(globalThis, "WebSocketPair");
       stop.abort();
     }
   });

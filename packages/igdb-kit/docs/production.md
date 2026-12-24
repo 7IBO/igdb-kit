@@ -5,7 +5,7 @@ One server with one client needs no more than [the first query](getting-started.
 ## Before you open
 
 - **The key stays on the server.** Nothing that holds `clientSecret` goes to the browser ([From the browser](#from-the-browser)).
-- **The app has one client.** It holds the token and the queue: import the same one everywhere.
+- **The app has one client.** It holds the token and the queue: import the same one everywhere. On Cloudflare Workers, it is one for each request ([Serverless](#serverless)).
 - **Answers are kept.** A game changes little: ask for it once a day ([Keep an answer](client.md#keep-an-answer)).
 - **You know when the key stops working** ([What to watch](#what-to-watch)).
 - **IGDB agrees.** For a commercial project, write to partner@igdb.com first, and say on your site that the data comes from IGDB.com ([Terms](raw-api.md#terms)).
@@ -59,7 +59,7 @@ export const igdb = createIGDB({
 
 Another store takes a few lines: `memoryTokenStore()` shows them for Cloudflare Workers KV.
 
-On Cloudflare Workers, create the client inside the request: a request cannot use what another one opened. The token and the answers are plain data, and can stay outside:
+On Cloudflare Workers, create the client inside the request, with the key from the Worker's secrets: a request cannot use what another one opened. The token and the answers are plain data, and can stay outside:
 
 ```ts
 import { createIGDB, memoryCache, memoryTokenStore } from "igdb-kit";
@@ -75,10 +75,16 @@ export default {
       tokenStore,
       cache,
     });
-    return Response.json(await igdb.games.select("name").findById(1942));
+    const game = await igdb.games
+      .select("name")
+      .cache(24 * 3600_000) // a day, in milliseconds
+      .findById(1942);
+    return Response.json(game);
   },
 };
 ```
+
+Each request then counts its own 4 requests a second, and each copy of the Worker asks for its own token. When visitors come together, share the queue and the token through a store, as above: create `redisLimiter()` and `redisTokenStore()` inside the request too.
 
 ## From the browser
 

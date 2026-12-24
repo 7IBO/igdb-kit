@@ -179,6 +179,7 @@ function settingsOf(options: LocalLimiterOptions | undefined): string {
  * The limiter shared by every client created with the same client id in this process. IGDB counts the
  * quota per client id, so two clients must not each get 4 requests per second. The first options
  * apply: a later client that passes other options gets a console warning, once, and the same limiter.
+ * On Cloudflare Workers, where a request cannot wait for another one's, each client has its own.
  *
  * ```ts
  * const limiter = sharedLimiter(clientId);
