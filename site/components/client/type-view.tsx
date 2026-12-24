@@ -1,13 +1,14 @@
 "use client";
-import { createElement, useEffect, useState } from "react";
+import { createElement, useState } from "react";
 import { usePhone } from "@/lib/phone";
 import type { FieldInfo } from "@/lib/query";
 import { count } from "@/lib/summary";
-import { schema } from "@/lib/tables";
 import { FIRST } from "./json-blocks";
 import { about } from "./json-value";
 import { useQ } from "./store";
 import { useTip } from "./tip";
+
+type Tree = Map<string, Tree>;
 
 /**
  * The type of an answer, from the fields chosen, with no request. In the raw
@@ -15,29 +16,17 @@ import { useTip } from "./tip";
  * first()'s own return.
  */
 export function TypeView({
-  endpoint,
   raw = false,
   children,
 }: {
-  endpoint: string;
   raw?: boolean;
   /** What the foot offers beside the return type: the run, before there is one. */
   children?: React.ReactNode;
 }) {
-  const { s } = useQ();
+  const { s, field, tables } = useQ();
   const { hov, el, close } = useTip();
-  const [all, setAll] = useState<Record<string, FieldInfo[]> | null>(null);
-  const [failed, setFailed] = useState(false);
   const phone = usePhone();
   const [whole, setWhole] = useState(false);
-  useEffect(() => {
-    schema()
-      .then((x) => (x ? setAll(x) : setFailed(true)))
-      .catch(() => setFailed(true));
-  }, []);
-  if (failed) return <div className="empty">The schema did not load. Reload the page to see the type.</div>;
-  if (!all) return <div className="json sk-lines" role="status" aria-label="Loading the schema" />;
-  type Tree = Map<string, Tree>;
   const tree: Tree = new Map();
   for (const p of s.select) {
     let t = tree;
@@ -65,17 +54,24 @@ export function TypeView({
       {pun(`${opt}: `)}
     </span>
   );
-  const walk = (t: Tree, ep: string, depth: number) => {
-    const keys = t.has("*") ? (all[ep] ?? []).map((f) => f.name) : [...t.keys()];
+  let unread = false;
+  const walk = (t: Tree, at: string, depth: number) => {
+    const all = tables?.[(at ? field(at)?.endpoint : s.endpoint) ?? ""];
+    if (t.has("*") && !all) unread = true;
+    const keys = t.has("*") ? (all ?? []).map((f) => f.name) : [...t.keys()];
     // IGDB sends the id of every row, those of a relation too: igdb-kit types it without a question.
     for (const k of ["id", ...keys.filter((x) => x !== "id")]) {
-      const f = all[ep]?.find((x) => x.name === k);
-      if (!f) continue;
+      const path = at ? `${at}.${k}` : k;
+      const f = field(path);
+      if (!f) {
+        unread = true;
+        continue;
+      }
       const sub = t.get(k);
       const opt = k === "id" ? "" : "?";
       if (f.endpoint && sub?.size) {
         line(depth, key(f, opt), pun("{"));
-        walk(sub, f.endpoint, depth + 1);
+        walk(sub, path, depth + 1);
         line(depth, pun(`}${f.array ? "[]" : ""};`));
       } else
         line(
@@ -87,8 +83,15 @@ export function TypeView({
     }
   };
   line(0, <span className="t-kw">type </span>, <span className="t-ty">Row</span>, pun(" = {"));
-  walk(tree, endpoint, 1);
+  walk(tree, "", 1);
   line(0, pun("};"));
+  // The fields of the page's own query are known from the start, the others once the schema is read.
+  if (unread && !tables)
+    return tables === null ? (
+      <div className="empty">The schema did not load. Reload the page to see the type.</div>
+    ) : (
+      <div className="json sk-lines" role="status" aria-label="Loading the schema" />
+    );
   const shape =
     s.returns === "count"
       ? raw

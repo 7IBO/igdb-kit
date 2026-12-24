@@ -44,7 +44,9 @@ test("each opens on a query that compiles and asks for a value it has", async ()
     e.uses.map(({ query, endpoint, field, only }) => {
       const at = (path: string) => fieldOf(endpoint, path);
       expect([e.name, at(field)?.endpoint]).toEqual([e.name, e.table]);
-      expect([e.name, query.where[0]?.values]).toEqual([e.name, [String(only?.[0] ?? e.picked.id)]]);
+      const id = only?.[0] ?? e.picked.id;
+      expect([e.name, query.where[0]?.values]).toEqual([e.name, [String(id)]]);
+      expect([e.name, e.asked.some((r) => r.id === id)]).toEqual([e.name, true]);
       const code = kitCode(query, at, constsOf(consts, at));
       expect(code).toContain(`${e.name}.`);
       return { key: e.name, doc: `@example\n\`\`\`ts\n${code}\n\`\`\`` };

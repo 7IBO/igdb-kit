@@ -3,7 +3,7 @@
 // a mistake, so the rule leaves out what IGDB fills on few rows (fill.json).
 import { mainField } from "./links";
 import type { QueryState } from "./query";
-import { type Field, fields } from "./schema";
+import { type Field, fieldOf, fields } from "./schema";
 
 /** Tables whose rows the rule below shows badly, in the order they read. */
 export const BY_HAND: Record<string, string[]> = {
@@ -81,3 +81,22 @@ export const opening = (endpoint: string): QueryState => ({
   offset: 0,
   returns: "list",
 });
+
+/**
+ * The fields a query reaches through a link, by path, with the id IGDB sends
+ * of each linked row: "game.name" and "game.id".
+ */
+export function reached({ endpoint, select, where }: QueryState): Record<string, Field> {
+  const out: Record<string, Field> = {};
+  for (const path of [...select, ...where.map((c) => c.field)]) {
+    const parts = path.split(".");
+    for (const [i, name] of parts.slice(1).entries()) {
+      const link = parts.slice(0, i + 1).join(".");
+      for (const p of [`${link}.id`, `${link}.${name}`]) {
+        const f = fieldOf(endpoint, p);
+        if (f) out[p] = f;
+      }
+    }
+  }
+  return out;
+}

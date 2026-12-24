@@ -253,6 +253,13 @@ select.ctl {
   font: 14px var(--font-geist-sans);
   text-align: left;
 }
+@media (max-width: 760px) {
+  /* Drawn until React knows the phone: as tall and as wide as the button that takes its place. */
+  .where .val input[role="combobox"] {
+    min-width: 44px;
+    height: 36px;
+  }
+}
 /* The number field: − and + fill its height, set apart by a rule. */
 .stepper {
   background: var(--s2);

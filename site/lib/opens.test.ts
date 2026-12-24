@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { BY_HAND, filledOn, opensOn } from "./opens";
+import { BY_HAND, filledOn, opening, opensOn, reached } from "./opens";
 import { allEndpoints, fields } from "./schema";
 
 const root = (p: string) => p.split(".")[0] as string;
@@ -25,4 +25,22 @@ test("no table opens on a field IGDB fills on fewer than one row in five", () =>
 
 test("a table shown by hand still exists", () => {
   for (const e of Object.keys(BY_HAND)) expect(allEndpoints).toContain(e);
+});
+
+test("what a page's query reaches through a link comes with it, for the type drawn before a run", () => {
+  expect(Object.keys(reached({ ...opening("games"), select: ["name", "cover.image_id"] }))).toEqual([
+    "cover.id",
+    "cover.image_id",
+  ]);
+  expect(Object.keys(reached({ ...opening("games"), select: ["cover.game.name"] }))).toEqual([
+    "cover.id",
+    "cover.game",
+    "cover.game.id",
+    "cover.game.name",
+  ]);
+  for (const e of allEndpoints) {
+    const known = reached(opening(e));
+    for (const p of opensOn(e).filter((x) => x.includes(".")))
+      expect([e, Object.keys(known)]).toEqual([e, expect.arrayContaining([p])]);
+  }
 });

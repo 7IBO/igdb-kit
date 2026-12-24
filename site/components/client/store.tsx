@@ -34,7 +34,9 @@ type Ctx = {
   pointing: Pointed[];
   /** A field of the table, of a table it links to ("release_dates.platform"), or one of igdb-kit's filters. */
   field: (n: string) => FieldInfo | undefined;
-  refs: Record<string, RefRow[]> | null;
+  /** The fields of every table: undefined until they are read, null once they could not be. */
+  tables: Schema | null | undefined;
+  refs: Record<string, RefRow[] | undefined>;
   constOf: ConstOf;
   /** The enum the page is about, the values its query asks for, and how to ask for another. */
   of?: EnumOf;
@@ -77,8 +79,8 @@ export type Pointed = { table: string; field: string; href: string };
 export type Opening = {
   query: QueryState;
   fields: FieldInfo[];
-  /** The fields its conditions reach through a link, known before the whole schema is read. */
-  far?: Record<string, FieldInfo>;
+  /** The fields it reaches through a link, by path, known before the whole schema is read. */
+  far: Record<string, FieldInfo>;
   searchable: boolean;
   pointing: Pointed[];
 };
@@ -91,6 +93,8 @@ export type EnumOf = {
   by: "key" | "id";
   /** The ids a long one shows before the others. */
   first: number[];
+  /** The rows that the page's queries ask for. */
+  asked: RefRow[];
   translated: boolean;
   uses: Use[];
 };
@@ -122,7 +126,8 @@ export function Provider({
   const [s, setS] = useState(queries[0]);
   const here = openings.find((o) => o.query.endpoint === s.endpoint) ?? openings[0];
   const { fields, far, searchable, pointing } = here;
-  const [refs, setRefs] = useState<Record<string, RefRow[]> | null>(null);
+  // The names of every table come later: until then, the page's own query reads PS5, not 167.
+  const [refs, setRefs] = useState<Ctx["refs"]>(() => (of ? { [of.table]: of.asked } : {}));
   const [ran, setRan] = useState(0);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -161,7 +166,7 @@ export function Provider({
       : null;
   // The other tables' fields and enums, for a condition through a link. The
   // page's own enum is on it from the start.
-  const [all, setAll] = useState<Schema | null>(null);
+  const [all, setAll] = useState<Ctx["tables"]>();
   const [consts, setConsts] = useState<Consts>(() =>
     of
       ? { [of.table]: { name: of.name, keys: Object.fromEntries(of.values.map((v) => [v.id, v.key])) } }
@@ -170,7 +175,7 @@ export function Provider({
   useEffect(() => {
     // Read again once the connection is back: what was read is kept, what failed is asked for.
     const load = () => {
-      refTables().then(setRefs);
+      refTables().then((r) => r && setRefs(r));
       schema().then(setAll);
       constants().then((c) => c && setConsts(c));
     };
@@ -294,11 +299,11 @@ export function Provider({
   const value = useMemo<Ctx>(() => {
     const field = (n: string) =>
       fields.find((f) => f.name === n) ??
-      (far && Object.hasOwn(far, n) ? far[n] : undefined) ??
+      (Object.hasOwn(far, n) ? far[n] : undefined) ??
       KIT_FILTERS[s.endpoint]?.find((f) => f.name === n) ??
       (all ? fieldAt(all, s.endpoint, n) : undefined);
     const label = (endpoint: string, id: number) => {
-      const r = refs?.[endpoint]?.find((x) => x.id === id);
+      const r = refs[endpoint]?.find((x) => x.id === id);
       return r ? rowLabel(r) : null;
     };
     return {
@@ -320,6 +325,7 @@ export function Provider({
       searchable,
       pointing,
       field,
+      tables: all,
       refs,
       label,
       of,

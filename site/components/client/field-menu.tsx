@@ -291,7 +291,7 @@ export function FieldMenu({
   const pick = (r: Row) => {
     // A table with neither names nor an enum is no value to choose: a
     // condition is on one of its fields.
-    const named = r.into && (refs?.[r.into.endpoint] || list.find((f) => f.name === r.key)?.named);
+    const named = r.into && (refs[r.into.endpoint] || list.find((f) => f.name === r.key)?.named);
     const bare = r.into && !select && !named;
     if (bare || state(r) === "brought") open(r);
     else onPick(r.all ?? r.path);

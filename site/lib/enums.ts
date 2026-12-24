@@ -30,6 +30,8 @@ export type Enum = {
   translated: boolean;
   /** The rows that hold a value, and a query for them. The first is the one its page opens on. */
   uses: (Use & { query: QueryState })[];
+  /** Its own rows that those queries ask for. */
+  asked: RefRow[];
 };
 
 /** Past this many values, a reader looks for a name, and a list no longer shows whole. */
@@ -126,6 +128,9 @@ async function read(): Promise<Enum[]> {
         values,
         by: long ? ("key" as const) : ("id" as const),
         first: long ? top.map((r) => r.id) : [],
+        asked: (rows[table] ?? []).filter((r) =>
+          uses.some((u) => u.query.where.some((c) => c.values.includes(String(r.id)))),
+        ),
         picked,
         translated: translated(table),
         uses,

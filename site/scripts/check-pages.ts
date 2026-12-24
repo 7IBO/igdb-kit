@@ -5,7 +5,7 @@
  * a link to a page or an anchor that does not exist or stays folded. With the
  * site started: `bun run check [its address]`.
  */
-import { type Browser, chromium, type Page } from "playwright";
+import { type Browser, type BrowserContext, chromium, type Page } from "playwright";
 
 const SITE = process.argv[2] ?? "http://localhost:3000";
 const PHONE = { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true };
@@ -200,6 +200,25 @@ async function early(browser: Browser) {
       .catch(() => problems.push(`${path}: ${name}, pressed before the scripts have come, is lost`));
     await page.close();
   }
+}
+
+/** On a phone, one page of each kind keeps the height its HTML gives it: what loads later pushes nothing down. */
+async function still(browser: Browser) {
+  const bare = await browser.newContext(PHONE);
+  await bare.route("**/_next/**/*.js", (r) => r.abort());
+  const ready = await browser.newContext(PHONE);
+  const height = async (context: BrowserContext, path: string) => {
+    const page = await context.newPage();
+    await page.goto(SITE + path, { waitUntil: "networkidle" });
+    const px = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.close();
+    return px;
+  };
+  for (const path of ["/guides/queries", "/functions/search", "/reference/games", "/reference/platforms"]) {
+    const [first = 0, then = 0] = await Promise.all([height(bare, path), height(ready, path)]);
+    if (Math.abs(then - first) > 1) problems.push(`${path}: ${then - first} px taller once it is ready`);
+  }
+  await Promise.all([bare.close(), ready.close()]);
 }
 
 /** On a phone, an example of a guide that runs under its code, and the menu, which its page's own line closes. */
@@ -486,6 +505,7 @@ const walks = await Promise.allSettled([
   otherPages(browser, SCREEN),
   otherPages(old, OLD),
   early(browser),
+  still(browser),
   guide(browser),
 ]);
 for (const w of walks) if (w.status === "rejected") problems.push(`a walk stopped: ${w.reason.stack}`);

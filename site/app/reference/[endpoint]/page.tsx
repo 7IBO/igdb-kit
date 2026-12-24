@@ -8,10 +8,10 @@ import { Trail } from "@/components/trail";
 import { addsOf, guideHref, guidesFrom } from "@/lib/adds";
 import { enumOf, heldIn } from "@/lib/enums";
 import { rowsHref } from "@/lib/links";
-import { opening } from "@/lib/opens";
+import { opening, reached } from "@/lib/opens";
 import { groupsOf, ordered } from "@/lib/order";
 import type { QueryState } from "@/lib/query";
-import { allEndpoints, COUNTED, fieldOf, relations, searchable, sideGroups, title } from "@/lib/schema";
+import { allEndpoints, COUNTED, relations, searchable, sideGroups, title } from "@/lib/schema";
 import { endpointDescription, endpointTitle, leadOf } from "@/lib/seo";
 import { pageMeta } from "@/lib/site";
 
@@ -46,15 +46,10 @@ async function pointingTo(endpoint: string) {
 /** A query, and what its form needs to know of its table. */
 async function openingOf(query: QueryState): Promise<Opening> {
   const e = query.endpoint;
-  // A condition through a link is told apart from the start, without the whole schema.
-  const far = query.where.flatMap((c) => {
-    const f = c.field.includes(".") && fieldOf(e, c.field);
-    return f ? [[c.field, f] as const] : [];
-  });
   return {
     query,
     fields: ordered(e),
-    ...(far.length ? { far: Object.fromEntries(far) } : {}),
+    far: reached(query),
     searchable: searchable(e),
     pointing: await pointingTo(e),
   };
@@ -70,6 +65,7 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
     values: found.values,
     by: found.by,
     first: found.first,
+    asked: found.asked,
     translated: found.translated,
     uses: found.uses.map(({ query: _query, ...use }) => use),
   };

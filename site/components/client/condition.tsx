@@ -48,7 +48,7 @@ function ValueEditor({
   const { field, refs } = useQ();
   const f = field(c.field);
   if (!f || noValue(c.op)) return <div />;
-  const table = f.endpoint ? refs?.[f.endpoint] : undefined;
+  const table = f.endpoint ? refs[f.endpoint] : undefined;
   if (f.endpoint && table) {
     return (
       <RefPicker
