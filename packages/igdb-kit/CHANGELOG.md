@@ -1,5 +1,43 @@
 # igdb-kit
 
+## 0.13.0
+
+### Minor Changes
+
+- 3248045: `withCount()` also returns where its page stands: `offset`, `limit` and `hasMore`.
+  
+  Beside `data` and `total`, they let a list show "21–40 of 1,234" and a next button without recomputing them. `hasMore` is `offset + limit < total`: it counts the rows asked for, since IGDB leaves some pages of a search short before the last one. The new type is `CountedPage<R>`; views' `withCount()` returns it too.
+
+### Patch Changes
+
+- 3248045: Every function, option and result key has a description in the editor.
+  
+  It says what the function does in a sentence, then shows an example, checked against the types, then gives the details. `imageUrl()` lists the sizes in pixels, `ne()` and `notIn()` say that rows where the field is empty match too, and `Platform.PS5`, which does not exist, is `Platform.PlayStation5` in the example of `match()`.
+- 6b59ba6: The docs are online, with queries to run in the page.
+  
+  [igdb-kit.7ibo.dev](https://igdb-kit.7ibo.dev) holds the guides, every function and all 91 endpoints, for the version on npm. Each page is there in Markdown too, with `.md` after its address, and [openapi.json](https://igdb-kit.7ibo.dev/openapi.json) describes IGDB's API for Postman or a client generator.
+- 3248045: The `fetch` option takes any function called with an address and its options.
+  
+  It was typed as the platform's own `fetch`: on Bun, whose `fetch` also has `preconnect()`, a plain wrapper was a type error. One that takes `(url: string, init)` and one that takes what `fetch` takes both fit.
+- 3248045: The description of 44 fields says what the field holds, where IGDB's own line was about another one.
+  
+  `url` is the page on igdb.com, or the address of the image at 90 px wide on an image, `games.franchises` includes the main franchise, `games.age_ratings` has one rating per board, `companies.country` is an ISO 3166-1 number. The ten fields IGDB never fills say so, with the one to read instead where there is one: `date` for `release_dates.d`. It shows in the editor, in `igdb-kit/schema` and in the MCP server.
+- 3248045: The package ships `igdb.md`, IGDB's API in one file, and `functions.md`, each function of igdb-kit in a line.
+  
+  `igdb.md` has the key, the query language, every endpoint with its fields, the ids of the fixed values and the fields IGDB replaced: it is for an assistant, or for a project in another language. `functions.md` lists the functions by what they are for, with the enums. `llms.txt` now opens on the rules to know before writing code and on ten common tasks, each with its call.
+- 3248045: A query outside `"use cache"` no longer blocks a page of Next.js 16 with Cache Components.
+  
+  Next.js prepares pages ahead of their visits, in `next build`, `next start` and `next dev`, and answers no `fetch` made there. The query was retried for 30 s, a visitor's identical query waited with it and failed too, and a cached function sent in the same batch kept the page from ever being ready. Such a query now waits as Next.js's own `fetch` does, apart from the others: no request, no token, no place in the rate limit. `await connection()` before a query is not needed any more.
+- 3248045: `next build` no longer keeps the Twitch token in its cache on disk.
+  
+  In an app where the client is imported lazily, Next.js had already replaced `fetch` by its own: the token was written in `.next/cache`, and the next build used it again whatever was left of its life. It is now asked outside that cache. The `fetch` you give the client, if any, still asks for it.
+- 3248045: `games.match()` finds a title that ends with its console: "PS5 Version", "for Xbox One", "Cross-Gen Bundle".
+  
+  "Hogwarts Legacy PS5 Version" found nothing, and "NBA 2K24 for PS5" gave the right game a score of 0.68. Both now give it 0.95, like "(PS5)" and "GOTY Edition". The names of the consoles are read in full too (PlayStation 5, Nintendo Switch 2, Xbox One & Xbox Series X|S), and so are "PC Edition" and "Windows Edition". A trademark sign between two words separates them: "Minecraft: PlayStation®4 Edition" finds its game.
+- 3248045: An error about several unknown names tells them in the order of the query.
+  
+  `NotFoundError` listed them in the order their tables were read, which could change from one run to the next, and its `endpoint` was that of the first one read.
+
 ## 0.12.5
 
 ### Patch Changes
