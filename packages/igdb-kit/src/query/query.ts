@@ -724,7 +724,10 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * Number of rows matching the `where` (and `search`).
    *
    * ```ts
-   * await igdb.games.where((g) => g.platforms.named("PS5")).count(); // 15170
+   * await igdb.games
+   *   .where((g) => g.platforms.any(Platform.PlayStation5))
+   *   .count();
+   * // 15187
    * ```
    */
   count(): Count {
@@ -764,7 +767,9 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * added meanwhile, and fast at any depth unlike `offset`.
    *
    * ```ts
-   * const ps5 = igdb.games.select("name").where((g) => g.platforms.named("PS5"));
+   * const ps5 = igdb.games
+   *   .select("name")
+   *   .where((g) => g.platforms.any(Platform.PlayStation5));
    * for await (const game of ps5.iterate()) {
    *   console.log(game.id, game.name);
    * }
