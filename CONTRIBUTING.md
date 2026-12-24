@@ -52,5 +52,5 @@ The site describes the version of the package on npm, so it goes out with it: on
 The way back:
 
 - A page or Try it is broken: roll back to the previous deployment in Vercel. Nothing is built, it takes a few seconds. The fixed deployment is then promoted by hand, or the domain stays on the old one.
-- The docs must close: in Vercel, Deployment Protection goes from all but the custom domains to all deployments. To have search engines drop the pages as well, deploy with `OPEN` at `false` (`site/lib/site.ts`) first, and close once they have read it.
+- The docs must close: in Vercel, Deployment Protection goes from all but the custom domains to all deployments. To have search engines drop the pages as well, deploy with `OPEN` at `false` (`site/lib/site.ts`) first, and close once they have read it. The README, on npm and on GitHub, links to the docs: once they are closed, its links end on Vercel's sign-in page.
 - A version on npm stays: a fix is the next version.

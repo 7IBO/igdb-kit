@@ -14,7 +14,7 @@ nothing outside this repository is needed to work here.
 | `packages/igdb-kit/igdb.md`, `functions.md` | Written by `bun run codegen` too: IGDB's whole API in one file, and every function in a line, from the comments of the source and `scripts/functions/topics.ts` |
 | `packages/igdb-kit/codegen` | IGDB's proto and reference tables, the docs' field descriptions (`docs-fields.json`, sorted by endpoint), our notes for undocumented fields and our words where a description is wrong, the blog articles seen before they became `igdb-blog` issues |
 | `packages/igdb-kit/docs` | The guides, shipped in the npm package and listed in `llms.txt` (a test checks both) |
-| `packages/igdb-kit/README.md` | What npm shows: links to the guides are absolute GitHub URLs |
+| `packages/igdb-kit/README.md` | What npm shows: links to the guides are the docs' full addresses (a test follows them) |
 | `.github/schema-update.md` | How to finish the weekly « Update IGDB schema » pull request |
 | `site/` | The docs site, https://igdb-kit.7ibo.dev: Next.js 16, Tailwind 4, Base UI. It goes out with each version ([CONTRIBUTING.md](CONTRIBUTING.md), Deploying it). Its guides are `packages/igdb-kit/docs` and its reference pages come from the library's schema; Try it calls IGDB through the library. Next.js changes between versions: read `site/node_modules/next/dist/docs` before using one of its APIs |
 | `scripts/` | Repository scripts: GitHub releases from the changelog, commit and PR checks |
