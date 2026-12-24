@@ -37,6 +37,12 @@ test("a page of functions is written whole: no empty type, no internal name", as
   }
 });
 
+test("a page says where each of its functions is imported from, the few of another module by name", async () => {
+  expect(await topicText("stores", false)).toContain(
+    "Imported from `igdb-kit`, but `redisCache()`, `redisTokenStore()`, `redisLimiter()`, `RedisLimiter` and `redisCommand()` from `igdb-kit/redis`.",
+  );
+});
+
 test("where() shows the function it takes, not the text it takes too", async () => {
   expect(await topicText("query", true)).toContain("<code>where((fields) => condition)</code>");
   expect(await topicText("query", false)).toContain("where((fields) => condition)");

@@ -14,6 +14,8 @@ const SITE = process.argv[2] ?? "http://localhost:3000";
 const PHONE = { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true };
 const SMALL = { ...PHONE, viewport: { width: 320, height: 568 } };
 const SCREEN = { viewport: { width: 1280, height: 900 } };
+/** Where a table has the least room: between the two side columns of a computer, and on the narrowest phone. */
+const TIGHT = { screen: 1104, phone: SMALL.viewport.width };
 /** A computer with a mouse, whose scrollbars take room, and an old browser. */
 const OLD = { viewport: { width: 1280, height: 800 } };
 type Size = typeof PHONE | typeof SCREEN;
@@ -75,13 +77,27 @@ async function look(page: Page, where: string) {
   for (const f of fonts)
     if (!/(^|[\s,])(sans-serif|monospace)$/.test(f))
       problems.push(`${where}: a text in ${f}, and no kind of font after`);
+  await tables(page, where);
   if ((page.viewportSize()?.width ?? 0) > PHONE.viewport.width) return;
-  // A table stacks its cells on a phone: it scrolls only for a word wider than its cell.
-  const tables = await page
+  for (const c of await page.evaluate(covered)) problems.push(`${where}: ${c}`);
+}
+
+/** The tables of a text that scroll: their last column is cut, or a word is wider than its cell on a phone. */
+async function tables(page: Page, where: string) {
+  const over = await page
     .locator(".prose .tw")
     .evaluateAll((all) => all.map((t) => t.scrollWidth - t.clientWidth).filter((px) => px > 1));
-  for (const px of tables) problems.push(`${where}: a table scrolls ${px} px sideways`);
-  for (const c of await page.evaluate(covered)) problems.push(`${where}: ${c}`);
+  for (const px of over) problems.push(`${where}: a table scrolls ${px} px sideways`);
+}
+
+/** On paper nothing opens: a function folded on the screen is printed whole. */
+async function onPaper(page: Page, where: string) {
+  const folded = page.locator("details.fold > :not(summary)");
+  if (!(await folded.count())) return;
+  await page.emulateMedia({ media: "print" });
+  const lost = await folded.evaluateAll((all) => all.filter((e) => !e.checkVisibility()).length);
+  if (lost) problems.push(`${where} on paper: ${lost} parts stay folded`);
+  await page.emulateMedia({ media: null });
 }
 
 /**
@@ -128,7 +144,14 @@ async function each(browser: Browser, paths: string[], size: Size) {
     for (path = left.pop() ?? ""; path; path = left.pop() ?? "") {
       await page.goto(SITE + path, { waitUntil: "load" });
       await look(page, `${path} at ${size.viewport.width} px`);
+      if (await page.locator(".prose .tw").count()) {
+        const width = size === SCREEN ? TIGHT.screen : TIGHT.phone;
+        await page.setViewportSize({ ...size.viewport, width });
+        await tables(page, `${path} at ${width} px`);
+        await page.setViewportSize(size.viewport);
+      }
       if (size !== SCREEN) continue;
+      await onPaper(page, path);
       const found = await page.evaluate(() => ({
         ids: [...document.querySelectorAll("[id]")].map((e): [string, boolean] => [
           e.id,
@@ -356,6 +379,13 @@ async function tabs(browser: Browser) {
   await on("kit", "after the answer's own switch");
   await page.reload({ waitUntil: "networkidle" });
   await on("apicalypse", "on a visit after the answer's own switch");
+  // A count of every row has no body, and IGDB refuses a comment in its place.
+  await page.goto(`${SITE}/reference/games?q={"returns":"count"}`, { waitUntil: "networkidle" });
+  const code = page.locator(".panel[data-ways]").first();
+  if (!(await code.getByText("No body").isVisible()))
+    problems.push("a count of every row does not say that it has no body");
+  if (await code.getByRole("button", { name: "Copy the code" }).isEnabled())
+    problems.push("a count of every row lets copy a body that it has not");
   await page.close();
 }
 

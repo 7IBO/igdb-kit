@@ -39,7 +39,7 @@ What goes after `where`, here to choose games:
 
 | Apicalypse | Kept when | igdb-kit |
 |---|---|---|
-| `game_type = 0` | its type is 0, a full game | `g.game_type.eq(0)` |
+| `game_type = 0` | its type is 0, a main game | `g.game_type.eq(0)` |
 | `game_type = (0,8,9)` | its type is one of the three | `g.game_type.in(0, 8, 9)` |
 | `rating >= 80` | its rating is 80 or more. `>`, `<` and `<=` work too | `g.rating.gte(80)` |
 | `first_release_date >= 1767225600` | it came out in 2026 or later | `g.first_release_date.gte("2026-01-01")` |
@@ -54,12 +54,13 @@ What goes after `where`, here to choose games:
 | `name ~ *"zelda"*` | its name contains zelda, whatever the capitals | `g.name.contains("zelda")` |
 | `cover = null` | it has no cover | `g.cover.isNull()` |
 | `cover != null` | it has a cover | `g.cover.notNull()` |
-| `genres.name = "Adventure"` | one of its genres has this name. A dot follows a relation | `g.genres.name.eq("Adventure")` |
+| `genres.name = "Shooter"` | one of its genres has this name. A dot follows a relation | `g.genres.name.eq("Shooter")` |
 | `rating > 80 & hypes > 10` | both conditions are true | `and(g.rating.gt(80), g.hypes.gt(10))` |
 | `rating > 80 \| hypes > 10` | at least one of the two is true | `or(g.rating.gt(80), g.hypes.gt(10))` |
 
 - `&` is read before `|`, and parentheses group conditions.
-- `!=` and a value also keep the rows where the field is empty.
+- `!=` with a value also keeps the rows where the field is empty. Beside a `search` it can drop them: write `(rating = null | rating != 80)` there.
+- After a dot, `!=` looks for one that differs: `genres.name != "Shooter"` keeps a shooter that has a second genre. To leave shooters out, write `genres != (5)`.
 - A text goes between double quotes, a number, `true` and `false` without them.
 - Numbers are whole: IGDB refuses `rating > 80.5`.
 - A date is in Unix seconds, counted from 1 January 1970 in UTC: 1767225600 is 1 January 2026.

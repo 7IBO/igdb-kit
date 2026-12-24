@@ -206,7 +206,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["Linked data", "Selecting fields"],
   ],
   [
-    ["multiquery", "multi query", "apicalypse multiquery"],
+    ["multiquery", "multi query", "apicalypse multiquery", "apicalypse multi query"],
     ["Several queries at once", "batch()"],
   ],
   [
@@ -329,8 +329,8 @@ export function marked(text: string): string[] {
   return [...new Set([w, ...(each.length > 1 ? each : [])])];
 }
 
-/** A question whatever its order, its plurals and its small words: "how do I get an API key" is "api key". */
-const words = (text: string) => wordsOf(text).map(stem).sort();
+/** A question whatever its order, its plurals, its hyphens and its small words: "how do I get an API key" is "api key". */
+const words = (text: string) => wordsOf(text.replace(/-/g, " ")).map(stem).sort();
 const answers = SAID.flatMap(([typed, titles]) => typed.map((q) => ({ q: words(q), titles })));
 /** The titles that answer a question, the best first: the same words, or the most of them that stand for one. */
 function answered(text: string, part = false): string[] {

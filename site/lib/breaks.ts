@@ -19,6 +19,8 @@ export const inCode = (text: string) => {
   if (words.length === 1 && text.length <= 30) return `<code class="nb">${text}</code>`;
   // Where a browser would break by itself: a space, a hyphen, a slash.
   const whole = (w: string) => (/[ /-]/.test(w) && w.length <= 30 ? `<span class="nb">${w}</span>` : w);
-  const shown = words.map((w) => (w.length > 30 ? breaks(w).map(whole).join("<wbr>") : whole(w)));
+  // In a long call, a text between quotes stays whole: "2026-01-01").
+  const piece = (w: string) => (/"|&quot;/.test(w) ? whole(w) : w);
+  const shown = words.map((w) => (w.length > 30 ? breaks(w).map(piece).join("<wbr>") : whole(w)));
   return `<code>${shown.join(" ")}</code>`;
 };
