@@ -35,8 +35,8 @@ export async function pages(): Promise<Item[]> {
     { title: "All endpoints", name: "api reference", href: "/reference", kind: "Start" },
     { title: "Changelog", name: "versions releases breaking changes", href: "/changelog", kind: "Start" },
     { title: "openapi.json", name: "openapi swagger specification", href: "/openapi.json", kind: "Start" },
-    { title: "Legal notice", name: "publisher contact host", href: "/legal", kind: "Text" },
-    { title: "Privacy", name: "gdpr personal data cookies", href: "/privacy", kind: "Text" },
+    { title: "Legal notice", name: "publisher contact host license", href: "/legal", kind: "About" },
+    { title: "Privacy", name: "gdpr personal data cookies", href: "/privacy", kind: "About" },
     { title: "Enums", name: "enums constants values ids", href: "/reference/enums", kind: "Endpoint" },
     ...allEndpoints.map((e) => ({
       title: title(e),

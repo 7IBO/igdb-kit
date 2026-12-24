@@ -13,7 +13,7 @@ Thibault Fayard EI (SIREN 949 130 231), 24 avenue Monnot, 71100 Chalon-sur-Saôn
 | What | What for | Legal basis | How long |
 |---|---|---|---|
 | Your IP address, your browser and the addresses it asks for, in the host's logs | Send you the pages, find what fails, stop abuse | Our legitimate interest: docs that work | 30 days at most |
-| A hash of your IP address | Count your runs of Try it, so that nobody uses up the docs key | Our legitimate interest: a key that answers every visitor | In the server's memory only: ten minutes, then the next run erases it |
+| A hash of your IP address | Count your runs of Try it and the names it looks up for you, so that nobody uses up the docs key | Our legitimate interest: a key that answers every visitor | In the server's memory only: ten minutes, then the next run erases it |
 | Your own Twitch key, if you enter one | Run your queries with it | Our legitimate interest: answer the queries you run | In your browser, until you close the tab. In the server's memory, the token Twitch gives for it and the last queries it ran with their answers, until the server restarts |
 | Your e-mail, if you write to us | Answer you | Our legitimate interest: answer whoever writes. For a request about your rights, a legal obligation | While we answer, then one year |
 
@@ -22,7 +22,8 @@ IGDB receives your queries from our server, with nothing about you but the key y
 ## Who else receives it
 
 - Vercel Inc. (United States) hosts the docs.
-- Twitch Interactive, Inc. (United States), for IGDB: your IP address when your browser loads an image of an answer, and your own key if you enter one.
+- Anthropic Ireland, Limited (Ireland) and Anthropic, PBC (United States): the assistant that helps us run these docs, which can read the host's logs.
+- Twitch Interactive, Inc. (United States), for IGDB: your IP address, your browser and the address of these docs when your browser loads an image of an answer, and your own key if you enter one.
 - Spaceship, Inc. (United States) forwards the e-mail sent to hello@7ibo.dev.
 - Google Ireland Limited (Ireland) and Google LLC (United States) hold the mailbox it arrives in.
 
@@ -30,7 +31,7 @@ Nothing is sold or used for advertising.
 
 ## Outside the European Union
 
-Vercel and Google take part in the EU-US Data Privacy Framework, which the European Commission finds adequate ([list of certified companies](https://www.dataprivacyframework.gov/list)). For Spaceship, the transfer rests on the European Commission's standard contractual clauses, part of its [data processing agreement](https://www.spaceship.com/legal/data-processing-addendum/). With Twitch there is no safeguard but its own terms: it receives only your IP address when an answer shows an image, and your key if you enter one.
+Vercel and Google take part in the EU-US Data Privacy Framework, which the European Commission finds adequate ([list of certified companies](https://www.dataprivacyframework.gov/list)). For Spaceship and Anthropic, the transfer rests on the European Commission's standard contractual clauses, according to [Spaceship's data processing agreement](https://www.spaceship.com/legal/data-processing-addendum/) and [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy). With Twitch there is no safeguard but its own terms: it receives what the list above says, when an answer shows an image or when you enter your own key.
 
 ## Your rights
 
@@ -48,10 +49,10 @@ Nothing, to read these docs or to run a query. Your own Twitch key is optional: 
 
 ## Cookies
 
-These docs set no cookie, so they ask for no consent. Your browser keeps two things, each because you asked for it, and sends neither by itself:
+These docs set no cookie, so they ask for no consent. Your browser keeps two things, each because you asked for it:
 
-- your own Twitch key (`igdb-kit-docs-key`), and whether Twitch refused it, until you close the tab
-- the language you chose for names (`igdb-kit-docs-names`), until you clear your browser's data
+- your own Twitch key (`igdb-kit-docs-key`), and whether Twitch refused it (`igdb-kit-docs-key-refused`), until you close the tab. The page sends the key to our server with each query it runs and each name it looks up
+- the language you chose for names (`igdb-kit-docs-names`), until you clear your browser's data. The page asks our server for the names in that language
 
 No decision about you is made on automated processing alone.
 

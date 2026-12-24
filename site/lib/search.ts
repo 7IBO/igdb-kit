@@ -15,9 +15,31 @@ export type Item = {
   id?: number;
 };
 /** A word is most often a name in the code. */
-const KINDS = ["Start", "Guide", "Function", "Method", "Endpoint", "Enum", "Field", "Section", "Text"];
+const KINDS = [
+  "Start",
+  "Guide",
+  "Function",
+  "Method",
+  "Endpoint",
+  "Enum",
+  "Field",
+  "Section",
+  "About",
+  "Text",
+];
 /** A phrase is a question: the pages that answer it come before the names that hold its words. */
-const PHRASE = ["Start", "Guide", "Section", "Endpoint", "Enum", "Function", "Method", "Field", "Text"];
+const PHRASE = [
+  "Start",
+  "Guide",
+  "About",
+  "Section",
+  "Endpoint",
+  "Enum",
+  "Function",
+  "Method",
+  "Field",
+  "Text",
+];
 
 /** What visitors type, and the titles that answer it, the best first. */
 export const SAID: [typed: string[], titles: string[]][] = [

@@ -18,7 +18,7 @@ The generated types take their descriptions from `codegen/docs-fields.json` (IGD
 
 A function's comment is its documentation: its first sentence is its line in `functions.md` (`bun run codegen` writes it), the rest is its place on the docs site, and its example has to compile. An export that is new goes under a topic of `packages/igdb-kit/scripts/functions/topics.ts`. The unit tests check all three.
 
-A change that users will notice comes with a changeset (`bunx changeset`), which writes its line in the changelog and sets the next version. It opens on one sentence of about 20 words that says what changes for the reader, with no link in it, then an empty line, then the details, with a "Breaking changes:" list when code has to change. The docs site and the GitHub releases show the sentence first; a test checks it. The first `minor` changeset after a release also adds what the version brings, in two to five words, to `BROUGHT` in `site/lib/releases.ts`: the site's menu of versions shows it, and the site's tests ask for it.
+A change that users will notice comes with a changeset (`bunx changeset`), which writes its line in the changelog and sets the next version. It opens on one sentence of about 20 words that says what changes for the reader, with no link nor bold in it, then an empty line, then the details, with a "Breaking changes:" list when code has to change. The docs site and the GitHub releases show the sentence first; a test checks it. The first `minor` changeset after a release also adds what the version brings, in two to five words, to `BROUGHT` in `site/lib/releases.ts`: the site's menu of versions shows it, and the site's tests ask for it.
 
 The weekly "Update IGDB schema" pull request is finished the same day by following [`.github/schema-update.md`](.github/schema-update.md).
 
@@ -37,7 +37,7 @@ bun run test                        # the site's unit tests
 bun run check                       # every page in a browser, once the site is started
 ```
 
-`check` opens every page at phone and computer widths, and an answer of Try it: it refuses an error in the console, a page that scrolls sideways, a button whose touch area covers its neighbour and a link that leads nowhere. It needs Chromium (`bunx playwright install chromium`, or its path in `CHROMIUM`) and no key: the answer is a fixed one. CI runs the four commands on every pull request.
+`check` opens every page at phone and computer widths, and an answer of Try it: it refuses an error in the console, a page that scrolls sideways, a button whose touch area covers its neighbour, a link that leads nowhere, a text with no kind of font after its own, a cookie, and anything kept in the browser that the privacy page does not name. It needs Chromium (`bunx playwright install chromium`, or its path in `CHROMIUM`) and no key: the answer is a fixed one. CI runs the four commands on every pull request.
 
 `site/texts` holds the legal notice and the privacy page. A change to what the site keeps about a visitor, for how long, or to who receives it changes the sentence and the date of `privacy.md` in the same pull request.
 
@@ -45,9 +45,9 @@ bun run check                       # every page in a browser, once the site is 
 
 On Vercel (project `igdb-kit`, root directory `site`, settings in `site/vercel.json`), a push deploys nothing: a deployment is started by hand, on a chosen commit. The build needs both installs, the repository's and `site/`'s.
 
-The site describes the version of the package on npm, so it goes out with it: once "Version packages" is merged and published, deploy `main`. Between two versions, a change of `site/` alone goes out only while `.changeset` is empty: past that, `main` describes what npm does not have yet.
+The site describes the version of the package on npm, so it goes out with it: once "Version packages" is merged and published, deploy `main`. Between two versions, a change of `site/` alone goes out only while `.changeset` is empty: past that, `main` describes what npm does not have yet. A fix that cannot wait, to the privacy page or to `OPEN`, then goes out from a branch cut at the commit deployed last.
 
-`GET /api/health` answers 503 when Twitch refuses the docs key, or when there is none: every page still opens then, and Try it answers nobody. It is what a probe reads.
+`GET /api/health` answers 503 when Twitch refuses the docs key, or when there is none: every page still opens then, and Try it answers only those who enter their own. It is what a probe reads. It answers 200 while IGDB or Twitch is down, and each instance of the server asks once every five minutes at most: a probe waits for a second refusal before it says so.
 
 The way back:
 

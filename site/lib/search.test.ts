@@ -30,8 +30,13 @@ test("the name typed comes first", () => {
     ["not null", "notNull()"],
     ["changelog", "Changelog"],
     ["openapi", "openapi.json"],
+    ["privacy", "Privacy"],
+    ["gdpr", "Privacy"],
+    ["personal data", "Privacy"],
   ])
     expect([text, names(text)[0]]).toEqual([text, first]);
+  // Found by who looks for them, and not among the first pages to read.
+  expect(names("")).not.toContain("Privacy");
 });
 
 test("words in any order, a phrase the docs say otherwise, a typo", () => {
@@ -52,6 +57,9 @@ test("words in any order, a phrase the docs say otherwise, a typo", () => {
     ["relese", "releaseDate()"],
     ["franchsie", "Franchises"],
     ["platfrom", "Platforms"],
+    ["legal", "Legal notice"],
+    ["contact", "Legal notice"],
+    ["cookies", "Privacy"],
   ])
     expect([text, names(text).includes(held)]).toEqual([text, true]);
 });

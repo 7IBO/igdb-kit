@@ -71,7 +71,7 @@ async function look(page: Page, where: string) {
     ...new Set([...document.body.querySelectorAll("*")].map((e) => getComputedStyle(e).fontFamily)),
   ]);
   for (const f of fonts)
-    if (!/(sans-serif|monospace)$/.test(f))
+    if (!/(^|[\s,])(sans-serif|monospace)$/.test(f))
       problems.push(`${where}: a text in ${f}, and no kind of font after`);
   if ((page.viewportSize()?.width ?? 0) > PHONE.viewport.width) return;
   // A table stacks its cells on a phone: it scrolls only for a word wider than its cell.
@@ -262,11 +262,12 @@ async function guide(browser: Browser) {
     problems.push("the menu stays open on the line of its own page");
 }
 
-/** What a run, a key and a language chosen leave in the browser: what the privacy page names, and no cookie. */
+/** What a run, a key that Twitch refuses and a language leave in the browser: what the privacy page names, and no cookie. */
 async function kept(browser: Browser) {
   const context = await browser.newContext({ ...SCREEN, reducedMotion: "reduce" });
   const page = await context.newPage();
-  await page.route("**/api/query", (r) => r.fulfill({ json: ANSWER }));
+  let json: object = ANSWER;
+  await page.route("**/api/query", (r) => r.fulfill({ json }));
   await page.route("**/api/key", (r) => r.fulfill({ json: { ok: true } }));
   await page.goto(`${SITE}/reference/genres`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /^Key for Try it/ }).click();
@@ -278,11 +279,16 @@ async function kept(browser: Browser) {
   await page.getByLabel(/^Language of the names/).click();
   await page.getByRole("option", { name: /^Fran/ }).click();
   await page.locator('td[lang="fr"]').first().waitFor();
-  await page.getByRole("region", { name: "Answer" }).getByRole("button", { name: "Try it" }).click();
+  // The one over the code: the answer takes the place of the other.
+  const run = page.getByRole("button", { name: "Try it", exact: true }).first();
+  await run.click();
   await page.getByRole("button", { name: "Copy the answer" }).waitFor();
+  json = { ...ANSWER, error: { name: "AuthError", message: "invalid client secret" } };
+  await run.click();
+  await page.getByRole("button", { name: /refused by Twitch$/ }).waitFor();
   const names = await page.evaluate(() => [...Object.keys(sessionStorage), ...Object.keys(localStorage)]);
-  if (names.length < 2)
-    problems.push(`the browser keeps ${names.length} things, a key and a language expected`);
+  if (names.length < 3)
+    problems.push(`the browser keeps ${names.length} things: a key, its refusal and a language expected`);
   const told = await (await fetch(`${SITE}/privacy.md`)).text();
   for (const name of names)
     if (!told.includes(`\`${name}\``))

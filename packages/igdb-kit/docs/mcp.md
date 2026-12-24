@@ -15,7 +15,7 @@ An assistant without your project reads them here:
 
 | Address | What it holds |
 |---|---|
-| [llms.txt](https://igdb-kit.7ibo.dev/llms.txt) | The rules to know first, ten common tasks, and the list of every page |
+| [llms.txt](https://igdb-kit.7ibo.dev/llms.txt) | The rules to know first, ten common tasks, and where the guides, the functions and the endpoints are |
 | Any page, with `.md` after its address | The same page in Markdown, such as [guides/releases.md](https://igdb-kit.7ibo.dev/guides/releases.md) |
 | [llms-full.txt](https://igdb-kit.7ibo.dev/llms-full.txt) | Every guide in one file |
 | [functions.md](../functions.md) | Every function of igdb-kit in a line, by what it is for |

@@ -54,7 +54,10 @@ const config: NextConfig = {
       { source: `/:section(${SECTIONS})/:page([\\w-]+)`, has, destination: "/md/:section/:page" },
     ],
     // After the files: igdb.md is one of them.
-    afterFiles: [{ source: "/:page*.md", destination: "/md/:page*" }],
+    afterFiles: [
+      { source: "/.md", destination: "/md/index" },
+      { source: "/:page*.md", destination: "/md/:page*" },
+    ],
     fallback: [],
   }),
 };

@@ -9,11 +9,15 @@ export const SITE = "https://igdb-kit.7ibo.dev";
  */
 export const OPEN: boolean = true;
 export const NAME = "igdb-kit";
-/** The headers of a file written for tools: an online OpenAPI viewer reads it from its own page. It has no robots tag. */
-export const textHeaders = (type: string) => ({
+/**
+ * The headers of a file written for tools: an online OpenAPI viewer reads it
+ * from its own page. It has no robots tag, so a header says when no search
+ * engine may list it.
+ */
+export const textHeaders = (type: string, listed = OPEN) => ({
   "Content-Type": `${type}; charset=utf-8`,
   "Access-Control-Allow-Origin": "*",
-  ...(OPEN ? {} : { "X-Robots-Tag": "noindex" }),
+  ...(listed ? {} : { "X-Robots-Tag": "noindex" }),
 });
 
 /** The address of a page's Markdown: /guides/queries.md for /guides/queries, /index.md for the home page. */

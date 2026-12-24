@@ -82,22 +82,24 @@ function clientFor(
  */
 const RUN_MS = 10_000;
 
-/** The run's answer, or the reason it is too long to wait for. */
-export async function inTime(run: () => Promise<Response>): Promise<Response> {
+/** What `run` gives, or what `late` says once `ms` have passed. */
+async function within<T>(ms: number, run: () => Promise<T>, late: () => T): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<Response>((done) => {
-    timer = setTimeout(
-      () =>
-        done(refuse(504, "Too long", "No answer in 10 seconds: IGDB is slow, or many queries are waiting.")),
-      RUN_MS,
-    );
+  const over = new Promise<T>((done) => {
+    timer = setTimeout(() => done(late()), ms);
   });
   try {
-    return await Promise.race([run(), late]);
+    return await Promise.race([run(), over]);
   } finally {
     clearTimeout(timer);
   }
 }
+
+/** The run's answer, or the reason it is too long to wait for. */
+export const inTime = (run: () => Promise<Response>) =>
+  within(RUN_MS, run, () =>
+    refuse(504, "Too long", "No answer in 10 seconds: IGDB is slow, or many queries are waiting."),
+  );
 
 export const refuse = (status: number, title: string, cause: string, headers?: HeadersInit) =>
   Response.json([{ title, status, cause }], { status, headers });
@@ -137,16 +139,23 @@ export function runClient(
 
 /** How long an answer on the docs key holds: asking again and again cannot spend it. */
 export const CHECKED_MS = 5 * 60_000;
+/** The longest a probe waits for it: the library tries a request that hangs again, for up to 15 s. */
+export const PROBE_MS = 5000;
 let checked: { at: number; takes: Promise<boolean> } | undefined;
 
 /**
- * Whether Twitch takes the docs key. Without it every page still answers and
- * Try it answers nobody, so a probe has to ask. IGDB slow or down is not the
- * key's fault, and says nothing of it.
+ * Whether Twitch takes the docs key. Without it every page still opens and
+ * Try it answers only who enters their own, so a probe has to ask. IGDB or
+ * Twitch slow or down is not the key's fault, and says nothing of it.
  */
-export function docsKeyTaken(now = Date.now()) {
+export function docsKeyTaken(now = Date.now(), wait = PROBE_MS) {
   if (!checked || now - checked.at >= CHECKED_MS) checked = { at: now, takes: askTwitch() };
-  return checked.takes;
+  const { takes } = checked;
+  return within(
+    wait,
+    () => takes,
+    () => true,
+  );
 }
 async function askTwitch() {
   const { id, secret } = docsKey();

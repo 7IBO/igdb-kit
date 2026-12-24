@@ -21,7 +21,7 @@ const changes = [
 
 describe("changelog", () => {
   // The docs site lists these lines alone, folds what follows, and a click on the line opens it.
-  test("a change opens on one short sentence with no link, its details after an empty line", () => {
+  test("a change opens on one short sentence with no link nor bold, its details after an empty line", () => {
     expect(changes.length).toBeGreaterThan(90);
     const wrong = changes.flatMap((change) => {
       const [line = "", next = ""] = change.split("\n");

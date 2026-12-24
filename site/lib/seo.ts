@@ -154,7 +154,7 @@ export const LEGAL = {
 export const PRIVACY = {
   title: "Privacy",
   description:
-    "What the docs of igdb-kit do with your data: no account, no cookie, no audience measurement, and a Twitch key of your own that stays in your tab.",
+    "What the docs of igdb-kit do with your data: no account, no cookie, no audience measurement, and what becomes of a Twitch key you enter.",
 };
 
 /**

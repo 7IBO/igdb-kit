@@ -1,7 +1,7 @@
 // Who may ask the docs server for a run, and how many times: the docs key is
 // shared by every visitor.
 import { beforeEach, expect, test } from "bun:test";
-import { fromElsewhere, MOST, visitorOf, waitOf } from "./visitors";
+import { fromElsewhere, MOST, remembers, visitorOf, waitOf } from "./visitors";
 
 const from = (ip: string, more: Record<string, string> = {}) =>
   new Request("https://docs.test/api/query", { method: "POST", headers: { "x-forwarded-for": ip, ...more } });
@@ -22,6 +22,16 @@ test("a visitor past the most waits until their first run is ten minutes old", (
   expect(waitOf(who, "runs", start + 600_000)).toBe(0);
   // Refused runs are not counted: the second one left the window a second later.
   expect(waitOf(who, "runs", start + 600_000)).toBe(1);
+});
+
+test("nothing is held of a visitor ten minutes after, once anybody runs a query", () => {
+  // Past what the other tests counted.
+  const start = Date.now() + 3_600_000;
+  for (const use of ["runs", "names", "own"] as const) waitOf(who, use, start);
+  waitOf("somebody else", "names", start + 599_000);
+  expect(remembers(who)).toBe(true);
+  waitOf("somebody else", "names", start + 600_000);
+  expect(remembers(who)).toBe(false);
 });
 
 test("a visitor is told from another by a hash, never by the address", () => {

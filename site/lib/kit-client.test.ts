@@ -153,3 +153,10 @@ test("a probe is told that Twitch refuses the docs key, and of nothing else", as
   delete process.env.TWITCH_CLIENT_ID;
   expect(await next()).toBe(false);
 });
+
+test("a probe is answered while IGDB is slow to", async () => {
+  slow = 1000;
+  const from = performance.now();
+  expect(await docsKeyTaken(Date.now() + 100 * CHECKED_MS, 20)).toBe(true);
+  expect(performance.now() - from).toBeLessThan(500);
+});

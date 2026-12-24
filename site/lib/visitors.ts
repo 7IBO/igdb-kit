@@ -33,14 +33,22 @@ export function visitorOf(request: Request) {
   return createHmac("sha256", secret).update(network(ip)).digest("base64url").slice(0, 22);
 }
 
+/** Forgets who asked nothing for ten minutes, in every count: the privacy page promises it. */
+function forget(now: number) {
+  // In the order of their last run: the first ones may be past their ten minutes.
+  for (const all of Object.values(seenBy))
+    for (const [who, runs] of all) {
+      if (now - (runs.at(-1) ?? 0) < WINDOW) break;
+      all.delete(who);
+    }
+}
+/** Whether something of a visitor is still held. */
+export const remembers = (visitor: string) => Object.values(seenBy).some((all) => all.has(visitor));
+
 /** Counts a run of a visitor: 0, or the seconds to wait when they had the most already. */
 export function waitOf(visitor: string, use: Use, now = Date.now()) {
+  forget(now);
   const all = seenBy[use];
-  // In the order of their last run: the first ones may be past their ten minutes.
-  for (const [who, runs] of all) {
-    if (now - (runs.at(-1) ?? 0) < WINDOW) break;
-    all.delete(who);
-  }
   const runs = (all.get(visitor) ?? []).filter((t) => now - t < WINDOW);
   if (runs.length >= MOST[use]) return Math.ceil(((runs[0] ?? now) + WINDOW - now) / 1000);
   all.delete(visitor);

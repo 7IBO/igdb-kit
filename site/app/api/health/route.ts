@@ -1,5 +1,5 @@
-// What a probe reads to know that Try it works: 503 once Twitch refuses the docs key, or without one.
-// It says nothing else of the server, and counts as no visitor's run.
+// What a probe reads to know that Twitch still takes the docs key: 503 once it does not, or without one.
+// It says nothing else of the server, not even that IGDB is down, and counts as no visitor's run.
 import { docsKeyTaken } from "@/lib/kit-client";
 
 export const dynamic = "force-dynamic";
