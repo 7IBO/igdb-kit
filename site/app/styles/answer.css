@@ -110,6 +110,16 @@
     display: none;
   }
 }
+@container (max-width: 392px) {
+  /* Nor for "Run again": it takes their place, an answer out of date is asked again first. */
+  .resp-head:has(> .stale-btn) > .icon-btn {
+    display: none;
+  }
+  .resp-head > .stale-btn {
+    order: 1;
+    margin-right: 4px;
+  }
+}
 @container (max-width: 340px) {
   .resp-head {
     gap: 8px 2px;
@@ -225,13 +235,6 @@ pre.code .cs,
 }
 .note.err {
   color: var(--err);
-}
-.stale {
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--link) 8%, transparent);
-  font-size: 13px;
-  color: var(--tx2);
 }
 .note.sum {
   cursor: help;

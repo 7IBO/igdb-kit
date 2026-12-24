@@ -20,10 +20,10 @@ export function useTip(where: "top" | "right" | "row" = "top") {
   const phone = usePhone();
   const side = where === "top" || (where === "right" && phone) ? "top" : "right";
   const [tip, setTip] = useState<Tip>(null);
-  // A screen reader says it with what it explains.
+  // A screen reader says it with what it explains, but for an icon's button: its bubble is its name.
   const id = useId();
   useEffect(() => {
-    if (!tip) return;
+    if (!tip || tip.html === tip.at.getAttribute("aria-label")) return;
     const own = tip.at.getAttribute("aria-describedby");
     tip.at.setAttribute("aria-describedby", own ? `${own} ${id}` : id);
     return () => {

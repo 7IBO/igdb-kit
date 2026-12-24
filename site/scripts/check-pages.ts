@@ -71,22 +71,34 @@ async function look(page: Page, where: string) {
   for (const c of await page.evaluate(covered)) problems.push(`${where}: ${c}`);
 }
 
-/** Opens each bubble of the form, the code and the answer: it stands in the window, its text inside it. */
+/**
+ * Opens each bubble of the form, the code and the answer: it stands in the
+ * window, its text inside it, and a screen reader does not say it after a
+ * name that is the same.
+ */
 async function bubbles(page: Page, where: string) {
   let seen = 0;
   const told = ':is(.card, .panel) :is(.hv, button, [tabindex="0"]):not([aria-hidden])';
   for (const e of await page.locator(told).all()) {
     if (!(await e.isVisible())) continue;
     await e.hover({ force: true });
-    const [open, out] = await page.evaluate(() => {
+    const bubble = await page.evaluate(() => {
       const b = document.querySelector('[role="tooltip"]');
-      if (!b) return [false, null];
+      if (!b) return null;
       const { left, right, top, bottom } = b.getBoundingClientRect();
       const held = left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight;
-      return [true, held && b.scrollWidth <= b.clientWidth + 1 ? null : (b.textContent ?? "")];
+      const of = document.querySelector(`[aria-describedby~="${b.id}"]`);
+      return {
+        text: b.textContent ?? "",
+        held: held && b.scrollWidth <= b.clientWidth + 1,
+        twice: Boolean(b.textContent) && of?.getAttribute("aria-label") === b.textContent,
+      };
     });
-    if (open) seen++;
-    if (out !== null) problems.push(`${where}: the bubble "${out.slice(0, 60)}" overflows`);
+    if (!bubble) continue;
+    seen++;
+    const said = `${where}: the bubble "${bubble.text.slice(0, 60)}"`;
+    if (!bubble.held) problems.push(`${said} overflows`);
+    if (bubble.twice) problems.push(`${said} is said twice`);
   }
   if (seen < 10) problems.push(`${where}: ${seen} bubbles open, 10 expected at least`);
 }
@@ -139,6 +151,14 @@ async function answer(browser: Browser, size: Size) {
   await page.getByRole("button", { name: "Field", exact: true }).click();
   await page.getByRole("dialog").waitFor();
   await look(page, `the menu of fields ${at}`);
+  await page.keyboard.press("Escape");
+  // The query changes: the answer says it is out of date, and nothing moves.
+  const head = page.locator(".resp-head");
+  const { height } = (await head.boundingBox()) ?? {};
+  await page.getByRole("button", { name: "More limit" }).click();
+  await head.getByRole("button", { name: "Run again" }).waitFor();
+  if ((await head.boundingBox())?.height !== height)
+    problems.push(`an answer out of date ${at}: its head changes height`);
   // An image's id has the longest word of all bubbles: the address it makes.
   await page.goto(`${SITE}/reference/covers`, { waitUntil: "load" });
   await bubbles(page, `the fields of covers ${at}`);
@@ -163,6 +183,49 @@ async function guide(browser: Browser) {
   await page.locator('.side[data-open] a[aria-current="page"]:visible').last().click();
   if (await page.locator(".side[data-open]").count())
     problems.push("the menu stays open on the line of its own page");
+}
+
+/**
+ * What a reader asks of the page already open: a field of a folded group,
+ * twice, a game by its name, and, on the page of an enum, a part of it.
+ */
+async function samePage(browser: Browser, size: Size) {
+  const page = await browser.newPage({ ...size, reducedMotion: "reduce" });
+  const at = `at ${size.viewport.width} px`;
+  // As in a browser that does not say when the address changes.
+  if (size === PHONE)
+    await page.addInitScript(() => Object.defineProperty(window, "navigation", { value: undefined }));
+  await page.route("**/api/query", (r) => r.fulfill({ json: ANSWER }));
+  await page.goto(`${SITE}/reference/games`, { waitUntil: "networkidle" });
+  const search = async (words: string, result: string) => {
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.locator(".dlg input").fill(words);
+    await page.locator(`.dlg a[href^="${result}"]`).first().click();
+    await page
+      .locator(".dlg")
+      .waitFor({ state: "detached", timeout: 3000 })
+      .catch(() => problems.push(`the search ${at} stays open on ${result}`));
+  };
+  const row = page.locator("details:not([open]) .frow").first();
+  const id = (await row.getAttribute("id")) ?? "";
+  const field = page.locator(`#${id}`);
+  const group = page.locator("details").filter({ has: field });
+  for (const time of ["once", "again"]) {
+    await search(id.replace("field-", ""), `/reference/games#${id}`);
+    await field
+      .waitFor({ timeout: 3000 })
+      .catch(() => problems.push(`the search ${at}: ${id} stays folded, asked ${time}`));
+    if (await field.isVisible()) await group.locator("summary").click();
+  }
+  await search("majora mask zelda", "/reference/games?q=");
+  await page.goto(`${SITE}/reference/genres#Fighting`, { waitUntil: "networkidle" });
+  const code = page.locator("pre.code").first();
+  const before = await code.textContent();
+  await page.locator('a[href="#fields"]').first().click();
+  await page.waitForTimeout(300);
+  if (!before?.includes("Fighting") || (await code.textContent()) !== before)
+    problems.push(`/reference/genres ${at}: a link of the page changes the query`);
+  await page.close();
 }
 
 /** A link leads to a page that was read, or to a file, and to an anchor the page has. True when that one is folded. */
@@ -208,6 +271,8 @@ await Promise.all([
   each(browser, paths, PHONE),
   answer(browser, PHONE),
   answer(browser, SCREEN),
+  samePage(browser, PHONE),
+  samePage(browser, SCREEN),
   guide(browser),
 ]);
 const folded: [link: string, from: string][] = [];

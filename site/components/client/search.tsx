@@ -1,13 +1,13 @@
 "use client";
 import { Dialog } from "@base-ui/react/dialog";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { once } from "@/lib/once";
 import { followKeyboard, useBackCloses, usePhone } from "@/lib/phone";
 import { find, type Item, marked } from "@/lib/search";
 import { Clear } from "./clear";
 import { Check, Copy, Find } from "./icons";
-import { isFile, PageLink } from "./page-link";
+import { PageLink } from "./page-link";
 
 const HEAD: Record<string, string> = {
   Start: "Start",
@@ -56,7 +56,6 @@ export const searchFor = (words: string) => window.dispatchEvent(new CustomEvent
 /** The search: its button in the header and its window, on every page. */
 export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void }) {
   const path = usePathname();
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [active, setActive] = useState(0);
@@ -71,14 +70,14 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
   }, []);
   useBackCloses(open, close);
   // A page change closes the window, which stays mounted across navigations. A result of the page
-  // already open changes none: it closes the window itself, and the page's own goes to its top.
+  // already open changes none: it closes the window itself, and goes to the top but for a part of it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the page is what it waits for
   useEffect(close, [path]);
   const chosen = (href: string) => {
-    const [page, part] = href.split("#");
-    if (page !== path) return;
+    const { pathname, hash } = new URL(href, location.href);
+    if (pathname !== path) return;
     close();
-    if (!part) window.scrollTo(0, 0);
+    if (!hash) window.scrollTo(0, 0);
   };
   const load = useCallback(() => {
     setLost(false);
@@ -182,12 +181,8 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
                     e.preventDefault();
                     setActive((a) => Math.max(a - 1, 0));
                   }
-                  const at = e.key === "Enter" && found[active]?.href;
-                  if (at && isFile(at)) location.assign(at);
-                  else if (at) {
-                    router.push(at);
-                    chosen(at);
-                  }
+                  // The same way as a pointer: a click on the result.
+                  if (e.key === "Enter") document.getElementById(`sr-${active}`)?.click();
                   // With no word selected in the field, there is nothing else to copy.
                   const { selectionStart: from, selectionEnd: to } = e.currentTarget;
                   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c" && from === to)

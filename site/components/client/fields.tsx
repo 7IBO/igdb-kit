@@ -10,7 +10,7 @@ import { PageLink } from "./page-link";
 import { Seg } from "./seg";
 import { useQ } from "./store";
 import { type Hov, useTip } from "./tip";
-import { useAddress } from "./use-address";
+import { useAddress, usePartAsked } from "./use-address";
 
 type Group = { label: string; fields: FieldInfo[] };
 export type FieldsOf = {
@@ -107,25 +107,27 @@ export function FieldsCard({
   // The browser opens the group of the field an address names when it loads
   // the page. It does not for a link the router follows, nor past a filter.
   const last = useRef("");
-  const [led, setLed] = useState("");
-  const lead = () => {
-    const to = anchorOf(location);
-    if (to === last.current) return;
+  const [led, setLed] = useState<{ to: string } | null>(null);
+  const lead = (to: string) => {
     last.current = to;
     const holds = (list: FieldInfo[]) => list.some((f) => `field-${f.name}` === to);
     const label = holds(shared) ? SHARED : own.find((g) => holds(g.fields))?.label;
-    if (label === undefined || document.getElementById(to)?.checkVisibility()) return setLed("");
+    if (label === undefined || document.getElementById(to)?.checkVisibility()) return setLed(null);
     setText("");
     setOnly("all");
     setMoved((m) => ({ ...m, [label]: true }));
-    setLed(to);
+    setLed({ to });
   };
-  useAddress(lead);
-  const start = useEffectEvent(lead);
+  useAddress(() => {
+    const to = anchorOf(location);
+    if (to !== last.current) lead(to);
+  });
+  usePartAsked(lead);
+  const start = useEffectEvent(() => lead(anchorOf(location)));
   useLayoutEffect(() => start(), []);
   // Once its group is open, and before anything is painted.
   useLayoutEffect(() => {
-    if (led) document.getElementById(led)?.scrollIntoView();
+    if (led) document.getElementById(led.to)?.scrollIntoView();
   }, [led]);
   const row = (f: FieldInfo) => {
     const more = told(f.advice, counts(f, endpoint));
