@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toPart } from "@/lib/part";
 
 /** Whether an address of the docs is a file: the browser opens it, the router has no page for it. */
 export const isFile = (href: string) => /\.[a-z]+$/.test(href.split(/[?#]/)[0] ?? "");
@@ -10,9 +11,9 @@ export const isFile = (href: string) => /\.[a-z]+$/.test(href.split(/[?#]/)[0] ?
  * focus comes on it. Next.js asks for every link in sight otherwise: some
  * forty requests a page seen, each one counted by the host.
  *
- * A part of the page already open is left to the browser, as with a plain
- * link. The router does not always scroll to it: it then looks for it in the
- * next page, which opens in its middle.
+ * The page already open is not asked for again: its address changes, and it
+ * goes to the part named, or to its top. The router does not always scroll to
+ * that part: it then looks for it in the next page, which opens in its middle.
  */
 export function PageLink({
   href,
@@ -32,11 +33,12 @@ export function PageLink({
       prefetch={false}
       onNavigate={(e) => {
         onNavigate?.(e);
-        const { pathname, hash } = new URL(href, location.href);
-        if (!hash || pathname !== location.pathname) return;
+        const to = new URL(href, location.href);
+        if (to.pathname !== location.pathname) return;
         e.preventDefault();
-        // After the window that this click closes, if any: Base UI can put the page back where it was.
-        setTimeout(() => location.assign(hash));
+        // With what the router wrote for the page: it goes back to such an entry by itself.
+        if (to.href !== location.href) history.pushState(history.state, "", to);
+        toPart(to);
       }}
       onPointerEnter={(e) => {
         ahead();

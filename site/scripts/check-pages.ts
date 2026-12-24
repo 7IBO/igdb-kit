@@ -187,11 +187,14 @@ async function guide(browser: Browser) {
     problems.push("the menu stays open on the line of its own page");
 }
 
-/** A reader's page. On the phone, their browser does not say when the address changes, as before 2026. */
+/** A reader's page. The phone's browser is the oldest Safari that Next.js supports, for what the docs ask of one. */
 async function reader(browser: Browser, size: Size) {
   const page = await browser.newPage({ ...size, reducedMotion: "reduce" });
   if (size === PHONE)
-    await page.addInitScript(() => Object.defineProperty(window, "navigation", { value: undefined }));
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "navigation", { value: undefined });
+      Object.defineProperty(Element.prototype, "checkVisibility", { value: undefined });
+    });
   const at = `at ${size.viewport.width} px`;
   const search = async (words: string, result: string) => {
     await page.getByRole("button", { name: "Search", exact: true }).click();
@@ -205,16 +208,23 @@ async function reader(browser: Browser, size: Size) {
   };
   const press = (link: string) =>
     page.evaluate((link) => document.querySelector<HTMLElement>(`a[href="${link}"]`)?.click(), link);
-  return { page, at, search, press };
+  const inView = async (id: string) => {
+    const box = await page
+      .locator(`#${id}`)
+      .boundingBox({ timeout: 3000 })
+      .catch(() => null);
+    return box !== null && box.y >= 0 && box.y < size.viewport.height;
+  };
+  return { page, at, search, press, inView };
 }
 
 /**
  * What a reader asks of the page already open: a field of a folded group, a
- * game by its name, a part of the page while the form holds a query of their
- * own.
+ * game by its name, a value while the form is on its own table, a part of the
+ * page while the form holds a query of their own, the page itself.
  */
 async function samePage(browser: Browser, size: Size) {
-  const { page, at, search, press } = await reader(browser, size);
+  const { page, at, search, press, inView } = await reader(browser, size);
   let runs = 0;
   await page.route("**/api/query", (r) => {
     runs++;
@@ -230,8 +240,7 @@ async function samePage(browser: Browser, size: Size) {
     if (time === "folded again" && (await field.isVisible())) await group.locator("summary").click();
     if (time === "scrolled away") await page.evaluate(() => window.scrollTo(0, 0));
     await search(id.replace("field-", ""), `/reference/games#${id}`);
-    const top = (await field.boundingBox())?.y ?? -1;
-    if (top < 0 || top > size.viewport.height) problems.push(`the search ${at}: ${id} is not shown, ${time}`);
+    if (!(await inView(id))) problems.push(`the search ${at}: ${id} is not shown, ${time}`);
   }
   await search("majora mask zelda", "/reference/games?q=");
   if (!(await code.textContent())?.includes("majora mask zelda"))
@@ -246,16 +255,32 @@ async function samePage(browser: Browser, size: Size) {
   await page.waitForTimeout(300);
   if (!before?.includes("Fighting") || (await code.textContent()) !== before || runs)
     problems.push(`/reference/genres ${at}: a link of the page changes the query`);
+
+  await page.goto(`${SITE}/reference/platforms?q={"endpoint":"platforms"}`, { waitUntil: "networkidle" });
+  await page.evaluate(() => window.scrollTo(0, 1500));
+  await search("dreamcast", "/reference/platforms#Dreamcast");
+  if (!(await inView("Dreamcast")) || !(await code.textContent())?.includes("Platform.Dreamcast"))
+    problems.push(`the search ${at}: Dreamcast is not asked for on its own table`);
+
+  await page.goto(`${SITE}/changelog`, { waitUntil: "networkidle" });
+  await press("#v0.10.0");
+  await page.waitForTimeout(100);
+  await press("/changelog");
+  await page.waitForTimeout(300);
+  if (await page.evaluate(() => scrollY))
+    problems.push(`/changelog ${at}: its own link leaves it in its middle`);
   await page.close();
 }
 
 /**
  * What a part of the page asked for leaves to the other pages: the next one
  * opens at its top, Back shows the page of the part, and one that is slow to
- * come does not come under the address of a part asked for meanwhile.
+ * come does not come under the address of a part asked for meanwhile. Then a
+ * value that a long list folds and a field of a closed group, asked from the
+ * middle of another page.
  */
 async function otherPages(browser: Browser, size: Size) {
-  const { page, at, search, press } = await reader(browser, size);
+  const { page, at, search, press, inView } = await reader(browser, size);
   const [path, part] = ["/guides/queries", "#order-and-number"];
   const title = page.locator("h1", { hasText: "Queries" });
   await page.goto(SITE + path, { waitUntil: "networkidle" });
@@ -274,6 +299,17 @@ async function otherPages(browser: Browser, size: Size) {
     await title
       .waitFor({ timeout: 3000 })
       .catch(() => problems.push(`${path} ${at}: Back to a part ${way} leaves the other page on screen`));
+  }
+
+  for (const [words, result] of [
+    ["dreamcast", "/reference/platforms#Dreamcast"],
+    ["tags", "/reference/games#field-tags"],
+  ] as const) {
+    await page.goto(SITE + path, { waitUntil: "networkidle" });
+    await page.evaluate(() => window.scrollTo(0, 1500));
+    await search(words, result);
+    if (!(await inView(result.split("#")[1] ?? "")))
+      problems.push(`the search ${at}: ${result} is not shown from ${path}`);
   }
 
   await page.goto(SITE + path, { waitUntil: "networkidle" });

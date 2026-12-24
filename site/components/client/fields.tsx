@@ -3,6 +3,7 @@ import { Fragment, useEffectEvent, useLayoutEffect, useRef, useState } from "rea
 import { anchorOf } from "@/lib/address";
 import { counts, told } from "@/lib/advice";
 import type { Held } from "@/lib/enums";
+import { isShown } from "@/lib/part";
 import type { FieldInfo } from "@/lib/query";
 import { Breaks, Words } from "../breaks";
 import { Clear } from "./clear";
@@ -112,7 +113,7 @@ export function FieldsCard({
     last.current = to;
     const holds = (list: FieldInfo[]) => list.some((f) => `field-${f.name}` === to);
     const label = holds(shared) ? SHARED : own.find((g) => holds(g.fields))?.label;
-    if (label === undefined || document.getElementById(to)?.checkVisibility()) return setLed(null);
+    if (label === undefined || isShown(document.getElementById(to))) return setLed(null);
     setText("");
     setOnly("all");
     setMoved((m) => ({ ...m, [label]: true }));

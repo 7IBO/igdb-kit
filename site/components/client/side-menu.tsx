@@ -96,7 +96,6 @@ export function SideMenu({ kind, parts }: { kind: string; parts: SidePart[] }) {
       aria-current={l.href === path && !again ? "page" : undefined}
       onNavigate={() => {
         chosen.current = l.href;
-        if (l.href === path) window.scrollTo(0, 0);
       }}
     >
       {l.label}

@@ -2,8 +2,8 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { once } from "@/lib/once";
+import { toPart } from "@/lib/part";
 import { followKeyboard, useBackCloses, usePhone } from "@/lib/phone";
 import { find, type Item, marked } from "@/lib/search";
 import { Clear } from "./clear";
@@ -70,17 +70,13 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
     setText("");
   }, []);
   useBackCloses(open, close);
-  // A page change closes the window, which stays mounted across navigations.
+  // The page of a result closes the window, which stays mounted across navigations.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the page is what it waits for
   useEffect(close, [path]);
-  // A result of the page already open closes it here, at once: Base UI can then put the page
-  // back where it was, and the page moves after that.
-  const chosen = (href: string) => {
-    const { pathname, hash } = new URL(href, location.href);
-    if (pathname !== path) return;
-    flushSync(close);
-    if (!hash) setTimeout(() => window.scrollTo(0, 0));
-  };
+  // The path of the result chosen. Once the window is closed on it, the page goes where its address
+  // says once more: the router does not go to a value that a long list folds, and Safari before
+  // 18.2, with a mouse, puts the page back where it was as the window closes.
+  const chosen = useRef("");
   const load = useCallback(() => {
     setLost(false);
     theRest().then((all) => (all ? setMore(all) : setLost(true)));
@@ -144,6 +140,12 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
         onOpenChange={(o) => {
           setOpen(o);
           if (!o) setText("");
+        }}
+        onOpenChangeComplete={(o) => {
+          if (o) return;
+          // Later than the timer with which Base UI puts the page back.
+          if (location.pathname === chosen.current) setTimeout(() => toPart(location));
+          chosen.current = "";
         }}
       >
         <Dialog.Portal>
@@ -243,7 +245,11 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
                             role="option"
                             aria-selected={n === active}
                             href={i.href}
-                            onNavigate={() => chosen(i.href)}
+                            onNavigate={() => {
+                              chosen.current = new URL(i.href, location.href).pathname;
+                              // No other page comes to close the window.
+                              if (chosen.current === path) close();
+                            }}
                           >
                             <span className={MONO.has(i.kind) ? "mono" : undefined}>
                               {hit(i.title, marks)}

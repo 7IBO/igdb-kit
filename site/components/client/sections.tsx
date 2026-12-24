@@ -11,12 +11,7 @@ export function Sections({ reference, className }: { reference: string; classNam
   const path = usePathname();
   const at = sectionOf(path);
   const link = (section: string, href: string, label: string) => (
-    <PageLink
-      href={href}
-      aria-current={at === section ? "page" : undefined}
-      // Next.js does nothing for the page already open: it goes back to its top, as any link would.
-      onNavigate={() => href === path && window.scrollTo(0, 0)}
-    >
+    <PageLink href={href} aria-current={at === section ? "page" : undefined}>
       {label}
     </PageLink>
   );
