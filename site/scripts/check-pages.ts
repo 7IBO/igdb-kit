@@ -65,6 +65,13 @@ function covered() {
 async function look(page: Page, where: string) {
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   if (wide > 0) problems.push(`${where}: scrolls ${wide} px sideways`);
+  // Until Geist has come, a text that names no kind of font after it is drawn in a serif one.
+  const fonts = await page.evaluate(() => [
+    ...new Set([...document.body.querySelectorAll("*")].map((e) => getComputedStyle(e).fontFamily)),
+  ]);
+  for (const f of fonts)
+    if (!/(sans-serif|monospace)$/.test(f))
+      problems.push(`${where}: a text in ${f}, and no kind of font after`);
   if ((page.viewportSize()?.width ?? 0) > PHONE.viewport.width) return;
   // A table stacks its cells on a phone: it scrolls only for a word wider than its cell.
   const tables = await page
@@ -268,7 +275,8 @@ async function reader(browser: Browser, size: Size) {
         [window, ["navigation", "CloseWatcher"]],
         [Element.prototype, ["checkVisibility"]],
         [Array.prototype, ["toSorted", "toReversed", "toSpliced", "with"]],
-        [Set.prototype, ["union", "intersection", "difference", "isSubsetOf"]],
+        [Set.prototype, ["union", "intersection", "difference", "symmetricDifference"]],
+        [Set.prototype, ["isSubsetOf", "isSupersetOf", "isDisjointFrom"]],
         [Object, ["groupBy"]],
         [Map, ["groupBy"]],
         [Promise, ["withResolvers"]],
