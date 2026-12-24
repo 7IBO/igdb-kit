@@ -168,10 +168,10 @@ async function answer(browser: Browser, size: Size) {
   await bubbles(page, `the fields of covers ${at}`);
 }
 
-/** Holds the scripts of a page back, until the call it returns. */
+/** Holds the scripts and the fonts of a page back, until the call it returns. */
 async function hold(page: Page) {
   const { promise, resolve } = Promise.withResolvers<void>();
-  await page.route("**/_next/**/*.js", async (r) => {
+  await page.route("**/_next/**/*.{js,woff2}", async (r) => {
     await promise;
     await r.continue();
   });

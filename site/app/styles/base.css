@@ -56,10 +56,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--tx);
-  font:
-    14px / 1.55 var(--font-geist-sans),
-    system-ui,
-    sans-serif;
+  font: 14px / 1.55 var(--font-geist-sans);
   overflow-x: clip;
 }
 h1 {
@@ -130,7 +127,7 @@ a.ext::after {
 code,
 pre,
 .mono {
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-family: var(--font-geist-mono);
 }
 button {
   font: inherit;

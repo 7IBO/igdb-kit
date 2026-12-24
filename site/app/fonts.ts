@@ -10,6 +10,8 @@ export const sans = localFont({
   variable: "--font-geist-sans",
   weight: "100 900",
   display: "optional",
+  // Android and Linux have no Arial, the font Next.js falls back on: without these, they show their serif.
+  fallback: ["system-ui", "sans-serif"],
 });
 
 export const mono = localFont({
