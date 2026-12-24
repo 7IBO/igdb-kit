@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
-import { guideOrder, guideText, packageFile } from "./guides";
+import { guideOrder, guideText, packageFile, slugOf } from "./guides";
 import { allEndpoints, leads } from "./schema";
 import { endpointDescription } from "./seo";
+import { LANGUAGE, TOKEN } from "./way";
 import { exported } from "./written";
 
 /** One word for one thing, IGDB's or the code's: these are the others. */
@@ -43,6 +44,17 @@ test("a thing of IGDB has the same name in the guides, the functions and the ref
       ),
   );
   expect(wrong).toEqual([]);
+});
+
+test("the question over a code leads to the part that answers it", async () => {
+  const part = async ({ href }: { href: string }) => {
+    const [page = "", id] = href.replace("/guides/", "").split("#");
+    const text = await guideText(page);
+    const at = (s: string) => slugOf(s.split("\n")[0] ?? "") === id;
+    return id ? (text.split("\n## ").find(at) ?? "") : text;
+  };
+  expect(await part(LANGUAGE)).toStartWith("# Apicalypse");
+  expect(await part(TOKEN)).toContain("IGDB_TOKEN");
 });
 
 test("the text of a link leads to one place, whatever the guide", async () => {

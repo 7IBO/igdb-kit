@@ -116,6 +116,7 @@ On the web at [igdb-kit.7ibo.dev](https://igdb-kit.7ibo.dev), for the version on
 | [igdb-kit and the raw API](https://igdb-kit.7ibo.dev/guides/compared) | What you write yourself against IGDB's API, line by line, and what igdb-kit does instead |
 | [Next.js](https://igdb-kit.7ibo.dev/guides/nextjs) | A page for each game: the key, one client, a cache of a day, the cover |
 | [The raw API](https://igdb-kit.7ibo.dev/guides/raw-api) | IGDB without igdb-kit, in any language: key, token, queries, images, limits and errors, with curl and Python |
+| [Apicalypse](https://igdb-kit.7ibo.dev/guides/apicalypse) | The language of IGDB's queries: its parts and its filters, beside igdb-kit's |
 | [With an AI](https://igdb-kit.7ibo.dev/guides/mcp) | A line for `AGENTS.md`, the docs in Markdown, and `npx igdb-kit mcp`, IGDB's data for an assistant |
 | [A game page](https://igdb-kit.7ibo.dev/guides/display) | One query and the functions of `igdb-kit/game`: the date, studios, stores, score, images and logo to show |
 | [Finding games](https://igdb-kit.7ibo.dev/guides/finding-games) | A search box with `searchAll()`, ids from a store with `findByExternalIds()`, a title alone with `match()` |

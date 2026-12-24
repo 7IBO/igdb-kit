@@ -23,6 +23,10 @@ test("a line of code, an option and a list of names keep no link", async () => {
     "`release_dates`, `game_videos`, `game_modes` and `age_ratings`",
   ];
   for (const text of said) expect(linked(await render(text))).toEqual([]);
+  // Alone in its cell, a call that takes a function is a name, as the others of its column.
+  const cells =
+    "| Apicalypse | igdb-kit |\n|---|---|\n| `where rating > 80;` | `.where((g) => g.rating.gt(80))` |";
+  expect(linked(await render(cells))).toEqual(["/functions/query#where"]);
   // The raw API's page is about the endpoints: there one word is one of them.
   expect(linked(await render("`platforms`", { endpoints: true }))).toEqual(["/reference/platforms"]);
   expect(linked(await render("`search` on `companies`", { endpoints: true }))).toEqual([

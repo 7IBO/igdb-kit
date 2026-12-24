@@ -4,6 +4,7 @@
 import { createHighlighter } from "shiki";
 import { highlight } from "./code";
 import { DEMOS } from "./demos";
+import { LANGUAGE, TOKEN } from "./way";
 import { CACHED, KEPT, TWICE, waysOf } from "./ways";
 
 /** What a block without tabs calls its language. Any other one is plain text. */
@@ -19,10 +20,6 @@ const LANGS: Record<string, string> = {
 let hl: ReturnType<typeof createHighlighter> | null = null;
 export const highlighter = () =>
   (hl ??= createHighlighter({ themes: ["github-dark-default"], langs: Object.keys(LANGS) }));
-
-/** Where the docs say what a code without igdb-kit takes for granted. */
-const TOKEN = '<a href="/guides/raw-api#get-a-token">What is IGDB_TOKEN?</a>';
-const LANGUAGE = '<a href="/guides/raw-api#write-a-query">What is Apicalypse?</a>';
 
 type CodeNote = { line: number; text: string; above: boolean };
 
@@ -188,8 +185,10 @@ export function codeBlock(
     { id: "kit", name: "igdb-kit", code, body: html + under },
     ...others.map((w) => {
       const own = drawn(h, w.code, w.id === "fetch" ? "ts" : w.id);
-      const asks = w.id === "apicalypse" ? LANGUAGE : own.code.includes("IGDB_TOKEN") ? TOKEN : "";
-      const to = asks && `<div class="way-to">${w.to ? `<span>${w.to}</span>` : ""}${asks}</div>`;
+      const asks = w.id === "apicalypse" ? LANGUAGE : own.code.includes("IGDB_TOKEN") ? TOKEN : undefined;
+      const to = asks
+        ? `<div class="way-to">${w.to ? `<span>${w.to}</span>` : ""}<a href="${asks.href}">${asks.text}</a></div>`
+        : "";
       return { id: w.id, name: w.name, code: own.code, body: to + own.html + under + foot(w.note) };
     }),
   ];

@@ -1,6 +1,6 @@
 # The raw API
 
-Any programming language can call IGDB: send an HTTP request whose body is a short text, get JSON back. This page is enough to do it in Python, PHP, Go or a shell. In TypeScript, igdb-kit does all of this for you: [the two side by side](compared.md).
+Any programming language can call IGDB: send an HTTP request whose body is a short text, get JSON back. This page goes from the key to the errors, for Python, PHP, Go or a shell. In TypeScript, igdb-kit does all of this for you: [the two side by side](compared.md).
 
 ## Get a key
 
@@ -90,32 +90,7 @@ In Postman, the query goes in Body, raw, Text. Ten rows with nothing but an `id`
 
 ## Write a query
 
-IGDB calls this language Apicalypse. Each part ends with a `;`, in any order.
-
-| Part | What it does |
-|---|---|
-| `fields name, cover.image_id;` | The fields to get. A dot reads the row a field leads to, `*` takes every field. Without it you get ids alone |
-| `exclude summary;` | Leaves a field out of `fields *` |
-| `where rating > 80 & platforms = (48,167);` | Filters: `&` is and, `\|` is or, parentheses group |
-| `search "zelda";` | Finds by whole words, best match first, on `games`, `characters`, `collections`, `platforms` and `themes`: `"zeld"` finds nothing. It cannot be sorted |
-| `sort rating desc;` | Orders the rows, `asc` or `desc` |
-| `limit 500; offset 500;` | How many rows, and how many to skip. 10 by default, 500 at most |
-
-What a filter can say:
-
-| Filter | Keeps a game when |
-|---|---|
-| `platforms = (48,167)` | it is on at least one of the two |
-| `platforms = [48,167]` | it is on both |
-| `platforms = {48,167}` | it is on these two and nothing else |
-| `platforms != (48,167)` | it is on neither |
-| `platforms = 48` | it is on 48 alone |
-| `name ~ *"zelda"*` | its name contains the word, whatever the capitals |
-| `name ~ "zelda"*` | its name starts with it |
-| `cover = null`, `cover != null` | the field is empty, or filled |
-| `first_release_date >= 1767225600` | it came out on or after 1 January 2026: dates are in Unix seconds |
-
-`search` on `companies` always gives an empty list, with no error: write `where name ~ "nintendo"*;` there.
+The body is a query in [Apicalypse](apicalypse.md), IGDB's own language: what to read, which rows, in what order and how many. That page explains its parts and its filters.
 
 ## Common queries
 
@@ -155,7 +130,7 @@ What a filter can say:
 - The number of rows that match is in the `x-count` header. For the number alone, send the `where` to `/games/count`.
 - Past 500 rows, sort by id and ask for `where id > 1942;`, with the last id you got.
 - A `search` cannot be sorted: read its pages with `offset`, until one is empty. Some hold fewer rows than their `limit` before the last.
-- `/multiquery` answers up to ten queries in one request, each with a name: `query games "witcher" { fields name; where id = 1942; }; query games/count "ps5" { where platforms = (167); };`
+- `/multiquery` answers up to ten queries in one request, each with a name: `query games "witcher" { fields name; where id = 1942; }; query games/count "ps5" { where platforms = (167); };`. A `search` in one of them empties the whole answer.
 
 ## Show an image
 

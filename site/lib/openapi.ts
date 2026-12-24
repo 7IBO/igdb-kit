@@ -109,7 +109,7 @@ function row(endpoint: Endpoint, consts: Consts): Json {
 
 const ABOUT = `Made by igdb-kit from IGDB's protobuf file and API docs. Not made or endorsed by IGDB or Twitch.
 
-**A query** is a text in the body, not JSON, in a language called Apicalypse:
+**A query** is a text in the body, not JSON, in a language called [Apicalypse](${SITE}/guides/apicalypse):
 
 \`fields name, cover.image_id; where rating > 80 & platforms = (48,167); sort rating desc; limit 500; offset 0;\`
 

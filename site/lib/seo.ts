@@ -34,75 +34,79 @@ export const FUNCTIONS = {
     "All the functions and methods of igdb-kit, by what they are for: building a query, reading rows, showing a game, webhooks, cache, errors.",
 };
 
-/** The pages of functions, by topic (lib/functions.ts). */
+/**
+ * The pages of functions, by topic (lib/functions.ts). A title opens on the
+ * page's own heading, which names the tab and a shared link to someone who
+ * knows no function of igdb-kit yet, then on what a search types: redisCache.
+ */
 export const TOPIC: Record<string, { title: string; description: string }> = {
   client: {
-    title: "createIGDB(), batch(), searchAll()",
+    title: "Client: createIGDB(), batch(), searchAll()",
     description:
       "The igdb-kit client and its options: credentials, retries, cache, hooks. Its methods: batch(), searchAll(), expand(), defineView(), raw().",
   },
   query: {
-    title: "select(), where(), sort(), limit()",
+    title: "Building a query: select(), where(), sort()",
     description:
       "The methods that build an IGDB query with igdb-kit: select(), exclude(), where(), search(), sort(), limit(), offset(), cache(), and what each refuses.",
   },
   rows: {
-    title: "findById(), count(), iterate(), sync()",
+    title: "Reading rows: findById(), count(), sync()",
     description:
       "How to read IGDB rows with igdb-kit: one by id, many by ids, those of a list of games, a total, every page of an endpoint, only what changed since.",
   },
   games: {
-    title: "popular(), releases(), family(), match()",
+    title: "Queries on games: popular(), releases()",
     description:
       "The queries igdb-kit adds on games: rankings by popularity, a release calendar, a series, a company's catalog, a title or a store id to a game.",
   },
   conditions: {
-    title: "IGDB filters: any(), gte(), named()",
+    title: "Conditions: filter with any(), gte(), named()",
     description:
       "Every operator of where() by type of field, with the Apicalypse it sends, and the filters of games: mainGames(), developedBy(), releasedIn().",
   },
   releases: {
-    title: "releaseDate(), formatReleaseDate()",
+    title: "Release dates: releaseDate(), formatReleaseDate()",
     description:
       "Functions that pick the release date of a game for a region and a platform, list one per platform, and write it in the visitor's language.",
   },
   names: {
-    title: "localizedName(), localizedCover()",
+    title: "Names: localizedName(), localizedCover()",
     description:
       "Functions that give the title and the box art of a game for a locale, from IGDB's localizations and alternative names.",
   },
   languages: {
-    title: "languages(), createLabels(), resolveLocale()",
+    title: "Languages and labels: createLabels()",
     description:
       "The languages a game supports, the names of languages and countries, and IGDB's genres, themes and platforms in nine languages.",
   },
   images: {
-    title: "imageUrl(), bestImage(), bestLogo()",
+    title: "Images and logos: imageUrl(), bestImage()",
     description:
       "IGDB image addresses at every size, a srcset for sharp covers, and the best cover, background or logo to show for a game.",
   },
   companies: {
-    title: "companies(): developers, publishers",
+    title: "Companies: developers, publishers, companies()",
     description:
       "The developers, publishers, porting and supporting studios of a game, read from IGDB's involved_companies with the fields you selected.",
   },
   links: {
-    title: "storeLinks(), externalIds(), videoLinks()",
+    title: "Stores and links: storeLinks(), externalIds()",
     description:
       "The Steam, PlayStation, Xbox, Epic and GOG pages of a game, its store ids, websites, Wikipedia article and videos, from IGDB's rows.",
   },
   ratings: {
-    title: "ratingOf(), ageRating()",
+    title: "Ratings and age ratings: ratingOf(), ageRating()",
     description:
       "The rating of a game with its number of votes, from critics or users, and its age rating by PEGI, ESRB, USK, CERO and the others.",
   },
   play: {
-    title: "timeToBeat(), multiplayer()",
+    title: "Playtime and players: timeToBeat(), multiplayer()",
     description:
       "The time a game takes to finish, its player counts and co-op modes for each platform, and the versions of a console.",
   },
   relations: {
-    title: "relatedGames(), parentGame(), gameKind()",
+    title: "Related games: relatedGames(), gameKind()",
     description:
       "The DLCs, expansions, remakes and editions of a game, its franchises, a list grouped by original game, and likely duplicates.",
   },
@@ -112,22 +116,22 @@ export const TOPIC: Record<string, { title: string; description: string }> = {
       "Every error igdb-kit throws, what causes it and what it carries: query refused, not found, rate limit, response too large, network, token.",
   },
   stores: {
-    title: "redisCache(), sharedLimiter()",
+    title: "Cache, tokens and rate limit: redisCache()",
     description:
       "Cache, token store and rate limiter of igdb-kit, in memory for one process or in Redis for several, with their options.",
   },
   webhooks: {
-    title: "IGDB webhooks: webhookRouter()",
+    title: "Webhooks: webhookRouter(), webhookHandler()",
     description:
       "Register IGDB webhooks, keep them in line with your code, verify and route each delivery by endpoint and operation.",
   },
   "proxy-mcp": {
-    title: "igdbProxy(), createMcpServer()",
+    title: "Proxy and MCP server: igdbProxy()",
     description:
       "Call IGDB from a browser through your own server without giving your secret away, and give an assistant IGDB's data over MCP.",
   },
   schema: {
-    title: "endpointSchema(), jsonSchema()",
+    title: "Schema: endpointSchema(), jsonSchema()",
     description:
       "IGDB's 91 endpoints as data: their fields, types and relations, or a JSON Schema for each, to create tables or check stored rows.",
   },
@@ -162,6 +166,11 @@ export const PRIVACY = {
  * heading is read beside a menu. Getting started is the home page (HOME).
  */
 export const GUIDE: Record<string, { title: string; description: string }> = {
+  apicalypse: {
+    title: "Apicalypse, IGDB's query language",
+    description:
+      "How to read or write an IGDB query: fields, search, sort, limit, and the filters of where, with the same in igdb-kit.",
+  },
   client: {
     title: "IGDB rate limits, errors and cache",
     description:

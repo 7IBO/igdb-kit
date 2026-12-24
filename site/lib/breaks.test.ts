@@ -34,6 +34,11 @@ test("a call breaks between its words, each bracket with the word beside it", ()
     ],
     ["npx igdb-kit mcp", '<code>npx <span class="nb">igdb-kit</span> mcp</code>'],
     [
+      'g.first_release_date.gte("2026-01-01")',
+      '<code>g.first_<wbr>release_<wbr>date<wbr>.gte(<wbr><span class="nb">"2026-01-01")</span></code>',
+    ],
+    ["EP1805-PPSA12544_00-HKSILKSONGPS5000", "<code>EP1805-PPSA12544_<wbr>00-HKSILKSONGPS5000</code>"],
+    [
       "igdb.covers.select(...coverFields())",
       "<code>igdb<wbr>.covers<wbr>.select(<wbr>...cover<wbr>Fields())</code>",
     ],

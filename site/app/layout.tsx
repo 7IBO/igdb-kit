@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { TopBar } from "@/components/client/shell";
 import { holdClicks } from "@/lib/early-clicks";
+import { reveal } from "@/lib/part";
 import { KIT } from "@/lib/schema";
 import { pages } from "@/lib/search-index";
 import { HOME } from "@/lib/seo";
@@ -32,11 +33,12 @@ export default async function Layout({ children }: { children: React.ReactNode }
         </a>
         <TopBar version={KIT.version} items={await pages()} />
         {children}
-        {/* Before the first paint: the menu opens on the line of the page, each example on the code chosen. */}
+        {/* Before the first paint: the menu opens on the line of the page, each example on the code
+            chosen, and a function folded in its page when the address names it. */}
         <script
           // biome-ignore lint/security/noDangerouslySetInnerHtml: our own functions, as text
           dangerouslySetInnerHTML={{
-            __html: `(${showLine})(document.querySelector(".side"));(${markWays})()`,
+            __html: `(${showLine})(document.querySelector(".side"));(${markWays})();(${reveal})(location.hash.slice(1))`,
           }}
         />
       </body>

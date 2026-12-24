@@ -249,16 +249,25 @@
   font: 13px / 20px var(--font-geist-mono);
   color: var(--tx3);
 }
+.way-to a,
 .prose .way-to a {
   margin-left: auto;
   font-family: var(--font-geist-sans);
   color: var(--tx3);
 }
-.prose .way-to a:hover {
-  color: var(--tx);
+@media (hover: hover) {
+  .way-to a:hover,
+  .prose .way-to a:hover {
+    color: var(--tx);
+  }
 }
+.way-to + pre.code,
 .prose .way-to + pre {
   padding-top: 6px;
+}
+.way-to + .note {
+  margin: 0;
+  padding: 6px 16px 16px;
 }
 /* What a cache is for: each call, and what it costs. */
 .twice {

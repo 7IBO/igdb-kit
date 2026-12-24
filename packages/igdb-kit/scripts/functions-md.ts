@@ -12,7 +12,7 @@ export function functionsMarkdown() {
   const all = functions();
   const section = (topic: Topic) => {
     const { main, others } = topicModules(topic, all);
-    const from = main && `${others ? "Mostly from" : "From"} \`${main}\`${others ? `, ${others}` : ""}.`;
+    const from = main && `From \`${main}\`${others ? `, ${others}` : ""}.`;
     const lines = topicEntries(topic, all).map(
       (e) =>
         `- ${e.code ? `\`${e.title}\`` : e.title}${e.fields ? `, with \`${e.fields.join("()`, `")}()\`` : ""}: ${e.text}`,

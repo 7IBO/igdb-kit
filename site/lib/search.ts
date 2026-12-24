@@ -87,6 +87,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
   ],
   [["chatgpt", "claude", "cursor", "copilot", "ai", "llm", "llms.txt", "agents.md"], ["With an AI"]],
   [["migrate", "migration"], ["Moving to igdb-kit"]],
+  [["apicalypse", "query language", "query syntax"], ["Apicalypse"]],
   [
     ["igdb-api-node", "apicalypse npm", "apicalypse library"],
     ["From igdb-api-node or apicalypse", "Moving to igdb-kit"],
@@ -194,7 +195,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
   ],
   [
     ["operators", "filter", "where syntax", "not equal"],
-    ["Filtering", "Write a query"],
+    ["Filtering", "Filters"],
   ],
   [
     ["games by genre", "games by platform", "games by theme"],
@@ -203,6 +204,10 @@ export const SAID: [typed: string[], titles: string[]][] = [
   [
     ["join", "nested", "relations", "include"],
     ["Linked data", "Selecting fields"],
+  ],
+  [
+    ["multiquery", "multi query", "apicalypse multiquery", "apicalypse multi query"],
+    ["Several queries at once", "batch()"],
   ],
   [
     ["n+1", "one query per game", "many games at once", "bulk"],
@@ -324,8 +329,8 @@ export function marked(text: string): string[] {
   return [...new Set([w, ...(each.length > 1 ? each : [])])];
 }
 
-/** A question whatever its order, its plurals and its small words: "how do I get an API key" is "api key". */
-const words = (text: string) => wordsOf(text).map(stem).sort();
+/** A question whatever its order, its plurals, its hyphens and its small words: "how do I get an API key" is "api key". */
+const words = (text: string) => wordsOf(text.replace(/-/g, " ")).map(stem).sort();
 const answers = SAID.flatMap(([typed, titles]) => typed.map((q) => ({ q: words(q), titles })));
 /** The titles that answer a question, the best first: the same words, or the most of them that stand for one. */
 function answered(text: string, part = false): string[] {

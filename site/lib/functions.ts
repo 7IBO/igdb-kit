@@ -10,7 +10,13 @@ import { slugOf } from "./guides";
 import { allTopics, type Topic } from "./topics";
 import { exported } from "./written";
 
-export { callable, type Entry, keyOf, type Member } from "../../packages/igdb-kit/scripts/functions/entry";
+export {
+  callable,
+  type Entry,
+  keyOf,
+  type Member,
+  summary,
+} from "../../packages/igdb-kit/scripts/functions/entry";
 
 /** functions.md holds every page of functions, one under each title, then the enums: where a link to a part of it leads here. */
 export function listed(part = "") {

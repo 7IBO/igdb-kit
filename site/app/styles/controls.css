@@ -98,7 +98,8 @@ select.ctl {
   }
 }
 /* A run that cannot start looks so; one under way keeps its look, "Running". */
-.btn[aria-disabled="true"]:not([aria-busy="true"]) {
+.btn[aria-disabled="true"]:not([aria-busy="true"]),
+.icon-btn[aria-disabled="true"] {
   opacity: 0.5;
   cursor: default;
 }

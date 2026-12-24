@@ -58,7 +58,7 @@ function lines(list: string) {
       const [say = "", ...rest] = change.trim().split("\n");
       const more = rest.map((l) => l.replace(/^ {2}/, "")).join("\n");
       const mark = BREAKS.test(change) ? ' <b class="breaks">Breaking</b>' : "";
-      return `<li>${more.trim() ? folded(say, more.trim(), mark) : sentence(say)}</li>`;
+      return `<li>${more.trim() ? folded(say, more.trim(), { mark }) : sentence(say)}</li>`;
     });
   return `<ul class="log">\n${items.join("\n")}\n</ul>\n\n`;
 }

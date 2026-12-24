@@ -12,6 +12,8 @@ export type Topic = {
   /** The guides that teach it, a section of theirs after "#". */
   read: string[];
   items: string[];
+  /** The last of them, that few readers need: the docs site gives each a line that opens on the rest. */
+  rare?: string[];
 };
 
 export const TOPICS: { label: string; topics: Topic[] }[] = [
@@ -37,7 +39,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "query",
         title: "Building a query",
         lead: "Every endpoint of the client is a query. Each method gives a new query and changes nothing in the first; nothing is sent before `await`.",
-        read: ["queries#selecting-fields", "queries#filtering"],
+        read: ["queries#selecting-fields", "queries#filtering", "apicalypse"],
         items: [
           "Query.select",
           "Query.exclude",
@@ -95,7 +97,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         slug: "conditions",
         title: "Conditions",
         lead: "What `where((g) => …)` can say. Each field offers the operators of its type, and `games` has filters of its own.",
-        read: ["queries#filtering"],
+        read: ["queries#filtering", "apicalypse"],
         items: [
           "NumberFilter.*",
           "TimestampFilter.*",
@@ -262,6 +264,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
           "WebhookError",
           "errorFromResponse",
         ],
+        rare: ["errorFromResponse"],
       },
       {
         slug: "stores",
@@ -272,13 +275,14 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
           "memoryCache",
           "memoryTokenStore",
           "sharedLimiter",
-          "LocalLimiter",
           "redisCache",
           "redisTokenStore",
           "redisLimiter",
+          "LocalLimiter",
           "RedisLimiter",
           "redisCommand",
         ],
+        rare: ["LocalLimiter", "RedisLimiter", "redisCommand"],
       },
       {
         slug: "webhooks",
@@ -305,6 +309,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
         lead: "IGDB for a browser through your own server, and for an assistant.",
         read: ["production#from-the-browser", "mcp"],
         items: ["igdbProxy", "createMcpServer", "serveLines", "MCP_PROTOCOL_VERSIONS"],
+        rare: ["serveLines", "MCP_PROTOCOL_VERSIONS"],
       },
       {
         slug: "schema",
@@ -321,6 +326,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
           "SEARCH_KINDS",
           "MAX_BLOCKS",
         ],
+        rare: ["gameLink", "REFERENCE_ENDPOINTS", "REFERENCE_TTL_MS", "SEARCH_KINDS", "MAX_BLOCKS"],
       },
     ],
   },

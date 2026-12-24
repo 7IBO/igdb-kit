@@ -81,6 +81,16 @@
 .prose th {
   white-space: nowrap;
 }
+/* Two codes side by side, each on one line where the column holds them with
+   the words between them. */
+.prose .tw.pair {
+  container-type: inline-size;
+}
+@container (min-width: 680px) {
+  .prose .tw.pair :is(td:first-child, td:last-child) code {
+    white-space: nowrap;
+  }
+}
 @media (max-width: 640px) {
   /* A table of a guide stacks on a phone: each row a block, each cell beside
      the name of its column, so nothing scrolls sideways. Over the cell, the

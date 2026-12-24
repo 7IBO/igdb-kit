@@ -672,7 +672,7 @@ const replaced = Object.fromEntries(
 );
 const guide = withReplaced(readFileSync(guidePath, "utf8"), replaced);
 writeFileSync(guidePath, guide);
-const markdown = igdbMarkdown(guide, {
+const markdown = igdbMarkdown(guide, readFileSync(join(root, "docs/apicalypse.md"), "utf8"), {
   fields: described,
   fixed: REFERENCE_TABLES.map((t) => ({
     endpoint: t.endpoint,

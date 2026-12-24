@@ -237,7 +237,7 @@ export function apicalypse(s: QueryState, field: (n: string) => FieldInfo | unde
 }
 
 type Path = Pick<QueryState, "endpoint" | "returns">;
-const pathOf = (s: Path) => (s.returns === "count" ? `${s.endpoint}/count` : s.endpoint);
+export const pathOf = (s: Path) => (s.returns === "count" ? `${s.endpoint}/count` : s.endpoint);
 const oneLine = (body: string) => body.replace(/\n/g, " ");
 
 export function curlCode(s: Path, body: string) {
