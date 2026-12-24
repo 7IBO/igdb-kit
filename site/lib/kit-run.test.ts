@@ -2,7 +2,7 @@
 // igdb-kit's (toRequest). They must be the same text for every operator.
 import { describe, expect, test } from "bun:test";
 import { createIGDB } from "../../packages/igdb-kit/src/index.ts";
-import { apicalypse, type Consts, constsOf, EMPTY_BODY, sentCode } from "./code";
+import { apicalypse, type Consts, constsOf, EMPTY_BODY, readable, sentCode } from "./code";
 import { kitQuery } from "./kit-run";
 import { opsFor } from "./ops";
 import type { Cond, QueryState } from "./query";
@@ -38,14 +38,14 @@ for (const name of Object.keys(sample)) {
     test(`${name} ${op}`, () => {
       const c: Cond = { id: 1, field: name, op, values: sample[name] ?? [] };
       const s = { ...base, where: [c] };
-      expect(apicalypse(s, field)).toBe(kitQuery(igdb, s, field).toRequest().body.replace(/; /g, ";\n"));
+      expect(apicalypse(s, field)).toBe(readable(kitQuery(igdb, s, field).toRequest().body));
     });
   }
 }
 
 test.each(["list", "first", "count", "total"] as const)("returns %s", (returns) => {
   const s = { ...base, returns };
-  expect(apicalypse(s, field)).toBe(kitQuery(igdb, s, field).toRequest().body.replace(/; /g, ";\n"));
+  expect(apicalypse(s, field)).toBe(readable(kitQuery(igdb, s, field).toRequest().body));
 });
 
 test.each([
@@ -55,7 +55,7 @@ test.each([
   const c: Cond = { id: 1, field: name, op: "named", values };
   const s = { ...base, where: [c] };
   expect(field(name)?.named).toBe(true);
-  expect(apicalypse(s, field)).toBe(kitQuery(igdb, s, field).toRequest().body.replace(/; /g, ";\n"));
+  expect(apicalypse(s, field)).toBe(readable(kitQuery(igdb, s, field).toRequest().body));
 });
 
 test("reference tables are picked by name, not looked up", () => {
@@ -69,6 +69,11 @@ test("a field takes the enum of the table it points to", async () => {
   expect(constOf("platforms", "167")).toEqual({ name: "Platform", key: "PlayStation5" });
   expect(constOf("game_type", "0")?.name).toBe("GameType");
   expect(constOf("rating", "90")).toBeNull();
+  // Written in an address, these are the names of what every object holds.
+  for (const name of ["constructor", "toString", "__proto__"]) {
+    expect(constOf(name, "1")).toBeNull();
+    expect(constOf("platforms", name)).toBeNull();
+  }
 });
 
 describe("sentCode", () => {
@@ -81,6 +86,21 @@ describe("sentCode", () => {
     const code = sentCode("fetch", sent);
     expect(code).toContain('where franchises = (${data1.map((r) => r.id).join(",")})');
     expect(code).not.toContain("(452)");
+  });
+  test("each request has its own names, and the words of a query stay as they are", () => {
+    const hole = ["`$", "{x}`"].join("");
+    const words = `fields id; search "big data res ${hole} \\\\ x"; limit 5;`;
+    const fed = `fields url; where game = (7) & url ~ "data ${hole}"; limit 5;`;
+    const code = sentCode("fetch", [
+      { path: "games", body: words, data: [{ id: 7 }] },
+      { path: "covers", body: fed, data: [] },
+    ]);
+    expect(code).toContain("const res1 = await fetch(");
+    expect(code).toContain("const data2 = await res2.json();");
+    const bodies = [...code.matchAll(/^ {2}body: (.*),$/gm)].map(
+      (m) => new Function("data1", `return ${m[1]}`)([{ id: 7 }]) as string,
+    );
+    expect(bodies).toEqual([words, fed]);
   });
   test("an empty body says what IGDB does with it", () => {
     expect(sentCode("apicalypse", sent)).toContain(EMPTY_BODY);

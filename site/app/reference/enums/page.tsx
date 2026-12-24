@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { Breaks } from "@/components/breaks";
+import { PageLink } from "@/components/client/page-link";
 import { Doc } from "@/components/doc";
 import { Trail } from "@/components/trail";
 import { ENUMS_INTRO, enums } from "@/lib/enums";
@@ -34,9 +34,9 @@ export default async function Page() {
               {all.map((e) => (
                 <tr key={e.name} id={e.name}>
                   <td>
-                    <Link className="mono" href={`/reference/${e.table}`}>
+                    <PageLink className="mono" href={`/reference/${e.table}`}>
                       <Breaks>{e.name}</Breaks>
-                    </Link>
+                    </PageLink>
                   </td>
                   <td>{e.about}</td>
                   <td>{e.values.length}</td>

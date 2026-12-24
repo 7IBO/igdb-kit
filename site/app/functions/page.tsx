@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { PageLink } from "@/components/client/page-link";
 import { Doc } from "@/components/doc";
 import { topicEntries } from "@/lib/functions";
 import { inline } from "@/lib/md";
@@ -32,14 +32,14 @@ export default async function Page() {
           {topics.map((t) => (
             <section key={t.slug} aria-labelledby={t.slug}>
               <h2 id={t.slug}>
-                <Link href={`/functions/${t.slug}`}>{t.title}</Link>
+                <PageLink href={`/functions/${t.slug}`}>{t.title}</PageLink>
               </h2>
               <ul className="fn-ix">
                 {t.list.map((e) => (
                   <li key={e.id}>
-                    <Link href={`/functions/${t.slug}#${e.id}`}>
+                    <PageLink href={`/functions/${t.slug}#${e.id}`}>
                       {e.code ? <code>{e.title}</code> : e.title}
-                    </Link>
+                    </PageLink>
                     {/* biome-ignore lint/security/noDangerouslySetInnerHtml: igdb-kit's own comments */}
                     <span dangerouslySetInnerHTML={{ __html: e.html }} />
                   </li>

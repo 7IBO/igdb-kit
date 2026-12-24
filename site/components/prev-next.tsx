@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { PageLink } from "./client/page-link";
 
 type Page = { title: string; href: string };
 
@@ -7,18 +7,18 @@ export function PrevNext({ label, prev, next }: { label: string; prev?: Page; ne
   return (
     <nav className="pn" aria-label={label}>
       {prev ? (
-        <Link href={prev.href} rel="prev">
+        <PageLink href={prev.href} rel="prev">
           <small>Previous</small>
           {prev.title}
-        </Link>
+        </PageLink>
       ) : (
         next && <span />
       )}
       {next && (
-        <Link href={next.href} rel="next" className="next">
+        <PageLink href={next.href} rel="next" className="next">
           <small>Next</small>
           {next.title}
-        </Link>
+        </PageLink>
       )}
     </nav>
   );

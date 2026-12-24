@@ -65,8 +65,9 @@ describe("the page of an enum", () => {
   test("opens on the rows that hold its first value, or the one of the anchor", () => {
     expect(asked(at("/reference/genres"), page, genres).s).toEqual(genre(5));
     expect(asked(at("/reference/genres#Adventure"), page, genres).s).toEqual(genre(31));
-    // A field or a part of the page is no value.
-    expect(asked(at("/reference/genres#field-slug"), page, genres).s).toEqual(genre(5));
+    // A field or a part of the page is no value, nor an address cut in the middle of a code.
+    for (const part of ["field-slug", "%", "%E0%A4%A"])
+      expect(asked(at(`/reference/genres#${part}`), page, genres).s).toEqual(genre(5));
   });
 
   test("keeps the value in the anchor and the rest in q", () => {
@@ -131,6 +132,11 @@ describe("the page of an enum", () => {
 });
 
 describe("askFor", () => {
+  test("numbers the condition it adds apart from the others", () => {
+    const s = genre(5, { where: [{ id: 1, field: "rating", op: "gte", values: ["80"] }] });
+    expect(askFor(31, s, page, genres).where.map((c) => c.id)).toEqual([2, 1]);
+  });
+
   test("changes the value and keeps the rest of the query", () => {
     const s = genre(5, {
       limit: 50,

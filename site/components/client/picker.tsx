@@ -24,17 +24,9 @@ function texts(r: RefRow) {
   return [...all, ...parts].filter(Boolean);
 }
 
-/** Same rule as igdb-kit's named(): a full match, then up to 5 close names that contain the text. */
-function resolve(rows: RefRow[], name: string) {
-  const w = fold(name);
-  const hit = rows.filter((r) => texts(r).includes(w));
-  if (hit.length) return { ids: hit.map((r) => r.id), suggestions: [] as string[] };
-  const suggestions = rows
-    .filter((r) => texts(r).some((t) => t.includes(w)))
-    .slice(0, 5)
-    .map(rowLabel);
-  return { ids: [] as number[], suggestions };
-}
+/** The rows of a name, by the rule of igdb-kit's named(): a full match. */
+const idsOf = (rows: RefRow[], name: string) =>
+  rows.filter((r) => texts(r).includes(fold(name))).map((r) => r.id);
 
 function short(r: RefRow) {
   if (r.by) return `${r.by} ${rowLabel(r)}`;
@@ -51,16 +43,18 @@ export function RefPicker({
   values,
   onChange,
   noun,
+  error,
   onError,
 }: {
   rows: RefRow[];
   values: string[];
   onChange: (v: string[]) => void;
   noun: string;
+  /** The id of the line that says what is wrong. */
+  error?: string;
   onError: (e: string | null) => void;
 }) {
   const [text, setText] = useState("");
-  const [err, setErr] = useState<{ name: string; suggestions: string[] } | null>(null);
   const w = fold(text);
   // Names that start with the text first, then a word that does, then the rest.
   const score = (r: RefRow) => {
@@ -88,11 +82,13 @@ export function RefPicker({
         ]
       : [{ rows }];
   const found = groups.some((g) => g.rows.length);
-  useEffect(() => onError(err ? `No ${noun} named "${err.name}"` : null), [err, noun, onError]);
+  const type = (t: string) => {
+    setText(t);
+    onError(null);
+  };
   const add = (ids: number[]) => {
     onChange([...values, ...ids.map(String).filter((id) => !values.includes(id))]);
-    setText("");
-    setErr(null);
+    type("");
   };
   return (
     <TokenField
@@ -107,10 +103,7 @@ export function RefPicker({
         };
       })}
       text={text}
-      onText={(t) => {
-        setText(t);
-        setErr(null);
-      }}
+      onText={type}
       choices={groups.flatMap((g) =>
         g.rows.map((r) => ({
           value: String(r.id),
@@ -123,10 +116,10 @@ export function RefPicker({
       onAdd={(v) => add([Number(v)])}
       onRemove={(v) => onChange(values.filter((x) => x !== v))}
       onEnter={() => {
-        const r = resolve(rows, text);
-        if (r.ids.length) add(r.ids);
-        else if (!found) setErr({ name: text.trim(), suggestions: r.suggestions });
-        return r.ids.length > 0;
+        const ids = idsOf(rows, text);
+        if (ids.length) add(ids);
+        else if (!found) onError(`No ${noun} named "${text.trim()}": pick one from the list.`);
+        return ids.length > 0;
       }}
       empty={`No ${noun} holds "${text.trim()}".`}
       // One line per name; the id, which the code uses, shows for the row
@@ -136,13 +129,7 @@ export function RefPicker({
           {c.label}, id <span className="font-mono">{c.value}</span>. Enter adds it.
         </>
       )}
-      error={
-        err && (
-          <div className="err-line" role="alert">
-            No {noun} named &quot;{err.name}&quot;. Pick one from the list.
-          </div>
-        )
-      }
+      error={error}
     />
   );
 }

@@ -131,12 +131,7 @@ export function ResponsePanel() {
       {view === "type" || (!res && !busy && !failed) ? (
         <TypeView endpoint={s.endpoint} raw={raw}>
           {!res && (
-            <button
-              type="button"
-              className="btn sm"
-              aria-disabled={Boolean(blocked) || busy}
-              onClick={() => !blocked && !busy && again()}
-            >
+            <button type="button" className="btn sm" aria-disabled={Boolean(blocked)} onClick={again}>
               <Play /> Try it
             </button>
           )}

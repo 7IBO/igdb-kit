@@ -6,7 +6,23 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createIGDB } from "../../packages/igdb-kit/src/index.ts";
 import { kitQuery } from "./kit-run";
-import { isList, noValue, opApi, opFor, opsFor } from "./ops";
+import {
+  dateBegun,
+  dateText,
+  dayOf,
+  daySeconds,
+  filled,
+  isList,
+  noValue,
+  opApi,
+  opFor,
+  opsFor,
+  secondsOf,
+  startWith,
+  valueError,
+  valuesFor,
+  valueText,
+} from "./ops";
 import type { FieldInfo, QueryState } from "./query";
 
 const WHERE = readFileSync(path.join(import.meta.dir, "../../packages/igdb-kit/src/query/where.ts"), "utf8");
@@ -85,4 +101,69 @@ test("a second value asks for one of them, and a list keeps its operator", () =>
   expect(opFor("ne", ["8", "9"])).toBe("notIn");
   expect(opFor("all", ["8", "9"])).toBe("all");
   expect(opFor("between", ["8", "9"])).toBe("between");
+});
+
+test("what a condition shows as it starts is in the query", () => {
+  for (const type of ["boolean", "string", "integer", "timestamp"])
+    for (const op of opsFor(field(type))) {
+      const values = startWith(field(type), op);
+      // A yes or no shows "true" from the start; the others show an empty field.
+      expect([type, op, values]).toEqual([type, op, type === "boolean" && !noValue(op) ? ["true"] : []]);
+    }
+  expect(filled({ op: "eq", values: startWith(field("boolean"), "eq") })).toBe(true);
+});
+
+test("another operator keeps the values it can take", () => {
+  const companies = field("relation", { array: true, endpoint: "companies", named: true });
+  expect(valuesFor(companies, "any", "none", ["1", "2"])).toEqual(["1", "2"]);
+  expect(valuesFor(companies, "named", "any", ["Nintendo"])).toEqual([]);
+  expect(valuesFor(companies, "any", "named", ["70"])).toEqual([]);
+  expect(valuesFor(field("integer"), "in", "gte", ["1", "2"])).toEqual(["1"]);
+  expect(valuesFor(field("integer"), "gte", "isNull", ["1"])).toEqual([]);
+  expect(valuesFor(field("boolean"), "isNull", "eq", [])).toEqual(["true"]);
+  // The second date alone is kept, in its place.
+  expect(valuesFor(field("timestamp"), "between", "between", ["", "9"])).toEqual(["", "9"]);
+  expect(valuesFor(field("timestamp"), "gte", "between", ["9"])).toEqual(["9"]);
+});
+
+test("a date is typed with digits alone, and every start of one is right", () => {
+  let text = "";
+  for (const digit of "2024013") {
+    text = dateText(text + digit);
+    expect([text, dateBegun(text)]).toEqual([text, true]);
+  }
+  expect(text).toBe("2024-01-3");
+  // Whole, it is a day or it is wrong: nothing more to wait for.
+  expect(dateBegun("2024-02-30")).toBe(false);
+  // Deleted back to the year, its hyphen does not come back.
+  expect(dateText("2024-")).toBe("2024-");
+  expect(dateText("2024")).toBe("2024");
+  for (const wrong of ["31/01/2024", "Jan 2024", "20245-", "2024-013"]) expect(dateBegun(wrong)).toBe(false);
+});
+
+test("a day is one of the calendar", () => {
+  expect(daySeconds("2024-02-29")).toBe(1_709_164_800);
+  expect(dayOf("1709164800")).toBe("2024-02-29");
+  expect(dayOf(String(daySeconds("1962-04-01")))).toBe("1962-04-01");
+  for (const wrong of ["2023-02-29", "2023-02-30", "2024-13-01", "2024-1-1", "", "2024"])
+    expect([wrong, daySeconds(wrong)]).toEqual([wrong, null]);
+  expect(secondsOf("2024-01-01T12:30:00Z")).toBe(1_704_112_200);
+  expect(secondsOf("1704112200")).toBeNull();
+});
+
+test("a value read from an address is one its field can hold", () => {
+  const [date, id] = [field("timestamp"), field("relation", { endpoint: "platforms" })];
+  expect(valueError(date, "gte", "1709164800")).toBeNull();
+  // Seconds no calendar has a day for: they stopped the page.
+  for (const wrong of ["99999999999999", "-99999999999999", "2023-02-30", ""]) {
+    expect(valueError(date, "gte", wrong)).toContain("is not a date");
+    expect(dayOf(wrong)).toBe("");
+  }
+  expect(valueError(field("boolean"), "eq", "maybe")).toContain("neither true nor false");
+  expect(valueError(id, "any", "PS5")).toContain("is not an id");
+  expect(valueError(id, "named", "PS5")).toBeNull();
+  expect(valueText(id, "eq", "007")).toBe("7");
+  expect(valueText(field("integer"), "gte", "-0")).toBe("-0");
+  expect(valueText(id, "named", "007")).toBe("007");
+  expect(valueText(field("string"), "eq", " 007")).toBe(" 007");
 });

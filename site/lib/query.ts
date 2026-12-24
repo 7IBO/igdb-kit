@@ -55,6 +55,8 @@ export type Op =
   | "notNull";
 
 export type Cond = { id: number; field: string; op: Op; values: string[] };
+/** The number of a condition added to these. */
+export const nextId = (where: Cond[]) => Math.max(0, ...where.map((c) => c.id)) + 1;
 export type Returns = "list" | "first" | "count" | "total";
 export type QueryState = {
   endpoint: string;

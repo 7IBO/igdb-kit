@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { Breaks } from "@/components/breaks";
+import { PageLink } from "@/components/client/page-link";
 import type { EnumOf, Opening } from "@/components/client/store";
 import { LinkedFrom } from "@/components/linked-from";
 import { PageTop } from "@/components/page-top";
@@ -101,9 +101,9 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
                 <ul>
                   {adds.slice(0, 4).map((a) => (
                     <li key={a.code}>
-                      <Link href={a.href ?? guideHref(a.guide)}>
+                      <PageLink href={a.href ?? guideHref(a.guide)}>
                         <code className="mono">{a.code}</code>
-                      </Link>{" "}
+                      </PageLink>{" "}
                       {a.text}
                     </li>
                   ))}
@@ -115,24 +115,24 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
                     {adds.slice(4).map((a, i) => (
                       <span key={a.code}>
                         {i ? ", " : ""}
-                        <Link href={a.href ?? guideHref(a.guide)} title={a.text}>
+                        <PageLink href={a.href ?? guideHref(a.guide)} title={a.text}>
                           <code className="mono">{a.code}</code>
-                        </Link>
+                        </PageLink>
                       </span>
                     ))}
                     .
                   </p>
                 )}
-                <Link className="adds-all" href="/guides/compared">
+                <PageLink className="adds-all" href="/guides/compared">
                   igdb-kit and the raw API, side by side
-                </Link>
+                </PageLink>
               </section>
             )
           }
           head={
             <div className="pagehead">
               <PageTop path={`/reference/${endpoint}`}>
-                <Link href="/reference">API reference</Link> / {group}
+                <PageLink href="/reference">API reference</PageLink> / {group}
               </PageTop>
               <h1>{title(endpoint)}</h1>
               <p className="lead">
@@ -151,7 +151,7 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
                     {read.map((x, i) => (
                       <span key={x.href}>
                         {i ? ", " : ""}
-                        <Link href={x.href}>{x.title}</Link>
+                        <PageLink href={x.href}>{x.title}</PageLink>
                       </span>
                     ))}
                   </span>

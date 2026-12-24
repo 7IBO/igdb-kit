@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { PageLink } from "@/components/client/page-link";
 import { Doc } from "@/components/doc";
 import { grouped, guides, slugOf } from "@/lib/guides";
 import { inline } from "@/lib/md";
@@ -28,7 +28,7 @@ export default async function Page() {
               <ul className="fn-ix">
                 {g.guides.map((x) => (
                   <li key={x.slug}>
-                    <Link href={x.path}>{x.title}</Link>
+                    <PageLink href={x.path}>{x.title}</PageLink>
                     {/* biome-ignore lint/security/noDangerouslySetInnerHtml: the package's own llms.txt */}
                     <span dangerouslySetInnerHTML={{ __html: x.html }} />
                   </li>

@@ -37,14 +37,13 @@ export function CodePanel() {
   // as in most API playgrounds.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !blocked && !busy) {
-        e.preventDefault();
-        go();
-      }
+      if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      go();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [blocked, busy, go]);
+  }, [go]);
   const copy = async (text: string, what: "code" | "ai") => {
     try {
       await navigator.clipboard.writeText(text);
@@ -96,13 +95,11 @@ export function CodePanel() {
           className="btn primary"
           // aria-disabled, not disabled: a disabled button drops the focus to
           // the page, and a keyboard user then starts again from the top.
-          aria-disabled={Boolean(blocked) || busy}
+          aria-disabled={Boolean(blocked)}
           aria-busy={busy}
           aria-keyshortcuts="Control+Enter"
           title="Ctrl Enter"
-          onClick={() => {
-            if (!blocked && !busy) go();
-          }}
+          onClick={go}
         >
           <Play /> {busy ? "Running" : "Try it"}
         </button>

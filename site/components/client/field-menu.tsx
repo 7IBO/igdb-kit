@@ -80,6 +80,7 @@ export function FieldMenu({
   const phone = usePhone();
   const [text, setText] = useState("");
   const [all, setAll] = useState<Schema | null>(null);
+  const [lost, setLost] = useState(false);
   // Null until the reader moves: then it is the table `start` names.
   const [moved, setMoved] = useState<{ prefix: string; endpoint: string }[] | null>(null);
   const [active, setActive] = useState(0);
@@ -88,9 +89,12 @@ export function FieldMenu({
   // The highlighted field says what it is in a bubble beside its row, so
   // the list keeps one line per field and no footer.
   const { show, el, close } = useTip("row");
-  useEffect(() => {
-    schema().then(setAll);
-  }, []);
+  const load = () => {
+    setLost(false);
+    schema().then((x) => (x ? setAll(x) : setLost(true)));
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, as the menu opens
+  useEffect(load, []);
   const path = moved ?? (all && start ? linksOf(all, endpoint, start) : []);
   const waiting = !all && (path.length > 0 || Boolean(start));
   const here = path.at(-1) ?? { prefix: "", endpoint };
@@ -474,7 +478,18 @@ export function FieldMenu({
         })}
         {rows.length === 0 && (
           <div className={phone ? sheet.empty : menu.empty}>
-            {waiting ? "Loading the fields" : `No field matches “${text}”.`}
+            {!waiting ? (
+              `No field matches “${text}”.`
+            ) : lost ? (
+              <>
+                The fields could not be read.{" "}
+                <button type="button" className="link-btn" onClick={load}>
+                  Try again
+                </button>
+              </>
+            ) : (
+              "Loading the fields"
+            )}
           </div>
         )}
       </div>

@@ -1,12 +1,12 @@
 "use client";
 import { Dialog } from "@base-ui/react/dialog";
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { followKeyboard, useBackCloses, usePhone } from "@/lib/phone";
 import { find, type Item, marked } from "@/lib/search";
 import { Clear } from "./clear";
 import { Check, Copy, Find } from "./icons";
+import { isFile, PageLink } from "./page-link";
 
 const HEAD: Record<string, string> = {
   Start: "Start",
@@ -178,9 +178,11 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
                     e.preventDefault();
                     setActive((a) => Math.max(a - 1, 0));
                   }
-                  if (e.key === "Enter" && found[active]) {
-                    router.push(found[active].href);
-                    chosen(found[active].href);
+                  const at = e.key === "Enter" && found[active]?.href;
+                  if (at && isFile(at)) location.assign(at);
+                  else if (at) {
+                    router.push(at);
+                    chosen(at);
                   }
                   // With no word selected in the field, there is nothing else to copy.
                   const { selectionStart: from, selectionEnd: to } = e.currentTarget;
@@ -217,7 +219,7 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
                         onMouseMove={() => setActive(n)}
                         ref={n === active ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
                       >
-                        <Link
+                        <PageLink
                           id={`sr-${n}`}
                           role="option"
                           aria-selected={n === active}
@@ -231,7 +233,7 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
                           {TOLD.has(i.kind) && i.also && (i.kind === "Text" || !hits(i.title, marks)) && (
                             <small className="res-snip">{hit(around(i.also, marks), marks)}</small>
                           )}
-                        </Link>
+                        </PageLink>
                         {i.id !== undefined && (
                           // Beside the link, for a pointer: the keyboard has Ctrl C, and the option says the id.
                           <button

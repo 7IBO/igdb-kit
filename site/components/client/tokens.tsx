@@ -8,6 +8,7 @@ import { article } from "@/lib/singular";
 import { menu, sheet } from "../ui/menu";
 import { SheetContent, surface } from "../ui/popover";
 import { Clear } from "./clear";
+import { saidBy } from "./error-line";
 import { Check, Close, Find, Plus } from "./icons";
 
 type Token = { value: string; label: string; title?: string };
@@ -63,7 +64,8 @@ export function TokenField({
   empty: string | null;
   /** Said of the highlighted row, under the list. */
   foot?: (c: Choice) => React.ReactNode;
-  error?: React.ReactNode;
+  /** The id of the line under the field that says what is wrong with it. */
+  error?: string;
 }) {
   const phone = usePhone();
   const [open, setOpen] = useState(false);
@@ -91,7 +93,7 @@ export function TokenField({
         >
           <div className="val">
             {removable}
-            <D.Trigger className="val-add" aria-label={label}>
+            <D.Trigger className="val-add" aria-label={label} {...saidBy(error)}>
               {tags.length ? <Plus /> : `Choose ${article(noun)} ${noun}`}
             </D.Trigger>
           </div>
@@ -139,7 +141,6 @@ export function TokenField({
             </div>
           </SheetContent>
         </D.Root>
-        {error}
       </div>
     );
 
@@ -179,6 +180,7 @@ export function TokenField({
           aria-expanded={open && rows.length > 0}
           aria-controls={id}
           aria-activedescendant={open && cur ? `${id}-${active}` : undefined}
+          {...saidBy(error)}
           onChange={(e) => {
             onText(e.target.value);
             setOpen(true);
@@ -205,11 +207,11 @@ export function TokenField({
           }}
         />
       </div>
-      {error}
       {/* Base UI places the list under the field, or above it when there is
-          no room; the field keeps the focus while the arrows move in it. */}
+          no room; the field keeps the focus while the arrows move in it. A
+          name refused leaves the room to the line that says so. */}
       <P.Root
-        open={open && !error && (rows.length > 0 || Boolean(empty && text.trim()))}
+        open={open && !(error && text.trim()) && (rows.length > 0 || Boolean(empty && text.trim()))}
         onOpenChange={(o, d) => !o && d.reason === "escape-key" && setOpen(false)}
       >
         <P.Portal>

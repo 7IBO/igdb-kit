@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { told } from "@/lib/advice";
 import { OP_LABEL } from "@/lib/ops";
-import { typeHint } from "@/lib/query";
+import { nextId, typeHint } from "@/lib/query";
 import { Chosen } from "./chosen";
 import { WhereRow } from "./condition";
 import { Plus } from "./icons";
@@ -12,24 +12,22 @@ import { Select } from "./select";
 import { useQ } from "./store";
 import { useTip } from "./tip";
 
-let nextId = 100;
-
 export function QueryCard() {
-  const { s, set, of, endpoints, ask, fields, field, read, refused, searchable } = useQ();
+  const { s, set, of, endpoints, ask, fields, field, rev, refused, searchable } = useQ();
   const { hov, el } = useTip();
   const sortable = fields.filter((f) => !f.array && f.type !== "relation" && !f.deprecated);
   const addCond = () => {
     // A new condition is a blank line that asks for its field: nothing
     // enters the query, or the code, until it is filled in.
-    set((q) => ({ ...q, where: [...q.where, { id: nextId++, field: "", op: "eq", values: [] }] }));
+    set((q) => ({ ...q, where: [...q.where, { id: nextId(q.where), field: "", op: "eq", values: [] }] }));
   };
   // Offset and the result's shape stay folded until asked for, or while one
   // of them is set.
   const [more, setMore] = useState(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once, for the query the page opens with, not when a page turns
+  // biome-ignore lint/correctness/useExhaustiveDependencies: for each query an address opens, not when a page turns
   useEffect(() => {
-    if (read && (s.offset > 0 || s.returns !== "list")) setMore(true);
-  }, [read]);
+    if (s.offset > 0 || s.returns !== "list") setMore(true);
+  }, [rev]);
   /** A line's name, which says what the line does. */
   const name = (row: string) => (
     <div className="qf-l">
@@ -46,8 +44,7 @@ export function QueryCard() {
       </h2>
       {refused && (
         <p className="err-line" role="status">
-          The query in this address could not be read: it was cut short, or changed by hand. This is the
-          page&apos;s own query.
+          {refused}
         </p>
       )}
       <div className="qf">

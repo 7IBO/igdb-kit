@@ -1,5 +1,5 @@
 "use client";
-import { highlight } from "@/lib/code";
+import { highlight, readable } from "@/lib/code";
 // The raw view of a Try it that took more than one request: what a
 // developer without igdb-kit would send, one request after the other, each
 // with its Apicalypse body and IGDB's answer. How each one was answered
@@ -56,9 +56,7 @@ export function SentList({
                     <code
                       // biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by highlight()
                       dangerouslySetInnerHTML={{
-                        __html: e.body
-                          ? highlight(e.body.replace(/; /g, ";\n"))
-                          : "(no body: every row counts)",
+                        __html: e.body ? highlight(readable(e.body)) : "(no body: every row counts)",
                       }}
                     />
                   </pre>

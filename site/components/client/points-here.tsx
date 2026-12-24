@@ -1,7 +1,7 @@
 "use client";
-import Link from "next/link";
 import { Fragment } from "react";
 import { article, singular } from "@/lib/singular";
+import { PageLink } from "./page-link";
 import type { Pointed } from "./store";
 
 /** Tables named after the first, before the others are only counted. */
@@ -27,16 +27,16 @@ export function PointsHere({
   return (
     <p className={className}>
       From {article(row)} {row} to its {first.table.replace(/_/g, " ")}: filter{" "}
-      <Link className="mono" href={first.href}>
+      <PageLink className="mono" href={first.href}>
         {first.table}
-      </Link>{" "}
+      </PageLink>{" "}
       on <span className="mono">{first.field}</span>.{others.length > 0 && " The same for "}
       {others.slice(0, SHOWN).map((p, i) => (
         <Fragment key={p.table}>
           {i > 0 && (more > 0 ? ", " : " and ")}
-          <Link className="mono" href={p.href}>
+          <PageLink className="mono" href={p.href}>
             {p.table}
-          </Link>
+          </PageLink>
         </Fragment>
       ))}
       {others.length > 0 && (more > 0 ? ` and ${more} more.` : ".")}

@@ -43,8 +43,7 @@ export const DEMOS: Record<string, Demo> = {
   },
   exclude: {
     find: '.exclude("summary", "storyline", "cover.url")',
-    run: (igdb) =>
-      igdb.games.select("*", "cover.*").exclude("summary", "storyline", "cover.url").limit(2).execute(),
+    run: (igdb) => igdb.games.select("*", "cover.*").exclude("summary", "storyline", "cover.url").execute(),
   },
   combined: {
     find: "g.game_type.in(GameType.MainGame, GameType.Remake, GameType.Remaster)",

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { anchorOf } from "@/lib/address";
 import { Breaks } from "../breaks";
 
 export type Section = {
@@ -44,7 +45,7 @@ export function Toc({ label, of }: { label: string; of: Section[] }) {
       // At the foot of the page the last sections cannot come up to the bar:
       // the one the address names is the one being read, else the last.
       const end = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
-      const named = end && heads.find((h) => h.el?.id === decodeURIComponent(location.hash.slice(1)));
+      const named = end && heads.find((h) => h.el?.id === anchorOf(location));
       const last = named
         ? named
         : end

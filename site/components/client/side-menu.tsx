@@ -1,10 +1,10 @@
 "use client";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DRAWER } from "@/lib/phone";
 import { showLine } from "@/lib/show-line";
 import { Clear } from "./clear";
+import { PageLink } from "./page-link";
 import { searchFor } from "./search";
 import { Sections } from "./sections";
 
@@ -26,7 +26,6 @@ const tops = new Map<string, number>();
  */
 export function SideMenu({ kind, parts }: { kind: string; parts: SidePart[] }) {
   const path = usePathname();
-  const router = useRouter();
   const menu = useRef<HTMLElement>(null);
   const box = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
@@ -90,29 +89,19 @@ export function SideMenu({ kind, parts }: { kind: string; parts: SidePart[] }) {
 
   const kept = (links: SideLink[]) =>
     links.filter((l) => !word || `${l.label} ${l.also ?? ""}`.toLowerCase().includes(word));
-  const line = (l: SideLink, again?: boolean) => {
-    // A page is asked for when the pointer or the focus comes on its line. Next.js asks for every line
-    // in sight otherwise: some forty requests a page seen, each one counted by the host.
-    const ahead = () => {
-      if (l.href !== path) router.prefetch(l.href);
-    };
-    return (
-      <Link
-        key={l.href}
-        href={l.href}
-        prefetch={false}
-        aria-current={l.href === path && !again ? "page" : undefined}
-        onPointerEnter={ahead}
-        onFocus={ahead}
-        onNavigate={() => {
-          chosen.current = l.href;
-          if (l.href === path) window.scrollTo(0, 0);
-        }}
-      >
-        {l.label}
-      </Link>
-    );
-  };
+  const line = (l: SideLink, again?: boolean) => (
+    <PageLink
+      key={l.href}
+      href={l.href}
+      aria-current={l.href === path && !again ? "page" : undefined}
+      onNavigate={() => {
+        chosen.current = l.href;
+        if (l.href === path) window.scrollTo(0, 0);
+      }}
+    >
+      {l.label}
+    </PageLink>
+  );
   const none = !parts.some((p) => !p.again && [p, ...(p.groups ?? [])].some((g) => kept(g.links).length));
   return (
     <aside className="side" aria-label="Pages" ref={menu} data-filtering={word ? "" : undefined}>

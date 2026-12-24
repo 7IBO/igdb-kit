@@ -39,10 +39,12 @@ export type Consts = Record<string, { name: string; keys: Record<string, string>
  * takes that of the table it points to (`game_type` that of `game_types`).
  */
 export function constsOf(consts: Consts, field: (n: string) => FieldInfo | undefined): ConstOf {
+  // A field and an id come from an address: "constructor" is a key of every object.
+  const own = <T>(of: Record<string, T>, key: string) => (Object.hasOwn(of, key) ? of[key] : undefined);
   return (f, id) => {
-    const t = consts[field(f)?.endpoint ?? f] ?? consts[f];
-    const key = t?.keys[id];
-    return t && key ? { name: t.name, key } : null;
+    const t = own(consts, field(f)?.endpoint ?? f) ?? own(consts, f);
+    const key = t && own(t.keys, id);
+    return key ? { name: t.name, key } : null;
   };
 }
 
@@ -137,13 +139,19 @@ export function kitCode(s: QueryState, field: (n: string) => FieldInfo | undefin
   return [...imports, ...(imports.length ? [""] : []), head, ...lines].join("\n");
 }
 
-/** The Apicalypse body sent to IGDB: values of linked fields are already ids. */
+/** A request's body as it is read: a clause a line, and a space after each field. */
+export const readable = (body: string) =>
+  body
+    .replace(/; (?=(?:fields|exclude|search|where|sort|limit|offset) )/g, ";\n")
+    .replace(/^fields [^;]*/, (list) => list.replace(/,(?=\S)/g, ", "));
+
+/** The Apicalypse body sent to IGDB, as readable() writes it: values of linked fields are already ids. */
 export function apicalypse(s: QueryState, field: (n: string) => FieldInfo | undefined) {
   const parts: string[] = [];
   // As igdb-kit writes it: IGDB always sends the id, so it is not asked for,
   // and with no field at all, the rows hold their id alone.
   const asked = s.select.filter((f) => f !== "id");
-  if (s.returns !== "count" && asked.length) parts.push(`fields ${asked.join(",")};`);
+  if (s.returns !== "count" && asked.length) parts.push(`fields ${asked.join(", ")};`);
   const conds = s.where.filter(filled);
   // One of igdb-kit's filters writes several conditions, held together.
   const held = (text: string) => (conds.length > 1 ? `(${text})` : text);
@@ -226,29 +234,57 @@ export function apicalypse(s: QueryState, field: (n: string) => FieldInfo | unde
   return parts.join("\n");
 }
 
-export function curlCode(s: QueryState, body: string) {
-  const path = s.returns === "count" ? `${s.endpoint}/count` : s.endpoint;
+type Path = Pick<QueryState, "endpoint" | "returns">;
+const pathOf = (s: Path) => (s.returns === "count" ? `${s.endpoint}/count` : s.endpoint);
+const oneLine = (body: string) => body.replace(/\n/g, " ");
+
+export function curlCode(s: Path, body: string) {
   return [
-    `curl https://api.igdb.com/v4/${path} \\`,
+    `curl https://api.igdb.com/v4/${pathOf(s)} \\`,
     `  -H "Client-ID: $TWITCH_CLIENT_ID" \\`,
     `  -H "Authorization: Bearer $IGDB_TOKEN" \\`,
-    `  -d '${body.replace(/\n/g, " ").replace(/'/g, "'\\''")}'`,
+    `  -d '${oneLine(body).replace(/'/g, "'\\''")}'`,
   ].join("\n");
 }
 
-export function fetchCode(s: QueryState, body: string) {
-  const path = s.returns === "count" ? `${s.endpoint}/count` : s.endpoint;
+/** `n` is the number of a request among several, `text` its body when it is more than a plain string. */
+export function fetchCode(s: Path, body: string, n = "", text = JSON.stringify(oneLine(body))) {
   return [
-    `const res = await fetch("https://api.igdb.com/v4/${path}", {`,
+    `const res${n} = await fetch("https://api.igdb.com/v4/${pathOf(s)}", {`,
     `  method: "POST",`,
     `  headers: {`,
     `    "Client-ID": process.env.TWITCH_CLIENT_ID ?? "",`,
     `    Authorization: \`Bearer \${process.env.IGDB_TOKEN}\`,`,
     `  },`,
-    `  body: ${JSON.stringify(body.replace(/\n/g, " "))},`,
+    `  body: ${text},`,
     `});`,
-    `const data = await res.json();`,
+    `const data${n} = await res${n}.json();`,
   ].join("\n");
+}
+
+/** A text inside a template literal. */
+const inTemplate = (text: string) => text.replace(/[\\`]|\$(?=\{)/g, "\\$&");
+
+/**
+ * The body of a request as a template literal, when it holds a list of ids
+ * that an earlier answer gave: read from that answer, the code still works
+ * for another name than the one tried.
+ */
+function fedBody(body: string, before: { data?: unknown }[]): string | undefined {
+  const idsOf = (d: unknown) =>
+    Array.isArray(d) ? d.map((r) => (r as { id?: number }).id).filter((n) => typeof n === "number") : [];
+  let fed = false;
+  // Every second piece is a list of ids.
+  const parts = oneLine(body).split(/\(([\d,]+)\)/);
+  const text = parts.map((part, i) => {
+    if (i % 2 === 0) return inTemplate(part);
+    const want = part.split(",").map(Number).sort().join(",");
+    const at = before.findIndex((e) => idsOf(e.data).sort().join(",") === want);
+    if (at < 0) return `(${part})`;
+    fed = true;
+    return `(\${data${at + 1}.map((r) => r.id).join(",")})`;
+  });
+  return fed ? `\`${text.join("")}\`` : undefined;
 }
 
 /**
@@ -260,29 +296,17 @@ export function sentCode(
   tab: "apicalypse" | "curl" | "fetch",
   sent: { path: string; body: string; data?: unknown }[],
 ) {
-  const idsOf = (d: unknown) =>
-    Array.isArray(d) ? d.map((r) => (r as { id?: number }).id).filter((n) => typeof n === "number") : [];
   return sent
     .map((r, i) => {
       const head = `${tab === "curl" ? "#" : "//"} ${i + 1}. POST /${r.path}`;
-      const s = {
+      const s: Path = {
         endpoint: r.path.replace(/\/count$/, ""),
         returns: r.path.endsWith("/count") ? "count" : "list",
       };
-      const body = r.body.replace(/; /g, ";\n");
+      const body = readable(r.body);
       if (tab === "apicalypse") return `${head}\n${body || EMPTY_BODY}`;
-      if (tab === "curl") return `${head}\n${curlCode(s as QueryState, body)}`;
-      let code = fetchCode(s as QueryState, body).replace(/\b(res|data)\b/g, `$1${i + 1}`);
-      // A list of ids that an earlier answer gave is read from that answer,
-      // so the code still works for another name than the one tried.
-      const flat = r.body.replace(/\n/g, " ");
-      const fed = flat.replace(/\(([\d,]+)\)/g, (all, list: string) => {
-        const want = list.split(",").map(Number).sort().join(",");
-        const j = sent.slice(0, i).findIndex((e) => idsOf(e.data).sort().join(",") === want);
-        return j < 0 ? all : `(\${data${j + 1}.map((r) => r.id).join(",")})`;
-      });
-      if (fed !== flat) code = code.replace(/ {2}body: ".*",/, `  body: \`${fed.replace(/`/g, "\\`")}\`,`);
-      return `${head}\n${code}`;
+      if (tab === "curl") return `${head}\n${curlCode(s, body)}`;
+      return `${head}\n${fetchCode(s, body, String(i + 1), fedBody(body, sent.slice(0, i)))}`;
     })
     .join("\n\n");
 }

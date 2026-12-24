@@ -2,9 +2,8 @@
 // fields of linked tables, and the reference tables shipped with igdb-kit
 // (both written by scripts/prebuild.ts).
 import type { Consts } from "./code";
-import type { FieldInfo } from "./query";
-
-const load = (path: string): Promise<unknown> => fetch(`/${path}`).then((r) => (r.ok ? r.json() : null));
+import type { Schema } from "./links";
+import { once } from "./once";
 
 type Row = [
   string,
@@ -21,50 +20,46 @@ type Row = [
   number,
   number,
 ];
-let schemaP: Promise<Record<string, FieldInfo[]>> | null = null;
-export function schema() {
-  schemaP ??= load("schema.json")
-    .then((raw) => raw as Record<string, Row[]>)
-    .then((raw) =>
-      Object.fromEntries(
-        Object.entries(raw).map(([e, list]) => [
-          e,
-          list.map(
-            ([
-              name,
-              type,
-              array,
-              endpoint,
-              description,
-              deprecated,
-              named,
-              filled,
-              advice,
-              use,
-              lists,
-              bytes,
-              empty,
-            ]) => ({
-              name,
-              type,
-              array: array === 1,
-              endpoint: endpoint || undefined,
-              description,
-              deprecated: deprecated === 1,
-              named: named === 1,
-              filled: filled || undefined,
-              advice: advice || undefined,
-              use: use || undefined,
-              lists: lists || undefined,
-              bytes: bytes || undefined,
-              empty: empty === 1,
-            }),
-          ),
-        ]),
-      ),
-    );
-  return schemaP;
-}
+export const schema = once(
+  "schema.json",
+  (raw: Record<string, Row[]>): Schema =>
+    Object.fromEntries(
+      Object.entries(raw).map(([e, list]) => [
+        e,
+        list.map(
+          ([
+            name,
+            type,
+            array,
+            endpoint,
+            description,
+            deprecated,
+            named,
+            filled,
+            advice,
+            use,
+            lists,
+            bytes,
+            empty,
+          ]) => ({
+            name,
+            type,
+            array: array === 1,
+            endpoint: endpoint || undefined,
+            description,
+            deprecated: deprecated === 1,
+            named: named === 1,
+            filled: filled || undefined,
+            advice: advice || undefined,
+            use: use || undefined,
+            lists: lists || undefined,
+            bytes: bytes || undefined,
+            empty: empty === 1,
+          }),
+        ),
+      ]),
+    ),
+);
 
 /** The order of a list of names: "PlayStation 2" before "PlayStation 10", "_3DO" among the figures. */
 export const az = new Intl.Collator("en", { numeric: true, ignorePunctuation: true });
@@ -79,17 +74,9 @@ export type RefRow = {
   top?: number;
   [k: string]: unknown;
 };
-let refP: Promise<Record<string, RefRow[]>> | null = null;
-export function refTables() {
-  refP ??= load("ref.json") as Promise<Record<string, RefRow[]>>;
-  return refP;
-}
-let constP: Promise<Consts> | null = null;
+export const refTables = once<Record<string, RefRow[]>>("ref.json");
 /** igdb-kit's enums, by reference table: ImageType.MainCover is image_types 8. */
-export function constants() {
-  constP ??= load("consts.json") as Promise<Consts>;
-  return constP;
-}
+export const constants = once<Consts>("consts.json");
 const LABELS = [
   "name",
   "type",

@@ -1,6 +1,6 @@
 "use client";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { PageLink } from "./page-link";
 
 /** The section of a page; a wrong address belongs to none, but keeps the mark of the one it starts with. */
 const sectionOf = (path: string | null) =>
@@ -11,14 +11,14 @@ export function Sections({ reference, className }: { reference: string; classNam
   const path = usePathname();
   const at = sectionOf(path);
   const link = (section: string, href: string, label: string) => (
-    <Link
+    <PageLink
       href={href}
       aria-current={at === section ? "page" : undefined}
       // Next.js does nothing for the page already open: it goes back to its top, as any link would.
       onNavigate={() => href === path && window.scrollTo(0, 0)}
     >
       {label}
-    </Link>
+    </PageLink>
   );
   return (
     <nav className={className} aria-label="Sections">

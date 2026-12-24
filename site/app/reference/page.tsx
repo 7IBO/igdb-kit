@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { Breaks } from "@/components/breaks";
+import { PageLink } from "@/components/client/page-link";
 import { PageTop } from "@/components/page-top";
 import { allEndpoints, leads, mostUsed, sideGroups, title } from "@/lib/schema";
 import { INDEX } from "@/lib/seo";
@@ -19,7 +19,7 @@ const File = ({ of }: { of: string }) => (
 export default async function Page() {
   const row = (e: string) => (
     <li key={e}>
-      <Link href={`/reference/${e}`}>{title(e)}</Link>{" "}
+      <PageLink href={`/reference/${e}`}>{title(e)}</PageLink>{" "}
       <code>
         <Breaks>{e}</Breaks>
       </code>
@@ -33,7 +33,7 @@ export default async function Page() {
         <h1>API reference</h1>
         <p>
           The {allEndpoints.length} endpoints of IGDB, each with its fields, its links and a query to run. The
-          ids of genres, platforms and statuses are in <Link href="/reference/enums">Enums</Link>.
+          ids of genres, platforms and statuses are in <PageLink href="/reference/enums">Enums</PageLink>.
         </p>
         <p>
           All of them in one file: <File of="igdb.md" /> for an assistant, <File of="openapi.json" /> (OpenAPI

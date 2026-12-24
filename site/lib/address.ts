@@ -5,7 +5,7 @@
 // short, and the same one the search and the guides link to.
 
 import { filled } from "./ops";
-import { type Cond, checkState, type Op, type QueryState } from "./query";
+import { type Cond, checkState, nextId, type Op, type QueryState } from "./query";
 
 /** A value of an enum. */
 export type Value = {
@@ -31,9 +31,16 @@ export type EnumUse = {
   uses: Use[];
 };
 
+/** The part of a page an address names. A "%" typed by hand is no code, and names none. */
+export function anchorOf({ hash }: { hash: string }): string {
+  try {
+    return decodeURIComponent(hash.slice(1));
+  } catch {
+    return "";
+  }
+}
 /** The value an address names by its anchor. */
-export const valueAt = (url: URL, of: EnumUse) =>
-  of.values.find((v) => v.key === decodeURIComponent(url.hash.slice(1)))?.id;
+export const valueAt = (url: URL, of: EnumUse) => of.values.find((v) => v.key === anchorOf(url))?.id;
 const rowsFor = (of: EnumUse, id: number) =>
   of.uses.find((u) => u.only?.includes(id)) ?? of.uses.find((u) => !u.only) ?? of.uses[0];
 /** The conditions without the numbers the form keeps them by, nor those still being filled in. */
@@ -52,7 +59,7 @@ export function askFor(id: number, s: QueryState, openings: QueryState[], of: En
   const from = s.endpoint === use?.endpoint ? s : openings.find((o) => o.endpoint === use?.endpoint);
   if (!use || !from) return s;
   const at = from.where.findIndex((c) => c.field === use.field);
-  const number = at < 0 ? Math.max(0, ...from.where.map((c) => c.id)) + 1 : (from.where[at]?.id ?? 1);
+  const number = from.where[at]?.id ?? nextId(from.where);
   const cond: Cond = { id: number, field: use.field, op: use.op, values: [String(id)] };
   const where = at < 0 ? [cond, ...from.where] : from.where.with(at, cond);
   return { ...from, where, offset: 0 };

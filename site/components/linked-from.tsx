@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { enumOf } from "@/lib/enums";
 import { type Pointing, rowsHref } from "@/lib/links";
 import { relations } from "@/lib/schema";
 import { Breaks } from "./breaks";
+import { PageLink } from "./client/page-link";
 import { PointsHere } from "./client/points-here";
 import type { Pointed } from "./client/store";
 
@@ -27,9 +27,9 @@ export async function LinkedFrom({ endpoint, pointing }: { endpoint: string; poi
     >
       {of.map((p) => (
         <div className="rel" key={name(p)}>
-          <Link href={sample ? rowsHref(p, sample.id) : `/reference/${p.table}#field-${p.field}`}>
+          <PageLink href={sample ? rowsHref(p, sample.id) : `/reference/${p.table}#field-${p.field}`}>
             <Breaks>{name(p)}</Breaks>
-          </Link>
+          </PageLink>
         </div>
       ))}
     </div>

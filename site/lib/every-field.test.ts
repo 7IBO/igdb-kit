@@ -3,7 +3,7 @@
 // the builder offers for it, must give the same text.
 import { expect, test } from "bun:test";
 import { createIGDB } from "../../packages/igdb-kit/src/index.ts";
-import { apicalypse } from "./code";
+import { apicalypse, readable } from "./code";
 import { kitQuery } from "./kit-run";
 import { KIT_FILTERS, noValue, opsFor } from "./ops";
 import type { FieldInfo, Op, QueryState } from "./query";
@@ -47,7 +47,7 @@ test("every field and operator gives igdb-kit's own Apicalypse", () => {
           offset: 5,
           returns: returns[n++ % returns.length] ?? "list",
         };
-        const kit = kitQuery(igdb, s, field).toRequest().body.replace(/; /g, ";\n");
+        const kit = readable(kitQuery(igdb, s, field).toRequest().body);
         if (apicalypse(s, field) !== kit) wrong.push(`${endpoint}.${f.name} ${op}: ${kit}`);
       }
   }
@@ -58,7 +58,7 @@ test("every field and operator gives igdb-kit's own Apicalypse", () => {
 
 const text = (s: QueryState) => {
   const field = (n: string) => fieldOf(s.endpoint, n);
-  return [apicalypse(s, field), kitQuery(igdb, s, field).toRequest().body.replace(/; /g, ";\n")];
+  return [apicalypse(s, field), readable(kitQuery(igdb, s, field).toRequest().body)];
 };
 const base = { select: ["name"], sort: null, limit: 10, offset: 0, returns: "list" as const };
 

@@ -1,11 +1,11 @@
 "use client";
-import Link from "next/link";
 import { Fragment, useState } from "react";
 import { counts, told } from "@/lib/advice";
 import type { Held } from "@/lib/enums";
 import type { FieldInfo } from "@/lib/query";
 import { Breaks, Words } from "../breaks";
 import { Clear } from "./clear";
+import { PageLink } from "./page-link";
 import { Seg } from "./seg";
 import { useQ } from "./store";
 import { type Hov, useTip } from "./tip";
@@ -32,9 +32,9 @@ function typeOf(f: FieldInfo, hov: Hov) {
     return (
       <>
         {f.array ? "array of " : ""}
-        <Link className="tl name" href={`/reference/${f.endpoint}`} {...hov(tip, false)}>
+        <PageLink className="tl name" href={`/reference/${f.endpoint}`} {...hov(tip, false)}>
           <Breaks>{f.endpoint as string}</Breaks>
-        </Link>
+        </PageLink>
       </>
     );
   }

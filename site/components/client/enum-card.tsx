@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useState } from "react";
 import type { Value } from "@/lib/address";
 import { fold } from "@/lib/fold";
@@ -9,6 +8,7 @@ import { Breaks } from "../breaks";
 import { Clear } from "./clear";
 import { CopyNames } from "./copy-names";
 import { SortedBy } from "./icons";
+import { PageLink } from "./page-link";
 import { Seg } from "./seg";
 import { Select } from "./select";
 import { type EnumOf, useQ } from "./store";
@@ -92,7 +92,7 @@ function Card({ of }: { of: EnumOf }) {
             </span>{" "}
             enum
           </h2>
-          <Link href="/reference/enums">All enums</Link>
+          <PageLink href="/reference/enums">All enums</PageLink>
         </div>
         <p className="sub">
           Write{" "}

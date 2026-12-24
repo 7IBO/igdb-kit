@@ -10,16 +10,16 @@ import { type Place, placeIn } from "./json-place";
 import { useQ } from "./store";
 
 /**
- * The last answers, by table: Back gives a page its query again, and this its
- * answer. In memory only, five tables at most.
+ * The last answers, by query: Back gives a page its query again, and this its
+ * answer. In memory only, five at most.
  */
-const answers = new Map<string, { res: Result; at: QueryState }>();
+const answers = new Map<string, Result>();
 const KEPT = 5;
-const same = (q: QueryState) => JSON.stringify({ ...q, where: q.where.map(({ id: _id, ...c }) => c) });
+const keyOf = (q: QueryState) => JSON.stringify({ ...q, where: q.where.map(({ id: _id, ...c }) => c) });
 
 /** `onAnswer` hears of each answer as it comes on screen, one brought back included. */
 export function useRun(panel: React.RefObject<HTMLElement | null>, onAnswer: (r: Result) => void) {
-  const { s, read, linked, ran, setBusy, setLastRun, blocked } = useQ();
+  const { s, rev, linked, ran, setBusy, setLastRun, blocked } = useQ();
   // Null before Try it, when the panel shows the type the query returns: rows
   // kept from the build would read as an answer the visitor did not ask for.
   const [res, setRes] = useState<Result | null>(null);
@@ -37,14 +37,26 @@ export function useRun(panel: React.RefObject<HTMLElement | null>, onAnswer: (r:
     setPlace(placeIn(panel.current, path));
   };
 
+  // Runs are numbered: an answer that comes after another run began is left aside.
+  const turn = useRef(0);
+  /** The query being asked, which is not asked twice. */
+  const asking = useRef<string | null>(null);
+
   const show = (r: Result, q: QueryState) => {
     setRes(r);
     setAt(q);
+    setFailed(null);
+    setHeavy(false);
     setLastRun({ for: JSON.stringify(q), sent: r.sent });
     onAnswer(r);
   };
   const go = useEffectEvent((opening = false) => {
     const q = s;
+    const key = keyOf(q);
+    if (blocked || asking.current === key) return;
+    const n = ++turn.current;
+    const late = () => n !== turn.current;
+    asking.current = key;
     setBusy(true);
     setFailed(null);
     setHeavy(false);
@@ -58,42 +70,53 @@ export function useRun(panel: React.RefObject<HTMLElement | null>, onAnswer: (r:
       });
     runLive(q)
       .then((r) => {
+        answers.delete(key);
+        answers.set(key, r);
+        if (answers.size > KEPT) answers.delete(answers.keys().next().value as string);
+        if (late()) return;
         setPlace(placeIn(panel.current, next.current));
         next.current = null;
-        answers.delete(q.endpoint);
-        answers.set(q.endpoint, { res: r, at: q });
-        if (answers.size > KEPT) answers.delete(answers.keys().next().value as string);
         show(r, q);
       })
       .catch((e: Error) => {
+        if (late()) return;
         next.current = null;
         setRes(null);
         setFailed(e.message || "The request failed.");
         setHeavy(e instanceof TooHeavy);
       })
-      .finally(() => setBusy(false));
+      .finally(() => {
+        if (late()) return;
+        asking.current = null;
+        setBusy(false);
+      });
   });
-  const asked = useRef(false);
   useEffect(() => {
-    if (!ran) return;
-    asked.current = true;
-    go();
+    if (ran) go();
   }, [ran]);
 
-  // Back on the page: the answer it had, when the query is still its own.
-  // A link that holds a query was sent to show its answer, so it runs as the
-  // page opens. Not when it cannot run, when the page warns that it is heavy,
-  // or in a tab nobody looks at yet. A page opened on its own query still
-  // waits for Try it.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once, for the query the page opens with
+  // Back to a query: the answer it had. A link that holds a query was sent to
+  // show its answer, so it runs by itself. Not when it cannot run, when the
+  // page warns that it is heavy, or in a tab nobody looks at yet. A page
+  // opened on its own query still waits for Try it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each query that takes the place of the form's
   useEffect(() => {
-    if (!read || res) return;
-    const kept = answers.get(s.endpoint);
-    if (kept && same(kept.at) === same(s)) return show(kept.res, s);
+    if (!rev) return;
+    const kept = answers.get(keyOf(s));
+    if (kept) {
+      turn.current++;
+      asking.current = null;
+      next.current = null;
+      setBusy(false);
+      setPlace(placeIn(panel.current, null));
+      return show(kept, s);
+    }
     if (!linked || blocked) return;
+    const before = turn.current;
     let off = false;
     const start = () => {
-      if (off || asked.current || document.visibilityState !== "visible") return;
+      // Try it was pressed in the meantime: its answer is on its way, or there.
+      if (off || turn.current !== before || document.visibilityState !== "visible") return;
       stop();
       go(true);
     };
@@ -107,7 +130,7 @@ export function useRun(panel: React.RefObject<HTMLElement | null>, onAnswer: (r:
       start();
     });
     return stop;
-  }, [read]);
+  }, [rev]);
 
   return { res, at, failed, heavy, waits, place, hold };
 }

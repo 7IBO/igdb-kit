@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -8,6 +7,7 @@ import type { Item } from "@/lib/search";
 import { showLine } from "@/lib/show-line";
 import { Hub, Menu } from "./icons";
 import { KeyButton } from "./key";
+import { PageLink } from "./page-link";
 import { Search } from "./search";
 import { Sections } from "./sections";
 
@@ -28,7 +28,13 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
     s.tabIndex = -1;
     s.focus({ preventScroll: true });
     showLine(s);
+    // The line of the page already open changes no page: it closes the menu itself.
+    const chosen = (e: MouseEvent) => {
+      if ((e.target as Element).closest("a")?.pathname === location.pathname) setSide(false);
+    };
+    s.addEventListener("click", chosen);
     return () => {
+      s.removeEventListener("click", chosen);
       s.removeAttribute("data-open");
       document.documentElement.removeAttribute("data-side");
       main?.removeAttribute("inert");
@@ -75,14 +81,14 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
           />,
           document.body,
         )}
-      <Link className="brand" href="/">
+      <PageLink className="brand" href="/">
         igdb-kit
-      </Link>
+      </PageLink>
       {/* One set of docs, the latest: the version leads to what it changed. It
           becomes a menu with the second one, a line per minor and no more. */}
-      <Link className="ver" href="/changelog" aria-label={`v${version}, changelog`}>
+      <PageLink className="ver" href="/changelog" aria-label={`v${version}, changelog`}>
         v{version}
-      </Link>
+      </PageLink>
       <Sections reference="/reference/games" />
       <span className="grow" />
       {/* Drawn on every page and shown by the styles where a table can be

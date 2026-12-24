@@ -1,5 +1,6 @@
 "use client";
 import { NumberField } from "@base-ui/react/number-field";
+import { saidBy } from "./error-line";
 import { Minus, Plus } from "./icons";
 
 /** A choice between a few values, shown side by side: a radio group. */
@@ -11,7 +12,8 @@ export function Seg<T extends string>({
   disabled,
 }: {
   options: [T, string][];
-  value: T;
+  /** None before the first choice. */
+  value: T | undefined;
   onChange: (v: T) => void;
   label: string;
   disabled?: boolean;
@@ -38,7 +40,7 @@ export function Seg<T extends string>({
           type="button"
           role="radio"
           aria-checked={v === value}
-          tabIndex={v === value ? 0 : -1}
+          tabIndex={v === (value ?? options[0]?.[0]) ? 0 : -1}
           disabled={disabled}
           onClick={() => onChange(v)}
           onKeyDown={(e) => move(e, i)}
@@ -63,6 +65,7 @@ export function Stepper({
   step = 1,
   label,
   disabled,
+  error,
 }: {
   value: number | null;
   onChange: (n: number) => void;
@@ -71,6 +74,8 @@ export function Stepper({
   step?: number;
   label: string;
   disabled?: boolean;
+  /** The id of the line that says what is wrong with it. */
+  error?: string;
 }) {
   return (
     <NumberField.Root
@@ -86,7 +91,7 @@ export function Stepper({
         <NumberField.Decrement aria-label={`Less ${label}`}>
           <Minus />
         </NumberField.Decrement>
-        <NumberField.Input aria-label={label} />
+        <NumberField.Input aria-label={label} {...saidBy(error)} />
         <NumberField.Increment aria-label={`More ${label}`}>
           <Plus />
         </NumberField.Increment>

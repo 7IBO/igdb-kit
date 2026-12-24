@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { told } from "@/lib/advice";
 import { cn } from "@/lib/cn";
 import {
@@ -8,19 +8,23 @@ import {
   noValue,
   OP_HELP,
   OP_LABEL,
-  oneValue,
   opApi,
   opFor,
   opNote,
   opsFor,
   splitList,
+  startWith,
   valueError,
+  valuesFor,
+  valueText,
 } from "@/lib/ops";
 import { type Cond, type Op, typeHint } from "@/lib/query";
 import { singular } from "@/lib/singular";
 import { Breaks } from "../breaks";
 import { control, fieldMenu } from "../ui/menu";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
+import { DateInputs } from "./dates";
+import { ErrorLine, saidBy } from "./error-line";
 import { FieldMenu } from "./field-menu";
 import { Close, Down } from "./icons";
 import { NamePicker, RefPicker } from "./picker";
@@ -29,17 +33,15 @@ import { Select } from "./select";
 import { useQ } from "./store";
 import { useTip } from "./tip";
 
-function toDate(v: string) {
-  const n = Number(v);
-  return Number.isFinite(n) && v ? new Date(n * 1000).toISOString().slice(0, 10) : "";
-}
-
 function ValueEditor({
   c,
+  error,
   onChange,
   onError,
 }: {
   c: Cond;
+  /** The id of the line that says what is wrong with the value, while something is. */
+  error?: string;
   onChange: (v: string[]) => void;
   onError: (e: string | null) => void;
 }) {
@@ -54,6 +56,7 @@ function ValueEditor({
         values={c.values}
         onChange={onChange}
         noun={singular(f.endpoint).replace(/_/g, " ")}
+        error={error}
         onError={onError}
       />
     );
@@ -66,44 +69,24 @@ function ValueEditor({
           ["true", "true"],
           ["false", "false"],
         ]}
-        value={(c.values[0] as "true" | "false") ?? "true"}
-        onChange={(v) => onChange([v])}
-      />
-    );
-  if (f.type === "timestamp") {
-    const secs = (d: string) => (d ? String(Math.floor(Date.parse(`${d}T00:00:00Z`) / 1000)) : "");
-    // Typed as igdb-kit takes it, year first: the same text in the field
-    // and in the code, whatever the browser's language.
-    const date = (i: number, label: string) => (
-      <input
-        className="date"
-        aria-label={`${c.field} ${label}, year-month-day`}
-        placeholder="2024-01-01"
-        inputMode="numeric"
-        maxLength={10}
-        defaultValue={toDate(c.values[i] ?? "")}
-        onChange={(e) => {
-          const t = e.target.value.trim();
-          const ok = /^\d{4}-\d{2}-\d{2}$/.test(t) && !Number.isNaN(Date.parse(`${t}T00:00:00Z`));
-          onError(t && !ok ? `"${t}" is not a date: write it year-month-day, as 2024-01-01` : null);
-          const v = [...c.values];
-          v[i] = ok ? secs(t) : "";
-          onChange(v[0] ? v.slice(0, c.op === "between" ? 2 : 1) : []);
+        value={c.values[0] as "true" | "false"}
+        onChange={(v) => {
+          onError(null);
+          onChange([v]);
         }}
       />
     );
+  if (f.type === "timestamp")
     return (
-      <div className="val gap-2">
-        {date(0, c.op === "between" ? "from" : "date")}
-        {c.op === "between" && (
-          <>
-            <span className="text-muted-foreground">to</span>
-            {date(1, "to, excluded")}
-          </>
-        )}
-      </div>
+      <DateInputs
+        name={c.field}
+        values={c.values}
+        two={c.op === "between"}
+        error={error}
+        onChange={onChange}
+        onError={onError}
+      />
     );
-  }
   if ((f.type === "number" || f.type === "integer") && !isList(c.op)) {
     return (
       <Stepper
@@ -111,7 +94,11 @@ function ValueEditor({
         value={c.values[0] === undefined ? null : Number(c.values[0])}
         min={-Infinity}
         step={f.name.includes("rating") && !f.name.includes("count") ? 5 : 1}
-        onChange={(n) => onChange([String(n)])}
+        error={error}
+        onChange={(n) => {
+          onError(null);
+          onChange([String(n)]);
+        }}
       />
     );
   }
@@ -135,14 +122,17 @@ function ValueEditor({
         placeholder={
           ids ? (isList(c.op) ? `${f.endpoint ? "ids" : "numbers"}, separated by commas` : "an id") : "value"
         }
-        inputMode={ids ? "numeric" : undefined}
+        // A phone's keyboard of digits has no comma.
+        inputMode={ids && !isList(c.op) ? "numeric" : undefined}
         defaultValue={ids || isList(c.op) ? joinList(c.values) : c.values[0]}
         onChange={(e) => {
-          const list = ids || isList(c.op) ? splitList(e.target.value) : [e.target.value];
-          const bad = ids ? list.map((x) => valueError(f, c.op, x)).find(Boolean) : null;
-          onError(bad ?? null);
+          const typed = ids || isList(c.op) ? splitList(e.target.value) : [e.target.value];
+          const list = typed.map((x) => valueText(f, c.op, x));
+          const bad = list.map((x) => valueError(f, c.op, x)).find(Boolean) ?? null;
+          onError(bad);
           onChange(bad ? [] : list);
         }}
+        {...saidBy(error)}
       />
     </div>
   );
@@ -208,12 +198,13 @@ function FieldButton({ value, onChange }: { value: string; onChange: (path: stri
 }
 
 export function WhereRow({ c }: { c: Cond }) {
-  const { set, field, setError } = useQ();
+  const { set, field, rev, errors, setError } = useQ();
   const f = field(c.field);
   const ops = f ? opsFor(f) : [];
   const update = (patch: Partial<Cond>) =>
     set((q) => ({ ...q, where: q.where.map((x) => (x.id === c.id ? { ...x, ...patch } : x)) }));
-  const onError = useCallback((e: string | null) => setError(c.id, e), [c.id, setError]);
+  const wrong = errors[c.id];
+  const line = `cond-${c.id}-err`;
   const row = useRef<HTMLDivElement>(null);
   // Another operator starts its field again. One that follows from a second
   // id does not: the list being picked from would close.
@@ -227,7 +218,7 @@ export function WhereRow({ c }: { c: Cond }) {
           if (!nf) return;
           // An id is asked for by its value, never "at least 1942".
           const op = nf.name === "id" ? "eq" : (opsFor(nf)[0] ?? "eq");
-          update({ field: v, op, values: [] });
+          update({ field: v, op, values: startWith(nf, op) });
           setError(c.id, null);
           // Next comes the value: the menu gives the focus back to its
           // button first, so the move waits for it.
@@ -261,7 +252,7 @@ export function WhereRow({ c }: { c: Cond }) {
           }))}
           onChange={(v) => {
             const op = v as Op;
-            update({ op, values: noValue(op) ? [] : oneValue(op) ? c.values.slice(0, 1) : c.values });
+            update({ op, values: valuesFor(f, c.op, op, c.values) });
             setTurn((n) => n + 1);
             setError(c.id, null);
           }}
@@ -269,10 +260,11 @@ export function WhereRow({ c }: { c: Cond }) {
       )}
       <div className="vcell">
         <ValueEditor
-          key={`${c.field}-${f?.endpoint ? "" : c.op}-${turn}`}
+          key={`${rev}-${c.field}-${f?.endpoint ? "" : c.op}-${turn}`}
           c={c}
+          error={wrong ? line : undefined}
           onChange={(values) => update({ values, op: opFor(c.op, values) })}
-          onError={onError}
+          onError={(e) => setError(c.id, e)}
         />
       </div>
       <button
@@ -288,6 +280,7 @@ export function WhereRow({ c }: { c: Cond }) {
       >
         <Close />
       </button>
+      {wrong && <ErrorLine id={line}>{wrong}</ErrorLine>}
     </div>
   );
 }

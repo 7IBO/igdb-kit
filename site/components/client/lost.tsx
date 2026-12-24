@@ -1,10 +1,10 @@
 "use client";
-// What a wrong address gets: the closest pages to what was typed (a table
-// misspelt, a guide renamed), then the search.
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { apart } from "@/lib/search";
+// What a wrong address gets: the closest pages to what was typed (a table
+// misspelt, a guide renamed), then the search.
+import { PageLink } from "./page-link";
 import { searchFor } from "./search";
 
 export function Lost({ pages }: { pages: { title: string; path: string }[] }) {
@@ -34,7 +34,7 @@ export function Lost({ pages }: { pages: { title: string; path: string }[] }) {
           <ul>
             {near.map((p) => (
               <li key={p.path}>
-                <Link href={`${p.path}`}>{p.title}</Link>
+                <PageLink href={`${p.path}`}>{p.title}</PageLink>
               </li>
             ))}
           </ul>
@@ -44,8 +44,8 @@ export function Lost({ pages }: { pages: { title: string; path: string }[] }) {
         <button type="button" className="link-btn" onClick={() => searchFor(last.replace(/[-_]/g, " "))}>
           Search the docs{last && <> for “{last.replace(/[-_]/g, " ")}”</>}
         </button>
-        , or start from <Link href="/guides/queries">Queries</Link> or the{" "}
-        <Link href="/reference">list of every endpoint</Link>.
+        , or start from <PageLink href="/guides/queries">Queries</PageLink> or the{" "}
+        <PageLink href="/reference">list of every endpoint</PageLink>.
       </p>
     </div>
   );

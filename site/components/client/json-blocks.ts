@@ -43,7 +43,7 @@ export function useBlocks(box: React.RefObject<HTMLDivElement | null>, blocks: n
   }, [box, blocks]);
   // The first line is a bracket: the height of a line that does not wrap.
   useLayoutEffect(() => {
-    const h = blocks ? box.current?.querySelector(".ln")?.getBoundingClientRect().height : 0;
+    const h = box.current?.querySelector('[data-block="0"] .ln')?.getBoundingClientRect().height;
     if (!h) return;
     setHeight((x) => (Math.abs(x - h) > 0.01 ? h : x));
     for (const el of box.current?.querySelectorAll<HTMLElement>("[data-block]") ?? [])

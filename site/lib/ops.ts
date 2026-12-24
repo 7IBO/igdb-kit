@@ -178,12 +178,54 @@ export const splitList = (text: string) =>
     .map((m) => (m[1] ?? m[2] ?? "").trim())
     .filter(Boolean);
 export const joinList = (values: string[]) => values.map((v) => (v.includes(",") ? `"${v}"` : v)).join(", ");
+/** The values a condition starts with: a yes or no shows "true" from the start, so it asks for it. */
+export const startWith = (f: FieldInfo | undefined, op: Op): string[] =>
+  f?.type === "boolean" && !noValue(op) ? ["true"] : [];
+
+/** The values a condition keeps when its operator changes: a name is no id, and one value takes the first. */
+export function valuesFor(f: FieldInfo | undefined, from: Op, to: Op, values: string[]): string[] {
+  const kept = noValue(to) || (from === "named") !== (to === "named") ? [] : values;
+  const some = oneValue(to) ? kept.slice(0, 1) : kept;
+  return some.some(Boolean) ? some : startWith(f, to);
+}
+
+/** A date as it is typed: its hyphens write themselves, since a phone's keyboard of digits has none. */
+export const dateText = (typed: string) =>
+  typed.replace(/^(\d{4})(\d)/, "$1-$2").replace(/^(\d{4}-\d{2})(\d)/, "$1-$2");
+/** Whether more typing can make a date of it: nothing is wrong yet. */
+export const dateBegun = (typed: string) => /^\d{0,4}(-\d{0,2}(-\d?)?)?$/.test(typed);
+export const notDate = (typed: string) => `"${typed}" is not a date: write it year-month-day, as 2024-01-01`;
+/** The first second of a day written "2024-01-01", in UTC, or null. */
+export function daySeconds(day: string): number | null {
+  const ms = /^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.parse(`${day}T00:00:00Z`) : Number.NaN;
+  // 30 February is read as 2 March.
+  return Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== day ? null : ms / 1000;
+}
+/** The seconds of a date written by hand as igdb-kit takes it, "2020-01-01" or with its time, or null. */
+export function secondsOf(text: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(text)) return daySeconds(text);
+  const ms = Date.parse(text);
+  return Number.isNaN(ms) ? null : Math.floor(ms / 1000);
+}
+/** The seconds that a date of four digits a year can say: past them, no Date can be made. */
+const isDay = (seconds: string) =>
+  /^-?\d+$/.test(seconds) && Number(seconds) >= -62_135_596_800 && Number(seconds) <= 253_402_300_799;
+/** The day of a number of seconds, as the form writes it. */
+export const dayOf = (seconds: string) =>
+  isDay(seconds) ? new Date(Number(seconds) * 1000).toISOString().slice(0, 10) : "";
+
+/** A number as code writes it: the id "007" is 7. A text or a name stays as it is typed. */
+export const valueText = (f: FieldInfo | undefined, op: Op, v: string) =>
+  !f || op === "named" || (f.type === "string" && !f.endpoint)
+    ? v
+    : v.trim().replace(/^(-?)0+(?=\d+$)/, "$1");
 /** What is wrong with a value typed or read from the address, or null. */
 export function valueError(f: FieldInfo | undefined, op: Op, v: string): string | null {
-  if (!f || op === "named" || f.type === "boolean" || (f.type === "string" && !f.endpoint)) return null;
+  if (!f || op === "named" || (f.type === "string" && !f.endpoint)) return null;
+  if (f.type === "boolean") return v === "true" || v === "false" ? null : `"${v}" is neither true nor false`;
+  if (f.type === "timestamp") return isDay(v) ? null : notDate(v);
   if (/^-?\d+$/.test(v)) return null;
   if (f.endpoint) return `"${v}" is not an id: ${f.name} takes the numeric ids of ${f.endpoint}`;
-  if (f.type === "timestamp") return `"${v}" is not a date: write it year-month-day, as 2024-01-01`;
   return Number.isFinite(Number(v)) && v.trim()
     ? `${f.name} ${OP_LABEL[op]} ${v}: IGDB refuses decimals in a filter, use a whole number`
     : `"${v}" is not a number: ${f.name} takes whole numbers in a filter`;
