@@ -130,8 +130,9 @@ On the web at [igdb-kit.7ibo.dev](https://igdb-kit.7ibo.dev), for the version on
 | [In production](https://igdb-kit.7ibo.dev/guides/production) | Several servers with Redis, serverless functions, a proxy for the browser, logs and alerts |
 | [Moving to igdb-kit](https://igdb-kit.7ibo.dev/guides/migrating) | From fetch, igdb-api-node or apicalypse, one query at a time; steps for an AI assistant doing the move |
 | [Conventions](https://igdb-kit.7ibo.dev/guides/conventions) | The naming, laziness, options, dates and missing values rules the whole API follows |
-| [API reference](https://igdb-kit.7ibo.dev/reference) | All 91 endpoints: their fields, the ids of the fixed values, and queries to run in the page |
-| [Functions](https://igdb-kit.7ibo.dev/functions) | Every function in a line, by what it is for, and the enums |
+| [API reference](https://igdb-kit.7ibo.dev/reference) | All 91 endpoints, each with its fields, their types and queries to run in the page |
+| [Enums](https://igdb-kit.7ibo.dev/reference/enums) | The fixed values of IGDB, such as `Platform` or `Genre`, with their ids |
+| [Functions](https://igdb-kit.7ibo.dev/functions) | Every function in a line, by what it is for |
 | [igdb.md](https://igdb-kit.7ibo.dev/igdb.md) | IGDB's API in one file, for an assistant or another language: each endpoint with its fields, the ids of the fixed values |
 | [llms.txt](https://igdb-kit.7ibo.dev/llms.txt) | Where an assistant starts: the rules to know first, ten common tasks, and these pages |
 

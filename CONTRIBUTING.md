@@ -45,7 +45,7 @@ bun run check                       # every page in a browser, once the site is 
 
 On Vercel (project `igdb-kit`, root directory `site`, settings in `site/vercel.json`), a push deploys nothing: a deployment is started by hand, on a chosen commit. The build needs both installs, the repository's and `site/`'s.
 
-The site describes the version of the package on npm, so it goes out with it: once "Version packages" is merged and published, deploy `main`. Between two versions, a change of `site/` alone goes out only while `.changeset` is empty: past that, `main` describes what npm does not have yet. A fix that cannot wait, to a legal page or to `OPEN`, then goes out from a branch cut at the commit deployed last.
+The site describes the version of the package on npm, so it goes out with it: once "Version packages" is merged and published, deploy `main`. Between two versions, a change of `site/` alone goes out only while `.changeset` is empty: past that, `main` describes what npm does not have yet. A fix that cannot wait, to a legal page or to `OPEN`, then goes out from a branch cut at the commit deployed last. The README of `main` leads to a new guide before the docs have it: that link answers 404 until the version goes out.
 
 `GET /api/health` answers 503 when Twitch refuses the docs key, or when there is none: every page still opens then, and Try it answers only those who enter their own. It is what a probe reads. It answers 200 while IGDB or Twitch is down. An instance of the server asks again after five minutes, or thirty seconds after a refusal: a probe waits for a second refusal, a minute later, before it says so.
 

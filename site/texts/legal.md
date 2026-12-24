@@ -9,8 +9,6 @@ These docs are published by Thibault Fayard, a private individual in France, on 
 - Publication director: Thibault Fayard
 - Contact: [hello@7ibo.dev](mailto:hello@7ibo.dev)
 
-French law lets someone who publishes on that basis leave their postal address and phone number off the site, once the host has them. The host of these docs has them (law no. 2004-575 of 21 June 2004, article 1-1, II).
-
 ## Hosting
 
 Vercel Inc., 440 N Barranca Avenue #4133, Covina, CA 91723, United States, +1 559 288 7060, [vercel.com](https://vercel.com).
