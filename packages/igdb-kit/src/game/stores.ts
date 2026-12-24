@@ -134,7 +134,7 @@ export interface StoreLinksOptions {
   /** Only these stores. */
   stores?: readonly Store[] | undefined;
   /**
-   * The user's locale: store pages in its language where the address says it (see
+   * The visitor's locale: store pages in its language where the address says it (see
    * {@link localizeStoreUrl}), and Amazon products of its country only, when IGDB says where they
    * are sold.
    */
@@ -375,7 +375,7 @@ const otherLanguages: Record<string, readonly string[]> = {
 };
 
 /**
- * A store page's address in the user's language, when the store writes the language in it.
+ * A store page's address in the visitor's language, when the store writes the language in it.
  *
  * ```ts
  * localizeStoreUrl(

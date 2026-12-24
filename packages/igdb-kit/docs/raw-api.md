@@ -97,7 +97,7 @@ IGDB calls this language Apicalypse. Each part ends with a `;`, in any order.
 | `fields name, cover.image_id;` | The fields to get. A dot reads the row a field leads to, `*` takes every field. Without it you get ids alone |
 | `exclude summary;` | Leaves a field out of `fields *` |
 | `where rating > 80 & platforms = (48,167);` | Filters: `&` is and, `\|` is or, parentheses group |
-| `search "zelda";` | Finds by words, best match first, on `games`, `characters`, `collections`, `platforms` and `themes`. It cannot be sorted |
+| `search "zelda";` | Finds by whole words, best match first, on `games`, `characters`, `collections`, `platforms` and `themes`: `"zeld"` finds nothing. It cannot be sorted |
 | `sort rating desc;` | Orders the rows, `asc` or `desc` |
 | `limit 500; offset 500;` | How many rows, and how many to skip. 10 by default, 500 at most |
 

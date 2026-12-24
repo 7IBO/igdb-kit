@@ -100,8 +100,8 @@ export interface ReleaseDateOptions {
   /** `ReleaseDateRegion` id. Rows of that region come first, then worldwide ones. */
   region?: number | undefined;
   /**
-   * The user's locale, such as `"fr-FR"`, when `region` is not given: its country picks the region,
-   * as {@link resolveLocale} does. A locale without a country takes its likely one (`"fr"`:
+   * The visitor's locale, such as `"fr-FR"`, when `region` is not given: its country picks the
+   * region, as {@link resolveLocale} does. A locale without a country takes its likely one (`"fr"`:
    * France), and a country outside IGDB's regions asks for none.
    */
   locale?: Locale | undefined;

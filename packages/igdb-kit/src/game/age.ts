@@ -118,7 +118,7 @@ const categories: Record<number, [organization: number, label: string, minimumAg
 
 /**
  * The age rating a game has from one organization, from the first of several that rated it, or for
- * the user's country.
+ * the visitor's country.
  *
  * ```ts
  * const game = await igdb.games
