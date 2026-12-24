@@ -46,18 +46,22 @@ export const SAID: [typed: string[], titles: string[]][] = [
   // Arriving
   [["igdb", "what is igdb", "home"], ["Getting started"]],
   [["install", "setup", "quick start", "quickstart", "tutorial", "introduction", "npm"], ["Getting started"]],
-  [["node", "node.js", "nodejs", "bun", "deno", "express", "typescript"], ["Getting started"]],
+  [["node", "node.js", "nodejs", "bun", "deno", "express"], ["Getting started"]],
+  [
+    ["typescript", "typed", "type error", "type safety", "typesafe"],
+    ["TypeScript", "Selecting fields"],
+  ],
   [
     ["dependencies", "bundle size", "weight", "requirements", "node version", "lock in", "uninstall"],
     ["What it asks of you", "Getting started"],
   ],
   [
     ["sdk", "wrapper", "library"],
-    ["Getting started", "igdb-kit and the raw API"],
+    ["Getting started", "igdb-kit, fetch and the other clients"],
   ],
   [
-    ["why igdb-kit", "comparison", "alternatives", "with or without igdb-kit"],
-    ["igdb-kit and the raw API", "Getting started"],
+    ["why igdb-kit", "comparison", "compare", "alternatives", "benchmark", "with or without igdb-kit"],
+    ["igdb-kit, fetch and the other clients", "Getting started"],
   ],
   [["nextjs", "react", "app router", "server components", "website"], ["Next.js"]],
   [
@@ -90,7 +94,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
   [["apicalypse", "query language", "query syntax"], ["Apicalypse"]],
   [
     ["igdb-api-node", "apicalypse npm", "apicalypse library"],
-    ["From igdb-api-node or apicalypse", "Moving to igdb-kit"],
+    ["From igdb-api-node or apicalypse", "Moving to igdb-kit", "igdb-kit, fetch and the other clients"],
   ],
   [
     ["axios", "fetch"],

@@ -12,7 +12,7 @@ export const packageFile = (name: string) => readFile(`${PKG}/${name}`, "utf8");
 
 /** By what a reader came to do. A new guide takes its place here: lib/seo.test.ts asks for it. */
 const GROUPS = [
-  { label: "Start", slugs: ["getting-started", "compared", "nextjs", "raw-api", "apicalypse", "mcp"] },
+  { label: "Start", slugs: ["getting-started", "compared", "typescript", "nextjs", "raw-api", "apicalypse", "mcp"] },
   {
     label: "Build",
     slugs: ["display", "finding-games", "playstation", "releases", "popularity", "languages"],

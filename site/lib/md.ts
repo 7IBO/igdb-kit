@@ -1,7 +1,7 @@
 import { Marked, type Token, type Tokens } from "marked";
 import { BOTH_WAYS } from "./both-ways";
 import { breaks, inCode } from "./breaks";
-import { annotate, codeBlock, highlighter } from "./code-block";
+import { annotate, codeBlock, highlighter, writtenBlock } from "./code-block";
 import { demoFor } from "./demos";
 import { EXAMPLES } from "./examples.gen";
 import { topicText } from "./function-text";
@@ -9,6 +9,7 @@ import { functionPages, listed } from "./functions";
 import { guidePath, guideText, slugOf, taught } from "./guides";
 import { allEndpoints } from "./schema";
 import { SITE } from "./site";
+import { type Written, writtenWith } from "./ways";
 import { constants } from "./written";
 
 const GH = "https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/";
@@ -65,6 +66,22 @@ const CALL = /^(?:\.|g\.|igdb\.(?:(?!webhooks)\w+\.)?)?((?:webhooks\.)?\w+)\([^(
 /** Alone in its cell, `.where((g) => g.rating.gt(80))` is a name too, as `.limit(50)` in the next one. */
 const CELL = /^\.(\w+)\(\(\w+\) =&gt; [^()]*\([^()]*\)\)$/;
 
+/** Codes that follow each other and write one need several ways: one block, under tabs. */
+type Codes = Tokens.Code & { ways?: Written[] };
+function underTabs(tokens: Token[]) {
+  const out: Token[] = [];
+  let ways: Written[] | undefined;
+  for (const token of tokens) {
+    const own = token.type === "code" ? writtenWith(token.text, token.lang) : undefined;
+    if (own && ways) ways.push(own);
+    else {
+      if (token.type !== "space") ways = own && [own];
+      out.push(own ? ({ ...token, ways } as Codes) : token);
+    }
+  }
+  return out;
+}
+
 type Rendering = {
   /** The page's address: its text sends nobody to the part they are reading. */
   at?: string;
@@ -94,6 +111,7 @@ export async function render(
     return `<a class="fn" href="${href}">${code}</a>`;
   };
   const marked = new Marked({
+    hooks: { processAllTokens: underTabs },
     walkTokens(token) {
       if (token.type === "table") {
         for (const row of token.rows)
@@ -117,7 +135,8 @@ export async function render(
       }
     },
     renderer: {
-      code({ text, lang = "" }) {
+      code({ text, lang = "", ways }: Codes) {
+        if (ways) return writtenBlock(h, ways);
         const [language, name = ""] = lang.split(" ");
         return codeBlock(h, text, language, example, BOTH_WAYS.get(name));
       },
@@ -227,7 +246,10 @@ export async function render(
     const label = Math.max(...heads.slice(1).map((h) => h.length));
     // Two ways to write one thing are read side by side, each whole on its line.
     const pair = heads[0] === "Apicalypse" ? " pair" : "";
-    return `<div class="tw${pair}" style="--label:${label}ch">${rows}</div>`;
+    // Figures under names: short, they stay a table on a phone, where they are compared at a glance.
+    const cells = [...t.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map((m) => m[1].replace(/<[^>]+>/g, ""));
+    const figures = heads[0] === "" && cells.every((cell) => cell.length < 17) ? " fig" : "";
+    return `<div class="tw${pair}${figures}" style="--label:${label}ch">${rows}</div>`;
   });
 }
 

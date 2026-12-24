@@ -6,7 +6,7 @@ import type { Both } from "./both-ways";
 import { highlight } from "./code";
 import { DEMOS } from "./demos";
 import { LANGUAGE, TOKEN } from "./way";
-import { CACHED, KEPT, TWICE, waysOf } from "./ways";
+import { CACHED, KEPT, TWICE, type Written, waysOf } from "./ways";
 
 /** What a block without tabs calls its language. Any other one is plain text. */
 const LANGS: Record<string, string> = {
@@ -164,6 +164,51 @@ const readings = ({ of, field, call }: Both) =>
     })
     .join("")}</dl></div>`;
 
+const leadsTo = (to: string, asks?: typeof TOKEN) =>
+  asks || to
+    ? `<div class="way-to">${to ? `<span>${to}</span>` : ""}${asks ? `<a href="${asks.href}">${asks.text}</a>` : ""}</div>`
+    : "";
+const token = (code: string) => (code.includes("IGDB_TOKEN") ? TOKEN : undefined);
+
+type Framed = {
+  /** The demo that Try it runs. */
+  demo?: string;
+  attributes?: string;
+  /** What stands under the code and its answer. */
+  after?: string;
+};
+const framed = (title: string, body: string, { demo, attributes = "", after = "" }: Framed = {}) =>
+  `<div class="codeblock"${attributes}><div class="cb-head">${title}<span class="cb-tools">${COPY}${demo ? runs(demo) : ""}</span></div>${body}${after}</div>`;
+
+/** One of the codes that write the same thing. */
+type Tab = { id: string; name: string; code: string; body: string };
+/** The codes under their tabs, the first one shown to whoever chose none. */
+function tabbed(ways: Tab[], { attributes = "", ...around }: Framed = {}) {
+  const tabs = ways.map(
+    (w, i) =>
+      `<button type="button" role="radio" aria-checked="${!i}" tabindex="${i ? -1 : 0}" data-tab="${w.id}"><span>${w.name}</span></button>`,
+  );
+  const codes = ways.map(
+    (w) =>
+      // Its name, for who reads the codes one after the other, without the tabs.
+      `<div class="way" data-way="${w.id}" data-code="${esc(w.code)}"><span class="sr">${w.id === "apicalypse" ? "In" : "With"} ${w.name}:</span>${w.body}</div>`,
+  );
+  return framed(
+    `<span class="seg" role="radiogroup" aria-label="Written with">${tabs.join("")}</span>`,
+    codes.join(""),
+    { ...around, attributes: ` data-ways="${ways.map((w) => w.id).join(" ")}"${attributes}` },
+  );
+}
+
+/** Blocks of the docs that write one need several ways, each naming what it is written with. */
+export const writtenBlock = (h: Highlighter, ways: Written[]) =>
+  tabbed(
+    ways.map(({ name, lang, code: text }) => {
+      const { code, html } = drawn(h, text, lang);
+      return { id: name === "igdb-kit" ? "kit" : name, name, code, body: leadsTo("", token(code)) + html };
+    }),
+  );
+
 /**
  * A block of a page. `example` gives the demo that runs its code: it then has
  * Try it, a place for the answer, and a tab for each way to write it by hand.
@@ -183,42 +228,25 @@ export function codeBlock(
   const answer = demo
     ? `<div class="cb-out" data-out="${demo}"${part ? ` data-part="${part}"` : ""}></div>`
     : "";
-  const block = (attributes: string, title: string, body: string) =>
-    `<div class="codeblock"${attributes}><div class="cb-head">${title}<span class="cb-tools">${COPY}${demo ? runs(demo) : ""}</span></div>${body}${answer}${both ? readings(both) : ""}</div>`;
+  const after = `${answer}${both ? readings(both) : ""}`;
   const others = file ? [] : waysOf(demo);
   if (!others.length)
-    return block(
-      ` data-code="${esc(code)}"`,
+    return framed(
       file
         ? `<span class="cb-file">${file}</span>`
         : `<span>${l === "apicalypse" ? "Apicalypse" : (LANGS[l] ?? "Text")}</span>`,
       html,
+      { demo, attributes: ` data-code="${esc(code)}"`, after },
     );
   const under = demo === CACHED ? twice : "";
-  const ways = [
-    { id: "kit", name: "igdb-kit", code, body: html + under },
-    ...others.map((w) => {
-      const own = drawn(h, w.code, w.id === "fetch" ? "ts" : w.id);
-      const asks = w.id === "apicalypse" ? LANGUAGE : own.code.includes("IGDB_TOKEN") ? TOKEN : undefined;
-      const to = asks
-        ? `<div class="way-to">${w.to ? `<span>${w.to}</span>` : ""}<a href="${asks.href}">${asks.text}</a></div>`
-        : "";
-      return { id: w.id, name: w.name, code: own.code, body: to + own.html + under + foot(w.note) };
-    }),
-  ];
-  const tabs = ways.map(
-    (w, i) =>
-      `<button type="button" role="radio" aria-checked="${!i}" tabindex="${i ? -1 : 0}" data-tab="${w.id}"><span>${w.name}</span></button>`,
-  );
-  return block(
-    ` data-ways="${ways.map((w) => w.id).join(" ")}"${KEPT[demo as string]?.apart ? " data-apart" : ""}`,
-    `<span class="seg" role="radiogroup" aria-label="Written with">${tabs.join("")}</span>`,
-    ways
-      .map(
-        (w) =>
-          // Its name, for who reads the codes one after the other, without the tabs.
-          `<div class="way" data-way="${w.id}" data-code="${esc(w.code)}"><span class="sr">${w.id === "apicalypse" ? "In" : "With"} ${w.name}:</span>${w.body}</div>`,
-      )
-      .join(""),
-  );
+  const ways = others.map((w) => {
+    const own = drawn(h, w.code, w.id === "fetch" ? "ts" : w.id);
+    const to = leadsTo(w.to ?? "", w.id === "apicalypse" ? LANGUAGE : token(own.code));
+    return { id: w.id, name: w.name, code: own.code, body: to + own.html + under + foot(w.note) };
+  });
+  return tabbed([{ id: "kit", name: "igdb-kit", code, body: html + under }, ...ways], {
+    demo,
+    attributes: KEPT[demo as string]?.apart ? " data-apart" : "",
+    after,
+  });
 }

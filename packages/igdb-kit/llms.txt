@@ -48,7 +48,8 @@ const games = await igdb.games
 ## Guides
 
 - [Getting started](docs/getting-started.md): install, the first query and its answer, where to go next
-- [igdb-kit and the raw API](docs/compared.md): what you write yourself against IGDB's API, line by line, and what igdb-kit does instead
+- [igdb-kit, fetch and the other clients](docs/compared.md): the same needs with igdb-kit, `fetch` and IGDB's own client, run and counted; the other packages, and when `fetch` is enough
+- [TypeScript](docs/typescript.md): the type of an answer, and thirteen mistakes with what the editor says and what IGDB answers
 - [Next.js](docs/nextjs.md): one page per game on the server, asked once a day: the key, the client, the cache, the cover
 - [The raw API](docs/raw-api.md): IGDB without igdb-kit, from the key to the errors, in any language
 - [Apicalypse](docs/apicalypse.md): the language of IGDB's queries, its parts and its filters beside igdb-kit's

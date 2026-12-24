@@ -210,12 +210,14 @@
 .way:not([data-way="kit"]),
 :root[data-way="fetch"] [data-ways~="fetch"] > .way,
 :root[data-way="apicalypse"] [data-ways~="apicalypse"] > .way,
-:root[data-way="curl"] [data-ways~="curl"] > .way {
+:root[data-way="curl"] [data-ways~="curl"] > .way,
+:root[data-way="igdb-api-node"] [data-ways~="igdb-api-node"] > .way {
   display: none;
 }
 :root[data-way="fetch"] [data-ways] > .way[data-way="fetch"],
 :root[data-way="apicalypse"] [data-ways] > .way[data-way="apicalypse"],
-:root[data-way="curl"] [data-ways] > .way[data-way="curl"] {
+:root[data-way="curl"] [data-ways] > .way[data-way="curl"],
+:root[data-way="igdb-api-node"] [data-ways] > .way[data-way="igdb-api-node"] {
   display: block;
 }
 /* Each code says its name to who has no tabs: heard, never copied with it. */

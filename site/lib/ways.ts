@@ -63,3 +63,17 @@ export const CACHED = "fn-Query.cache";
  * by a test.
  */
 export const TWICE = ["1 request", "no request, under 1 ms", "1 request, shared by both"];
+
+/** A code of a guide, and what it is written with. */
+export type Written = { name: string; lang: string; code: string };
+
+const WITH = /^\/\/ With ([\w-]+)\n([\s\S]+)$/;
+/**
+ * A block of a guide that opens on "// With fetch". GitHub and the Markdown
+ * show such blocks one after the other; the site sets them under tabs, and
+ * they copy without that line.
+ */
+export function writtenWith(text: string, lang = "ts"): Written | undefined {
+  const [, name, code] = WITH.exec(text.trim()) ?? [];
+  return name && code ? { name, lang, code } : undefined;
+}

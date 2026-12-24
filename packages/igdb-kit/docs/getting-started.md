@@ -67,7 +67,7 @@ A date is in seconds and an image is an id. [A game page](display.md) writes the
 |---|---|
 | Games on a site | [Next.js](nextjs.md), then [A game page](display.md) |
 | A game from its title or its Steam id | [Finding games](finding-games.md) |
-| To know what igdb-kit adds to the API | [igdb-kit and the raw API](compared.md) |
+| To choose between igdb-kit, `fetch` and another client | [igdb-kit, fetch and the other clients](compared.md) |
 | IGDB in Python, PHP or another language | [The raw API](raw-api.md) |
 | An assistant that writes the code, or reads IGDB | [With an AI](mcp.md) |
 
