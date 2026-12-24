@@ -383,6 +383,15 @@ async function tabs(browser: Browser) {
   await on("kit", "after the answer's own switch");
   await page.reload({ waitUntil: "networkidle" });
   await on("apicalypse", "on a visit after the answer's own switch");
+  // Another package's tab stands on one page: its next visit opens on the tab chosen before.
+  await page.goto(`${SITE}/guides/compared`, { waitUntil: "networkidle" });
+  await page.getByRole("radio", { name: "igdb-api-node" }).first().click();
+  await on("igdb-api-node", "of the comparison");
+  await page.getByRole("button", { name: "Copy the code" }).first().click();
+  if (!(await page.evaluate(() => navigator.clipboard.readText())).startsWith("const { data: games } ="))
+    problems.push("Copy under igdb-api-node does not copy its code alone");
+  await page.reload({ waitUntil: "networkidle" });
+  await on("apicalypse", "on the comparison's next visit");
   // A count of every row has no body, and IGDB refuses a comment in its place.
   await page.goto(`${SITE}/reference/games?q={"returns":"count"}`, { waitUntil: "networkidle" });
   const code = page.locator(".panel[data-ways]").first();

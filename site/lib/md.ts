@@ -209,9 +209,12 @@ export async function render(
     },
   });
   let html = await marked.parse(md);
-  // The library's name stays whole on its line, in a text and in an import.
+  // The library's name stays whole on its line, in a text and in an import, and so does IGDB's own client's.
   html = html
-    .replace(/(?<=>[^<]*)(?<![\w/@])igdb-kit(?![\w/-])(?=[^<]*<(?!\/code))/g, '<span class="nb">$&</span>')
+    .replace(
+      /(?<=>[^<]*)(?<![\w/@])igdb-(?:kit|api-node)(?![\w/-])(?=[^<]*<(?!\/code))/g,
+      '<span class="nb">$&</span>',
+    )
     .replace(/<span style="([^"]*)">(?=\s*"igdb-kit[\w/-]*"<)/g, '<span class="nb" style="$1">');
   // A signature takes the colours of the examples under it. Alone it is no
   // TypeScript: read as a function's first line, its names and types are told apart.

@@ -25,8 +25,7 @@
   font-weight: 600;
   color: var(--tx);
 }
-.prose p,
-.prose li {
+.prose :is(p, li, td) {
   text-wrap: pretty;
 }
 .prose ul,
@@ -79,9 +78,6 @@
    30 characters at most, which hold on a 320 px screen. */
 .prose .nb {
   white-space: nowrap;
-}
-.prose li {
-  text-wrap: pretty;
 }
 .prose th {
   white-space: nowrap;
@@ -142,7 +138,7 @@
   }
   /* Figures stay a table: they are short, and compared at a glance. */
   .prose .tw.fig :is(th, td) {
-    padding: 8px 8px 8px 0;
+    padding: 8px 6px 8px 0;
   }
   .prose .tw.fig th {
     white-space: normal;

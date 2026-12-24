@@ -66,7 +66,8 @@ const SHOWN = [
 
 /** On these two, the path says whose page it is. */
 const SHARED = ["github.com", "www.npmjs.com"];
-const LINK = /https?:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)*)((?:\/(?:@[\w-]+\/)?[\w-]+(?:\.[\w-]+)*){1,2})?([^\s)"'`<>\]]*)/gi;
+const LINK =
+  /https?:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)*)((?:\/(?:@[\w-]+\/)?[\w-]+(?:\.[\w-]+)*){1,2})?([^\s)"'`<>\]]*)/gi;
 
 test("the docs link to the sites of the list, and to no other", async () => {
   const found = new Set<string>();

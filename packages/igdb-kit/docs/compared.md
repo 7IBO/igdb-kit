@@ -196,12 +196,12 @@ One line with igdb-kit, 23 with `fetch`. igdb-api-node has no cache: the one wri
 |---|---|---|
 | A token | Ask Twitch, keep it two months, ask again after a 401 | Done, and shared by several servers [with Redis](production.md#several-servers) |
 | Data in the browser | A route of your server, since the key is secret | [`igdb-kit/proxy`](production.md#from-the-browser) |
-| A page and the total, or every row | The `x-count` header, then an id to start each page from | [`withCount()` and `iterate()`](queries.md#reading-results) |
+| Every row, past the first 500 | Page after page, each from the last id of the one before | [`iterate()`](queries.md#reading-results) |
 | A search box | For “zelda”, 4 games in 10 are mods | [`searchAll()`](finding-games.md#a-search-box): no mods, and titles in other languages |
 | The games of a Steam library | A query on `external_games`, 500 ids at a time | [`findByExternalIds()`](finding-games.md#ids-from-a-store) |
 | A game from its title in a store | Search, then compare the titles | [`match()`](finding-games.md#a-title-alone), with a score |
-| Its DLCs, editions and series | Six queries | [`family()`](linked-data.md#dlcs-editions-and-series), in one request |
-| The games of a studio | Look for its id, then read pages of 500 | [`catalog()`](linked-data.md#the-games-of-a-series-or-a-studio), each with the studio's role |
+| Its DLCs, editions and series | The games that point to it, then those of its series | [`family()`](linked-data.md#dlcs-editions-and-series), in one request |
+| The games of a studio | Pages of 500, and its role in each game to look for | [`catalog()`](linked-data.md#the-games-of-a-series-or-a-studio): all of them, with the role |
 | The most played | Read the scores, then the games | [`popular()`](popularity.md) |
 | A release calendar | Several dates for each game, to put in order | [`releases()`](releases.md), one line for a game |
 | A date, a studio or a store to show | Pick the right rows, and name their values | [The functions of a game page](display.md), in [nine languages](languages.md) |
@@ -210,7 +210,7 @@ One line with igdb-kit, 23 with `fetch`. igdb-api-node has no cache: the one wri
 
 ## The other packages
 
-Five more packages of npm are made for IGDB. Each is used here as its README shows, with its limiter and its retries when it has them: the editor reads [thirteen common mistakes](typescript.md#thirteen-mistakes), and the page asks for the twenty covers above.
+Five other packages of npm for IGDB, each used as its README shows, with its limiter and its retries when it has them. The editor reads [thirteen common mistakes](typescript.md#thirteen-mistakes), and the page asks for the twenty covers above.
 
 | Package | Last version | Mistakes underlined | Covers received |
 |---|---|---|---|

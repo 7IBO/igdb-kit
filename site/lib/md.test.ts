@@ -61,6 +61,27 @@ test("no page sends its reader to the part they are reading", async () => {
   expect(lost).toEqual([]);
 }, 20_000);
 
+test("codes that write one need several ways stand under tabs, each without its first line", async () => {
+  const html = await render(
+    '```ts\n// With igdb-kit\nawait igdb.genres.select("name");\n```\n\n```js\n// With fetch\nawait fetch(url);\n```\n\nThen:\n\n```ts\n// With igdb-kit\nawait igdb.genres.count();\n```',
+  );
+  const blocks = html.split('<div class="codeblock"').slice(1);
+  expect(blocks.map((b) => /data-ways="([^"]*)"/.exec(b)?.[1])).toEqual(["kit fetch", "kit"]);
+  expect([...html.matchAll(/data-code="([^"]*)"/g)].map(([, code]) => code)).toEqual([
+    "await igdb.genres.select(&quot;name&quot;);",
+    "await fetch(url);",
+    "await igdb.genres.count();",
+  ]);
+  expect(html).not.toContain("// With");
+});
+
+test("figures under names stay a table on a phone, words do not", async () => {
+  const table = (cell: string) =>
+    render(`| | Requests | Covers |\n|---|---|---|\n| **fetch** | 20 | ${cell} |`);
+  expect(await table("13 to 14")).toStartWith('<div class="tw fig"');
+  expect(await table("Fourteen of the twenty")).toStartWith('<div class="tw"');
+});
+
 test("a line of a guide's code fits the page on a computer", async () => {
   const long: string[] = [];
   for (const slug of guideOrder)
