@@ -2,7 +2,7 @@ import { Batcher, type BatcherOptions } from "./batch/batcher";
 import { type CacheStore, cacheKey, memoryCache, parseResponse, readCache, serializeResponse } from "./cache";
 import { TokenProvider, type TokenStore } from "./core/auth";
 import { IGDBError, QueryError } from "./core/errors";
-import { type Limiter, type LocalLimiterOptions, sharedLimiter } from "./core/limiter";
+import { type Limiter, LocalLimiter, type LocalLimiterOptions, sharedLimiter } from "./core/limiter";
 import { blocksOf, reportRequest, Transport, type TransportHooks } from "./core/transport";
 import { type EndpointName, endpoints, type Game, PopularityType } from "./generated/schema";
 import type { LabelDictionary } from "./i18n/types";
@@ -42,8 +42,9 @@ export type ClientHooks = TransportHooks & {
 interface CommonClientOptions extends BatcherOptions {
   /**
    * Keeps the requests under IGDB's limits: 4 per second, 8 at once. Default: one limiter for all
-   * the clients of the process with the same client id (or proxy URL). Pass options to change its
-   * numbers, or `redisLimiter()` from `igdb-kit/redis` to share it between processes.
+   * the clients of the process with the same client id (or proxy URL), and one per client on
+   * Cloudflare Workers. Pass options to change its numbers, or `redisLimiter()` from
+   * `igdb-kit/redis` to share it between processes: on Workers, create it inside the request.
    */
   limiter?: Limiter | LocalLimiterOptions | undefined;
   /**
@@ -504,5 +505,9 @@ function proxyTransport(options: IGDBProxyClientOptions): Transport {
 }
 
 function limiterFor(key: string, limiter: Limiter | LocalLimiterOptions | undefined): Limiter {
-  return limiter && "acquire" in limiter ? limiter : sharedLimiter(key, limiter);
+  if (limiter && "acquire" in limiter) return limiter;
+  // Cloudflare Workers end a visitor's request that waits for a timer of another one's. They all have
+  // `WebSocketPair`, but no `navigator` with an old compatibility date.
+  if ("WebSocketPair" in globalThis) return new LocalLimiter(limiter);
+  return sharedLimiter(key, limiter);
 }

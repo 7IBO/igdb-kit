@@ -4,7 +4,7 @@
 [![CI](https://github.com/7IBO/igdb-kit/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/7IBO/igdb-kit/actions/workflows/release.yml)
 [![license](https://img.shields.io/npm/l/igdb-kit)](https://github.com/7IBO/igdb-kit/blob/main/LICENSE)
 
-A fully typed client for [IGDB](https://api-docs.igdb.com/), Twitch's video game database: almost 400,000 games with their dates, covers, studios, stores and ratings. For Node.js and Bun, and for the browser through your own proxy.
+A fully typed client for [IGDB](https://api-docs.igdb.com/), Twitch's video game database: almost 400,000 games with their dates, covers, studios, stores and ratings. For Node.js, Bun and Cloudflare Workers, and for the browser through your own proxy.
 
 **[Docs](https://igdb-kit.7ibo.dev)**: the guides, every function, and all 91 endpoints with queries to run in the page.
 
@@ -151,13 +151,13 @@ On the web at [igdb-kit.7ibo.dev](https://igdb-kit.7ibo.dev), for the version on
 
 ## Compatibility
 
-Node.js 20 or later, and Bun; browsers through `igdb-kit/proxy`. ESM and CommonJS. Types are tested on TypeScript 5.9, 6.0 and 7.0.
+Node.js 20 or later, Bun and Cloudflare Workers; browsers through `igdb-kit/proxy`, from Chrome 116, Firefox 124 and Safari 17.4. ESM and CommonJS. Types are tested on TypeScript 5.9, 6.0 and 7.0.
 
 ## IGDB's terms
 
 igdb-kit is not made or endorsed by IGDB or Twitch. It calls the API with your own Twitch key, so your use of it falls under the [Twitch Developer Services Agreement](https://legal.twitch.com/legal/developer-agreement/) and IGDB's rules in its [API docs](https://api-docs.igdb.com/#getting-started). The API is free; a commercial project first asks partner@igdb.com for a partnership, and tells its users that the data comes from IGDB.com. IGDB allows storing the data and serving it to your users ([Business FAQ](https://api-docs.igdb.com/#business-related-faq)).
 
-Within one process, the client stays inside the [rate limits](https://api-docs.igdb.com/#rate-limits) by default: 4 requests per second and 8 open at once, with at most 10 queries per multiquery. Across processes or serverless instances that share a client id, share the limiter through `igdb-kit/redis`.
+Within one process, the client stays inside the [rate limits](https://api-docs.igdb.com/#rate-limits) by default: 4 requests per second and 8 open at once, with at most 10 queries per multiquery. Across processes, serverless instances or requests of a Cloudflare Worker that share a client id, share the limiter through `igdb-kit/redis`.
 
 The types are generated from `igdbapi.proto`, which IGDB publishes for generating wrappers. The MIT license covers igdb-kit's code and its own texts (the descriptions IGDB's docs leave empty, the translations). The field descriptions taken from IGDB's docs and the names of its reference tables, which the package includes, remain IGDB's and are not under this license ([NOTICE](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/NOTICE)).
 

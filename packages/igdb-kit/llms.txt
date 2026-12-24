@@ -1,8 +1,8 @@
 # igdb-kit
 
-> Fully typed client for the IGDB API, for Node.js and Bun. IGDB is Twitch's video game database: games, release dates, covers, companies, 91 endpoints in all. igdb-kit writes the queries from TypeScript, types each answer from the fields you select, and takes care of the token, the rate limit and the batching.
+> Fully typed client for the IGDB API, for Node.js, Bun and Cloudflare Workers. IGDB is Twitch's video game database: games, release dates, covers, companies, 91 endpoints in all. igdb-kit writes the queries from TypeScript, types each answer from the fields you select, and takes care of the token, the rate limit and the batching.
 
-`npm install igdb-kit`: no dependency, Node.js 20 or later. The key is the client id and secret of a Twitch application. The secret stays on the server.
+`npm install igdb-kit`: no dependency. It runs on Node.js 20 or later, Bun and Cloudflare Workers. The key is the client id and secret of a Twitch application. The secret stays on the server.
 
 ```ts
 import { createIGDB, Platform } from "igdb-kit";
@@ -22,7 +22,7 @@ const games = await igdb.games
 
 ## Before writing code with it
 
-- Create one client and share it: it holds the token, the rate limit and the batching. Send queries at the same time with `Promise.all`, it groups them.
+- Create one client and share it: it holds the token, the rate limit and the batching. On Cloudflare Workers, create it inside each request instead: [In production](docs/production.md). Send queries at the same time with `Promise.all`, it groups them.
 - Select every field you read, linked rows with a dot: `"cover.image_id"`, `"involved_companies.company.name"`. A field left out is neither in the answer nor in its type.
 - Any field but `id` can be missing, since IGDB leaves out what it does not know.
 - Write the named ids, never the numbers: `Platform.PlayStation5`, `GameType.DLC`, `Genre.Adventure`.

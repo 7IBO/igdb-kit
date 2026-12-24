@@ -22,6 +22,18 @@ describe("transport", () => {
     expect(mock.calls[0]?.headers.authorization).toBe("Bearer token-1");
   });
 
+  test("fetch is called on its own, as a browser and Cloudflare Workers require", async () => {
+    const mock = mockFetch(() => Response.json([{ id: 1 }]));
+    // Theirs answers this to a call as another object's method; Node.js's and Bun's take any.
+    function strict(this: unknown, ...args: Parameters<typeof mock.fetch>) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+      return mock.fetch(...args);
+    }
+    const client = testClient(strict as typeof mock.fetch, { retryTimeoutMs: 0 });
+    expect(await client.games.limit(1)).toEqual([{ id: 1 }]);
+    expect(mock.tokenFetches).toBe(1);
+  });
+
   test("concurrent requests share one token fetch", async () => {
     const mock = mockFetch(() => Response.json([]));
     const client = testClient(mock.fetch);

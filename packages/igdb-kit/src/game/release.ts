@@ -97,7 +97,10 @@ export interface GameRelease<R = ReleaseDateRow> extends ReleaseDetails {
 }
 
 export interface ReleaseDateOptions {
-  /** `ReleaseDateRegion` id. Rows of that region come first, then worldwide ones. */
+  /**
+   * `ReleaseDateRegion` id. Rows of that region come first, then worldwide ones, unless the
+   * region's date is a later port's.
+   */
   region?: number | undefined;
   /**
    * The visitor's locale, such as `"fr-FR"`, when `region` is not given: its country picks the
@@ -130,9 +133,15 @@ export interface ReleaseDateOptions {
  * ```
  *
  * It picks among the game's `release_dates`: the requested region or worldwide, then the best
- * status (a full release before early access), the region before worldwide, a date before TBD, then
+ * status (a full release before early access), a date before TBD, the region before worldwide, then
  * the earliest. Offline and Cancelled dates are left out unless `statuses` asks for them. Null when
  * no row is left, as for a cancelled game.
+ *
+ * The region's date gives way to the worldwide one of another platform when it is not the launch:
+ * its platform came more than two weeks later everywhere (a port), or it comes more than 90 days
+ * later. The Witcher 2, out on PC in May 2011, only has a European date for the Xbox 360, in April
+ * 2012. Japan, China, Korea and Asia, where games often launch months later, keep theirs in the
+ * second case.
  *
  * Periods are compared by their end, so a precise date wins over the month or year that contains it
  * ("Mar 04, 1991" over "1991"), where IGDB's `first_release_date` takes the period's stored
@@ -224,13 +233,14 @@ function pick(rows: readonly ReleaseDateRow[], options: ReleaseDateOptions): Gam
   const region =
     options.region ??
     (options.locale === undefined ? undefined : (resolveLocale(options.locale).releaseRegion ?? undefined));
-  const ranked = rows
+  const released = rows
     .filter((row) => options.platform === undefined || idOf(row.platform) === options.platform)
     .map((row) => rank(row, region))
     .filter((r) => keepsStatus(options.statuses, r.release.status))
-    .filter((r) => r.applies || (region !== undefined && options.fallback !== false));
-  const best = ranked.sort(compare)[0];
-  if (!best) return null;
+    .sort(compare);
+  const first = released.find((r) => r.applies || (region !== undefined && options.fallback !== false));
+  if (!first) return null;
+  const best = (first.exact && launchBefore(first, released)) || first;
   let match: ReleaseMatch = "any_region";
   if (region !== undefined) match = best.exact ? "exact" : best.applies ? "worldwide" : "other_region";
   const { row, release } = best;
@@ -272,6 +282,35 @@ function compare(a: Ranked, b: Ranked): number {
     endOf(a.release) - endOf(b.release) ||
     precisionOrder[a.release.precision] - precisionOrder[b.release.precision]
   );
+}
+
+const DAY_MS = 86_400_000;
+
+/** Where a date months after the others is often the launch itself (Grand Theft Auto IV in Japan). */
+const lateRegions: readonly (number | null)[] = [
+  ReleaseDateRegion.Japan,
+  ReleaseDateRegion.China,
+  ReleaseDateRegion.Asia,
+  ReleaseDateRegion.Korea,
+];
+
+/**
+ * The worldwide launch on a platform the region has no date for, when the region's own is not its
+ * launch: still TBD, a port's, or a second release's.
+ */
+function launchBefore(own: Ranked, released: readonly Ranked[]): Ranked | undefined {
+  const platformOf = (r: Ranked) => idOf(r.row.platform);
+  const rows = released.filter((r) => r.status === own.status && r.release.end);
+  const regional = rows.filter((r) => r.exact);
+  const launch = rows.find((r) => r.applies && !regional.some((o) => platformOf(o) === platformOf(r)));
+  if (!launch) return undefined;
+  const daysAfter = (r: Ranked) => (endOf(r.release) - endOf(launch.release)) / DAY_MS;
+  // The first day, anywhere, of the platforms the region got on its own day: a port's comes later.
+  const thatDay = regional.filter((r) => endOf(r.release) === endOf(own.release)).map(platformOf);
+  const first = Math.min(...rows.filter((r) => thatDay.includes(platformOf(r))).map(daysAfter));
+  // Out well before the worldwide date, that platform had the launch, and that date is a port's.
+  const isSecond = first >= -14 && daysAfter(own) > 90 && !lateRegions.includes(own.release.region);
+  return first > 14 || isSecond ? launch : undefined;
 }
 
 const precisionOrder: Record<ReleasePrecision, number> = { day: 0, month: 1, quarter: 2, year: 3, tbd: 4 };

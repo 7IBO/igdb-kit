@@ -3,10 +3,11 @@
  * an error in the console, a page or a table that scrolls sideways, a control
  * whose place a finger finds taken by its neighbour, a bubble that overflows,
  * a link to a page or an anchor that does not exist or stays folded, a thing
- * kept in the browser that the privacy page does not name. With the site
- * started: `bun run check [its address]`.
+ * kept in the browser that the privacy page does not name. And igdb-kit itself
+ * in a page. With the site started: `bun run check [its address]`.
  */
 import { type Browser, chromium, type Page } from "playwright";
+import { client } from "./check-client";
 
 const SITE = process.argv[2] ?? "http://localhost:3000";
 const PHONE = { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true };
@@ -574,6 +575,7 @@ const walks = await Promise.allSettled([
   still(browser),
   guide(browser),
   kept(browser),
+  client(browser, SITE).then((found) => problems.push(...found)),
 ]);
 for (const w of walks) if (w.status === "rejected") problems.push(`a walk stopped: ${w.reason.stack}`);
 const folded: [link: string, from: string][] = [];

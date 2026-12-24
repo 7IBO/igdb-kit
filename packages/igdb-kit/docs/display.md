@@ -83,7 +83,7 @@ A function takes one game: for a list, `games.map((game) => releaseDate(game, { 
 
 ## The date
 
-`releaseDate()` takes the full release rather than the early access, in the visitor's region, else worldwide. With `platform`, it reads one platform only.
+`releaseDate()` takes the full release rather than the early access, in the visitor's region, else worldwide. When the region's date is a later port's, it takes the worldwide one too: The Witcher 2 shows May 2011, when it came out on PC, though its only European date is the Xbox 360's, in April 2012. With `platform`, it reads one platform only.
 
 IGDB does not always know the day. `formatReleaseDate()` writes what is known: “Nov 2026”, “Q4 2026” or “TBD” in English.
 

@@ -27,7 +27,7 @@ export const igdb = createIGDB({
 });
 ```
 
-Import this one everywhere: it holds the token and the rate limit.
+Import this one everywhere: it holds the token and the rate limit. On Cloudflare Workers, create it inside each request instead ([Serverless](production.md#serverless)).
 
 ## A game, asked once a day
 

@@ -187,6 +187,8 @@ export class Transport {
     options: SendOptions = {},
   ): Promise<RawResponse> {
     const { signal, priority, splits } = options;
+    // Called on its own: a browser and Cloudflare Workers refuse a `fetch` called as another object's method.
+    const { fetchFn } = this;
     const budget = this.options.retryTimeoutMs ?? 30_000;
     const timeoutMs = this.options.attemptTimeoutMs ?? 45_000;
     // Set at the first failure, and pushed back by the time retries wait for a token and a slot.
@@ -224,7 +226,7 @@ export class Transport {
         started = Date.now();
         if (deadline !== undefined) deadline += started - queued;
         timeout = AbortSignal.timeout(timeoutMs);
-        const res = await this.fetchFn(`${this.baseUrl}/${path}`, {
+        const res = await fetchFn(`${this.baseUrl}/${path}`, {
           method,
           headers: {
             ...(this.options.clientId ? { "Client-ID": this.options.clientId } : {}),

@@ -13,7 +13,7 @@ IGDB limits what one key can ask. igdb-kit keeps to these limits by itself: send
 | 27 seconds of work on a query | Throws a `QueryTimeoutError`. A page of `iterate()` that is too long to build is read again in two halves |
 | 25 tokens alive for one key | Keeps one, and renews it before it ends |
 
-The limits belong to the key: two servers share them ([Several servers](production.md#several-servers)).
+The limits belong to the key: two servers share them ([Several servers](production.md#several-servers)), and so do two requests of a Cloudflare Worker ([Serverless](production.md#serverless)).
 
 ## Send queries together
 

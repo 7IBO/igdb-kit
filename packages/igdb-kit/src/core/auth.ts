@@ -226,6 +226,8 @@ export class TokenProvider {
   }
 
   private async fetchToken(): Promise<StoredToken> {
+    // Called on its own, as in the transport.
+    const { fetchFn } = this;
     const body = new URLSearchParams({
       client_id: this.options.clientId,
       client_secret: this.options.clientSecret ?? "",
@@ -238,7 +240,7 @@ export class TokenProvider {
       let text: string;
       try {
         // Its own timeout, not a caller's signal: every request waiting for the token shares it.
-        res = await this.fetchFn(this.options.tokenUrl ?? TWITCH_TOKEN_URL, {
+        res = await fetchFn(this.options.tokenUrl ?? TWITCH_TOKEN_URL, {
           method: "POST",
           body,
           signal: AbortSignal.timeout(this.options.timeoutMs ?? 10_000),
