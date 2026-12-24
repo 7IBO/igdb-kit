@@ -99,7 +99,7 @@ export interface GameRelease<R = ReleaseDateRow> extends ReleaseDetails {
 export interface ReleaseDateOptions {
   /**
    * `ReleaseDateRegion` id. Rows of that region come first, then worldwide ones, unless the
-   * region's date is the one of a later port.
+   * region's date is a later port's.
    */
   region?: number | undefined;
   /**
@@ -133,13 +133,15 @@ export interface ReleaseDateOptions {
  * ```
  *
  * It picks among the game's `release_dates`: the requested region or worldwide, then the best
- * status (a full release before early access), the region before worldwide, a date before TBD, then
+ * status (a full release before early access), a date before TBD, the region before worldwide, then
  * the earliest. Offline and Cancelled dates are left out unless `statuses` asks for them. Null when
  * no row is left, as for a cancelled game.
  *
- * The worldwide date wins over the region's when that one is a later port's: it comes more than 90
- * days after, or its platform came more than two weeks after in every region. Hades, out on PC in
- * September 2020, only has a European date for the Switch, in March 2021.
+ * A later port does not count: The Witcher 2, out on PC in May 2011, only has a European date for
+ * the Xbox 360, in April 2012. The worldwide date of another platform wins when the region's
+ * platform came more than two weeks later everywhere, or when the region's date comes more than 90
+ * days later. Japan, China, Korea and Asia, where games often launch months later, keep theirs in
+ * that second case.
  *
  * Periods are compared by their end, so a precise date wins over the month or year that contains it
  * ("Mar 04, 1991" over "1991"), where IGDB's `first_release_date` takes the period's stored
@@ -284,19 +286,30 @@ function compare(a: Ranked, b: Ranked): number {
 
 const DAY_MS = 86_400_000;
 
+/** Where a date months after the others is often the launch itself (Grand Theft Auto IV in Japan). */
+const lateRegions: readonly (number | null)[] = [
+  ReleaseDateRegion.Japan,
+  ReleaseDateRegion.China,
+  ReleaseDateRegion.Asia,
+  ReleaseDateRegion.Korea,
+];
+
 /**
- * The worldwide launch on another platform, when the region's own date is only a later port's. A
- * region gets a launch days after the others, Japan up to 11 weeks after (Fallout 3).
+ * The worldwide launch on a platform the region has no date for, when the region's own is not its
+ * launch: still TBD, a port's, or a second release's.
  */
 function launchBefore(own: Ranked, released: readonly Ranked[]): Ranked | undefined {
-  const platform = idOf(own.row.platform);
-  const onIt = released.filter((r) => idOf(r.row.platform) === platform);
-  const launch = released.find(
-    (r) => r.applies && !r.exact && r.status === own.status && idOf(r.row.platform) !== platform,
-  );
+  const platformOf = (r: Ranked) => idOf(r.row.platform);
+  const rows = released.filter((r) => r.status === own.status && r.release.end);
+  const regional = rows.filter((r) => r.exact);
+  const launch = rows.find((r) => r.applies && !regional.some((o) => platformOf(o) === platformOf(r)));
   if (!launch) return undefined;
   const daysAfter = (r: Ranked) => (endOf(r.release) - endOf(launch.release)) / DAY_MS;
-  return daysAfter(own) > 90 || onIt.every((r) => daysAfter(r) > 14) ? launch : undefined;
+  // A port's when each platform the region got that day came later everywhere.
+  const thatDay = regional.filter((r) => endOf(r.release) === endOf(own.release)).map(platformOf);
+  const isPort = rows.every((r) => daysAfter(r) > 14 || !thatDay.includes(platformOf(r)));
+  const isSecond = daysAfter(own) > 90 && !lateRegions.includes(own.release.region);
+  return isPort || isSecond ? launch : undefined;
 }
 
 const precisionOrder: Record<ReleasePrecision, number> = { day: 0, month: 1, quarter: 2, year: 3, tbd: 4 };

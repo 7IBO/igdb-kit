@@ -32,7 +32,6 @@ import {
   formatPlaytime,
   formatReleaseDate,
   franchiseFields,
-  type GameRelease,
   gameKind,
   gameKindFields,
   languageFields,
@@ -53,6 +52,7 @@ import {
   parseStoreUrl,
   platformVersionFields,
   playtimes,
+  type ReleaseDateOptions,
   regionalReleases,
   relatedGameFields,
   releaseDate,
@@ -196,23 +196,33 @@ describe("releaseDate()", () => {
   });
 
   describe("the region's date beside the worldwide one", () => {
-    const { PCMicrosoftWindows: PC, PlayStation3: PS3, Xbox360 } = Platform;
+    const {
+      PCMicrosoftWindows: PC,
+      PlayStation3: PS3,
+      PlayStation5: PS5,
+      Xbox360,
+      NintendoSwitch,
+    } = Platform;
     const { Worldwide, Europe, Japan, NorthAmerica } = ReleaseDateRegion;
-    /** The rows of a game: a day or none for TBD, a platform, a region. */
-    const game = (...rows: [day: string | undefined, platform: number, region: number][]) => ({
-      release_dates: rows.map(([day, platform, release_region], id) => ({
-        id,
-        date: day === undefined ? undefined : Date.parse(day) / 1000,
-        date_format: day === undefined ? 7 : 0,
-        platform,
-        release_region,
-        status: ReleaseDateStatus.FullRelease,
-      })),
+    type Row = [day: string | undefined, platform: number, region: number, status?: number];
+    /** The rows of a game: a day or none for TBD, a platform, a region, and a status if not a full release. */
+    const game = (...rows: Row[]) => ({
+      release_dates: rows.map(
+        ([day, platform, release_region, status = ReleaseDateStatus.FullRelease], id) => ({
+          id,
+          date: day === undefined ? undefined : Date.parse(day) / 1000,
+          date_format: day === undefined ? 7 : 0,
+          platform,
+          release_region,
+          status,
+        }),
+      ),
     });
-    const shown = (release: Pick<GameRelease, "start" | "match"> | null) => [
-      release?.start?.toISOString().slice(0, 10),
-      release?.match,
-    ];
+    /** The day shown for a locale, and whether it is the region's own. */
+    const shown = (of: ReturnType<typeof game>, locale: string, options: ReleaseDateOptions = {}) => {
+      const release = releaseDate(of, { locale, ...options });
+      return `${release?.start?.toISOString().slice(0, 10) ?? "TBD"} ${release?.match}`;
+    };
     const fallout3 = game(
       ["2008-10-31", PC, Worldwide],
       ["2008-10-28", PS3, NorthAmerica],
@@ -225,48 +235,114 @@ describe("releaseDate()", () => {
         ["2012-03-06", PS3, NorthAmerica],
         ["2012-03-09", PS3, Europe],
       );
-      expect(shown(releaseDate(massEffect3, { locale: "fr-FR" }))).toEqual(["2012-03-09", "exact"]);
-      expect(shown(releaseDate(fallout3, { locale: "ja-JP" }))).toEqual(["2009-01-15", "exact"]);
+      expect(shown(massEffect3, "fr-FR")).toBe("2012-03-09 exact");
+      expect(shown(fallout3, "ja-JP")).toBe("2009-01-15 exact");
       // Whether or not the other regions may answer.
-      expect(shown(releaseDate(fallout3, { locale: "ja-JP", fallback: false }))).toEqual([
-        "2009-01-15",
-        "exact",
-      ]);
+      expect(shown(fallout3, "ja-JP", { fallback: false })).toBe("2009-01-15 exact");
     });
 
-    test("a later port's does not, months after or on a platform that came later everywhere", () => {
-      // Out on PC worldwide in September 2020, on Switch in Europe and in Japan in 2021.
-      for (const locale of ["fr-FR", "ja-JP"])
-        expect(shown(releaseDate(fixtures.hades, { locale }))).toEqual(["2020-09-17", "worldwide"]);
+    test("a later port's does not, on a platform that came more than two weeks later everywhere", () => {
+      const witcher2 = game(
+        ["2011-05-17", PC, Worldwide],
+        ["2012-04-17", Xbox360, NorthAmerica],
+        ["2012-04-17", Xbox360, Europe],
+        ["2012-08-23", Xbox360, Japan],
+      );
       const callOfDuty2 = game(
         ["2005-10-25", PC, Worldwide],
         ["2005-11-22", Xbox360, NorthAmerica],
         ["2005-12-02", Xbox360, Europe],
       );
-      for (const locale of ["fr-FR", "en-US"])
-        expect(shown(releaseDate(callOfDuty2, { locale }))).toEqual(["2005-10-25", "worldwide"]);
-      const onTwoConsoles = game(
-        ["2010-01-05", PC, Worldwide],
-        ["2010-09-03", PS3, Europe],
-        ["2010-09-03", Xbox360, Europe],
+      for (const locale of ["fr-FR", "en-US", "ja-JP"]) {
+        expect(shown(witcher2, locale)).toBe("2011-05-17 worldwide");
+        expect(shown(callOfDuty2, locale)).toBe("2005-10-25 worldwide");
+      }
+      const port = (day: string) => game(["2010-01-05", PC, Worldwide], [day, PS3, Europe]);
+      expect(shown(port("2010-01-19"), "fr-FR")).toBe("2010-01-19 exact");
+      expect(shown(port("2010-01-20"), "fr-FR")).toBe("2010-01-05 worldwide");
+    });
+
+    test("two platforms on that day are no port when one of them was there at the launch", () => {
+      const rows: Row[] = [
+        ["2010-02-10", PS3, Europe],
+        ["2010-02-10", Xbox360, Europe],
+      ];
+      for (const day of [rows, [...rows].reverse()]) {
+        const launch: Row[] = [["2010-01-05", PC, Worldwide]];
+        expect(shown(game(...launch, ...day), "fr-FR")).toBe("2010-01-05 worldwide");
+        launch.push(["2010-01-05", Xbox360, NorthAmerica]);
+        expect(shown(game(...launch, ...day), "fr-FR")).toBe("2010-02-10 exact");
+      }
+    });
+
+    test("nor does a second release's, more than 90 days after", () => {
+      // On the Switch worldwide the day of the PC, then in Europe and in Japan in 2021.
+      const { release_dates } = fixtures.hades;
+      expect(releaseDate({ release_dates }, { locale: "fr-FR" })).toMatchObject({
+        human: "Sep 17, 2020",
+        match: "worldwide",
+      });
+      const second = (day: string) =>
+        game(["2010-01-05", PC, Worldwide], ["2010-01-05", PS3, NorthAmerica], [day, PS3, Europe]);
+      expect(shown(second("2010-04-05"), "fr-FR")).toBe("2010-04-05 exact");
+      expect(shown(second("2010-04-06"), "fr-FR")).toBe("2010-01-05 worldwide");
+    });
+
+    test("but in Asia, where the launch itself often comes months after", () => {
+      const gta4 = game(
+        ["2008-04-29", Xbox360, Worldwide],
+        ["2008-12-02", PC, Worldwide],
+        ["2008-04-29", PS3, Worldwide],
+        ["2008-10-30", PS3, Japan],
       );
-      expect(shown(releaseDate(onTwoConsoles, { locale: "fr-FR" }))).toEqual(["2010-01-05", "worldwide"]);
+      expect(shown(gta4, "ja-JP")).toBe("2008-10-30 exact");
+      const { China, Asia, Korea } = ReleaseDateRegion;
+      for (const region of [Japan, China, Asia, Korea]) {
+        const late = game(
+          ["2010-01-05", PC, Worldwide],
+          ["2010-01-05", PS3, Europe],
+          ["2011-03-01", PS3, region],
+        );
+        expect(shown(late, "fr-FR", { region })).toBe("2011-03-01 exact");
+      }
     });
 
-    test("one to be announced leaves the date of the other platforms", () => {
-      const announced = game(["2020-09-17", PC, Worldwide], [undefined, PS3, Europe]);
-      expect(shown(releaseDate(announced, { locale: "fr-FR" }))).toEqual(["2020-09-17", "worldwide"]);
-      const neither = game([undefined, PC, Worldwide], [undefined, PS3, Europe]);
-      expect(shown(releaseDate(neither, { locale: "fr-FR" }))).toEqual([undefined, "exact"]);
-    });
-
-    test("on one platform, it always wins", () => {
+    test("a date the region has for a platform wins over the worldwide one of that platform", () => {
       const twice = game(["2020-09-17", PC, Worldwide], ["2021-03-18", PC, Europe]);
-      expect(shown(releaseDate(twice, { locale: "fr-FR" }))).toEqual(["2021-03-18", "exact"]);
-      expect(shown(releaseDate(fallout3, { locale: "ja-JP", platform: PS3 }))).toEqual([
-        "2009-01-15",
-        "exact",
-      ]);
+      expect(shown(twice, "fr-FR")).toBe("2021-03-18 exact");
+      expect(shown(fallout3, "ja-JP", { platform: PS3 })).toBe("2009-01-15 exact");
+    });
+
+    test("a known date comes before TBD", () => {
+      const announced = game(["2020-09-17", PC, Worldwide], [undefined, PS3, Europe]);
+      expect(shown(announced, "fr-FR")).toBe("2020-09-17 worldwide");
+      const onBoth = game(
+        ["2020-09-17", PC, Worldwide],
+        [undefined, PC, Europe],
+        ["2021-03-18", NintendoSwitch, Worldwide],
+      );
+      expect(shown(onBoth, "fr-FR")).toBe("2020-09-17 worldwide");
+      expect(shown(onBoth, "fr-FR", { platform: PC })).toBe("2020-09-17 worldwide");
+      const ported = game(
+        ["2020-09-17", PC, Worldwide],
+        [undefined, PC, Europe],
+        ["2021-03-18", NintendoSwitch, Europe],
+      );
+      expect(shown(ported, "fr-FR")).toBe("2020-09-17 worldwide");
+      expect(shown(game([undefined, PC, Worldwide], [undefined, PS3, Europe]), "fr-FR")).toBe("TBD exact");
+    });
+
+    test("only dates of the same status are set side by side", () => {
+      const { EarlyAccess, Cancelled } = ReleaseDateStatus;
+      const early = game(["2018-12-07", PC, Worldwide, EarlyAccess], ["2021-03-18", NintendoSwitch, Europe]);
+      expect(shown(early, "fr-FR")).toBe("2021-03-18 exact");
+      const cancelled = game(
+        ["2023-08-03", PC, Worldwide],
+        ["2022-01-01", PS5, NorthAmerica, Cancelled],
+        ["2023-09-12", PS5, Europe],
+      );
+      expect(shown(cancelled, "fr-FR")).toBe("2023-08-03 worldwide");
+      expect(shown(cancelled, "fr-FR", { statuses: "all" })).toBe("2023-08-03 worldwide");
     });
   });
 
