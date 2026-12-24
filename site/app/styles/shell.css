@@ -139,13 +139,41 @@
   display: flex;
   align-items: flex-start;
 }
-.main {
+.page {
   flex: 1 1 0;
-  padding: 32px 32px 80px;
+  min-width: 0;
+  min-height: calc(100svh - 56px);
+  display: flex;
+  flex-direction: column;
+}
+.main {
+  flex: 1;
+  padding: 32px 32px 56px;
+}
+/* Under every page: who publishes it, and what it does with a visitor's data.
+   As wide as what it follows: the two columns of the reference. */
+.foot {
+  display: flex;
+  gap: 24px;
+  width: calc(100% - 64px);
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 8px 0 16px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.foot a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--tx3);
 }
 @media (max-width: 760px) {
   .main {
-    padding: 20px 16px 64px;
+    padding: 20px 16px 40px;
+  }
+  .foot {
+    width: calc(100% - 32px);
   }
 }
 /* Guides: the text at reading width, its sections beside it. */
@@ -167,6 +195,20 @@
 }
 .doc > * {
   min-width: 0;
+}
+/* Or a text and its sections. */
+.main:has(> .doc) + .foot {
+  max-width: 968px;
+}
+@media (min-width: 1360px) {
+  .main:has(> .doc) + .foot {
+    max-width: 1008px;
+  }
+}
+@media (max-width: 1100px) {
+  .main:has(> .doc) + .foot {
+    max-width: 720px;
+  }
 }
 .toc {
   position: sticky;

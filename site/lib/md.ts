@@ -36,10 +36,16 @@ export async function functionTopic(slug: string) {
   return render(page, { at: `/functions/${slug}`, names: true, example: (code) => runs.get(code.trim()) });
 }
 
-/** The enums' names and their tables, so that `Platform.PlayStation5` in a text opens on its value. */
-let enumIndex: Promise<Map<string, string>> | null = null;
+/** The enums by name, with their table and their values, so that `Platform.PlayStation5` in a text opens on its value. */
+type Named = { table: string; keys: Set<string> };
+let enumIndex: Promise<Map<string, Named>> | null = null;
 const enumTables = () =>
-  (enumIndex ??= constants().then((all) => new Map(Object.entries(all).map(([t, c]) => [c.name, t]))));
+  (enumIndex ??= constants().then(
+    (all) =>
+      new Map(
+        Object.entries(all).map(([table, c]) => [c.name, { table, keys: new Set(Object.values(c.keys)) }]),
+      ),
+  ));
 
 type CodeNote = { line: number; text: string; above: boolean };
 
@@ -246,11 +252,13 @@ export async function render(
         }
         if (page) return once(page, shown);
         const [, name = "", key] = /^([A-Z]\w+)(?:\.(\w+))?$/.exec(text) ?? [];
-        const table = enums.get(name);
-        if (table) return once(`/reference/${table}#${key ?? "enum"}`, shown);
+        const own = enums.get(name);
+        // A text can name a value to say that it does not exist: `Platform.PS5`.
+        if (own && (!key || own.keys.has(key)))
+          return once(`/reference/${own.table}#${key ?? "enum"}`, shown);
         // An error or a constant named alone, as `QueryError`, has its page too.
-        const own = /^[A-Z]\w+$/.test(text) ? pages.get(text) : undefined;
-        if (own) return once(own, shown);
+        const alike = /^[A-Z]\w+$/.test(text) ? pages.get(text) : undefined;
+        if (alike) return once(alike, shown);
         // An endpoint named alone, as `release_dates`, opens its reference.
         // One word is more often the field or the option of that name: the
         // option `regions`, where Europe is 1, opened the table where it is 4.

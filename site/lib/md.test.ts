@@ -30,6 +30,13 @@ test("a line of code, an option and a list of names keep no link", async () => {
   ]);
 });
 
+test("a value of an enum opens on it, one that does not exist keeps no link", async () => {
+  expect(linked(await render("`Platform.PlayStation5`, and not `Platform.PS5`"))).toEqual([
+    "/reference/platforms#PlayStation5",
+  ]);
+  expect(linked(await render("`Platform`"))).toEqual(["/reference/platforms#enum"]);
+});
+
 test('under "Endpoint", one word is an endpoint', async () => {
   const html = await render("| Endpoint | Rows |\n|---|---|\n| `games` | 397,000, with `platforms` |");
   expect(linked(html)).toEqual(["/reference/games"]);

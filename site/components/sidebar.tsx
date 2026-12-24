@@ -1,6 +1,7 @@
 import { grouped, guides } from "@/lib/guides";
 import { allEndpoints, mostUsed, sideGroups, title } from "@/lib/schema";
 import { TOPICS } from "@/lib/topics";
+import { PageLink } from "./client/page-link";
 import { SideMenu, type SidePart } from "./client/side-menu";
 
 export type Kind = "guides" | "functions" | "reference";
@@ -57,12 +58,21 @@ async function partsOf(kind: Kind): Promise<SidePart[]> {
   ];
 }
 
-/** The menu of a section beside its page: the layout of the section draws it, so it stays from one to the next. */
+/**
+ * The menu of a section beside its page: the layout of the section draws it, so it stays from one to
+ * the next. Under the page, on every one, what the law asks to be a click away.
+ */
 export async function Frame({ kind, children }: { kind: Kind; children: React.ReactNode }) {
   return (
     <div className="lay">
       <SideMenu kind={kind} parts={await partsOf(kind)} />
-      {children}
+      <div className="page">
+        {children}
+        <footer className="foot">
+          <PageLink href="/legal">Legal notice</PageLink>
+          <PageLink href="/privacy">Privacy</PageLink>
+        </footer>
+      </div>
     </div>
   );
 }

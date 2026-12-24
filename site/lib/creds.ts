@@ -1,6 +1,7 @@
 // The visitor's own Twitch key, kept in this tab only (sessionStorage) and
-// sent to the docs server with each Try it. The server holds it in memory to
-// reuse its token, never on disk or in a log (lib/kit-client.ts).
+// sent to the docs server to be checked, then with each Try it and each name
+// looked up. The server holds it in memory to reuse its token, never on disk
+// or in a log (lib/kit-client.ts).
 export type Creds = { id: string; secret: string } | null;
 const KEY = "igdb-kit-docs-key";
 export function readCreds(): Creds {

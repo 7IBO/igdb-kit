@@ -2,6 +2,7 @@
 // other site can show it in a frame.
 import { expect, test } from "bun:test";
 import { POST } from "../app/api/query/route";
+import robots from "../app/robots";
 import config from "../next.config";
 import { textHeaders } from "./site";
 
@@ -18,6 +19,16 @@ test("every page says what it may load, and refuses to be framed", async () => {
   // Covers and screenshots, the only thing the pages load from elsewhere.
   expect(csp.filter((x) => x.includes("https:"))).toEqual(["img-src 'self' data: https://images.igdb.com"]);
   expect(config.poweredByHeader).toBe(false);
+});
+
+test("no robot that may read the pages may run a query", () => {
+  const rules = [robots().rules].flat();
+  expect(rules.length).toBeGreaterThan(1);
+  for (const r of rules) {
+    expect(["/", "/api/"]).toContain(r.disallow as string);
+    // Read before it, "Allow: /" opens everything to a robot that stops at the first line that fits.
+    expect(r.allow).toBeUndefined();
+  }
 });
 
 test("a file made for tools is read from any page, a run from the docs alone", async () => {

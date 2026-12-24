@@ -76,7 +76,14 @@ export function capturingFetch(memo: ExchangeMemo, out: Exchange[], run?: AbortS
   return async (url: string, init?: RequestInit) => {
     const t0 = Date.now();
     const signals = [init?.signal, run].filter((s): s is AbortSignal => Boolean(s));
-    const res = await fetch(url, { ...init, signal: signals.length ? AbortSignal.any(signals) : null });
+    // The library asks for its tokens here too. Next.js may write to its disk
+    // cache the answer of a fetch that does not say so, and the privacy page
+    // promises that nothing of a visitor's key gets there.
+    const res = await fetch(url, {
+      ...init,
+      cache: "no-store",
+      signal: signals.length ? AbortSignal.any(signals) : null,
+    });
     const m = /api\.igdb\.com\/v4\/(.+)$/.exec(url);
     if (!m) return res;
     const path = m[1] as string;

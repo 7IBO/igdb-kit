@@ -29,10 +29,10 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
   useEffect(() => {
     const s = document.querySelector<HTMLElement>(".side");
     if (!side || !s) return;
-    const main = document.getElementById("main");
+    const page = document.querySelector(".page");
     s.setAttribute("data-open", "");
     document.documentElement.setAttribute("data-side", "");
-    main?.setAttribute("inert", "");
+    page?.setAttribute("inert", "");
     s.tabIndex = -1;
     s.focus({ preventScroll: true });
     showLine(s);
@@ -45,7 +45,7 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
       s.removeEventListener("click", chosen);
       s.removeAttribute("data-open");
       document.documentElement.removeAttribute("data-side");
-      main?.removeAttribute("inert");
+      page?.removeAttribute("inert");
       // The body has the focus when what held it is gone: the backdrop, or a line of the filter.
       const at = document.activeElement;
       if (at === document.body || s.contains(at)) burger.current?.focus({ preventScroll: true });

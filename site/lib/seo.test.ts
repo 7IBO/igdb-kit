@@ -12,6 +12,8 @@ import {
   GUIDES,
   HOME,
   INDEX,
+  LEGAL,
+  PRIVACY,
   TOPIC,
 } from "./seo";
 import { NAME } from "./site";
@@ -19,9 +21,8 @@ import { TOPICS } from "./topics";
 
 const pages = [
   { path: "/", ...HOME },
-  ...[INDEX, ENUMS, FUNCTIONS, GUIDES, CHANGELOG, ...Object.values(GUIDE), ...Object.values(TOPIC)].map(
-    (p) => ({ ...p, path: p.title }),
-  ),
+  ...[INDEX, ENUMS, FUNCTIONS, GUIDES, CHANGELOG, LEGAL, PRIVACY].map((p) => ({ ...p, path: p.title })),
+  ...[...Object.values(GUIDE), ...Object.values(TOPIC)].map((p) => ({ ...p, path: p.title })),
   ...allEndpoints.map((e) => ({ path: e, title: endpointTitle(e), description: endpointDescription(e) })),
 ];
 

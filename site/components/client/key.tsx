@@ -138,8 +138,8 @@ export function KeyButton() {
               </button>
             </div>
             <p className="key-fine">
-              Kept in this tab until you close it. Sent to the docs server with each run, which holds it in
-              memory only, never on disk or in a log.
+              Kept in this tab until you close it. The docs server gets it when you enter it, then with each
+              run and each name it looks up. It holds it in memory only, never on disk or in a log.
             </p>
             {problem && (
               <p className="key-bad" role="alert">

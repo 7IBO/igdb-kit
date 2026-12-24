@@ -19,6 +19,7 @@ const HEAD: Record<string, string> = {
   Enum: "Enums",
   Field: "Fields",
   Section: "In the guides",
+  About: "About these docs",
   Text: "In the text of the guides",
   Game: "On IGDB",
 };

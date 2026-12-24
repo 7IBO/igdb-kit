@@ -15,6 +15,11 @@ import { capturingFetch, type Exchange, ExchangeMemo, replayingCache, trim } fro
 import { fromElsewhere, MOST, visitorOf, waitOf } from "./visitors";
 
 const env = (a: string, b: string) => process.env[a] ?? process.env[b] ?? "";
+/** The docs' own Twitch key, which every visitor without one shares. */
+const docsKey = () => ({
+  id: env("CLIENT_ID", "TWITCH_CLIENT_ID"),
+  secret: env("CLIENT_SECRET", "TWITCH_CLIENT_SECRET"),
+});
 
 // Each run gets its own client, whose hook writes that run's requests; the
 // token, the cache and the limiter are the key's, shared by its runs, in this
@@ -77,22 +82,24 @@ function clientFor(
  */
 const RUN_MS = 10_000;
 
-/** The run's answer, or the reason it is too long to wait for. */
-export async function inTime(run: () => Promise<Response>): Promise<Response> {
+/** What `run` gives, or what `late` says once `ms` have passed. */
+async function within<T>(ms: number, run: () => Promise<T>, late: () => T): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<Response>((done) => {
-    timer = setTimeout(
-      () =>
-        done(refuse(504, "Too long", "No answer in 10 seconds: IGDB is slow, or many queries are waiting.")),
-      RUN_MS,
-    );
+  const over = new Promise<T>((done) => {
+    timer = setTimeout(() => done(late()), ms);
   });
   try {
-    return await Promise.race([run(), late]);
+    return await Promise.race([run(), over]);
   } finally {
     clearTimeout(timer);
   }
 }
+
+/** The run's answer, or the reason it is too long to wait for. */
+export const inTime = (run: () => Promise<Response>) =>
+  within(RUN_MS, run, () =>
+    refuse(504, "Too long", "No answer in 10 seconds: IGDB is slow, or many queries are waiting."),
+  );
 
 export const refuse = (status: number, title: string, cause: string, headers?: HeadersInit) =>
   Response.json([{ title, status, cause }], { status, headers });
@@ -113,8 +120,7 @@ export function runClient(
   const own = request.headers.get("x-igdb-client-id");
   const ownSecret = request.headers.get("x-igdb-client-secret");
   const mine = Boolean(own && ownSecret);
-  const id = mine ? (own as string) : env("CLIENT_ID", "TWITCH_CLIENT_ID");
-  const secret = mine ? (ownSecret as string) : env("CLIENT_SECRET", "TWITCH_CLIENT_SECRET");
+  const { id, secret } = mine ? { id: own as string, secret: ownSecret as string } : docsKey();
   if (!id || !secret) return refuse(503, "No key", "The docs have no Twitch key. Enter yours at the top.");
   const count = mine ? "own" : use;
   const wait = waitOf(visitorOf(request), count);
@@ -129,6 +135,46 @@ export function runClient(
     );
   }
   return clientFor(id, secret, mine, log, sent, signal);
+}
+
+/** How long an answer on the docs key holds: asking again and again cannot spend it. */
+export const CHECKED_MS = 5 * 60_000;
+/** A refusal is asked again sooner: one odd answer of Twitch is no lost key. */
+export const REFUSED_MS = 30_000;
+/** The longest a probe waits for it: a request that hangs is tried again, for up to 20 s in all. */
+export const PROBE_MS = 5000;
+let checked: { until: number; takes: Promise<boolean> } | undefined;
+
+/**
+ * Whether Twitch takes the docs key. Without it every page still opens and
+ * Try it answers only who enters their own, so a probe has to ask. IGDB or
+ * Twitch slow or down is not the key's fault, and says nothing of it.
+ */
+export function docsKeyTaken(now = Date.now(), wait = PROBE_MS) {
+  if (!checked || now >= checked.until) {
+    const asked = { until: now + CHECKED_MS, takes: askTwitch() };
+    asked.takes.then((ok) => {
+      if (!ok) asked.until = now + REFUSED_MS;
+    });
+    checked = asked;
+  }
+  const { takes } = checked;
+  return within(
+    wait,
+    () => takes,
+    () => true,
+  );
+}
+async function askTwitch() {
+  const { id, secret } = docsKey();
+  if (!id || !secret) return false;
+  try {
+    // The smallest request IGDB answers, which no cache holds.
+    await clientFor(id, secret, false, [], [], AbortSignal.timeout(RUN_MS)).raw("platforms/count", "");
+    return true;
+  } catch (e) {
+    return (e as { name?: string }).name !== "AuthError";
+  }
 }
 
 /**

@@ -13,7 +13,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE),
   title: { default: HOME.title, template: `%s · ${NAME}` },
   description: HOME.description,
-  robots: { index: OPEN, follow: OPEN },
+  // Open, there is nothing to say, and Next.js itself refuses the page of a wrong address.
+  ...(OPEN ? {} : { robots: { index: false, follow: false } }),
 };
 
 export default async function Layout({ children }: { children: React.ReactNode }) {

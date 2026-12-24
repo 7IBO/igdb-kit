@@ -14,14 +14,15 @@ nothing outside this repository is needed to work here.
 | `packages/igdb-kit/igdb.md`, `functions.md` | Written by `bun run codegen` too: IGDB's whole API in one file, and every function in a line, from the comments of the source and `scripts/functions/topics.ts` |
 | `packages/igdb-kit/codegen` | IGDB's proto and reference tables, the docs' field descriptions (`docs-fields.json`, sorted by endpoint), our notes for undocumented fields and our words where a description is wrong, the blog articles seen before they became `igdb-blog` issues |
 | `packages/igdb-kit/docs` | The guides, shipped in the npm package and listed in `llms.txt` (a test checks both) |
-| `packages/igdb-kit/README.md` | What npm shows: links to the guides are absolute GitHub URLs |
+| `packages/igdb-kit/README.md` | What npm shows: links to the guides are the docs' full addresses (a test follows them) |
 | `.github/schema-update.md` | How to finish the weekly « Update IGDB schema » pull request |
-| `site/` | The docs site (future igdb-kit.7ibo.dev, not public yet): Next.js 16, Tailwind 4, Base UI. Its guides are `packages/igdb-kit/docs` and its reference pages come from the library's schema; Try it calls IGDB through the library. Next.js changes between versions: read `site/node_modules/next/dist/docs` before using one of its APIs |
+| `site/` | The docs site, https://igdb-kit.7ibo.dev: Next.js 16, Tailwind 4, Base UI. It goes out with each version ([CONTRIBUTING.md](CONTRIBUTING.md), Deploying it). Its guides are `packages/igdb-kit/docs` and its reference pages come from the library's schema; Try it calls IGDB through the library. Next.js changes between versions: read `site/node_modules/next/dist/docs` before using one of its APIs |
 | `scripts/` | Repository scripts: GitHub releases from the changelog, commit and PR checks |
 
 Commands are in [CONTRIBUTING.md](CONTRIBUTING.md). Before a pull request:
 `bun run lint`, `bun run typecheck`, `bun run test`, `bun test scripts/`,
-`bun run build`.
+`bun run build`, then `bun run typecheck` and `bun run test` in `site/`,
+which read the guides, the README, the changesets and the comments too.
 
 ## Rules
 
@@ -43,6 +44,20 @@ Commands are in [CONTRIBUTING.md](CONTRIBUTING.md). Before a pull request:
   fix (settled on 15/12, Thibault can reopen it).
 - **A new guide** goes in `docs/`, in the README's table, in
   `llms.txt` and in a group of the menu (`site/lib/guides.ts`).
+- **The privacy page stays true** (`site/texts/privacy.md`): a change to
+  what the docs keep about a visitor, or to who receives it, changes it
+  in the same pull request. A legal text waits for Thibault's written word.
+- **The docs are not a business** (`site/texts/legal.md`). The notice
+  leaves out its publisher's postal address, which French law allows to a
+  site published on a non-professional basis whose host holds its
+  publisher's details (law no. 2004-575 of 21 June 2004, article 1-1, II).
+  An advert, a donation, a sponsor or affiliate link, a paid offer, or
+  another product or service of the publisher named in `site/`, the guides,
+  the README, the changelog or `package.json` ends that: the full notice
+  (postal address, phone, registration number) goes in first, on
+  Thibault's written word. A new host is given the details before the docs
+  move, and the two legal pages name it. `site/lib/legal.test.ts` holds
+  the list of the sites the docs link to.
 - **No secret in the repository**: the Twitch credentials are GitHub
   secrets (`TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`), npm publishes
   through trusted publishing with no token.

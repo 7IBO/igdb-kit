@@ -15,9 +15,31 @@ export type Item = {
   id?: number;
 };
 /** A word is most often a name in the code. */
-const KINDS = ["Start", "Guide", "Function", "Method", "Endpoint", "Enum", "Field", "Section", "Text"];
+const KINDS = [
+  "Start",
+  "Guide",
+  "Function",
+  "Method",
+  "Endpoint",
+  "Enum",
+  "Field",
+  "Section",
+  "About",
+  "Text",
+];
 /** A phrase is a question: the pages that answer it come before the names that hold its words. */
-const PHRASE = ["Start", "Guide", "Section", "Endpoint", "Enum", "Function", "Method", "Field", "Text"];
+const PHRASE = [
+  "Start",
+  "Guide",
+  "About",
+  "Section",
+  "Endpoint",
+  "Enum",
+  "Function",
+  "Method",
+  "Field",
+  "Text",
+];
 
 /** What visitors type, and the titles that answer it, the best first. */
 export const SAID: [typed: string[], titles: string[]][] = [
@@ -53,7 +75,12 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["Send a request", "openapi.json"],
   ],
   [["swagger", "openapi", "json schema"], ["openapi.json"]],
-  [["free", "pricing", "terms", "legal", "attribution", "commercial", "commercial use"], ["Terms"]],
+  [["free", "pricing", "terms", "attribution", "commercial", "commercial use"], ["Terms"]],
+  [
+    ["legal", "imprint", "contact"],
+    ["Legal notice", "Terms"],
+  ],
+  [["privacy", "cookie policy"], ["Privacy"]],
   [
     ["license", "licence", "mit", "open source"],
     ["What it asks of you", "Terms"],
@@ -77,7 +104,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
   ],
   [["vercel"], ["Next.js", "Serverless"]],
   [["netlify", "lambda", "edge", "serverless", "cloudflare workers"], ["Serverless"]],
-  [["deploy", "production", "go live", "launch"], ["In production"]],
+  [["deploy", "hosting", "production", "go live", "launch"], ["In production"]],
   [
     ["redis", "several servers", "cluster"],
     ["Several servers", "redisLimiter()"],
@@ -268,9 +295,9 @@ export const SAID: [typed: string[], titles: string[]][] = [
 // a search, a few of each kind so that one kind never fills the list.
 const PER = 6;
 const TOP = ["games", "platforms", "genres", "companies", "covers", "release_dates"];
-/** Words that join the others and find nothing by themselves. "igdb" is every page's. */
+/** Words left out beside another: "igdb" is every page's, and "redis hosting" asks about Redis. */
 const JOIN = new Set(
-  "a an the all of by to in on for from with how what which are be can you do does i get is it my me and or not list find use igdb".split(
+  "a an the all of by to in on for from with how what which are be can you do does i get is it my me and or not list find use igdb hosting".split(
     " ",
   ),
 );

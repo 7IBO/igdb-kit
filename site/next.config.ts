@@ -5,7 +5,7 @@ const root = path.resolve(import.meta.dirname, "..");
 
 // An assistant that asks for Markdown gets it at the page's own address.
 const has = [{ type: "header" as const, key: "accept", value: "(.*)text/markdown(.*)" }];
-const SECTIONS = "guides|functions|reference|changelog";
+const SECTIONS = "guides|functions|reference|changelog|legal|privacy";
 
 /**
  * What a page may load and do. The pages are made at build, where no nonce can
@@ -54,7 +54,10 @@ const config: NextConfig = {
       { source: `/:section(${SECTIONS})/:page([\\w-]+)`, has, destination: "/md/:section/:page" },
     ],
     // After the files: igdb.md is one of them.
-    afterFiles: [{ source: "/:page*.md", destination: "/md/:page*" }],
+    afterFiles: [
+      { source: "/.md", destination: "/md/index" },
+      { source: "/:page*.md", destination: "/md/:page*" },
+    ],
     fallback: [],
   }),
 };

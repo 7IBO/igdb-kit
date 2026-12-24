@@ -35,7 +35,7 @@ test("a link in the Markdown is whole, and leads to a page and a section that ex
     for (const [, href = ""] of prose(md).matchAll(/\]\(([^)\s]+)\)/g)) {
       const [address = "", hash] = href.split("#");
       if (address && !address.startsWith(SITE)) {
-        if (!/^https:\/\//.test(address)) lost.push(`${at}: ${href}`);
+        if (!/^(https:\/\/|mailto:)/.test(address)) lost.push(`${at}: ${href}`);
         continue;
       }
       const to = address ? address.slice(SITE.length) : at;

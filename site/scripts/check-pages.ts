@@ -2,8 +2,9 @@
  * What no unit test sees, on every page of the built site and on an answer:
  * an error in the console, a page or a table that scrolls sideways, a control
  * whose place a finger finds taken by its neighbour, a bubble that overflows,
- * a link to a page or an anchor that does not exist or stays folded. With the
- * site started: `bun run check [its address]`.
+ * a link to a page or an anchor that does not exist or stays folded, a thing
+ * kept in the browser that the privacy page does not name. With the site
+ * started: `bun run check [its address]`.
  */
 import { type Browser, chromium, type Page } from "playwright";
 
@@ -70,7 +71,7 @@ async function look(page: Page, where: string) {
     ...new Set([...document.body.querySelectorAll("*")].map((e) => getComputedStyle(e).fontFamily)),
   ]);
   for (const f of fonts)
-    if (!/(sans-serif|monospace)$/.test(f))
+    if (!/(^|[\s,])(sans-serif|monospace)$/.test(f))
       problems.push(`${where}: a text in ${f}, and no kind of font after`);
   if ((page.viewportSize()?.width ?? 0) > PHONE.viewport.width) return;
   // A table stacks its cells on a phone: it scrolls only for a word wider than its cell.
@@ -259,6 +260,41 @@ async function guide(browser: Browser) {
   await page.locator('.side[data-open] a[aria-current="page"]:visible').last().click();
   if (await page.locator(".side[data-open]").count())
     problems.push("the menu stays open on the line of its own page");
+}
+
+/** What a run, a key that Twitch refuses and a language leave in the browser: what the privacy page names, and no cookie. */
+async function kept(browser: Browser) {
+  const context = await browser.newContext({ ...SCREEN, reducedMotion: "reduce" });
+  const page = await context.newPage();
+  let json: object = ANSWER;
+  await page.route("**/api/query", (r) => r.fulfill({ json }));
+  await page.route("**/api/key", (r) => r.fulfill({ json: { ok: true } }));
+  await page.goto(`${SITE}/reference/genres`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /^Key for Try it/ }).click();
+  await page.getByLabel("Client ID").fill("an id");
+  await page.getByLabel("Client secret").fill("a secret");
+  await page.getByRole("button", { name: "Use my key" }).click();
+  await page.getByRole("button", { name: /: your key$/ }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByLabel(/^Language of the names/).click();
+  await page.getByRole("option", { name: /^Fran/ }).click();
+  await page.locator('td[lang="fr"]').first().waitFor();
+  // The one over the code: the answer takes the place of the other.
+  const run = page.getByRole("button", { name: "Try it", exact: true }).first();
+  await run.click();
+  await page.getByRole("button", { name: "Copy the answer" }).waitFor();
+  json = { ...ANSWER, error: { name: "AuthError", message: "invalid client secret" } };
+  await run.click();
+  await page.getByRole("button", { name: /refused by Twitch$/ }).waitFor();
+  const names = await page.evaluate(() => [...Object.keys(sessionStorage), ...Object.keys(localStorage)]);
+  if (names.length < 3)
+    problems.push(`the browser keeps ${names.length} things: a key, its refusal and a language expected`);
+  const told = await (await fetch(`${SITE}/privacy.md`)).text();
+  for (const name of names)
+    if (!told.includes(`\`${name}\``))
+      problems.push(`the browser keeps ${name}, which /privacy does not name`);
+  for (const c of await context.cookies()) problems.push(`the cookie ${c.name}: /privacy says there is none`);
+  await context.close();
 }
 
 /**
@@ -537,6 +573,7 @@ const walks = await Promise.allSettled([
   early(browser),
   still(browser),
   guide(browser),
+  kept(browser),
 ]);
 for (const w of walks) if (w.status === "rejected") problems.push(`a walk stopped: ${w.reason.stack}`);
 const folded: [link: string, from: string][] = [];

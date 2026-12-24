@@ -4,7 +4,7 @@
   "description": "Fully typed IGDB API client for Node.js and Bun: result types inferred from selected fields, typed filters, automatic multiquery batching, shared rate limit and token renewal.",
   "license": "MIT",
   "author": "7IBO",
-  "homepage": "https://github.com/7IBO/igdb-kit/tree/main/packages/igdb-kit#readme",
+  "homepage": "https://igdb-kit.7ibo.dev",
   "bugs": {
     "url": "https://github.com/7IBO/igdb-kit/issues"
   },
