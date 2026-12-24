@@ -80,7 +80,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["legal", "imprint", "contact"],
     ["Legal notice", "Terms"],
   ],
-  [["privacy", "gdpr", "personal data", "cookies"], ["Privacy"]],
+  [["privacy", "cookie policy"], ["Privacy"]],
   [
     ["license", "licence", "mit", "open source"],
     ["What it asks of you", "Terms"],
@@ -263,16 +263,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["timeToBeat()", "Game time to beats"],
   ],
   [
-    [
-      "image size",
-      "small image",
-      "bigger image",
-      "blurry",
-      "resolution",
-      "thumbnail",
-      "image url",
-      "image hosting",
-    ],
+    ["image size", "small image", "bigger image", "blurry", "resolution", "thumbnail", "image url"],
     ["imageUrl()", "Images", "Show an image"],
   ],
   [
@@ -304,9 +295,9 @@ export const SAID: [typed: string[], titles: string[]][] = [
 // a search, a few of each kind so that one kind never fills the list.
 const PER = 6;
 const TOP = ["games", "platforms", "genres", "companies", "covers", "release_dates"];
-/** Words that join the others and find nothing by themselves. "igdb" is every page's. */
+/** Words left out beside another: "igdb" is every page's, and "redis hosting" asks about Redis. */
 const JOIN = new Set(
-  "a an the all of by to in on for from with how what which are be can you do does i get is it my me and or not list find use igdb".split(
+  "a an the all of by to in on for from with how what which are be can you do does i get is it my me and or not list find use igdb hosting".split(
     " ",
   ),
 );

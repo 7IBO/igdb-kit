@@ -64,6 +64,8 @@ test("words in any order, a phrase the docs say otherwise, a typo", () => {
     ["contact", "Legal notice"],
     ["contact igdb", "Terms"],
     ["cookies", "Privacy"],
+    ["browser cookies", "From the browser"],
+    ["redis hosting", "Several servers"],
     ["image hosting", "Images"],
     ["hosting on vercel", "Next.js"],
   ])
