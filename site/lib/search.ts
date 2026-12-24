@@ -77,7 +77,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
   [["swagger", "openapi", "json schema"], ["openapi.json"]],
   [["free", "pricing", "terms", "attribution", "commercial", "commercial use"], ["Terms"]],
   [
-    ["legal", "imprint", "hosting"],
+    ["legal", "imprint"],
     ["Legal notice", "Terms"],
   ],
   [

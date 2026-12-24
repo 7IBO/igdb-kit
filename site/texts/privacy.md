@@ -13,8 +13,8 @@ Thibault Fayard EI (SIREN 949 130 231), 24 avenue Monnot, 71100 Chalon-sur-Saôn
 | What | What for | Legal basis | How long |
 |---|---|---|---|
 | Your IP address, your browser and the addresses it asks for, in the host's logs | Send you the pages, find what fails, stop abuse | Our legitimate interest: docs that work | 30 days at most |
-| A hash of your IP address | Count your runs of Try it and the names it looks up for you, so that nobody uses up the docs key or the server's time | Our legitimate interest: a key that answers every visitor | In the server's memory only: ten minutes, then the next run erases it |
-| Your own Twitch key, if you enter one | Run your queries with it | Our legitimate interest: answer the queries you run | In your browser, until you close the tab. In the server's memory, the token Twitch gives for it and the last queries it ran with their answers, until the server restarts |
+| A hash of your IP address | Count your runs of Try it, the checks of your key and the names looked up for you, so that nobody uses up the docs key or the server's time | Our legitimate interest: docs that keep answering every visitor | In the server's memory only: ten minutes, then the next run erases it |
+| Your own Twitch key, if you enter one | Run your queries with it | Our legitimate interest: answer the queries you run | In your browser, until you close the tab. In the server's memory, a hash of the key, the token Twitch gives for it and the last queries it ran with their answers, until the server restarts at the latest |
 | Your e-mail, if you write to us | Answer you | Our legitimate interest: answer whoever writes. For a request about your rights, a legal obligation | While we answer, then one year |
 
 IGDB receives your queries from our server, with nothing about you but the key you entered.

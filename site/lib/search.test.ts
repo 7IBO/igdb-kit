@@ -61,6 +61,8 @@ test("words in any order, a phrase the docs say otherwise, a typo", () => {
     ["platfrom", "Platforms"],
     ["contact", "Legal notice"],
     ["cookies", "Privacy"],
+    ["image hosting", "Images"],
+    ["hosting on vercel", "Next.js"],
   ])
     expect([text, names(text).includes(held)]).toEqual([text, true]);
 });
