@@ -22,7 +22,7 @@ async function failure(answer: unknown, own = false) {
   }
   globalThis.fetch = (async () => {
     if (answer instanceof Error) throw answer;
-    return Response.json(answer);
+    return answer instanceof Response ? answer : Response.json(answer);
   }) as unknown as typeof fetch;
   const e = await ask("/api/query").catch((x) => x);
   return e instanceof Failure ? [e.message, e.offer] : e;
@@ -55,4 +55,13 @@ test("a query too heavy is offered lighter", async () => {
 test("a server that cannot be reached says so", async () => {
   expect(await failure(new Error("offline"))).toEqual([expect.stringContaining("connection"), undefined]);
   expect(await failure(null)).toEqual([expect.stringContaining("connection"), undefined]);
+});
+
+test("what the host answers in the docs server's place is said too", async () => {
+  const error = { code: "FUNCTION_INVOCATION_TIMEOUT", message: "An error occurred." };
+  const down = [expect.stringContaining("did not answer"), undefined];
+  expect(await failure(Response.json({ error }, { status: 504 }))).toEqual(down);
+  expect(await failure(new Response("<h1>Bad gateway</h1>", { status: 502 }))).toEqual(down);
+  const crowded = Response.json({ error }, { status: 429 });
+  expect(await failure(crowded)).toEqual([expect.stringContaining("Too many runs"), undefined]);
 });

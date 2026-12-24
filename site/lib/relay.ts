@@ -23,6 +23,8 @@ export class Failure extends Error {
 /** Longer than the docs server gives a run (RUN_MS in lib/kit-client), so its own words arrive first. */
 const WAIT_MS = 13_000;
 const UNREACHED = "The docs could not be reached. Check your connection and try again.";
+const DOWN = "The docs server did not answer. Try again in a moment.";
+const CROWDED = "Too many runs from your network. Try again in a few minutes.";
 const KEY_REFUSED =
   "Twitch refused your key: its Client ID or client secret is wrong, or the application was deleted.";
 const DOCS_KEY_REFUSED = "Twitch refused the docs key. Try it still answers with yours.";
@@ -48,13 +50,15 @@ export async function ask(path: string, body?: unknown): Promise<Answer> {
     signal: AbortSignal.timeout(WAIT_MS),
   }).catch(() => null);
   const json = await res?.json().catch(() => null);
-  if (!json) throw new Failure(UNREACHED);
+  if (!res || (res.ok && !json)) throw new Failure(UNREACHED);
   // The docs server refused the run: no key, too many runs, too long.
   if (Array.isArray(json)) {
     const { status, cause } = json[0] ?? {};
     const key = !creds && (status === 429 || status === 503);
     throw new Failure(cause, status === 504 ? "lighter" : key ? "key" : undefined);
   }
+  // The host answers in the docs server's place when it is down, or past a limit of its own.
+  if (!Array.isArray(json?.sent)) throw new Failure(res.status === 429 ? CROWDED : DOWN);
   const a = json as Answer;
   if (a.error?.name === "AuthError") {
     if (creds) markRefused();
