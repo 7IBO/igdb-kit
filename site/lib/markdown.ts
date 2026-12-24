@@ -9,6 +9,7 @@ import { ENUMS_INTRO, type Enum, enumOf, enums, type Held, heldIn } from "./enum
 import { topicText } from "./function-text";
 import { listed, topicEntries } from "./functions";
 import { grouped, guideOrder, guidePath, guides, guideText, packageFile, taught } from "./guides";
+import { legalText } from "./legal";
 import { opening } from "./opens";
 import { groupsOf } from "./order";
 import type { QueryState } from "./query";
@@ -204,6 +205,8 @@ export async function markdownPages(): Promise<Page[]> {
     page("/reference/enums", enumsText),
     ...allEndpoints.map((e) => page(`/reference/${e}`, () => endpointText(e))),
     page("/changelog", changelogText),
+    page("/legal", () => legalText("legal")),
+    page("/privacy", () => legalText("privacy")),
   ];
 }
 

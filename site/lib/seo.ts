@@ -145,6 +145,18 @@ export const CHANGELOG = {
     "What each version of igdb-kit adds, fixes or renames, with the IGDB API changes it follows. Read it before you upgrade: 0.x versions may rename.",
 };
 
+export const LEGAL = {
+  title: "Legal notice",
+  description:
+    "Who publishes the docs of igdb-kit, where they are hosted, and what may be reused: the MIT license, and what remains IGDB's.",
+};
+
+export const PRIVACY = {
+  title: "Privacy",
+  description:
+    "What the docs of igdb-kit do with your data: no account, no cookie, no audience measurement, and a Twitch key of your own that stays in your tab.",
+};
+
 /**
  * A guide's title in search results: its subject and the API, where its own
  * heading is read beside a menu. Getting started is the home page (HOME).

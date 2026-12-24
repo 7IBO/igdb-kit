@@ -13,6 +13,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/reference",
     "/reference/enums",
     "/changelog",
+    "/legal",
+    "/privacy",
     ...g.map((x) => x.path).filter((p) => p !== "/"),
     ...TOPICS.flatMap((g) => g.topics.map((t) => `/functions/${t.slug}`)),
     ...allEndpoints.map((e) => `/reference/${e}`),
