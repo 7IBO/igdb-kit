@@ -123,7 +123,7 @@ The steps to give to an assistant, or to follow as one. The guides are in the pa
 1. Search the code for `api.igdb.com`, `igdb-api-node`, `apicalypse`, `oauth2/token` and `Client-ID`. List each call with its file before you change anything.
 2. Add one module for the client, with the id and the secret read from the environment. On Cloudflare Workers, make it a function to call inside each request. Delete the token's code only when nothing calls it.
 3. Move each call in two steps, and run the tests after each: `igdb.raw(path, body)` with the same body first, then the typed query.
-4. Write the typed query from the tables of [Apicalypse](apicalypse.md#parts). Take an enum for a fixed value (`Platform`, `GameType`, `Genre`…). Keep `named()` for a name that the code learns when it runs, and for an endpoint without an enum.
+4. Write the typed query from the tables of [Apicalypse](apicalypse.md). Take an enum for a fixed value (`Platform`, `GameType`, `Genre`…). Keep `named()` for a name that the code learns when it runs, and for an endpoint without an enum.
 5. Give each caller what it had: `first()` and `findById()` give the row and not a list of one, `count()` a number.
 6. When a field does not compile, IGDB probably replaced it (`category`, `region`): the list of [Replaced fields](raw-api.md#replaced-fields) gives the new one. Do not hide it in a `where()` with a text.
 7. When igdb-kit has a function for the feature, use it: `searchAll()`, `findByExternalIds()`, `match()`, `family()`, `popular()`, `releases()` ([igdb-kit and the raw API](compared.md)).
