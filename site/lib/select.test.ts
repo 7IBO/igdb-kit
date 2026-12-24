@@ -2,7 +2,7 @@
 // (forks with forks.* answers forks.* byte for byte).
 import { expect, test } from "bun:test";
 import { checkState, type FieldInfo, type Op, searchNote } from "./query";
-import { broughtBy, pickField, slim } from "./select";
+import { asksAll, broughtBy, choose, pickField, slim } from "./select";
 
 test("a linked field gives way to what is asked inside it", () => {
   expect(slim(["cover.image_type", "cover.image_type.name"])).toEqual(["cover.image_type.name"]);
@@ -33,6 +33,16 @@ test("the menu puts a field in the place of what it brings", () => {
   expect(broughtBy(["cover.image_type.name"], "cover.image_type")).toBe("cover.image_type.name");
   expect(broughtBy(["cover.*"], "cover.url")).toBe("cover.*");
   expect(broughtBy(["cover.*"], "cover.*")).toBeNull();
+});
+
+test("a list goes in or out as a whole, and leaves the other fields where they are", () => {
+  const family = ["dlcs", "remakes"];
+  expect(choose(["slug", "remakes", "rating"], family)).toEqual(["slug", "remakes", "rating", "dlcs"]);
+  expect(choose(["slug", "dlcs", "remakes", "rating"], family)).toEqual(["slug", "rating"]);
+  // What another field brings is in already, and is not this list's to take out.
+  expect(asksAll(["dlcs.name", "remakes"], family)).toBe(true);
+  expect(choose(["dlcs.name", "remakes"], family)).toEqual(["dlcs.name"]);
+  expect(choose(["*"], family)).toEqual(["*"]);
 });
 
 test("a link that asks for both opens with one", () => {

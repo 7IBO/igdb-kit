@@ -1,5 +1,6 @@
 "use client";
-import { Fragment, useState } from "react";
+import { Fragment, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { anchorOf } from "@/lib/address";
 import { counts, told } from "@/lib/advice";
 import type { Held } from "@/lib/enums";
 import type { FieldInfo } from "@/lib/query";
@@ -9,6 +10,7 @@ import { PageLink } from "./page-link";
 import { Seg } from "./seg";
 import { useQ } from "./store";
 import { type Hov, useTip } from "./tip";
+import { useAddress } from "./use-address";
 
 type Group = { label: string; fields: FieldInfo[] };
 export type FieldsOf = {
@@ -19,6 +21,7 @@ export type FieldsOf = {
   held: Record<string, Held>;
 };
 const OPEN = new Set(["Main", "Release and status", "Ratings", "Images and videos"]);
+const SHARED = "Common fields";
 /** Fields a reader takes in at a glance: under this many, no filter. */
 const FEW = 8;
 
@@ -84,9 +87,12 @@ export function FieldsCard({
   const { hov, el } = useTip();
   const [text, setText] = useState("");
   const [only, setOnly] = useState<"all" | "sel">("all");
+  // The groups the reader opened or closed, over those that start open.
+  const [moved, setMoved] = useState<Record<string, boolean>>({});
+  const isOpen = (label: string) => moved[label] ?? OPEN.has(label);
   const asked = s.endpoint === endpoint;
   const inSel = (n: string) =>
-    asked && (n === "id" || s.select.some((p) => p === n || p.startsWith(`${n}.`)));
+    asked && (n === "id" || s.select.some((p) => p === "*" || p === n || p.startsWith(`${n}.`)));
   const w = text.toLowerCase();
   const kept = (list: FieldInfo[]) =>
     list.filter(
@@ -98,6 +104,29 @@ export function FieldsCard({
   const common = kept(shared);
   const all = own.flatMap((g) => g.fields);
   const narrowed = Boolean(w) || (only === "sel" && asked);
+  // The browser opens the group of the field an address names when it loads
+  // the page. It does not for a link the router follows, nor past a filter.
+  const last = useRef("");
+  const [led, setLed] = useState("");
+  const lead = () => {
+    const to = anchorOf(location);
+    if (to === last.current) return;
+    last.current = to;
+    const holds = (list: FieldInfo[]) => list.some((f) => `field-${f.name}` === to);
+    const label = holds(shared) ? SHARED : own.find((g) => holds(g.fields))?.label;
+    if (label === undefined || document.getElementById(to)?.checkVisibility()) return setLed("");
+    setText("");
+    setOnly("all");
+    setMoved((m) => ({ ...m, [label]: true }));
+    setLed(to);
+  };
+  useAddress(lead);
+  const start = useEffectEvent(lead);
+  useLayoutEffect(() => start(), []);
+  // Once its group is open, and before anything is painted.
+  useLayoutEffect(() => {
+    if (led) document.getElementById(led)?.scrollIntoView();
+  }, [led]);
   const row = (f: FieldInfo) => {
     const more = told(f.advice, counts(f, endpoint));
     const values = held[f.name];
@@ -129,6 +158,22 @@ export function FieldsCard({
       </div>
     );
   };
+  const group = (label: string, list: FieldInfo[], note: React.ReactNode, className = "fgroup") => (
+    <details
+      className={className}
+      // A filter shows what it keeps whatever group holds it, then leaves each as it was.
+      key={narrowed ? `${label} filtered` : label}
+      open={narrowed || isOpen(label)}
+      onToggle={({ currentTarget: { open } }) => {
+        if (!narrowed && open !== isOpen(label)) setMoved((m) => ({ ...m, [label]: open }));
+      }}
+    >
+      <summary>
+        {label} {note}
+      </summary>
+      <div>{list.map(row)}</div>
+    </details>
+  );
   return (
     <section className="card" aria-labelledby="f-h" id="fields">
       {el}
@@ -167,24 +212,10 @@ export function FieldsCard({
             </div>
           );
         const n = g.fields.filter((f) => inSel(f.name)).length;
-        return (
-          <details className="fgroup" key={g.label} open={OPEN.has(g.label) || narrowed}>
-            <summary>
-              {g.label}
-              {n > 0 && <small>{n} in select</small>}
-            </summary>
-            <div>{g.fields.map(row)}</div>
-          </details>
-        );
+        return group(g.label, g.fields, n > 0 && <small>{n} in select</small>);
       })}
-      {common.length > 0 && (
-        <details className="fgroup shared" open={narrowed}>
-          <summary>
-            Common fields <small>{common.map((f) => f.name).join(", ")}</small>
-          </summary>
-          <div>{common.map(row)}</div>
-        </details>
-      )}
+      {common.length > 0 &&
+        group(SHARED, common, <small>{common.map((f) => f.name).join(", ")}</small>, "fgroup shared")}
       {all.some((f) => counts(f, endpoint)) && (
         <p className="note">Counted on IGDB&apos;s rows on {counted}.</p>
       )}

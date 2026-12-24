@@ -377,8 +377,8 @@ function rank(i: Item, { w, one, whole, under, within, each }: Look): number | n
   const { title: t, name: n } = k;
   if (i.kind === "Field") {
     const main = t.startsWith("games.") ? 0 : 0.5;
-    if (n === w || n === under) return main;
-    if (n.startsWith(under)) return 1 + main;
+    if (t === w || n === w || n === under) return main;
+    if (t.startsWith(w) || n.startsWith(under)) return 1 + main;
   } else if (i.kind !== "Text") {
     if (k.one === one || whole.some((x) => t === x || n === x)) return 0;
     // By its name in IGDB, its abbreviation or its id: PlayStation 5, PS5, 167.
@@ -419,6 +419,14 @@ const parts = (i: Item) =>
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .toLowerCase()
     .split(/[^a-z0-9]+/);
+/**
+ * Whether each of these words starts one of a name, or is one when it is
+ * short: the "ring" of a game's title says nothing of Filtering, nor its
+ * "us" of the USK.
+ */
+const begins = (i: Item, text: string) =>
+  read(i).spoken.includes(` ${text} `) ||
+  wordsOf(text).every((x) => parts(i).some((p) => (x.length > 3 ? p.startsWith(stem(x)) : p === x)));
 function typo(i: Item, w: string): number | null {
   if (i.kind === "Text") return null;
   const max = w.length > 6 ? 2 : 1;
@@ -451,25 +459,44 @@ function top(pool: Item[], kinds: string[], of: (i: Item) => number | null) {
   });
   return groups.sort((a, b) => a.at - b.at).flatMap((g) => g.list.map((h) => h.i));
 }
+/** Whether a name holds the words, a text left aside: past this rank, an item only speaks of them. */
+const NAMED = 2;
 
-/** A part that a line of the list opens already is not listed again for its text. */
-export function find(pool: Item[], text: string): Item[] {
-  const list = results(pool, text);
+/** What the docs hold for the words typed, and the search for a game of that name where they hold none. */
+export type Found = { list: Item[]; game?: Item };
+export function find(pool: Item[], text: string): Found {
+  const { list, whole } = results(pool, text);
+  // A part that a line of the list opens already is not listed again for its text.
   const open = new Set(list.flatMap((i) => (i.kind === "Text" ? [] : [i.href])));
-  return list.filter((i) => i.kind !== "Text" || !open.has(i.href));
+  const said = text.trim();
+  return {
+    list: list.filter((i) => i.kind !== "Text" || !open.has(i.href)),
+    game: whole
+      ? undefined
+      : {
+          title: `Search the games for “${said}”`,
+          href: `/reference/games?q=${encodeURIComponent(JSON.stringify({ search: said }))}`,
+          kind: "Game",
+        },
+  };
 }
 
-function results(pool: Item[], text: string): Item[] {
+/** `whole`: a name holds all the words, or a known question does. */
+function results(pool: Item[], text: string): { list: Item[]; whole: boolean } {
+  const all = (list: Item[]) => ({ list, whole: true });
+  const some = (list: Item[]) => ({ list, whole: false });
   const w = text.toLowerCase().trim().replace(/^\./, "").replace(/\(.*$/, "").replace(/\s+/g, " ");
   if (!w)
-    return KINDS.flatMap((k) =>
-      pool
-        .filter(
-          (i) =>
-            i.kind === k &&
-            (k === "Start" || k === "Guide" || (k === "Endpoint" && TOP.includes(i.name ?? ""))),
-        )
-        .slice(0, k === "Guide" ? 8 : PER),
+    return all(
+      KINDS.flatMap((k) =>
+        pool
+          .filter(
+            (i) =>
+              i.kind === k &&
+              (k === "Start" || k === "Guide" || (k === "Endpoint" && TOP.includes(i.name ?? ""))),
+          )
+          .slice(0, k === "Guide" ? 8 : PER),
+      ),
     );
   const each = wordsOf(w);
   const bare = each.join(" ");
@@ -478,34 +505,45 @@ function results(pool: Item[], text: string): Item[] {
     const at = i.kind === "Text" ? -1 : titles.indexOf(i.title);
     return at < 0 ? null : at / 100 - 1;
   };
-  const told = answer(answered(w));
+  // "games.cover" typed in full is that field, and no question about covers.
+  const whole = w.includes(".") && pool.some((i) => read(i).title === w);
+  const told = answer(whole ? [] : answered(w));
+  let named = /[_.]/.test(w);
   // "list of platforms" is platforms, "is null" is isNull().
   const looks = (bare === w ? [w] : [w, bare]).map(look);
   const found = top(pool, kinds, (i) => {
-    const all = looks.flatMap((x) => rank(i, x) ?? []);
-    return told(i) ?? (all.length ? Math.min(...all) : null);
+    const ranks = looks.flatMap((x) => rank(i, x) ?? []);
+    const best = told(i) ?? (ranks.length ? Math.min(...ranks) : null);
+    named ||= i.kind !== "Text" && best !== null && best <= NAMED;
+    return best;
   });
-  if (found.some((i) => i.kind !== "Text")) return found;
   // A name of code is found where it is written: t_cover_big.
-  if (found.length && !w.includes(" ")) return found;
+  if (found.some((i) => i.kind !== "Text") || (found.length && !w.includes(" ")))
+    return { list: found, whole: named };
   // The words are together in no name. A question among them answers for the
   // whole, "python" in "igdb python example"; or else those of them that say
   // the most are asked alone, "switch 2" in "games on switch 2". Both before
   // the texts that hold every word.
   if (each.length > 1) {
     const part = top(pool, kinds, answer(answered(w, true)));
-    if (part.length) return [...part, ...found];
+    if (part.length) return all([...part, ...found]);
     const names = pool.filter((i) => i.kind !== "Text");
     for (let n = each.length - 1; n > 0; n--) {
       const [alone] = each
         .slice(0, each.length - n + 1)
         .map((_, at) => look(each.slice(at, at + n).join(" ")))
-        .map((x) => ({ x: x.w, hits: names.filter((i) => (rank(i, x) ?? 9) <= 2).length }))
+        .map((x) => ({
+          x: x.w,
+          hits: names.filter((i) => (rank(i, x) ?? 9) <= NAMED && begins(i, x.w)).length,
+        }))
         .filter((a) => a.hits)
         .sort((a, b) => a.hits - b.hits);
-      if (alone) return [...results(pool, alone.x).filter((i) => i.kind !== "Text"), ...found];
+      if (alone) {
+        const of = names.filter((i) => begins(i, alone.x));
+        return some([...results(of, alone.x).list, ...found]);
+      }
     }
   }
-  if (found.length) return found;
-  return w.length > 3 ? top(pool, KINDS, (i) => typo(i, w)) : [];
+  if (found.length) return some(found);
+  return some(w.length > 3 ? top(pool, KINDS, (i) => typo(i, w)) : []);
 }

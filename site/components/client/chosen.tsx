@@ -2,26 +2,27 @@
 import { useRef, useState } from "react";
 import { told } from "@/lib/advice";
 import { typeHint } from "@/lib/query";
-import { choose, pills } from "@/lib/select";
+import { asksAll, choose, pills } from "@/lib/select";
 import { Breaks } from "../breaks";
 import { fieldMenu } from "../ui/menu";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { FieldMenu } from "./field-menu";
-import { Close, Plus } from "./icons";
+import { Check, Close, Plus } from "./icons";
 import { useQ } from "./store";
 import type { Hov } from "./tip";
 
 /** A bubble on hover and focus only, for a button whose click does something else. */
 const tipOf = ({ onClick: _click, tabIndex: _tab, ...rest }: ReturnType<Hov>) => rest;
 
+/** Fields often asked together, in or out in one click: the others chosen stay. */
 const SHORTCUTS: Record<string, [string, string[]][]> = {
   games: [
     [
       "Display fields",
       ["name", "cover.image_id", "first_release_date", "platforms.abbreviation", "total_rating"],
     ],
-    ["Localized name", ["name", "game_localizations.name", "game_localizations.region"]],
-    ["Family", ["name", "parent_game", "version_parent", "dlcs", "expansions", "remakes", "remasters"]],
+    ["Localized names", ["game_localizations.name", "game_localizations.region"]],
+    ["Family", ["parent_game", "version_parent", "dlcs", "expansions", "remakes", "remasters"]],
   ],
 };
 
@@ -147,16 +148,21 @@ export function Chosen({ hov }: { hov: Hov }) {
       </div>
       {shortcuts.length > 0 && (
         <div className="shortcuts">
-          {shortcuts.map(([l, list]) => (
-            <button
-              key={l}
-              type="button"
-              className="btn ghost sm"
-              onClick={() => set((q) => ({ ...q, select: list }))}
-            >
-              {l}
-            </button>
-          ))}
+          {shortcuts.map(([l, list]) => {
+            const all = asksAll(s.select, list);
+            return (
+              <button
+                key={l}
+                type="button"
+                className="btn ghost sm"
+                aria-pressed={all}
+                {...tipOf(hov(<span className="mono">{list.join(", ")}</span>))}
+                onClick={() => set((q) => ({ ...q, select: choose(q.select, list) }))}
+              >
+                {all ? <Check /> : <Plus />} {l}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

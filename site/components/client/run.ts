@@ -3,8 +3,9 @@
 // and the place the reader has in it.
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Result } from "@/lib/answer";
+import { glide } from "@/lib/motion";
 import type { QueryState } from "@/lib/query";
-import { runLive, TooHeavy } from "@/lib/relay";
+import { Failure, runLive } from "@/lib/relay";
 import { isHeavy } from "./heavy";
 import { type Place, placeIn } from "./json-place";
 import { useQ } from "./store";
@@ -26,8 +27,7 @@ export function useRun(panel: React.RefObject<HTMLElement | null>, onAnswer: (r:
   // The query the answer on screen came from: once the query changes, the
   // panel says the answer is for the previous one.
   const [at, setAt] = useState<QueryState>(s);
-  const [failed, setFailed] = useState<string | null>(null);
-  const [heavy, setHeavy] = useState(false);
+  const [failed, setFailed] = useState<Failure | null>(null);
   // The link the next answer completes, whose line stays where the reader has it.
   const next = useRef<string | null>(null);
   const [waits, setWaits] = useState<string | null>(null);
@@ -46,7 +46,6 @@ export function useRun(panel: React.RefObject<HTMLElement | null>, onAnswer: (r:
     setRes(r);
     setAt(q);
     setFailed(null);
-    setHeavy(false);
     setLastRun({ for: JSON.stringify(q), sent: r.sent });
     onAnswer(r);
   };
@@ -59,15 +58,11 @@ export function useRun(panel: React.RefObject<HTMLElement | null>, onAnswer: (r:
     asking.current = key;
     setBusy(true);
     setFailed(null);
-    setHeavy(false);
     setWaits(next.current);
     // Stacked under the form, the answer comes below the screen, and Try it
     // seems to do nothing. An id completed in place stays where it is.
     if (!opening && !next.current && matchMedia("(max-width: 900px)").matches)
-      panel.current?.scrollIntoView({
-        block: "start",
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      });
+      panel.current?.scrollIntoView({ block: "start", behavior: glide() });
     runLive(q)
       .then((r) => {
         answers.delete(key);
@@ -78,12 +73,11 @@ export function useRun(panel: React.RefObject<HTMLElement | null>, onAnswer: (r:
         next.current = null;
         show(r, q);
       })
-      .catch((e: Error) => {
+      .catch((e: unknown) => {
         if (late()) return;
         next.current = null;
         setRes(null);
-        setFailed(e.message || "The request failed.");
-        setHeavy(e instanceof TooHeavy);
+        setFailed(e instanceof Failure ? e : new Failure());
       })
       .finally(() => {
         if (late()) return;
@@ -132,5 +126,5 @@ export function useRun(panel: React.RefObject<HTMLElement | null>, onAnswer: (r:
     return stop;
   }, [rev]);
 
-  return { res, at, failed, heavy, waits, place, hold };
+  return { res, at, failed, waits, place, hold };
 }

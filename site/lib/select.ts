@@ -31,6 +31,10 @@ export function pickField(select: string[], path: string): string[] {
   return slim(at < 0 ? [...rest, path] : rest.toSpliced(Math.min(at, rest.length), 0, path));
 }
 
+/** Whether a query asks for all of these, each by itself or by a field that brings it. */
+export const asksAll = (select: string[], paths: readonly string[]) =>
+  paths.every((p) => select.includes(p) || broughtBy(select, p) !== null);
+
 /** Several fields brought in at once, never taking one out: igdb-kit's list for a link. */
 const addFields = (select: string[], paths: readonly string[]) =>
   paths.reduce<string[]>(
@@ -38,11 +42,11 @@ const addFields = (select: string[], paths: readonly string[]) =>
     select,
   );
 
-/** A choice of the menu: one field, or igdb-kit's list for a link, in or out as a whole. */
+/** A choice of the form: one field, or a list (igdb-kit's for a link, a shortcut), in or out as a whole. */
 export const choose = (select: string[], choice: string | readonly string[]) =>
   typeof choice === "string"
     ? pickField(select, choice)
-    : choice.every((p) => select.includes(p))
+    : asksAll(select, choice)
       ? select.filter((p) => !choice.includes(p))
       : addFields(select, choice);
 

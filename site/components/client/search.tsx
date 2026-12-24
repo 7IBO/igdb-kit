@@ -2,6 +2,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { once } from "@/lib/once";
 import { followKeyboard, useBackCloses, usePhone } from "@/lib/phone";
 import { find, type Item, marked } from "@/lib/search";
 import { Clear } from "./clear";
@@ -18,6 +19,7 @@ const HEAD: Record<string, string> = {
   Field: "Fields",
   Section: "In the guides",
   Text: "In the text of the guides",
+  Game: "On IGDB",
 };
 /** What says why it came when its title does not: a guide's text, a description. */
 const TOLD = new Set(["Text", "Function", "Field"]);
@@ -25,16 +27,7 @@ const hits = (t: string, marks: string[]) => marks.some((m) => t.toLowerCase().i
 const MONO = new Set(["Function", "Method", "Enum", "Field"]);
 // The full index (methods, fields, enums, the guides' words) is fetched
 // once, when the search first opens: the pages carry only their titles.
-let index: Promise<Item[]> | null = null;
-const loadIndex = () => {
-  index ??= fetch("/search.json")
-    .then((r) => (r.ok ? r.json() : []))
-    .catch(() => {
-      index = null;
-      return [];
-    });
-  return index;
-};
+const theRest = once<Item[]>("search.json");
 /** Words around the first match in a text, so a result says why it came. */
 function around(text: string, marks: string[]) {
   const t = text.toLowerCase();
@@ -67,7 +60,9 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [active, setActive] = useState(0);
-  const [more, setMore] = useState<Item[]>([]);
+  // Null until the rest of the index is read, or once it could not be.
+  const [more, setMore] = useState<Item[] | null>(null);
+  const [lost, setLost] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const phone = usePhone();
   const close = useCallback(() => {
@@ -85,9 +80,13 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
     close();
     if (!part) window.scrollTo(0, 0);
   };
+  const load = useCallback(() => {
+    setLost(false);
+    theRest().then((all) => (all ? setMore(all) : setLost(true)));
+  }, []);
   useEffect(() => {
-    if (open) loadIndex().then((all) => setMore(all));
-  }, [open]);
+    if (open) load();
+  }, [open, load]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -124,7 +123,10 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
       .catch(() => {});
   const marks = marked(text);
   const names = new Set(items.map((i) => i.title));
-  const found = find([...items, ...more.filter((m) => !(m.kind === "Method" && names.has(m.title)))], text);
+  const rest = more?.filter((m) => !(m.kind === "Method" && names.has(m.title))) ?? [];
+  const { list: held, game } = find([...items, ...rest], text);
+  // While the rest loads, a function not found yet is no game.
+  const found = game && (more || lost) ? [...held, game] : held;
   // In the order found: the kind that holds the closest name is the first.
   const kinds = [...new Set(found.map((i) => i.kind))];
   return (
@@ -163,6 +165,8 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
                 spellCheck={false}
                 placeholder={phone ? "Search the docs" : "Search guides, endpoints, fields, functions, enums"}
                 value={text}
+                role="combobox"
+                aria-expanded={found.length > 0}
                 aria-controls="search-res"
                 aria-activedescendant={found[active] ? `sr-${active}` : undefined}
                 onChange={(e) => {
@@ -202,67 +206,82 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
               />
               <Dialog.Close className="btn dlg-x">Cancel</Dialog.Close>
             </div>
-            <div className="res" id="search-res" role="listbox" aria-label="Results">
-              {kinds.map((k) => {
-                const list = found.map((i, n) => ({ i, n })).filter((x) => x.i.kind === k);
-                return (
-                  // biome-ignore lint/a11y/useSemanticElements: a group of a listbox, where a fieldset has no place
-                  <div key={k} role="group" aria-label={HEAD[k]}>
-                    <div className="res-h">{HEAD[k]}</div>
-                    {list.map(({ i, n }) => (
-                      <div
-                        // Nine operators open one part: by its address alone, a result of the letter before stays.
-                        key={`${i.title} ${i.href}`}
-                        role="none"
-                        className="res-row"
-                        data-active={n === active && (marks.length || !phone) ? "" : undefined}
-                        onMouseMove={() => setActive(n)}
-                        ref={n === active ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
-                      >
-                        <PageLink
-                          id={`sr-${n}`}
-                          role="option"
-                          aria-selected={n === active}
-                          href={i.href}
-                          onNavigate={() => chosen(i.href)}
+            <div className="res">
+              <div role="status">
+                {lost ? (
+                  <p className="empty">
+                    The functions, the fields and the values could not be read: only the pages are searched.{" "}
+                    <button type="button" className="link-btn" onClick={load}>
+                      Try again
+                    </button>
+                  </p>
+                ) : !more && marks.length ? (
+                  <p className="empty">Loading the functions, the fields and the values</p>
+                ) : held.length === 0 ? (
+                  <p className="empty">
+                    Nothing in the docs matches “{text.trim()}”. Try an endpoint, a field or a method, like
+                    covers, first_release_date or withCount.
+                  </p>
+                ) : null}
+              </div>
+              <div id="search-res" role="listbox" aria-label="Results">
+                {kinds.map((k) => {
+                  const list = found.map((i, n) => ({ i, n })).filter((x) => x.i.kind === k);
+                  return (
+                    // biome-ignore lint/a11y/useSemanticElements: a group of a listbox, where a fieldset has no place
+                    <div key={k} role="group" aria-label={HEAD[k]}>
+                      <div className="res-h">{HEAD[k]}</div>
+                      {list.map(({ i, n }) => (
+                        <div
+                          // Nine operators open one part: by its address alone, a result of the letter before stays.
+                          key={`${i.title} ${i.href}`}
+                          role="none"
+                          className="res-row"
+                          data-active={n === active && (marks.length || !phone) ? "" : undefined}
+                          onMouseMove={() => setActive(n)}
+                          ref={n === active ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
                         >
-                          <span className={MONO.has(i.kind) ? "mono" : undefined}>{hit(i.title, marks)}</span>
-                          {i.kind === "Endpoint" && i.name && <small className="mono">{i.name}</small>}
-                          {i.in && <small>{i.kind === "Enum" ? hit(i.in, marks) : i.in}</small>}
-                          {i.id !== undefined && <span className="sr">, id {i.id}</span>}
-                          {TOLD.has(i.kind) && i.also && (i.kind === "Text" || !hits(i.title, marks)) && (
-                            <small className="res-snip">{hit(around(i.also, marks), marks)}</small>
-                          )}
-                        </PageLink>
-                        {i.id !== undefined && (
-                          // Beside the link, for a pointer: the keyboard has Ctrl C, and the option says the id.
-                          <button
-                            type="button"
-                            className="res-id mono"
-                            tabIndex={-1}
-                            aria-hidden="true"
-                            title="Copy the id"
-                            data-copied={copied === i ? "" : undefined}
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => copy(i)}
+                          <PageLink
+                            id={`sr-${n}`}
+                            role="option"
+                            aria-selected={n === active}
+                            href={i.href}
+                            onNavigate={() => chosen(i.href)}
                           >
-                            <span>
-                              {i.id}
-                              {copied === i ? <Check /> : <Copy />}
+                            <span className={MONO.has(i.kind) ? "mono" : undefined}>
+                              {hit(i.title, marks)}
                             </span>
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                );
-              })}
-              {found.length === 0 && (
-                <div className="empty">
-                  Nothing matches “{text}”. Try an endpoint, a field or a method, like covers,
-                  first_release_date or withCount.
-                </div>
-              )}
+                            {i.kind === "Endpoint" && i.name && <small className="mono">{i.name}</small>}
+                            {i.in && <small>{i.kind === "Enum" ? hit(i.in, marks) : i.in}</small>}
+                            {i.id !== undefined && <span className="sr">, id {i.id}</span>}
+                            {TOLD.has(i.kind) && i.also && (i.kind === "Text" || !hits(i.title, marks)) && (
+                              <small className="res-snip">{hit(around(i.also, marks), marks)}</small>
+                            )}
+                          </PageLink>
+                          {i.id !== undefined && (
+                            // Beside the link, for a pointer: the keyboard has Ctrl C, and the option says the id.
+                            <button
+                              type="button"
+                              className="res-id mono"
+                              tabIndex={-1}
+                              aria-hidden="true"
+                              title="Copy the id"
+                              data-copied={copied === i ? "" : undefined}
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() => copy(i)}
+                            >
+                              <span>
+                                {i.id}
+                                {copied === i ? <Check /> : <Copy />}
+                              </span>
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
             <div className="dlg-foot">
               <span>

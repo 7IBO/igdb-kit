@@ -111,10 +111,7 @@
   }
 }
 /* Under a quarter of a second nothing changes: most answers are there by then. */
-.panel .json {
-  transition: opacity 150ms ease-out;
-}
-.panel[data-filling] .json {
+[data-filling] .json {
   opacity: 0.5;
   transition-delay: 250ms;
 }
@@ -266,6 +263,7 @@ pre.code .cs,
   margin: 0;
 }
 .json {
+  transition: opacity 150ms ease-out;
   margin: 0;
   padding: 12px 12px 16px 4px;
   overflow: auto;

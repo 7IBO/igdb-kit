@@ -2,6 +2,7 @@
 // What the panel shows in place of an answer, or under one that lacks something.
 import { share } from "@/lib/advice";
 import type { KitError } from "@/lib/answer";
+import { openKeyMenu, readCreds } from "@/lib/creds";
 import type { FieldInfo } from "@/lib/query";
 import { Breaks } from "../breaks";
 import { CLOSED_NOTE } from "./store";
@@ -69,6 +70,13 @@ export function KitErrorView({ error }: { error: KitError }) {
     </div>
   );
 }
+
+/** The way out of a run that the key stopped, the docs' or the reader's: the key menu, in the top bar. */
+export const KeyOffer = () => (
+  <button type="button" className="btn sm" onClick={openKeyMenu}>
+    {readCreds() ? "Change key" : "Use my key"}
+  </button>
+);
 
 // Drawn with the response's own lines at their real size, so nothing moves
 // when the answer replaces it.

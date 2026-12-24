@@ -66,6 +66,10 @@
   overflow: auto;
   padding: 4px;
 }
+.dlg .empty {
+  margin: 0;
+  padding: 12px;
+}
 .res-row {
   display: flex;
   border-radius: 6px;

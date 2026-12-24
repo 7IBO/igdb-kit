@@ -128,7 +128,7 @@
   font-weight: 500;
   cursor: pointer;
 }
-.cb-run:disabled {
+.cb-run[aria-disabled="true"] {
   opacity: 0.6;
   cursor: progress;
 }

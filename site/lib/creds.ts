@@ -24,5 +24,5 @@ export function markRefused() {
 }
 export const isRefused = () =>
   typeof window !== "undefined" && sessionStorage.getItem(`${KEY}-refused`) === "1";
-/** Opens the key menu, from a failed run's "Change key". */
+/** Opens the key menu, from a run that the key stopped. */
 export const openKeyMenu = () => window.dispatchEvent(new Event("igdb-kit-docs-key-open"));

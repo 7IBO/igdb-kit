@@ -5,7 +5,7 @@ import { find, type Item, SAID } from "./search";
 import { entries, pages } from "./search-index";
 
 const pool: Item[] = [...(await pages()), ...(await entries())];
-const names = (text: string) => find(pool, text).map((i) => i.title);
+const names = (text: string) => find(pool, text).list.map((i) => i.title);
 
 test("two results of a kind are never one for the list that shows them", () => {
   // Its key: with the address alone, lt() stays above limit() from the letter before.
@@ -60,9 +60,32 @@ test("nothing is made up for what IGDB does not hold", () => {
   for (const text of ["achievements", "price"]) expect([text, names(text)]).toEqual([text, []]);
 });
 
+test("the title of a game asks IGDB for it, and finds no page by a piece of a word", () => {
+  for (const [text, title] of [
+    ["elden ring", "Filtering"],
+    ["red dead redemption", "redisCache()"],
+    ["the last of us", "AgeRatingOrganization.USK"],
+    ["zelda", ""],
+    ["hades", ""],
+  ] as const) {
+    const { list, game } = find(pool, text);
+    expect([text, list.some((i) => i.title === title), game?.title]).toEqual([
+      text,
+      false,
+      `Search the games for “${text}”`,
+    ]);
+    expect(JSON.parse(new URL(game?.href ?? "", "https://docs.test").searchParams.get("q") ?? "")).toEqual({
+      search: text,
+    });
+  }
+  // What the docs name is not a game to look for.
+  for (const text of ["games", "ps5", "api key", "t_cover_big", "first_release_date", "igdb python example"])
+    expect([text, find(pool, text).game]).toEqual([text, undefined]);
+});
+
 test("a value leads to its line in the page of its table, and says its id", () => {
   const first = (text: string) => {
-    const i = find(pool, text)[0];
+    const i = find(pool, text).list[0];
     return [text, i?.title, i?.href, i?.id];
   };
   for (const [text, title, href, id] of [
@@ -78,8 +101,13 @@ test("a value leads to its line in the page of its table, and says its id", () =
     expect(first(text)).toEqual([text, title, href, id]);
 });
 
+test("a field typed in full comes first", () => {
+  for (const name of ["games.franchises", "games.cover", "covers.image_id", "platform.playstation5"])
+    expect(names(name)[0]?.toLowerCase()).toBe(name);
+});
+
 test("the name a field had before leads to the one it has", () => {
-  const [first] = find(pool, "games.category");
+  const [first] = find(pool, "games.category").list;
   expect([first?.title, first?.in, first?.href]).toEqual([
     "games.category",
     "now game_type",
@@ -127,7 +155,7 @@ test("each result leads somewhere once", () => {
   const seen = pool.filter((i) => i.kind !== "Text").map((i) => `${i.kind} ${i.title} ${i.href}`);
   expect(seen.length - new Set(seen).size).toBe(0);
   // A section found by its title is not there again for its text.
-  const opened = find(pool, "deleted games").map((i) => i.href);
+  const opened = find(pool, "deleted games").list.map((i) => i.href);
   expect(opened).toContain("/guides/local-copy#what-was-deleted");
   expect(opened.filter((h, i) => opened.indexOf(h) !== i)).toEqual([]);
 });

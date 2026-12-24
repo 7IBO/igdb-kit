@@ -112,7 +112,7 @@
   }
 }
 /* What few readers need of a function: a line, until a click. */
-.prose .fold {
+.prose details.fold {
   margin: 8px 0;
 }
 .fold > summary {

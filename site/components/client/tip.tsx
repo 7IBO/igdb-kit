@@ -1,6 +1,6 @@
 "use client";
 import { Popover as P } from "@base-ui/react/popover";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { cn } from "@/lib/cn";
 import { usePhone } from "@/lib/phone";
 import { surface } from "../ui/popover";
@@ -20,6 +20,17 @@ export function useTip(where: "top" | "right" | "row" = "top") {
   const phone = usePhone();
   const side = where === "top" || (where === "right" && phone) ? "top" : "right";
   const [tip, setTip] = useState<Tip>(null);
+  // A screen reader says it with what it explains.
+  const id = useId();
+  useEffect(() => {
+    if (!tip) return;
+    const own = tip.at.getAttribute("aria-describedby");
+    tip.at.setAttribute("aria-describedby", own ? `${own} ${id}` : id);
+    return () => {
+      if (own) tip.at.setAttribute("aria-describedby", own);
+      else tip.at.removeAttribute("aria-describedby");
+    };
+  }, [tip, id]);
   useEffect(() => {
     if (!tip) return;
     const close = () => setTip(null);
@@ -74,6 +85,7 @@ export function useTip(where: "top" | "right" | "row" = "top") {
           <P.Popup
             initialFocus={false}
             finalFocus={false}
+            id={id}
             role="tooltip"
             className={cn(
               surface,

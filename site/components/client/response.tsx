@@ -1,12 +1,10 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
 import { absent, emptyReason, rowsSummary } from "@/lib/answer";
-import { openKeyMenu } from "@/lib/creds";
-import { KEY_REFUSED } from "@/lib/relay";
 import { requests } from "@/lib/summary";
 import { AnswerFoot } from "./answer-foot";
 import { useLinkCard } from "./answer-link";
-import { KitErrorView, Missing, Skeleton } from "./answer-states";
+import { KeyOffer, KitErrorView, Missing, Skeleton } from "./answer-states";
 import { useTools } from "./answer-tools";
 import { Lighter, useWeight } from "./heavy";
 import { Braces, Play } from "./icons";
@@ -25,10 +23,11 @@ export function ResponsePanel() {
   const [view, setView] = useState<"json" | "type">("json");
   // The request whose answer the raw view shows, when igdb-kit sent several.
   const [open, setOpen] = useState<number | null>(null);
-  const { res, at, failed, heavy, waits, place, hold } = useRun(panel, (r) => {
+  const { res, at, failed, waits, place, hold } = useRun(panel, (r) => {
     setOpen(r.sent.length - 1);
     setView("json");
   });
+  const heavy = failed?.offer === "lighter";
   const weight = useWeight(heavy);
   const link = useLinkCard(hold);
 
@@ -96,7 +95,7 @@ export function ResponsePanel() {
           {busy
             ? "Running"
             : failed
-              ? `Failed: ${failed}`
+              ? `Failed: ${failed.message}`
               : kitErr
                 ? `${kitErr.name}: ${kitErr.message}`
                 : res
@@ -140,11 +139,12 @@ export function ResponsePanel() {
         <Skeleton />
       ) : failed ? (
         <div className="empty">
-          {failed}
+          {failed.message}
           <div className="retry">
             {heavy && <Lighter weight={weight} run />}
-            <button type="button" className="btn sm" onClick={failed === KEY_REFUSED ? openKeyMenu : again}>
-              {failed === KEY_REFUSED ? "Change key" : "Retry"}
+            {failed.offer === "key" && <KeyOffer />}
+            <button type="button" className="btn sm" onClick={again}>
+              Retry
             </button>
           </div>
         </div>
