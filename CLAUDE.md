@@ -16,7 +16,7 @@ nothing outside this repository is needed to work here.
 | `packages/igdb-kit/docs` | The guides, shipped in the npm package and listed in `llms.txt` (a test checks both) |
 | `packages/igdb-kit/README.md` | What npm shows: links to the guides are absolute GitHub URLs |
 | `.github/schema-update.md` | How to finish the weekly « Update IGDB schema » pull request |
-| `site/` | The docs site (future igdb-kit.7ibo.dev, not public yet): Next.js 16, Tailwind 4, Base UI. Its guides are `packages/igdb-kit/docs` and its reference pages come from the library's schema; Try it calls IGDB through the library. Next.js changes between versions: read `site/node_modules/next/dist/docs` before using one of its APIs |
+| `site/` | The docs site, https://igdb-kit.7ibo.dev: Next.js 16, Tailwind 4, Base UI. It goes out with each version ([CONTRIBUTING.md](CONTRIBUTING.md), Deploying it). Its guides are `packages/igdb-kit/docs` and its reference pages come from the library's schema; Try it calls IGDB through the library. Next.js changes between versions: read `site/node_modules/next/dist/docs` before using one of its APIs |
 | `scripts/` | Repository scripts: GitHub releases from the changelog, commit and PR checks |
 
 Commands are in [CONTRIBUTING.md](CONTRIBUTING.md). Before a pull request:
@@ -43,6 +43,9 @@ Commands are in [CONTRIBUTING.md](CONTRIBUTING.md). Before a pull request:
   fix (settled on 15/12, Thibault can reopen it).
 - **A new guide** goes in `docs/`, in the README's table, in
   `llms.txt` and in a group of the menu (`site/lib/guides.ts`).
+- **The privacy page stays true** (`site/texts/privacy.md`): a change to
+  what the docs keep about a visitor, or to who receives it, changes it
+  in the same pull request. A legal text waits for Thibault's written word.
 - **No secret in the repository**: the Twitch credentials are GitHub
   secrets (`TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`), npm publishes
   through trusted publishing with no token.

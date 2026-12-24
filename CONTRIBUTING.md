@@ -39,18 +39,18 @@ bun run check                       # every page in a browser, once the site is 
 
 `check` opens every page at phone and computer widths, and an answer of Try it: it refuses an error in the console, a page that scrolls sideways, a button whose touch area covers its neighbour and a link that leads nowhere. It needs Chromium (`bunx playwright install chromium`, or its path in `CHROMIUM`) and no key: the answer is a fixed one. CI runs the four commands on every pull request.
 
-On Vercel (project `igdb-kit`, root directory `site`, settings in `site/vercel.json`), a push deploys nothing: a preview or a release is started by hand, on a chosen commit. The build needs both installs, the repository's and `site/`'s.
+`site/texts` holds the legal notice and the privacy page. A change to what the site keeps about a visitor, for how long, or to who receives it changes the sentence and the date of `privacy.md` in the same pull request.
 
-### Opening it to the public
+### Deploying it
 
-The site describes the version of the package on npm, and that version's guides link to the site: both go out the same day, in this order.
+On Vercel (project `igdb-kit`, root directory `site`, settings in `site/vercel.json`), a push deploys nothing: a deployment is started by hand, on a chosen commit. The build needs both installs, the repository's and `site/`'s.
 
-1. Merge the pull request that sets `OPEN` in `site/lib/site.ts`, then "Version packages": the second publishes to npm.
-2. Deploy `main`. The address still asks for Vercel's sign-in: open the home page, a reference page, the search and one Try it there.
-3. In Vercel, Deployment Protection goes from all deployments to all but the custom domains (`all_except_custom_domains`). The docs are public from there.
+The site describes the version of the package on npm, so it goes out with it: once "Version packages" is merged and published, deploy `main`. Between two versions, a change of `site/` alone goes out only while `.changeset` is empty: past that, `main` describes what npm does not have yet.
+
+`GET /api/health` answers 503 when Twitch refuses the docs key, or when there is none: every page still opens then, and Try it answers nobody. It is what a probe reads.
 
 The way back:
 
 - A page or Try it is broken: roll back to the previous deployment in Vercel. Nothing is built, it takes a few seconds. The fixed deployment is then promoted by hand, or the domain stays on the old one.
-- The docs must close: Deployment Protection back on all deployments.
+- The docs must close: in Vercel, Deployment Protection goes from all but the custom domains to all deployments. To have search engines drop the pages as well, deploy with `OPEN` at `false` (`site/lib/site.ts`) first, and close once they have read it.
 - A version on npm stays: a fix is the next version.

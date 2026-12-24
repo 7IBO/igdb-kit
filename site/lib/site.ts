@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 
-/** The address of the docs, once they are public. */
+/** The address of the docs. */
 export const SITE = "https://igdb-kit.7ibo.dev";
 /**
- * Whether search engines may list the docs. One switch for the robots tag of
- * every page, turned the day the site opens to the public: CONTRIBUTING.md
- * gives the order of that day, and the way back.
+ * Whether search engines may list the docs: one switch for the robots tag of
+ * every page. It goes back to false if the docs close (CONTRIBUTING.md,
+ * Deploying it).
  */
-export const OPEN = false;
+export const OPEN: boolean = true;
 export const NAME = "igdb-kit";
 /** The headers of a file written for tools: an online OpenAPI viewer reads it from its own page. It has no robots tag. */
 export const textHeaders = (type: string) => ({
