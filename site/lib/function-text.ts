@@ -1,8 +1,8 @@
 // The text of a page of functions, for the page itself and for its Markdown.
+import { code, list, split, told } from "../../packages/igdb-kit/scripts/functions/tsdoc";
 import { escaped, folded } from "./details";
 import { callable, type Entry, keyOf, type Member, topicModules } from "./functions";
 import { groupOf, topicOf } from "./topics";
-import { code, list, split, told } from "./tsdoc";
 import { exported } from "./written";
 
 const plainType = (t: string) =>

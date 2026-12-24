@@ -1,9 +1,9 @@
-// What a reader of igdb-kit can call, read from its source for the pages of its
-// functions: written by hand they would drift from the code.
+// What a reader of igdb-kit can call, read from its source for functions.md and
+// the docs site: written by hand they would drift from the code.
 import ts from "typescript-5.9";
-import type { Entry, Param } from "../lib/functions.ts";
-import { checker, doc, ENTRIES, hidden, ours, program, SRC } from "./source.ts";
-import { CALLED, choices, core, literals, members, named, resolved, valuesOf, written } from "./types.ts";
+import type { Entry, Param } from "./entry";
+import { checker, doc, ENTRIES, hidden, ours, program, SRC } from "./source";
+import { CALLED, choices, core, literals, members, named, resolved, valuesOf, written } from "./types";
 
 type Call = ts.SignatureDeclaration & { type?: ts.TypeNode };
 
@@ -86,7 +86,7 @@ function entry(symbol: ts.Symbol, name: string, from: string, of?: string): Entr
     const of = core(c.type && resolved(c.type));
     return of && members(checker.getTypeFromTypeNode(of));
   };
-  const longest = (long.find(keys) ?? long.findLast((c) => core(c.type)) ?? long[0]) as Call;
+  const longest = (long.find(keys) ?? [...long].reverse().find((c) => core(c.type)) ?? long[0]) as Call;
   const result = longest.type && resolved(longest.type);
   const gives = core(result);
   const awaited = longest.type && ts.isTypeReferenceNode(longest.type) ? longest.type.typeName.getText() : "";

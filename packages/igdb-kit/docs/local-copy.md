@@ -81,7 +81,7 @@ const gone = await igdb.games.removed(await db.gameIds());
 
 `replacement` is the game that took its place. IGDB gives no reason for most deletions: both are then `null`.
 
-Run it on each endpoint you copy, once a week for example. 5,000 ids go in one request.
+Run it on each endpoint you copy, once a week for example. 5,000 ids take 2 to 5 requests.
 
 ## Webhooks
 
@@ -133,6 +133,7 @@ const game = {
   ...stored, // a row of games
   release_dates: await db.releaseDatesOf(stored.id),
   websites: await db.websitesOf(stored.id),
+  external_games: await db.externalGamesOf(stored.id), // storeLinks() reads both
 };
 
 releaseDate(game, { locale: "fr-FR" });

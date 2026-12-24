@@ -1,8 +1,9 @@
 // How titles are compared: by `games.match()` and `duplicateCandidates()`.
 
-/** Without trademark signs and repeated spaces: "DARK SOULS™ III" -> "DARK SOULS III". */
+/** Without trademark signs and repeated spaces: "DARK SOULS™ III" -> "DARK SOULS III", "PlayStation®4" -> "PlayStation 4". */
 export function clean(title: string): string {
   return title
+    .replace(/(?<=[\p{L}\p{N}])[™®©℠]+(?=[\p{L}\p{N}])/gu, " ")
     .replace(/[™®©℠]/g, "")
     .replace(/\s+/g, " ")
     .trim();

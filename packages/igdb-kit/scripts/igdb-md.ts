@@ -78,6 +78,7 @@ export function igdbMarkdown(guide: string, facts: ApiFacts): string {
       ([name, instead]) => `\`${endpoint}.${name}\`${instead ? ` (read \`${instead}\`)` : ""}`,
     ),
   );
+  const undated = Object.keys(facts.fields).filter((e) => !facts.fields[e]?.updated_at);
   const fixed = facts.fixed
     .filter((t) => !LEFT_OUT.has(t.endpoint))
     .map((t) => `- ${t.endpoint}: ${t.values.map((v) => `${v.id} ${v.label}`).join(", ")}`);
@@ -85,7 +86,7 @@ export function igdbMarkdown(guide: string, facts: ApiFacts): string {
 
 ## Every endpoint and its fields
 
-\`→ games\` is the id of a row of \`games\`, and \`→ games[]\` a list of them. A type followed by \`[]\` is a list. A timestamp is in Unix seconds. Every row also has an \`id\`, and nearly every endpoint \`created_at\`, \`updated_at\` and \`checksum\`.
+\`→ games\` is the id of a row of \`games\`, and \`→ games[]\` a list of them. A type followed by \`[]\` is a list. A timestamp is in Unix seconds. Every row also has an \`id\` and a \`checksum\`, and \`created_at\` and \`updated_at\` except on ${undated.map((e) => `\`${e}\``).join(", ")}.
 
 ${endpoints.join("\n")}
 

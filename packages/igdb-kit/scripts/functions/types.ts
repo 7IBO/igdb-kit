@@ -1,7 +1,7 @@
 // igdb-kit's types in the words of a page: the values, the keys, the name.
 import ts from "typescript-5.9";
-import type { Member } from "../lib/functions.ts";
-import { checker, doc, flat, hidden, ours } from "./source.ts";
+import type { Member } from "./entry";
+import { checker, doc, flat, hidden, ours } from "./source";
 
 /** Interfaces and classes whose methods are called, so documented one by one. */
 export const CALLED = new Set([

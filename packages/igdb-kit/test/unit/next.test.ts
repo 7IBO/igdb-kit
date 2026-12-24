@@ -1,28 +1,33 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { IGDBServerClientOptions } from "../../src";
+import { createIGDB, type IGDBServerClientOptions } from "../../src";
 import { mockFetch, testClient } from "./helpers";
+
+/** What `next build` and `next start` reject a held `fetch` with. */
+const hanging = () =>
+  Object.assign(new Error("During prerendering, fetch() rejects when it is complete."), {
+    digest: "HANGING_PROMISE_REJECTION",
+  });
+/** What `next dev` rejects it with when it drops the render it checks a page with. */
+const dropped = () => new DOMException("This operation was aborted", "AbortError");
 
 /**
  * A client on the `fetch` of Next.js 16 with Cache Components: called while a page is prepared, it
  * sends nothing, whatever its signal, and rejects once the page is ready.
  */
-function nextApp(options: Partial<IGDBServerClientOptions> = {}) {
+function nextApp(options: Partial<IGDBServerClientOptions> = {}, error: () => unknown = hanging) {
   const api = mockFetch(() => Response.json([{ id: 1, name: "Hades" }]));
+  const left = error();
   const preparing = new AsyncLocalStorage<AbortSignal | undefined>();
   let asked = 0;
   const fetch = Object.assign(
     (input: string | URL | Request, init?: RequestInit) => {
       const ready = preparing.getStore();
-      if (ready) {
-        const left = Object.assign(new Error("During prerendering, fetch() rejects when it is complete."), {
-          digest: "HANGING_PROMISE_REJECTION",
-        });
-        if (ready.aborted) return Promise.reject(left);
+      if (ready?.aborted) return Promise.reject(left);
+      if (ready)
         return new Promise((_, reject) =>
           ready.addEventListener("abort", () => reject(left), { once: true }),
         );
-      }
       if (String(input).startsWith("data:")) asked++;
       return init?.signal?.aborted ? Promise.reject(init.signal.reason) : api.fetch(input, init);
     },
@@ -35,6 +40,7 @@ function nextApp(options: Partial<IGDBServerClientOptions> = {}) {
   };
   return {
     igdb: testClient(fetch, options),
+    fetch,
     page,
     /** Runs `work` as a function kept with `"use cache"`, wherever it is called. */
     kept: <T>(work: () => T) => preparing.run(undefined, work),
@@ -43,6 +49,11 @@ function nextApp(options: Partial<IGDBServerClientOptions> = {}) {
     asked: () => asked,
   };
 }
+
+const platformFetch = globalThis.fetch;
+afterEach(() => {
+  globalThis.fetch = platformFetch;
+});
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
 
@@ -110,6 +121,96 @@ describe("Next.js preparing a page", () => {
     await Promise.all([igdb.games.select("name"), igdb.games.select("name"), igdb.themes.select("name")]);
     expect(paths()).toEqual(["multiquery", "multiquery"]);
     expect(asked()).toBe(5);
+  });
+
+  test("a render dropped by next dev ends its query, with no retry and nothing for a visitor to wait on", async () => {
+    const retries: unknown[] = [];
+    const { igdb, page, api } = nextApp({ hooks: { onRetry: (info) => retries.push(info) } }, dropped);
+    const { result, ready } = page(() =>
+      igdb.games
+        .select("name")
+        .execute()
+        .catch((error) => error),
+    );
+    await tick();
+    ready();
+    expect((await igdb.games.select("name")).length).toBe(1);
+    expect((await result).name).toBe("AbortError");
+    expect(api.calls.length).toBe(1);
+    expect(retries).toEqual([]);
+  });
+
+  test("a client made before Next.js patches the global fetch waits too", async () => {
+    const { fetch, page, api } = nextApp();
+    globalThis.fetch = api.fetch;
+    const igdb = createIGDB({ clientId: "made-first", accessToken: "token" });
+    globalThis.fetch = fetch;
+    const { result, ready } = page(() =>
+      igdb.games
+        .search("hades")
+        .select("name")
+        .execute()
+        .catch((error) => error.digest),
+    );
+    await tick();
+    ready();
+    expect(await result).toBe("HANGING_PROMISE_REJECTION");
+    expect(api.calls).toEqual([]);
+  });
+
+  test("a wrapper that aborts with an error of its own is answered in a visit, and waits in a page", async () => {
+    for (const error of [hanging, dropped]) {
+      const { fetch, page, api } = nextApp({}, error);
+      globalThis.fetch = fetch;
+      const igdb = testClient(((url: string, init?: RequestInit) => {
+        const own = new AbortController();
+        if (init?.signal?.aborted) own.abort();
+        return globalThis.fetch(url, { ...init, signal: own.signal });
+      }) as typeof globalThis.fetch);
+      expect((await igdb.games.select("name")).length).toBe(1);
+      const { result, ready } = page(() =>
+        igdb.themes
+          .select("name")
+          .execute()
+          .catch((error) => error.message),
+      );
+      await tick();
+      ready();
+      expect(await result).toBe(error().message);
+      expect(api.calls.length).toBe(1);
+    }
+  });
+
+  test("outside a page, or without Cache Components, nothing is asked", async () => {
+    for (const page of [undefined, { cacheComponentsEnabled: false }]) {
+      const { fetch, asked } = nextApp();
+      globalThis.fetch = Object.assign(fetch, { __nextGetStaticStore: () => ({ getStore: () => page }) });
+      expect((await testClient(fetch).games.select("name")).length).toBe(1);
+      expect(asked()).toBe(0);
+    }
+    const { fetch, asked } = nextApp();
+    globalThis.fetch = Object.assign(fetch, {
+      __nextGetStaticStore: () => ({ getStore: () => ({ cacheComponentsEnabled: true }) }),
+    });
+    await testClient(fetch).games.select("name");
+    expect(asked()).toBe(1);
+  });
+
+  test("the token is asked outside Next.js's fetch, whose build cache would keep it on disk", async () => {
+    const { fetch, api } = nextApp();
+    const through: string[] = [];
+    globalThis.fetch = Object.assign(
+      ((input: string, init?: RequestInit) => {
+        through.push(input);
+        return fetch(input, init);
+      }) as typeof globalThis.fetch,
+      { __nextPatched: true, _nextOriginalFetch: api.fetch },
+    );
+    const igdb = createIGDB({ clientId: "token-apart", clientSecret: "secret" });
+    expect((await igdb.games.select("name")).length).toBe(1);
+    expect(api.tokenFetches).toBe(1);
+    expect(through.filter((url) => url.includes("twitch"))).toEqual([]);
+    expect(through.filter((url) => url.includes("igdb.com")).length).toBe(1);
   });
 
   test("without Next.js, nothing is asked", async () => {

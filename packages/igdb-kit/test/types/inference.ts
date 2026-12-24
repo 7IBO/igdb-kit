@@ -684,6 +684,11 @@ createIGDB({ clientSecret: "s" });
 // Any function called like fetch: Bun's own has preconnect() besides, which a wrapper lacks.
 createIGDB({ clientId: "x", clientSecret: "y", fetch });
 createIGDB({ clientId: "x", clientSecret: "y", fetch: async (url: string) => new Response(url) });
+createIGDB({
+  clientId: "x",
+  clientSecret: "y",
+  fetch: (input, init) => fetch(input instanceof URL ? input.href : input, init),
+});
 // @ts-expect-error it answers with a Response
 createIGDB({ clientId: "x", clientSecret: "y", fetch: async () => "text" });
 

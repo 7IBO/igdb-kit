@@ -91,7 +91,7 @@ IGDB does not always know the day. `formatReleaseDate()` writes what is known: �
 
 `companies()` sorts the companies by role: `developers`, `publishers`, `porting` and `supporting`.
 
-`storeLinks()` gives one link for each product, in the visitor's language where the store has it, without the dead ones. Each says its `store`, such as `"steam"`. Name the stores you show in `stores`: Amazon alone can have ten links for one game.
+`storeLinks()` gives one link for each product, in the visitor's language where the store has it. Each says its `store`, such as `"steam"`. Name the stores you show in `stores`: Amazon alone can have ten links for one game. It sends no request, so it cannot tell that a store removed a page: it leaves out archived copies, and the Xbox 360 Marketplace, closed in 2024.
 
 ## The score
 
@@ -102,8 +102,8 @@ IGDB does not always know the day. `formatReleaseDate()` writes what is known: �
 IGDB gives the id of an image, and `imageUrl()` its address at the size you ask:
 
 ```ts
-imageUrl("coaarl", "cover_big"); // 264 x 374 pixels at most
-imageUrl("coaarl", "cover_big", { retina: true }); // 528 x 748, for a sharp screen
+imageUrl("coaarl", "cover_big"); // 264 x 352 pixels, the usual shape of a cover
+imageUrl("coaarl", "cover_big", { retina: true }); // 528 x 704, for a sharp screen
 imageSrcSet("coaarl", "cover_big"); // both, for the srcset of an <img>
 ```
 
@@ -129,7 +129,7 @@ imageUrl(logo?.image_id, "logo_med", { format: "webp" }); // a jpg would paint i
 
 Most games have no age rating, and few have a number of players. A function then gives `null` or an empty list, and `imageUrl()` gives `undefined`: show each block of the page only when it holds something.
 
-`null` never means “no”. `supportsLanguage()` gives `false` when IGDB lists other languages for the game, and `null` when it lists none.
+`null` never means “no”: IGDB does not say. `supportsLanguage()` answers for the voices (`audio`), the `subtitles` and the `interface`: `true`, `false` when IGDB lists other languages and not this one, `null` when it lists none.
 
 ## More for the page
 

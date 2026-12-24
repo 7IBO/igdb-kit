@@ -55,7 +55,7 @@ What ends a query on any endpoint. `await` alone gives the rows, 10 by default.
 
 What `igdb.games` has on top of the other queries. From `igdb-kit`.
 
-- `popular()`: The most popular games by one PopScore type, such as `PopularityType.IGDBPlaying` or `PopularityType.Steam24hrPeakPlayers`, each with its score.
+- `popular()`: The most popular games by one PopScore type, such as `PopularityType.IGDBPlaying` or `PopularityType.SteamGlobalTopSellers`, each with its score.
 - `weightedPopular()`: The most popular games by a mix of PopScore types, each with its weight.
 - `releases()`: The release calendar of a window.
 - `family()`: A game and every game related to it, in one request.
@@ -73,7 +73,7 @@ What `where((g) => …)` can say. Each field offers the operators of its type, a
 - Dates: `eq()`, `ne()`, `gt()`, `gte()`, `lt()`, `lte()`, `between()`, `in()`, `notIn()`
 - Texts: `eq()`, `ne()`, `in()`, `notIn()`, `startsWith()`, `endsWith()`, `contains()`
 - Yes or no: `eq()`, `ne()`
-- Lists: `any()`, `all()`, `none()`, `notAll()`, `exactly()`
+- Lists: `any()`, `all()`, `none()`, `exactly()`
 - Any field: `isNull()`, `notNull()`
 - `named()`: The relation points to one of the rows with these names, written in full.
 - `and()`: Every condition must hold.
@@ -94,7 +94,7 @@ From the `release_dates` of a game to the date a page shows. Mostly from `igdb-k
 
 - `releaseDate()`, with `releaseDateFields()`: The release date to show for a game, with its precision and status.
 - `releasesByPlatform()`: One release per platform, chosen as `releaseDate()` does, sorted by date (TBD last).
-- `regionalReleases()`: One release per region, sorted by date, as in "Japan.
+- `regionalReleases()`: One release per region, sorted by date.
 - `formatReleaseDate()`: A release date as text in the user's language, from what `releaseDate` or `releases()` gives.
 - `releaseRegionName()`: The name of a `ReleaseDateRegion` in the user's language.
 - `eventTime()`, with `eventTimeFields()`: When an event starts, in the user's language and time zone.
@@ -189,9 +189,9 @@ Editions, DLCs, remakes and franchises, read on the rows you already have. From 
 
 ### Errors
 
-Every error igdb-kit throws is an `IGDBError`, so one `catch` tells them from yours. Mostly from `igdb-kit`, but `WebhookError` from `igdb-kit/webhooks`.
+Every error of a request is an `IGDBError`, so one `catch` tells them from yours. Mostly from `igdb-kit`, but `WebhookError` from `igdb-kit/webhooks`.
 
-- `IGDBError`: Base class of every error thrown by igdb-kit.
+- `IGDBError`: Base class of every error of a request, whether IGDB, Twitch or igdb-kit refuses it.
 - `QueryError`: The query was rejected.
 - `NotFoundError`: `firstOrThrow()` / `findByIdOrThrow()` found nothing, or a name passed to `developedBy()` / `publishedBy()` matches no company.
 - `RateLimitError`: Still rate limited (429) when the retry budget ran out.
@@ -224,7 +224,7 @@ Registering webhooks with `igdb.webhooks`, and receiving what IGDB sends. From `
 
 - `ensure()`: Registers every endpoint and operation on one handler, adding `?endpoint=…&operation=…` to its URL.
 - `register()`: Registers a webhook.
-- `list()`: Every webhook of your Twitch app, those IGDB deactivated included.
+- `list()`: Every webhook of your Twitch application, those IGDB deactivated included.
 - `get()`: One webhook by its id, or null.
 - `test()`: Asks IGDB to send the row `entityId` to the webhook now.
 - `delete()`: Removes a webhook.
@@ -251,7 +251,7 @@ IGDB's endpoints and fields as data, with no request. Mostly from `igdb-kit`, bu
 - `endpointNames`: Every endpoint name, sorted.
 - `jsonSchema()`: The JSON Schema of one row of an endpoint as IGDB returns it without expansion.
 - `gameLink()`: The field linking an endpoint's rows to games, read from the schema.
-- `REFERENCE_ENDPOINTS`: Reference endpoints.
+- `REFERENCE_ENDPOINTS`: The endpoints whose rows rarely change, each small enough for one request (measured October 2026: 220 platforms, 28 languages, 23 genres, 3 regions…).
 - `REFERENCE_TTL_MS`: How long `expand()` keeps a reference endpoint when its query sets no `cache()`.
 - `SEARCH_KINDS`: The kinds `searchAll()` can return.
 - `MAX_BLOCKS`: IGDB accepts at most 10 queries per multiquery.
@@ -288,7 +288,7 @@ The ids of IGDB's fixed values, by name, one enum for each table. From `igdb-kit
 - `PlatformFamily`: `platform_families`, as `PlatformFamily.PlayStation`
 - `PlatformType`: `platform_types`, as `PlatformType.Console`
 - `PlayerPerspective`: `player_perspectives`, as `PlayerPerspective.FirstPerson`
-- `PopularityType`: `popularity_types`, as `PopularityType.Steam24hrPeakPlayers`
+- `PopularityType`: `popularity_types`, as `PopularityType.SteamGlobalTopSellers`
 - `Region`: `regions`, as `Region.Japan`
 - `ReleaseDateRegion`: `release_date_regions`, as `ReleaseDateRegion.Europe`
 - `ReleaseDateStatus`: `release_date_statuses`, as `ReleaseDateStatus.FullRelease`

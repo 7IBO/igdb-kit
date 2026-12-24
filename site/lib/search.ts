@@ -62,7 +62,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
   [["migrate", "migration"], ["Moving to igdb-kit"]],
   [
     ["igdb-api-node", "apicalypse npm", "apicalypse library"],
-    ["From igdb-api-node", "Moving to igdb-kit"],
+    ["From igdb-api-node or apicalypse", "Moving to igdb-kit"],
   ],
   [
     ["axios", "fetch"],

@@ -24,7 +24,6 @@ import {
   imageUrl,
   Platform,
   PopularityType,
-  ReleaseDateRegion,
   Theme,
 } from "../../packages/igdb-kit/src/index.ts";
 
@@ -195,17 +194,12 @@ export const DEMOS: Record<string, Demo> = {
         }),
   },
   releases: {
-    find: "const october = await igdb.games",
+    find: "const january = await igdb.games",
     run: (igdb) =>
       igdb.games
-        .select("name", "cover.image_id")
-        .where((g) => g.game_type.eq(GameType.MainGame))
-        .releases({
-          from: "2026-10-01",
-          to: "2026-11-01",
-          platforms: [Platform.PlayStation5, Platform.PCMicrosoftWindows],
-          regions: [ReleaseDateRegion.Europe],
-        }),
+        .select("name", "slug", "cover.image_id")
+        .where((g) => g.hypes.gte(5))
+        .releases({ from: "2027-01-01", to: "2027-02-01" }),
   },
   "time-to-beat": {
     find: '.select("normally")\n  .findByGames([1942, 1020])',

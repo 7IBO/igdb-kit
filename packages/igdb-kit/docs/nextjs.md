@@ -102,15 +102,17 @@ export default function Loading() {
 
 ## An answer that must be fresh
 
-A query outside `"use cache"` runs at every visit. Put it in a component of its own, inside `<Suspense>`, and the rest of the page does not wait for it:
+Leave out `"use cache"`, and start the component with `await connection()`: it then asks IGDB at every visit. Without this line, an older app asks once, when it is built. Inside `<Suspense>`, the rest of the page does not wait for it:
 
 ```tsx
 // app/page.tsx
 import { PopularityType } from "igdb-kit";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { igdb } from "@/lib/igdb";
 
 async function PlayedNow() {
+  await connection();
   const top = await igdb.games
     .select("name")
     .limit(10)

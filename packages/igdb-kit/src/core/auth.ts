@@ -1,5 +1,5 @@
 import { AuthError, IGDBError, NetworkError } from "./errors";
-import { type Fetch, reportAuthError, type TransportHooks } from "./transport";
+import { type Fetch, reportAuthError, type TransportHooks, uncachedFetch } from "./transport";
 import { backoffDelay, sleep } from "./util";
 
 export interface StoredToken {
@@ -107,7 +107,7 @@ export class TokenProvider {
       throw new AuthError("Either clientSecret or accessToken is required");
     }
     this.store = options.store ?? memoryTokenStore();
-    this.fetchFn = options.fetch ?? globalThis.fetch;
+    this.fetchFn = options.fetch ?? uncachedFetch();
   }
 
   get canRefresh(): boolean {

@@ -4,15 +4,15 @@ import type { KeptDeprecated } from "./generated/schema";
 /** Image sizes served by IGDB. */
 export type ImageSize =
   | "thumb" // 90x90, thumb crop
-  | "micro" // 35x35, thumb crop
-  | "cover_small" // 90x128, fit
-  | "cover_big" // 264x374, fit
-  | "logo_med" // 284x160, fit
-  | "screenshot_med" // 569x320, lfill center
-  | "screenshot_big" // 889x500, lfill center
+  | "micro" // 40x40, thumb crop
+  | "cover_small" // 90x128 at most, fit
+  | "cover_big" // 264x374 at most, fit
+  | "logo_med" // 284x160 at most, fit
+  | "screenshot_med" // 555x312, lfill center
+  | "screenshot_big" // 940x529, lfill center
   | "screenshot_huge" // 1280x720, lfill center
-  | "720p" // 1280x720, fit center
-  | "1080p"; // 1920x1080, fit center
+  | "720p" // 1280x720 at most, fit center
+  | "1080p"; // 1920x1080 at most, fit center
 
 export interface ImageUrlOptions {
   /** Twice the pixels, for high-density screens. */
@@ -43,8 +43,8 @@ const IGDB_URL = /^(?:https?:)?\/\/images\.igdb\.com\/igdb\/image\/upload\/t_[^/
  * The sizes, in pixels, `thumb` by default:
  *
  * - the whole image, inside `cover_small` 90x128, `cover_big` 264x374, `logo_med` 284x160,
- *   `720p` 1280x720 or `1080p` 1920x1080;
- * - cut to fill `micro` 35x35, `thumb` 90x90, `screenshot_med` 569x320, `screenshot_big` 889x500
+ *   `720p` 1280x720 or `1080p` 1920x1080: a usual cover is 264x352 in `cover_big`;
+ * - cut to fill `micro` 40x40, `thumb` 90x90, `screenshot_med` 555x312, `screenshot_big` 940x529
  *   or `screenshot_huge` 1280x720.
  */
 export function imageUrl(imageId: string, size?: ImageSize, options?: ImageUrlOptions): string;

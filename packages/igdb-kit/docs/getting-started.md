@@ -12,7 +12,14 @@ It has no dependency and runs on Node.js 20 or later and on Bun. You also need a
 
 ## Your first query
 
-The two best known games on PlayStation 5:
+Put the key in a file named `.env`, and keep that file out of git:
+
+```sh
+TWITCH_CLIENT_ID=…
+TWITCH_CLIENT_SECRET=…
+```
+
+Then ask for the two best known games on PlayStation 5, in `index.mts`:
 
 ```ts
 import { createIGDB, Platform } from "igdb-kit";
@@ -27,7 +34,11 @@ const games = await igdb.games
   .where((g) => g.platforms.any(Platform.PlayStation5))
   .sort("total_rating_count", "desc")
   .limit(2);
+
+console.log(games);
 ```
+
+Run it with `node --env-file=.env index.mts`, with `bun index.mts`, or on Node.js 20 with `npx tsx --env-file=.env index.mts`:
 
 ```json
 [

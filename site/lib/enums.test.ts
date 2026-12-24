@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
+import { PICKED } from "../../packages/igdb-kit/scripts/functions/enums.ts";
+import { exampleErrors } from "../../packages/igdb-kit/scripts/functions/examples.ts";
 import { createLabels } from "../../packages/igdb-kit/src/i18n/index.ts";
 import * as kit from "../../packages/igdb-kit/src/index.ts";
-import { exampleErrors } from "../scripts/examples.ts";
 import { constsOf, kitCode } from "./code";
-import { enumOf, enums, LONG, MEANT, PICKED } from "./enums";
+import { enumOf, enums, LONG, MEANT } from "./enums";
 import { LANGUAGES } from "./names-in";
 import { fieldOf } from "./schema";
 import { az } from "./tables";

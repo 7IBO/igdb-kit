@@ -4,12 +4,12 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import tables from "../../packages/igdb-kit/codegen/reference-tables.json";
+import { functions } from "../../packages/igdb-kit/scripts/functions/read.ts";
 import { createLabels, en } from "../../packages/igdb-kit/src/i18n/index.ts";
 import { ordered } from "../lib/order.ts";
 import { allEndpoints, USED } from "../lib/schema.ts";
 import { az, rowLabel } from "../lib/tables.ts";
 import { runnable } from "./examples.ts";
-import { functions } from "./functions.ts";
 
 const pub = fileURLToPath(new URL("../public/", import.meta.url));
 // Every file of it is written here, so git holds no such folder.

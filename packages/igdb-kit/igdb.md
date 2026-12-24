@@ -1,6 +1,6 @@
 # The IGDB API (v4)
 
-IGDB answers any language: send an HTTP request whose body is a short text, get JSON back. This page is enough to do it in Python, PHP, Go or a shell. In TypeScript, igdb-kit does all of this for you: [the two side by side](docs/compared.md).
+Any programming language can call IGDB: send an HTTP request whose body is a short text, get JSON back. This page is enough to do it in Python, PHP, Go or a shell. In TypeScript, igdb-kit does all of this for you: [the two side by side](docs/compared.md).
 
 ## Get a key
 
@@ -55,7 +55,7 @@ curl https://api.igdb.com/v4/games \
 ]
 ```
 
-The same in Python, from the key to the names:
+The same in Python, from the key to the names (`pip install requests`):
 
 ```python
 import os
@@ -154,21 +154,22 @@ What a filter can say:
 - A relation, a field that leads to other rows, gives their ids until you ask for one of their fields: `genres` gives `[12, 31]`, `genres.name` gives the names too.
 - The number of rows that match is in the `x-count` header. For the number alone, send the `where` to `/games/count`.
 - Past 500 rows, sort by id and ask for `where id > 1942;`, with the last id you got.
-- `/multiquery` answers up to ten queries in one request.
+- A `search` cannot be sorted: read its pages with `offset`, until one is empty. Some hold fewer rows than their `limit` before the last.
+- `/multiquery` answers up to ten queries in one request, each with a name: `query games "witcher" { fields name; where id = 1942; }; query games/count "ps5" { where platforms = (167); };`
 
 ## Show an image
 
 Build the address from the `image_id`: `https://images.igdb.com/igdb/image/upload/t_cover_big/co1wz4.jpg`. The `url` field leads to a 90 pixel thumbnail.
 
-| Size | Pixels |
+| Size | What you get |
 |---|---|
-| `t_cover_small` | 90 x 128 |
-| `t_cover_big` | 264 x 374 |
-| `t_screenshot_big` | 889 x 500 |
-| `t_720p` | 1280 x 720 |
-| `t_1080p` | 1920 x 1080 |
+| `t_cover_small` | The whole image, 90 x 128 pixels at most |
+| `t_cover_big` | The whole image, 264 x 374 at most: 264 x 352 for a cover of the usual shape |
+| `t_720p`, `t_1080p` | The whole image, 1280 x 720 or 1920 x 1080 at most: 540 x 720 for a cover |
+| `t_screenshot_med`, `t_screenshot_big` | The image cut to 555 x 312, or 940 x 529 |
+| `t_thumb` | The image cut to a square of 90 x 90 |
 
-`t_cover_big_2x` doubles the pixels, for any size. `.webp` and `.png` work in place of `.jpg`.
+Add `_2x` to any size for twice the pixels: `t_cover_big_2x`. `.webp` and `.png` work in place of `.jpg`.
 
 ## Limits and errors
 
@@ -208,11 +209,11 @@ IGDB gave new names to these fields. It still accepts the old ones and mostly ma
 
 ## Terms
 
-The API is free. A commercial project first asks partner@igdb.com for a partnership, and tells its users that the data comes from IGDB.com. You may store the data: [IGDB prefers it](https://api-docs.igdb.com/#business-related-faq). Your key falls under the [Twitch Developer Services Agreement](https://legal.twitch.com/legal/developer-agreement/).
+The API is free. For a commercial project, ask partner@igdb.com for a partnership first, and tell your users that the data comes from IGDB.com. You may store the data: [IGDB prefers it](https://api-docs.igdb.com/#business-related-faq). Your key falls under the [Twitch Developer Services Agreement](https://legal.twitch.com/legal/developer-agreement/).
 
 ## Every endpoint and its fields
 
-`→ games` is the id of a row of `games`, and `→ games[]` a list of them. A type followed by `[]` is a list. A timestamp is in Unix seconds. Every row also has an `id`, and nearly every endpoint `created_at`, `updated_at` and `checksum`.
+`→ games` is the id of a row of `games`, and `→ games[]` a list of them. A type followed by `[]` is a list. A timestamp is in Unix seconds. Every row also has an `id` and a `checksum`, and `created_at` and `updated_at` except on `age_rating_content_descriptions`, `age_ratings`, `alternative_names`, `artworks`, `character_mug_shots`, `company_logos`, `company_websites`, `covers`, `executables`, `game_engine_logos`, `game_version_feature_values`, `game_version_features`, `game_videos`, `logos`, `multiplayer_modes`, `platform_families`, `platform_logos`, `platform_version_companies`, `platform_versions`, `platform_websites`, `screenshots`, `search`, `websites`.
 
 - age_rating_categories: rating string, organization → age_rating_organizations
 - age_rating_content_description_types: slug string, name string

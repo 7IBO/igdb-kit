@@ -2,7 +2,7 @@
 
 igdb-kit sends any Apicalypse text as it is. Your code can then move one query at a time, and work after each one.
 
-It needs Node.js 20 or Bun, brings no other package, and you can leave it the same way: `toApicalypse()` gives back the text of a query.
+It needs Node.js 20 or Bun, brings no other package, and you can leave it the same way: `toApicalypse()` gives back the text of a query. Only a name given to `named()` has to be replaced by its id.
 
 ## 1. Make the client
 
@@ -21,16 +21,16 @@ If your app runs on several servers, add Redis now: [Several servers](production
 
 ## 2. Send the same text
 
-`raw()` gives the same JSON as before:
+`raw()` gives the same JSON as before, with the type your code had:
 
 ```ts
 const body = "fields name, rating; where rating >= 90; sort rating desc; limit 10;";
 
-const games = await igdb.raw("games", body);
-const { data, total } = await igdb.raw("games", body, { withCount: true }); // x-count
+const games = await igdb.raw<Game[]>("games", body); // unknown, without this type
+const { data, total } = await igdb.raw<Game[]>("games", body, { withCount: true }); // x-count
 ```
 
-The token, the queue and the retries of your code have no use for this query any more.
+This query no longer needs your own token, queue and retry code.
 
 ## 3. Write the query
 
@@ -98,18 +98,24 @@ const game = await igdb.games.select("name").findById(id); // or null
 
 A value is passed as it is: igdb-kit writes the quotes around a name. In place of `res.ok`, catch [an error with a name](client.md#errors), such as `QueryError`.
 
-## From igdb-api-node
+## From igdb-api-node or apicalypse
+
+`apicalypse` is the package under `igdb-api-node`: a query has the same methods in both.
 
 | Before | After |
 |---|---|
-| `igdb(clientId, accessToken)` | `createIGDB({ clientId, clientSecret })` |
-| `.fields(["name", "rating"])` | `.select("name", "rating")` |
-| `.where("rating > 80")` | `.where("rating > 80")`, then `.where((g) => g.rating.gt(80))` |
-| `.sort()`, `.search()`, `.limit()`, `.offset()` | the same |
+| `igdb(clientId, accessToken)`, `apicalypse({ headers })` | `createIGDB({ clientId, clientSecret })` |
 | `.request("/games")` | `igdb.games`, at the start of the query |
 | `response.data` | the answer itself |
-| `client.tagNumber(1, 5)` | `g.genres.any(Genre.Shooter)` |
-| `apicalypse("fields name;")`, of the package under it | `igdb.raw("games", "fields name;")` |
+| `.fields(["name", "rating"])` | `.select("name", "rating")` |
+| `.where("rating > 80")` | the same, then `.where((g) => g.rating.gt(80))` |
+| `.where(["rating > 80", "hypes > 10"])` | `.where("rating > 80 & hypes > 10")`, then `and()` |
+| `.sort("rating desc")` | `.sort("rating", "desc")` |
+| `.search()`, `.limit()`, `.offset()` | the same |
+| `.requestAll("/games")` | `.iterate()`, in a `for await` |
+| `.query("games", "best")` and `.multi([…])` | [queries started together](client.md#send-queries-together), or `igdb.batch({ best: … })` |
+| `getTagNumber(1, 5)`, for `tags` | `g.genres.any(Genre.Shooter)` |
+| `apicalypse("fields name;")` | `igdb.raw("games", "fields name;")` |
 
 ## What changes in the answers
 
@@ -136,7 +142,7 @@ The steps to give to an assistant, or to follow as one. The guides are in the pa
 3. Move each call in two steps, and run the tests after each: `igdb.raw(path, body)` with the same body first, then the typed query.
 4. Write the typed query from the table of [step 3](#3-write-the-query). Take an enum for a fixed value (`Platform`, `GameType`, `Genre`…). Keep `named()` for a name that the code learns when it runs, and for an endpoint without an enum.
 5. Give each caller what it had: `first()` and `findById()` give the row and not a list of one, `count()` a number.
-6. When a field does not compile, IGDB probably replaced it (`category`, `region`): the error names the new one ([Replaced fields](raw-api.md#replaced-fields)). Do not hide it in a `where()` with a text.
+6. When a field does not compile, IGDB probably replaced it (`category`, `region`): the list of [Replaced fields](raw-api.md#replaced-fields) gives the new one. Do not hide it in a `where()` with a text.
 7. When igdb-kit has a function for the feature, use it: `searchAll()`, `findByExternalIds()`, `match()`, `family()`, `popular()`, `releases()` ([igdb-kit and the raw API](compared.md)).
 8. Check the types, run the tests, then send each query once with the app's own key.
 

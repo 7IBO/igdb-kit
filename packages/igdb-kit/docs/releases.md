@@ -1,40 +1,87 @@
 # Release calendar
 
-`releases()` lists the games released in a window, one entry per game however many platforms, regions and statuses it has there:
+`releases()` gives the games that come out between two dates, one entry for each, in the order of their dates:
 
 ```ts
-import { GameType, Platform, ReleaseDateRegion, ReleaseDateStatus } from "igdb-kit";
+const january = await igdb.games
+  .select("name", "slug", "cover.image_id")
+  .where((g) => g.hypes.gte(5)) // at least 5 people follow it on IGDB
+  .releases({ from: "2027-01-01", to: "2027-02-01" }); // up to 31 January
 
-const october = await igdb.games
-  .select("name", "cover.image_id")
-  .where((g) => g.game_type.eq(GameType.MainGame))
-  .releases({
-    from: "2026-10-01",
-    to: "2026-11-01",                          // exclusive
-    platforms: [Platform.PlayStation5, Platform.PCMicrosoftWindows],
-    regions: [ReleaseDateRegion.Europe],       // worldwide releases count too
-  });
-// { game, release, releases }[], by date
-// release: { precision: "day", start: Date, end: Date, year: 2026, month: 10, day: 20, human: "Oct 20, 2026", platform, region, status }
+january[0]?.game.name; // "Armatus"
+january[0]?.release; // { precision: "day", year: 2027, month: 1, day: 7, platform: 508, … }
 ```
 
-`release` is the game's most precise release in the window, then the earliest; `releases` lists them all. To show a date in the user's language, pass it to [`formatReleaseDate()`](display.md#the-date).
+`release` is the date to show, the most precise that IGDB has. `releases` lists them all, one for each platform and region.
 
-## Precision
+A month of autumn 2026 has about 3,000 games, most of them unknown: the filter on `hypes` keeps about 100.
 
-IGDB dates are not all days: `precision` is `"day"`, `"month"` (`Oct 2026`), `"quarter"` (`Q4 2026`), `"year"` or `"tbd"`, `start` and `end` bound the period, and `year`, `quarter`, `month` and `day` are set as far as the precision goes (`null` beyond). `releaseDate()` in `igdb-kit/game` returns the same fields.
+## A page for each month
 
-A month, quarter or year is in the window when its whole period is, so `Q4 2026` is in October to December but not in October alone; `match: "overlap"` includes every period that overlaps the window. TBD dates are left out unless `precision` includes `"tbd"`, whatever the window.
+This is Next.js, with [the client of the app](nextjs.md#one-client-for-the-app). The month is in the address, such as `/releases/2027-01`, and IGDB is asked once a day:
 
-## Window and statuses
+```ts
+// lib/releases.ts
+import { cacheLife } from "next/cache";
+import { igdb } from "./igdb";
 
-Release dates are calendar days at 00:00 UTC, so the window is in UTC days: pass `"YYYY-MM-DD"` strings rather than local midnights. The query's `limit` and `offset`, when set, page the entries.
+export async function releasesOf(month: string) {
+  "use cache";
+  cacheLife("days");
+  const next = new Date(`${month}-01`);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  return igdb.games
+    .select("name", "slug", "cover.image_id")
+    .where((g) => g.hypes.gte(5))
+    .releases({ from: `${month}-01`, to: next });
+}
+```
 
-By default Offline and Cancelled dates are left out, and dates without a status, more than half of them, are kept. `statuses: [ReleaseDateStatus.FullRelease, null]` picks statuses, `null` standing for "no status". `releaseDate()`, `releasesByPlatform()` and `regionalReleases()` in `igdb-kit/game` leave out the same dates, and also take `statuses: "all"` to keep every date; `releases()` and `g.releasedIn()` keep Offline and Cancelled dates only when `statuses` lists them.
+```tsx
+// app/releases/[month]/page.tsx
+import { notFound } from "next/navigation";
+import { releasesOf } from "@/lib/releases";
 
-## Cost
+export default async function Page({ params }: PageProps<"/releases/[month]">) {
+  const { month } = await params;
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) notFound();
 
-A window costs one count, `ceil(dates / 500)` pages read in parallel and `ceil(games / 500)` for the games, packed into multiqueries: a month of upcoming releases (1,700 dates, 1,000 games) takes 3 HTTP requests. Above `maxRows` dates (10,000 by default), it throws instead: page through long periods month by month.
+  const entries = await releasesOf(month);
+  const days = [...new Set(entries.map(({ release }) => release.day))]
+    .sort((a, b) => (a ?? 32) - (b ?? 32)); // null, when the day is not known, goes last
+  return days.map((day) => (
+    <section key={day}>
+      <h2>{day ?? "Day not known yet"}</h2>
+      <ul>
+        {entries
+          .filter(({ release }) => release.day === day)
+          .map(({ game }) => <li key={game.id}>{game.name}</li>)}
+      </ul>
+    </section>
+  ));
+}
+```
+
+Sometimes IGDB knows the month and not the day: `release.day` is then `null`, and the page needs a place for these games. Put a `loading.tsx` beside it, as for [the page of a game](nextjs.md#the-page).
+
+For one line per game instead, [`formatReleaseDate()`](display.md#the-date) writes the date as far as IGDB knows it: “Jan 7, 2027”, “Jan 2027” or “Q1 2027”.
+
+## Which dates count
+
+| Option | What it changes |
+|---|---|
+| `platforms`, `regions` | Keep the dates of these platforms or regions. A worldwide date counts in every region |
+| `match: "overlap"` | Takes the periods that only touch the window: “Q1 2027” and “2027” in January. Without it, a period counts when all of it is in the window |
+| `precision: ["day"]` | Leaves out the dates that are not known to the day |
+| `statuses` | Says which kinds of release to keep |
+
+Offline and cancelled dates are left out unless `statuses` names them. Half of the dates have no status, and count: to leave out the early access and the betas, write `[ReleaseDateStatus.FullRelease, null]`, where `null` keeps them.
+
+A release date is a day, not an hour. Pass a text such as `"2027-01-01"`, which is the same day everywhere, rather than midnight on your computer.
+
+## What it costs
+
+About three requests for a month: the count, the dates, then the games. Above 10,000 dates, `releases()` throws rather than give a part of them: read a year one month at a time.
 
 ## Next
 

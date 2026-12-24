@@ -52,7 +52,7 @@ It needs Node.js 20 or later on the `PATH` of the app that starts it, which can 
 | `search_games` | Finds games by title in any language, without mods, DLCs, bundles and editions unless `include_all` asks for them |
 | `get_game` | One game by id or slug: dates, platforms, studios, genres, series, rating, websites, time to beat |
 | `upcoming_releases` | The games released in a window of up to 92 days, by platform |
-| `popular_games` | A ranking: `IGDBPlaying`, `IGDBVisits`, `Steam24hrPeakPlayers`… |
+| `popular_games` | A ranking: `IGDBPlaying`, `IGDBVisits`, `SteamGlobalTopSellers`… |
 | `query` | Any query in Apicalypse, with the number of matches |
 | `describe_endpoint` | The endpoints, or the fields and named values of one |
 
@@ -73,7 +73,7 @@ const answer = await mcp.handle(message);
 // a JSON-RPC message in, its answer out: undefined for a notification
 ```
 
-`serveLines(mcp, lines, write)` is the loop over stdio. `cacheTtlMs` sets how long answers are kept.
+`serveLines(mcp, lines, write)` is the loop over stdio. `cacheTtlMs` sets how long the answers of `get_game` and `query` are kept, 10 minutes by default. The other tools follow the `cacheTtlMs` of the client.
 
 ## Next
 

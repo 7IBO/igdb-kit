@@ -99,9 +99,12 @@ export function blocksOf(path: string, body: string | undefined): number {
 
 /**
  * @internal What sends a request. Not `typeof fetch`: Bun's also has `preconnect()`, which a plain
- * wrapper lacks.
+ * wrapper lacks. Written as a method, which takes a wrapper of the address alone as well as one
+ * typed like `fetch` itself.
  */
-export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+export type Fetch = {
+  fetch(input: string | URL | Request, init?: RequestInit): Promise<Response>;
+}["fetch"];
 
 export interface TransportOptions {
   /** Absent when requests go through your own proxy, which adds the credentials. */
@@ -158,12 +161,16 @@ export class Transport {
    * elsewhere and rejects at once.
    */
   async answered(): Promise<void> {
-    if (!patchedByNext(this.fetchFn) && !patchedByNext(globalThis.fetch)) return;
-    try {
-      await this.fetchFn("data:,", { method: "POST", signal: AbortSignal.abort() });
-    } catch (error) {
-      if ((error as { digest?: unknown } | undefined)?.digest === "HANGING_PROMISE_REJECTION") throw error;
-    }
+    // Read at each call: Next.js patches the global fetch after it has loaded the client's module.
+    const next: NextFetch = globalThis.fetch;
+    const own: NextFetch = this.options.fetch ?? next;
+    const patched = [next, own].find((fetchFn) => fetchFn?.__nextPatched);
+    if (!patched || answersEverywhere(patched)) return;
+    const refusal = await refusalOf(own);
+    if (refusal?.digest === "HANGING_PROMISE_REJECTION") throw refusal;
+    // `next dev` drops the render it checks a page with: the same AbortError at each call, where a
+    // wrapper that aborts by itself makes a new one.
+    if (refusal?.name === "AbortError" && (await refusalOf(own)) === refusal) throw refusal;
   }
 
   /** Sends an Apicalypse query. */
@@ -321,8 +328,39 @@ export class Transport {
   }
 }
 
-function patchedByNext(fetchFn: Fetch): boolean {
-  return (fetchFn as { __nextPatched?: unknown } | undefined)?.__nextPatched === true;
+/** The global `fetch` once Next.js has patched it, with what it leaves on it for other packages. */
+type NextFetch = Fetch & {
+  __nextPatched?: boolean;
+  __nextGetStaticStore?: () => { getStore(): { cacheComponentsEnabled?: boolean } | undefined };
+  _nextOriginalFetch?: Fetch;
+};
+
+/** Outside a page, or without Cache Components: asking would only add a failed span to the app's traces. */
+function answersEverywhere(next: NextFetch): boolean {
+  const pages = next.__nextGetStaticStore?.();
+  if (!pages) return false;
+  const page = pages.getStore();
+  return page === undefined || page.cacheComponentsEnabled === false;
+}
+
+/** What a `fetch` rejects an aborted request with, unless it is the reason the request was given. */
+async function refusalOf(fetchFn: Fetch): Promise<{ digest?: unknown; name?: unknown } | undefined> {
+  const reason = new DOMException("igdb-kit asks whether fetch answers here", "AbortError");
+  try {
+    await fetchFn("data:,", { method: "POST", signal: AbortSignal.abort(reason) });
+  } catch (error) {
+    if (error !== reason) return error as { digest?: unknown; name?: unknown };
+  }
+  return undefined;
+}
+
+/**
+ * @internal The platform's `fetch`, for a token: at build, Next.js's own writes answers to
+ * `.next/cache` and gives them back to the next build, when the token may be dead.
+ */
+export function uncachedFetch(): Fetch {
+  const fetchFn: NextFetch = globalThis.fetch;
+  return fetchFn._nextOriginalFetch ?? fetchFn;
 }
 
 function parseBody(text: string, headers: Headers, context: IGDBErrorOptions): unknown {

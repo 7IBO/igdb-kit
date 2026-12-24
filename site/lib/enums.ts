@@ -1,3 +1,4 @@
+import { PICKED } from "../../packages/igdb-kit/scripts/functions/enums.ts";
 import * as generated from "../../packages/igdb-kit/src/generated/schema.ts";
 import { en } from "../../packages/igdb-kit/src/i18n/en.ts";
 import { endpointSchema } from "../../packages/igdb-kit/src/schema/index.ts";
@@ -54,18 +55,6 @@ export const MEANT: Record<string, { path: string; only?: string[]; sort?: Query
   ],
   release_date_regions: [{ path: "release_dates.release_region" }],
   website_types: [{ path: "websites.type" }],
-};
-/** The value a page opens on, where the first of its list says little or is on few rows. */
-export const PICKED: Record<string, string> = {
-  age_rating_categories: "PEGI_18",
-  company_sizes: "Employees5000Plus",
-  game_statuses: "EarlyAccess",
-  genres: "Shooter",
-  languages: "French",
-  platforms: "PlayStation5",
-  popularity_types: "Steam24hrPeakPlayers",
-  regions: "Japan",
-  release_date_statuses: "FullRelease",
 };
 
 /** The rows of a reference table that igdb-kit names. */

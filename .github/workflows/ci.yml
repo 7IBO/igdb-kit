@@ -38,7 +38,7 @@ jobs:
           bun-version: 1.5.0
       - run: bun install --frozen-lockfile
       - run: bun run lint
-      - name: Generated schema and igdb.md are up to date
+      - name: Generated schema, igdb.md and functions.md are up to date
         run: bun run codegen && git diff --exit-code packages/igdb-kit
       - run: bun run typecheck
       - run: bun run test
@@ -132,12 +132,13 @@ jobs:
           node -e "const { endpointSchema } = require('igdb-kit/schema'); if (!endpointSchema('games').linkedFrom.some((l) => l.endpoint === 'release_dates' && l.field === 'game')) process.exit(1)"
           node -e "const { createLabels } = require('igdb-kit/i18n'); const { ja } = require('igdb-kit/i18n/ja'); const { label } = createLabels([ja]); if (label('genres', 12, 'ja-JP') !== ja.labels.genres[12] || label('genres', 12, 'en') !== 'Role-playing (RPG)') process.exit(1)"
 
-  # The docs site builds from the library's source with its own install, as on Vercel. Its tests also
-  # compile the guides' examples, which need what the library installs (redis).
+  # The docs site builds from the library's source and comments: it needs both installs, as on Vercel
+  # (site/vercel.json).
   site:
     name: Docs site
     if: github.event_name != 'schedule' || inputs.ref != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: site
@@ -149,9 +150,9 @@ jobs:
         with:
           bun-version: 1.5.0
       - run: bun install --frozen-lockfile
-      - run: bun run build
-      - run: bun install --frozen-lockfile
         working-directory: .
+      - run: bun install --frozen-lockfile
+      - run: bun run build
       - run: bun run typecheck
       - run: bun run test
       - run: bunx playwright install --with-deps --only-shell chromium

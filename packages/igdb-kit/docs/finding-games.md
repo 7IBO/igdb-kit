@@ -54,13 +54,14 @@ export async function GET(request: Request) {
   const hits = await igdb.searchAll(text, {
     kinds: ["game"],
     limit: 8,
+    maxRows: 500, // two requests at most
     select: { game: ["slug", "cover.image_id"] },
   });
   return Response.json(hits);
 }
 ```
 
-A text costs one to three requests, and your whole app has 4 a second: call the route when the typing stops, not at each letter. An empty text gives `[]` without a request.
+Without `maxRows`, a common word such as “super” takes four or five requests, and your whole app has 4 a second. Call the route when the typing stops, not at each letter. An empty text gives `[]` without a request.
 
 ### The best known first
 

@@ -1239,7 +1239,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
 
   /**
    * The most popular games by one PopScore type, such as `PopularityType.IGDBPlaying` or
-   * `PopularityType.Steam24hrPeakPlayers`, each with its score.
+   * `PopularityType.SteamGlobalTopSellers`, each with its score.
    *
    * ```ts
    * const [top] = await igdb.games
@@ -1760,7 +1760,10 @@ export interface CountedPage<R> {
   offset: number;
   /** The query's `limit`: the page size asked for. */
   limit: number;
-  /** True when rows come after this page: `offset + data.length < total`. */
+  /**
+   * True when matches come after this page: `offset + limit < total`. Read it rather than count the
+   * rows: with `search`, IGDB leaves a page a few rows short before the last one.
+   */
   hasMore: boolean;
 }
 
@@ -1786,7 +1789,7 @@ export class WithCount<R> extends Executable<CountedPage<R>> {
     const data = response.data as R[];
     const total = response.total ?? data.length;
     const { offset, limit } = this;
-    return { data, total, offset, limit, hasMore: offset + data.length < total };
+    return { data, total, offset, limit, hasMore: offset + limit < total };
   }
 }
 
