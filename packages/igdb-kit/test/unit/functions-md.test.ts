@@ -74,15 +74,26 @@ test("an enum's value named in a comment is one igdb-kit has", () => {
   );
 });
 
-test("the examples of the comments compile", () => {
-  expect(exampleErrors()).toEqual([]);
-});
+/** TypeScript reads the whole library: a second alone, over Bun's five on a busy machine. */
+const COMPILED_MS = 60_000;
 
-test("the examples of the guides and of the README compile", () => {
-  const texts = ["README.md", ...readdirSync(join(root, "docs")).map((f) => `docs/${f}`)].map((key) => ({
-    key,
-    doc: read(key),
-  }));
-  expect(exampleErrors(texts)).toEqual([]);
-  expect(notImported(texts)).toEqual([]);
-});
+test(
+  "the examples of the comments compile",
+  () => {
+    expect(exampleErrors()).toEqual([]);
+  },
+  COMPILED_MS,
+);
+
+test(
+  "the examples of the guides and of the README compile",
+  () => {
+    const texts = ["README.md", ...readdirSync(join(root, "docs")).map((f) => `docs/${f}`)].map((key) => ({
+      key,
+      doc: read(key),
+    }));
+    expect(exampleErrors(texts)).toEqual([]);
+    expect(notImported(texts)).toEqual([]);
+  },
+  COMPILED_MS,
+);
