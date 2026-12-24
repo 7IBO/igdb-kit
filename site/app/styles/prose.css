@@ -81,6 +81,11 @@
 .prose th {
   white-space: nowrap;
 }
+@media (min-width: 761px) {
+  .prose .tw.pair :is(td:first-child, td:last-child) code {
+    white-space: nowrap;
+  }
+}
 @media (max-width: 640px) {
   /* A table of a guide stacks on a phone: each row a block, each cell beside
      the name of its column, so nothing scrolls sideways. Over the cell, the

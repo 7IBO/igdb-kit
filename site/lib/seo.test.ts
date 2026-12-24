@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { Glob } from "bun";
+import { functionPages } from "./functions";
 import { guideOrder, guides } from "./guides";
 import { allEndpoints, leads } from "./schema";
 import {
@@ -58,6 +59,17 @@ test("every guide is described, and none that is gone", async () => {
 
 test("every page of functions is described, and none that is gone", () => {
   expect(Object.keys(TOPIC).sort()).toEqual(TOPICS.flatMap((g) => g.topics.map((t) => t.slug)).sort());
+});
+
+test("the title of a page of functions opens on its heading, then names functions of that page", async () => {
+  const pages = await functionPages();
+  for (const { slug, title } of TOPICS.flatMap((g) => g.topics)) {
+    const [heading, names = ""] = (TOPIC[slug]?.title ?? "").split(/: (.*)/);
+    expect(heading).toBe(title);
+    const named = names.match(/\w+(?=\(\))|\w+Error/g) ?? [];
+    expect(named.map((n) => pages.get(n)?.split("#")[0] ?? n)).toEqual(named.map(() => `/functions/${slug}`));
+    expect(named).not.toEqual([]);
+  }
 });
 
 test("every table says what it holds in a sentence of its own", () => {

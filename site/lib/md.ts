@@ -204,7 +204,7 @@ export async function render(
   // On a phone each row stacks, every cell beside its column's name. With two
   // columns the name says nothing more: "Use" comes back twelve times in a page.
   return html.replace(/<table>[\s\S]*?<\/table>/g, (t) => {
-    const heads = [...t.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]+>/g, ""));
+    const heads = [...t.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]+>/g, ""));
     if (heads.length < 3) return `<div class="tw">${t}</div>`;
     // Beside its column's name, a stacked cell holds 15 characters on the narrowest phone.
     const narrow = t.replace(
@@ -216,7 +216,9 @@ export async function render(
       return row.replace(/<td([^>]*)>/g, (_, a) => `<td${a} data-label="${heads[i++] ?? ""}">`);
     });
     const label = Math.max(...heads.slice(1).map((h) => h.length));
-    return `<div class="tw" style="--label:${label}ch">${rows}</div>`;
+    // Two ways to write one thing are read side by side, each whole on its line.
+    const pair = heads[0] === "Apicalypse" ? " pair" : "";
+    return `<div class="tw${pair}" style="--label:${label}ch">${rows}</div>`;
   });
 }
 
@@ -232,7 +234,7 @@ export function sections(html: string) {
 }
 
 export const guide = async (slug: string) =>
-  render(await guideText(slug), { at: guidePath(slug), endpoints: slug === "raw-api" });
+  render(await guideText(slug), { at: guidePath(slug), endpoints: ["raw-api", "apicalypse"].includes(slug) });
 
 /** One sentence of Markdown, for a line of a list. */
 export const inline = async (md: string) => (await render(md)).replace(/^<p>|<\/p>\s*$/g, "");

@@ -1,8 +1,11 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
+import { anchorOf } from "@/lib/address";
+import { reveal } from "@/lib/part";
 import { isFile } from "./page-link";
 import { useRuns } from "./runs";
+import { useAddress, usePartAsked } from "./use-address";
 import { useWays } from "./ways";
 
 /** The other page of the docs that a link of the text leads to, if it does. */
@@ -42,6 +45,10 @@ export function Prose({ html }: { html: string }) {
   const ref = useRef<HTMLElement>(null);
   const { run, answers } = useRuns(ref);
   const { choose, move } = useWays();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another text has other lines to open
+  useEffect(() => reveal(anchorOf(location)), [html]);
+  useAddress(() => reveal(anchorOf(location)));
+  usePartAsked(reveal);
   const click = (e: React.MouseEvent) => {
     const tab = (e.target as HTMLElement).closest<HTMLElement>("[data-tab]");
     if (tab) return choose(tab);

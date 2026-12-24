@@ -11,10 +11,10 @@ export function generateStaticParams() {
 export default async function Image({ params }: { params: Promise<{ topic: string }> }) {
   const { topic } = await params;
   const { title, description } = TOPIC[topic] as (typeof TOPIC)[string];
-  // "IGDB filters: any(), gte()" leaves the names alone: the title already says what they are.
+  // "Conditions: filter with any(), gte()" leaves the names alone: the card has its own title.
   return card({
     title: topicOf(topic)?.title ?? title,
     text: description,
-    code: title.replace(/^[^:(]+: /, ""),
+    code: title.replace(/^[^:]+: /, "").replace(/^[^(]* (?=\w+\()/, ""),
   });
 }

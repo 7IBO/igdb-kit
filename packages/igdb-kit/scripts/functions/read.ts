@@ -65,7 +65,12 @@ function entry(symbol: ts.Symbol, name: string, from: string, of?: string): Entr
         continue;
       }
       const label = p.name.text;
-      if (params.has(label)) continue;
+      const said = params.get(label);
+      if (said) {
+        if (said.type === "string" && p.type && ts.isFunctionTypeNode(p.type))
+          said.from = p.type.parameters.map((q) => q.name.getText());
+        continue;
+      }
       const type = p.type && checker.getTypeFromTypeNode(p.type);
       params.set(label, {
         name: label,

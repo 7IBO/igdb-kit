@@ -1,6 +1,6 @@
 # Moving to igdb-kit
 
-igdb-kit sends any Apicalypse text as it is. Your code can then move one query at a time, and work after each one.
+igdb-kit sends any [Apicalypse](apicalypse.md) text as it is. Your code can then move one query at a time, and work after each one.
 
 It needs Node.js 20, Bun or Cloudflare Workers, brings no other package, and you can leave it the same way: `toApicalypse()` gives back the text of a query. Only replace a name given to `named()`, `developedBy()` or `publishedBy()` by its id: IGDB is slow to filter on a name.
 
@@ -56,24 +56,7 @@ const games = await igdb.games
   .limit(10);
 ```
 
-| Apicalypse | igdb-kit |
-|---|---|
-| `fields name, cover.image_id;` | `.select("name", "cover.image_id")` |
-| `fields *; exclude summary;` | `.select("*").exclude("summary")` |
-| `where rating >= 90;` | `.where((g) => g.rating.gte(90))` |
-| `rating >= 90 & hypes > 10` | `and(g.rating.gte(90), g.hypes.gt(10))` |
-| `rating >= 90 \| hypes > 10` | `or(g.rating.gte(90), g.hypes.gt(10))` |
-| `platforms = (48, 167)` | `g.platforms.any(48, 167)` |
-| `platforms = [48, 167]` | `g.platforms.all(48, 167)` |
-| `game_type = 0` | `g.game_type.eq(GameType.MainGame)` |
-| `name ~ *"zelda"*` | `g.name.contains("zelda")` |
-| `first_release_date >= 1767225600` | `g.first_release_date.gte("2026-01-01")` |
-| `cover = null` | `g.cover.isNull()` |
-| `search "zelda";` | `.search("zelda")`, or [`searchAll()`](finding-games.md#a-search-box) for a search box |
-| `sort rating desc; limit 10; offset 20;` | `.sort("rating", "desc").limit(10).offset(20)` |
-| `/games/count` | `.count()` |
-| the `x-count` header | `.withCount()` |
-| `/multiquery` | [queries started together](client.md#send-queries-together) |
+[Apicalypse](apicalypse.md) sets each part and each filter beside igdb-kit's. `/games/count` becomes `.count()`, the `x-count` header `.withCount()`, and `/multiquery` [queries started together](client.md#send-queries-together). For a search box, [`searchAll()`](finding-games.md#a-search-box) finds more than `search`.
 
 ## From fetch
 
@@ -140,7 +123,7 @@ The steps to give to an assistant, or to follow as one. The guides are in the pa
 1. Search the code for `api.igdb.com`, `igdb-api-node`, `apicalypse`, `oauth2/token` and `Client-ID`. List each call with its file before you change anything.
 2. Add one module for the client, with the id and the secret read from the environment. On Cloudflare Workers, make it a function to call inside each request. Delete the token's code only when nothing calls it.
 3. Move each call in two steps, and run the tests after each: `igdb.raw(path, body)` with the same body first, then the typed query.
-4. Write the typed query from the table of [step 3](#3-write-the-query). Take an enum for a fixed value (`Platform`, `GameType`, `Genre`…). Keep `named()` for a name that the code learns when it runs, and for an endpoint without an enum.
+4. Write the typed query from the tables of [Apicalypse](apicalypse.md#parts). Take an enum for a fixed value (`Platform`, `GameType`, `Genre`…). Keep `named()` for a name that the code learns when it runs, and for an endpoint without an enum.
 5. Give each caller what it had: `first()` and `findById()` give the row and not a list of one, `count()` a number.
 6. When a field does not compile, IGDB probably replaced it (`category`, `region`): the list of [Replaced fields](raw-api.md#replaced-fields) gives the new one. Do not hide it in a `where()` with a text.
 7. When igdb-kit has a function for the feature, use it: `searchAll()`, `findByExternalIds()`, `match()`, `family()`, `popular()`, `releases()` ([igdb-kit and the raw API](compared.md)).

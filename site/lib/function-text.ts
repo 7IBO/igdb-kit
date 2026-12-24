@@ -1,7 +1,7 @@
 // The text of a page of functions, for the page itself and for its Markdown.
 import { code, list, split, told } from "../../packages/igdb-kit/scripts/functions/tsdoc";
-import { escaped, folded } from "./details";
-import { callable, type Entry, keyOf, type Member, topicModules } from "./functions";
+import { escaped, folded, sentence } from "./details";
+import { callable, type Entry, keyOf, type Member, summary, topicModules } from "./functions";
 import { groupOf, topicOf } from "./topics";
 import { exported } from "./written";
 
@@ -15,6 +15,7 @@ function signature(e: Entry, typed = true) {
   if (!callable(e)) return e.name;
   const args = e.params.map((p) => {
     const name = `${p.rest ? "..." : ""}${p.name}`;
+    if (p.from) return `(${p.from.join(", ")}) => ${name}`;
     const keys = p.members?.filter((m) => !m.other);
     if (keys && keys.length <= 6)
       return `{ ${keys.map((m) => `${m.name}${m.optional ? "?" : ""}`).join(", ")} }`;
@@ -53,7 +54,11 @@ type Writer = {
   rows: (head: string, of: Row[], open?: number, named?: boolean) => string;
   /** What few readers need, one line until a click. `text` opens it where nothing folds. */
   fold: (title: string, blocks: string[], text?: string) => string;
+  /** The functions few readers need, under one heading, at the end of the page. */
+  last: (of: { e: Entry; blocks: string[] }[], main: string | undefined) => string;
 };
+const nameOf = (e: Entry) => `${e.name}${callable(e) ? "()" : ""}`;
+const fromOf = (module: string) => `From ${code(module)}.`;
 const PAGE: Writer = {
   call: (t) => `<p class="call"><code>${escaped(t)}</code></p>`,
   anchor: (id) => `<span id="${id}"></span>`,
@@ -72,6 +77,22 @@ const PAGE: Writer = {
     return named ? `<p class="opts-of"><code>${head}</code></p>\n\n${list}` : list;
   },
   fold: (title, blocks) => folded(title, blocks.join("\n\n")),
+  // A line each: its first sentence, and the rest behind it when there is more to say.
+  last: (of, main) => {
+    const [from, ...others] = new Set(of.map(({ e }) => e.from));
+    // The module they all come from is said once, over the lines.
+    const shared = from && from !== main && !others.length ? fromOf(from) : "";
+    const lines = of.map(({ e, blocks: all }) => {
+      const { lead } = told(e.doc);
+      const blocks = all.filter((b) => b !== shared);
+      const rest = blocks.filter((b) => b !== lead);
+      if (!rest.length) return `<li id="${e.name}">${sentence(`${code(nameOf(e))}: ${lead}`)}</li>`;
+      // A sentence that the line cuts at its colon is said whole behind it.
+      const more = summary(e) === lead ? rest : blocks;
+      return `<li>${folded(`${code(nameOf(e))}: ${summary(e)}`, more.join("\n\n"), { id: e.name })}</li>`;
+    });
+    return `## Rarely needed\n\n${shared}\n\n<ul class="log">\n${lines.join("\n")}\n</ul>`;
+  },
 };
 const TEXT: Writer = {
   call: (t) => `\`\`\`ts\n${t}\n\`\`\``,
@@ -83,6 +104,7 @@ const TEXT: Writer = {
     return `| ${head} |${typed ? " Type |" : ""} |\n|---|${typed ? "---|" : ""}---|\n${of.map(line).join("\n")}`;
   },
   fold: (_, blocks, text) => [text, ...blocks].filter(Boolean).join("\n\n"),
+  last: (of) => of.map(({ e, blocks }) => `## ${nameOf(e)}\n\n${blocks.join("\n\n")}`).join("\n\n"),
 };
 /** A union goes to the next line between two of its types, and "}" never alone. */
 const typeHtml = (t: string) =>
@@ -157,7 +179,7 @@ function section(
   const { lead, blocks, more } = told(e.doc);
   const call = signature(e);
   const out: string[] = [];
-  if (e.from !== from && e.kind !== "method") out.push(`From ${code(e.from)}.`);
+  if (e.from !== from && e.kind !== "method") out.push(fromOf(e.from));
   // first() under "first()" says nothing more.
   if (callable(e) && e.params.length) out.push(view.call(call));
   const { notes, rest: rare } = split(more);
@@ -226,9 +248,9 @@ function section(
   }
   const own = e.kind === "class" ? e.gives?.filter((m) => m.name !== "name") : undefined;
   if (own?.length) out.push(view.rows("Property", own.map(rowOf)));
-  if (rare.length) out.push(view.fold(`More about \`${callable(e) ? `${e.name}()` : e.name}\``, rare));
+  if (rare.length) out.push(view.fold(`More about ${code(nameOf(e))}`, rare));
   if (guide) out.push(`In the guides: [${guide.title}](${guide.href}).`);
-  return out.filter(Boolean).join("\n\n");
+  return out.filter(Boolean);
 }
 
 /** Where a guide teaches a function, by the function's name; a guide or its section, by its address. */
@@ -244,7 +266,9 @@ export async function topicText(slug: string, forPage: boolean, taught = new Map
     return e;
   };
   const view = forPage ? PAGE : TEXT;
-  const { main: from, others } = await topicModules(topic);
+  const rare = new Set(topic.rare);
+  const open = topic.items.filter((i) => !rare.has(i));
+  const { main: from, others } = await topicModules({ ...topic, items: open });
   const imported = from && ` Imported from ${code(from)}${others && `, ${others}`}.`;
   const runs = get("Executable.execute").params.flatMap((p) => p.members ?? []);
   const said: Said = {
@@ -253,7 +277,7 @@ export async function topicText(slug: string, forPage: boolean, taught = new Map
     options: [],
     common: new Map(runs.map((m) => [m.name, m.doc])),
   };
-  const parts = topic.items.map((item) => {
+  const parts = open.map((item) => {
     const [main = item, ...fields] = item.split(" ");
     if (main.endsWith(".*")) {
       const list = all.filter((e) => `${e.of}.*` === main && !e.deprecated);
@@ -261,8 +285,19 @@ export async function topicText(slug: string, forPage: boolean, taught = new Map
       return `## ${groupOf(main)}\n\n${view.rows("Operator", rows)}`;
     }
     const e = get(main);
-    return `## ${e.name}${callable(e) ? "()" : ""}\n\n${section(e, fields.map(get), said, from, view, taught.get(e.name))}`;
+    return `## ${nameOf(e)}\n\n${section(e, fields.map(get), said, from, view, taught.get(e.name)).join("\n\n")}`;
   });
+  if (topic.rare) {
+    // Already behind a click: nothing more folds in it.
+    const opened = { ...view, fold: TEXT.fold };
+    const last = topic.rare.map(get);
+    parts.push(
+      view.last(
+        last.map((e) => ({ e, blocks: section(e, [], said, from, opened, taught.get(e.name)) })),
+        from,
+      ),
+    );
+  }
   const read = topic.read.flatMap((at) => taught.get(`/guides/${at}`) ?? []);
   const guides = read.length ? `\n\nIn the guides: ${list(read.map((g) => `[${g.title}](${g.href})`))}.` : "";
   return `# ${topic.title}\n\n${topic.lead}${imported}${guides}\n\n${parts.join("\n\n")}\n`;

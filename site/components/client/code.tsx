@@ -1,13 +1,15 @@
 "use client";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
-import { apicalypse, curlCode, EMPTY_BODY, fetchCode, kitCode, sentCode } from "@/lib/code";
+import { apicalypse, curlCode, EMPTY_BODY, fetchCode, kitCode, pathOf, sentCode } from "@/lib/code";
 import { hanging } from "@/lib/hanging";
 import { CLOSED_NOTE } from "@/lib/links";
 import { filled } from "@/lib/ops";
 import { searchNote } from "@/lib/query";
+import { LANGUAGE, TOKEN } from "@/lib/way";
 import { HeavyNote, useWeight } from "./heavy";
 import { Check, Copy, Lines, Play } from "./icons";
+import { PageLink } from "./page-link";
 import { Seg } from "./seg";
 import { TABS, type Tab, useQ } from "./store";
 import { useTip } from "./tip";
@@ -23,7 +25,7 @@ export function CodePanel() {
   const named = s.where.some((c) => c.op === "named" && filled(c));
   const raw: { [T in Exclude<Tab, "kit">]: string } = {
     fetch: fetchCode(s, body),
-    apicalypse: body || (s.returns === "count" ? `// POST /${s.endpoint}/count\n${EMPTY_BODY}` : ""),
+    apicalypse: body || (s.returns === "count" ? EMPTY_BODY : ""),
     curl: curlCode(s, body),
   };
   const codeOf = (t: Tab) => (t === "kit" ? kitCode(s, field, constOf) : real ? sentCode(t, real) : raw[t]);
@@ -102,12 +104,24 @@ export function CodePanel() {
         </button>
       </div>
       {/* The styles show the one chosen, from the first paint: written once React comes, it would move the answer. */}
-      {TABS.map((t) => (
-        <pre key={t} className="code way" data-way={t}>
-          {/* biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by hanging() */}
-          <code dangerouslySetInnerHTML={{ __html: hanging(codeOf(t)) }} />
-        </pre>
-      ))}
+      {TABS.map((t) => {
+        const asks = t === "apicalypse" ? LANGUAGE : t === "kit" ? undefined : TOKEN;
+        return (
+          <div key={t} className="way" data-way={t}>
+            {asks && (
+              <div className="way-to">
+                {/* The code of several requests says where each one goes. */}
+                {t === "apicalypse" && !real && <span>POST /{pathOf(s)}</span>}
+                <PageLink href={asks.href}>{asks.text}</PageLink>
+              </div>
+            )}
+            <pre className="code">
+              {/* biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by hanging() */}
+              <code dangerouslySetInnerHTML={{ __html: hanging(codeOf(t)) }} />
+            </pre>
+          </div>
+        );
+      })}
       {/* Said only when there is something to say: the head holds the actions. */}
       {(blocked || far || split || weight) && (
         <div className="panel-foot">

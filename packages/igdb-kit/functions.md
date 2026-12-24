@@ -211,10 +211,10 @@ Where the client keeps its answers, its token and its place in IGDB's quota: in 
 - `memoryCache()`: An in-process LRU cache.
 - `memoryTokenStore()`: The default token store.
 - `sharedLimiter()`: The limiter shared by every client created with the same client id in this process.
-- `LocalLimiter`: Sliding-window limiter (N starts per second) combined with a concurrency cap.
 - `redisCache()`: Keeps cached responses in Redis, shared by every process.
 - `redisTokenStore()`: Keeps the app access token in Redis, so every process and server shares one token instead of each asking Twitch for its own (Twitch keeps only 25 active tokens per app).
 - `redisLimiter()`: The IGDB quota shared through Redis.
+- `LocalLimiter`: Sliding-window limiter (N starts per second) combined with a concurrency cap.
 - `RedisLimiter`: The IGDB quota (4 requests per second, 8 in flight) shared by every process through Redis, with the same pause and AIMD recovery as the local limiter.
 - `redisCommand()`: Turns any supported Redis client into a raw command function.
 

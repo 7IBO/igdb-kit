@@ -35,6 +35,13 @@ describe("igdb.md", () => {
     expect(text.length).toBeLessThan(40_000);
   });
 
+  test("holds the language of the queries, without igdb-kit's way to write them", () => {
+    const [, part = ""] = /\n## Write a query\n([\s\S]*?)\n## /.exec(text) ?? [];
+    expect(part).toContain("| `platforms != (48,167)` | it is on neither, or has no platform |");
+    expect(part).toContain("| `rating > 80 \\| hypes > 10` | one of the two is |");
+    expect(part).not.toMatch(/igdb-kit|`g\.|raw-api\.md/);
+  });
+
   test("leads to the guides from the package's root, and to no comment of the guide", () => {
     expect(text).toContain("](docs/compared.md)");
     expect(text).not.toContain("<!--");
@@ -51,7 +58,8 @@ test("the guide's list of replaced fields is written between its two marks", () 
   expect(withReplaced(written, replaced)).toBe(written);
   expect(() => withReplaced("# Raw API\n", replaced)).toThrow("replaced-fields");
   // Its last section leads to igdb.md itself.
-  expect(igdbMarkdown(written, { fields: {}, fixed: [], replaced, never: {}, closed: [] })).not.toContain(
-    "Last words",
-  );
+  const facts = { fields: {}, fixed: [], replaced, never: {}, closed: [] };
+  const language = "# Apicalypse\n\n## A query\n\nParts.\n\n## Several queries at once\n\nTen.\n";
+  expect(igdbMarkdown(written, language, facts)).not.toContain("Last words");
+  expect(() => igdbMarkdown(written, "# Apicalypse\n", facts)).toThrow("lost its sections");
 });

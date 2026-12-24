@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { appErrors, appFiles } from "../scripts/guide-app.ts";
 import { topicText } from "./function-text";
 import { guides, guideText, taught } from "./guides";
+import { functionTopic } from "./md";
 import { TOPICS } from "./topics";
 
 // Which function goes under which topic, and what each comment says, are held by igdb-kit's own tests.
@@ -33,6 +34,22 @@ test("a page of functions is written whole: no empty type, no internal name", as
     const page = await topicText(t.slug, true);
     expect(page).not.toMatch(/\bundefined<|\[object/);
     expect(text).not.toMatch(/undefined\b(?! |`|,|\.)|(?<!`)``(?!`)|Requires<|\[object/);
+  }
+});
+
+test("what few readers need is a line each at the end of its page, whole in its Markdown", async () => {
+  const topics = TOPICS.flatMap((g) => g.topics).filter((t) => t.rare);
+  expect(topics.length).toBeGreaterThan(0);
+  for (const { slug, rare = [] } of topics) {
+    const html = await functionTopic(slug);
+    const last = html.slice(html.lastIndexOf("<h2"));
+    expect(last).toStartWith('<h2 id="rarely-needed"');
+    // Its address is that of the line, which nothing hides.
+    expect([...last.matchAll(/<(?:li|details class="fold") id="([^"]+)"/g)].map(([, id]) => id)).toEqual(
+      rare,
+    );
+    const text = await topicText(slug, false);
+    expect([...text.matchAll(/^## (\w+)/gm)].map(([, name]) => name).slice(-rare.length)).toEqual(rare);
   }
 });
 

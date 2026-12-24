@@ -28,6 +28,16 @@ test("every function and method is under one topic, or left out for a reason", (
   expect([...items, ...left].filter((i) => !known.has(i))).toEqual([]);
 });
 
+test("what few readers need comes last on its page", () => {
+  const topics = TOPICS.flatMap((g) => g.topics).filter((t) => t.rare);
+  expect(topics.map((t) => t.items.slice(-(t.rare?.length ?? 0)))).toEqual(topics.map((t) => t.rare ?? []));
+});
+
+test("a parameter that is a text or a function says the function: a reader writes where((g) => …)", () => {
+  const built = all.flatMap((e) => e.params.filter((p) => p.from).map((p) => [keyOf(e), p.name, p.from]));
+  expect(built).toEqual([["Query.where", "condition", ["fields"]]]);
+});
+
 test("functions.md is written from the comments of today", () => {
   // After a change of a comment: bun run codegen
   expect(read("functions.md")).toBe(functionsMarkdown());

@@ -4,12 +4,21 @@ import { anchorOf } from "./address";
 export const isShown = (e: Element | null) =>
   e !== null && (e.checkVisibility?.() ?? !e.closest("details:not([open]), [hidden]"));
 
+/** Opens the line of a text that holds the part named: a link to a function few readers need asks for all of it. */
+export function reveal(id: string) {
+  const fold = document.getElementById(id)?.closest<HTMLDetailsElement>("details.fold");
+  if (fold) fold.open = true;
+}
+
 /**
  * Puts the page at the part an address names, or at its top. A value that a
  * long list folds comes back at the head of the list, near the top as well.
  */
 export function toPart(address: { hash: string }) {
-  const part = document.getElementById(anchorOf(address));
+  const id = anchorOf(address);
+  // First: open, the page has room to bring the line to its top.
+  reveal(id);
+  const part = document.getElementById(id);
   if (part && isShown(part)) part.scrollIntoView();
   else window.scrollTo(0, 0);
 }

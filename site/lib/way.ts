@@ -6,6 +6,10 @@
 /** Its name in the browser: the privacy page says it. */
 export const WAY = "igdb-kit-docs-code";
 
+/** Where the docs say what a code without igdb-kit takes for known. */
+export const LANGUAGE = { href: "/guides/apicalypse", text: "What is Apicalypse?" };
+export const TOKEN = { href: "/guides/raw-api#get-a-token", text: "What is IGDB_TOKEN?" };
+
 /**
  * Says the code chosen on the page's root. The root layout writes this function
  * in the page, to run before the first paint, so it calls nothing but the browser.

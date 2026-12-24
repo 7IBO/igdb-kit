@@ -21,6 +21,8 @@ export type Param = {
   optional: boolean;
   rest: boolean;
   type: string;
+  /** The parameters of the function that builds it, when it is a text or such a function: where((fields) => condition). */
+  from?: string[] | undefined;
   members?: Member[] | undefined;
   values?: string[] | undefined;
 };

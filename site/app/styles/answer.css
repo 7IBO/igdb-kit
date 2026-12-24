@@ -29,7 +29,7 @@
   flex: none;
   max-height: 50%;
 }
-.cr > .panel:first-child pre.code {
+.cr > .panel:first-child .way {
   overflow: auto;
   min-height: 0;
 }

@@ -1,5 +1,6 @@
-// Writes igdb.md, IGDB's whole API in one file for an assistant: the text of docs/raw-api.md, then every
-// endpoint with its fields and the ids of the fixed values. Its lists come from the same data as the types.
+// Writes igdb.md, IGDB's whole API in one file for an assistant: the text of docs/raw-api.md, the language
+// of the queries from docs/apicalypse.md, then every endpoint with its fields and the ids of the fixed
+// values. Its lists come from the same data as the types.
 
 export interface FieldInfo {
   type?: string;
@@ -60,10 +61,36 @@ const fieldText = (name: string, f: FieldInfo) => {
   return `${name} ${type}${f.deprecated ? " (deprecated)" : ""}`;
 };
 
-export function igdbMarkdown(guide: string, facts: ApiFacts): string {
-  // The guide's last section leads to this very file.
+/**
+ * The language as docs/apicalypse.md tells it, for who writes it by hand: without the last column of its
+ * tables, igdb-kit's, nor the paragraphs that open on igdb-kit.
+ */
+function language(page: string): string {
+  const [, told] = /\n## A query\n([\s\S]*?)\n## Several queries at once\n/.exec(page) ?? [];
+  if (!told) throw new Error("docs/apicalypse.md has lost its sections");
+  return (
+    told
+      .split("\n\n")
+      .filter((p) => !/^(In )?igdb-kit/.test(p))
+      .join("\n\n")
+      .replace(/^(\|.*) \| [^|]*(?:\\\|[^|]*)*\|$/gm, "$1 |")
+      .replace(/^\|---\|---\|---\|$/gm, "|---|---|")
+      .replace(/^## /gm, "### ")
+      // The request itself is told a few lines up in igdb.md.
+      .replaceAll("](raw-api.md#", "](#")
+      .trim()
+  );
+}
+
+export function igdbMarkdown(guide: string, queries: string, facts: ApiFacts): string {
+  const told = language(queries);
+  // The guide's last section leads to this very file, and one of them to the page of the language.
   const text = guide
     .slice(0, guide.indexOf("\n## In one file"))
+    .replace(
+      /(\n## Write a query\n\n)[\s\S]*?(?=\n\n## )/,
+      (_, head: string) => `${head}IGDB calls this language Apicalypse. ${told}`,
+    )
     .replace(/^# .+$/m, "# The IGDB API (v4)")
     .replace(/<!-- .*? -->\n/g, "")
     // Its relative links lead to files of docs/.

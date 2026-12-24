@@ -132,7 +132,7 @@ async function each(browser: Browser, paths: string[], size: Size) {
       const found = await page.evaluate(() => ({
         ids: [...document.querySelectorAll("[id]")].map((e): [string, boolean] => [
           e.id,
-          !e.closest("summary") && Boolean(e.parentElement?.closest("details:not([open])")),
+          !e.closest("summary") && Boolean(e.closest("details:not([open])")),
         ]),
         links: [...document.querySelectorAll<HTMLAnchorElement>('a[href^="/"], a[href^="#"]')].map(
           (a) => new URL(a.href).pathname + new URL(a.href).hash,
@@ -628,7 +628,7 @@ async function follow(link: string, from: string) {
   return ids?.get(id) === true;
 }
 
-/** A click on a link to a folded part opens it, and brings it on screen. */
+/** A click on a link to a folded part opens it, and brings it on screen. So does its address, opened alone. */
 async function unfold(browser: Browser, link: string, from: string) {
   const page = await browser.newPage({ ...SCREEN, reducedMotion: "reduce" });
   // A click before React has the page would be the browser's own, which unfolds by itself.
@@ -642,12 +642,18 @@ async function unfold(browser: Browser, link: string, from: string) {
   const seen = (id: string) => {
     const e = document.getElementById(id);
     const top = e?.getBoundingClientRect().top ?? -1;
-    return Boolean(e?.checkVisibility()) && top >= 0 && top < innerHeight;
+    return (
+      Boolean(e?.checkVisibility()) && !e?.matches("details:not([open])") && top >= 0 && top < innerHeight
+    );
   };
-  if (clicked)
-    await page
+  const opens = (how: string) =>
+    page
       .waitForFunction(seen, decodeURIComponent(link.split("#")[1] ?? ""), { timeout: 5000 })
-      .catch(() => problems.push(`${from}: ${link} stays folded`));
+      .catch(() => problems.push(`${how}: ${link} stays folded`));
+  if (clicked) await opens(from);
+  await page.goto("about:blank");
+  await page.goto(SITE + link, { waitUntil: "load" });
+  await opens("opened alone");
   await page.close();
 }
 
