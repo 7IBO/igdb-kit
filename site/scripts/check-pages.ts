@@ -9,6 +9,7 @@ import { type Browser, chromium, type Page } from "playwright";
 
 const SITE = process.argv[2] ?? "http://localhost:3000";
 const PHONE = { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true };
+const SMALL = { ...PHONE, viewport: { width: 320, height: 568 } };
 const SCREEN = { viewport: { width: 1280, height: 900 } };
 type Size = typeof PHONE | typeof SCREEN;
 /** Pages read at the same time. */
@@ -62,7 +63,7 @@ function covered() {
 async function look(page: Page, where: string) {
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   if (wide > 0) problems.push(`${where}: scrolls ${wide} px sideways`);
-  if (page.viewportSize()?.width !== PHONE.viewport.width) return;
+  if ((page.viewportSize()?.width ?? 0) > PHONE.viewport.width) return;
   // A table stacks its cells on a phone: it scrolls only for a word wider than its cell.
   const tables = await page
     .locator(".prose .tw")
@@ -139,8 +140,12 @@ async function answer(browser: Browser, size: Size) {
   const at = `at ${size.viewport.width} px`;
   await page.route("**/api/query", (r) => r.fulfill({ json: ANSWER }));
   await page.goto(`${SITE}/reference/games`, { waitUntil: "load" });
+  const head = page.locator(".resp-head");
+  const height = async () => (await head.boundingBox())?.height;
+  const empty = await height();
   await page.getByRole("region", { name: "Answer" }).getByRole("button", { name: "Try it" }).click();
   await page.getByRole("button", { name: "Copy the answer" }).waitFor();
+  if ((await height()) !== empty) problems.push(`an answer ${at}: its head changes height`);
   await look(page, `an answer ${at}`);
   await bubbles(page, `an answer ${at}`);
   await page.locator(".json .hv-link").first().click();
@@ -153,12 +158,9 @@ async function answer(browser: Browser, size: Size) {
   await look(page, `the menu of fields ${at}`);
   await page.keyboard.press("Escape");
   // The query changes: the answer says it is out of date, and nothing moves.
-  const head = page.locator(".resp-head");
-  const { height } = (await head.boundingBox()) ?? {};
   await page.getByRole("button", { name: "More limit" }).click();
   await head.getByRole("button", { name: "Run again" }).waitFor();
-  if ((await head.boundingBox())?.height !== height)
-    problems.push(`an answer out of date ${at}: its head changes height`);
+  if ((await height()) !== empty) problems.push(`an answer out of date ${at}: its head changes height`);
   // An image's id has the longest word of all bubbles: the address it makes.
   await page.goto(`${SITE}/reference/covers`, { waitUntil: "load" });
   await bubbles(page, `the fields of covers ${at}`);
@@ -185,24 +187,12 @@ async function guide(browser: Browser) {
     problems.push("the menu stays open on the line of its own page");
 }
 
-/**
- * What a reader asks of the page already open: a field of a folded group, a
- * game by its name, a part of the page while the form holds a query of their
- * own. Then Back to a part, from another page.
- */
-async function samePage(browser: Browser, size: Size) {
+/** A reader's page. On the phone, their browser does not say when the address changes, as before 2026. */
+async function reader(browser: Browser, size: Size) {
   const page = await browser.newPage({ ...size, reducedMotion: "reduce" });
-  const at = `at ${size.viewport.width} px`;
-  // As in a browser that does not say when the address changes.
   if (size === PHONE)
     await page.addInitScript(() => Object.defineProperty(window, "navigation", { value: undefined }));
-  let runs = 0;
-  await page.route("**/api/query", (r) => {
-    runs++;
-    return r.fulfill({ json: ANSWER });
-  });
-  const code = page.locator("pre.code").first();
-  await page.goto(`${SITE}/reference/games`, { waitUntil: "networkidle" });
+  const at = `at ${size.viewport.width} px`;
   const search = async (words: string, result: string) => {
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await page.locator(".dlg input").fill(words);
@@ -213,6 +203,25 @@ async function samePage(browser: Browser, size: Size) {
       .catch(() => problems.push(`the search ${at} stays open on ${result}`));
     await page.waitForTimeout(300);
   };
+  const press = (link: string) =>
+    page.evaluate((link) => document.querySelector<HTMLElement>(`a[href="${link}"]`)?.click(), link);
+  return { page, at, search, press };
+}
+
+/**
+ * What a reader asks of the page already open: a field of a folded group, a
+ * game by its name, a part of the page while the form holds a query of their
+ * own.
+ */
+async function samePage(browser: Browser, size: Size) {
+  const { page, at, search, press } = await reader(browser, size);
+  let runs = 0;
+  await page.route("**/api/query", (r) => {
+    runs++;
+    return r.fulfill({ json: ANSWER });
+  });
+  const code = page.locator("pre.code").first();
+  await page.goto(`${SITE}/reference/games`, { waitUntil: "networkidle" });
   const row = page.locator("details:not([open]) .frow").first();
   const id = (await row.getAttribute("id")) ?? "";
   const field = page.locator(`#${id}`);
@@ -233,24 +242,56 @@ async function samePage(browser: Browser, size: Size) {
   await page.waitForURL(/\?q=/);
   const before = await code.textContent();
   runs = 0;
-  await page.locator('a[href="#fields"]').first().click();
+  await press("#fields");
   await page.waitForTimeout(300);
   if (!before?.includes("Fighting") || (await code.textContent()) !== before || runs)
     problems.push(`/reference/genres ${at}: a link of the page changes the query`);
+  await page.close();
+}
 
-  await page.goto(`${SITE}/guides/queries`, { waitUntil: "networkidle" });
-  const press = (link: string) =>
-    page.evaluate((link) => document.querySelector<HTMLElement>(`a[href${link}]`)?.click(), link);
+/**
+ * What a part of the page asked for leaves to the other pages: the next one
+ * opens at its top, Back shows the page of the part, and one that is slow to
+ * come does not come under the address of a part asked for meanwhile.
+ */
+async function otherPages(browser: Browser, size: Size) {
+  const { page, at, search, press } = await reader(browser, size);
+  const [path, part] = ["/guides/queries", "#order-and-number"];
   const title = page.locator("h1", { hasText: "Queries" });
-  await press('^="#order"');
-  await press('="/guides/releases"');
-  await title.waitFor({ state: "detached" });
-  await page.goBack();
-  await title
-    .waitFor({ timeout: 3000 })
-    .catch(() =>
-      problems.push(`/guides/queries ${at}: Back to one of its parts leaves the other page on screen`),
-    );
+  await page.goto(SITE + path, { waitUntil: "networkidle" });
+  for (const way of ["found twice", "of its contents"]) {
+    if (way === "of its contents") await press("#filtering");
+    else
+      for (let n = 0; n < 2; n++) {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await search("order and number", path + part);
+      }
+    await press("/guides/releases");
+    await title.waitFor({ state: "detached" });
+    if (await page.evaluate(() => scrollY))
+      problems.push(`the page after a part ${way} ${at}: opens in its middle`);
+    await page.goBack();
+    await title
+      .waitFor({ timeout: 3000 })
+      .catch(() => problems.push(`${path} ${at}: Back to a part ${way} leaves the other page on screen`));
+  }
+
+  await page.goto(SITE + path, { waitUntil: "networkidle" });
+  await page.route(/_rsc=/, async (r) => {
+    await new Promise((come) => setTimeout(come, 500));
+    await r.continue();
+  });
+  // Asked for under the pointer, a page is known to the router before its text has come.
+  const known = page.waitForResponse(/_rsc=/);
+  await page.locator('a[href="/guides/display"]').first().dispatchEvent("pointerover");
+  await known;
+  await page.waitForTimeout(50);
+  await press("/guides/display");
+  await page.waitForTimeout(100);
+  await press(part);
+  await page.waitForTimeout(1200);
+  if ((new URL(page.url()).pathname === path) !== (await title.isVisible()))
+    problems.push(`${path} ${at}: a page slow to come shows under the address of this one`);
   await page.close();
 }
 
@@ -295,10 +336,13 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
 await Promise.all([
   each(browser, paths, SCREEN),
   each(browser, paths, PHONE),
+  answer(browser, SMALL),
   answer(browser, PHONE),
   answer(browser, SCREEN),
   samePage(browser, PHONE),
   samePage(browser, SCREEN),
+  otherPages(browser, PHONE),
+  otherPages(browser, SCREEN),
   guide(browser),
 ]);
 const folded: [link: string, from: string][] = [];

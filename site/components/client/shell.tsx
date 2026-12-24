@@ -14,7 +14,7 @@ import { useEntries } from "./use-address";
 
 export function TopBar({ version, items }: { version: string; items: Item[] }) {
   const path = usePathname();
-  useEntries();
+  useEntries(path);
   const [side, setSide] = useState(false);
   const burger = useRef<HTMLButtonElement>(null);
   // The phone menu is the page's sidebar, opened in place: a backdrop under

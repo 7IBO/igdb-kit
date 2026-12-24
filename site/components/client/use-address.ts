@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { anchorOf } from "@/lib/address";
 
 const told = new Set<(back: boolean) => void>();
@@ -42,17 +42,26 @@ function listen() {
 }
 
 /**
- * Gives the router the entry that a plain link to a part of a page makes in
- * the history. It knows nothing of it otherwise: back to it from another
- * page, the address changed and that other page stayed on screen.
+ * Fills the entry that a plain link to a part of the page makes in the
+ * history with what the router wrote in the page's own. Next.js ignores an
+ * entry that holds nothing: back to it from another page, the address changed
+ * and that other page stayed on screen.
  */
-export function useEntries() {
+export function useEntries(path: string) {
+  const page = useRef<{ path: string; state: unknown }>({ path, state: null });
+  // The router has written the entry of a page by the time the page is there.
+  useLayoutEffect(() => {
+    page.current = { path, state: history.state };
+  }, [path]);
   useEffect(() => {
-    const hold = () => {
-      if (history.state === null) history.replaceState(null, "", location.href);
+    const fill = () => {
+      if (history.state !== null) return;
+      if (location.pathname === page.current.path) history.replaceState(page.current.state, "");
+      // Another page's, left by a link followed before any script ran: the browser alone can open it.
+      else location.reload();
     };
-    window.addEventListener("popstate", hold);
-    return () => window.removeEventListener("popstate", hold);
+    window.addEventListener("popstate", fill);
+    return () => window.removeEventListener("popstate", fill);
   }, []);
 }
 
