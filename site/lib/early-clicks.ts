@@ -13,23 +13,30 @@ declare global {
  */
 export function holdClicks() {
   let held: HTMLElement | null = null;
+  let [at, rank] = [0, 0];
+  const name = (b: HTMLElement) => b.getAttribute("aria-label") || b.textContent;
+  const alike = (b: HTMLElement) =>
+    [...document.querySelectorAll("button")].filter((other) => name(other) === name(b));
   const stop = new AbortController();
   const hold = (e: Event) => {
     const button = (e.target as Element).closest?.("button");
     if (!button) return;
     // Pressed twice, it is answered once.
     held = e.type === "click" ? button : null;
-    if (held) e.stopImmediatePropagation();
+    if (!held) return;
+    e.stopImmediatePropagation();
+    at = e.timeStamp;
+    rank = alike(held).indexOf(button);
   };
   addEventListener("pointerdown", hold, { capture: true, signal: stop.signal });
   addEventListener("click", hold, { capture: true, signal: stop.signal });
-  const name = (b: HTMLElement | null) => b?.getAttribute("aria-label") || b?.textContent;
   window.releaseClicks = () => {
     stop.abort();
+    // Five seconds later the reader has gone on: a menu that opens then is a surprise.
+    if (!held || performance.now() - at > 5000) return;
     // On a phone, React has drawn again the buttons that open a sheet.
-    if (held && !held.isConnected)
-      held = [...document.querySelectorAll("button")].find((b) => name(b) === name(held)) ?? null;
-    held?.click();
+    const button = held.isConnected ? held : alike(held)[rank];
     held = null;
+    button?.click();
   };
 }

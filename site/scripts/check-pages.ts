@@ -174,32 +174,32 @@ async function answer(browser: Browser, size: Size) {
  * it opens a sheet there.
  */
 async function early(browser: Browser) {
-  const page = await browser.newPage({ ...PHONE, reducedMotion: "reduce" });
-  await page.route("**/api/run/**", (r) => r.fulfill({ json: ANSWER }));
   for (const [path, name, answer] of [
     ["/guides/queries", "Menu", ".side[data-open]"],
     ["/guides/queries", "Search", ".dlg input"],
     ["/guides/queries", "Try it", ".cb-out .json"],
     ["/reference/games", "Key for Try it", ".sheet"],
   ] as const) {
-    const held: (() => void)[] = [];
-    await page.route("**/_next/**/*.js", (r) => {
-      held.push(() => r.continue());
+    const page = await browser.newPage({ ...PHONE, reducedMotion: "reduce" });
+    const scripts = Promise.withResolvers<void>();
+    await page.route("**/_next/**/*.js", async (r) => {
+      await scripts.promise;
+      await r.continue();
     });
+    await page.route("**/api/run/**", (r) => r.fulfill({ json: ANSWER }));
     await page.goto(SITE + path, { waitUntil: "commit" });
     const button = page.getByRole("button", { name }).first();
     // Twice, as one does when nothing comes.
     await button.click();
     await button.click();
-    await page.unroute("**/_next/**/*.js");
-    for (const come of held) come();
+    scripts.resolve();
     await page
       .locator(answer)
       .first()
       .waitFor({ timeout: 5000 })
       .catch(() => problems.push(`${path}: ${name}, pressed before the scripts have come, is lost`));
+    await page.close();
   }
-  await page.close();
 }
 
 /** On a phone, an example of a guide that runs under its code, and the menu, which its page's own line closes. */
