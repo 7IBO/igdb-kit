@@ -6,6 +6,8 @@
 
 A fully typed client for [IGDB](https://api-docs.igdb.com/), Twitch's video game database: almost 400,000 games with their dates, covers, studios, stores and ratings. For Node.js and Bun, and for the browser through your own proxy.
 
+**[Docs](https://igdb-kit.7ibo.dev)**: the guides, every function, and all 91 endpoints with queries to run in the page.
+
 - **Exact result types.** The type of every answer is inferred from the fields you select, and field paths are checked at compile time and again before the request leaves.
 - **Generated from the official schema.** All 91 endpoints, with descriptions, the ids of its fixed values by name (`Platform.PlayStation5`) and none of the fields IGDB replaced.
 - **Requests handled for you.** A shared rate limit that backs off after a 429, tokens renewed before they expire, and concurrent queries grouped into multiqueries automatically.
@@ -105,6 +107,8 @@ game.genres?.map((genre) => label("genres", genre, "fr"));    // ["Jeu de rôle 
 **Give it to an assistant**: `npx igdb-kit mcp` is an MCP server with your Twitch key, for Claude Code, Claude Desktop or Cursor ([With an AI](https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/mcp.md)).
 
 ## Documentation
+
+On the web at [igdb-kit.7ibo.dev](https://igdb-kit.7ibo.dev), for the version on npm. The same guides on GitHub:
 
 | Page | Covers |
 |---|---|

@@ -215,9 +215,11 @@ The API is free. For a commercial project, ask partner@igdb.com for a partnershi
 
 ## In one file
 
-[igdb.md](../igdb.md) is this page with the fields of every endpoint and the ids of the fixed values, for an assistant.
+- [igdb.md](../igdb.md): this page with the fields of every endpoint and the ids of the fixed values, for an assistant
+- [openapi.json](https://igdb-kit.7ibo.dev/openapi.json): the same in OpenAPI 3.1, for Postman or a client generator
 
 ## Next
 
+- [API reference](https://igdb-kit.7ibo.dev/reference): each endpoint with its fields, and a query to run
 - [With an AI](mcp.md): an assistant that writes these queries, or asks IGDB itself
 - [igdb-kit and the raw API](compared.md): what the library does for you, in TypeScript
