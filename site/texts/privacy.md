@@ -6,7 +6,7 @@ Version of 24 December 2026.
 
 ## Who is responsible
 
-Thibault Fayard, who publishes these docs ([Legal notice](/legal)). Write to [hello@7ibo.dev](mailto:hello@7ibo.dev) about anything on this page. There is no data protection officer: the law does not require one here.
+Thibault Fayard, a private individual in France, who publishes these docs ([Legal notice](/legal)). On this page, "we" means this one person. Write to [hello@7ibo.dev](mailto:hello@7ibo.dev) about anything on this page. There is no data protection officer: the law does not require one here.
 
 ## What is processed, and why
 
