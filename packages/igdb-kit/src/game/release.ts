@@ -97,7 +97,10 @@ export interface GameRelease<R = ReleaseDateRow> extends ReleaseDetails {
 }
 
 export interface ReleaseDateOptions {
-  /** `ReleaseDateRegion` id. Rows of that region come first, then worldwide ones. */
+  /**
+   * `ReleaseDateRegion` id. Rows of that region come first, then worldwide ones, unless the
+   * region's date is the one of a later port.
+   */
   region?: number | undefined;
   /**
    * The visitor's locale, such as `"fr-FR"`, when `region` is not given: its country picks the
@@ -133,6 +136,10 @@ export interface ReleaseDateOptions {
  * status (a full release before early access), the region before worldwide, a date before TBD, then
  * the earliest. Offline and Cancelled dates are left out unless `statuses` asks for them. Null when
  * no row is left, as for a cancelled game.
+ *
+ * The worldwide date wins over the region's when that one is a later port's: it comes more than 90
+ * days after, or its platform came more than two weeks after in every region. Hades, out on PC in
+ * September 2020, only has a European date for the Switch, in March 2021.
  *
  * Periods are compared by their end, so a precise date wins over the month or year that contains it
  * ("Mar 04, 1991" over "1991"), where IGDB's `first_release_date` takes the period's stored
@@ -224,13 +231,14 @@ function pick(rows: readonly ReleaseDateRow[], options: ReleaseDateOptions): Gam
   const region =
     options.region ??
     (options.locale === undefined ? undefined : (resolveLocale(options.locale).releaseRegion ?? undefined));
-  const ranked = rows
+  const released = rows
     .filter((row) => options.platform === undefined || idOf(row.platform) === options.platform)
     .map((row) => rank(row, region))
     .filter((r) => keepsStatus(options.statuses, r.release.status))
-    .filter((r) => r.applies || (region !== undefined && options.fallback !== false));
-  const best = ranked.sort(compare)[0];
-  if (!best) return null;
+    .sort(compare);
+  const first = released.find((r) => r.applies || (region !== undefined && options.fallback !== false));
+  if (!first) return null;
+  const best = (first.exact && launchBefore(first, released)) || first;
   let match: ReleaseMatch = "any_region";
   if (region !== undefined) match = best.exact ? "exact" : best.applies ? "worldwide" : "other_region";
   const { row, release } = best;
@@ -272,6 +280,23 @@ function compare(a: Ranked, b: Ranked): number {
     endOf(a.release) - endOf(b.release) ||
     precisionOrder[a.release.precision] - precisionOrder[b.release.precision]
   );
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * The worldwide launch on another platform, when the region's own date is only a later port's. A
+ * region gets a launch days after the others, Japan up to 11 weeks after (Fallout 3).
+ */
+function launchBefore(own: Ranked, released: readonly Ranked[]): Ranked | undefined {
+  const platform = idOf(own.row.platform);
+  const onIt = released.filter((r) => idOf(r.row.platform) === platform);
+  const launch = released.find(
+    (r) => r.applies && !r.exact && r.status === own.status && idOf(r.row.platform) !== platform,
+  );
+  if (!launch) return undefined;
+  const daysAfter = (r: Ranked) => (endOf(r.release) - endOf(launch.release)) / DAY_MS;
+  return daysAfter(own) > 90 || onIt.every((r) => daysAfter(r) > 14) ? launch : undefined;
 }
 
 const precisionOrder: Record<ReleasePrecision, number> = { day: 0, month: 1, quarter: 2, year: 3, tbd: 4 };
