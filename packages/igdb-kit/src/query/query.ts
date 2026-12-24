@@ -689,7 +689,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    *       .linkedBy("version_parent"),
    *   },
    * });
-   * (await page.findById(1942))?.editions[0];
+   * const witcher = await page.findById(1942);
+   * witcher?.editions[0];
    * // { id: 22439, version_title: "Game of the Year Edition", … }
    * ```
    */
@@ -1247,11 +1248,11 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * `PopularityType.SteamGlobalTopSellers`, each with its score.
    *
    * ```ts
-   * const [top] = await igdb.games
+   * const trending = await igdb.games
    *   .select("name")
    *   .limit(10)
    *   .popular(PopularityType.IGDBPlaying);
-   * top; // { game: { id: 17269, name: "Roblox" }, value: 0.0073 }
+   * trending[0]; // { game: { id: 17269, name: "Roblox" }, value: 0.0073 }
    * ```
    *
    * The query's fields and `where` apply to the games, its `limit` (10 by default) and `offset`

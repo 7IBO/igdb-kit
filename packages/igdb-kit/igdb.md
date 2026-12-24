@@ -25,7 +25,7 @@ curl https://id.twitch.tv/oauth2/token \
 { "access_token": "access12345token", "expires_in": 5316180, "token_type": "bearer" }
 ```
 
-It lasts about two months: `expires_in` is in seconds. Keep it, and ask for another one when it runs out or when IGDB answers 401. A user's token from a Twitch sign-in does not work here.
+It lasts about two months: `expires_in` is in seconds. Keep it, and ask for another one when it runs out or when IGDB answers 401. The code without igdb-kit in these docs reads it from `IGDB_TOKEN`. A user's token from a Twitch sign-in does not work here.
 
 ## Send a request
 
@@ -34,7 +34,7 @@ A POST to `https://api.igdb.com/v4/` followed by an endpoint, with two headers a
 ```sh
 curl https://api.igdb.com/v4/games \
   -H "Client-ID: $TWITCH_CLIENT_ID" \
-  -H "Authorization: Bearer $TOKEN" \
+  -H "Authorization: Bearer $IGDB_TOKEN" \
   -d 'fields name, rating, cover.image_id; where rating_count > 500; sort rating desc; limit 2;'
 ```
 
