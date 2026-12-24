@@ -24,7 +24,7 @@ export class Failure extends Error {
 const WAIT_MS = 13_000;
 const UNREACHED = "The docs could not be reached. Check your connection and try again.";
 const KEY_REFUSED =
-  "Twitch refused your key: its Client ID or client secret is wrong, or the app was deleted.";
+  "Twitch refused your key: its Client ID or client secret is wrong, or the application was deleted.";
 const DOCS_KEY_REFUSED = "Twitch refused the docs key. Try it still answers with yours.";
 
 export type Answer = {

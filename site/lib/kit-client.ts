@@ -1,5 +1,6 @@
 // The docs' igdb-kit clients, for Try it: the guides' examples and the
 // reference pages' queries both run on them.
+import { createHash } from "node:crypto";
 import {
   type CacheStore,
   createIGDB,
@@ -11,14 +12,37 @@ import {
   type TokenStore,
 } from "../../packages/igdb-kit/src/index.ts";
 import { capturingFetch, type Exchange, ExchangeMemo, replayingCache, trim } from "./exchanges";
+import { fromElsewhere, MOST, visitorOf, waitOf } from "./visitors";
 
 const env = (a: string, b: string) => process.env[a] ?? process.env[b] ?? "";
 
 // Each run gets its own client, whose hook writes that run's requests; the
-// token, the cache and the limiter are the key's, shared by its runs. Kept
-// for the last 50 keys at most, in this process only.
+// token, the cache and the limiter are the key's, shared by its runs, in this
+// process only.
 type Shared = { tokens: TokenStore; cache: CacheStore; limiter: LocalLimiter; memo: ExchangeMemo };
+const make = (own: boolean): Shared => ({
+  tokens: memoryTokenStore(),
+  // 50 visitors' caches at the library's 50 MB each would fill the
+  // server; the docs key, which most runs share, keeps that size.
+  cache: memoryCache(own ? { maxBytes: 4_000_000 } : {}),
+  // Eight seconds of requests may wait: a run behind more than that would end before its turn.
+  limiter: new LocalLimiter({ maxQueueSize: 32 }),
+  memo: new ExchangeMemo(),
+});
+
+/** The docs key has a place of its own: no key typed in the page can push it out. */
+const docs = make(false);
+/** The last 50 keys of visitors. */
 const keys = new Map<string, Shared>();
+function sharedBy(clientId: string, clientSecret: string) {
+  const key = createHash("sha256").update(`${clientId}:${clientSecret}`).digest("base64url");
+  const shared = keys.get(key) ?? make(true);
+  keys.delete(key);
+  keys.set(key, shared);
+  if (keys.size > 50) keys.delete(keys.keys().next().value as string);
+  return shared;
+}
+
 function clientFor(
   clientId: string,
   clientSecret: string,
@@ -27,50 +51,23 @@ function clientFor(
   sent: Exchange[],
   signal: AbortSignal,
 ): IGDBClient {
-  const key = `${clientId}:${clientSecret}`;
-  let k = keys.get(key);
-  if (!k) {
-    k = {
-      tokens: memoryTokenStore(),
-      // 50 visitors' caches at the library's 50 MB each would fill the
-      // server; the docs key, which most runs share, keeps that size.
-      cache: memoryCache(own ? { maxBytes: 4_000_000 } : {}),
-      limiter: new LocalLimiter(),
-      memo: new ExchangeMemo(),
-    };
-    keys.set(key, k);
-    if (keys.size > 50) keys.delete(keys.keys().next().value as string);
-  }
+  const k = own ? sharedBy(clientId, clientSecret) : docs;
   return createIGDB({
     clientId,
     clientSecret,
     tokenStore: k.tokens,
     cache: replayingCache(k.cache, k.memo, sent),
     fetch: capturingFetch(k.memo, sent, signal),
-    limiter: k.limiter,
+    limiter: {
+      // A run past its time leaves the queue, instead of taking its turn for an answer nobody reads.
+      acquire: (o) =>
+        k.limiter.acquire({ ...o, signal: o?.signal ? AbortSignal.any([o.signal, signal]) : signal }),
+      reportRateLimited: () => k.limiter.reportRateLimited(),
+    },
     cacheTtlMs: 5 * 60_000,
     retryTimeoutMs: 3000,
     hooks: { onRequest: (info) => log.push(info) },
   });
-}
-
-// At most 40 runs a visitor in 10 minutes on the docs key: an example can
-// take several requests, and the key is shared. The names of an answer's ids
-// and the ones proposed while typing have their own count, one small request
-// each: they never use up the runs.
-const MOST = { runs: 40, names: 120 };
-type Use = keyof typeof MOST;
-const seenBy: Record<Use, Map<string, number[]>> = { runs: new Map(), names: new Map() };
-function allowed(who: string, use: Use) {
-  const all = seenBy[use];
-  const now = Date.now();
-  const seen = (all.get(who) ?? []).filter((t) => now - t < 10 * 60_000);
-  if (seen.length >= MOST[use]) return false;
-  seen.push(now);
-  all.delete(who);
-  all.set(who, seen);
-  if (all.size > 1000) all.delete(all.keys().next().value as string);
-  return true;
 }
 
 /**
@@ -97,33 +94,41 @@ export async function inTime(run: () => Promise<Response>): Promise<Response> {
   }
 }
 
-export const refuse = (status: number, title: string, cause: string) =>
-  Response.json([{ title, status, cause }], { status });
+export const refuse = (status: number, title: string, cause: string, headers?: HeadersInit) =>
+  Response.json([{ title, status, cause }], { status, headers });
 
 /**
  * The client of a run, on the visitor's key or the docs key, or the answer
- * that refuses it (no key, too many runs on the docs key).
+ * that refuses it (another website, no key, too many runs).
  */
 export function runClient(
   request: Request,
   log: RequestLog[],
   sent: Exchange[] = [],
-  use: Use = "runs",
+  use: "runs" | "names" = "runs",
+  signal = AbortSignal.timeout(RUN_MS),
 ): IGDBClient | Response {
+  if (fromElsewhere(request))
+    return refuse(403, "Another website", "Queries run here from the pages of these docs only.");
   const own = request.headers.get("x-igdb-client-id");
   const ownSecret = request.headers.get("x-igdb-client-secret");
   const mine = Boolean(own && ownSecret);
   const id = mine ? (own as string) : env("CLIENT_ID", "TWITCH_CLIENT_ID");
   const secret = mine ? (ownSecret as string) : env("CLIENT_SECRET", "TWITCH_CLIENT_SECRET");
   if (!id || !secret) return refuse(503, "No key", "The docs have no Twitch key. Enter yours at the top.");
-  const who = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (!mine && !allowed(who, use))
+  const count = mine ? "own" : use;
+  const wait = waitOf(visitorOf(request), count);
+  if (wait) {
+    const minutes = Math.ceil(wait / 60);
+    const again = `The next one in ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
     return refuse(
       429,
-      "Too many runs",
-      "40 runs in 10 minutes, the most on the docs key. Use your own for more.",
+      `Too many ${use}`,
+      `${MOST[count]} ${use} in 10 minutes, the most ${mine ? "for one visitor" : "on the docs key"}. ${again}${mine ? "" : ", or now with your own key"}.`,
+      { "retry-after": String(wait) },
     );
-  return clientFor(id, secret, mine, log, sent, AbortSignal.timeout(RUN_MS));
+  }
+  return clientFor(id, secret, mine, log, sent, signal);
 }
 
 /**
@@ -179,6 +184,12 @@ export function answer(
         ms: Math.round(performance.now() - t0),
       });
     } catch (e) {
+      const name = (e as { name?: string } | null)?.name;
+      if (name === "QueueFullError")
+        return refuse(503, "Busy", "Many queries are waiting for their turn. Try again in a moment.");
+      // Seen by nobody else: the page offers each visitor to use their own key.
+      if (name === "AuthError" && !request.headers.has("x-igdb-client-id"))
+        console.error("Twitch refuses the docs key.");
       const before = refused ? sent.length === 0 : undefined;
       if (before) await refused?.(igdb);
       return kitError(e, log, trim(sent, null), before);
