@@ -77,9 +77,10 @@ export const SAID: [typed: string[], titles: string[]][] = [
   [["swagger", "openapi", "json schema"], ["openapi.json"]],
   [["free", "pricing", "terms", "attribution", "commercial", "commercial use"], ["Terms"]],
   [
-    ["legal", "imprint"],
+    ["legal", "imprint", "contact"],
     ["Legal notice", "Terms"],
   ],
+  [["privacy", "gdpr", "personal data", "cookies"], ["Privacy"]],
   [
     ["license", "licence", "mit", "open source"],
     ["What it asks of you", "Terms"],
@@ -103,7 +104,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
   ],
   [["vercel"], ["Next.js", "Serverless"]],
   [["netlify", "lambda", "edge", "serverless", "cloudflare workers"], ["Serverless"]],
-  [["deploy", "production", "go live", "launch"], ["In production"]],
+  [["deploy", "hosting", "production", "go live", "launch"], ["In production"]],
   [
     ["redis", "several servers", "cluster"],
     ["Several servers", "redisLimiter()"],
@@ -262,7 +263,16 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["timeToBeat()", "Game time to beats"],
   ],
   [
-    ["image size", "small image", "bigger image", "blurry", "resolution", "thumbnail", "image url"],
+    [
+      "image size",
+      "small image",
+      "bigger image",
+      "blurry",
+      "resolution",
+      "thumbnail",
+      "image url",
+      "image hosting",
+    ],
     ["imageUrl()", "Images", "Show an image"],
   ],
   [

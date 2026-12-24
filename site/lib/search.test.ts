@@ -35,6 +35,8 @@ test("the name typed comes first", () => {
     ["personal data", "Privacy"],
     ["legal", "Legal notice"],
     ["imprint", "Legal notice"],
+    ["privacy page", "Privacy"],
+    ["hosting", "In production"],
   ])
     expect([text, names(text)[0]]).toEqual([text, first]);
   // Found by who looks for them, and not among the first pages to read.
@@ -60,6 +62,7 @@ test("words in any order, a phrase the docs say otherwise, a typo", () => {
     ["franchsie", "Franchises"],
     ["platfrom", "Platforms"],
     ["contact", "Legal notice"],
+    ["contact igdb", "Terms"],
     ["cookies", "Privacy"],
     ["image hosting", "Images"],
     ["hosting on vercel", "Next.js"],

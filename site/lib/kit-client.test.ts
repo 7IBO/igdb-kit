@@ -63,6 +63,13 @@ test("a key typed in the page never pushes the docs key out", async () => {
   expect(tokens).toBe(61);
 });
 
+test("Next.js is told to keep nothing of a key: neither its token nor its answers", async () => {
+  await read(runClient(asked("192.0.2.12", key("kept nowhere")), []));
+  const sent = network.mock.calls as [url: string, init?: RequestInit][];
+  expect(sent.map(([url]) => new URL(url).host)).toEqual(["id.twitch.tv", "api.igdb.com"]);
+  for (const [url, init] of sent) expect([url, init?.cache]).toEqual([url, "no-store"]);
+});
+
 test("a run past its time leaves its place to the next one", async () => {
   slow = 60_000;
   const late = Array.from({ length: 30 }, () =>
