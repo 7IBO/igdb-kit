@@ -1,5 +1,5 @@
 import { describe, expect, spyOn, test } from "bun:test";
-import { LocalLimiter, QueueFullError, sharedLimiter } from "../../src";
+import { createIGDB, LocalLimiter, QueueFullError, sharedLimiter } from "../../src";
 
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
@@ -95,6 +95,40 @@ describe("LocalLimiter", () => {
   test("clients with the same client id share one limiter", () => {
     expect(sharedLimiter("abc")).toBe(sharedLimiter("abc"));
     expect(sharedLimiter("abc")).not.toBe(sharedLimiter("def"));
+  });
+
+  test("on Cloudflare Workers, a client does not wait for another one's requests", async () => {
+    const own = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    const stop = new AbortController();
+    /** The clients whose request left, when each of them may have only one open. */
+    const sentBy = async (clientId: string) => {
+      const sent: string[] = [];
+      for (const name of ["first", "second"]) {
+        const igdb = createIGDB({
+          clientId,
+          accessToken: "token",
+          limiter: { maxConcurrent: 1 },
+          fetch: (_, init) => {
+            sent.push(name);
+            return new Promise((_, reject) => init?.signal?.addEventListener("abort", reject));
+          },
+        });
+        igdb.games.execute({ signal: stop.signal }).catch(() => {});
+      }
+      await Bun.sleep(20);
+      return sent;
+    };
+    try {
+      expect(await sentBy("elsewhere")).toEqual(["first"]);
+      Object.defineProperty(globalThis, "navigator", {
+        value: { userAgent: "Cloudflare-Workers" },
+        configurable: true,
+      });
+      expect(await sentBy("workers")).toEqual(["first", "second"]);
+    } finally {
+      if (own) Object.defineProperty(globalThis, "navigator", own);
+      stop.abort();
+    }
   });
 
   test("other options for a shared limiter are ignored with one warning", () => {

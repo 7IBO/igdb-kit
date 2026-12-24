@@ -59,6 +59,27 @@ export const igdb = createIGDB({
 
 Another store takes a few lines: `memoryTokenStore()` shows them for Cloudflare Workers KV.
 
+On Cloudflare Workers, create the client inside the request: a request cannot use what another one opened. The token and the answers are plain data, and can stay outside:
+
+```ts
+import { createIGDB, memoryCache, memoryTokenStore } from "igdb-kit";
+
+const tokenStore = memoryTokenStore();
+const cache = memoryCache();
+
+export default {
+  async fetch(request: Request, env: Env) {
+    const igdb = createIGDB({
+      clientId: env.TWITCH_CLIENT_ID,
+      clientSecret: env.TWITCH_CLIENT_SECRET,
+      tokenStore,
+      cache,
+    });
+    return Response.json(await igdb.games.select("name").findById(1942));
+  },
+};
+```
+
 ## From the browser
 
 IGDB does not answer browsers, and your secret must not reach one. For a search box, a route of your own that calls igdb-kit is enough. To write any query in the browser, with the same types, add a proxy:

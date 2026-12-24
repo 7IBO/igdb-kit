@@ -31,7 +31,7 @@ function examples(told: Told[]): Example[] {
   }
   return told.flatMap(({ key, doc, given = "" }) =>
     [...doc.matchAll(/```ts\n([\s\S]*?)```/g)].map(([, code = ""]) => {
-      const own = code.replace(/^import [\s\S]*?;$/gm, "").replace(/^export /gm, "");
+      const own = code.replace(/^import [\s\S]*?;$/gm, "").replace(/^export (?!default)/gm, "");
       const used = [...new Set(own.match(/\b[A-Za-z_]\w*\b/g))].filter(
         (n) => from.has(n) && !new RegExp(`(const|let) (${n}\\b|\\{[^}]*\\b${n}\\b)`).test(own),
       );
