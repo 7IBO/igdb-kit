@@ -57,7 +57,10 @@ interface CommonClientOptions extends BatcherOptions {
    * request then fails after about 90 s, and a page of 500 rows after about 4 minutes.
    */
   attemptTimeoutMs?: number | undefined;
-  /** The `fetch` to send requests with, or a function called like it. Default: the global one. */
+  /**
+   * The `fetch` to send requests with, or a function called like it. Default: the global one. It asks
+   * for the token too: in Next.js, one that calls the global `fetch` leaves it in `.next/cache`.
+   */
   fetch?:
     | { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> }["fetch"]
     | undefined;

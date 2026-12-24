@@ -63,7 +63,9 @@ export async function GET(request: Request) {
 }
 ```
 
-Without `maxRows`, a common word such as “super” takes four or five requests, and your whole app has 4 a second. Call the route when the typing stops, not at each letter. An empty text gives `[]` without a request.
+Without `maxRows`, a common word such as “super” takes four or five requests, and your whole app has 4 a second. With it, a very common word alone can miss a known game: “world” does not give World of Warcraft, and “world warcraft” does.
+
+Call the route when the typing stops, not at each letter. An empty text gives `[]` without a request.
 
 ### The best known first
 

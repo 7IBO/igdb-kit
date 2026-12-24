@@ -1,6 +1,8 @@
 // Writes functions.md, which ships with the package: every function of igdb-kit in a
 // line, by what it is for, then its enums. The guides show the main ones; an assistant
 // that reads node_modules, or a reader on GitHub, finds the others here.
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { topicEntries, topicModules } from "./functions/entry";
 import { enums } from "./functions/enums";
 import { functions } from "./functions/read";
@@ -32,3 +34,5 @@ ${enums()
   .join("\n")}
 `;
 }
+
+if (import.meta.main) writeFileSync(join(import.meta.dir, "../functions.md"), functionsMarkdown());

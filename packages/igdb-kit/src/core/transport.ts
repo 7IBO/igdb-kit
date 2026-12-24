@@ -167,10 +167,11 @@ export class Transport {
     const patched = [next, own].find((fetchFn) => fetchFn?.__nextPatched);
     if (!patched || answersEverywhere(patched)) return;
     const refusal = await refusalOf(own);
-    if (refusal?.digest === "HANGING_PROMISE_REJECTION") throw refusal;
-    // `next dev` drops the render it checks a page with: the same AbortError at each call, where a
-    // wrapper that aborts by itself makes a new one.
-    if (refusal?.name === "AbortError" && (await refusalOf(own)) === refusal) throw refusal;
+    if (!refusal) return;
+    // `next dev` drops the render it checks a page with, for the page's own fault as well: Next.js's
+    // `fetch` then rejects each call with one same error, which a wrapper's own failure is not.
+    if (refusal.digest === "HANGING_PROMISE_REJECTION" || (await refusalOf(patched)) === refusal)
+      throw refusal;
   }
 
   /** Sends an Apicalypse query. */
@@ -344,12 +345,12 @@ function answersEverywhere(next: NextFetch): boolean {
 }
 
 /** What a `fetch` rejects an aborted request with, unless it is the reason the request was given. */
-async function refusalOf(fetchFn: Fetch): Promise<{ digest?: unknown; name?: unknown } | undefined> {
+async function refusalOf(fetchFn: Fetch): Promise<{ digest?: unknown } | undefined> {
   const reason = new DOMException("igdb-kit asks whether fetch answers here", "AbortError");
   try {
     await fetchFn("data:,", { method: "POST", signal: AbortSignal.abort(reason) });
   } catch (error) {
-    if (error !== reason) return error as { digest?: unknown; name?: unknown };
+    if (error !== reason) return error as { digest?: unknown };
   }
   return undefined;
 }

@@ -7,6 +7,7 @@
 // The proto is the source of truth for which fields exist and their types. The docs add descriptions,
 // deprecation notices and the endpoint paths.
 
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ApiFacts, igdbMarkdown, withReplaced } from "./igdb-md";
@@ -20,7 +21,6 @@ const outPath = join(root, "src/generated/schema.ts");
 const fieldsPath = join(root, "src/generated/fields.ts");
 const guidePath = join(root, "docs/raw-api.md");
 const markdownPath = join(root, "igdb.md");
-const functionsPath = join(root, "functions.md");
 
 const referencePath = join(root, "codegen/reference-tables.json");
 /**
@@ -690,9 +690,8 @@ const markdown = igdbMarkdown(guide, {
   closed: Object.values(TIER_RESTRICTED),
 });
 writeFileSync(markdownPath, markdown);
-// Last, and loaded here: it reads the comments of the source, the schema just written included.
-const { functionsMarkdown } = await import("./functions-md");
-writeFileSync(functionsPath, functionsMarkdown());
+// Last, as it reads the schema just written, and in its own process: `--fetch` has loaded the old enums.
+execFileSync(process.execPath, [join(import.meta.dir, "functions-md.ts")], { stdio: "inherit" });
 console.log(
   `Wrote ${outPath}: ${messages.size} entities, ${endpointOf.size} endpoints, ${usedEnums.size} enums (${(out.length / 1024).toFixed(0)} KB)`,
 );

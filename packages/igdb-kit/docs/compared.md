@@ -48,7 +48,7 @@ You can call IGDB without igdb-kit, from any language: [The raw API](raw-api.md)
 
 - **To install**: Node.js 20 or later, or Bun. No other package comes with it, and its license is MIT.
 - **To load**: 36 KB compressed, on your server. In a browser, `imageUrl()` alone takes less than 1 KB, and all the functions of [A game page](display.md) 15 KB.
-- **To leave**: `toApicalypse()` gives the text of a query, for the raw API. Only a name given to `named()` has to be replaced by its id. `igdb.raw()` does the reverse, and sends yours as it is.
+- **To leave**: `toApicalypse()` gives the text of a query, for the raw API. Only replace a name given to `named()`, `developedBy()` or `publishedBy()` by its id: IGDB is slow to filter on a name. `igdb.raw()` does the reverse, and sends yours as it is.
 
 ## Next
 
