@@ -1,5 +1,7 @@
 # Finding games
 
+How to go from what you have, a text, a store's id or a title, to the games of IGDB.
+
 | You have | Use |
 |---|---|
 | A text that someone types | `searchAll()` |
