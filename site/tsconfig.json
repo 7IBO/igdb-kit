@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    // Firefox 111, which Next.js supports, has nothing of ES2023: a page that calls toSorted() stops there.
+    // Firefox 111, which Next.js supports, has no toSorted(), toReversed(), toSpliced() nor with().
     "lib": ["dom", "dom.iterable", "es2022"],
     "allowJs": false,
     "skipLibCheck": true,

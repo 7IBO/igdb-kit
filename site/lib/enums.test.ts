@@ -38,7 +38,7 @@ test("the enums read from A to Z, their values by id, and those of a long one fr
   expect((await enumOf("genres"))?.first).toEqual([]);
 });
 
-test("the form of its page has its rows from the start, as the file read later gives them", async () => {
+test("the form of its page has its rows from the start, named and ordered as in the file read later", async () => {
   const rows = (await read("ref.json")) as Record<string, RefRow[]>;
   const told = (r: RefRow) => [r.id, rowLabel(r), r.abbreviation || undefined, r.by, r.top];
   for (const e of await enums()) {

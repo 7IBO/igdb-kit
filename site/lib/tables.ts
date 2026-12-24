@@ -98,7 +98,11 @@ export function rowLabel(r: RefRow): string {
   const k = labelKey(r);
   return k ? (r[k] as string) : String(r.id);
 }
-/** The rows of the enum a page is about, as ref.json holds them: its form says PS5, not 167, before any file is read. */
+/**
+ * The rows of the enum a page is about, so that its form says PS5, not 167,
+ * before ref.json is read. Only there are the names IGDB gives where igdb-kit
+ * has its own, and the platform that has no constant.
+ */
 export const rowsOf = ({ values, first }: { values: Value[]; first: number[] }): RefRow[] =>
   [...values]
     .sort((a, b) => az.compare(a.key, b.key))

@@ -255,19 +255,27 @@ async function guide(browser: Browser) {
 }
 
 /**
- * A reader's page. But for SCREEN, their browser has nothing of what the
- * oldest ones Next.js supports lack, Safari 16.4 and Firefox 111: some of it
- * the docs and Base UI use when it is there, the rest stops the page.
+ * A reader's page. But for SCREEN, their browser lacks what the oldest ones
+ * Next.js supports do, Safari 16.4 and Firefox 111. The docs and Base UI do
+ * without the Navigation API; a call to toSorted(), theirs or that of a
+ * dependency, stops the page.
  */
 async function reader(browser: Browser, size: Size) {
   const page = await browser.newPage({ ...size, reducedMotion: "reduce" });
   if (size !== SCREEN)
     await page.addInitScript(() => {
-      for (const name of ["navigation", "CloseWatcher"])
-        Object.defineProperty(window, name, { value: undefined });
-      Object.defineProperty(Element.prototype, "checkVisibility", { value: undefined });
-      for (const name of ["toSorted", "toReversed", "toSpliced", "with"])
-        Object.defineProperty(Array.prototype, name, { value: undefined });
+      const lacks: [object, string[]][] = [
+        [window, ["navigation", "CloseWatcher"]],
+        [Element.prototype, ["checkVisibility"]],
+        [Array.prototype, ["toSorted", "toReversed", "toSpliced", "with"]],
+        [Set.prototype, ["union", "intersection", "difference", "isSubsetOf"]],
+        [Object, ["groupBy"]],
+        [Map, ["groupBy"]],
+        [Promise, ["withResolvers"]],
+        [AbortSignal, ["any"]],
+      ];
+      for (const [holder, names] of lacks)
+        for (const name of names) Object.defineProperty(holder, name, { value: undefined });
       const supports = CSS.supports.bind(CSS) as (...asked: string[]) => boolean;
       CSS.supports = (...asked: string[]) => asked[0] !== "scrollbar-gutter" && supports(...asked);
     });
