@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createIGDB, type IGDBServerClientOptions } from "../../src";
+import { createIGDB, type IGDBServerClientOptions, NetworkError } from "../../src";
 import { mockFetch, testClient } from "./helpers";
 
 /** What `next build` and `next start` reject a held `fetch` with. */
@@ -10,6 +10,8 @@ const hanging = () =>
   });
 /** What `next dev` rejects it with when it drops the render it checks a page with. */
 const dropped = () => new DOMException("This operation was aborted", "AbortError");
+/** The same, for a page that reads the clock where it may not. */
+const clock = () => new Error('Route "/year": Next.js encountered `new Date()` outside of <Suspense>.');
 
 /**
  * A client on the `fetch` of Next.js 16 with Cache Components: called while a page is prepared, it
@@ -124,20 +126,22 @@ describe("Next.js preparing a page", () => {
   });
 
   test("a render dropped by next dev ends its query, with no retry and nothing for a visitor to wait on", async () => {
-    const retries: unknown[] = [];
-    const { igdb, page, api } = nextApp({ hooks: { onRetry: (info) => retries.push(info) } }, dropped);
-    const { result, ready } = page(() =>
-      igdb.games
-        .select("name")
-        .execute()
-        .catch((error) => error),
-    );
-    await tick();
-    ready();
-    expect((await igdb.games.select("name")).length).toBe(1);
-    expect((await result).name).toBe("AbortError");
-    expect(api.calls.length).toBe(1);
-    expect(retries).toEqual([]);
+    for (const error of [dropped, clock]) {
+      const retries: unknown[] = [];
+      const { igdb, page, api } = nextApp({ hooks: { onRetry: (info) => retries.push(info) } }, error);
+      const { result, ready } = page(() =>
+        igdb.games
+          .select("name")
+          .execute()
+          .catch((error) => error.message),
+      );
+      await tick();
+      ready();
+      expect((await igdb.games.select("name")).length).toBe(1);
+      expect(await result).toBe(error().message);
+      expect(api.calls.length).toBe(1);
+      expect(retries).toEqual([]);
+    }
   });
 
   test("a client made before Next.js patches the global fetch waits too", async () => {
@@ -159,7 +163,7 @@ describe("Next.js preparing a page", () => {
   });
 
   test("a wrapper that aborts with an error of its own is answered in a visit, and waits in a page", async () => {
-    for (const error of [hanging, dropped]) {
+    for (const error of [hanging, dropped, clock]) {
       const { fetch, page, api } = nextApp({}, error);
       globalThis.fetch = fetch;
       const igdb = testClient(((url: string, init?: RequestInit) => {
@@ -179,6 +183,15 @@ describe("Next.js preparing a page", () => {
       expect(await result).toBe(error().message);
       expect(api.calls.length).toBe(1);
     }
+  });
+
+  test("a wrapper that fails with one same error is a network that fails", async () => {
+    globalThis.fetch = nextApp().fetch;
+    const offline = new Error("offline");
+    const igdb = testClient((() => Promise.reject(offline)) as unknown as typeof globalThis.fetch, {
+      retryTimeoutMs: 0,
+    });
+    await expect(igdb.games.select("name").execute()).rejects.toBeInstanceOf(NetworkError);
   });
 
   test("outside a page, or without Cache Components, nothing is asked", async () => {
