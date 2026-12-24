@@ -46,6 +46,11 @@ Commands are in [CONTRIBUTING.md](CONTRIBUTING.md). Before a pull request:
 - **The privacy page stays true** (`site/texts/privacy.md`): a change to
   what the docs keep about a visitor, or to who receives it, changes it
   in the same pull request. A legal text waits for Thibault's written word.
+- **The docs sell nothing** (`site/texts/legal.md`): an individual
+  publishes them on a non-professional basis, so the notice shows a name,
+  an e-mail and the host. An advert, a donation, a paid offer or a link to
+  Thibault's services or apps ends that: the pull request that adds one
+  puts the company's full notice back.
 - **No secret in the repository**: the Twitch credentials are GitHub
   secrets (`TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`), npm publishes
   through trusted publishing with no token.

@@ -4,12 +4,12 @@ Who publishes the docs of igdb-kit, where they are hosted, and what may be reuse
 
 ## Publisher
 
-These docs are published by Thibault Fayard EI (entrepreneur individuel, a sole proprietor under the French micro-entreprise scheme), 24 avenue Monnot, 71100 Chalon-sur-Saône, France.
+These docs are published by Thibault Fayard, a private individual in France, on a non-professional basis: igdb-kit is free and open source, and nothing is sold here.
 
-- SIREN: 949 130 231
-- EU VAT number: FR34949130231
 - Publication director: Thibault Fayard
 - Contact: [hello@7ibo.dev](mailto:hello@7ibo.dev)
+
+The publisher's postal address and phone number have been given to the host, as the French law of 21 June 2004 provides for a site published on a non-professional basis (article 1-1, II).
 
 ## Hosting
 

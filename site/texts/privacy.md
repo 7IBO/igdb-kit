@@ -6,7 +6,7 @@ Version of 24 December 2026.
 
 ## Who is responsible
 
-Thibault Fayard EI (SIREN 949 130 231), 24 avenue Monnot, 71100 Chalon-sur-Saône, France, who publishes these docs ([Legal notice](/legal)). Write to [hello@7ibo.dev](mailto:hello@7ibo.dev) about anything on this page. There is no data protection officer: the law does not require one here.
+Thibault Fayard, who publishes these docs ([Legal notice](/legal)). Write to [hello@7ibo.dev](mailto:hello@7ibo.dev) about anything on this page. There is no data protection officer: the law does not require one here.
 
 ## What is processed, and why
 
