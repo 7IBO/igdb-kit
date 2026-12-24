@@ -1,6 +1,6 @@
 import { Marked, type Token, type Tokens } from "marked";
 import { createHighlighter } from "shiki";
-import { inCode } from "./breaks";
+import { breaks, inCode } from "./breaks";
 import { DEMOS, demoFor } from "./demos";
 import { EXAMPLES } from "./examples.gen";
 import { topicText } from "./function-text";
@@ -322,7 +322,12 @@ export async function render(
   return html.replace(/<table>[\s\S]*?<\/table>/g, (t) => {
     const heads = [...t.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]+>/g, ""));
     if (heads.length < 3) return `<div class="tw">${t}</div>`;
-    const rows = t.replace(/<tr>([\s\S]*?)<\/tr>/g, (row) => {
+    // Beside its column's name, a stacked cell holds 15 characters on the narrowest phone.
+    const narrow = t.replace(
+      /<code class="nb">([\w.]{16,30})<\/code>/g,
+      (_, name: string) => `<code class="nb">${breaks(name).join("<wbr>")}</code>`,
+    );
+    const rows = narrow.replace(/<tr>([\s\S]*?)<\/tr>/g, (row) => {
       let i = 0;
       return row.replace(/<td([^>]*)>/g, (_, a) => `<td${a} data-label="${heads[i++] ?? ""}">`);
     });

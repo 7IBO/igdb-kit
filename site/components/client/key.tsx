@@ -96,9 +96,9 @@ export function KeyButton() {
             <p className="key-lead">
               {creds
                 ? "Your key, your rate limits. Enter another to replace it."
-                : "Your own Twitch app, for your own rate limits."}{" "}
+                : "Your own Twitch application, for your own rate limits."}{" "}
               <a className="ext" href="https://dev.twitch.tv/console/apps" target="_blank" rel="noreferrer">
-                Create a Twitch app
+                Create a Twitch application
               </a>
             </p>
             <label className="fl" htmlFor="key-id">
@@ -107,7 +107,7 @@ export function KeyButton() {
             <input
               id="key-id"
               className="ctl key-in mono"
-              placeholder="From your Twitch app"
+              placeholder="From your Twitch application"
               value={id}
               onChange={(e) => setId(e.target.value)}
               autoComplete="off"

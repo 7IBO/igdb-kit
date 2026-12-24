@@ -35,7 +35,7 @@
   }
 }
 .key-bad {
-  margin: 8px 0 0;
+  margin: 0 0 12px;
   color: var(--err);
   font-size: 13px;
 }

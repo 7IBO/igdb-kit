@@ -175,6 +175,18 @@ function JsonTree({
     if (place) return holdFor(5, root, place);
   }, [data]);
 
+  // Every row folded from the middle of a long answer: its first line comes
+  // back on screen, or the reader is left under an answer that ended.
+  const folded = useRef(collapse);
+  useLayoutEffect(() => {
+    if (folded.current === collapse) return;
+    folded.current = collapse;
+    const root = box.current;
+    if (!root) return;
+    root.scrollTop = 0;
+    if (root.getBoundingClientRect().top < 0) root.closest(".panel")?.scrollIntoView({ behavior: "instant" });
+  }, [collapse]);
+
   // The field asked for makes the code above longer, and pushes the answer
   // down before the new one is there: the line stays under the pointer.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, as the run starts

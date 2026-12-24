@@ -334,6 +334,10 @@ select.ctl {
   right: 4px;
   margin: 0;
 }
+/* A smaller field: its cross stays in the middle. */
+.find-box .clear {
+  top: 0;
+}
 :is(.clear-in, .filter-box) > input {
   padding-right: 32px;
 }

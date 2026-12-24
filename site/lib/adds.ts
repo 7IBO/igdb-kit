@@ -148,7 +148,7 @@ const BY: Record<string, Add[]> = {
   logos: [{ code: "bestLogo()", text: "The logo for a dark or a light page.", guide: G.images }],
   game_localizations: [
     { code: "searchAll()", text: "Finds games by their localized titles.", guide: G.search },
-    { code: "igdb-kit/i18n", text: "The title in the user's language.", guide: G.i18n },
+    { code: "igdb-kit/i18n", text: "The title in the visitor's language.", guide: G.i18n },
   ],
   alternative_names: [{ code: "searchAll()", text: "Finds games by these names too.", guide: G.search }],
   game_time_to_beats: [
@@ -161,7 +161,7 @@ const BY: Record<string, Add[]> = {
       guide: G.display,
     },
   ],
-  age_ratings: [{ code: "igdb-kit/game", text: "The rating of the user's country.", guide: G.display }],
+  age_ratings: [{ code: "igdb-kit/game", text: "The rating of the visitor's country.", guide: G.display }],
   language_supports: [
     {
       code: "supportsLanguage()",

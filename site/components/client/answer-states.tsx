@@ -78,12 +78,12 @@ export const KeyOffer = () => (
   </button>
 );
 
-// Drawn with the response's own lines at their real size, so nothing moves
+// Drawn with the answer's own lines at their real size, so nothing moves
 // when the answer replaces it.
 export function Skeleton() {
   const w = [18, 62, 48, 70, 40, 56, 30, 12, 62, 44, 66, 38, 52, 28, 12];
   return (
-    <div className="json sk-lines" aria-label="Loading the response" role="status">
+    <div className="json sk-lines" aria-label="Loading the answer" role="status">
       {w.map((x, i) => (
         <div
           // biome-ignore lint/suspicious/noArrayIndexKey: a fixed drawing

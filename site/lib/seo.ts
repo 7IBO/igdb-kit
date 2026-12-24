@@ -64,7 +64,7 @@ export const TOPIC: Record<string, { title: string; description: string }> = {
   releases: {
     title: "releaseDate(), formatReleaseDate()",
     description:
-      "Functions that pick the release date of a game for a region and a platform, list one per platform, and write it in the user's language.",
+      "Functions that pick the release date of a game for a region and a platform, list one per platform, and write it in the visitor's language.",
   },
   names: {
     title: "localizedName(), localizedCover()",

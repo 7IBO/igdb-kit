@@ -37,6 +37,12 @@ test("an empty answer says why: past the end is not without a match", () => {
   expect(emptyReason(query({ offset: 50 }), 40, field)).toContain("Past the last row: 40 match");
   expect(emptyReason(query({ limit: 0 }), 40, field)).toBe("limit is 0. 40 match.");
   expect(emptyReason(query({ endpoint: "game_modes" }), 0, field)).toStartWith("No game modes match");
+  const typo = query({ search: "zeld" });
+  expect(emptyReason(typo, 0, field)).toBe(
+    "No games match “zeld”. IGDB looks for whole words, all of them: check the spelling.",
+  );
+  const where = [{ id: 1, field: "rating", op: "gte" as const, values: ["90"] }];
+  expect(emptyReason({ ...typo, where }, 0, field)).toEndWith("check the spelling, or loosen a condition.");
 });
 
 test("the fields IGDB left out are counted by row, whatever holds the rows", () => {

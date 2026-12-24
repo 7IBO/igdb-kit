@@ -96,7 +96,7 @@ function Card({ of }: { of: EnumOf }) {
         </div>
         <p className="sub">
           Write{" "}
-          <code className="mono name">
+          <code className="mono">
             <Breaks>{`${of.name}.${sample.key}`}</Breaks>
           </code>
           , <span className="whitespace-nowrap">igdb-kit</span> sends {sample.id}.

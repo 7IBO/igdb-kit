@@ -106,6 +106,9 @@
     position: relative;
     padding-left: calc(var(--label) + 10px);
   }
+  .prose .tw td code:has(wbr) {
+    white-space: normal;
+  }
   .prose .tw td[data-label]:not([data-label=""], :first-child)::before {
     position: absolute;
     left: 0;

@@ -15,8 +15,9 @@ function signature(e: Entry, typed = true) {
   if (!callable(e)) return e.name;
   const args = e.params.map((p) => {
     const name = `${p.rest ? "..." : ""}${p.name}`;
-    if (p.members && p.members.length <= 6)
-      return `{ ${p.members.map((m) => `${m.name}${m.optional ? "?" : ""}`).join(", ")} }`;
+    const keys = p.members?.filter((m) => !m.other);
+    if (keys && keys.length <= 6)
+      return `{ ${keys.map((m) => `${m.name}${m.optional ? "?" : ""}`).join(", ")} }`;
     const type = typed && !p.members && plainType(p.type) && KNOWN.test(p.type) ? `: ${p.type}` : "";
     return `${name}${p.optional ? "?" : ""}${type}`;
   });
@@ -48,15 +49,15 @@ export const MAIN: Record<string, string[]> = {
 type Writer = {
   call: (text: string) => string;
   anchor: (id: string) => string;
-  /** The first `open` rows, or all of them: a click shows the others. */
-  rows: (head: string, of: Row[], open?: number) => string;
+  /** The first `open` rows, or all of them: a click shows the others. `named` when two lists follow each other. */
+  rows: (head: string, of: Row[], open?: number, named?: boolean) => string;
   /** What few readers need, one line until a click. `text` opens it where nothing folds. */
   fold: (title: string, blocks: string[], text?: string) => string;
 };
 const PAGE: Writer = {
   call: (t) => `<p class="call"><code>${escaped(t)}</code></p>`,
   anchor: (id) => `<span id="${id}"></span>`,
-  rows: (head, of, open = of.length) => {
+  rows: (head, of, open = of.length, named = false) => {
     const said = (rows: Row[]) =>
       `<dl class="opts" aria-label="${head}">\n${rows
         .map(
@@ -65,9 +66,10 @@ const PAGE: Writer = {
         )
         .join("\n")}\n</dl>`;
     const rest = of.slice(open);
-    return rest.length
+    const list = rest.length
       ? `${said(of.slice(0, open))}\n\n${folded(`${rest.length} more options`, said(rest))}`
       : said(of);
+    return named ? `<p class="opts-of"><code>${head}</code></p>\n\n${list}` : list;
   },
   fold: (title, blocks) => folded(title, blocks.join("\n\n")),
 };
@@ -100,7 +102,7 @@ const plain = (type: string) =>
         .replace(/<[A-Z]>/g, "");
 
 const rowOf = (m: Member): Row => ({
-  name: `${m.name}${m.optional ? "?" : ""}`,
+  name: `${m.name}${m.optional || m.other ? "?" : ""}`,
   type: plain(m.type),
   doc: [m.doc.split("\n\n```")[0], m.values && `${oneOf(m.values)}.`].filter(Boolean).join(" "),
 });
@@ -185,7 +187,7 @@ function section(
       const main = MAIN[e.name];
       const place = (m: Member) => (main?.includes(m.name) ? main.indexOf(m.name) : 99);
       if (main) own.sort((a, b) => place(a) - place(b));
-      if (own.length) out.push(view.rows(several ? p.name : "Option", own.map(rowOf), main?.length));
+      if (own.length) out.push(view.rows(several ? p.name : "Option", own.map(rowOf), main?.length, several));
       if (shared.length)
         out.push(
           `${list(shared.map((m) => code(m.name)))} ${shared.length > 1 ? "are those" : "is that"} of ${code("execute()")}.`,

@@ -187,5 +187,5 @@ import { Platform } from "igdb-kit";
 await igdb.games.select("name").where((g) => g.platforms.any(Platform.PlayStation5));
 \`\`\`
 
-To show one in the reader's language, [\`label("genres", 31, "fr")\`](/functions/languages#label) gives “Aventure”.
+To show one in the visitor's language, [\`label("genres", 31, "fr")\`](/functions/languages#label) gives “Aventure”.
 `;

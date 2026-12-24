@@ -46,7 +46,12 @@ export function emptyReason(q: QueryState, total: number | null, field: FieldOf)
   if (total && q.limit === 0) return `limit is 0. ${count(total)} match.`;
   if (total && q.offset >= total)
     return `Past the last row: ${count(total)} match, and offset is ${count(q.offset)}.`;
-  return searchNote(q, field) ?? `No ${q.endpoint.replace(/_/g, " ")} match. Loosen a condition.`;
+  const none = `No ${q.endpoint.replace(/_/g, " ")} match`;
+  if (!q.search) return `${none}. Loosen a condition.`;
+  const note = searchNote(q, field);
+  if (note) return note;
+  const or = q.where.length ? ", or loosen a condition" : "";
+  return `${none} “${q.search}”. IGDB looks for whole words, all of them: check the spelling${or}.`;
 }
 
 /** The rows of an answer in the foot's words: where they stand, and of how many. */

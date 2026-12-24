@@ -70,6 +70,10 @@
 .prose .opts {
   margin: 16px 0;
 }
+/* The argument a list tells of, where a function takes two. */
+.prose .opts-of {
+  margin: 24px 0 -8px;
+}
 .opts > div {
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);

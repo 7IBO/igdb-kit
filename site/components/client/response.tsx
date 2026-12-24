@@ -61,7 +61,7 @@ export function ResponsePanel() {
   return (
     <section
       className="panel"
-      aria-label="Response"
+      aria-label="Answer"
       ref={panel}
       data-filling={filling && !waits ? "" : undefined}
     >
@@ -70,7 +70,7 @@ export function ResponsePanel() {
       {/* One row at every width: the view, what went wrong if anything did, the tools of the answer. */}
       <div className="panel-head resp-head">
         <Seg
-          label="Answer"
+          label="Answer of"
           options={[
             ["kit", "igdb-kit"],
             ["raw", "Raw API"],
@@ -82,7 +82,9 @@ export function ResponsePanel() {
           }}
         />
         {busy ? (
-          <span className="note">Running</span>
+          <span className="note" data-again={filling ? "" : undefined}>
+            Running
+          </span>
         ) : failed ? (
           <span className="status">Failed</span>
         ) : res && status >= 400 ? (

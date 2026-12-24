@@ -132,7 +132,8 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
           head={
             <div className="pagehead">
               <PageTop path={`/reference/${endpoint}`}>
-                <PageLink href="/reference">API reference</PageLink> / {group}
+                <PageLink href="/reference">API reference</PageLink>
+                <span className="crumb-in"> / {group}</span>
               </PageTop>
               <h1>{title(endpoint)}</h1>
               <p className="lead">

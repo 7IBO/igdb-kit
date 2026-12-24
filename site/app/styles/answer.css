@@ -52,12 +52,12 @@
     order: 1;
     flex: 1 1 100%;
   }
-  .resp-head .ctl.find {
+  .resp-head .find-box .clear-in {
     flex: 1;
   }
-}
-.panel[aria-label="Response"] {
-  flex: 1;
+  .resp-head .ctl.find {
+    width: 100%;
+  }
 }
 .panel-head .seg,
 .panel-head .icon-btn,
@@ -104,10 +104,19 @@
     padding-inline: 10px;
   }
 }
+@container (max-width: 400px) {
+  /* Beside the four tools there is no room for a word: the answer dims while it is asked again. */
+  .resp-head > [data-again] {
+    display: none;
+  }
+}
 @container (max-width: 340px) {
   .resp-head {
-    gap: 2px;
+    gap: 8px 2px;
     padding-inline: 8px;
+  }
+  .resp-head > :is(.note, .status) {
+    margin-left: 6px;
   }
 }
 /* Under a quarter of a second nothing changes: most answers are there by then. */

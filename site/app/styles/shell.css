@@ -277,6 +277,12 @@
 .crumbs.flat {
   margin: 0;
 }
+@media (max-width: 480px) {
+  /* The group is no link: on a phone it only made a second line. */
+  .crumb-in {
+    display: none;
+  }
+}
 .lost {
   max-width: 640px;
   padding-top: 24px;
