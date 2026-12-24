@@ -213,7 +213,7 @@ The API is free. For a commercial project, ask partner@igdb.com for a partnershi
 
 ## Every endpoint and its fields
 
-`→ games` is the id of a row of `games`, and `→ games[]` a list of them. A type followed by `[]` is a list. A timestamp is in Unix seconds. Every row also has an `id` and a `checksum`, and `created_at` and `updated_at` except on `age_rating_content_descriptions`, `age_ratings`, `alternative_names`, `artworks`, `character_mug_shots`, `company_logos`, `company_websites`, `covers`, `executables`, `game_engine_logos`, `game_version_feature_values`, `game_version_features`, `game_videos`, `logos`, `multiplayer_modes`, `platform_families`, `platform_logos`, `platform_version_companies`, `platform_versions`, `platform_websites`, `screenshots`, `search`, `websites`.
+`→ games` is the id of a row of `games`, and `→ games[]` a list of them. A type followed by `[]` is a list. A timestamp is in Unix seconds. Every row also has an `id`, a `checksum` and two dates, `created_at` and `updated_at`. No checksum on: `popularity_primitives`, `search`. No dates on: `age_rating_content_descriptions`, `age_ratings`, `alternative_names`, `artworks`, `character_mug_shots`, `company_logos`, `company_websites`, `covers`, `executables`, `game_engine_logos`, `game_version_feature_values`, `game_version_features`, `game_videos`, `logos`, `multiplayer_modes`, `platform_families`, `platform_logos`, `platform_version_companies`, `platform_versions`, `platform_websites`, `screenshots`, `search`, `websites`.
 
 - age_rating_categories: rating string, organization → age_rating_organizations
 - age_rating_content_description_types: slug string, name string

@@ -79,6 +79,8 @@ export function igdbMarkdown(guide: string, facts: ApiFacts): string {
     ),
   );
   const undated = Object.keys(facts.fields).filter((e) => !facts.fields[e]?.updated_at);
+  const unchecked = Object.keys(facts.never).filter((e) => "checksum" in (facts.never[e] ?? {}));
+  const names = (endpoints: string[]) => endpoints.map((e) => `\`${e}\``).join(", ");
   const fixed = facts.fixed
     .filter((t) => !LEFT_OUT.has(t.endpoint))
     .map((t) => `- ${t.endpoint}: ${t.values.map((v) => `${v.id} ${v.label}`).join(", ")}`);
@@ -86,13 +88,13 @@ export function igdbMarkdown(guide: string, facts: ApiFacts): string {
 
 ## Every endpoint and its fields
 
-\`→ games\` is the id of a row of \`games\`, and \`→ games[]\` a list of them. A type followed by \`[]\` is a list. A timestamp is in Unix seconds. Every row also has an \`id\` and a \`checksum\`, and \`created_at\` and \`updated_at\` except on ${undated.map((e) => `\`${e}\``).join(", ")}.
+\`→ games\` is the id of a row of \`games\`, and \`→ games[]\` a list of them. A type followed by \`[]\` is a list. A timestamp is in Unix seconds. Every row also has an \`id\`, a \`checksum\` and two dates, \`created_at\` and \`updated_at\`. No checksum on: ${names(unchecked)}. No dates on: ${names(undated)}.
 
 ${endpoints.join("\n")}
 
 IGDB lists these fields too and fills them on no row: ${never.join(", ")}.
 
-Most keys do not open ${facts.closed.map((e) => `\`${e}\``).join(", ")}: IGDB answers 403.
+Most keys do not open ${names(facts.closed)}: IGDB answers 403.
 
 ## Fixed values
 
@@ -100,6 +102,6 @@ Endpoints whose rows hardly change, with the ids to write in a filter: \`where g
 
 ${fixed.join("\n")}
 
-The other endpoints that hold values, such as ${[...LEFT_OUT].map((e) => `\`${e}\``).join(", ")}, are read like any other: \`fields *; limit 500;\`.
+The other endpoints that hold values, such as ${names([...LEFT_OUT])}, are read like any other: \`fields *; limit 500;\`.
 `;
 }

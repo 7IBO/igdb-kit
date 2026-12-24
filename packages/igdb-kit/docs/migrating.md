@@ -2,7 +2,7 @@
 
 igdb-kit sends any Apicalypse text as it is. Your code can then move one query at a time, and work after each one.
 
-It needs Node.js 20 or Bun, brings no other package, and you can leave it the same way: `toApicalypse()` gives back the text of a query. Only a name given to `named()` has to be replaced by its id.
+It needs Node.js 20 or Bun, brings no other package, and you can leave it the same way: `toApicalypse()` gives back the text of a query. Only replace a name given to `named()`, `developedBy()` or `publishedBy()` by its id: IGDB is slow to filter on a name.
 
 ## 1. Make the client
 
