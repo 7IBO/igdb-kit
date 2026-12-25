@@ -1,6 +1,6 @@
 # Frameworks
 
-The query is the same in every framework. What changes is where the key is read, and which file asks IGDB. Each app of this page was run as it is written, in development and once built, on 25 December 2026. [Next.js](nextjs.md) has a guide of its own.
+The query is the same in every framework. What changes is where the key is read, and which file asks IGDB. Start from your framework's own starter, and add the files below. Each app was run with them, in development and once built, on 25 December 2026. [Next.js](nextjs.md) has a guide of its own.
 
 | Framework | Key read from | IGDB asked in |
 |---|---|---|
@@ -11,7 +11,7 @@ The query is the same in every framework. What changes is where the key is read,
 | [Hono](#hono) 5.0 | `process.env` | the route |
 | [Express](#express) 5.3 | `process.env` | the route |
 | [Cloudflare Workers](#cloudflare-workers) | `cloudflare:workers` | the route, with a client of its own |
-| [React with Vite](#react-with-vite) | `process.env`, on your server | the component, through your server |
+| [React with Vite](#react-with-vite) 8.4 | `process.env`, on your server | the component, through your server |
 
 ## The same file everywhere
 
@@ -48,11 +48,11 @@ export async function getGame(slug: string) {
 
 The slug is the end of the game's address on igdb.com, such as `the-witcher-3-wild-hunt`. `getGame()` gives `null` when no game has it.
 
-Call it from as many components as you like: queries asked at the same moment leave together. A page of twenty cards, each with its own `getGame()`, sends 2 requests to IGDB. In a framework that is not below, call it wherever your code runs on the server.
+On the server, call it as many times as you like: queries asked at the same moment leave together. A page of twenty cards, each with its own `getGame()`, sends 2 requests to IGDB. In a framework that is not below, call it wherever your code runs on the server.
 
 ## Nuxt
 
-The file goes in `server/utils/igdb.ts`: every route of the server then has `getGame()`, without an import.
+The file goes in `server/utils/igdb.ts`: every route of the server then has `getGame()`, without an import. In `app/app.vue`, `<NuxtPage />` takes the place of the starter's welcome.
 
 ```ts
 // server/api/games/[slug].get.ts
@@ -67,8 +67,8 @@ export default defineEventHandler(async (event) => {
 <!-- app/pages/games/[slug].vue -->
 <script setup lang="ts">
 const route = useRoute();
-const { data: game } = await useFetch(`/api/games/${route.params.slug}`);
-if (!game.value) throw createError({ status: 404 });
+const { data: game, error } = await useFetch(`/api/games/${route.params.slug}`);
+if (error.value) throw createError({ status: error.value.status });
 </script>
 
 <template>
@@ -94,7 +94,7 @@ export const variables = defineEnvVars({
 });
 ```
 
-The file goes in `src/lib/server/igdb.ts`, and starts like this:
+The build stops when one of them is not set. The file goes in `src/lib/server/igdb.ts`, and starts like this:
 
 ```ts
 // src/lib/server/igdb.ts
@@ -134,7 +134,7 @@ With SvelteKit 2, leave out `src/env.ts`, take `env` from `$env/dynamic/private`
 
 ## Astro
 
-Astro builds its pages ahead. To ask IGDB at each visit, give it a server, here Node's, and declare both names:
+Astro builds its pages ahead. To ask IGDB at each visit, install a server, here `@astrojs/node`, and declare both names:
 
 ```js
 // astro.config.mjs
@@ -208,14 +208,17 @@ export default function Game({ loaderData: game }: Route.ComponentProps) {
 
 ```ts
 // app/routes.ts
-import { type RouteConfig, route } from "@react-router/dev/routes";
+import { index, type RouteConfig, route } from "@react-router/dev/routes";
 
-export default [route("games/:slug", "routes/game.tsx")] satisfies RouteConfig;
+export default [
+  index("routes/home.tsx"),
+  route("games/:slug", "routes/game.tsx"),
+] satisfies RouteConfig;
 ```
 
 ## Hono
 
-Put both files side by side, and run `node --env-file=.env index.ts`, from Node 22.18, or `bun index.ts`:
+Install `hono` and `@hono/node-server`, write `"type": "module"` in `package.json`, and put both files side by side. Then run `node --env-file=.env index.ts`, from Node 22.18, or `bun index.ts`:
 
 ```ts
 // index.ts
@@ -235,7 +238,7 @@ serve({ fetch: app.fetch, port: 3000 });
 
 ## Express
 
-The same two files, run the same way:
+With `express` and `@types/express`, the same two files, run the same way:
 
 ```ts
 // index.ts
@@ -253,11 +256,11 @@ app.get("/games/:slug", async (req, res) => {
 app.listen(3000);
 ```
 
-Express 5 answers 500 when IGDB fails. With Express 4, the server stops: put `getGame()` in a `try`.
+When IGDB fails, Express 5 answers with the status of the error, and with its stack unless `NODE_ENV` is `production`. With Express 4, the server stops: put `getGame()` in a `try`.
 
 ## Cloudflare Workers
 
-A request cannot use what another one opened: each makes its own client. The token and the answers are plain data, and stay outside for the next visitors. The file starts like this, and `getGame()` asks `igdb().games`:
+A request cannot use what another one opened: each makes one client, and passes it on. The token and the answers are plain data, and stay outside for the next visitors.
 
 ```ts
 // src/igdb.ts
@@ -267,13 +270,22 @@ import { createIGDB, imageUrl, memoryCache, memoryTokenStore } from "igdb-kit";
 const tokenStore = memoryTokenStore();
 const cache = memoryCache();
 
-export const igdb = () =>
+export const openIGDB = () =>
   createIGDB({
     clientId: env.TWITCH_CLIENT_ID,
     clientSecret: env.TWITCH_CLIENT_SECRET,
     tokenStore,
     cache,
   });
+
+export async function getGame(igdb: ReturnType<typeof openIGDB>, slug: string) {
+  const game = await igdb.games
+    .select("name", "summary", "cover.image_id")
+    .where((g) => g.slug.eq(slug))
+    .cache(24 * 3600_000) // a day, in milliseconds
+    .first();
+  return game && { ...game, cover: imageUrl(game.cover?.image_id, "cover_big") };
+}
 ```
 
 The route is the one of [Hono](#hono), without its server:
@@ -281,23 +293,25 @@ The route is the one of [Hono](#hono), without its server:
 ```ts
 // src/index.ts
 import { Hono } from "hono";
-import { getGame } from "./igdb";
+import { getGame, openIGDB } from "./igdb";
 
 const app = new Hono();
 
 app.get("/games/:slug", async (c) => {
-  const game = await getGame(c.req.param("slug"));
+  const game = await getGame(openIGDB(), c.req.param("slug"));
   return game ? c.json(game) : c.notFound();
 });
 
 export default app;
 ```
 
-Online, both names are [secrets of the Worker](https://developers.cloudflare.com/workers/configuration/secrets/). Nuxt, SvelteKit, Astro and React Router run on Workers too: change their file this way, and keep how it reads the key. For many visitors, [share the queue](production.md#serverless).
+A page of twenty cards opens one client, and gives it to each `getGame()`. Declare both names as [secrets of the Worker](https://developers.cloudflare.com/workers/configuration/secrets/), then make its types again: `env` has them.
+
+Nuxt, SvelteKit, Astro and React Router run on Workers too: write their file this way, and keep how it reads the key. For many visitors, [share the queue](production.md#serverless).
 
 ## React with Vite
 
-IGDB does not answer browsers, and your secret must not reach one: the app needs a server. This one lends its key for the endpoints you list, and serves the site once built. In development, run it beside Vite with `node --env-file=.env server.ts`:
+IGDB does not answer browsers, and your secret must not reach one: the app needs a server. This one, made with `hono` and `@hono/node-server`, lends its key for the endpoints you list, and serves the site once built. In development, run it beside Vite with `node --env-file=.env server.ts`:
 
 ```ts
 // server.ts
@@ -307,11 +321,17 @@ import { Hono } from "hono";
 import { igdbProxy } from "igdb-kit/proxy";
 import { igdb } from "./igdb.ts";
 
-const proxy = igdbProxy({ igdb, endpoints: ["games"], maxLimit: 50 });
+const proxy = igdbProxy({
+  igdb,
+  endpoints: ["games"],
+  maxLimit: 50,
+  cacheTtlMs: 24 * 3600_000, // a day, in milliseconds
+});
 const app = new Hono();
 
 app.post("/api/igdb/*", (c) => proxy(c.req.raw));
 app.use(serveStatic({ root: "./dist" }));
+app.get("*", serveStatic({ path: "./dist/index.html" })); // any other address is a page
 
 serve({ fetch: app.fetch, port: 3000 });
 ```
@@ -347,6 +367,7 @@ export function Game({ slug }: { slug: string }) {
   const { data: game, isPending, isError } = useQuery({
     queryKey: ["game", slug],
     queryFn: () => getGame(slug),
+    retry: false, // igdb-kit tries again by itself
   });
   if (isPending) return <p>Loading…</p>;
   if (isError) return <p>The game could not be loaded.</p>;
@@ -363,10 +384,25 @@ export function Game({ slug }: { slug: string }) {
 }
 ```
 
+```tsx
+// src/main.tsx
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createRoot } from "react-dom/client";
+import { Game } from "./game";
+
+const slug = location.pathname.replace("/games/", ""); // or from your router
+
+createRoot(document.getElementById("root")!).render(
+  <QueryClientProvider client={new QueryClient()}>
+    <Game slug={slug} />
+  </QueryClientProvider>,
+);
+```
+
 Vue, Svelte and any other app that runs in the browser work the same way. Anyone who finds this address can query IGDB with your key: [the proxy's options](production.md#from-the-browser) say to whom it answers.
 
 ## Next
 
 - [A game page](display.md): the date for the visitor's country, the stores, the age rating, the best image
 - [Finding games](finding-games.md): a search box, with `searchAll()` in a route of your app
-- [In production](production.md): several servers, serverless, and what to watch
+- [In production](production.md): how long a visitor waits when IGDB fails, several servers, and what to watch

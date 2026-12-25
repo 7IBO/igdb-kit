@@ -3,48 +3,48 @@
     "on": "2026-12-25",
     "version": "4.7.1",
     "kit": "0.13.1",
-    "mark": "12961456e654"
+    "mark": "a2d07f276745"
   },
   "sveltekit": {
     "on": "2026-12-25",
     "version": "3.7.0",
     "kit": "0.13.1",
-    "mark": "7b1f5148a7d1"
+    "mark": "bd420b9e3c92"
   },
   "astro": {
     "on": "2026-12-25",
     "version": "7.5.3",
     "kit": "0.13.1",
-    "mark": "da3188bbab19"
+    "mark": "1ed9144ba1ee"
   },
   "react-router": {
     "on": "2026-12-25",
     "version": "8.5.5",
     "kit": "0.13.1",
-    "mark": "b4af31218803"
+    "mark": "dc4969ba2226"
   },
   "hono": {
     "on": "2026-12-25",
     "version": "5.0.5",
     "kit": "0.13.1",
-    "mark": "2d3a187727ec"
+    "mark": "fa9c81ccf05a"
   },
   "express": {
     "on": "2026-12-25",
     "version": "5.3.0",
     "kit": "0.13.1",
-    "mark": "8cbe927215ee"
+    "mark": "d41779a44f4e"
   },
   "workers": {
     "on": "2026-12-25",
     "version": "4.177.0",
     "kit": "0.13.1",
-    "mark": "f26ce86e3dae"
+    "mark": "dea78b2849f8"
   },
   "react": {
     "on": "2026-12-25",
     "version": "8.4.6",
     "kit": "0.13.1",
-    "mark": "4ac19a6cf0a7"
+    "mark": "3502c922f6df"
   }
 }

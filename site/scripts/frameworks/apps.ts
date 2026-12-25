@@ -10,10 +10,9 @@ export type App = {
   title: string;
   /** Where "The same file everywhere" goes. */
   kit: string;
-  /** How that file names its client, where it makes one for each request. */
-  client?: string;
-  /** What is installed beside igdb-kit. The page says the version of the first. */
+  /** What is installed beside igdb-kit. The page says the version of the first, unless it is no framework. */
   packages: string[];
+  unversioned?: true;
   /** The files that the page leaves to the starter. */
   starter: Record<string, string>;
   types: string;
@@ -23,8 +22,8 @@ export type App = {
   build?: [command: string, folder: string];
   /** As online, where the host gives the key and there is no `.env`. */
   start: string;
-  /** Its pages are made in the browser, at this port in development: the server knows none of them. */
-  inBrowser?: { port: number; none: string };
+  /** Its pages are made in the browser, at this port in development: they say themselves what went wrong. */
+  inBrowser?: { port: number; none: string; failed: string };
 };
 
 const json = (what: unknown) => JSON.stringify(what, null, 2);
@@ -151,6 +150,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => (
   <html lang="en"><head><Meta /><Links /></head><body>{children}<Scripts /></body></html>
 );
 export default Outlet;`,
+      "app/routes/home.tsx": "export default () => <h1>Games</h1>;",
       "tsconfig.json": json({
         include: ["app", "vite.config.ts", ".react-router/types/**/*"],
         compilerOptions: {
@@ -170,8 +170,8 @@ export default Outlet;`,
   workers: {
     title: "Cloudflare Workers",
     kit: "src/igdb.ts",
-    client: "igdb()",
     packages: ["wrangler", "hono", ...TYPED],
+    unversioned: true,
     starter: {
       "wrangler.jsonc": json({
         name: "games",
@@ -183,14 +183,17 @@ export default Outlet;`,
         include: ["src", "worker-configuration.d.ts"],
         compilerOptions: { ...IN_BROWSER, lib: ["es2023"], types: ["./worker-configuration.d.ts"] },
       }),
-      // The server of `wrangler dev`, whose Worker asks for IGDB through this
-      // process: to-relay.ts reaches it here.
+      // The server of `wrangler dev`, for the code or for what is built of it.
+      // The Worker asks for IGDB through this process: to-relay.ts reaches it here.
       "serve.mjs": `import { Response } from "miniflare";
 import { unstable_startWorker as startWorker } from "wrangler";
 const secret = (value) => ({ type: "secret_text", value });
 const { TWITCH_CLIENT_ID: id, TWITCH_CLIENT_SECRET: key } = process.env;
+const [, , entrypoint] = process.argv;
 await startWorker({
   config: "wrangler.jsonc",
+  entrypoint,
+  build: { bundle: entrypoint.endsWith(".ts") },
   bindings: id && { TWITCH_CLIENT_ID: secret(id), TWITCH_CLIENT_SECRET: secret(key) },
   dev: {
     server: { port: 3000 },
@@ -204,9 +207,9 @@ await startWorker({
 });`,
     },
     types: "wrangler types && tsc",
-    dev: "node serve.mjs",
+    dev: "node serve.mjs src/index.ts",
     build: ["wrangler deploy --dry-run --outdir dist", "dist"],
-    start: "node serve.mjs",
+    start: "node serve.mjs dist/index.js",
   },
   react: {
     title: "React with Vite",
@@ -223,13 +226,6 @@ await startWorker({
     starter: {
       "index.html":
         '<!doctype html><html lang="en"><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>',
-      "src/main.tsx": `import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createRoot } from "react-dom/client";
-import { Game } from "./game";
-const slug = new URLSearchParams(location.search).get("slug") ?? "";
-createRoot(document.getElementById("root")!).render(
-  <QueryClientProvider client={new QueryClient()}><Game slug={slug} /></QueryClientProvider>,
-);`,
       "tsconfig.json": json({ compilerOptions: IN_BROWSER, include: ["src"] }),
       "tsconfig.node.json": json({
         compilerOptions: ON_NODE,
@@ -240,7 +236,7 @@ createRoot(document.getElementById("root")!).render(
     dev: "node --env-file=.env server.ts & vite",
     build: ["vite build", "dist"],
     start: "node server.ts",
-    inBrowser: { port: 5173, none: "No game has this name." },
+    inBrowser: { port: 5173, none: "No game has this name.", failed: "The game could not be loaded." },
   },
 };
 
@@ -252,17 +248,23 @@ function partOf(md: string, title: string): Record<string, string> {
   );
   return Object.fromEntries(files.map(({ file, code }) => [file, code]));
 }
-/** The file for IGDB, as the page gives it to every framework. */
-export const commonOf = (md: string) => partOf(md, "The same file everywhere")["igdb.ts"] ?? "";
+/** What the page gives to every framework: the names of the key in `.env`, and the file for IGDB. */
+export function commonOf(md: string) {
+  const { ".env": env = "", "igdb.ts": kit = "" } = partOf(md, "The same file everywhere");
+  return { env, kit };
+}
 
-/** The files that a reader of the page writes: the file for IGDB takes the first lines that its framework gives. */
-export function filesOf(md: string, { title, kit, client = "igdb" }: App): Record<string, string> {
+/** The files that a reader of the page writes. A framework gives that for IGDB whole, or its first lines alone. */
+export function filesOf(md: string, { title, kit }: App): Record<string, string> {
   const own = partOf(md, title);
   const common = commonOf(md);
-  const asks = common.indexOf("export async function");
-  const top = own[kit] ? `${own[kit]}\n` : common.slice(0, asks);
-  return { ...own, [kit]: top + common.slice(asks).replace("await igdb.", `await ${client}.`) };
+  const asks = common.kit.indexOf("export async function");
+  const start = own[kit] ? `${own[kit]}\n` : common.kit.slice(0, asks);
+  const whole = start.includes("getGame(");
+  return { ".env": common.env, ...own, [kit]: whole ? start : start + common.kit.slice(asks) };
 }
+/** The page's `.env`, with a key in the place of its `…`. */
+export const keyed = (env: string, id: string, secret: string) => env.replace("…", id).replace("…", secret);
 
 /** What data/frameworks.json keeps of an app: the day it ran, on which versions, and what it was. */
 export type Ran = { on: string; version: string; kit: string; mark: string };
@@ -271,11 +273,18 @@ export const markOfApp = (md: string, app: App) => markOf([app, filesOf(md, app)
 
 /** The page with the version that each framework ran on, and the day of the oldest run. */
 export function written(md: string, ran: Record<string, Ran>) {
+  let page = md;
+  const write = (what: RegExp, by: string) => {
+    if (!what.test(page)) throw new Error(`The page has no ${what}`);
+    page = page.replace(what, by);
+  };
   const days = Object.values(ran).map(({ on }) => on);
-  let page = md.replace(/ on \d+ \w+ \d{4}\./, ` on ${dayOf({ on: days.toSorted()[0] ?? "" })}.`);
+  write(/ on \d+ \w+ \d{4}\./, ` on ${dayOf({ on: days.toSorted()[0] ?? "" })}.`);
   for (const [name, { version }] of Object.entries(ran)) {
-    const line = new RegExp(`^(\\| \\[${APPS[name]?.title}\\]\\(#[\\w-]+\\)) \\d+\\.\\d+ `, "m");
-    page = page.replace(line, `$1 ${version.split(".", 2).join(".")} `);
+    const { title, unversioned } = APPS[name] as App;
+    if (unversioned) continue;
+    const row = new RegExp(`^(\\| \\[${title}\\]\\(#[\\w-]+\\)) \\d+\\.\\d+ `, "m");
+    write(row, `$1 ${version.split(".", 2).join(".")} `);
   }
   return page;
 }

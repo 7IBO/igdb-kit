@@ -22,6 +22,8 @@ const LANGS: Record<string, string> = {
   sql: "SQL",
   python: "Python",
 };
+/** Those that hold TypeScript, where `${` opens code. */
+const SCRIPT = new Set(["ts", "tsx", "js", "vue", "svelte", "astro"]);
 const THEME = "github-dark-default";
 let hl: ReturnType<typeof createHighlighter> | null = null;
 export const highlighter = () => (hl ??= createHighlighter({ themes: [THEME], langs: Object.keys(LANGS) }));
@@ -55,7 +57,7 @@ export function inked(h: Highlighter, code: string, lang: string): string[] {
         continue;
       }
       html += ink(held ?? "", "ts") + span(cls || plain, content);
-      held = lang.startsWith("ts") && content.endsWith("${") ? "" : undefined;
+      held = SCRIPT.has(lang) && content.endsWith("${") ? "" : undefined;
     }
     return html + ink(held ?? "", "ts");
   });

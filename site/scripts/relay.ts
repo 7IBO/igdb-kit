@@ -35,11 +35,16 @@ export async function openRelay() {
     origin: "",
     /** The status of each answer of IGDB to the program. */
     seen: [] as number[],
-    /** The client ids that its requests came with. */
+    /** The keys that it asks with: the client ids of its requests, and the secrets it wants a token for. */
     ids: new Set<string>(),
+    secrets: new Set<string>(),
+    /** Set to answer as an IGDB that refuses all it is asked. */
+    refuses: false,
     reset() {
       relay.seen = [];
       relay.ids.clear();
+      relay.secrets.clear();
+      relay.refuses = false;
       counted = 0;
     },
   };
@@ -47,9 +52,14 @@ export async function openRelay() {
     port: 0,
     hostname: "127.0.0.1",
     async fetch(req) {
-      const { pathname } = new URL(req.url);
-      if (pathname === "/oauth2/token")
+      const { pathname, searchParams } = new URL(req.url);
+      const body = await req.text();
+      if (pathname === "/oauth2/token") {
+        // Twitch reads them in the address as well as in the body.
+        const given = searchParams.size ? searchParams : new URLSearchParams(body);
+        relay.secrets.add(given.get("client_secret") ?? "");
         return Response.json({ access_token: "relay", expires_in: 5_000_000 });
+      }
       // How many since the program last asked: it counts what each of its calls sends.
       if (pathname === "/seen") {
         const since = relay.seen.length - counted;
@@ -59,9 +69,9 @@ export async function openRelay() {
       const [, at] = /^\/v4\/(.+)$/.exec(pathname) ?? [];
       if (!at) return new Response("Not IGDB", { status: 404 });
       // A connection that is cut is no answer of IGDB: the program is to run again.
-      const res = await ask(at, await req.text()).catch(
-        ({ message }) => new Response(message, { status: 502 }),
-      );
+      const res = relay.refuses
+        ? Response.json([{ title: "Refused", status: 403 }], { status: 403 })
+        : await ask(at, body).catch(({ message }) => new Response(message, { status: 502 }));
       relay.seen.push(res.status);
       relay.ids.add(req.headers.get("client-id") ?? "");
       const kept = ["content-type", "x-count"].flatMap((name) => {
