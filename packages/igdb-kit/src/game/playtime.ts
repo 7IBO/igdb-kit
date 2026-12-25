@@ -97,10 +97,9 @@ export interface Playtimes {
  * playtimes(row); // { hastily: 134552, normally: 254778, completely: 581483, count: 41 }
  * ```
  *
- * A time IGDB has not filled in (missing or 0) is `null`, and so is the answer without a row or
- * without any time in it. The averages come from different submissions, so they are not in order
- * (`hastily` can exceed `normally`), and most rest on one submission: compare `count` to leave thin
- * averages out.
+ * A time IGDB does not have is `null`, and so is the answer without a row or without any time in it.
+ * The averages come from different submissions, so they are not in order (`hastily` can exceed
+ * `normally`), and most rest on one submission: compare `count` to leave thin averages out.
  */
 export function playtimes<R extends object>(
   row: (R & Requires<R, TimeToBeatFields>) | null | undefined,
@@ -124,8 +123,8 @@ export interface FormatPlaytimeOptions {
 /**
  * A playtime in seconds as a localized duration: minutes under an hour ("45 min"), hours with
  * half-hour steps under ten hours ("2.5 hr"), whole hours above ("71 hr"). Null for a missing, zero,
- * negative or NaN value (IGDB stores 0 for a time not filled in), so give a fallback where a string
- * is needed: `formatPlaytime(time.seconds) ?? "—"`.
+ * negative or NaN value, so give a fallback where a string is needed:
+ * `formatPlaytime(time.seconds) ?? "—"`.
  *
  * ```ts
  * formatPlaytime(255_600, { locale: "en-US" }); // "71 hr"

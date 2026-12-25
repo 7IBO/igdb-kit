@@ -17,7 +17,7 @@ type Example = {
 type Told = { key: string; doc: string; given?: string };
 export const comments = (): Told[] =>
   functions().map((e) => ({ key: `${e.of ? `${e.of}.` : ""}${e.name}`, doc: e.doc }));
-function examples(told: Told[]): Example[] {
+export function examples(told: Told[]): Example[] {
   const from = new Map<string, string>();
   for (const file of [...Object.values(ENTRIES), "i18n/fr.ts"]) {
     const module = checker.getSymbolAtLocation(program.getSourceFile(SRC + file) as ts.SourceFile);

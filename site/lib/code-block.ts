@@ -7,7 +7,7 @@ import { DEMOS } from "./demos";
 import { cuts } from "./hanging";
 import { ink, span } from "./ink";
 import { LANGUAGE, TOKEN } from "./way";
-import { CACHED, KEPT, TWICE, type Written, waysOf } from "./ways";
+import { CACHED, KEPT, TWICE, type Way, type Written, waysOf } from "./ways";
 
 /** What a block without tabs calls its language. Any other one is plain text. */
 const LANGS: Record<string, string> = {
@@ -170,12 +170,19 @@ const readings = ({ of, field, call }: Both) =>
     })
     .join("")}</dl></div>`;
 
-/** Over a code without igdb-kit: where its request goes, and what explains what it takes for known. */
-const leadsTo = (asks: typeof TOKEN | undefined, to = "") =>
-  asks
-    ? `<div class="way-to">${to && `<span>${to}</span>`}<a href="${asks.href}">${asks.text}</a></div>`
-    : "";
-const token = (code: string) => (code.includes("IGDB_TOKEN") ? TOKEN : undefined);
+const linkTo = ({ href, text }: typeof TOKEN) => `<a href="${href}">${text}</a>`;
+/** Over a code with fetch, what says where its token comes from. */
+const token = (code: string) =>
+  code.includes("IGDB_TOKEN") ? `<div class="way-to beside">${linkTo(TOKEN)}</div>` : "";
+/** In Apicalypse, each request under where it goes, with the number its answer has when there are several. */
+const asked = (h: Highlighter, requests: NonNullable<Way["requests"]>) =>
+  requests
+    .map(({ path, body }, i) => {
+      const n = requests.length > 1 ? `<span class="n">${i + 1}</span>` : "";
+      const to = `<div class="way-to">${n}<span>POST /${path}</span>${i ? "" : linkTo(LANGUAGE)}</div>`;
+      return to + drawn(h, body, "apicalypse").html;
+    })
+    .join("");
 
 type Framed = {
   /** The demo that Try it runs. */
@@ -213,7 +220,7 @@ export const writtenBlock = (h: Highlighter, ways: Written[]) =>
   tabbed(
     ways.map(({ name, lang, code: text }) => {
       const { code, html } = drawn(h, text, lang);
-      return { id: name === "igdb-kit" ? "kit" : name, name, code, body: leadsTo(token(code)) + html };
+      return { id: name === "igdb-kit" ? "kit" : name, name, code, body: token(code) + html };
     }),
   );
 
@@ -232,9 +239,9 @@ export function codeBlock(
   const [, file, inFile] = FILE.exec(text) ?? [];
   const { code, html } = drawn(h, inFile ?? text, l);
   const demo = example(code);
-  const part = demo ? DEMOS[demo]?.part : undefined;
+  const of = demo ? DEMOS[demo]?.answer : undefined;
   const answer = demo
-    ? `<div class="cb-out" data-out="${demo}"${part ? ` data-part="${part}"` : ""}></div>`
+    ? `<div class="cb-out" data-out="${demo}"${of && /^\w+$/.test(of) ? ` data-of="${of}"` : ""}></div>`
     : "";
   const after = `${answer}${both ? readings(both) : ""}`;
   const others = file ? [] : waysOf(demo);
@@ -246,11 +253,11 @@ export function codeBlock(
       html,
       { demo, attributes: ` data-code="${esc(code)}"`, after },
     );
-  const under = demo === CACHED ? twice : "";
-  const ways = others.map((w) => {
-    const own = drawn(h, w.code, w.id === "fetch" ? "ts" : w.id);
-    const to = leadsTo(w.id === "apicalypse" ? LANGUAGE : token(own.code), w.to);
-    return { id: w.id, name: w.name, code: own.code, body: to + own.html + under + foot(w.note) };
+  const under = CACHED.includes(demo as string) ? twice : "";
+  const ways = others.map(({ id, name, code: written, requests, note }) => {
+    const own = requests ? { code: written, html: asked(h, requests) } : drawn(h, written, "ts");
+    const body = (requests ? "" : token(own.code)) + own.html + under + foot(note);
+    return { id, name, code: own.code, body };
   });
   return tabbed([{ id: "kit", name: "igdb-kit", code, body: html + under }, ...ways], {
     demo,

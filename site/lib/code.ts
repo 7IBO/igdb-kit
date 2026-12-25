@@ -312,13 +312,15 @@ export function sentCode(
 ) {
   return sent
     .map((r, i) => {
-      const head = `${tab === "curl" ? "#" : "//"} ${i + 1}. POST /${r.path}`;
+      const to = `POST /${r.path}`;
+      const head = `${tab === "curl" ? "#" : "//"} ${i + 1}. ${to}`;
       const s: Path = {
         endpoint: r.path.replace(/\/count$/, ""),
         returns: r.path.endsWith("/count") ? "count" : "list",
       };
       const body = readable(r.body);
-      if (tab === "apicalypse") return `${head}\n${body || EMPTY_BODY}`;
+      // IGDB refuses a body that opens on this. One that opens on a comment gives ten rows of no meaning, and no error.
+      if (tab === "apicalypse") return `${to}\n${body}`.trim();
       if (tab === "curl") return `${head}\n${curlCode(s, body)}`;
       return `${head}\n${fetchCode(s, body, String(i + 1), fedBody(body, sent.slice(0, i)))}`;
     })
@@ -326,4 +328,4 @@ export function sentCode(
 }
 
 /** What the Apicalypse tab says for a request sent with no body. */
-export const EMPTY_BODY = "// No body: IGDB counts every row.";
+export const EMPTY_BODY = "No body: IGDB counts every row.";

@@ -1,9 +1,17 @@
-// The examples that Try it runs, written as modules: those of igdb-kit's comments, and the code by hand.
+// The examples that Try it runs, written as modules: those of igdb-kit's
+// comments and of the guides, then the code by hand.
 import ts from "typescript-5.9";
-import { comments, compiled, importOf } from "../../packages/igdb-kit/scripts/functions/examples.ts";
+import {
+  comments,
+  compiled,
+  examples,
+  importOf,
+} from "../../packages/igdb-kit/scripts/functions/examples.ts";
 import { flat } from "../../packages/igdb-kit/scripts/functions/tsdoc.ts";
 import { BY_HAND } from "../lib/by-hand.ts";
+import { DEMOS } from "../lib/demos.ts";
 import { KEPT } from "../lib/ways.ts";
+import { guideCode } from "./guide-code.ts";
 import { endOf } from "./named.ts";
 
 /**
@@ -30,14 +38,12 @@ function giving(code: string, answer?: string) {
 }
 
 /**
- * The examples that read IGDB, as a module the docs' server runs: Try it on
- * the page of a function gives what its own example gives. Those that need a
- * name of the reader's, build a client, or read a table to its end stay out,
- * and so does anything of webhooks: it would write to the docs' Twitch
- * application.
+ * The examples of igdb-kit's comments that read IGDB. Those that need a name
+ * of the reader's, build a client, or read a table to its end stay out, and so
+ * does anything of webhooks: it would write to the docs' Twitch application.
  */
-export function runnable(): string {
-  const all = compiled(comments()).filter(
+const ofFunctions = () =>
+  compiled(comments()).filter(
     (x) =>
       !x.said.length &&
       // Told under its function, without its example.
@@ -45,24 +51,55 @@ export function runnable(): string {
       /(?<![.\w])igdb\s*\./.test(x.own) &&
       !/\bfor\b|createIGDB|popularitySnapshot|webhook/i.test(x.own),
   );
+
+/** Those of the guides that lib/demos.ts names: they run on the client of the docs, and write in no log. */
+async function ofGuides() {
+  const told = await Promise.all(
+    Object.keys(DEMOS).map(async (key) => ({ key, doc: `\`\`\`ts\n${await guideCode(key)}\`\`\`` })),
+  );
+  return examples(told).map(({ own, ...x }) => {
+    const code = own
+      .replace(/^const igdb = createIGDB\([\s\S]*?^\}\);$/m, "")
+      .replace(/^type .*$/gm, "")
+      .replace(/^console\.log\((.*)\);$/gm, "$1;");
+    return { ...x, own: code, used: x.used.filter((name) => new RegExp(`\\b${name}\\b`).test(code)) };
+  });
+}
+
+/** Both as a module the docs' server runs: Try it gives what the code its reader has gives. */
+export async function runnable(): Promise<string> {
+  const [own, taught] = [ofFunctions(), await ofGuides()];
   const names = new Map(
-    all.flatMap((x) => x.used.map((n) => [n, importOf(n, x, "../../packages/igdb-kit/src/")])),
+    [...own, ...taught].flatMap((x) =>
+      x.used.map((n) => [n, importOf(n, x, "../../packages/igdb-kit/src/")]),
+    ),
   );
   // A function's second example runs as sort-2.
   const keyAt = (at: number) => {
-    const nth = all.slice(0, at + 1).filter((x) => x.key === all[at]?.key).length;
-    return `${all[at]?.key}${nth > 1 ? `-${nth}` : ""}`;
+    const nth = own.slice(0, at + 1).filter((x) => x.key === own[at]?.key).length;
+    return `${own[at]?.key}${nth > 1 ? `-${nth}` : ""}`;
   };
-  const runs = all.map(
+  const functions = own.map(
     (x, at) =>
       `  ${JSON.stringify(keyAt(at))}: {\n    code: ${JSON.stringify(x.code)},\n    run: async (igdb) => {\n${giving(x.own)}\n    },\n  },`,
   );
-  return `// Written by scripts/prebuild.ts from the examples in igdb-kit's comments.
+  const guides = taught.map(
+    ({ key, own }) => `  ${JSON.stringify(key)}: async (igdb) => {\n${giving(own, DEMOS[key]?.answer)}\n  },`,
+  );
+  return `// Written by scripts/prebuild.ts from the examples in igdb-kit's comments and guides.
 import type { IGDBClient } from "../../packages/igdb-kit/src/index";
 ${[...names.values()].join("\n")}
 
-export const EXAMPLES: Record<string, { code: string; run: (igdb: IGDBClient) => Promise<unknown> }> = {
-${runs.join("\n")}
+type Run = (igdb: IGDBClient) => Promise<unknown>;
+
+/** By the name of the function. */
+export const EXAMPLES: Record<string, { code: string; run: Run }> = {
+${functions.join("\n")}
+};
+
+/** By the name that lib/demos.ts gives it. */
+export const GUIDES: Record<string, Run> = {
+${guides.join("\n")}
 };
 `;
 }
@@ -76,8 +113,8 @@ export function byHand(): string {
   const runs = Object.entries(BY_HAND)
     .filter(([name]) => KEPT[name]?.apart)
     .map(
-      ([name, { code, answer }]) =>
-        `  ${JSON.stringify(name)}: async (fetch) => {\n${giving(code, answer)}\n  },`,
+      ([name, { code }]) =>
+        `  ${JSON.stringify(name)}: async (fetch) => {\n${giving(code, DEMOS[name]?.answer)}\n  },`,
     );
   return `// Written by scripts/prebuild.ts from lib/by-hand.ts, whose test checks its types.
 // @ts-nocheck

@@ -121,8 +121,10 @@ const { game, logos } = await igdb.batch({
 const banner = bestImage(game, { prefer: "background" }); // an artwork, else a screenshot
 const logo = bestLogo(logos.get(1942) ?? [], { on: "dark" }); // the white one, else the color one
 
-imageUrl(banner?.image_id, "1080p");
-imageUrl(logo?.image_id, "logo_med", { format: "webp" }); // a jpg would paint its background black
+const urls = {
+  banner: imageUrl(banner?.image_id, "1080p"),
+  logo: imageUrl(logo?.image_id, "logo_med", { format: "webp" }), // a jpg would paint its background black
+};
 ```
 
 ## What IGDB does not know

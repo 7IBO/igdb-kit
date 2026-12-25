@@ -215,6 +215,26 @@ async function answer(browser: Browser, size: Size) {
   await bubbles(page, `the fields of covers ${at}`);
 }
 
+/** On a computer the answer stays beside the page: a request pressed there leaves the page where it is. */
+async function besidePage(browser: Browser) {
+  const page = await browser.newPage({ ...SCREEN, reducedMotion: "reduce" });
+  const [one] = ANSWER.sent;
+  await page.route("**/api/query", (r) => r.fulfill({ json: { ...ANSWER, sent: [one, one] } }));
+  await page.goto(`${SITE}/reference/games`, { waitUntil: "networkidle" });
+  await page.getByRole("radio", { name: "Apicalypse" }).click();
+  await page.getByRole("button", { name: "Try it", exact: true }).first().click();
+  const heads = page.locator(".sent-head");
+  await heads.nth(1).waitFor();
+  await page.evaluate(() => scrollTo({ top: 600, behavior: "instant" }));
+  const at = () => page.evaluate(() => scrollY);
+  const from = await at();
+  // Each closes the other, which is as tall as an answer.
+  for (const i of [0, 1, 0, 1]) await heads.nth(i).click();
+  if (!from || (await at()) !== from)
+    problems.push(`a request pressed beside the reference: the page goes from ${from} px to ${await at()}`);
+  await page.close();
+}
+
 /** Holds the scripts and the fonts of a page back, until the call it returns. */
 async function hold(page: Page) {
   const { promise, resolve } = Promise.withResolvers<void>();
@@ -398,6 +418,17 @@ async function tabs(browser: Browser) {
       .waitFor({ timeout: 5000 })
       .catch(() => problems.push(`an answer under Apicalypse does not say ${what}`));
   }
+  // Of several requests, the last one's answer is shown first. Another one opens where it is pressed.
+  const heads = own.locator(".sent-head");
+  const opened = () => heads.evaluateAll((all) => all.map((h) => h.getAttribute("aria-expanded")).join());
+  if ((await opened()) !== "false,true") problems.push(`of two requests, those shown: ${await opened()}`);
+  await heads.nth(0).click();
+  await heads.nth(1).scrollIntoViewIfNeeded();
+  const pressed = async () => (await heads.nth(1).boundingBox())?.y ?? 0;
+  const held = await pressed();
+  await heads.nth(1).click();
+  if ((await opened()) !== "false,true" || Math.abs((await pressed()) - held) > 1)
+    problems.push("a request leaves the finger that presses it");
   await page.locator('a[href="/functions/query"]').first().dispatchEvent("click");
   await page.locator("h1", { hasText: "Building a query" }).waitFor();
   await on("apicalypse", "on the next page");
@@ -743,6 +774,7 @@ const walks = await Promise.allSettled([
   answer(browser, SMALL),
   answer(browser, PHONE),
   answer(browser, SCREEN),
+  besidePage(browser),
   samePage(browser, PHONE),
   samePage(browser, SCREEN),
   samePage(old, OLD),

@@ -49,6 +49,10 @@
   max-height: min(70vh, 760px);
   overflow: auto;
 }
+/* The line of the foot closes the list. */
+.cb-out .sent li:last-child {
+  border-bottom: 0;
+}
 /* What a cache is for: each call, and what it costs. And a row of IGDB read
    both ways: the field alone, then the call. */
 .twice,

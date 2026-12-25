@@ -82,6 +82,9 @@ function plainValues(x: unknown): unknown {
   return { ...s, where };
 }
 
+/** The longest text a condition takes: with a longer one, its link opens nothing. */
+export const LONGEST = 500;
+
 /**
  * A query read from outside (the address, a request), or null when it is
  * not one the builder writes: a wrong shape answered 500 on the server.
@@ -101,7 +104,7 @@ export function checkState(x: unknown): QueryState | null {
       !Object.hasOwn(OP_LABEL, String(c.op)) ||
       !Array.isArray(c.values) ||
       c.values.length > 500 ||
-      !c.values.every((v) => text(v, 500))
+      !c.values.every((v) => text(v, LONGEST))
     )
       return null;
   if (s.sort != null && !(text(s.sort.field, 100) && ["asc", "desc"].includes(s.sort.dir))) return null;
