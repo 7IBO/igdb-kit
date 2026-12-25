@@ -1,5 +1,5 @@
 // Runs against the real IGDB API. Skipped unless TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET are set.
-// Uses about 95 requests. The webhook test registers webhooks on example.com and removes them.
+// Uses about 105 requests. The webhook test registers webhooks on example.com and removes them.
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   AgeRatingCategory,
@@ -135,6 +135,19 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
   test("findByIds keeps the requested order", async () => {
     const games = await igdb.games.select("name").findByIds([1020, 1942, 7346]);
     expect(games.map((g) => g.id)).toEqual([1020, 1942, 7346]);
+  });
+
+  test("findById() started together are one request, and each gets its game", async () => {
+    const counting = countingClient();
+    const card = (id: number) => counting.igdb.games.select("name", "cover.image_id").findById(id);
+    const ids = Array.from({ length: 60 }, (_, i) => 1000 + i);
+    const cards = await Promise.all(ids.map(card));
+    expect(counting.requests).toBe(1);
+    expect(cards.filter((game) => game !== null).length).toBeGreaterThan(50);
+    expect(cards.every((game, i) => game === null || game.id === ids[i])).toBe(true);
+    // The same rows, asked for in one list.
+    const listed = await igdb.games.select("name", "cover.image_id").findByIds(ids);
+    expect(cards.filter((game) => game !== null)).toEqual(listed);
   });
 
   test("iterate walks a whole small endpoint", async () => {
@@ -441,6 +454,39 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
     expect(quarter?.start?.toISOString()).toBe(quarterStart(index).toISOString());
   });
 
+  test("releases() of one publisher's year: one request, and the games that the filters find", async () => {
+    const counting = countingClient();
+    const year = { from: "2025-01-01", to: "2026-01-01" };
+    const nintendo = 70;
+    const calendar = await counting.igdb.games
+      .select("name")
+      .where((g) => g.publishedBy(nintendo))
+      .releases(year);
+    expect(counting.requests).toBe(1);
+    expect(calendar.length).toBeGreaterThan(20);
+    const games: number[] = [];
+    for await (const game of igdb.games
+      .where((g) => and(g.publishedBy(nintendo), g.releasedIn(year)))
+      .iterate())
+      games.push(game.id);
+    expect(calendar.map((e) => e.game.id).sort((a, b) => a - b)).toEqual(games.sort((a, b) => a - b));
+  });
+
+  test("releases() gives the same calendar whether its games come with the dates or are read by id", async () => {
+    const week = { from: "2025-10-06", to: "2025-10-13" };
+    // `!=` and a filter on another table are the ones that a row of another endpoint says differently.
+    const games = igdb.games
+      .select("name")
+      .where((g) => and(g.rating.ne(80), g.parent_game.rating.ne(80), g.themes.none(Theme.Erotic)));
+    const joined = await games.releases(week);
+    expect(joined.length).toBeGreaterThan(5);
+    const everyGame = await igdb.games.releases(week);
+    const kept = await games.findByIds(everyGame.map((entry) => entry.game.id));
+    expect(joined.map((e) => e.game.id).sort((a, b) => a - b)).toEqual(
+      kept.map((game) => game.id).sort((a, b) => a - b),
+    );
+  });
+
   test("releases() with TBD dates only", async () => {
     const calendar = await igdb.games.releases({
       from: "2026-10-01",
@@ -462,6 +508,16 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
     expect(games.get("292030")?.name).toBe("The Witcher 3: Wild Hunt");
     expect(games.get("570")?.id).toBe(2963);
     expect(games.has("not-a-steam-id")).toBe(false);
+  });
+
+  test("findByExternalIds() with a where: one request, and the games it keeps", async () => {
+    const counting = countingClient();
+    const games = await counting.igdb.games
+      .select("name")
+      .where((g) => and(g.mainGames(), g.genres.slug.eq("role-playing-rpg")))
+      .findByExternalIds(ExternalGameSource.Steam, ["292030", "570", "1091500"]);
+    expect(counting.requests).toBe(1);
+    expect([...games.keys()]).toEqual(["292030", "1091500"]);
   });
 
   test("sync reads every entity once, in id order", async () => {

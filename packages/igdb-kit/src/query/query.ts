@@ -1,5 +1,7 @@
-import { NetworkError, NotFoundError, PayloadTooLargeError, QueryError } from "../core/errors";
+import { NotFoundError, PayloadTooLargeError, QueryError } from "../core/errors";
 import type { Priority } from "../core/limiter";
+import { PageTimeoutError } from "../core/transport";
+import { chunk } from "../core/util";
 import {
   type EndpointName,
   type Endpoints,
@@ -18,17 +20,16 @@ import {
   type LinkField,
 } from "../links/by-game";
 import { type DateInput, dateSeconds } from "./dates";
-import { idsNamed } from "./lookups";
+import { type ExternalRow, gamesByUid } from "./external";
+import { idsNamed, namesToIds } from "./lookups";
 import { type GameMatch, type MatchInput, matchGames } from "./match";
+import { rowsOfGames } from "./on-game";
 import {
-  allIds,
-  chunk,
-  FEW_GAMES,
-  firstIds,
   gameIds,
   type PopularityRow,
   type PopularityWeights,
-  validateRanking,
+  popularGames,
+  type RankedGames,
   type WeightedPopular,
   type WeightedPopularOptions,
   weightedPopular,
@@ -60,35 +61,19 @@ import { type Condition, type NameLookup, throwIfRemoved, type WhereRoot, whereP
 export const MAX_LIMIT = 500;
 /** IGDB rejects request bodies above 32,000 bytes (413), although its message says 32KB. */
 export const MAX_BODY_BYTES = 32_000;
+/** The largest number IGDB compares an `id` with. In a list, it accepts any. */
+const LARGEST_NUMBER = 2_147_483_647;
 /** Bytes of pages `sync()` requests or holds at once, at most, about. */
 const SYNC_BYTES_IN_FLIGHT = 64_000_000;
 /** Requests `sync()` sends together, at most: as many as one multiquery holds. */
 const SYNC_WAVE = 10;
-/**
- * Smallest page read again in halves when no answer came within `attemptTimeoutMs`, in the rows or
- * ids its caller halves: when the connection answers nothing at all, smaller halves would only
- * multiply the requests.
- */
-const TIMEOUT_HALVING_SIZE = 100;
 
 /**
- * @internal IGDB refused a page for its size: a response above 10 MB (413), or one it gave up
- * building after 29 s (504 "Endpoint request timed out"). The same rows pass in smaller pages. So do
- * those of a page that got no answer within `attemptTimeoutMs`, when its caller halves 100 rows or
- * ids or more (`size`).
+ * @internal A page failed for its size: IGDB refuses its response, above 10 MB (413), or takes too
+ * long to build it. The same rows pass in smaller pages.
  */
-export function tooHeavy(error: unknown, size: number): boolean {
-  return error instanceof PayloadTooLargeError || pageTimedOut(error, size);
-}
-
-/**
- * @internal The timeouts of `tooHeavy()`. A page that its caller reads again in halves after one is
- * not retried.
- */
-export function pageTimedOut(error: unknown, size: number): boolean {
-  if (!(error instanceof NetworkError)) return false;
-  if (error.timedOut) return size >= TIMEOUT_HALVING_SIZE;
-  return error.status === 504 && /timed out/i.test(error.message);
+export function tooHeavy(error: unknown): boolean {
+  return error instanceof PayloadTooLargeError || error instanceof PageTimeoutError;
 }
 
 export interface ExecuteOptions {
@@ -131,10 +116,21 @@ export interface QueryRequest {
   /** Company names in `body` that the client turns into ids before sending (`developedBy("Nintendo")`). */
   lookups?: readonly NameLookup[] | undefined;
   /**
-   * One of igdb-kit's own pages, read again in halves rather than retried when it times out: the
-   * rows or ids its caller halves, more than 1.
+   * One of igdb-kit's own pages, read again in halves when it takes too long to build: the rows or
+   * ids its caller halves, more than 1.
    */
   halvable?: number | undefined;
+  /** Rows asked for by their ids: the queries that differ by these ids alone can be sent as one. */
+  byIds?: RowsByIds | undefined;
+}
+
+/** What it takes to ask for rows by id together with those of the queries like this one. */
+export interface RowsByIds {
+  ids: readonly number[];
+  /** What these queries have in common: the endpoint, the fields and the other conditions. */
+  like: string;
+  /** The same query for other ids. */
+  request: (ids: readonly number[]) => QueryRequest;
 }
 
 export interface RawResponse {
@@ -150,9 +146,12 @@ export interface QueryRunner {
   run(request: QueryRequest, options?: ExecuteOptions): Promise<RawResponse>;
   /**
    * Rows of this selection in one of igdb-kit's own pages (500 at most, fewer once rows are heavy),
-   * and what such a page should weigh, from the sizes learned so far.
+   * what such a page should weigh, from the sizes learned so far, and what a request should at most.
    */
-  pageSize?(endpoint: EndpointName, fields: readonly string[]): { rows: number; bytes: number };
+  pageSize?(
+    endpoint: EndpointName,
+    fields: readonly string[],
+  ): { rows: number; bytes: number; maxBytes: number };
   /** Dictionaries whose labels `named()` also matches on reference endpoints. */
   labels?: readonly LabelDictionary[] | undefined;
 }
@@ -161,7 +160,8 @@ export interface PopularOptions {
   /**
    * Stop after reading this many popularity rows when a `where` leaves most games out. Default
    * 5000; a deeper page reads at least the rows up to it. It does not apply when the `where`
-   * matches 10,000 games or fewer: their own rows are read instead.
+   * matches 10,000 games or fewer: every row the page needs is read, further in the ranking or among
+   * the rows of these games.
    */
   maxRows?: number;
   /**
@@ -188,8 +188,8 @@ export interface QueryState {
   /** The field pointing to games that views and `findByGames()` group by, from `linkedBy()`. */
   link?: string | undefined;
   /**
-   * One of igdb-kit's own pages, read again in halves when IGDB or the attempt timeout gives up on it:
-   * the rows or ids its caller halves.
+   * One of igdb-kit's own pages, read again in halves when it takes too long to build: the rows or
+   * ids its caller halves.
    */
   halvable?: number | undefined;
 }
@@ -320,6 +320,39 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     return this.with({ offset: undefined, sort: undefined });
   }
 
+  /** The request of `findById()`. */
+  private oneById(id: number): QueryRequest {
+    const query = this.byIds();
+    // IGDB refuses a number this large, which no row has, except in a list.
+    const value = toId(id) > LARGEST_NUMBER ? `(${id})` : id;
+    return {
+      ...query.where(`id = ${value}`).limit(1).toRequest(),
+      byIds: query.rowsByIds([id]),
+    };
+  }
+
+  /** The request of a page of `findByIds()`. */
+  private pageByIds(ids: readonly number[]): QueryRequest {
+    return this.where(`id = (${ids.join(",")})`)
+      .limit(ids.length)
+      .with({ halvable: ids.length })
+      .toRequest();
+  }
+
+  /**
+   * How the batcher asks for these rows with those of other queries, unless names are looked up
+   * first. A search goes alone, whatever this says.
+   */
+  private rowsByIds(ids: readonly number[]): RowsByIds | undefined {
+    const { fields, exclude, where, lookups } = this.state;
+    if (lookups?.length) return undefined;
+    return {
+      ids,
+      like: [this.endpoint, fields, exclude, where].join("\n"),
+      request: (ids) => this.pageByIds(ids),
+    };
+  }
+
   /**
    * @internal Rows per page when igdb-kit pages through this selection itself: `max` (500), or fewer
    * so that a page stays near `maxBatchBytes` (4 MB) once rows are heavy. A game with its media,
@@ -328,6 +361,12 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   pageRows(max: number = MAX_LIMIT): number {
     const size = this.runner.pageSize?.(this.endpoint, this.state.fields);
     return Math.max(1, Math.min(max, size?.rows ?? max));
+  }
+
+  /** @internal Whether one request should hold this many rows of the selection. */
+  fitsOneRequest(rows: number): boolean {
+    const size = this.runner.pageSize?.(this.endpoint, this.state.fields);
+    return size === undefined || (size.bytes / size.rows) * rows <= size.maxBytes;
   }
 
   /**
@@ -552,11 +591,12 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * // { id: 1942, name: "The Witcher 3: Wild Hunt" }
    * await igdb.games.select("name").findById(999_999_999); // null
    * ```
+   *
+   * Several started together with the same fields, one per card of a page for example, are sent as
+   * one query.
    */
   findById(id: number): Single<R> {
-    return this.byIds()
-      .where(`id = ${toId(id)}`)
-      .first();
+    return new Single(this.runner, this.oneById(id));
   }
 
   /**
@@ -582,10 +622,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * ```
    */
   findByIdOrThrow(id: number): SingleOrThrow<R> {
-    const query = this.byIds()
-      .where(`id = ${toId(id)}`)
-      .limit(1);
-    return new SingleOrThrow(this.runner, query.toRequest(), `No ${this.endpoint} with id ${id}`);
+    return new SingleOrThrow(this.runner, this.oneById(id), `No ${this.endpoint} with id ${id}`);
   }
 
   /**
@@ -613,23 +650,19 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     const unique = [...new Set(ids.map(toId))];
     const query = this.byIds();
     const size = query.pageRows();
-    const chunks: number[][] = [];
-    for (let i = 0; i < unique.length; i += size) chunks.push(unique.slice(i, i + size));
-    const pages = await Promise.all(chunks.map((chunk) => query.readIds(chunk, options)));
+    const pages = await Promise.all(chunk(unique, size).map((some) => query.readIds(some, options)));
     const byId = new Map<number, R>();
     for (const page of pages) for (const item of page) byId.set((item as { id: number }).id, item);
     return unique.flatMap((id) => (byId.has(id) ? [byId.get(id) as R] : []));
   }
 
-  /** The rows with these ids, read in halves when IGDB finds the response too heavy. */
+  /** The rows with these ids, read in halves when IGDB finds them too heavy together. */
   private async readIds(ids: readonly number[], options: ExecuteOptions | undefined): Promise<R[]> {
+    const request = { ...this.pageByIds(ids), byIds: this.rowsByIds(ids) };
     try {
-      return await this.where(`id = (${ids.join(",")})`)
-        .limit(ids.length)
-        .with({ halvable: ids.length })
-        .execute(options);
+      return this.parse(await this.runner.run(request, options));
     } catch (error) {
-      if (ids.length === 1 || !tooHeavy(error, ids.length)) throw error;
+      if (ids.length === 1 || !tooHeavy(error)) throw error;
       // Each half goes alone: batched together, they would make the same request again.
       const alone = { ...options, batch: false };
       const middle = Math.ceil(ids.length / 2);
@@ -933,7 +966,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
           if (rows.length < segment.size) total = Math.min(total, segment.start + rows.length);
         } catch (error) {
           used--;
-          if (segment.size > 1 && tooHeavy(error, segment.size)) {
+          if (segment.size > 1 && tooHeavy(error)) {
             // Halves of the same size, the second starting on the last row of the first as segments
             // do (two rows make two pages of one), unless it starts past the matches: the first one
             // then shows whether rows were added.
@@ -1056,9 +1089,9 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     const pages: Promise<R[]>[] = [];
     let next = 0;
     const read = () => {
-      const chunk = sorted.slice(next, next + this.pageRows());
-      next += chunk.length;
-      const page = this.readIds(chunk, options);
+      const some = sorted.slice(next, next + this.pageRows());
+      next += some.length;
+      const page = this.readIds(some, options);
       page.catch(() => {}); // awaited in order below
       pages.push(page);
     };
@@ -1095,13 +1128,15 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * @internal Every match after the id `after` (default: all), page by page in id order, with an id
    * cursor. A page holds `pageSize` rows (default 500), fewer when rows are heavy; a page IGDB finds
    * too heavy, or of 100 rows or more that gets no answer in time, is asked again at half the size,
-   * and later pages stay at most that size.
+   * and later pages stay at most that size. They then go alone: the pages of other queries in the
+   * same multiquery can be what made it too heavy.
    */
   async *cursorPages(
     options: ExecuteOptions & { pageSize?: number | undefined; after?: number | undefined } = {},
   ): AsyncGenerator<R[], void, undefined> {
     if (this.state.search) throw new QueryError("iterate() cannot be combined with search");
-    const { pageSize = MAX_LIMIT, after = -1, ...execute } = options;
+    const { pageSize = MAX_LIMIT, after = -1, ...given } = options;
+    let execute: ExecuteOptions = given;
     const base = this.with({
       fields: this.fieldsWithId(),
       sort: { field: "id", direction: "asc" },
@@ -1115,7 +1150,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
       try {
         page = await base.where(`id > ${last}`).limit(size).with({ halvable: size }).execute(execute);
       } catch (error) {
-        if (size === 1 || !tooHeavy(error, size)) throw error;
+        if (size === 1 || !tooHeavy(error)) throw error;
+        execute = { ...given, batch: false };
         cap = Math.ceil(size / 2);
         size = cap;
         continue;
@@ -1197,7 +1233,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    *
    * An id IGDB does not know is missing from the map, and so is an id whose game the query's
    * `where` leaves out. Give any number of ids, as texts or numbers: they are read 100 at a time,
-   * grouped in as few requests as IGDB allows.
+   * each with its game, grouped in as few requests as IGDB allows.
    *
    * A Microsoft Store product is under `Microsoft` or, for some games such as Hollow Knight:
    * Silksong, only under `XboxGamePassUltimateCloud`: look it up in both. An Xbox 360 game's uuid
@@ -1214,33 +1250,18 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     uids: readonly (string | number)[],
     options: ExecuteOptions,
   ): Promise<Map<string, R>> {
-    const unique = [...new Set(uids.map(String))];
-    // One uid can have several rows (per platform or edition), so ask for fewer uids than rows.
-    const chunkSize = 100;
-    const rows = new Query<EndpointName, { uid?: string; game?: number }>(this.runner, "external_games", {
+    const products = new Query<EndpointName, ExternalRow<R>>(this.runner, "external_games", {
       fields: ["uid", "game"],
+      where: `external_game_source = ${toId(source)}`,
     });
-    const gameOf = new Map<string, number>();
-    await Promise.all(
-      Array.from({ length: Math.ceil(unique.length / chunkSize) }, async (_, i) => {
-        const chunk = unique.slice(i * chunkSize, (i + 1) * chunkSize);
-        const filter = rows.where(
-          `external_game_source = ${toId(source)} & uid = (${chunk.map((uid) => JSON.stringify(uid)).join(",")})`,
-        );
-        for await (const row of filter.iterate({ ...options, pageSize: MAX_LIMIT })) {
-          if (row.uid !== undefined && row.game !== undefined && !gameOf.has(row.uid))
-            gameOf.set(row.uid, row.game);
-        }
-      }),
+    if (uids.length === 0) return new Map();
+    const games = this.with(await this.idsOfNames(options));
+    return gamesByUid<R>(
+      rowsOfGames(products, games),
+      (ids) => games.findByIds(ids).execute(options),
+      [...new Set(uids.map(String))],
+      options,
     );
-    const games = await this.findByIds([...gameOf.values()]).execute(options);
-    const byId = new Map(games.map((game) => [(game as { id: number }).id, game]));
-    const result = new Map<string, R>();
-    for (const uid of unique) {
-      const game = byId.get(gameOf.get(uid) ?? -1);
-      if (game !== undefined) result.set(uid, game);
-    }
-    return result;
   }
 
   /**
@@ -1258,10 +1279,11 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * The query's fields and `where` apply to the games, its `limit` (10 by default) and `offset`
    * pick the page of the ranking, and `sort` throws.
    *
-   * How it reads: popularity rows come 500 at a time, until enough games match or `maxRows` rows
-   * were read. When the first page is not enough and the `where` matches 10,000 games or fewer,
-   * their own rows are read instead, which is exact and takes a few requests. With more than
-   * 10,000, the list can be shorter than the page: `incomplete: "throw"` makes it throw instead.
+   * How it reads: the 500 most popular games first, which are enough for most pages, in two
+   * requests. Otherwise the next ones, several pages at once, until enough games match or `maxRows`
+   * rows were read. When the `where` matches 10,000 games or fewer, their own rows are read if the
+   * ranking holds too few of them, so the page is exact. With more than 10,000, the list can be
+   * shorter than the page: `incomplete: "throw"` makes it throw instead.
    */
   popular(
     type: number,
@@ -1284,80 +1306,33 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     execute: ExecuteOptions,
   ): Promise<{ game: R; value: number }[]> {
     if (this.state.search) throw new QueryError("popular() cannot be combined with search");
-    const { maxRows = 5000, incomplete = "partial" } = options;
-    validateRanking(maxRows, incomplete);
     const page = this.rankingPage("popular()");
-    if (page.limit === 0) return [];
-    // The games before the page are ranked too.
-    const limit = page.offset + page.limit;
-    // Without a filter almost every row matches; a few spare rows cover deleted games.
-    const pageSize = this.state.where ? MAX_LIMIT : Math.min(MAX_LIMIT, limit + 10);
-    // A deep page needs at least the rows up to it.
-    const budget = Math.max(maxRows, this.state.where ? limit : limit + 10);
-    const rows = new Query<EndpointName, { game_id?: number; value?: number }>(
-      this.runner,
-      "popularity_primitives",
-      {
-        fields: ["game_id", "value"],
-        where: `popularity_type = ${toId(type)}`,
-        sort: { field: "value", direction: "desc" },
-      },
-    );
-    const matching = this.state.where ? gameIds(this as never) : undefined;
-    const results: { game: R; value: number }[] = [];
-    const seen = new Set<number>();
-    let scanned = 0;
-    let total: number | undefined;
-    let ended = false;
-    for (let offset = 0; offset < budget && results.length < limit; offset += pageSize) {
-      // The count and first ids of the matches go with the first page.
-      const [read, matches] = await Promise.all([
-        rows.limit(pageSize).offset(offset).execute(execute),
-        offset === 0 && matching !== undefined ? firstIds(matching, execute) : undefined,
-      ]);
-      if (matches?.total === 0) return [];
-      if (matches !== undefined) total = matches.total;
-      scanned += read.length;
-      const ranked: { id: number; value: number }[] = [];
-      for (const row of read) {
-        if (row.game_id === undefined || seen.has(row.game_id)) continue;
-        seen.add(row.game_id);
-        ranked.push({ id: row.game_id, value: row.value ?? 0 });
-      }
-      const games = await this.findByIds(ranked.map((row) => row.id)).execute(execute);
-      const byId = new Map(games.map((game) => [(game as { id: number }).id, game]));
-      for (const { id, value } of ranked) {
-        const game = byId.get(id);
-        if (game !== undefined && results.length < limit) results.push({ game, value });
-      }
-      ended = read.length < pageSize;
-      if (ended) break;
-      if (
-        results.length < limit &&
-        matching !== undefined &&
-        matches !== undefined &&
-        matches.total <= FEW_GAMES
-      ) {
-        const top = await this.popularAmong(
-          rows,
-          limit,
-          results,
-          await allIds(matching, matches, execute),
-          execute,
-        );
-        return top.slice(page.offset);
-      }
-    }
-    if (results.length < limit && !ended && incomplete === "throw") {
-      throw new QueryError(
-        `popular() read ${scanned} popularity rows and found ${results.length} of the ${limit} games the page needs` +
-          `${total === undefined ? "" : `, among ${total} games matching the where`}: raise maxRows or narrow the where`,
-      );
-    }
-    // Equal values in id order, as when the rows of few games are read.
-    return results
-      .sort((a, b) => b.value - a.value || (a.game as { id: number }).id - (b.game as { id: number }).id)
-      .slice(page.offset);
+    const rows = new Query<EndpointName, PopularityRow>(this.runner, "popularity_primitives", {
+      fields: ["game_id", "value"],
+      where: `popularity_type = ${toId(type)}`,
+      sort: { field: "value", direction: "desc" },
+      cacheTtlMs: this.state.cacheTtlMs,
+    });
+    return popularGames(rows, this.rankedGames(), page, options, execute);
+  }
+
+  /** This query's filter with its names replaced by ids, which rows of another table can say too. */
+  private async idsOfNames(execute: ExecuteOptions): Promise<Pick<QueryState, "where" | "lookups">> {
+    const { where, lookups } = this.state;
+    if (where === undefined || !lookups?.length) return { where };
+    return { where: await namesToIds(where, lookups, this.runner, execute), lookups: undefined };
+  }
+
+  /** The games this query selects and filters, for a ranking. */
+  private rankedGames(): RankedGames<R> {
+    const size = this.runner.pageSize?.(this.endpoint, this.state.fields);
+    return {
+      find: (ids, execute, expectedRows) => this.with({ expectedRows }).findByIds(ids).execute(execute),
+      ids: gameIds(this as never),
+      filtered: Boolean(this.state.where),
+      light: this.pageRows() === MAX_LIMIT,
+      rowBytes: size === undefined ? 0 : size.bytes / size.rows,
+    };
   }
 
   /**
@@ -1371,41 +1346,6 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
       throw new QueryError(`limit must be an integer between 0 and ${MAX_LIMIT}, got ${limit}`);
     }
     return { limit, offset: this.state.offset ?? 0 };
-  }
-
-  /**
-   * The `limit` games among `candidates` with the most popular rows, ranked exactly: each game has one
-   * row per type at most, so the top `limit` rows of each list of ids hold the top of all. `found`
-   * holds games already read.
-   */
-  private async popularAmong(
-    rows: Query<EndpointName, { game_id?: number; value?: number }>,
-    limit: number,
-    found: readonly { game: R; value: number }[],
-    candidates: readonly number[],
-    execute: ExecuteOptions,
-  ): Promise<{ game: R; value: number }[]> {
-    const pages = await Promise.all(
-      chunk(candidates, MAX_LIMIT).map((ids) =>
-        rows
-          .where(`game_id = (${ids.join(",")})`)
-          // One row per game: 500 ids have 500 rows at most.
-          .limit(Math.min(limit, MAX_LIMIT))
-          .execute(execute),
-      ),
-    );
-    const best = new Map<number, number>();
-    for (const row of pages.flat()) {
-      if (row.game_id !== undefined && !best.has(row.game_id)) best.set(row.game_id, row.value ?? 0);
-    }
-    const ranked = [...best].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, limit);
-    const games = new Map(found.map(({ game }) => [(game as { id: number }).id, game]));
-    const read = await this.findByIds(ranked.flatMap(([id]) => (games.has(id) ? [] : [id]))).execute(execute);
-    for (const game of read) games.set((game as { id: number }).id, game);
-    return ranked.flatMap(([id, value]) => {
-      const game = games.get(id);
-      return game === undefined ? [] : [{ game, value }];
-    });
   }
 
   /**
@@ -1428,10 +1368,10 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * and `sort` throws.
    *
    * How it reads: each round takes 500 rows per type with a positive weight, then the other types
-   * and the games of the new ids, about 2 multiqueries. It stops once no unread game can enter the
-   * page. When the first round does not settle the top and the `where` matches 10,000 games or
-   * fewer, their own rows are scored instead. Otherwise a type stops after `maxRows` rows, and the
-   * top may not be settled: `incomplete: "throw"` then makes it throw.
+   * and the games of the new ids, about two requests. It stops once no unread game can enter the
+   * page. When the `where` matches 10,000 games or fewer and the first round does not settle the
+   * top, their own rows are scored instead, at once below 500 games. Otherwise a type stops after
+   * `maxRows` rows, and the top may not be settled: `incomplete: "throw"` then makes it throw.
    */
   weightedPopular(
     weights: PopularityWeights,
@@ -1448,22 +1388,12 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
   ): Promise<WeightedPopular<R>[]> {
     if (this.state.search) throw new QueryError("weightedPopular() cannot be combined with search");
     const page = this.rankingPage("weightedPopular()");
-    if (page.limit === 0) return [];
     const rows = new Query<EndpointName, PopularityRow>(this.runner, "popularity_primitives", {
       fields: ["game_id", "popularity_type", "value"],
       sort: { field: "value", direction: "desc" },
+      cacheTtlMs: this.state.cacheTtlMs,
     });
-    const ranked = await weightedPopular(
-      rows,
-      (ids, execute) => this.findByIds(ids).execute(execute),
-      weights,
-      // The games before the page are ranked too.
-      page.offset + page.limit,
-      options,
-      execute,
-      this.state.where ? gameIds(this as never) : undefined,
-    );
-    return ranked.slice(page.offset);
+    return weightedPopular(rows, this.rankedGames(), weights, page, options, execute);
   }
 
   /**
@@ -1488,7 +1418,11 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * overlaps it. The query's fields and `where` apply to the games; its `limit` and `offset`, when
    * set, page the entries, and `sort` throws.
    *
-   * It takes 1 + `ceil(dates / 500)` requests, batched, plus `ceil(games / 500)`.
+   * How it reads: the release dates of the games that match are counted and come 500 at a time, each
+   * with its game. Up to 500 dates, as for a month on PlayStation 5 or a year of one publisher, are
+   * one request. The games take another one when the selected fields are heavy, with an `exclude()`,
+   * and when the `where` goes two relations away (`g.involved_companies.company.country`) or is
+   * longer than 2,000 characters: every date of the window is then read.
    */
   releases(options: ReleasesOptions): Task<ReleaseCalendarEntry<R>[]> {
     return new Task((execute) => this.runReleases(options, execute));
@@ -1505,9 +1439,10 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
       fields: RELEASE_FIELDS,
       sort: { field: "id", direction: "asc" },
     });
-    const entries = await releaseCalendar(
-      dates,
-      (ids, options) => this.findByIds(ids).execute(options),
+    const games = this.with(await this.idsOfNames(execute));
+    const entries = await releaseCalendar<R>(
+      rowsOfGames(dates, games),
+      (ids) => games.findByIds(ids).execute(execute),
       options,
       execute,
     );

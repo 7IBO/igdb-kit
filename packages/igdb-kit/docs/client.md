@@ -36,6 +36,8 @@ const { top, total } = await igdb.batch({
 // top: { id: number; name?: string }[], total: number
 ```
 
+Several `findById()` with the same fields, one per card of a page for example, become a single query: sixty cards, one request.
+
 `search()`, `searchAll()` and `withCount()` are never grouped.
 
 ## Keep an answer

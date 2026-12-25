@@ -13,6 +13,19 @@ export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+/** Splits a list into lists of `size`. */
+export function chunk<T>(items: readonly T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size));
+  return chunks;
+}
+
+/** Whether IGDB can have answered this at `path`. A proxy or a gateway can answer 200 with its own error. */
+export function isAnswer(path: string, data: unknown): boolean {
+  if (!path.endsWith("/count")) return Array.isArray(data);
+  return typeof (data as { count?: unknown } | null)?.count === "number";
+}
+
 /** Exponential backoff with full jitter: random delay in [0, min(cap, base * 2^attempt)]. */
 export function backoffDelay(attempt: number, base = 250, cap = 8_000): number {
   return Math.random() * Math.min(cap, base * 2 ** attempt);
@@ -55,3 +68,6 @@ export const PROXY_AUTH_ERROR = "proxy_credentials";
 
 /** `cause` of igdbProxy's refusal of a multiquery: the browser client then sends its queries alone. */
 export const MULTIQUERY_REFUSED = "Multiqueries are not allowed";
+
+/** `cause` of igdbProxy's refusal of a `limit` above its own: the browser client then asks for fewer rows at once. */
+export const LIMIT_REFUSED = /^limit \d+ is above this proxy's maximum of (\d+)$/;

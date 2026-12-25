@@ -81,7 +81,9 @@ A release date is a day, not an hour. Pass a text such as `"2027-01-01"`, which 
 
 ## What it costs
 
-About three requests for a month: the count, the dates, then the games. Above 10,000 dates, `releases()` throws rather than give a part of them: read a year one month at a time.
+One request up to 500 dates, as for a month on PlayStation 5 or a year of one publisher. Two or three for a month on every platform. With heavy fields such as `*`, the first call takes more: igdb-kit then knows what a game weighs. Above 10,000 dates, `releases()` throws rather than give a part of them: read a year one month at a time.
+
+A name in the filter, as in `.where((g) => g.publishedBy("Nintendo"))`, takes one more request the first time: igdb-kit then keeps the id of the company for a day.
 
 ## Next
 

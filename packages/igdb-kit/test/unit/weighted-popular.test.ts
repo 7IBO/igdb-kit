@@ -233,6 +233,56 @@ describe("weightedPopular()", () => {
     expect(mock.calls[4]?.body).toBe("fields name; where (game_status = 0) & (id = (1201,1202)); limit 2;");
   });
 
+  test("500 matches at most are scored from their own rows at once: two requests", async () => {
+    // Two types that rank the 20,000 games the other way round, and 300 games match: 19,701 to 20,000.
+    const rows = [PopularityType.IGDBVisits, PopularityType.IGDBPlaying].flatMap((type, t) =>
+      rowsOf(
+        type,
+        Array.from({ length: 3000 }, (_, i) => {
+          const game = t === 0 ? 17_001 + i : 20_000 - i;
+          return [game, (3000 - i) / 1e6] as [number, number];
+        }),
+      ),
+    );
+    const mock = api(rows, { filterAbove: 19_700 });
+    const query = testClient(mock.fetch)
+      .games.select("name")
+      .where((g) => g.game_status.eq(0))
+      .limit(3)
+      .cache(60_000);
+    const weights = { [PopularityType.IGDBVisits]: 0.2, [PopularityType.IGDBPlaying]: 0.8 };
+    const top = await query.weightedPopular(weights);
+    expect(top.map((t) => t.game.id)).toEqual([20_000, 19_999, 19_998]);
+    expect(top[0]).toEqual({
+      game: { id: 20_000, name: "game 20000" },
+      score: 0.8 + 0.2 / 3000,
+      values: { 1: 1 / 1e6, 3: 0.003 },
+    });
+    // Both types with the count and the ids, then the rows and the games of these 300 ids alone.
+    expect(mock.calls.map((call) => call.body.match(/^query /gm)?.length)).toEqual([4, 3]);
+    // And cache() keeps the whole answer.
+    expect(await query.weightedPopular(weights)).toEqual(top);
+    expect(mock.calls).toHaveLength(2);
+  });
+
+  test("among them, a game known by a negative weight alone is not ranked", async () => {
+    const rows = [
+      ...rowsOf(PopularityType.IGDBPlaying, [[19_999, 0.004]]),
+      ...rowsOf(PopularityType.IGDBVisits, [
+        [20_000, 0.005],
+        [19_999, 0.001],
+      ]),
+    ];
+    const mock = api(rows, { filterAbove: 19_990 });
+    const top = await testClient(mock.fetch)
+      .games.select("name", "cover.*", "screenshots.*", "videos.*")
+      .where((g) => g.game_status.eq(0))
+      .weightedPopular({ [PopularityType.IGDBPlaying]: 1, [PopularityType.IGDBVisits]: -0.5 });
+    expect(top.map((t) => [t.game.id, t.score])).toEqual([[19_999, 0.9]]);
+    // Heavy games are read once they are ranked.
+    expect(mock.calls.at(-1)?.body).toContain("id = (19999)");
+  });
+
   test("stops after one round when the leaders outscore every unread row", async () => {
     const rows = rowsOf(
       PopularityType.IGDBPlaying,

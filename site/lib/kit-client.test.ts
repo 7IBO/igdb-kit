@@ -31,7 +31,8 @@ beforeEach(() => {
       setTimeout(done, slow);
       init?.signal?.addEventListener("abort", () => stop(init.signal?.reason));
     });
-    return Response.json([{ id: 1 }], { status, headers: { "x-count": "1" } });
+    const rows = String(url).endsWith("/count") ? { count: 1 } : [{ id: 1 }];
+    return Response.json(rows, { status, headers: { "x-count": "1" } });
   };
   network = spyOn(globalThis, "fetch").mockImplementation(fake as typeof fetch);
 });

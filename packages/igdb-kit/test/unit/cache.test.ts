@@ -74,7 +74,7 @@ describe("cache", () => {
   });
 
   test("an unreadable cached value is a miss, replaced by the answer", async () => {
-    for (const value of ['{"data":[{"id":19', "null", "{}"]) {
+    for (const value of ['{"data":[{"id":19', "null", "{}", '{"data":{"message":"maintenance"}}']) {
       const store = memoryCache();
       const mock = games();
       const igdb = testClient(mock.fetch, { cache: store });
@@ -98,6 +98,19 @@ describe("cache", () => {
     };
     const igdb = testClient(games().fetch, { cache: throwing });
     expect(await igdb.games.select("name").cache(1000)).toEqual([{ id: 1, name: "a" }]);
+  });
+
+  test("a count that is not one is an error, which cache() does not keep", async () => {
+    let down = true;
+    const mock = mockFetch(() => Response.json(down ? { message: "maintenance" } : { count: 3 }));
+    const count = testClient(mock.fetch).games.cache(60_000).count();
+    await expect(count.execute()).rejects.toThrow(
+      'Response of games/count is not a count: {"message":"maintenance"}',
+    );
+    down = false;
+    expect(await count).toBe(3);
+    expect(await count).toBe(3);
+    expect(mock.calls).toHaveLength(2);
   });
 
   test("cache() rejects invalid durations", () => {

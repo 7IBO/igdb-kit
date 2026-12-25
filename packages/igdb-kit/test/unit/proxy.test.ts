@@ -165,6 +165,18 @@ describe("browser client through igdbProxy", () => {
     expect(api.calls).toHaveLength(1);
   });
 
+  test("rows asked for by id together keep to maxLimit, once the proxy has said it", async () => {
+    const { api, browser } = setup({ maxLimit: 50 });
+    const ids = Array.from({ length: 60 }, (_, i) => i + 1);
+    const cards = async () => {
+      const games = await Promise.all(ids.map((id) => browser.games.select("name").findById(id)));
+      expect(games.map((game) => game?.id)).toEqual(ids);
+      return api.calls.splice(0).flatMap((call) => [...call.body.matchAll(/limit (\d+);/g)].map((m) => m[1]));
+    };
+    expect(await cards()).toEqual(["50", "10"]);
+    expect(await cards()).toEqual(["50", "10"]);
+  });
+
   test("a batch above maxBodyBytes is split, a query above it fails as PayloadTooLargeError", async () => {
     // Two blocks make a 97-byte multiquery, one block is 26 bytes.
     const { api, browser } = setup({ maxBodyBytes: 60 });
@@ -197,7 +209,7 @@ describe("browser client through igdbProxy", () => {
     ).toBeInstanceOf(QueryError);
     // Unlike a refused multiquery, its 403 fails a batch at once.
     const batched = await browser
-      .batch({ a: browser.games.findById(1), b: browser.games.findById(2) })
+      .batch({ a: browser.games.findById(1), b: browser.platforms.findById(2) })
       .catch((e) => e);
     expect(batched).toBeInstanceOf(QueryError);
     expect(browserCalls.map(pathOf)).toEqual(["games", "multiquery"]);
@@ -307,6 +319,22 @@ describe("browser client through igdbProxy", () => {
     await browser.raw("games", "fields name; where id = (1);");
     await browser.raw("games", "fields name; where id = (1);");
     expect(api.calls).toHaveLength(1);
+  });
+
+  test("cacheTtlMs does not keep one row, which says whether IGDB is up", async () => {
+    const { api, browser } = setup({ cacheTtlMs: 60_000 });
+    await browser.raw("games", "limit 1;");
+    await browser.raw("games", "limit 1;");
+    expect(api.calls).toHaveLength(2);
+  });
+
+  test("cacheTtlMs does not keep an answer that is not IGDB's", async () => {
+    let down = true;
+    const api = mockFetch(() => Response.json(down ? { message: "maintenance" } : [{ id: 1 }]));
+    const { browser } = setup({ cacheTtlMs: 60_000 }, { api });
+    await expect(browser.games.findById(1).execute()).rejects.toThrow("Response of games is not a list");
+    down = false;
+    expect(await browser.games.findById(1)).toEqual({ id: 1 });
   });
 });
 
