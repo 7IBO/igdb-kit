@@ -1,5 +1,5 @@
 // The pages "igdb-kit, fetch and the other clients" and "TypeScript" say what
-// was run: `bun scripts/compared.ts` runs it again and prints their tables.
+// was run: `bun scripts/compared.ts` runs it again and writes their tables.
 import { expect, test } from "bun:test";
 import record from "../data/compared.json";
 import { MISTAKES, markOf, PACKAGES } from "../scripts/compared/packages.ts";
@@ -20,6 +20,8 @@ const [compared, typescript] = await Promise.all([guideText("compared"), guideTe
 const needs = needsOf(compared);
 const { thirteen } = record;
 const ran = record as unknown as Ran;
+const WORDS = "none one two three four five six seven eight nine ten eleven".split(" ");
+const Words = (n: number) => WORDS[n]?.replace(/^./, (first) => first.toUpperCase());
 
 test("the codes of the page are those that ran", () => {
   const codes = Object.entries(ran.needs).map(([need, { codes }]) => [need, codes]);
@@ -28,6 +30,7 @@ test("the codes of the page are those that ran", () => {
 
 test("the table under each need holds what its codes sent and gave", () => {
   for (const need of needs) expect(need.rows).toEqual(figures(need, ran.needs[need.need]?.runs ?? {}));
+  expect(compared).toContain(`Each code ran ${WORDS[ran.times]} times.`);
 });
 
 test("the first need takes the same time each way", () => {
@@ -55,12 +58,9 @@ test("the other packages stand as they ran, at their version", () => {
   );
   expect(record.mistakes).toBe(markOf(MISTAKES));
   expect(compared).toContain(`- **To load**: ${ran.packages["igdb-kit"]?.weight} KB compressed`);
-  // "The two slowest keep to IGDB's four requests a second."
   const slow = Object.values(ran.packages).filter(({ ms }) => ms > 3_900);
-  expect(slow.map(({ requests, covers }) => [requests, ...covers])).toEqual([
-    [20, 20, 20],
-    [20, 20, 20],
-  ]);
+  for (const { requests, covers } of slow) expect([...requests, ...covers]).toEqual([20, 20, 20, 20]);
+  expect(compared).toContain(`The ${WORDS[slow.length]} slowest keep to IGDB's four requests a second.`);
 });
 
 test("both pages say the day it was", () => {
@@ -78,7 +78,7 @@ export { and, GameType, Genre, ids, igdb, Platform };\n`;
   const files = new Map(codes.map((code, i) => [`${i}.ts`, open + code]));
   expect(files.size).toBe(8);
   for (const browser of [true, false]) expect(codeErrors(files, { browser })).toEqual([]);
-});
+}, 60_000);
 
 test("each of the thirteen mistakes gets what its row says", () => {
   const rows = rowsOf(typescript.split("\n## Thirteen mistakes\n")[1] ?? "").slice(1);
@@ -97,39 +97,31 @@ test("each of the thirteen mistakes gets what its row says", () => {
     if (sent.startsWith("Refused: ")) expect(ran.igdb).toContain(quoted(sent)[0] ?? "");
     const numbers = [...sent.replace("PlayStation 5", "").matchAll(/\b\d[\d,]*\b/g)].map(([n]) => n);
     const counts = [ran.igdb, ran.meant].map((said) => Number(/"count":(\d+)/.exec(said ?? "")?.[1]));
-    for (const n of numbers) expect(counts).toContain(Number(n.replaceAll(",", "")));
+    expect(numbers.map((n) => Number(n.replaceAll(",", "")))).toEqual(counts.slice(0, numbers.length));
   }
 });
 
 test("the page counts them right", () => {
-  const words = [
-    "none",
-    "one",
-    "two",
-    "three",
-    "four",
-    "five",
-    "six",
-    "seven",
-    "eight",
-    "nine",
-    "ten",
-    "eleven",
-  ];
-  const count = (of: (one: (typeof thirteen)[number]) => boolean) => words[thirteen.filter(of).length];
-  const stopped = count((m) => !m.editor && !m.requests);
+  const count = (of: (one: (typeof thirteen)[number]) => boolean) => thirteen.filter(of).length;
+  const underlined = WORDS[count((m) => !!m.editor)];
+  const stopped = WORDS[count((m) => !m.editor && !m.requests)];
   expect(typescript).toContain(
-    `The editor underlines ${count((m) => !!m.editor)} of them, and igdb-kit stops ${stopped} more`,
+    `The editor underlines ${underlined} of them, and igdb-kit stops ${stopped} more`,
   );
-  expect(typescript).toContain(`${count((m) => m.igdb.startsWith("200 "))} get an answer without an error`);
-  // In JavaScript: IGDB refuses the first, and answers the two others.
+  const silent = WORDS[count((m) => m.igdb.startsWith("200 "))];
+  expect(typescript).toContain(`${silent} get an answer without an error`);
+  // In JavaScript: IGDB refuses the first that leaves, and answers the two others.
   const left = thirteen.filter((m) => m.requests);
   expect(left.map((m) => [m.what, m.igdb.startsWith("200 ")])).toEqual([
     ["a number written as a text", false],
     ["the wrong operator on a list", true],
     ["a wrong id", true],
   ]);
-  expect(typescript).toContain("Three of the thirteen still leave: a number written as a text, which IGDB");
+  const [stop, pass] = [count((m) => !m.requests && !!m.says), count((m) => !m.requests && !m.says)];
+  expect(typescript).toContain(
+    `${Words(stop)} of the thirteen stop there. ${Words(left.length)} still leave: `,
+  );
+  expect(typescript).toContain(`The last ${WORDS[pass]} show in the answer: `);
 });
 
 test("a wrong field in JavaScript: igdb-kit says which before it asks, igdb-api-node after", () => {

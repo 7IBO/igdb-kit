@@ -213,7 +213,7 @@ export async function render(
   });
   let html = await marked.parse(md);
   // The library's name stays whole on its line, in a text and in an import, and so does IGDB's own client's.
-  // Another package's breaks after its scope alone.
+  // Another package's breaks after its scope alone, where a screen reader hears no space.
   html = html
     .replace(
       /(?<=>[^<]*)(?<![\w/@])igdb-(?:kit|api-node)(?![\w/-])(?=[^<]*<(?!\/code))/g,
@@ -221,7 +221,7 @@ export async function render(
     )
     .replace(
       /(?<=>[^<]*)(?<![\w/])(@[\w-]+\/)([\w-]+)(?=[^<]*<(?!\/code))/g,
-      '<span class="nb">$1</span><wbr><span class="nb">$2</span>',
+      '<span class="nb">$1</span><wbr aria-hidden="true"><span class="nb">$2</span>',
     )
     .replace(/<span style="([^"]*)">(?=\s*"igdb-kit[\w/-]*"<)/g, '<span class="nb" style="$1">');
   // A signature takes the colours of the examples under it. Alone it is no

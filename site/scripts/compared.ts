@@ -49,7 +49,10 @@ const relay = Bun.serve({
     }
     const [, at] = /^\/v4\/(.+)$/.exec(pathname) ?? [];
     if (!at) return new Response("Not IGDB", { status: 404 });
-    const res = await ask(at, await req.text());
+    // A connection that is cut is no answer of IGDB: the code runs again.
+    const res = await ask(at, await req.text()).catch(
+      ({ message }) => new Response(message, { status: 502 }),
+    );
     seen.push(res.status);
     const kept = ["content-type", "x-count"].flatMap((name) => {
       const value = res.headers.get(name);
@@ -61,6 +64,7 @@ const relay = Bun.serve({
 
 const at = mkdtempSync(path.join(tmpdir(), "compared-"));
 process.on("exit", () => rmSync(at, { recursive: true, force: true }));
+process.on("SIGINT", () => process.exit(130));
 const folder = (way: string) => path.join(at, way.replace(/\W+/g, "-").replace(/^-/, ""));
 type Running = {
   env?: Record<string, string | undefined>;
@@ -110,7 +114,7 @@ type Told = {
   calls?: number[];
 };
 /** `refused` are the answers that a figure counts: any other one stops the script, or it would count as a cover less. */
-async function tell(way: string, code: string, refused = [429]): Promise<Told> {
+async function tell(way: string, code: string, refused = [429], again = 3): Promise<Told> {
   // After three seconds of rest IGDB takes as many requests at once as after ten.
   await Bun.sleep(burst ? 3_000 : 500);
   const file = path.join(folder(way), "run.mts");
@@ -140,6 +144,11 @@ process.exit();`,
       NODE_NO_WARNINGS: "1",
     },
   });
+  if (seen.some((status) => status >= 500) && again) {
+    console.warn(`${way}: IGDB did not answer, once more`);
+    burst = true;
+    return tell(way, code, refused, again - 1);
+  }
   const wrong = seen.find((status) => status !== 200 && !refused.includes(status));
   if (wrong || !seen.length)
     throw new Error(`${way}: ${wrong ? `IGDB answered ${wrong}` : "nothing reached IGDB"}`);
@@ -148,6 +157,11 @@ process.exit();`,
 }
 const middle = (runs: Told[]) =>
   runs.map((told) => told.ms).toSorted((a, b) => a - b)[Math.floor(runs.length / 2)] ?? 0;
+const spread = (runs: Told[], count: (told: Told) => number): Range => {
+  const all = runs.map(count);
+  return [Math.min(...all), Math.max(...all)];
+};
+const requests = (told: Told) => told.seen.length;
 
 /** The mistakes that TypeScript underlines, by their place, with its words. */
 async function underlined(way: string, { open, rows, mistakes }: Package) {
@@ -227,19 +241,16 @@ for (const [i, { what, path: to, body, meant }] of MISTAKES.entries())
     ...(meant ? { meant: await answer(to, meant) } : {}),
   });
 
-/** IGDB does not refuse the same number each time: three runs, and the least and the most of them. */
+/** IGDB does not refuse the same number each time: several runs, and the least and the most of them. */
+const TIMES = 3;
 async function covers(way: string, code: string) {
   const runs: Told[] = [];
-  for (let i = 0; i < 3; i++)
+  for (let i = 0; i < TIMES; i++)
     runs.push(await tell(way, `${code}\ntold.covers = games.filter((game) => game.value?.cover).length;`));
-  const of = (count: (told: Told) => number): Range => {
-    const all = runs.map(count);
-    return [Math.min(...all), Math.max(...all)];
-  };
   return {
-    requests: of((told) => told.seen.length)[1],
-    refused: of((told) => told.seen.filter((status) => status === 429).length),
-    covers: of((told) => told.covers ?? 0),
+    requests: spread(runs, requests),
+    refused: spread(runs, (told) => told.seen.filter((status) => status === 429).length),
+    covers: spread(runs, (told) => told.covers ?? 0),
     ms: middle(runs),
   };
 }
@@ -263,7 +274,7 @@ for (const { need, ways } of page) {
       for (let i = 0; i < 5; i++)
         runs.push(await tell(name, `${code}\ntold.rows = games.map((game) => game.id);`));
       for (const { rows } of runs) same.add(JSON.stringify(rows));
-      needs[need][name] = { requests: runs[0]?.seen.length, ms: middle(runs) };
+      needs[need][name] = { requests: spread(runs, requests), ms: middle(runs) };
     }
   }
   if (same.size > 1)
@@ -275,7 +286,7 @@ for (const [name, { cover }] of Object.entries(PACKAGES))
 
 // Those that send their twenty requests at once differ by what IGDB refused
 // that time, not by their code: one range says it for all of them.
-const atOnce = Object.values(twenty).filter((ran) => ran.requests === ids.length && ran.refused[1]);
+const atOnce = Object.values(twenty).filter((ran) => ran.requests[1] === ids.length && ran.refused[1]);
 const whole = (of: "refused" | "covers"): Range => [
   Math.min(...atOnce.map((ran) => ran[of][0])),
   Math.max(...atOnce.map((ran) => ran[of][1])),
@@ -285,6 +296,7 @@ for (const ran of atOnce) Object.assign(ran, { refused, covers: received });
 
 const record = {
   on: new Date().toISOString().slice(0, 10),
+  times: TIMES,
   needs: Object.fromEntries(
     page.map((need) => [need.need, { codes: need.ways.map(({ code }) => code), runs: needs[need.need] }]),
   ),

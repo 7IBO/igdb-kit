@@ -31,7 +31,7 @@ export const rowsOf = (md: string) =>
 export type Range = [least: number, most: number];
 /** What a code sent and gave, once run. */
 export type Measured = {
-  requests?: number;
+  requests?: Range;
   refused?: Range;
   covers?: Range;
   ms?: number;
@@ -47,12 +47,14 @@ export type Tried = {
   underlined: number[];
   /** In KB. */
   weight: number;
-  requests: number;
+  requests: Range;
   covers: Range;
   ms: number;
 };
 export type Ran = {
   on: string;
+  /** How many times each code asked for the twenty covers. */
+  times: number;
   needs: Record<string, { codes: string[]; runs: Record<string, Measured> }>;
   packages: Record<string, Tried>;
 };
@@ -72,7 +74,7 @@ export function figures({ ways }: Need, runs: Record<string, Measured>): string[
     const { requests, refused, covers, calls = [] } = runs[name] ?? {};
     return {
       "": `**${name}**`,
-      ...(requests === undefined ? {} : { Requests: `${requests}` }),
+      ...(requests && { Requests: range(requests) }),
       ...(refused && { Refused: range(refused) }),
       ...(covers && { Covers: range(covers) }),
       ...Object.fromEntries(calls.map((n, i) => [["First call", "Second call", "Two at once"][i], sent(n)])),
@@ -87,19 +89,24 @@ export const packageRows = (packages: Ran["packages"]) =>
   Object.entries(packages)
     .toSorted(([, a], [, b]) => b.underlined.length - a.underlined.length)
     .map(([name, { version, released, underlined, covers, requests, ms, weight }]) => {
-      const month = new Date(released).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+      const month = new Date(released).toLocaleDateString("en-US", {
+        month: "short",
+        year: "numeric",
+        timeZone: "UTC",
+      });
       return [
         name === "igdb-kit" ? name : `[${name}](https://www.npmjs.com/package/${name})`,
-        `${version}, ${month}`,
+        // A month and its year stay on one line, as a number and its unit.
+        `${version}, ${month.replace(" ", "\u00a0")}`,
         `${underlined.length} of 13`,
-        // A number and its unit stay on one line.
-        `${range(covers)}, with ${requests} requests in ${(ms / 1_000).toFixed(1)}\u00a0s`,
+        `${range(covers)}, with ${range(requests)} requests in ${(ms / 1_000).toFixed(1)}\u00a0s`,
         `${weight}\u00a0KB`,
       ];
     });
 
 /** The day of the run, as both pages write it. */
-export const dayOf = ({ on }: Ran) => new Date(on).toLocaleDateString("en-GB", { dateStyle: "long" });
+export const dayOf = ({ on }: Ran) =>
+  new Date(on).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
 
 /** A page with the day of the run, and its tables of figures. */
 export function written(md: string, ran: Ran) {

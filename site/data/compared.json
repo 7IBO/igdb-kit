@@ -1,5 +1,6 @@
 {
   "on": "2026-12-25",
+  "times": 3,
   "needs": {
     "A list of games": {
       "codes": [
@@ -9,16 +10,25 @@
       ],
       "runs": {
         "igdb-kit": {
-          "requests": 1,
-          "ms": 315
+          "requests": [
+            1,
+            1
+          ],
+          "ms": 250
         },
         "fetch": {
-          "requests": 1,
-          "ms": 292
+          "requests": [
+            1,
+            1
+          ],
+          "ms": 160
         },
         "igdb-api-node": {
-          "requests": 1,
-          "ms": 244
+          "requests": [
+            1,
+            1
+          ],
+          "ms": 234
         }
       }
     },
@@ -30,7 +40,10 @@
       ],
       "runs": {
         "igdb-kit": {
-          "requests": 2,
+          "requests": [
+            2,
+            2
+          ],
           "refused": [
             0,
             0
@@ -39,31 +52,37 @@
             20,
             20
           ],
-          "ms": 214
+          "ms": 195
         },
         "fetch": {
-          "requests": 20,
+          "requests": [
+            20,
+            20
+          ],
           "refused": [
-            5,
-            8
+            3,
+            11
           ],
           "covers": [
-            12,
-            15
+            9,
+            17
           ],
-          "ms": 181
+          "ms": 203
         },
         "igdb-api-node": {
-          "requests": 20,
+          "requests": [
+            20,
+            20
+          ],
           "refused": [
-            5,
-            8
+            3,
+            11
           ],
           "covers": [
-            12,
-            15
+            9,
+            17
           ],
-          "ms": 189
+          "ms": 190
         }
       }
     },
@@ -116,7 +135,10 @@
         10
       ],
       "weight": 37,
-      "requests": 2,
+      "requests": [
+        2,
+        2
+      ],
       "refused": [
         0,
         0
@@ -125,7 +147,7 @@
         20,
         20
       ],
-      "ms": 214
+      "ms": 195
     },
     "@liry24/igdb": {
       "mark": "ed2d1b29f53e",
@@ -142,7 +164,10 @@
         10
       ],
       "weight": 8,
-      "requests": 20,
+      "requests": [
+        20,
+        20
+      ],
       "refused": [
         0,
         0
@@ -151,7 +176,7 @@
         20,
         20
       ],
-      "ms": 4191
+      "ms": 4185
     },
     "@phalcode/ts-igdb-client": {
       "mark": "7e18836339b9",
@@ -167,16 +192,19 @@
         9
       ],
       "weight": 74,
-      "requests": 20,
+      "requests": [
+        20,
+        20
+      ],
       "refused": [
-        5,
-        8
+        3,
+        11
       ],
       "covers": [
-        12,
-        15
+        9,
+        17
       ],
-      "ms": 194
+      "ms": 208
     },
     "@api-wrappers/igdb-wrapper": {
       "mark": "72f3053b30e4",
@@ -190,7 +218,10 @@
         9
       ],
       "weight": 10,
-      "requests": 20,
+      "requests": [
+        20,
+        20
+      ],
       "refused": [
         0,
         0
@@ -199,7 +230,7 @@
         20,
         20
       ],
-      "ms": 4871
+      "ms": 4920
     },
     "@carlosnc/igdb-sdk": {
       "mark": "f1c5f9314309",
@@ -212,16 +243,19 @@
         9
       ],
       "weight": 3,
-      "requests": 36,
+      "requests": [
+        34,
+        35
+      ],
       "refused": [
-        13,
+        14,
         16
       ],
       "covers": [
-        20,
+        19,
         20
       ],
-      "ms": 2186
+      "ms": 2056
     },
     "igdb-api-node": {
       "mark": "22a8fcaadb37",
@@ -229,16 +263,19 @@
       "released": "2025-02-13",
       "underlined": [],
       "weight": 85,
-      "requests": 20,
+      "requests": [
+        20,
+        20
+      ],
       "refused": [
-        5,
-        8
+        3,
+        11
       ],
       "covers": [
-        12,
-        15
+        9,
+        17
       ],
-      "ms": 189
+      "ms": 190
     }
   },
   "mistakes": "19ffe57a46b7",
@@ -291,7 +328,7 @@
       "says": null,
       "requests": 1,
       "igdb": "200 {\"count\":393}",
-      "meant": "200 {\"count\":15197}"
+      "meant": "200 {\"count\":15198}"
     },
     {
       "what": "a sort on a relation",

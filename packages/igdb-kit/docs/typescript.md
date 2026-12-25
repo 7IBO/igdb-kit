@@ -45,7 +45,7 @@ Easy to make, and tried on 25 December 2026. The editor underlines ten of them, 
 | `game.summary`, without selecting it | The answer does not hold it | The games without it, no error |
 | `game.cover.image_id` | `'game.cover' is possibly 'undefined'` | 60,959 games have no cover: the page breaks on them |
 | `g.rating.gte("90")` | A number is expected | Refused: `Syntax Error` |
-| `g.platforms.eq(Platform.PlayStation5)` | A list takes `any()`, `all()` or `none()` | The 393 games on PlayStation 5 alone, out of 15,197 |
+| `g.platforms.eq(Platform.PlayStation5)` | A list takes `any()`, `all()` or `none()` | The 393 games on PlayStation 5 alone, out of 15,198 |
 | `.sort("cover.image_id")` | Not a field that sorts | Games in no order, no error |
 | `g.platforms.any(99999)` | Nothing, and it leaves. A wrong name, such as `Platform.PS5`, is underlined | No game, no error |
 | `igdb.game` | `Did you mean 'games'?` | Refused: `Endpoint POST /game not found` |
@@ -64,7 +64,7 @@ await igdb.games.select("category");
 // "category" was replaced by IGDB and is empty or no longer updated: use "game_type" instead
 ```
 
-Three of the thirteen still leave: a number written as a text, which IGDB refuses, then the wrong operator on a list and a wrong id, which get an answer without an error.
+Eight of the thirteen stop there. Three still leave: a number written as a text, which IGDB refuses, then the wrong operator on a list and a wrong id, which get an answer without an error. The last two show in the answer: a field you did not select, or a cover that the game does not have, is `undefined`.
 
 ## Types to reuse
 
