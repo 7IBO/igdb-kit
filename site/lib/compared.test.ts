@@ -59,10 +59,20 @@ test("the figure draws the covers of a run that the table counts", () => {
         ran.twenty.map((id) => (missing.includes(id) ? "none" : full(id))),
       );
     }
-    // The caption: another run refuses more or fewer, and others.
+    // The text under the figure: another run refuses more or fewer, and others.
     if (missing.length) expect([least < most, lost.has(String(missing))]).toEqual([true, false]);
     lost.add(String(missing));
   }
+  // The caption: the two others send their twenty at once, and each one that IGDB refuses is a cover less.
+  const [ours, ...others] = ways.map(({ name }) => ({ name, ...runs[name] }));
+  const [few = 0, many] = ours?.requests ?? [];
+  expect([few, ours?.refused, others.length]).toEqual([many, [0, 0], 2]);
+  for (const { requests, refused: [least, most] = [0, 0], covers: came } of others)
+    expect([requests, least > 0, came]).toEqual([[20, 20], true, [20 - most, 20 - least]]);
+  const names = others.map(({ name }) => name).join(" and ");
+  expect(covers()).toContain(
+    `igdb-kit put the twenty queries in ${WORDS[few]} requests. ${names} each sent twenty at once.`,
+  );
   expect(compared).toContain(`| ${rows.at(-1)?.join(" | ")} |\n\n${COVERS}\n`);
 });
 
