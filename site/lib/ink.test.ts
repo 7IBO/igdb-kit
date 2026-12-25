@@ -32,7 +32,11 @@ test("the reference colours its code as the guides do", async () => {
     { path: "games", body: 'fields name; where platforms = (167) & name ~ *"it\'s"*; limit 10;', data: [] },
     { path: "games/count", body: "", data: { count: 1 } },
   ] as unknown as Parameters<typeof sentCode>[1];
-  codes.push([sentCode("fetch", sent), "ts"], [sentCode("curl", sent), "sh"]);
+  codes.push(
+    [sentCode("fetch", sent), "ts"],
+    [sentCode("curl", sent), "sh"],
+    ["const n = rows.length;", "ts"],
+  );
   for (const [code, lang] of codes)
     expect(code.split("\n").map((line) => ink(line, lang))).toEqual(inked(h, code, lang));
 });

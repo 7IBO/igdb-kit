@@ -11,7 +11,7 @@ export const span = (cls: string, text: string) =>
 
 /** What each language colours, by class: a comment, a string, a word of the language, a value, a function, a parameter. */
 const INKS: Record<InkLang, RegExp> = {
-  ts: /(?<c>\/\/.*)|(?<s>"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`)|(?<k>(?<![.\w])(?:async|await|const|from|if|import|new|return|throw|type)(?![\w(])|\.{3}|=>|\?\?|[=!-])|(?<n>(?<=const [{[]? ?)\w+|\b[A-Z][A-Z\d_]*\b|\b\d+(?:\.\d+)?\b|\b(?:true|false|null)\b)|(?<v>(?<=\()\w+(?=\) =>))|(?<f>\w+(?=\())/g,
+  ts: /(?<c>\/\/.*)|(?<s>"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`)|(?<k>(?<![.\w])(?:async|await|const|from|if|import|new|return|throw|type)(?![\w(])|\.{3}|=>|\?\?|[=!-])|(?<n>(?<=const [{[]? ?)\w+|\b[A-Z][A-Z\d_]*\b|\b\d+(?:\.\d+)?\b|\b(?:true|false|null)\b|(?<=\.)length\b)|(?<v>(?<=\()\w+(?=\) =>))|(?<f>\w+(?=\())/g,
   sh: /(?<c>^#.*)|(?<s>"(?:[^"\\]|\\.)*"|'[^']*'|https?:\/\/\S+)|(?<n>(?<=\s)-\w+)|(?<k>\\(?:'|$))|(?<v>^curl\b)/gm,
   apicalypse:
     /(?<c>\/\/.*)|(?<s>"(?:[^"\\]|\\.)*")|(?<k>(?<![\w.])(?:fields|exclude(?= \w)|where|sort|limit|offset|search(?= ")|query(?= [\w/]+ "))(?![\w.(])|(?<=\bsort [\w.]+ )(?:asc|desc)\b|[=!<>~&|*]+)|(?<n>(?<![\w.])-?\d+(?:\.\d+)?\b|\b(?:null|true|false)\b)/g,
