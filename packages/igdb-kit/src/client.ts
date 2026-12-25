@@ -148,7 +148,7 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    *   total: igdb.games.where((g) => g.rating.gte(90)).count(),
    * });
    * game; // { id: 1942, name: "The Witcher 3: Wild Hunt" }
-   * total; // 1272
+   * total; // over 1,200
    * ```
    *
    * Requests sent at the same time go as few multiqueries as possible, 10 queries in each: single

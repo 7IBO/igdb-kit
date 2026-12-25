@@ -41,7 +41,7 @@ const first = await igdb.release_dates
 ```ts
 const studios = await igdb.companies.select("name").findBy("parent", [104]);
 
-studios.get(104); // 61 companies: Ubisoft Montreal, Ubisoft Annecy…
+studios.get(104); // some 60 companies: Ubisoft Montreal, Ubisoft Annecy…
 ```
 
 ## DLCs, editions and series

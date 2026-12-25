@@ -102,7 +102,7 @@ function join(op: "&" | "|", conditions: Condition[]): Condition {
  * await igdb.games
  *   .where((g) => and(g.rating.gte(90), g.platforms.any(Platform.PlayStation5)))
  *   .count();
- * // 76
+ * // under 100
  * ```
  */
 export const and = (...conditions: Condition[]): Condition => join("&", conditions);
@@ -113,7 +113,7 @@ export const and = (...conditions: Condition[]): Condition => join("&", conditio
  * await igdb.games
  *   .where((g) => or(g.genres.any(Genre.Puzzle), g.themes.any(Theme.Horror)))
  *   .count();
- * // 58989
+ * // about 59,000
  * ```
  */
 export const or = (...conditions: Condition[]): Condition => join("|", conditions);
@@ -227,7 +227,7 @@ export interface NamedFilter {
    * ```ts
    * await igdb.games
    *   .where((g) => g.platforms.named("PS5", "Nintendo Switch"))
-   *   .count(); // 37596
+   *   .count(); // over 37,000
    * ```
    *
    * Case does not count, and a platform also matches by its abbreviation or alternative name. A
@@ -428,7 +428,7 @@ export interface GameFilters {
    * await igdb.games
    *   .where((g) => and(g.mainGames(), g.publishedBy("Nintendo")))
    *   .count();
-   * // 1934
+   * // over 1,900
    * ```
    *
    * With `developedBy()` in the same `where`, both ask for one company: for the games one made and
@@ -461,7 +461,7 @@ export interface GameFilters {
    * await igdb.games
    *   .where((g) => and(g.mainGames(), g.supportsLanguage("fr", "audio")))
    *   .count();
-   * // 8214
+   * // over 8,000
    * ```
    *
    * `kind` keeps one kind of support: `supportsLanguage("fr", "audio")` gives the games with a

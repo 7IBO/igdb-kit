@@ -728,7 +728,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * await igdb.games
    *   .where((g) => g.platforms.any(Platform.PlayStation5))
    *   .count();
-   * // 15187
+   * // over 15,000
    * ```
    */
   count(): Count {
@@ -745,7 +745,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    *   .where((g) => g.rating.gte(90))
    *   .limit(20)
    *   .withCount();
-   * page.total; // 1272
+   * page.total; // over 1,200
    * page.hasMore; // true
    * ```
    */
@@ -1419,7 +1419,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    *     [PopularityType.IGDBWantToPlay]: 0.6,
    *     [PopularityType.IGDBPlaying]: 0.4,
    *   });
-   * top; // { game: { id: 52189, name: "Grand Theft Auto VI" }, score: 0.76, values: { … } }
+   * top; // { game: { id: 52189, name: "Grand Theft Auto VI" }, score, values }
    * ```
    *
    * Each type is scaled by its top value before it is weighted. A game without a row in a type
