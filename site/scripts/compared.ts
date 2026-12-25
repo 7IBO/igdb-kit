@@ -17,50 +17,10 @@ import { gzipSync } from "node:zlib";
 import { guideFile, guideText } from "../lib/guides.ts";
 import { MISTAKES, markOf, PACKAGES, type Package } from "./compared/packages.ts";
 import { type Measured, needsOf, type Ran, type Range, written } from "./compared/tables.ts";
+import { HOOK, openRelay, settings } from "./relay.ts";
 
-const { TWITCH_CLIENT_ID: clientId, TWITCH_CLIENT_SECRET: secret, ...settings } = process.env;
-if (!clientId || !secret) throw new Error("Set TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET");
-const twitch = await fetch("https://id.twitch.tv/oauth2/token", {
-  method: "POST",
-  body: new URLSearchParams({ client_id: clientId, client_secret: secret, grant_type: "client_credentials" }),
-});
-if (!twitch.ok) throw new Error(`Twitch refuses the key: ${twitch.status}`);
-const { access_token } = (await twitch.json()) as { access_token: string };
-const ask = (at: string, body: string) =>
-  fetch(`https://api.igdb.com/v4/${at}`, {
-    method: "POST",
-    headers: { "Client-ID": clientId, Authorization: `Bearer ${access_token}` },
-    body,
-  });
-
-/** The status of each answer of IGDB to the code that runs, and how many of them it has counted. */
-let seen: number[] = [];
-let counted = 0;
-const relay = Bun.serve({
-  port: 0,
-  hostname: "127.0.0.1",
-  async fetch(req) {
-    const { pathname } = new URL(req.url);
-    if (pathname === "/oauth2/token") return Response.json({ access_token: "relay", expires_in: 5_000_000 });
-    if (pathname === "/seen") {
-      const since = seen.length - counted;
-      counted = seen.length;
-      return Response.json(since);
-    }
-    const [, at] = /^\/v4\/(.+)$/.exec(pathname) ?? [];
-    if (!at) return new Response("Not IGDB", { status: 404 });
-    // A connection that is cut is no answer of IGDB: the code runs again.
-    const res = await ask(at, await req.text()).catch(
-      ({ message }) => new Response(message, { status: 502 }),
-    );
-    seen.push(res.status);
-    const kept = ["content-type", "x-count"].flatMap((name) => {
-      const value = res.headers.get(name);
-      return value ? [[name, value] as [string, string]] : [];
-    });
-    return new Response(await res.text(), { status: res.status, headers: kept });
-  },
-});
+const relay = await openRelay();
+const { ask } = relay;
 
 const at = mkdtempSync(path.join(tmpdir(), "compared-"));
 process.on("exit", () => rmSync(at, { recursive: true, force: true }));
@@ -130,20 +90,19 @@ told.ms ??= Math.round(performance.now() - start);
 console.log(JSON.stringify(told));
 process.exit();`,
   );
-  seen = [];
-  counted = 0;
-  const hook = path.join(import.meta.dir, "compared/to-relay.ts");
-  const node = ["node", "--permission", `--allow-fs-read=${folder(way)}/`, `--allow-fs-read=${hook}`];
-  const out = await run(way, [...node, "--import", hook, file], {
+  relay.reset();
+  const node = ["node", "--permission", `--allow-fs-read=${folder(way)}/`, `--allow-fs-read=${HOOK}`];
+  const out = await run(way, [...node, "--import", HOOK, file], {
     env: {
       PATH: process.env.PATH,
-      RELAY: relay.url.origin,
+      RELAY: relay.origin,
       TWITCH_CLIENT_ID: "relay",
       IGDB_TOKEN: "relay",
       TWITCH_APP_ACCESS_TOKEN: "relay",
       NODE_NO_WARNINGS: "1",
     },
   });
+  const { seen } = relay;
   if (seen.some((status) => status >= 500) && again) {
     console.warn(`${way}: IGDB did not answer, once more`);
     burst = true;

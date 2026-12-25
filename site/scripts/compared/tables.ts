@@ -105,7 +105,7 @@ export const packageRows = (packages: Ran["packages"]) =>
     });
 
 /** The day of the run, as both pages write it. */
-export const dayOf = ({ on }: Ran) =>
+export const dayOf = ({ on }: Pick<Ran, "on">) =>
   new Date(on).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
 
 /** A page with the day of the run, and its tables of figures. */

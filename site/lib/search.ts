@@ -46,7 +46,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
   // Arriving
   [["igdb", "what is igdb", "home"], ["Getting started"]],
   [["install", "setup", "quick start", "quickstart", "tutorial", "introduction", "npm"], ["Getting started"]],
-  [["node", "node.js", "nodejs", "bun", "deno", "express"], ["Getting started"]],
+  [["node", "node.js", "nodejs", "bun", "deno"], ["Getting started"]],
   [
     ["typescript", "typed", "type error", "type safety", "typesafe"],
     ["TypeScript", "Selecting fields"],
@@ -63,7 +63,21 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["why igdb-kit", "comparison", "compare", "alternatives", "benchmark", "with or without igdb-kit"],
     ["igdb-kit, fetch and the other clients", "Getting started"],
   ],
-  [["nextjs", "react", "app router", "server components", "website"], ["Next.js"]],
+  [["nextjs", "app router", "server components"], ["Next.js"]],
+  [
+    ["framework", "website", "web app", "backend", "nestjs", "fastify"],
+    ["Frameworks", "Next.js"],
+  ],
+  [
+    ["react", "reactjs", "vite", "spa", "angular", "tanstack query", "react query", "usequery"],
+    ["React with Vite", "Next.js", "React Router"],
+  ],
+  [["nuxt", "nuxtjs", "vue", "vuejs", "nitro"], ["Nuxt"]],
+  [["svelte", "sveltekit"], ["SvelteKit"]],
+  [["astro"], ["Astro"]],
+  [["remix", "react router"], ["React Router"]],
+  [["hono"], ["Hono"]],
+  [["express", "expressjs"], ["Express"]],
   [
     ["key", "api key", "client id", "client secret", "secret", "credentials", "login", "sign up"],
     ["Get a key", "Getting started"],
@@ -71,7 +85,23 @@ export const SAID: [typed: string[], titles: string[]][] = [
   [["twitch", "twitch app", "create twitch app", "register application", "account"], ["Get a key"]],
   [["token", "access token", "app access token", "bearer", "oauth"], ["Get a token"]],
   [
-    ["python", "php", "go", "golang", "java", "c#", "ruby", "rust", "swift", "kotlin", "curl", "rest"],
+    [
+      "python",
+      "django",
+      "php",
+      "laravel",
+      "go",
+      "golang",
+      "java",
+      "c#",
+      "ruby",
+      "rails",
+      "rust",
+      "swift",
+      "kotlin",
+      "curl",
+      "rest",
+    ],
     ["The raw API", "Send a request"],
   ],
   [
@@ -108,7 +138,11 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["From the browser", "igdbProxy()"],
   ],
   [["vercel"], ["Next.js", "Serverless"]],
-  [["netlify", "lambda", "edge", "serverless", "cloudflare workers"], ["Serverless"]],
+  [["netlify", "lambda", "edge", "serverless"], ["Serverless"]],
+  [
+    ["cloudflare", "cloudflare workers", "workers", "wrangler"],
+    ["Cloudflare Workers", "Serverless"],
+  ],
   [["deploy", "hosting", "production", "go live", "launch"], ["In production"]],
   [
     ["redis", "several servers", "cluster"],

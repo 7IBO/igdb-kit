@@ -22,7 +22,7 @@ const games = await igdb.games
 
 ## Before writing code with it
 
-- Create one client and share it: it holds the token, the rate limit and the batching. On Cloudflare Workers, create it inside each request instead: [In production](docs/production.md). Send queries at the same time with `Promise.all`, it groups them.
+- Create one client and share it: it holds the token, the rate limit and the batching. On Cloudflare Workers, create it inside each request instead: [Frameworks](docs/frameworks.md). Send queries at the same time with `Promise.all`, it groups them.
 - Select every field you read, linked rows with a dot: `"cover.image_id"`, `"involved_companies.company.name"`. A field left out is neither in the answer nor in its type.
 - Any field but `id` can be missing, since IGDB leaves out what it does not know.
 - Write the named ids, never the numbers: `Platform.PlayStation5`, `GameType.DLC`, `Genre.Adventure`.
@@ -51,6 +51,7 @@ const games = await igdb.games
 - [igdb-kit, fetch and the other clients](docs/compared.md): the same needs with igdb-kit, `fetch` and IGDB's own client, run and counted; the other packages, and when `fetch` is enough
 - [TypeScript](docs/typescript.md): the type of an answer, and thirteen mistakes with what the editor says and what IGDB answers
 - [Next.js](docs/nextjs.md): one page per game on the server, asked once a day: the key, the client, the cache, the cover
+- [Frameworks](docs/frameworks.md): a page for a game in Nuxt, SvelteKit, Astro, React Router, Hono, Express, Cloudflare Workers and React with Vite: where the key goes, and the file that asks IGDB
 - [The raw API](docs/raw-api.md): IGDB without igdb-kit, from the key to the errors, in any language
 - [Apicalypse](docs/apicalypse.md): the language of IGDB's queries, its parts and its filters beside igdb-kit's
 - [With an AI](docs/mcp.md): a line for `AGENTS.md`, the docs in Markdown, and `npx igdb-kit mcp`, IGDB's data for an assistant

@@ -17,7 +17,7 @@ export const igdb = createIGDB({
 });
 ```
 
-If your app runs on several servers, add Redis now: [Several servers](production.md#several-servers). On Cloudflare Workers, create the client inside each request instead: [Serverless](production.md#serverless).
+If your app runs on several servers, add Redis now: [Several servers](production.md#several-servers). On [Cloudflare Workers](frameworks.md#cloudflare-workers), create the client inside each request instead.
 
 ## 2. Send the same text
 

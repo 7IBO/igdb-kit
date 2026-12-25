@@ -1,5 +1,5 @@
-// Loaded before a package by scripts/compared.ts: whatever the package calls,
-// and whatever it calls it with, goes to the relay on this machine.
+// Loaded before a program that is given no key: whatever it calls, and whatever
+// it calls it with, goes to the relay on this machine (relay.ts).
 import http from "node:http";
 import https from "node:https";
 
