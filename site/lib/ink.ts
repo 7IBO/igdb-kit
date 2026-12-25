@@ -1,7 +1,6 @@
 // The colours of a code that the page writes while its form changes: GitHub's
 // dark theme, which the codes written ahead have from shiki. Its grammars weigh
-// more than the page they would come with. A test holds the two to the same,
-// but for the expressions inside a template.
+// more than the page they would come with. A test holds the two to the same HTML.
 
 export type InkLang = "ts" | "sh" | "apicalypse";
 
@@ -38,7 +37,8 @@ export function ink(code: string, lang: InkLang): string {
           ? esc(part)
           : span("t-s", "${") + ink(part.slice(2, -1), "ts") + span("t-s", "}");
       })
-      .join("");
+      .join("")
+      .replace(/(?<=<span class="(t-\w)">[^<]*)<\/span><span class="\1">/g, "");
   };
   let out = "";
   let last = 0;

@@ -154,7 +154,7 @@ export function ResponsePanel() {
             <JsonView
               data={shown}
               {...tools.json}
-              endpoint={at.endpoint}
+              endpoint={raw && status >= 400 ? undefined : at.endpoint}
               onLink={link.open}
               place={place}
               waits={filling ? waits : null}

@@ -40,11 +40,16 @@
   }
 }
 @container (max-width: 322px) {
-  /* Narrower, the longest words take the place of the name beside the tools. */
-  .resp-head:has(> .icon-btn):has(> :is(.note, .stale-btn)) > .panel-of {
+  /* Narrower, four tools leave no room for a word beside the name, nor three
+     for two. "Running" goes, which the answer's shade says too, and never the
+     name for the time of a run. */
+  .resp-head:has(> .note ~ :is(.icon-btn, .find-box) ~ .icon-btn ~ .icon-btn ~ .icon-btn) > .note,
+  .resp-head:has(> .stale-btn ~ :is(.icon-btn, .find-box) ~ .icon-btn ~ .icon-btn ~ .icon-btn) > .panel-of,
+  .resp-head:has(> .status ~ .stale-btn ~ :is(.icon-btn, .find-box) ~ .icon-btn ~ .icon-btn) > .panel-of {
     display: none;
   }
-  .resp-head:has(> .icon-btn) > :is(.note, .stale-btn) {
+  .resp-head:has(> .stale-btn ~ :is(.icon-btn, .find-box) ~ .icon-btn ~ .icon-btn ~ .icon-btn) > .stale-btn,
+  .resp-head:has(> .status ~ .stale-btn ~ :is(.icon-btn, .find-box) ~ .icon-btn ~ .icon-btn) > .status {
     margin-left: 10px;
   }
 }
@@ -132,12 +137,6 @@
   font: 13px var(--font-geist-mono);
   color: var(--tx2);
   overflow-wrap: anywhere;
-}
-pre.code .cs,
-.ink .cs {
-  display: inline-block;
-  max-width: 100%;
-  text-indent: 0;
 }
 /* What went wrong with an answer. One that went well says nothing: a dot alone
    there means nothing to a reader. */

@@ -6,10 +6,6 @@
 .prose :not(pre) > code {
   overflow-wrap: break-word;
 }
-/* An address too long for its line is cut at its end, wherever that falls. */
-.cu {
-  word-break: break-all;
-}
 /* What a line of code gives or why it is there, in the text's face so that
    it never reads as code: after the line, or under it when it is long. */
 .cn {

@@ -4,7 +4,7 @@
 import { createHighlighter } from "shiki";
 import type { Both } from "./both-ways";
 import { DEMOS } from "./demos";
-import { wholePaths } from "./hanging";
+import { cuts } from "./hanging";
 import { ink, span } from "./ink";
 import { LANGUAGE, TOKEN } from "./way";
 import { CACHED, KEPT, TWICE, type Written, waysOf } from "./ways";
@@ -40,16 +40,22 @@ export function inked(h: Highlighter, code: string, lang: string): string[] {
   if (lang === "apicalypse") return code.split("\n").map((line) => ink(line, lang));
   // In JSON what is no key and no value is a bracket or a comma: grey, as in an answer.
   const plain = lang === "json" ? "t-p" : "";
-  return h.codeToTokens(code, { lang: lang as "ts", theme: THEME }).tokens.map((line) =>
-    line
-      .map(({ content, color = "#F0F6FC" }) => {
-        const cls = INKS[color.toUpperCase()];
-        if (cls === undefined)
-          throw new Error(`The docs have no name for the colour ${color} of "${content}"`);
-        return span(cls || plain, content);
-      })
-      .join(""),
-  );
+  return h.codeToTokens(code, { lang: lang as "ts", theme: THEME }).tokens.map((line) => {
+    let html = "";
+    // The theme colours most of ${ids.join(",")} as the text around it. It is code, and has the colours of code.
+    let held: string | undefined;
+    for (const { content, color = "#F0F6FC" } of line) {
+      const cls = INKS[color.toUpperCase()];
+      if (cls === undefined) throw new Error(`The docs have no name for the colour ${color} of "${content}"`);
+      if (held !== undefined && content[0] !== "}") {
+        held += content;
+        continue;
+      }
+      html += ink(held ?? "", "ts") + span(cls || plain, content);
+      held = lang.startsWith("ts") && content.endsWith("${") ? "" : undefined;
+    }
+    return html + ink(held ?? "", "ts");
+  });
 }
 
 type CodeNote = { line: number; text: string; above: boolean };
@@ -106,23 +112,7 @@ const noteHtml = (n: CodeNote, before: string) => {
   // The // is there for who reads the page without its styles, an assistant or a reader mode.
   return `<span class="cn${value ? " cn-v" : ""}"><span class="cn-s">${before}// </span>${text}</span>`;
 };
-// On a phone a long line goes on under itself, two characters in, and a call
-// breaks before a dot, or "norma" ends one line and "lly" begins the next.
-// A long name in a long call, findByExternalIds(ExternalGameSource, goes to the
-// next line whole: kept together, the two leave an empty line, then are cut in
-// a word.
 const indentOf = (line = "") => (/^ */.exec(line)?.[0].length ?? 0) + 2;
-const atDots = (html: string) =>
-  `>${html}<`
-    .replace(
-      />([^<"'`]*)</g,
-      (_, t: string) =>
-        `>${t.replace(/(?<=\w\w|[)\]])\.(?=[A-Za-z_]|$)/g, "<wbr>.").replace(/^\./, "<wbr>.")}<`,
-    )
-    .replace(/(\w{8,})<\/span>\((?=(\w+))/g, (call, name: string, first: string) =>
-      name.length + first.length > 28 ? `${call}<wbr>` : call,
-    )
-    .slice(1, -1);
 const esc = (t: string) =>
   t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -144,17 +134,8 @@ function drawn(h: Highlighter, text: string, lang: string) {
           `<span class="line cn-up" style="--in:${own - 2}ch">${noteHtml(x, " ".repeat(own - 2))}\n</span>`,
       );
     const beside = mine.filter((x) => !x.above).map((x) => noteHtml(x, " "));
-    const broken = atDots(line)
-      // An address goes on from where it starts: whole on the next line, it left an empty one before it.
-      .replace(/<span class="t-s">(?=\s*["'`]?https?:\/\/[^\s<]*<\/span>)/g, '<span class="t-s cu">')
-      // An import breaks before "from": after it, the package is alone on the last line.
-      .replace(
-        /<span class="t-k">from<\/span> <span class="t-s">[^<]*<\/span>;?/g,
-        '<span class="cs">$&</span>',
-      );
-    const inner = lang === "apicalypse" ? wholePaths(broken) : broken;
     // Each line ends on a real line break: without one, a page read as text gives the code on a single line.
-    return `${up.join("")}<span class="line" style="--in:${lang === "text" ? 0 : own}ch">${inner || " "}${beside.join("")}\n</span>`;
+    return `${up.join("")}<span class="line" style="--in:${lang === "text" ? 0 : own}ch">${cuts(line, lang) || " "}${beside.join("")}\n</span>`;
   });
   return { code, html: `<pre class="code"><code>${html.join("")}</code></pre>` };
 }

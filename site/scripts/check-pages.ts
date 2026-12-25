@@ -202,6 +202,14 @@ async function answer(browser: Browser, size: Size) {
   await page.getByRole("button", { name: "More limit" }).click();
   await head.getByRole("button", { name: "Run again" }).waitFor();
   if ((await height()) !== empty) problems.push(`an answer out of date ${at}: its head changes height`);
+  if (size !== SMALL && !(await head.getByText("igdb-kit's answer").isVisible()))
+    problems.push(`an answer out of date ${at}: its head lost its name`);
+  if (size === SCREEN) {
+    await page.getByText("where", { exact: true }).first().hover();
+    const words = await page.getByRole("tooltip").locator(".t-k").allTextContents();
+    if (!words.includes("where"))
+      problems.push("the bubble of where: its Apicalypse has another language's colours");
+  }
   // An image's id has the longest word of all bubbles: the address it makes.
   await page.goto(`${SITE}/reference/covers`, { waitUntil: "load" });
   await bubbles(page, `the fields of covers ${at}`);

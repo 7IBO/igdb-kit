@@ -118,6 +118,19 @@ pre.code .line {
   padding-left: var(--in);
   text-indent: calc(-1 * var(--in));
 }
+/* What goes to the next line whole, and is cut only where no line holds it (lib/hanging.ts). */
+.cs {
+  display: inline-block;
+  max-width: 100%;
+  text-indent: 0;
+}
+/* Whole on its line, with the bracket before it and the comma after it: an
+   inline-block leaves "(" alone at the end of a line. 30 characters at most,
+   which hold on a 320 px screen. In a table, the cell's text-wrap would win. */
+.nb,
+.prose .nb {
+  white-space: nowrap;
+}
 /* GitHub's dark theme (lib/code-block.ts, lib/ink.ts). */
 .t-k {
   color: var(--k);

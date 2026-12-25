@@ -2,32 +2,10 @@ import { expect, test } from "bun:test";
 import { apicalypse, type Consts, constsOf, curlCode, fetchCode, kitCode, sentCode } from "./code";
 import { highlighter, inked } from "./code-block";
 import { enums } from "./enums";
-import { callHtml } from "./hanging";
+import { callHtml, cuts } from "./hanging";
 import { type InkLang, ink } from "./ink";
 import { opening } from "./opens";
 import { allEndpoints, fieldOf } from "./schema";
-
-const CHARS: Record<string, string> = { "&lt;": "<", "&gt;": ">", "&amp;": "&" };
-/**
- * A code as `class:text` parts, without its spaces. An expression inside a
- * template is left out: there shiki's theme colours the names it leaves plain
- * everywhere else.
- */
-function parts(html: string) {
-  const out: string[] = [];
-  let last = "";
-  const drawn = html.replace(/\$\{[^`]*?\}/g, "…");
-  for (const [, cls = "", inside, plain] of drawn.matchAll(
-    /<span class="t-(\w+)">([^<]*)<\/span>|([^<]+)/g,
-  )) {
-    const text = (inside ?? plain ?? "").replace(/&\w+;/g, (c) => CHARS[c] ?? c).replace(/\s/g, "");
-    if (!text) continue;
-    if (cls === last && out.length) out[out.length - 1] += text;
-    else out.push(`${cls}:${text}`);
-    last = cls;
-  }
-  return out;
-}
 
 test("the reference colours its code as the guides do", async () => {
   const h = await highlighter();
@@ -56,34 +34,20 @@ test("the reference colours its code as the guides do", async () => {
   ] as unknown as Parameters<typeof sentCode>[1];
   codes.push([sentCode("fetch", sent), "ts"], [sentCode("curl", sent), "sh"]);
   for (const [code, lang] of codes)
-    expect(parts(ink(code, lang))).toEqual(parts(inked(h, code, lang).join("\n")));
+    expect(code.split("\n").map((line) => ink(line, lang))).toEqual(inked(h, code, lang));
 });
 
 test("a call in a bubble has its language's colours", () => {
   const call = "where rating >= 80 & version_parent = null;";
-  expect(parts(callHtml(call, "apicalypse"))).toEqual(parts(ink(call, "apicalypse")));
-  expect(parts(callHtml(call, "apicalypse"))).not.toEqual(parts(callHtml(call, "ts")));
+  expect(callHtml(call, "apicalypse")).toBe(cuts(ink(call, "apicalypse"), "apicalypse"));
+  expect(callHtml(call, "apicalypse")).toContain('<span class="t-k">where</span>');
 });
 
 test("Apicalypse, which shiki does not know, has the same colours", () => {
-  expect(
-    parts(ink('fields name;\nwhere rating >= 80 & name ~ "a & b"*;\nsort rating desc;', "apicalypse")),
-  ).toEqual([
-    "k:fields",
-    ":name;",
-    "k:where",
-    ":rating",
-    "k:>=",
-    "n:80",
-    "k:&",
-    ":name",
-    "k:~",
-    's:"a&b"',
-    "k:*",
-    ":;",
-    "k:sort",
-    ":rating",
-    "k:desc",
-    ":;",
+  const code = 'fields name;\nwhere rating >= 80 & name ~ "a & b"*;\nsort rating desc;';
+  expect(ink(code, "apicalypse").split("\n")).toEqual([
+    '<span class="t-k">fields</span> name;',
+    '<span class="t-k">where</span> rating <span class="t-k">&gt;=</span> <span class="t-n">80</span> <span class="t-k">&amp;</span> name <span class="t-k">~</span> <span class="t-s">"a &amp; b"</span><span class="t-k">*</span>;',
+    '<span class="t-k">sort</span> rating <span class="t-k">desc</span>;',
   ]);
 });

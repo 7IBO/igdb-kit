@@ -85,12 +85,6 @@
   margin-left: 12px;
   font-size: 13px;
 }
-/* Whole on its line, with the bracket before it and the comma after it: an
-   inline-block leaves "(" alone at the end of a line. lib/md.ts gives it to
-   30 characters at most, which hold on a 320 px screen. */
-.prose .nb {
-  white-space: nowrap;
-}
 .prose th {
   font-weight: 400;
   color: var(--tx3);
