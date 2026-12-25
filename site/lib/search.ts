@@ -84,13 +84,11 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["React with Vite", "Next.js", "React Router"],
   ],
   [["nuxt", "nuxtjs", "vue", "vuejs", "nitro"], ["Nuxt"]],
-  [["svelte"], ["SvelteKit"]],
-  [["remix"], ["React Router"]],
-  [["expressjs"], ["Express"]],
-  [
-    ["env", "dotenv", "environment variable", "process env"],
-    ["The same file everywhere", "The key"],
-  ],
+  [["svelte", "sveltekit"], ["SvelteKit"]],
+  [["astro"], ["Astro"]],
+  [["remix", "react router"], ["React Router"]],
+  [["hono"], ["Hono"]],
+  [["express", "expressjs"], ["Express"]],
   [
     ["key", "api key", "client id", "client secret", "secret", "credentials", "login", "sign up"],
     ["Get a key", "Getting started"],
@@ -155,6 +153,10 @@ export const SAID: [typed: string[], titles: string[]][] = [
   [
     ["cloudflare", "cloudflare workers", "workers", "wrangler"],
     ["Cloudflare Workers", "Serverless"],
+  ],
+  [
+    ["env", "dotenv", "environment variable", "process env"],
+    ["The same file everywhere", "The key"],
   ],
   [["deploy", "hosting", "production", "go live", "launch"], ["In production"]],
   [
@@ -353,7 +355,7 @@ const PER = 6;
 const TOP = ["games", "platforms", "genres", "companies", "covers", "release_dates"];
 /** Words left out beside another: "igdb" is every page's, and "redis hosting" asks about Redis. */
 const JOIN = new Set(
-  "a an the all of by to in on for from with how what which are be can you do does i get is it my me and or not list find use igdb hosting example".split(
+  "a an the all of by to in on for from with how what which are be can you do does i get is it my me and or not list find use igdb hosting example examples".split(
     " ",
   ),
 );
@@ -569,8 +571,10 @@ function results(pool: Item[], text: string): { list: Item[]; whole: boolean } {
   const all = (list: Item[]) => ({ list, whole: true });
   const some = (list: Item[]) => ({ list, whole: false });
   const typed = text.toLowerCase().trim().replace(/^\./, "").replace(/\(.*$/, "").replace(/\s+/g, " ");
-  // "react.js" is React, and Next.js has the name of its page.
-  const w = pool.some((i) => read(i).title === typed) ? typed : typed.replace(/(\w)[. ]js$/, "$1");
+  // "solid.js" is solidjs where that name is known, or else its first word. Next.js is the title of a page.
+  const w = pool.some((i) => read(i).title === typed)
+    ? typed
+    : typed.replace(/(\w+)[. ]js$/, (_, x) => (answered(`${x}js`).length ? `${x}js` : x));
   if (!w)
     return all(
       KINDS.flatMap((k) =>

@@ -13,7 +13,7 @@ export type App = {
   /** What is installed beside igdb-kit. The page says the version of the first, unless it is no framework. */
   packages: string[];
   unversioned?: true;
-  /** The files that the page leaves to the starter. */
+  /** The files that the page leaves to the starter. Its home links to two games where the browser makes the next page. */
   starter: Record<string, string>;
   types: string;
   /** With the key in `.env`. */
@@ -25,6 +25,10 @@ export type App = {
   /** Its pages are made in the browser, at this port in development: they say themselves what went wrong. */
   inBrowser?: { port: number; none: string; failed: string };
 };
+
+/** A slug that no game has, and one that is asked for once IGDB fails. */
+export const NONE = "no-such-game-at-all";
+export const LATE = "not-asked-yet";
 
 const json = (what: unknown) => JSON.stringify(what, null, 2);
 const TYPED = ["typescript@6", "@types/node@22"];
@@ -69,6 +73,9 @@ export const APPS: Record<string, App> = {
     starter: {
       "nuxt.config.ts": 'export default defineNuxtConfig({ compatibilityDate: "2026-12-01" });',
       "app/app.vue": "<template><NuxtPage /></template>",
+      "app/pages/index.vue": `<template>
+  <p><NuxtLink to="/games/${NONE}">none</NuxtLink> <NuxtLink to="/games/${LATE}">late</NuxtLink></p>
+</template>`,
       "tsconfig.json": json({
         files: [],
         references: ["app", "server", "shared", "node"].map((of) => ({
@@ -106,6 +113,7 @@ export default defineConfig({ plugins: [sveltekit({ adapter: adapter() })] });`,
       "tsconfig.json": json({ extends: "$app/tsconfig", include: ["src", "vite.config.ts"] }),
       "src/app.html":
         '<!doctype html><html lang="en"><head>%sveltekit.head%</head><body>%sveltekit.body%</body></html>',
+      "src/routes/+page.svelte": `<a href="/games/${NONE}">none</a> <a href="/games/${LATE}">late</a>`,
     },
     types: "svelte-kit sync && svelte-check",
     dev: "vite dev --port 3000",
@@ -150,7 +158,8 @@ export const Layout = ({ children }: { children: React.ReactNode }) => (
   <html lang="en"><head><Meta /><Links /></head><body>{children}<Scripts /></body></html>
 );
 export default Outlet;`,
-      "app/routes/home.tsx": "export default () => <h1>Games</h1>;",
+      "app/routes/home.tsx": `import { Link } from "react-router";
+export default () => <p><Link to="/games/${NONE}">none</Link> <Link to="/games/${LATE}">late</Link></p>;`,
       "tsconfig.json": json({
         include: ["app", "vite.config.ts", ".react-router/types/**/*"],
         compilerOptions: {

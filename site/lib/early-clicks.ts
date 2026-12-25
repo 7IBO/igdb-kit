@@ -32,11 +32,14 @@ export function holdClicks() {
   addEventListener("click", hold, { capture: true, signal: stop.signal });
   window.releaseClicks = () => {
     stop.abort();
-    const pressed = [...held.values()];
+    const last = Math.max(...[...held.values()].map(({ at }) => at));
+    for (const [group, { button, at, rank }] of held) {
+      // Five seconds later the reader has gone on: a menu that opens then is a
+      // surprise. A tab counts from the last press, which it was chosen for.
+      if (performance.now() - (group ? last : at) > 5000) continue;
+      // On a phone, React has drawn again the buttons that open a sheet.
+      (button.isConnected ? button : alike(button)[rank])?.click();
+    }
     held.clear();
-    // Five seconds after the last one the reader has gone on: a menu that opens then is a surprise.
-    if (performance.now() - Math.max(...pressed.map(({ at }) => at)) > 5000) return;
-    // On a phone, React has drawn again the buttons that open a sheet.
-    for (const { button, rank } of pressed) (button.isConnected ? button : alike(button)[rank])?.click();
   };
 }

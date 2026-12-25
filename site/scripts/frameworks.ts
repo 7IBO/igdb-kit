@@ -11,13 +11,24 @@
 // data/frameworks.json and in the page. lib/frameworks.test.ts says when an
 // app is to be run again.
 import { type ChildProcess, spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
 
 import { guideFile, guideText } from "../lib/guides.ts";
-import { APPS, type App, filesOf, keyed, markOfApp, type Ran, written } from "./frameworks/apps.ts";
+import {
+  APPS,
+  type App,
+  filesOf,
+  keyed,
+  LATE,
+  markOfApp,
+  NONE,
+  type Ran,
+  written,
+} from "./frameworks/apps.ts";
 import { HOOK, openRelay, settings } from "./relay.ts";
 
 const GAME = { slug: "the-witcher-3-wild-hunt", name: "The Witcher 3: Wild Hunt" };
@@ -45,15 +56,15 @@ if (unknown) throw new Error(`No app is named ${unknown}: ${Object.keys(APPS).jo
 const relay = await openRelay();
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
 const at = mkdtempSync(path.join(tmpdir(), "frameworks-"));
-/** The app that is open: its shell, its server and what the server started are one group. */
-let opened: ChildProcess | undefined;
+/** The command that runs: its shell and all that it started are one group. */
+let running: ChildProcess | undefined;
 function close() {
   try {
-    if (opened?.pid) process.kill(-opened.pid, "SIGKILL");
+    if (running?.pid) process.kill(-running.pid, "SIGKILL");
   } catch {
     // It had stopped by itself.
   }
-  opened = undefined;
+  running = undefined;
 }
 process.on("exit", () => {
   close();
@@ -77,11 +88,23 @@ const known = (dir: string): Env => ({
   RELAY: relay.origin,
 });
 
+/** Starts a command, and gives the end of what it says. */
+function start(dir: string, command: string, env: Env) {
+  const child = spawn("sh", ["-c", command], { cwd: dir, env: env as NodeJS.ProcessEnv, detached: true });
+  running = child;
+  let said = "";
+  for (const from of [child.stdout, child.stderr])
+    from.on("data", (text) => {
+      said = `${said}${text}`.slice(-3_000);
+    });
+  return { child, said: () => said };
+}
 /** Runs a command to its end, and refuses one that fails. */
 async function run(dir: string, command: string, env: Env) {
-  const child = Bun.spawn(["sh", "-c", command], { cwd: dir, env, stderr: "pipe", timeout: 300_000 });
-  const said = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
-  if (await child.exited) throw new Error(`${command} failed\n${said.join("").slice(-3_000)}`);
+  const { child, said } = start(dir, command, env);
+  await Promise.race([once(child, "close"), Bun.sleep(300_000)]);
+  close();
+  if (child.exitCode !== 0) throw new Error(`${command} failed\n${said()}`);
 }
 
 /** Opens an address as a visitor does, and gives its page, with what goes wrong in it. */
@@ -115,14 +138,7 @@ async function visit(
       () => false,
     );
   if (await up()) throw new Error(`Something else answers at ${site}`);
-  const own = { ...known(dir), ...env } as NodeJS.ProcessEnv;
-  const child = spawn("sh", ["-c", command], { cwd: dir, env: own, detached: true });
-  opened = child;
-  let said = "";
-  for (const from of [child.stdout, child.stderr])
-    from.on("data", (text) => {
-      said += text;
-    });
+  const { child, said } = start(dir, command, { ...known(dir), ...env });
   try {
     const until = Date.now() + 60_000;
     while (!(await up())) {
@@ -139,16 +155,27 @@ async function visit(
     // Its scripts have run, and said what is wrong.
     await game.page.waitForLoadState("networkidle");
     if (game.wrong.length) throw new Error(`In the console: ${game.wrong.join("\n")}`);
-    const keys = `${[...relay.ids]} ${[...relay.secrets]}`;
-    if (keys !== `${key.id} ${key.secret}`)
-      throw new Error(`Its key is ${keys}, not ${key.id} ${key.secret}`);
+    // Not said here: another secret on this machine would be a true one.
+    if (`${[...relay.ids]} ${[...relay.secrets]}` !== `${key.id} ${key.secret}`)
+      throw new Error(`Its key is not the one of ${key.id}`);
 
     // Without a game, a page made on the server is read by its status, and one made in the browser by its text.
     const status = async (slug: string) => (await fetch(to(slug))).status;
     const says = async (slug: string, text: string) => (await open(to(slug))).page.getByText(text).waitFor();
-    const none = "no-such-game-at-all";
-    if (inBrowser) await says(none, inBrowser.none);
-    else if ((await status(none)) !== 404) throw new Error("No 404 for a game that does not exist");
+    /** From a link of its home, where the browser makes the next page: that page shows the error. */
+    const follow = async (slug: string, error: RegExp) => {
+      const { page } = await open(site);
+      await page.waitForLoadState("networkidle");
+      const link = page.locator(`a[href="/games/${slug}"]`);
+      if (!(await link.count())) return;
+      await page.evaluate(() => Object.assign(window, { same: true }));
+      await link.click();
+      await page.getByText(error).first().waitFor();
+      if (!(await page.evaluate(() => "same" in window))) throw new Error("The link loads its page anew");
+    };
+    if (inBrowser) await says(NONE, inBrowser.none);
+    else if ((await status(NONE)) !== 404) throw new Error("No 404 for a game that does not exist");
+    await follow(NONE, /404/);
 
     // The file keeps its answer for the next visitor.
     const before = relay.seen.length;
@@ -159,22 +186,23 @@ async function visit(
       if (inBrowser) return (await open(to(slug))).page.locator("h1").textContent();
       const res = await fetch(to(slug));
       if (!res.ok) throw new Error(`Ten at once: ${res.status} for ${slug}`);
-      return res.text();
+      // Its name alone: a page holds its own address too.
+      const text = await res.text();
+      return (/<h1.*?>([^<]+)/.exec(text) ?? /"name":"([^"]+)/.exec(text))?.[1];
     };
-    const together = new Set(await Promise.all(TEN.map(read)));
-    if (together.size < TEN.length) throw new Error(`Ten at once: ${together.size} answers`);
+    const ten = new Set(await Promise.all(TEN.map(read)));
+    if (ten.size < TEN.length || ten.has(undefined)) throw new Error(`Ten at once: ${[...ten]}`);
     // Ten clients of a Worker may go over IGDB's four a second: igdb-kit asks again.
     const wrong = relay.seen.find((status) => ![200, 429].includes(status));
     if (wrong) throw new Error(`IGDB answered ${wrong}`);
 
     // An IGDB that fails is no game that does not exist.
     relay.refuses = true;
-    const other = "not-asked-yet";
-    if (inBrowser) await says(other, inBrowser.failed);
-    else if ([200, 404].includes(await status(other)))
-      throw new Error("A failure of IGDB is not told as one");
+    if (inBrowser) await says(LATE, inBrowser.failed);
+    else if ([200, 404].includes(await status(LATE))) throw new Error("A failure of IGDB is not told as one");
+    await follow(LATE, /403|500|error/i);
   } catch (error) {
-    throw new Error(`${command}: ${error}\n${said.slice(-3_000)}`);
+    throw new Error(`${command}: ${error}\n${said()}`);
   } finally {
     close();
     for (const context of browser.contexts()) await context.close();

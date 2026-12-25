@@ -107,6 +107,7 @@ test("the title of a game asks IGDB for it, and finds no page by a piece of a wo
     "first_release_date",
     "igdb python example",
     "react.js",
+    "react-router",
     "environment variables",
   ])
     expect([text, find(pool, text).game]).toEqual([text, undefined]);
@@ -173,6 +174,13 @@ test("the questions of someone who arrives have their answer first", () => {
     ["remix", "React Router"],
     ["hono", "Hono"],
     ["express.js", "Express"],
+    ["solid.js", "Frameworks"],
+    // The name of a framework beside another word, and that of its package.
+    ["react-router", "React Router"],
+    ["react router loader", "React Router"],
+    ["sveltekit env", "SvelteKit"],
+    ["workers env", "Cloudflare Workers"],
+    ["astro vercel", "Astro"],
     ["tanstack start", "Frameworks"],
     [".env", "The same file everywhere"],
     ["environment variables", "The same file everywhere"],
