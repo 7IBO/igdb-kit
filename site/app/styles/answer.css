@@ -334,8 +334,8 @@ button.hv {
   }
 }
 /* The requests igdb-kit made, in order. A long line scrolls the list
-   sideways: the requests and their queries stay in place, and the one being
-   read stays on top of its answer. */
+   sideways: the requests stay in place, and the one being read stays on top
+   of its answer. */
 .sent ol {
   margin: 0;
   padding: 0;
@@ -367,7 +367,8 @@ button.hv {
     background: var(--s2);
   }
 }
-.sent-head .n {
+/* The same number over the request, in the code. */
+:is(.sent-head, .way-to) .n {
   flex: none;
   width: 20px;
   height: 20px;
@@ -436,6 +437,10 @@ button.hv {
      a summary is 2,000 px wide on a 360 px screen. */
   .sent ol {
     width: auto;
+  }
+  /* The line of the foot closes the list. */
+  .sent li:last-child {
+    border-bottom: 0;
   }
   .json .ln > :last-child {
     flex: 1 1 0;

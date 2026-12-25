@@ -7,11 +7,10 @@ import * as kit from "../../packages/igdb-kit/src/index.ts";
 import { BY_HAND } from "../lib/by-hand.ts";
 import { fetchCode } from "../lib/code.ts";
 import { DEMOS } from "../lib/demos.ts";
-import { ENUMS_INTRO } from "../lib/enums.ts";
-import { EXAMPLES } from "../lib/examples.gen.ts";
+import { EXAMPLES, GUIDES } from "../lib/examples.gen.ts";
 import { splitMultiquery } from "../lib/exchanges.ts";
-import { guides, guideText } from "../lib/guides.ts";
 import { fieldOf } from "../lib/schema.ts";
+import { guideCode } from "./guide-code.ts";
 import { endOf, namesOf } from "./named.ts";
 
 /** What code gives: the value it ends on, or the list of them, and each variable it names. */
@@ -48,24 +47,21 @@ export const kitScope = (igdb: kit.IGDBClient) => ({ ...kit, ...game, createIGDB
 
 /** The examples that Try it runs: those of the guides, then those of the functions. */
 export const NAMES = [...Object.keys(DEMOS), ...Object.keys(EXAMPLES).map((name) => `fn-${name}`)];
-/** The blocks of the guides, then that of the page of the enums. */
-export const blocks = Promise.all((await guides()).map((g) => guideText(g.slug))).then((all) =>
-  [...all, ENUMS_INTRO].flatMap((md) =>
-    [...md.matchAll(/```ts\n([\s\S]*?)```/g)].map(([, code = ""]) => code),
-  ),
-);
 /** igdb-kit's code, as the page shows it. */
 export async function codeOf(name: string) {
-  const find = DEMOS[name]?.find;
-  const code = find ? (await blocks).find((b) => b.includes(find)) : EXAMPLES[name.slice(3)]?.code;
+  const code = name in DEMOS ? await guideCode(name) : EXAMPLES[name.slice(3)]?.code;
   if (!code) throw new Error(`No code for ${name}`);
   return code;
 }
 /** What Try it runs for it. */
-export const triedOf = (name: string) => (DEMOS[name] ?? EXAMPLES[name.slice(3)])?.run;
+export const triedOf = (name: string) => GUIDES[name] ?? EXAMPLES[name.slice(3)]?.run;
 
-/** IGDB without a network: each query gets one row that has every field it asks for. */
-export function pretend() {
+/**
+ * IGDB without a network: each query gets one row that has every field it asks
+ * for, with `any` for the numbers it does not name. With `full`, the first page
+ * of a query that takes 500 rows has them all.
+ */
+export function pretend({ any = 7, full = false } = {}) {
   const asked: string[] = [];
   const send = async (url: string | URL | Request, init?: RequestInit) => {
     const path = /\/v4\/(.+)$/.exec(String(url))?.[1];
@@ -75,34 +71,42 @@ export function pretend() {
       .trim();
     // A request that asks for what is next holds the second it leaves at.
     asked.push(`${path} ${body}`.replace(/\b\d{10}\b/g, "now"));
+    const answer = (path: string, body: string) => {
+      if (path.endsWith("/count")) return { count: 1 };
+      const row = rowFor(path, body, any);
+      if (!full || !body.includes("limit 500;")) return { result: [row] };
+      const next = /\bid > \d|\boffset [1-9]/.test(body);
+      return { result: Array.from({ length: next ? 0 : 500 }, (_, i) => ({ ...row, id: i + 1 })) };
+    };
     const data =
       path === "multiquery"
-        ? splitMultiquery(body).map((q) => ({ name: q.name, ...answerTo(q.path, q.body) }))
-        : answerTo(path, body).result;
+        ? splitMultiquery(body).map((q) => ({ name: q.name, ...answer(q.path, q.body) }))
+        : answer(path, body).result;
     return Response.json(data ?? { count: 1 }, { headers: { "x-count": "1" } });
   };
   return { asked, fetch: send as typeof fetch };
 }
 type Row = { [field: string]: unknown };
-/** A row has the id asked for and the name looked up, 7 stands for any other number or text. */
-function answerTo(path: string, body: string): { result?: Row[]; count?: number } {
-  if (path.endsWith("/count")) return { count: 1 };
+/** A row has the id asked for and the name looked up. */
+function rowFor(path: string, body: string, any: number) {
   const [, name = "Nintendo Switch"] = /"([^"]+)"/.exec(body) ?? [];
   const words: Record<string, string> = { name, abbreviation: "PS5", alternative_name: "PS4" };
-  const row: Row = { id: Number(/\bwhere id = \(?(\d+)/.exec(body)?.[1] ?? 7) };
+  // igdb-kit reads the whole table of what stands under a series: its one row is under that of the examples.
+  const ids: Record<string, number> = { parent_collection: 106 };
+  const row: Row = { id: Number(/\bwhere id = \(?(\d+)/.exec(body)?.[1] ?? any) };
   for (const field of /fields ([^;]*)/.exec(body)?.[1]?.split(/\s*,\s*/) ?? []) {
     const through = field.split(".");
     let at = row;
     for (const [i, name] of through.entries()) {
       const { type, array } = fieldOf(path, through.slice(0, i + 1).join(".")) ?? {};
       const [before] = [at[name]].flat();
-      const linked = typeof before === "object" ? before : i < through.length - 1 && { id: 7 };
-      const own = type === "string" ? (words[name] ?? "7") : type === "boolean" || 7;
+      const linked = typeof before === "object" ? before : i < through.length - 1 && { id: any };
+      const own = type === "string" ? (words[name] ?? `${any}`) : type === "boolean" || (ids[name] ?? any);
       if (name !== "*") at[name] = array ? [linked || own] : linked || own;
       at = linked as Row;
     }
   }
-  return { result: [row] };
+  return row;
 }
 /**
  * The client the examples run on: no wait between its requests, and each query

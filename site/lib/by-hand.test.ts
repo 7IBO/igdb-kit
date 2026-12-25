@@ -7,6 +7,7 @@ import { codeErrors } from "../scripts/guide-app.ts";
 import { clientOn, codeOf, keyOf, kitScope, NAMES, pretend, run, triedOf } from "../scripts/hand-run.ts";
 import { BY_HAND } from "./by-hand";
 import { HANDS } from "./by-hand.gen";
+import { DEMOS } from "./demos";
 import { ENUMS_INTRO } from "./enums";
 import { guides } from "./guides";
 import { functionTopic, guide, render } from "./md";
@@ -23,13 +24,19 @@ const fetchOf = (name: string) => wayOf(name, "fetch")?.code ?? "";
 /** A request on one line, spaced in one way: what each writes is IGDB's same words. */
 const line = (request: string) => request.replace(/\s+/g, " ").replace(/, /g, ",").trim();
 /** The requests a code sends to a network where each query finds a row, and what it gives. */
-async function on(code: (network: typeof fetch) => Promise<unknown>) {
-  const { asked, fetch } = pretend();
+async function on(code: (network: typeof fetch) => Promise<unknown>, any?: number) {
+  const { asked, fetch } = pretend({ any });
   const given = await code(fetch);
-  return { asked: asked.map(line).toSorted(), given: JSON.stringify(plain(given)) };
+  return { asked: asked.map(line).toSorted(), given };
 }
-const hand = (name: string) =>
-  on(async (fetch) => (await run(fetchOf(name), { fetch }, BY_HAND[name]?.answer)).value);
+/** What an example's page shows: igdb-kit's code, then the one by hand. */
+const kit = (name: string, any?: number) =>
+  on(
+    async (fetch) => (await run(await codeOf(name), kitScope(clientOn(fetch)), DEMOS[name]?.answer)).value,
+    any,
+  );
+const hand = (name: string, any?: number) =>
+  on(async (fetch) => (await run(fetchOf(name), { fetch }, DEMOS[name]?.answer)).value, any);
 
 test("each example ran on IGDB as it is today, else: bun scripts/by-hand.ts", async () => {
   const today = await Promise.all(NAMES.map(async (name) => [name, await keyOf(name)]));
@@ -43,35 +50,53 @@ test("each example has a tab beside igdb-kit's, but those that say why not", () 
   expect(NAMES.filter((name) => !tabbed.includes(name)).toSorted()).toEqual(Object.keys(ALONE).toSorted());
 });
 
+const text = (given: unknown) => JSON.stringify(plain(given) ?? null);
+
 test("Try it runs the code its reader has, igdb-kit's and by hand", async () => {
-  for (const name of NAMES) {
-    const shown = await on(async (fetch) => (await run(await codeOf(name), kitScope(clientOn(fetch)))).value);
-    const tried = await on(async (fetch) => triedOf(name)?.(clientOn(fetch)));
-    expect([name, ...tried.asked]).toEqual([name, ...shown.asked]);
-  }
+  const same = (name: string, tried: typeof kit, shown: typeof kit) =>
+    Promise.all([tried(name), shown(name)]).then(([{ asked, given }, own]) => {
+      // Read in several parts, the answer names each by its text.
+      const many = Array.isArray(own.given) && !Array.isArray(plain(given));
+      const all = many ? Object.values(given as object) : given;
+      expect([name, asked, text(all)]).toEqual([name, own.asked, text(own.given)]);
+    });
+  for (const name of NAMES)
+    await same(name, () => on(async (fetch) => triedOf(name)?.(clientOn(fetch))), kit);
   expect(Object.keys(HANDS).toSorted()).toEqual(tabbed.filter((name) => KEPT[name]?.apart).toSorted());
-  for (const [name, tried] of Object.entries(HANDS))
-    expect([name, ...(await on(tried as never)).asked]).toEqual([name, ...(await hand(name)).asked]);
+  for (const [name, own] of Object.entries(HANDS)) await same(name, () => on(own as never), hand);
 });
 
 test("where one run answers for the two codes, each gives what is shown", async () => {
   for (const name of handed.filter((name) => !KEPT[name]?.apart)) {
-    const kit = await on(async (fetch) => triedOf(name)?.(clientOn(fetch)));
-    expect([name, await hand(name)]).toEqual([name, kit]);
+    const [mine, own] = [await hand(name), await kit(name)];
+    expect([name, mine.asked, text(mine.given)]).toEqual([name, own.asked, text(own.given)]);
   }
 });
 
-/** A request can hold the ids of the answer before it, IGDB's own on the page. */
+/** The ids of an answer before it, IGDB's own on the page, are not those of a pretended one. */
 const anyId = (request: string) => line(request).replace(/\d+(?:,\d+)*|\bnow\b/g, "7");
-const shownBy = (name: string) =>
-  (KEPT[name]?.sent ?? []).map(({ path, body }) => anyId(`${path} ${body}`)).toSorted();
+/**
+ * The requests that a code sends beside those its tab shows: word for word, but
+ * for the numbers of one that holds an answer before it. Another answer makes
+ * another request of that one.
+ */
+async function beside(name: string, code: typeof kit, as = (request: string) => request) {
+  const [one, other] = [await code(name, 7), await code(name, 8)].map(({ asked }) => asked.map(as));
+  const said = (request: string) =>
+    one?.includes(request) && other?.includes(request) ? request : anyId(request);
+  const shown = (KEPT[name]?.sent ?? []).map(({ path, body }) =>
+    line(`${path} ${body}`.replace(/\b\d{10}\b/g, "now")),
+  );
+  return { sent: (one ?? []).map(said).toSorted(), shown: shown.map(said).toSorted() };
+}
 
 test("Apicalypse shows each request of the code by hand, and none that is right for a day only", async () => {
-  for (const name of handed) {
-    const { asked } = await hand(name);
+  for (const name of handed)
     if (BY_HAND[name]?.only) expect([name, wayOf(name, "apicalypse")]).toEqual([name, undefined]);
-    else expect([name, ...asked.map(anyId)]).toEqual([name, ...shownBy(name)]);
-  }
+    else {
+      const { sent, shown } = await beside(name, hand);
+      expect([name, ...shown]).toEqual([name, ...sent]);
+    }
 });
 
 test("Apicalypse shows no request that is right for a day only", async () => {
@@ -103,26 +128,52 @@ test("Apicalypse shows no request that is right for a day only", async () => {
 
 test("else it shows igdb-kit's own, and says how they leave", async () => {
   for (const name of tabbed.filter((name) => !handed.includes(name))) {
-    const code = await codeOf(name);
-    const sent = async (grouped: boolean) =>
-      (await on((fetch) => run(code, kitScope(clientOn(fetch, undefined, { grouped }))))).asked;
-    const alone = (await sent(false)).map((request) => {
+    const { sent, shown } = await beside(name, kit, (request) => {
       const [, path = "", body = ""] = /^(\S+) (.*)$/.exec(request) ?? [];
-      return anyId(`${path} ${written(path, body)}`);
+      return line(`${path} ${written(path, body)}`);
     });
     // An answer of IGDB can go on for pages, each asked for like the first.
-    const first = shownBy(name).filter((request) => !request.includes(" offset "));
-    const more = alone.filter((request) => !first.includes(request));
-    expect([name, ...first]).toEqual([
-      name,
-      ...alone.filter((request) => first.includes(request)).toSorted(),
-    ]);
-    const requests = (await sent(true)).length;
-    const how =
-      requests === alone.length ? "one by one" : requests > 1 ? "in fewer requests" : "in one request";
+    const first = shown.filter((request) => !request.includes(" offset "));
+    const more = sent.filter((request) => !first.includes(request));
+    expect([name, ...first]).toEqual([name, ...sent.filter((request) => first.includes(request))]);
+    const grouped = pretend();
+    await run(await codeOf(name), kitScope(clientOn(grouped.fetch, undefined, { grouped: true })));
+    const leave = grouped.asked.length;
+    const how = leave === sent.length ? "one by one" : leave > 1 ? "in fewer requests" : "in one request";
     // A search that finds little, as here, asks other tables too.
-    if (more.length) expect(code).toContain("searchAll(");
+    if (more.length) expect(await codeOf(name)).toContain("searchAll(");
     else expect([name, KEPT[name]?.own]).toEqual([name, how]);
+    const all = KEPT[name]?.sent?.length ?? 0;
+    expect([name, wayOf(name, "apicalypse")?.note]).toEqual([
+      name,
+      all === 1 || KEPT[name]?.own === "one by one"
+        ? undefined
+        : `igdb-kit sends ${all === 2 ? "both" : `the ${all}`} ${KEPT[name]?.own}`,
+    ]);
+  }
+});
+
+test("a code by hand that stops at 500 rows says so, where igdb-kit reads on", async () => {
+  for (const name of handed) {
+    const sends = async (full: boolean) => {
+      const { asked, fetch } = pretend({ full });
+      await run(await codeOf(name), kitScope(clientOn(fetch)));
+      return asked.length;
+    };
+    const readsOn = fetchOf(name).includes("limit 500;") && (await sends(true)) > (await sends(false));
+    const note = wayOf(name, "fetch")?.note ?? "";
+    expect([name, note.includes("500") && /igdb-kit.* reads (on|the next)/.test(note)]).toEqual([
+      name,
+      readsOn,
+    ]);
+  }
+});
+
+test("what Copy takes of Apicalypse is a request IGDB reads, or refuses", async () => {
+  // A comment at its head makes IGDB answer ten rows that nobody asked for, and say nothing.
+  for (const name of tabbed) {
+    const code = wayOf(name, "apicalypse")?.code ?? "";
+    expect([name, /^\s*(\/\/|#|\/\*)/m.test(code)]).toEqual([name, false]);
   }
 });
 
@@ -173,16 +224,16 @@ test("a call asked twice costs what the page of cache() says, with igdb-kit and 
     await byHand(`await Promise.all([${call}, ${call}]);`),
   ]).toEqual(said);
 
-  const kit = async (calls: (get: () => Promise<unknown>) => Promise<unknown>) => {
+  const withKit = async (calls: (get: () => Promise<unknown>) => Promise<unknown>) => {
     const { asked, fetch } = pretend();
     const igdb = clientOn(fetch);
     await calls(async () => triedOf(cached)?.(igdb));
     return asked.length;
   };
-  const first = await kit((get) => get());
+  const first = await withKit((get) => get());
   // The fastest of many: another program can slow one down.
   let ms = Number.POSITIVE_INFINITY;
-  const more = await kit(async (get) => {
+  const more = await withKit(async (get) => {
     await get();
     for (let i = 0; i < 50; i++) {
       const from = performance.now();
@@ -190,7 +241,7 @@ test("a call asked twice costs what the page of cache() says, with igdb-kit and 
       ms = Math.min(ms, performance.now() - from);
     }
   });
-  expect([first, more - first, await kit((get) => Promise.all([get(), get()]))]).toEqual(said);
+  expect([first, more - first, await withKit((get) => Promise.all([get(), get()]))]).toEqual(said);
   expect(ms).toBeLessThan(1);
 });
 

@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { HANDS } from "./by-hand.gen";
 import { DEMOS, demoFor } from "./demos";
 import { ENUMS_INTRO } from "./enums";
-import { EXAMPLES } from "./examples.gen";
+import { EXAMPLES, GUIDES } from "./examples.gen";
 import { functionTopic } from "./md";
 import { TOPICS } from "./topics";
 
@@ -43,9 +44,10 @@ test("Try it runs each query of the guides that can be run", () => {
 test("no example the docs server runs touches webhooks", () => {
   const code = [
     ...Object.values(EXAMPLES).map((x) => x.code),
-    ...Object.values(DEMOS).map((x) => `${x.find}${x.run}`),
+    ...[...Object.values(GUIDES), ...Object.values(HANDS)].map(String),
   ];
   expect(code.filter((text) => /webhook/i.test(text))).toEqual([]);
+  expect(Object.keys(GUIDES)).toEqual(Object.keys(DEMOS));
 });
 
 test("the example of a function runs from its page, and is its own", async () => {

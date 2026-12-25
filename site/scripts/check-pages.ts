@@ -398,6 +398,17 @@ async function tabs(browser: Browser) {
       .waitFor({ timeout: 5000 })
       .catch(() => problems.push(`an answer under Apicalypse does not say ${what}`));
   }
+  // Of several requests, the last one's answer is shown first. Another one opens where it is pressed.
+  const heads = own.locator(".sent-head");
+  const opened = () => heads.evaluateAll((all) => all.map((h) => h.getAttribute("aria-expanded")).join());
+  if ((await opened()) !== "false,true") problems.push(`of two requests, those shown: ${await opened()}`);
+  await heads.nth(0).click();
+  await heads.nth(1).scrollIntoViewIfNeeded();
+  const pressed = async () => (await heads.nth(1).boundingBox())?.y ?? 0;
+  const held = await pressed();
+  await heads.nth(1).click();
+  if ((await opened()) !== "false,true" || Math.abs((await pressed()) - held) > 1)
+    problems.push("a request leaves the finger that presses it");
   await page.locator('a[href="/functions/query"]').first().dispatchEvent("click");
   await page.locator("h1", { hasText: "Building a query" }).waitFor();
   await on("apicalypse", "on the next page");

@@ -67,20 +67,13 @@ export function asShown<T extends { path: string; body: string }>(demo: string, 
 export type Way = {
   id: "fetch" | "apicalypse";
   name: string;
+  /** What Copy takes. */
   code: string;
   /** Said under the code. */
   note?: string;
-  /** Where the request goes, over its body. */
-  to?: string;
+  /** In Apicalypse, the requests that the code holds: each is shown under where it goes. */
+  requests?: { path: string; body: string }[];
 };
-
-/** What igdb-kit does more with its own requests, which are all that Apicalypse shows. */
-function unread(demo: string, sent: number, own: Kept["own"]) {
-  if (sent > 1)
-    return `IGDB answers each one apart. igdb-kit ${own === "one by one" ? "" : `sends the ${sent} ${own} and `}joins their rows`;
-  const [, name] = /^fn-(?:\w+\.)?(\w+)/.exec(demo) ?? [];
-  return `IGDB gives its rows as they are. ${name ? `${name}()` : "igdb-kit"} reads them for you`;
-}
 
 /** The same request without igdb-kit. */
 export function waysOf(demo = ""): Way[] {
@@ -99,10 +92,12 @@ export function waysOf(demo = ""): Way[] {
           {
             id: "apicalypse",
             name: "Apicalypse",
-            ...(second
-              ? { code: sentCode("apicalypse", sent) }
-              : { code: first.body, to: `POST /${first.path}` }),
-            note: own && unread(demo, sent.length, own),
+            requests: sent,
+            code: second ? sentCode("apicalypse", sent) : first.body,
+            note:
+              second && own && own !== "one by one"
+                ? `igdb-kit sends ${sent.length > 2 ? `the ${sent.length}` : "both"} ${own}`
+                : undefined,
           } as const,
         ]
       : []),

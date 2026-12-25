@@ -24,35 +24,39 @@ const runOf = (demo: string, block: HTMLElement | null, way?: string) =>
 /** A multiquery written by hand holds several. */
 const queries = ({ sent }: Answer) =>
   sent.reduce((n, { path, rows }) => n + (path === "multiquery" ? rows : 1), 0);
-/** The rows of an answer, igdb-kit's or IGDB's to one request, then the requests it took. */
-const facts = (a: Answer, { data, rows }: { data?: unknown; rows?: number } = a) =>
-  [
+/** Whose rows are counted: in Apicalypse, where IGDB's answer is all there is, that of the one request. */
+const counted = (a: Answer, way?: string): { data?: unknown; rows?: number } => {
+  if (way !== "apicalypse") return a;
+  // Several say theirs beside each. Those of a multiquery are not rows, nor is what tells an error.
+  const [one, more] = a.sent;
+  return !one || more || one.path === "multiquery" || one.status >= 400 ? {} : one;
+};
+/** The rows of the answer that the code shown gives, then the requests it took. */
+const facts = (a: Answer, way?: string) => {
+  const { data, rows } = counted(a, way);
+  return [
     Array.isArray(data) ? plural(rows ?? data.length, "row") : "",
     a.sent.length ? requests(a.calls, queries(a)) : "",
   ].filter(Boolean);
+};
 const wrong = ({ error }: Answer) => error && `${error.name}: ${error.message}`;
 
 /**
  * What the code shown gave. Apicalypse gives nothing but IGDB's answer to each
  * request, drawn as the others' where one request has it all.
  */
-function Out({ a, part, way }: { a: Answer; part?: string; way?: string }) {
+function Out({ a, of, way }: { a: Answer; of?: string; way?: string }) {
   const [open, setOpen] = useState<number | null>(null);
   const { el, hov } = useTip();
   const raw = way === "apicalypse";
-  const first = part && (
-    <code className="note font-mono" {...hov("The answer to the first example of the block")}>
-      {part}
+  const variable = of && (
+    <code className="note font-mono" {...hov("What this variable holds")}>
+      {of}
     </code>
   );
   const listed = raw && a.sent.length > 1;
   const alone = raw && !listed ? a.sent[0] : undefined;
-  const status = a.sent.at(-1)?.status ?? 200;
   const grouped = a.sent.some((e) => e.grouped);
-  // Sent together, the first is the one the others add to. Else the last asks for what those before found.
-  const opened = open ?? (grouped ? 0 : a.sent.length - 1);
-  // Those of several requests are said beside each, those of a multiquery are not rows.
-  const rowsOf = listed || alone?.path === "multiquery" ? {} : status < 400 ? alone : undefined;
   const details = (
     <Sheet
       of={[...callRows(traceOf(a.calls)), grouped && ["Grouped", "several queries in one multiquery"]]}
@@ -62,7 +66,8 @@ function Out({ a, part, way }: { a: Answer; part?: string; way?: string }) {
     <>
       {el}
       {listed ? (
-        <SentList sent={a.sent} open={opened} onOpen={(i) => setOpen(i ?? -1)} />
+        // The last one first, under the names of them all.
+        <SentList sent={a.sent} open={open ?? a.sent.length - 1} onOpen={(i) => setOpen(i ?? -1)} />
       ) : a.error && !alone ? (
         <div className="px-4 py-3 text-destructive">{wrong(a)}</div>
       ) : (
@@ -72,11 +77,11 @@ function Out({ a, part, way }: { a: Answer; part?: string; way?: string }) {
       )}
       {a.sent.length > 0 && (
         <div className="panel-foot resp-foot">
-          {alone && status >= 400 && <span className="status">{status}</span>}
+          {alone && alone.status >= 400 && <span className="status">{alone.status}</span>}
           <span className="note sum" {...hov(details)}>
-            <Facts of={facts(a, rowsOf)} />
+            <Facts of={facts(a, way)} />
           </span>
-          {first}
+          {!raw && variable}
         </div>
       )}
     </>
@@ -105,7 +110,7 @@ function Shown({ runs, demo, box }: { runs: Runs; demo: string; box: HTMLElement
           )}
         </div>
       ) : (
-        <Out key={shown.run} a={shown.got} part={box.dataset.part} way={shown.way} />
+        <Out key={shown.run} a={shown.got} of={box.dataset.of} way={shown.way} />
       )}
     </div>
   );
@@ -118,6 +123,7 @@ export function useRuns(root: React.RefObject<HTMLElement | null>) {
   const [said, setSaid] = useState("");
   const way = useWay();
   const boxOf = (demo: string) => root.current?.querySelector<HTMLElement>(`[data-out="${demo}"]`);
+  const blockOf = (demo: string) => boxOf(demo)?.closest<HTMLElement>(".codeblock") ?? null;
   const demos = [...new Set(Object.keys(runs).map((run) => run.replace(HAND, "")))];
   const start = (run: string) => {
     setSaid("Running");
@@ -127,12 +133,13 @@ export function useRuns(root: React.RefObject<HTMLElement | null>) {
     const got = await ask(`/api/run/${run}`).catch((e) => (e instanceof Failure ? e : new Failure()));
     setRuns((all) => ({ ...all, [run]: { got, busy: false } }));
     const problem = got instanceof Failure ? got.message : wrong(got);
-    setSaid(problem ? `Failed: ${problem}` : `Answered: ${facts(got as Answer).join(", ") || "done"}`);
+    const shown = wayOf(blockOf(run.replace(HAND, "")), chosenWay());
+    setSaid(problem ? `Failed: ${problem}` : `Answered: ${facts(got as Answer, shown).join(", ") || "done"}`);
   };
   // An example that ran under one tab runs under the next one chosen, where that is another run.
   useEffect(() => {
     for (const demo of demos) {
-      const block = boxOf(demo)?.closest<HTMLElement>(".codeblock") ?? null;
+      const block = blockOf(demo);
       const run = runOf(demo, block, wayOf(block, way));
       if (runs[run]) continue;
       start(run);

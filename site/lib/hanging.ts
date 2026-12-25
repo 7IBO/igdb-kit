@@ -11,8 +11,11 @@ const TEXT = 30;
 const textOf = (html: string) => html.replace(/<[^>]*>/g, "").replace(/&\w+;/g, "&");
 const whole = (html: string) => `<span class="cs">${html}</span>`;
 
-/** What closes a line is never alone on the next one: a bracket, the \ of a shell, the () of a Map<string, Game>(). */
-const END = /(?:(?<=\S) (?:[^\s<>&]|&\w+;){1,3}|&gt;\(\);?| <span class="t-k">\\<\/span>)$/;
+/**
+ * What closes a line is never alone on the next one: a bracket, the }[]; of a
+ * type, the \ of a shell, the () of a Map<string, Game>().
+ */
+const END = /(?:(?<=\S) (?:(?:[^\s<>&]|&\w+;){1,3}|\}\[\][;)]*)|&gt;\(\);?| <span class="t-k">\\<\/span>)$/;
 /** A quoted text, with the "from" of an import or the f of Python before it, and what closes after it. */
 const QUOTED =
   /(<span class="t-k">(?:from<\/span> |f<\/span>))?(<span class="t-s">(["'`])(?:<[^>]*>|\\.|(?!\3)[^<\\])*\3<\/span>)(?:[,)\];:]|<span class="t-p">[^<]*<\/span>)*(?:<span class="nb">.*$)?/g;
@@ -26,11 +29,14 @@ const LONG = /(\w{12,}_)(?=\w{10,})/g;
 /** The dashes of --env stay with it, and those of igdb-kit. */
 const DASHED = /(?<![^\s>])[\w@/.-]+-[\w@/.=-]+/g;
 
+/** A line of a text of several lines, which opens on no quote: a query in the code by hand. */
+const WITHIN = /(?<=<span class="t-s">)[^<"'`]+(?=<\/span>)/g;
+
 /** A call goes on before a dot, or "norma" ends one line and "lly" begins the next. */
 const atDots = (html: string) =>
   `>${html}<`
     .replace(
-      />(?!https?:)([^<"'`]*)</g,
+      /(?<!"t-s")>(?!https?:)([^<"'`]*)</g,
       (_, t: string) =>
         `>${t
           .replace(/(?<=\w\w|[)\]])\.(?=[A-Za-z_]|$)/g, "<wbr>.")
@@ -53,7 +59,7 @@ export function cuts(html: string, lang: string) {
   let held = html.replace(END, '<span class="nb">$&</span>').replace(/=(?:<\/span>)?(?=[$\w])/g, "$&<wbr>");
   if (lang === "sh")
     held = held.replace(DASHED, (word) => (word.length > NAME ? word : `<span class="nb">${word}</span>`));
-  const line = (["sh", "apicalypse"].includes(lang) ? held : atDots(held)).replace(
+  const line = (["sh", "apicalypse"].includes(lang) ? held : atDots(held).replace(WITHIN, longPaths)).replace(
     ADDRESS,
     (_, start: string, host: string, rest: string) =>
       start + host.replaceAll(".", "<wbr>.") + rest.replace(/\/(?=\w|$)/g, "/<wbr>"),

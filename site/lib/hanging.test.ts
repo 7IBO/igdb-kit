@@ -3,8 +3,8 @@ import { highlighter, inked } from "./code-block";
 import { cuts } from "./hanging";
 
 // Where a line may be cut: ¦ inside a name, ⟦ before what the next line holds
-// whole, ‹ before what is never alone there.
-const LINES: [string, string][] = [
+// whole, ‹ before what is never alone there. The third is the line before it.
+const LINES: [string, string, string?][] = [
   // An address starts a line, with the f of Python, and goes on after a slash.
   ["ts", 'const res = await fetch(⟦"https://api¦.igdb¦.com/¦v4/¦games",‹ {'],
   ["python", '  ⟦f"https://api¦.igdb¦.com/¦v4/¦{endpoint}",'],
@@ -15,6 +15,7 @@ const LINES: [string, string][] = [
   ["ts", 'import { WebsiteType } ⟦from "igdb-kit";'],
   ["ts", 'await igdb¦.games¦.select("name", "cover.image_id");'],
   ["ts", "const games = new Map<string, Game‹>();"],
+  ["ts", "const rows = (await res¦.json()) as { id: number; name: string‹ }[];"],
   // A long call is cut at its dots, then at its bracket, and process.env never.
   ["ts", "await igdb¦.games¦.findByExternalIds(¦ExternalGameSource¦.Steam, uids);"],
   ["ts", '⟦"Client-ID": process.env¦.TWITCH_CLIENT_ID,'],
@@ -27,6 +28,7 @@ const LINES: [string, string][] = [
   ["ts", '  ⟦"game_localizations¦.cover¦.image_id",'],
   ["ts", "const ratings = await igdb¦⟦.age_rating_content_¦descriptions"],
   ["apicalypse", "fields name, cover.image_id, ⟦external_games¦.external_game_source;"],
+  ["ts", "fields name, cover.image_id, ⟦external_games¦.external_game_source;", "body: `"],
 ];
 const seen = (html: string) =>
   html
@@ -39,6 +41,8 @@ const seen = (html: string) =>
 
 test("a line of code is cut where a reader would cut it", async () => {
   const h = await highlighter();
-  for (const [lang, line] of LINES)
-    expect(seen(cuts(inked(h, line.replace(/[¦⟦‹]/g, ""), lang)[0] as string, lang))).toBe(line);
+  for (const [lang, line, before] of LINES) {
+    const code = [before ?? [], line.replace(/[¦⟦‹]/g, "")].flat().join("\n");
+    expect(seen(cuts(inked(h, code, lang).at(-1) as string, lang))).toBe(line);
+  }
 });

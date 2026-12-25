@@ -4,8 +4,7 @@
 // `?by=hand` runs the code shown beside it instead, where the two differ in
 // what they ask or in what they give.
 import { HANDS } from "@/lib/by-hand.gen";
-import { DEMOS } from "@/lib/demos";
-import { EXAMPLES } from "@/lib/examples.gen";
+import { EXAMPLES, GUIDES } from "@/lib/examples.gen";
 import type { Exchange } from "@/lib/exchanges";
 import { answer, refuse } from "@/lib/kit-client";
 import { plain } from "@/lib/plain";
@@ -29,14 +28,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ dem
         ),
       { example: `${demo}?by=hand`, inOrder },
     );
-  const of = demo.startsWith("fn-") ? EXAMPLES : DEMOS;
-  const name = demo.replace(/^fn-/, "");
-  const d = Object.hasOwn(of, name) ? of[name] : undefined;
-  if (!d) return refuse(404, "Unknown example", "Only the examples of these docs run here.");
+  const name = demo.slice(3);
+  const run = demo.startsWith("fn-")
+    ? Object.hasOwn(EXAMPLES, name) && EXAMPLES[name]?.run
+    : Object.hasOwn(GUIDES, demo) && GUIDES[demo];
+  if (!run) return refuse(404, "Unknown example", "Only the examples of these docs run here.");
   // The one about the cache shows what the runs before it kept.
   return answer(
     request,
-    async (igdb) => plain(await d.run(igdb)),
+    async (igdb) => plain(await run(igdb)),
     CACHED.includes(demo) ? {} : { example: demo, inOrder },
   );
 }

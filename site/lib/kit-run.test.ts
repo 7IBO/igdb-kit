@@ -2,7 +2,7 @@
 // igdb-kit's (toRequest). They must be the same text for every operator.
 import { describe, expect, test } from "bun:test";
 import { createIGDB } from "../../packages/igdb-kit/src/index.ts";
-import { apicalypse, type Consts, constsOf, EMPTY_BODY, readable, sentCode } from "./code";
+import { apicalypse, type Consts, constsOf, readable, sentCode } from "./code";
 import { kitQuery } from "./kit-run";
 import { opsFor } from "./ops";
 import type { Cond, QueryState } from "./query";
@@ -102,7 +102,17 @@ describe("sentCode", () => {
     );
     expect(bodies).toEqual([words, fed]);
   });
-  test("an empty body says what IGDB does with it", () => {
-    expect(sentCode("apicalypse", sent)).toContain(EMPTY_BODY);
+  test("Apicalypse has each request under where it goes, and no comment, which IGDB would answer beside the point", () => {
+    expect(sentCode("apicalypse", sent)).toBe(`POST /franchises
+fields id;
+where name ~ "The Witcher";
+limit 500;
+
+POST /games
+fields name;
+where franchises = (452);
+limit 10;
+
+POST /games/count`);
   });
 });

@@ -7,6 +7,7 @@ import type { Exchange } from "@/lib/exchanges";
 import { answered, count } from "@/lib/summary";
 import { Breaks, Facts } from "../breaks";
 import { Chevron } from "./icons";
+import { inPlace } from "./in-place";
 import { type JsonTools, JsonView } from "./json";
 
 /** IGDB's answer to one request, and how much of it the page leaves out. */
@@ -50,7 +51,12 @@ export function SentList({
               type="button"
               className="sent-head"
               aria-expanded={open === i}
-              onClick={() => onOpen(open === i ? null : i)}
+              onClick={({ currentTarget: head }) =>
+                inPlace(head, () => onOpen(open === i ? null : i), {
+                  row: head.closest("li"),
+                  box: head.closest(".sent"),
+                })
+              }
             >
               <span className="n">{i + 1}</span>
               <span className="what">

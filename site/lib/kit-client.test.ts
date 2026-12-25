@@ -4,7 +4,9 @@ import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { GET as health } from "../app/api/health/route";
 import { POST } from "../app/api/query/route";
 import { POST as runExample } from "../app/api/run/[demo]/route";
+import { pretend } from "../scripts/hand-run.ts";
 import { answer, CHECKED_MS, docsKeyTaken, REFUSED_MS, runClient } from "./kit-client";
+import { CACHED, KEPT } from "./ways";
 
 const env = { ...process.env };
 const NAMES = ["CLIENT_ID", "CLIENT_SECRET", "TWITCH_CLIENT_ID"];
@@ -124,7 +126,7 @@ const press = async (demo: string, headers = {}, by = "") => {
     headers: { "x-forwarded-for": "192.0.2.7", ...headers },
   });
   const res = await runExample(request, { params: Promise.resolve({ demo }) });
-  return (await res.json()) as { data: unknown; sent: unknown[]; calls: { cached: boolean }[] };
+  return (await res.json()) as { data: unknown; sent: { path: string }[]; calls: { cached: boolean }[] };
 };
 /** The requests to IGDB so far, or to one of its endpoints. */
 const toIgdb = (path = "") =>
@@ -173,9 +175,29 @@ test("an example that failed is asked again", async () => {
   expect(await press("fn-Query.limit")).toHaveProperty("data");
 });
 
-test("the example of cache() finds what the run before it kept", async () => {
-  await press("fn-Query.cache");
-  expect((await press("fn-Query.cache")).calls.map((c) => c.cached)).toEqual([true]);
+test("the examples of cache() find what the run before them kept", async () => {
+  for (const demo of CACHED) {
+    await press(demo);
+    expect([demo, ...(await press(demo)).calls.map((c) => c.cached)]).toEqual([demo, true]);
+  }
+});
+
+test("the requests of a run stand in the order of the code over them", async () => {
+  const { fetch: send } = pretend();
+  const slowGames = async (url: string, init: RequestInit) => {
+    if (url.endsWith("/games")) await Bun.sleep(20);
+    return send(url, init);
+  };
+  network.mockImplementation(slowGames as typeof fetch);
+  // By hand two leave together, and the first is the last answered. igdb-kit groups them in its own order.
+  for (const [demo, by] of [
+    ["together", "?by=hand"],
+    ["match", ""],
+  ] as const)
+    expect([demo, ...(await press(demo, {}, by)).sent.map(({ path }) => path)]).toEqual([
+      demo,
+      ...(KEPT[demo]?.sent ?? []).map(({ path }) => path),
+    ]);
 });
 
 test("a query too long, or that names too many values, is refused before it runs", async () => {

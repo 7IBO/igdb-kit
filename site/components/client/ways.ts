@@ -1,7 +1,7 @@
 "use client";
 import { useLayoutEffect, useSyncExternalStore } from "react";
-import { flushSync } from "react-dom";
 import { chooseWay, chosenWay, markWays, watchWay } from "@/lib/way";
+import { inPlace } from "./in-place";
 
 /** The code the reader chose, kept from page to page. */
 export const useWay = () => useSyncExternalStore(watchWay, chosenWay, () => "kit");
@@ -15,12 +15,8 @@ export function useWays() {
   const way = useWay();
   // biome-ignore lint/correctness/useExhaustiveDependencies: the choice is read on the page's root
   useLayoutEffect(markWays, [way]);
-  const choose = (tab: HTMLElement) => {
-    // The examples above change too: the one under the pointer stays where it is.
-    const { top } = tab.getBoundingClientRect();
-    flushSync(() => chooseWay(tab.dataset.tab ?? "kit"));
-    scrollBy({ top: tab.getBoundingClientRect().top - top, behavior: "instant" });
-  };
+  // The examples above change too.
+  const choose = (tab: HTMLElement) => inPlace(tab, () => chooseWay(tab.dataset.tab ?? "kit"));
   const move = (e: React.KeyboardEvent) => {
     // Alt and an arrow is the browser's way back.
     const step =

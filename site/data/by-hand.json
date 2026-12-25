@@ -73,7 +73,7 @@
     "own": "one by one"
   },
   "banner": {
-    "key": "776526812637",
+    "key": "bc6261c9cb86",
     "sent": [
       {
         "path": "games",
@@ -253,37 +253,17 @@
     "apart": true
   },
   "family": {
-    "key": "3067ced38365",
+    "key": "9fb932ba0b8e",
     "sent": [
       {
-        "path": "games",
-        "body": "fields name, cover.image_id, game_type, parent_game, version_parent, version_title;\nwhere id = 1942;\nlimit 1;"
-      },
-      {
-        "path": "games",
-        "body": "fields bundles.name, bundles.cover.image_id, bundles.first_release_date;\nwhere id = 1942;\nlimit 1;"
-      },
-      {
-        "path": "games",
-        "body": "fields name, cover.image_id, first_release_date;\nwhere version_parent = (1942);\nsort id asc;\nlimit 500;"
-      },
-      {
-        "path": "games",
-        "body": "fields name, cover.image_id, game_type, first_release_date;\nwhere parent_game = (1942);\nsort id asc;\nlimit 500;"
-      },
-      {
-        "path": "games",
-        "body": "fields name, cover.image_id, first_release_date;\nwhere bundles = (1942);\nsort id asc;\nlimit 500;"
-      },
-      {
-        "path": "collection_memberships",
-        "body": "fields type, collection.name, game.name, game.cover.image_id, game.first_release_date;\nwhere collection.games = (1942);\nsort id asc;\nlimit 500;"
+        "path": "multiquery",
+        "body": "query games \"game\" {\n  fields name, cover.image_id, game_type.type,\n    parent_game, version_parent, version_title,\n    bundles.name, bundles.cover.image_id, bundles.first_release_date;\n  where id = 1942;\n};\nquery games \"editions\" {\n  fields name, cover.image_id, first_release_date;\n  where version_parent = 1942;\n  limit 500;\n};\nquery games \"children\" {\n  fields name, cover.image_id, first_release_date, game_type.type;\n  where parent_game = 1942 & version_parent != 1942;\n  limit 500;\n};\nquery games \"contents\" {\n  fields name, cover.image_id, first_release_date;\n  where bundles = (1942);\n  limit 500;\n};\nquery collection_memberships \"members\" {\n  fields type, collection.name, game.name, game.cover.image_id, game.first_release_date;\n  where collection.games = (1942);\n  sort type asc;\n  limit 500;\n};"
       }
     ],
-    "own": "in one request"
+    "apart": true
   },
   "catalog": {
-    "key": "4afd6ffca942",
+    "key": "8f1c1deda19a",
     "sent": [
       {
         "path": "collection_relations",
@@ -388,14 +368,14 @@
     ]
   },
   "fn-artworkType": {
-    "key": "60c49af33f37",
+    "key": "a0d9456ee7b7",
     "sent": [
       {
         "path": "games",
-        "body": "fields artworks.artwork_type, artworks.image_type;\nwhere id = 1942;\nlimit 1;"
+        "body": "fields artworks.image_type, artworks.artwork_type;\nwhere id = 1942;"
       }
     ],
-    "own": "one by one"
+    "apart": true
   },
   "fn-and": {
     "key": "d0e5cf0aca41",
@@ -438,24 +418,24 @@
     "own": "one by one"
   },
   "fn-alternativeTitles": {
-    "key": "50b70d944b9a",
+    "key": "6173e767deb7",
     "sent": [
       {
         "path": "games",
-        "body": "fields alternative_names.name, alternative_names.comment;\nwhere id = 1020;\nlimit 1;"
+        "body": "fields alternative_names.name, alternative_names.comment;\nwhere id = 1020;"
       }
     ],
-    "own": "one by one"
+    "apart": true
   },
   "fn-companies": {
-    "key": "85b7bb4fe469",
+    "key": "da6b27228de2",
     "sent": [
       {
         "path": "games",
-        "body": "fields involved_companies.company.name, involved_companies.developer, involved_companies.publisher, involved_companies.porting, involved_companies.supporting;\nwhere id = 1942;\nlimit 1;"
+        "body": "fields involved_companies.company.name, involved_companies.developer;\nwhere id = 1942;"
       }
     ],
-    "own": "one by one"
+    "apart": true
   },
   "fn-eventTime": {
     "key": "ce288e944df9",
@@ -482,14 +462,14 @@
     "own": "one by one"
   },
   "fn-externalId": {
-    "key": "538f15505308",
+    "key": "5fb5183d4274",
     "sent": [
       {
         "path": "games",
-        "body": "fields external_games.external_game_source, external_games.uid, external_games.url;\nwhere id = 1942;\nlimit 1;"
+        "body": "fields external_games.external_game_source, external_games.uid;\nwhere id = 1942;"
       }
     ],
-    "own": "one by one"
+    "apart": true
   },
   "fn-externalIds": {
     "key": "63b5c0e734c9",
@@ -512,24 +492,24 @@
     "own": "one by one"
   },
   "fn-languages": {
-    "key": "6cf083a2bebb",
+    "key": "3ff75c08a85c",
     "sent": [
       {
         "path": "games",
-        "body": "fields language_supports.language.native_name, language_supports.language.locale, language_supports.language_support_type;\nwhere id = 1942;\nlimit 1;"
+        "body": "fields language_supports.language.native_name, language_supports.language_support_type;\nwhere id = 1942;"
       }
     ],
-    "own": "one by one"
+    "apart": true
   },
   "fn-videoLinks": {
-    "key": "6dd49f6b976a",
+    "key": "6fc661c8daea",
     "sent": [
       {
         "path": "games",
-        "body": "fields videos.video_id, videos.name;\nwhere id = 119133;\nlimit 1;"
+        "body": "fields videos.video_id, videos.name;\nwhere id = 119133;"
       }
     ],
-    "own": "one by one"
+    "apart": true
   },
   "fn-websiteLinks": {
     "key": "0c87456d55ca",
@@ -562,24 +542,24 @@
     "own": "one by one"
   },
   "fn-localization": {
-    "key": "91f9be5f80b5",
+    "key": "76388996188e",
     "sent": [
       {
         "path": "games",
-        "body": "fields name, game_localizations.name, game_localizations.region, alternative_names.name, alternative_names.comment;\nwhere id = 1025;\nlimit 1;"
+        "body": "fields game_localizations.name, game_localizations.region;\nwhere id = 1025;"
       }
     ],
-    "own": "one by one"
+    "apart": true
   },
   "fn-localizedCover": {
-    "key": "96115455bbf0",
+    "key": "1996734bdb2c",
     "sent": [
       {
         "path": "games",
-        "body": "fields cover.image_id, game_localizations.region, game_localizations.cover.image_id;\nwhere id = 1942;\nlimit 1;"
+        "body": "fields cover.image_id, game_localizations.region, game_localizations.cover.image_id;\nwhere id = 1942;"
       }
     ],
-    "own": "one by one"
+    "apart": true
   },
   "fn-localizedName": {
     "key": "f9b43066054c",
@@ -602,54 +582,54 @@
     "own": "one by one"
   },
   "fn-playtimes": {
-    "key": "d8d69c345a92",
+    "key": "30621d6e0758",
     "sent": [
       {
         "path": "game_time_to_beats",
-        "body": "fields hastily, normally, completely, count;\nwhere game_id = 1942;\nlimit 1;"
+        "body": "fields hastily, normally, completely, count;\nwhere game_id = 1942;"
       }
     ],
-    "own": "one by one"
+    "apart": true
   },
   "fn-timeToBeat": {
-    "key": "9e2d51940617",
+    "key": "de09dadd15b2",
     "sent": [
       {
         "path": "game_time_to_beats",
-        "body": "fields hastily, normally, completely, count;\nwhere game_id = 1942;\nlimit 1;"
+        "body": "fields hastily, normally, completely, count;\nwhere game_id = 1942;"
       }
     ],
-    "own": "one by one"
+    "apart": true
   },
   "fn-ratingOf": {
-    "key": "afdf0fdbd1e6",
+    "key": "13c9ec1a3453",
     "sent": [
       {
         "path": "games",
-        "body": "fields name, aggregated_rating, aggregated_rating_count, rating, rating_count;\nwhere id = 1942;\nlimit 1;"
+        "body": "fields aggregated_rating, aggregated_rating_count, rating, rating_count;\nwhere id = 1942;"
       }
     ],
-    "own": "one by one"
+    "apart": true
   },
   "fn-franchisesOf": {
-    "key": "c7b02d51f3e0",
+    "key": "47142f096d52",
     "sent": [
       {
         "path": "games",
-        "body": "fields franchise.name, franchises.name;\nwhere id = 1942;\nlimit 1;"
+        "body": "fields franchise.name, franchises.name;\nwhere id = 1942;"
       }
     ],
-    "own": "one by one"
+    "apart": true
   },
   "fn-gameKind": {
-    "key": "1ab4c8d32905",
+    "key": "f23192c42169",
     "sent": [
       {
         "path": "games",
-        "body": "fields name, game_type, version_parent;\nwhere id = 119402;\nlimit 1;"
+        "body": "fields name, game_type.type, version_parent;\nwhere id = 119402;"
       }
     ],
-    "own": "one by one"
+    "apart": true
   },
   "fn-groupByParent": {
     "key": "e23b61103237",
@@ -662,24 +642,24 @@
     "own": "one by one"
   },
   "fn-parentGame": {
-    "key": "e1a8689650eb",
+    "key": "ff96a947e56c",
     "sent": [
       {
         "path": "games",
-        "body": "fields game_type, parent_game.name, version_parent.name, version_title;\nwhere id = 240009;\nlimit 1;"
+        "body": "fields game_type.type, parent_game.name, version_parent.name, version_title;\nwhere id = 240009;"
       }
     ],
-    "own": "one by one"
+    "apart": true
   },
   "fn-relatedGames": {
-    "key": "bce3a3647b61",
+    "key": "af5b943e3cf7",
     "sent": [
       {
         "path": "games",
-        "body": "fields name, game_type, version_title, parent_game.name, version_parent.name, dlcs.name, expansions.name, standalone_expansions.name, remakes.name, remasters.name, expanded_games.name, ports.name, forks.name, bundles.name;\nwhere id = 1020;\nlimit 1;"
+        "body": "fields expanded_games.name;\nwhere id = 1020;"
       }
     ],
-    "own": "one by one"
+    "apart": true
   },
   "fn-regionalReleases": {
     "key": "ee91bced40ff",
@@ -1008,37 +988,17 @@
     "key": "0d375114873f"
   },
   "fn-GamesQuery.family": {
-    "key": "0955ce062fdc",
+    "key": "cdf90ed8ae8e",
     "sent": [
       {
-        "path": "games",
-        "body": "fields name, cover.image_id, game_type, parent_game, version_parent, version_title;\nwhere id = 1942;\nlimit 1;"
-      },
-      {
-        "path": "games",
-        "body": "fields bundles.name, bundles.cover.image_id, bundles.first_release_date;\nwhere id = 1942;\nlimit 1;"
-      },
-      {
-        "path": "games",
-        "body": "fields name, cover.image_id, first_release_date;\nwhere version_parent = (1942);\nsort id asc;\nlimit 500;"
-      },
-      {
-        "path": "games",
-        "body": "fields name, cover.image_id, game_type, first_release_date;\nwhere parent_game = (1942);\nsort id asc;\nlimit 500;"
-      },
-      {
-        "path": "games",
-        "body": "fields name, cover.image_id, first_release_date;\nwhere bundles = (1942);\nsort id asc;\nlimit 500;"
-      },
-      {
-        "path": "collection_memberships",
-        "body": "fields type, collection.name, game.name, game.cover.image_id, game.first_release_date;\nwhere collection.games = (1942);\nsort id asc;\nlimit 500;"
+        "path": "multiquery",
+        "body": "query games \"game\" {\n  fields name, cover.image_id, game_type.type,\n    parent_game, version_parent, version_title,\n    bundles.name, bundles.cover.image_id, bundles.first_release_date;\n  where id = 1942;\n};\nquery games \"editions\" {\n  fields name, cover.image_id, first_release_date;\n  where version_parent = 1942;\n  limit 500;\n};\nquery games \"children\" {\n  fields name, cover.image_id, first_release_date, game_type.type;\n  where parent_game = 1942 & version_parent != 1942;\n  limit 500;\n};\nquery games \"contents\" {\n  fields name, cover.image_id, first_release_date;\n  where bundles = (1942);\n  limit 500;\n};\nquery collection_memberships \"members\" {\n  fields type, collection.name, game.name, game.cover.image_id, game.first_release_date;\n  where collection.games = (1942);\n  sort type asc;\n  limit 500;\n};"
       }
     ],
-    "own": "in one request"
+    "apart": true
   },
   "fn-GamesQuery.series": {
-    "key": "b3d3584d755d",
+    "key": "553cc4a8275d",
     "sent": [
       {
         "path": "collection_relations",
@@ -1128,7 +1088,7 @@
     ]
   },
   "fn-IGDBClient.defineView": {
-    "key": "5dc22a2cfab5",
+    "key": "5a9ac28997e9",
     "sent": [],
     "apart": true
   },

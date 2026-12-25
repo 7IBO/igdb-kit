@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
-import { apicalypse, curlCode, fetchCode, kitCode, pathOf, sentCode } from "@/lib/code";
+import { apicalypse, curlCode, EMPTY_BODY, fetchCode, kitCode, pathOf, readable, sentCode } from "@/lib/code";
 import { hanging } from "@/lib/hanging";
 import type { InkLang } from "@/lib/ink";
 import { CLOSED_NOTE } from "@/lib/links";
@@ -15,8 +15,13 @@ import { Seg } from "./seg";
 import { TABS, type Tab, useQ } from "./store";
 import { useTip } from "./tip";
 
-/** The language of a tab that is not TypeScript. */
-const INK: { [T in Tab]?: InkLang } = { apicalypse: "apicalypse", curl: "sh" };
+const Code = ({ of, lang }: { of: string; lang: InkLang }) => (
+  <pre className="code">
+    {/* biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by hanging() */}
+    <code dangerouslySetInnerHTML={{ __html: hanging(of, lang) }} />
+  </pre>
+);
+const LinkTo = ({ to: { href, text } }: { to: typeof TOKEN }) => <PageLink href={href}>{text}</PageLink>;
 
 export function CodePanel() {
   const { s, field, constOf, run: go, blocked, busy, tab, setTab, lastRun } = useQ();
@@ -110,28 +115,37 @@ export function CodePanel() {
         </button>
       </div>
       {/* The styles show the one chosen, from the first paint: written once React comes, it would move the answer. */}
-      {TABS.map((t) => {
-        const asks = t === "apicalypse" ? LANGUAGE : t === "kit" ? undefined : TOKEN;
-        return (
-          <div key={t} className="way" data-way={t}>
-            {asks && (
-              <div className="way-to">
-                {/* The code of several requests says where each one goes. */}
-                {t === "apicalypse" && !real && <span>POST /{pathOf(s)}</span>}
-                <PageLink href={asks.href}>{asks.text}</PageLink>
-              </div>
-            )}
-            {codeOf(t) ? (
-              <pre className="code">
-                {/* biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by hanging() */}
-                <code dangerouslySetInnerHTML={{ __html: hanging(codeOf(t), INK[t] ?? "ts") }} />
-              </pre>
-            ) : (
-              <p className="note">No body: IGDB counts every row.</p>
-            )}
-          </div>
-        );
-      })}
+      {TABS.map((t) => (
+        <div key={t} className="way" data-way={t}>
+          {t === "apicalypse" ? (
+            // Each request under where it goes, with the number its answer has when there are several.
+            (real ?? [{ path: pathOf(s), body }]).map((r, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: two requests can be the same, and their order never moves
+              <Fragment key={i}>
+                <div className="way-to">
+                  {real && <span className="n">{i + 1}</span>}
+                  <span>POST /{r.path}</span>
+                  {i === 0 && <LinkTo to={LANGUAGE} />}
+                </div>
+                {r.body ? (
+                  <Code of={readable(r.body)} lang="apicalypse" />
+                ) : (
+                  <p className="note">{EMPTY_BODY}</p>
+                )}
+              </Fragment>
+            ))
+          ) : (
+            <>
+              {t !== "kit" && (
+                <div className="way-to beside">
+                  <LinkTo to={TOKEN} />
+                </div>
+              )}
+              <Code of={codeOf(t)} lang={t === "curl" ? "sh" : "ts"} />
+            </>
+          )}
+        </div>
+      ))}
       {/* Said only when there is something to say: the head holds the actions. */}
       {(blocked || far || split || weight) && (
         <div className="panel-foot">

@@ -10,6 +10,7 @@ import { isDeepStrictEqual } from "node:util";
 import { LocalLimiter } from "../../packages/igdb-kit/src/index.ts";
 import { BY_HAND } from "../lib/by-hand.ts";
 import { fetchCode, readable } from "../lib/code.ts";
+import { DEMOS } from "../lib/demos.ts";
 import { ALONE, KEPT, type Kept, written } from "../lib/ways.ts";
 import { clientOn, codeOf, keyOf, kitScope, NAMES, run } from "./hand-run.ts";
 
@@ -97,7 +98,8 @@ async function keep(name: string): Promise<Kept> {
   if (Object.hasOwn(ALONE, name)) return { key };
   const sent: Sent[] = [];
   const hand = BY_HAND[name];
-  const kit = await run(await codeOf(name), kitScope(clientOn(network(sent), credentials)), hand?.answer);
+  const answer = DEMOS[name]?.answer;
+  const kit = await run(await codeOf(name), kitScope(clientOn(network(sent), credentials)), answer);
   const [only, more] = sent;
   const gives = hand || !only || more ? undefined : givesOf(kit.value, only.answer);
   let code = hand?.code;
@@ -105,7 +107,7 @@ async function keep(name: string): Promise<Kept> {
     code = fetchCode({ endpoint: only.path.replace(/\/count$/, ""), returns: gives }, readable(only.body));
   if (!code) return { key, ...(await itsOwn(name, sent)) };
   const own: Sent[] = [];
-  const mine = await run(code, { fetch: network(own) }, hand?.answer);
+  const mine = await run(code, { fetch: network(own) }, answer);
   const pairs = hand?.same
     ? [hand.same({ ...kit.names, value: kit.value }, { ...mine.names, value: mine.value })]
     : [
@@ -152,6 +154,12 @@ console.log(
 );
 const lost = alone.filter((name) => KEPT[name]?.sent && !asked.includes(name));
 if (lost.length) wrong.push(`${lost.join(", ")}: no tabs any more. Run it by its name if that is right.`);
+// What IGDB answers on one day, no row or one more, takes no tab away.
+const fetchless = names.filter((name) => all[name]?.own && KEPT[name]?.sent && !KEPT[name].own);
+if (fetchless.length)
+  wrong.push(
+    `${fetchless.join(", ")}: igdb-kit's answer is not IGDB's any more, and the tab "fetch" would go. Write its code in lib/by-hand.ts, or take its lines out of data/by-hand.json first if that is right.`,
+  );
 if (wrong.length) {
   console.error(`\nNothing is written:\n${wrong.join("\n")}`);
   process.exit(1);

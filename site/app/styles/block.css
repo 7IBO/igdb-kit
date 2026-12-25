@@ -200,14 +200,16 @@ pre.code .line {
 .way-to {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 12px;
+  gap: 0 10px;
   padding: 14px 16px 0;
   font: 13px / 20px var(--font-geist-mono);
   color: var(--tx3);
 }
+/* 28 px under a finger, in the height of the line. */
 .way-to a,
 .prose .way-to a {
-  margin-left: auto;
+  margin: -4px 0 -4px auto;
+  padding-block: 4px;
   font-family: var(--font-geist-sans);
   color: var(--tx3);
 }
@@ -220,7 +222,11 @@ pre.code .line {
 .way-to + pre.code {
   padding-top: 6px;
 }
-/* On the code's first line, or that line goes under it. */
+/* The next request, a line under the one before. */
+:is(pre.code, .note) + .way-to {
+  padding-top: 4px;
+}
+/* At the end of the code's first line, which holds in one piece: it goes under the link that leaves it no room. */
 .way-to.beside {
   float: right;
   padding: 16px 16px 0 12px;
@@ -228,14 +234,10 @@ pre.code .line {
 .way-to.beside + pre.code {
   padding-top: 16px;
 }
-@media (max-width: 460px) {
-  .way-to.beside.long {
-    float: none;
-    padding-bottom: 6px;
-  }
-  .way-to.beside.long + pre.code {
-    padding-top: 0;
-  }
+.way-to.beside + pre.code .line:first-child {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
 }
 .way-to + .note {
   margin: 0;

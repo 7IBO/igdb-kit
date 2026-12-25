@@ -93,7 +93,7 @@ const fns = functions();
 if (!fns.length) throw new Error("No function read from igdb-kit's source: its pages would be empty");
 await writeFile(`${pub}functions.json`, JSON.stringify(fns));
 const lib = fileURLToPath(new URL("../lib/", import.meta.url));
-await writeFile(`${lib}examples.gen.ts`, runnable());
+await writeFile(`${lib}examples.gen.ts`, await runnable());
 await writeFile(`${lib}by-hand.gen.ts`, byHand());
 console.log(
   `schema.json, ref.json, consts.json (${Object.keys(consts).length} tables) and functions.json (${fns.length}) written`,
