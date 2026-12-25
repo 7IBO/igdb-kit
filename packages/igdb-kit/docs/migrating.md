@@ -126,7 +126,7 @@ The steps to give to an assistant, or to follow as one. The guides are in the pa
 4. Write the typed query from the tables of [Apicalypse](apicalypse.md). Take an enum for a fixed value (`Platform`, `GameType`, `Genre`…). Keep `named()` for a name that the code learns when it runs, and for an endpoint without an enum.
 5. Give each caller what it had: `first()` and `findById()` give the row and not a list of one, `count()` a number.
 6. When a field does not compile, IGDB probably replaced it (`category`, `region`): the list of [Replaced fields](raw-api.md#replaced-fields) gives the new one. Do not hide it in a `where()` with a text.
-7. When igdb-kit has a function for the feature, use it: `searchAll()`, `findByExternalIds()`, `match()`, `family()`, `popular()`, `releases()` ([igdb-kit and the raw API](compared.md)).
+7. When igdb-kit has a function for the feature, use it: `searchAll()`, `findByExternalIds()`, `match()`, `family()`, `popular()`, `releases()` ([what else igdb-kit does](compared.md#what-else-igdb-kit-does)).
 8. Check the types, run the tests, then send each query once with the app's own key.
 
 ## Next

@@ -1,0 +1,381 @@
+{
+  "on": "2026-12-25",
+  "times": 3,
+  "needs": {
+    "A list of games": {
+      "codes": [
+        "const games = await igdb.games\n  .select(\"name\", \"cover.image_id\", \"total_rating\")\n  .where((g) =>\n    and(\n      g.platforms.any(Platform.PlayStation5),\n      g.genres.any(Genre.RolePlayingRPG),\n      g.game_type.in(GameType.MainGame, GameType.Remake, GameType.Remaster),\n      g.version_parent.isNull(),\n      g.total_rating_count.gte(100),\n    ),\n  )\n  .sort(\"total_rating\", \"desc\")\n  .limit(10);",
+        "const res = await fetch(\"https://api.igdb.com/v4/games\", {\n  method: \"POST\",\n  headers: {\n    \"Client-ID\": process.env.TWITCH_CLIENT_ID ?? \"\",\n    Authorization: `Bearer ${process.env.IGDB_TOKEN}`,\n  },\n  body: `\n    fields name, cover.image_id, total_rating;\n    where platforms = (167) & genres = (12) & game_type = (0,8,9)\n      & version_parent = null & total_rating_count >= 100;\n    sort total_rating desc;\n    limit 10;\n  `,\n});\nif (!res.ok) throw new Error(`IGDB answered ${res.status}`);\nconst games = await res.json();",
+        "const { data: games } = await igdb()\n  .fields([\"name\", \"cover.image_id\", \"total_rating\"])\n  .where([\n    \"platforms = (167)\",\n    \"genres = (12)\",\n    \"game_type = (0,8,9)\",\n    \"version_parent = null\",\n    \"total_rating_count >= 100\",\n  ])\n  .sort(\"total_rating\", \"desc\")\n  .limit(10)\n  .request(\"/games\");"
+      ],
+      "runs": {
+        "igdb-kit": {
+          "requests": [
+            1,
+            1
+          ],
+          "ms": 250
+        },
+        "fetch": {
+          "requests": [
+            1,
+            1
+          ],
+          "ms": 160
+        },
+        "igdb-api-node": {
+          "requests": [
+            1,
+            1
+          ],
+          "ms": 234
+        }
+      }
+    },
+    "Twenty covers at once": {
+      "codes": [
+        "const cover = (id: number) =>\n  igdb.games.select(\"name\", \"cover.image_id\").findById(id);\n\nconst games = await Promise.allSettled(ids.map(cover));",
+        "type Game = { name?: string; cover?: { image_id?: string } };\n\nasync function cover(id: number) {\n  const res = await fetch(\"https://api.igdb.com/v4/games\", {\n    method: \"POST\",\n    headers: {\n      \"Client-ID\": process.env.TWITCH_CLIENT_ID ?? \"\",\n      Authorization: `Bearer ${process.env.IGDB_TOKEN}`,\n    },\n    body: `fields name, cover.image_id; where id = ${id};`,\n  });\n  if (!res.ok) throw new Error(`IGDB answered ${res.status}`);\n  const [game] = (await res.json()) as Game[];\n  return game;\n}\n\nconst games = await Promise.allSettled(ids.map(cover));",
+        "async function cover(id) {\n  const { data } = await igdb()\n    .fields([\"name\", \"cover.image_id\"])\n    .where(`id = ${id}`)\n    .request(\"/games\");\n  return data[0];\n}\n\nconst games = await Promise.allSettled(ids.map(cover));"
+      ],
+      "runs": {
+        "igdb-kit": {
+          "requests": [
+            2,
+            2
+          ],
+          "refused": [
+            0,
+            0
+          ],
+          "covers": [
+            20,
+            20
+          ],
+          "ms": 195
+        },
+        "fetch": {
+          "requests": [
+            20,
+            20
+          ],
+          "refused": [
+            3,
+            11
+          ],
+          "covers": [
+            9,
+            17
+          ],
+          "ms": 203
+        },
+        "igdb-api-node": {
+          "requests": [
+            20,
+            20
+          ],
+          "refused": [
+            3,
+            11
+          ],
+          "covers": [
+            9,
+            17
+          ],
+          "ms": 190
+        }
+      }
+    },
+    "The same list on every page": {
+      "codes": [
+        "const genres = () => igdb.genres.select(\"name\").limit(500).cache(86_400_000); // a day",
+        "const kept = new Map<string, { until: number; rows: Promise<unknown> }>();\n\nfunction cached(path: string, body: string, ms: number) {\n  const key = `${path} ${body}`;\n  const hit = kept.get(key);\n  if (hit && hit.until > Date.now()) return hit.rows;\n  const rows = ask(path, body);\n  kept.set(key, { until: Date.now() + ms, rows });\n  rows.catch(() => kept.delete(key)); // an error is not kept\n  return rows;\n}\n\nasync function ask(path: string, body: string): Promise<unknown> {\n  const res = await fetch(`https://api.igdb.com/v4/${path}`, {\n    method: \"POST\",\n    headers: {\n      \"Client-ID\": process.env.TWITCH_CLIENT_ID ?? \"\",\n      Authorization: `Bearer ${process.env.IGDB_TOKEN}`,\n    },\n    body,\n  });\n  if (!res.ok) throw new Error(`IGDB answered ${res.status}`);\n  return res.json();\n}\n\nconst genres = () => cached(\"genres\", \"fields name; limit 500;\", 86_400_000); // a day",
+        "async function genres() {\n  const { data } = await igdb()\n    .fields(\"name\")\n    .limit(500)\n    .request(\"/genres\");\n  return data;\n}"
+      ],
+      "runs": {
+        "igdb-kit": {
+          "calls": [
+            1,
+            0,
+            1
+          ]
+        },
+        "fetch": {
+          "calls": [
+            1,
+            0,
+            1
+          ]
+        },
+        "igdb-api-node": {
+          "calls": [
+            1,
+            1,
+            2
+          ]
+        }
+      }
+    }
+  },
+  "packages": {
+    "igdb-kit": {
+      "mark": "adeb481387cc",
+      "version": "0.13.1",
+      "released": "2026-12-24",
+      "underlined": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10
+      ],
+      "weight": 37,
+      "requests": [
+        2,
+        2
+      ],
+      "refused": [
+        0,
+        0
+      ],
+      "covers": [
+        20,
+        20
+      ],
+      "ms": 195
+    },
+    "@liry24/igdb": {
+      "mark": "ed2d1b29f53e",
+      "version": "4.5.2",
+      "released": "2026-12-17",
+      "underlined": [
+        0,
+        1,
+        3,
+        4,
+        5,
+        6,
+        9,
+        10
+      ],
+      "weight": 8,
+      "requests": [
+        20,
+        20
+      ],
+      "refused": [
+        0,
+        0
+      ],
+      "covers": [
+        20,
+        20
+      ],
+      "ms": 4185
+    },
+    "@phalcode/ts-igdb-client": {
+      "mark": "7e18836339b9",
+      "version": "1.0.31",
+      "released": "2026-06-12",
+      "underlined": [
+        0,
+        1,
+        3,
+        4,
+        5,
+        7,
+        9
+      ],
+      "weight": 74,
+      "requests": [
+        20,
+        20
+      ],
+      "refused": [
+        3,
+        11
+      ],
+      "covers": [
+        9,
+        17
+      ],
+      "ms": 208
+    },
+    "@api-wrappers/igdb-wrapper": {
+      "mark": "72f3053b30e4",
+      "version": "1.1.1",
+      "released": "2026-08-11",
+      "underlined": [
+        0,
+        1,
+        3,
+        5,
+        9
+      ],
+      "weight": 10,
+      "requests": [
+        20,
+        20
+      ],
+      "refused": [
+        0,
+        0
+      ],
+      "covers": [
+        20,
+        20
+      ],
+      "ms": 4920
+    },
+    "@carlosnc/igdb-sdk": {
+      "mark": "f1c5f9314309",
+      "version": "0.1.1",
+      "released": "2026-05-27",
+      "underlined": [
+        0,
+        4,
+        7,
+        9
+      ],
+      "weight": 3,
+      "requests": [
+        34,
+        35
+      ],
+      "refused": [
+        14,
+        16
+      ],
+      "covers": [
+        19,
+        20
+      ],
+      "ms": 2056
+    },
+    "igdb-api-node": {
+      "mark": "22a8fcaadb37",
+      "version": "6.0.5",
+      "released": "2025-02-13",
+      "underlined": [],
+      "weight": 85,
+      "requests": [
+        20,
+        20
+      ],
+      "refused": [
+        3,
+        11
+      ],
+      "covers": [
+        9,
+        17
+      ],
+      "ms": 190
+    }
+  },
+  "mistakes": "19ffe57a46b7",
+  "thirteen": [
+    {
+      "what": "a misspelled field",
+      "editor": "Argument of type '\"naem\"' is not assignable to parameter of type 'FieldPathSuggestions<Game>'.",
+      "says": "Unknown field \"naem\" on Game: Game has no field \"naem\"",
+      "requests": 0,
+      "igdb": "400 [{\"title\":\"Invalid Field\",\"status\":400,\"cause\":\"Invalid field name: 'naem'\"}]"
+    },
+    {
+      "what": "a misspelled field of a relation",
+      "editor": "Argument of type '\"cover.imageid\"' is not assignable to parameter of type '\"cover.*\" | \"cover.alpha_channel\" | \"cover.animated\" | \"cover.checksum\" | \"cover.game\" | \"cover.game_localization\" | \"cover.height\" | \"cover.id\" | \"cover.image_id\" | \"cover.image_type\" | ... 4 more ... | `cover.image_type.${string}`'.",
+      "says": "Unknown field \"cover.imageid\" on Game: Cover has no field \"imageid\"",
+      "requests": 0,
+      "igdb": "400 [{\"title\":\"Invalid Field\",\"status\":400,\"cause\":\"Invalid field name: 'cover.imageid'\"}]"
+    },
+    {
+      "what": "a field IGDB replaced",
+      "editor": "Argument of type '\"category\"' is not assignable to parameter of type 'FieldPathSuggestions<Game>'.",
+      "says": "\"category\" was replaced by IGDB and is empty or no longer updated: use \"game_type\" instead",
+      "requests": 0,
+      "igdb": "200 [{\"id\":1942,\"name\":\"The Witcher 3: Wild Hunt\"}]"
+    },
+    {
+      "what": "a field left out of the query",
+      "editor": "Property 'summary' does not exist on type '{ id: number; cover?: { id: number; image_id?: string | undefined; } | undefined; name?: string | undefined; }'.",
+      "says": null,
+      "requests": 0,
+      "igdb": "200 [{\"id\":1942,\"name\":\"The Witcher 3: Wild Hunt\"}]"
+    },
+    {
+      "what": "a value that can be missing",
+      "editor": "'game.cover' is possibly 'undefined'.",
+      "says": null,
+      "requests": 0,
+      "igdb": "200 {\"count\":60959}"
+    },
+    {
+      "what": "a number written as a text",
+      "editor": "Argument of type 'string' is not assignable to parameter of type 'number'.",
+      "says": "Invalid query on games: Syntax Error",
+      "requests": 1,
+      "igdb": "400 [{\"title\":\"Syntax Error\",\"status\":400}]"
+    },
+    {
+      "what": "the wrong operator on a list",
+      "editor": "Property 'eq' does not exist on type 'ArrayFilter<number> & WhereFields<Platform> & NamedFilter'.",
+      "says": null,
+      "requests": 1,
+      "igdb": "200 {\"count\":393}",
+      "meant": "200 {\"count\":15198}"
+    },
+    {
+      "what": "a sort on a relation",
+      "editor": "Argument of type '\"cover.image_id\"' is not assignable to parameter of type '\"aggregated_rating\" | \"aggregated_rating_count\" | \"checksum\" | \"created_at\" | \"first_release_date\" | \"hypes\" | \"id\" | \"name\" | \"rating\" | \"rating_count\" | \"slug\" | \"storyline\" | ... 6 more ... | \"version_title\"'.",
+      "says": "IGDB ignores sort on \"cover.image_id\": sort on a field of games itself",
+      "requests": 0,
+      "igdb": "200 [{\"id\":350392,\"name\":\"Rival Species\"},{\"id\":357869,\"name\":\"Bear vs. Wolf Jigsaw Puzzle: Expansion Pack 4\"},{\"id\":339266,\"name\":\"Power Guy World\"},{\"id\":73906,\"n"
+    },
+    {
+      "what": "a wrong id",
+      "editor": null,
+      "says": null,
+      "requests": 1,
+      "igdb": "200 []"
+    },
+    {
+      "what": "a misspelled endpoint",
+      "editor": "Property 'game' does not exist on type 'IGDBClient'. Did you mean 'games'?",
+      "says": "Cannot read properties of undefined (reading 'select')",
+      "requests": 0,
+      "igdb": "404 Endpoint POST /game not found"
+    },
+    {
+      "what": "a search where IGDB has none",
+      "editor": "Argument of type '\"adventure\"' is not assignable to parameter of type '\"This endpoint does not support search\"'.",
+      "says": "genres does not support search",
+      "requests": 0,
+      "igdb": "400 [{\"title\":\"Search Exception\",\"status\":400,\"cause\":\"Cannot search for genre\",\"details\":\"Searchable endpoints: Characters, Collections, Games, Platforms, Themes\"}"
+    },
+    {
+      "what": "more than 500 rows",
+      "editor": null,
+      "says": "limit must be an integer between 0 and 500, got 1000",
+      "requests": 0,
+      "igdb": "403 [{\"title\":\"Forbidden\",\"status\":403,\"cause\":\"Request limit to high\",\"details\":\"You typed in 1000 as limit but your maximum is 500\"}]"
+    },
+    {
+      "what": "a decimal in a filter",
+      "editor": null,
+      "says": "IGDB takes whole numbers only in a filter, got 89.5 for rating: filter on 89 for a minimum or 90 for a maximum, then compare the rows you read",
+      "requests": 0,
+      "igdb": "400 [{\"title\":\"Invalid filter operation\",\"status\":400,\"cause\":\"Invalid filter operation, check your where statement!\",\"details\":\"The following filter operation is i"
+    }
+  ],
+  "misspelled": {
+    "says": "Request failed with status code 400",
+    "requests": 1,
+    "why": "Invalid field name: 'naem'"
+  }
+}

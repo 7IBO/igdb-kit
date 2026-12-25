@@ -114,7 +114,7 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
                   </p>
                 )}
                 <PageLink className="adds-all" href="/guides/compared">
-                  igdb-kit and the raw API, side by side
+                  igdb-kit, fetch and the other clients, side by side
                 </PageLink>
               </section>
             )

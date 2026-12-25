@@ -42,6 +42,11 @@ const LINKED = [
   "www.dataprivacyframework.gov",
   "www.gog.com",
   "www.igdb.com",
+  "www.npmjs.com/package/@api-wrappers/igdb-wrapper",
+  "www.npmjs.com/package/@carlosnc/igdb-sdk",
+  "www.npmjs.com/package/@liry24/igdb",
+  "www.npmjs.com/package/@phalcode/ts-igdb-client",
+  "www.npmjs.com/package/igdb-api-node",
   "www.npmjs.com/package/igdb-kit",
   "www.spaceship.com",
   "www.thewitcher.com",
@@ -61,7 +66,8 @@ const SHOWN = [
 
 /** On these two, the path says whose page it is. */
 const SHARED = ["github.com", "www.npmjs.com"];
-const LINK = /https?:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)*)((?:\/[\w-]+(?:\.[\w-]+)*){1,2})?([^\s)"'`<>\]]*)/gi;
+const LINK =
+  /https?:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)*)((?:\/(?:@[\w-]+\/)?[\w-]+(?:\.[\w-]+)*){1,2})?([^\s)"'`<>\]]*)/gi;
 
 test("the docs link to the sites of the list, and to no other", async () => {
   const found = new Set<string>();

@@ -177,9 +177,9 @@ export const GUIDE: Record<string, { title: string; description: string }> = {
       "What the IGDB API allows, from 4 requests a second to 500 rows an answer, how igdb-kit keeps to it, how to keep an answer, and what each error means.",
   },
   compared: {
-    title: "igdb-kit and the raw IGDB API compared",
+    title: "igdb-kit, fetch and igdb-api-node compared",
     description:
-      "What the IGDB API gives you, what you write by hand with fetch and Apicalypse, and what igdb-kit does instead, line by line.",
+      "The same needs with igdb-kit, fetch and IGDB's own client, run on the IGDB API: requests, covers received, code to write, and the other packages of npm.",
   },
   conventions: {
     title: "Naming and conventions",
@@ -255,6 +255,11 @@ export const GUIDE: Record<string, { title: string; description: string }> = {
     title: "Game release calendar with IGDB",
     description:
       "List the games released in a window with releases(): one entry per game, by region and platform, with exact, monthly and yearly dates.",
+  },
+  typescript: {
+    title: "IGDB API with TypeScript: exact types",
+    description:
+      "The type of an IGDB answer from the fields you select, and thirteen common mistakes: what your editor says of each, and what the IGDB API answers.",
   },
 };
 

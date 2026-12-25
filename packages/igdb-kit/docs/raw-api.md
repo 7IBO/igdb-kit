@@ -197,4 +197,4 @@ The API is free. For a commercial project, ask partner@igdb.com for a partnershi
 
 - [API reference](https://igdb-kit.7ibo.dev/reference): each endpoint with its fields, and a query to run
 - [With an AI](mcp.md): an assistant that writes these queries, or asks IGDB itself
-- [igdb-kit and the raw API](compared.md): what the library does for you, in TypeScript
+- [igdb-kit, fetch and the other clients](compared.md): the same needs with igdb-kit and with `fetch`

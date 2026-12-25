@@ -9,7 +9,7 @@ const SITE = path.join(import.meta.dirname, "..");
 const KIT = path.join(SITE, "../packages/igdb-kit/src");
 const ROOT = `${SITE}/guide-app/`;
 
-const options: ts.CompilerOptions = {
+const BROWSER: ts.CompilerOptions = {
   target: ts.ScriptTarget.ES2022,
   lib: ["lib.esnext.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"],
   module: ts.ModuleKind.ESNext,
@@ -51,9 +51,13 @@ export function appErrors(md: string): string[] {
   return codeErrors(files);
 }
 
-/** What the compiler says of files, each by its path in the app. */
-export function codeErrors(app: Map<string, string>): string[] {
+/**
+ * What the compiler says of files, each by its path in the app. Without the
+ * browser's types, as in a server of Node.js, `res.json()` is unknown and not any.
+ */
+export function codeErrors(app: Map<string, string>, { browser = true } = {}): string[] {
   const files = new Map([...app].map(([at, code]) => [ROOT + at, code]));
+  const options = browser ? BROWSER : { ...BROWSER, lib: ["lib.esnext.d.ts"], types: ["node"] };
   const host = ts.createCompilerHost(options);
   const { fileExists, readFile, getSourceFile } = host;
   host.directoryExists = undefined;

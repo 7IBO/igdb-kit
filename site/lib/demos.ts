@@ -46,7 +46,7 @@ export const DEMOS: Record<string, Demo> = {
     run: (igdb) => igdb.games.select("*", "cover.*").exclude("summary", "storyline", "cover.url").execute(),
   },
   combined: {
-    find: "g.game_type.in(GameType.MainGame, GameType.Remake, GameType.Remaster)",
+    find: "g.platforms.any(Platform.PlayStation5, Platform.PCMicrosoftWindows)",
     run: (igdb) =>
       igdb.games
         .select("name", "first_release_date")

@@ -12,7 +12,10 @@ export const packageFile = (name: string) => readFile(`${PKG}/${name}`, "utf8");
 
 /** By what a reader came to do. A new guide takes its place here: lib/seo.test.ts asks for it. */
 const GROUPS = [
-  { label: "Start", slugs: ["getting-started", "compared", "nextjs", "raw-api", "apicalypse", "mcp"] },
+  {
+    label: "Start",
+    slugs: ["getting-started", "compared", "typescript", "nextjs", "raw-api", "apicalypse", "mcp"],
+  },
   {
     label: "Build",
     slugs: ["display", "finding-games", "playstation", "releases", "popularity", "languages"],
@@ -43,7 +46,8 @@ export const slugOf = (t: string) =>
     .trim()
     .replace(/ +/g, "-");
 
-export const guideText = (slug: string) => readFile(`${DOCS}${slug}.md`, "utf8");
+export const guideFile = (slug: string) => `${DOCS}${slug}.md`;
+export const guideText = (slug: string) => readFile(guideFile(slug), "utf8");
 
 /** Every guide, in the order of the menu. */
 export async function guides(): Promise<Guide[]> {

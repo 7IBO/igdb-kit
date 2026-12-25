@@ -19,6 +19,15 @@ const fonts = Promise.all([
 /** The longest titles take a smaller size rather than a third line. */
 const titleSize = (t: string) => (t.length <= 22 ? 92 : t.length <= 28 ? 76 : 64);
 
+/** A long title on two lines of about one length, cut at a space: left alone, it is cut inside "igdb-api-node". */
+export function titleLines(title: string) {
+  if (title.length <= 28) return [title];
+  const words = title.split(" ");
+  const cuts = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")]);
+  const longest = (lines: string[]) => Math.max(...lines.map((line) => line.length));
+  return cuts.sort((a, b) => longest(a) - longest(b))[0] ?? [title];
+}
+
 export async function card({ title, text, code }: { title: string; text: string; code: string }) {
   const [regular, semibold, mono] = await fonts;
   return new ImageResponse(
@@ -42,9 +51,18 @@ export async function card({ title, text, code }: { title: string; text: string;
       </div>
       <div style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "center" }}>
         <div
-          style={{ fontSize: titleSize(title), fontWeight: 600, lineHeight: 1.08, letterSpacing: "-0.03em" }}
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            fontSize: titleSize(title),
+            fontWeight: 600,
+            lineHeight: 1.08,
+            letterSpacing: "-0.03em",
+          }}
         >
-          {title}
+          {titleLines(title).map((line) => (
+            <span key={line}>{line}</span>
+          ))}
         </div>
         <div
           style={{

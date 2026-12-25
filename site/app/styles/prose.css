@@ -25,9 +25,12 @@
   font-weight: 600;
   color: var(--tx);
 }
-.prose p,
-.prose li {
+.prose :is(p, li) {
   text-wrap: pretty;
+}
+/* A cell is narrow: only lines of the same length leave no word alone there. */
+.prose td {
+  text-wrap: balance;
 }
 .prose ul,
 .prose ol {
@@ -37,6 +40,9 @@
 .prose code {
   font-size: 0.9em;
   color: var(--tx);
+}
+.prose a code {
+  color: inherit;
 }
 /* What the code gives stands out, not the code. */
 .prose .both code {
@@ -80,9 +86,6 @@
 .prose .nb {
   white-space: nowrap;
 }
-.prose li {
-  text-wrap: pretty;
-}
 .prose th {
   white-space: nowrap;
 }
@@ -96,46 +99,62 @@
     white-space: nowrap;
   }
 }
+.prose .tw.fig table {
+  font-variant-numeric: tabular-nums;
+}
 @media (max-width: 640px) {
   /* A table of a guide stacks on a phone: each row a block, each cell beside
      the name of its column, so nothing scrolls sideways. Over the cell, the
      name takes a line of its own: a comparison of 25 rows is 125 lines. */
-  .prose .tw table,
-  .prose .tw tbody,
-  .prose .tw tr,
-  .prose .tw td {
+  .prose .tw:not(.fig) table,
+  .prose .tw:not(.fig) tbody,
+  .prose .tw:not(.fig) tr,
+  .prose .tw:not(.fig) td {
     display: block;
   }
-  .prose .tw thead {
+  .prose .tw:not(.fig) thead {
     display: none;
   }
-  .prose .tw tr {
+  .prose .tw:not(.fig) tr {
     padding: 10px 0;
     border-bottom: 1px solid var(--line);
   }
-  .prose .tw td {
+  .prose .tw:not(.fig) td {
     padding: 2px 0;
     border: 0;
   }
-  .prose .tw td[data-label]:not([data-label=""], :first-child) {
+  .prose .tw:not(.fig) td[data-label]:not([data-label=""], :first-child) {
     position: relative;
     padding-left: calc(var(--label) + 10px);
   }
-  .prose .tw td code:has(wbr) {
+  .prose .tw:not(.fig) td code:has(wbr) {
     white-space: normal;
   }
-  .prose .tw td[data-label]:not([data-label=""], :first-child)::before {
+  .prose .tw:not(.fig) td[data-label]:not([data-label=""], :first-child)::before {
     position: absolute;
     left: 0;
     content: attr(data-label);
     color: var(--tx3);
   }
-  .prose .tw td:first-child {
+  .prose .tw:not(.fig) td:first-child {
     font-weight: 500;
     color: var(--tx);
   }
-  .prose .tw td:empty {
+  .prose .tw:not(.fig) td:empty {
     display: none;
+  }
+  /* Figures stay a table: they are short, and compared at a glance. */
+  .prose .tw.fig :is(th, td) {
+    padding: 8px 6px 8px 0;
+  }
+  .prose .tw.fig th {
+    white-space: normal;
+  }
+  .prose .tw.fig td {
+    white-space: nowrap;
+  }
+  .prose .tw.fig :is(th, td):last-child {
+    padding-right: 0;
   }
 }
 @media (max-width: 760px) {

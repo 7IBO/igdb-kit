@@ -113,7 +113,8 @@ On the web at [igdb-kit.7ibo.dev](https://igdb-kit.7ibo.dev), for the version on
 | Page | Covers |
 |---|---|
 | [Getting started](https://igdb-kit.7ibo.dev) | Install, the first query and its answer, and where to go next |
-| [igdb-kit and the raw API](https://igdb-kit.7ibo.dev/guides/compared) | What you write yourself against IGDB's API, line by line, and what igdb-kit does instead |
+| [igdb-kit, fetch and the other clients](https://igdb-kit.7ibo.dev/guides/compared) | The same needs with igdb-kit, `fetch` and IGDB's own client, run on IGDB and counted; the other packages, and when `fetch` is enough |
+| [TypeScript](https://igdb-kit.7ibo.dev/guides/typescript) | The type of an answer, and thirteen mistakes with what your editor says and what IGDB answers |
 | [Next.js](https://igdb-kit.7ibo.dev/guides/nextjs) | A page for each game: the key, one client, a cache of a day, the cover |
 | [The raw API](https://igdb-kit.7ibo.dev/guides/raw-api) | IGDB without igdb-kit, in any language: key, token, queries, images, limits and errors, with curl and Python |
 | [Apicalypse](https://igdb-kit.7ibo.dev/guides/apicalypse) | The language of IGDB's queries: its parts and its filters, beside igdb-kit's |

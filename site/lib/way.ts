@@ -58,6 +58,7 @@ function keep(way: string) {
   try {
     // igdb-kit's is the one shown to whoever never chose: nothing to keep.
     if (way === "kit") localStorage.removeItem(WAY);
-    else localStorage.setItem(WAY, way);
+    // Another package's has its tab on one page: it holds for this visit alone.
+    else if (/^(fetch|apicalypse|curl)$/.test(way)) localStorage.setItem(WAY, way);
   } catch {}
 }
