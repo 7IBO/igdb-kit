@@ -142,11 +142,12 @@ known ? { hastily, normally, completely, count } : null;`),
 type Times = { hastily?: number; normally?: number; completely?: number };
 const [row] = (await res.json()) as Times[];
 const seconds = row?.normally ?? row?.hastily ?? row?.completely ?? 0;
-const minutes = Math.round(seconds / 60);
+const minutes = Math.max(1, Math.round(seconds / 60));
 const hours = seconds / 3600;
 // Half an hour counts under ten hours.
 const rounded = hours < 10 ? Math.round(hours * 2) / 2 : Math.round(hours);
-const played = minutes < 60 ? \`\${minutes} min\` : \`\${rounded} hr\`;
+const shown = rounded.toLocaleString("en-US");
+const played = minutes < 60 ? \`\${minutes} min\` : \`\${shown} hr\`;
 seconds ? played : null;`),
   "fn-videoLinks": game(
     "videos.video_id, videos.name",

@@ -180,6 +180,15 @@ test("a row without what a function reads gives the same nothing with igdb-kit a
   }
 });
 
+test("a time is rounded by hand as igdb-kit rounds it", async () => {
+  // Seconds, minutes, half hours under ten hours, whole hours, thousands of them.
+  for (const seconds of [20, 2_700, 3_580, 5_400, 9_000, 35_900, 254_778, 5_400_000])
+    expect([seconds, (await hand("fn-timeToBeat", seconds)).given]).toEqual([
+      seconds,
+      (await kit("fn-timeToBeat", seconds)).given,
+    ]);
+});
+
 test("a code by hand never sends IGDB an empty list, or says that it is refused", async () => {
   const stops = async (code: string, scope: (network: typeof fetch) => Record<string, unknown>) =>
     run(code, scope(pretend({ rows: "none" }).fetch)).then(

@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
+import { apicalypse, curlCode, fetchCode, kitCode } from "./code";
 import { highlighter, inked } from "./code-block";
-import { cuts } from "./hanging";
+import { cuts, hanging } from "./hanging";
+import { opening } from "./opens";
+import { fieldOf } from "./schema";
 
 // Where a line may be cut: ¦ inside a name, ⟦ before what the next line holds
 // whole, ‹ before what is never alone there. The third is the line before it.
@@ -20,6 +23,9 @@ const LINES: [string, string, string?][] = [
   ["ts", "const edition = game¦?.version_parent‹ && {"],
   ["ts", "  platforms: row¦.platforms¦.flatMap((id) => byId¦.get(id)‹ ?? []),"],
   ["ts", "const rows = await ask<{ game: Game‹ }[]>("],
+  // So does a short number, after a name that leaves it the room.
+  ["ts", "  count: game¦⟦?.aggregated_rating_count ??‹ 0,"],
+  ["ts", "    [PopularityType¦.Twitch24hrHoursWatched]: 0.5,"],
   // A long call is cut at its dots, then at its bracket, and process.env never.
   ["ts", "await igdb¦.games¦.findByExternalIds(¦ExternalGameSource¦.Steam, uids);"],
   ["ts", '⟦"Client-ID": process.env¦.TWITCH_CLIENT_ID,'],
@@ -39,6 +45,9 @@ const LINES: [string, string, string?][] = [
   ["apicalypse", "where platforms = (167) ⟦& external_games¦.external_game_source = (1);"],
   ["apicalypse", "where collection = (106,¦8993,¦9026,¦8988,¦6463,¦9849);"],
   ["apicalypse", "where game_type = (0,2,4,8,9,10,11);"],
+  ["apicalypse", "where platforms = [130,¦48,¦49,¦167,¦169,¦14,¦39,¦3,¦14,¦9,¦12];"],
+  // A letter is no sign, in any alphabet.
+  ["ts", "Гарри Поттер и Дары Смерти, часть вторая", "body: `"],
 ];
 const seen = (html: string) =>
   html
@@ -56,4 +65,24 @@ test("a line of code is cut where a reader would cut it", async () => {
     const code = [before ?? [], line.replace(/[¦⟦‹]/g, "")].flat().join("\n");
     expect(seen(cuts(inked(h, code, lang).at(-1) as string, lang))).toBe(line);
   }
+});
+
+test("the codes of a search are drawn at each key, whatever its signs", () => {
+  // A pattern that goes back over the same signs takes twice the time with each one more: hours at 40.
+  const at = (path: string) => fieldOf("games", path);
+  const lengths = [...Array.from({ length: 20 }, (_, i) => 2 * i + 2), 193];
+  const slow: string[] = [];
+  for (const sign of ["-", " -", "Г", "Г ", "1", "(1,", "[1,", ".a", "a_", "&", "<", "$", "\\", "`", '"'])
+    for (const length of lengths) {
+      const q = { ...opening("games"), search: `zelda (${sign.repeat(length).slice(0, length)}` };
+      const body = apicalypse(q, at);
+      const from = performance.now();
+      for (const code of [kitCode(q, at, () => null), fetchCode(q, body)]) hanging(code, "ts");
+      hanging(body, "apicalypse");
+      hanging(curlCode(q, body), "sh");
+      if (performance.now() - from < 500) continue;
+      slow.push(`${length} characters of ${sign}`);
+      break;
+    }
+  expect(slow).toEqual([]);
 });

@@ -14,11 +14,12 @@ const whole = (html: string) => `<span class="cs">${html}</span>`;
 
 /**
  * What closes a line is never alone on the next one: its last signs ( && {,
- * ?? []), }[]>(, the \ of a shell), a last word as short, the () of a
- * Map<string, Game>().
+ * ?? []), }[]>(, the \ of a shell), a last word or number as short ( 0,), the
+ * () of a Map<string, Game>(). It reads what a visitor types, at each key: with
+ * two ways to read the same signs, its time would double with each one more.
  */
 const END =
-  /(?:(?<=\S)(?: (?:(?:<span class="t-[a-z]+">)?(?:[^\w\s"'`$<>&]|&\w+;)+(?:<\/span>)?)+)+|(?<=\S) (?:[^\s<>&]|&\w+;){1,3}|&gt;\(\);?)$/;
+  /(?:(?<=\S)(?: (?:<span class="t-\w+">(?:[^\p{L}\p{N}_\s"'`$<>&]|&\w+;)+<\/span>|[^\p{L}\p{N}_\s"'`$<>&]|&\w+;)+)+|(?<=\S) (?:<span class="t-\w+">[^\s<>&]{1,3}<\/span>|[^\s<>&]|&\w+;){1,3}|&gt;\(\);?)(?:<\/span>)?$/u;
 /** A quoted text, with the "from" of an import or the f of Python before it, and what closes after it. */
 const QUOTED =
   /(<span class="t-k">(?:from<\/span> |f<\/span>))?(<span class="t-s">(["'`])(?:<[^>]*>|\\.|(?!\3)[^<\\])*\3<\/span>)(?:[,)\];:]|<span class="t-p">[^<]*<\/span>)*(?:<span class="nb">.*$)?/g;
@@ -27,8 +28,8 @@ const ADDRESS = /(<span class="t-s">["'`]?https?:\/\/)([^</]*)([^<]*)/g;
 /** The fields of a relation: release_dates.date_format. The & or the | before it goes with it. */
 const PATH =
   /(?:(?:<span class="t-k">)?(?:&amp;|\|)(?:<\/span>)? )?["'`(]*\w+(?:\.\w+)+(?:\.(?:\*|<span class="t-k">\*<\/span>))?[,;)]*["'`]?(?![^<]*>)/g;
-/** The ids of a list: (48,167). */
-const LIST = /\((?:(?:<span class="t-n">)?\d+(?:<\/span>)?,?)+\)/g;
+/** The ids of a list, for any, all or exactly them: (48,167), [48,167], {48,167}. */
+const LIST = /[([{](?:(?:<span class="t-n">)?\d+(?:<\/span>)?(?:,|(?=[)\]}])))+[)\]}]/g;
 
 /** The few names wider than a phone's line are cut after a word of theirs: rating_content_descriptions. */
 const LONG = /(\w{12,}_)(?=\w{10,})/g;
@@ -48,7 +49,7 @@ const atDots = (html: string) =>
           .replace(/(?<=\w\w|[)\]])\??\.(?=[A-Za-z_]|$)/g, "<wbr>$&")
           .replace(/^\./, "<wbr>.")
           .replaceAll("process<wbr>.env", "process.env")
-          .replace(/\.\w{23,}[,;)]*/g, whole)}<`,
+          .replace(/\??\.\w{23,}[,;)]*/g, whole)}<`,
     )
     // findByExternalIds(ExternalGameSource: kept together, the two leave an empty line, then are cut in a word.
     .replace(/(\w+)<\/span>\((?=(\w+))/g, (call, name: string, first: string) =>
@@ -67,8 +68,16 @@ const longOnes = (html: string, room: number) => {
 /** A coloured line, with the places where it may be cut. */
 export function cuts(html: string, lang: string) {
   // The rest of a line goes on two characters under its start.
-  const room = Math.min(NAME, ROOM - 2 - textOf(html).search(/\S|$/));
-  let held = html.replace(END, '<span class="nb">$&</span>').replace(/=(?:<\/span>)?(?=[$\w])/g, "$&<wbr>");
+  const left = ROOM - 2 - textOf(html).search(/\S|$/);
+  const room = Math.min(NAME, left);
+  let held = html
+    .replace(END, (end: string, at: number) => {
+      // A number goes alone after a name that leaves it no room.
+      const [name = ""] = /(?:\??\.)?[^\s.]*$/.exec(textOf(html.slice(0, at))) ?? [];
+      const fits = !/\w/.test(textOf(end)) || name.length + textOf(end).length <= left;
+      return fits ? `<span class="nb">${end}</span>` : end;
+    })
+    .replace(/=(?:<\/span>)?(?=[$\w])/g, "$&<wbr>");
   if (lang === "sh")
     held = held.replace(DASHED, (word) => (word.length > NAME ? word : `<span class="nb">${word}</span>`));
   const own = (text: string) => longOnes(text, room);
