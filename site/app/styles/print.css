@@ -33,7 +33,8 @@
   .fold::details-content {
     content-visibility: visible;
   }
-  .both {
+  .both,
+  .codeblock {
     break-inside: avoid;
   }
   .panel-head {

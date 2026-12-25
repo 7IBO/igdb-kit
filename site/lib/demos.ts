@@ -1,14 +1,19 @@
-// The examples of the guides that Try it runs for real, on the server, with
-// igdb-kit's own client: each one is the code its block shows, so the answer
-// and the list of requests are the library's, not a copy. Only these run.
+// The examples of the guides, and that of the page of the enums, that Try it
+// runs for real, on the server, with igdb-kit's own client: each one is the
+// code its block shows, so the answer and the list of requests are the
+// library's, not a copy. Only these run.
 import {
   ageRating,
   ageRatingFields,
+  bestImage,
+  bestImageFields,
+  bestLogo,
   companies,
   companyFields,
   formatReleaseDate,
   localizedName,
   localizedNameFields,
+  logoFields,
   ratingFields,
   ratingOf,
   releaseDate,
@@ -18,6 +23,7 @@ import {
 } from "../../packages/igdb-kit/src/game/index.ts";
 import {
   and,
+  defineSelection,
   ExternalGameSource,
   GameType,
   type IGDBClient,
@@ -40,6 +46,26 @@ export const DEMOS: Record<string, Demo> = {
         .sort("total_rating_count", "desc")
         .limit(2)
         .execute(),
+  },
+  "ps5-games": {
+    find: '.sort("total_rating_count", "desc")\n  .limit(20)',
+    run: (igdb) =>
+      igdb.games
+        .select("name", "cover.image_id")
+        .where((g) => g.platforms.any(Platform.PlayStation5))
+        .sort("total_rating_count", "desc")
+        .limit(20)
+        .execute(),
+  },
+  cards: {
+    find: "const cards = await igdb.games",
+    run: (igdb) => {
+      const gameCard = defineSelection("games", "name", "cover.image_id");
+      return igdb.games
+        .select(...gameCard)
+        .limit(20)
+        .execute();
+    },
   },
   exclude: {
     find: '.exclude("summary", "storyline", "cover.url")',
@@ -108,6 +134,21 @@ export const DEMOS: Record<string, Demo> = {
       };
     },
   },
+  banner: {
+    find: "const { game, logos } = await igdb.batch({",
+    run: async (igdb) => {
+      const { game, logos } = await igdb.batch({
+        game: igdb.games.select("name", ...bestImageFields()).findByIdOrThrow(1942),
+        logos: igdb.logos.select(...logoFields()).findByGames([1942]),
+      });
+      const banner = bestImage(game, { prefer: "background" });
+      const logo = bestLogo(logos.get(1942) ?? [], { on: "dark" });
+      return {
+        banner: imageUrl(banner?.image_id, "1080p"),
+        logo: imageUrl(logo?.image_id, "logo_med", { format: "webp" }),
+      };
+    },
+  },
   "search-witcher": {
     find: 'igdb.searchAll("witcher"',
     run: (igdb) =>
@@ -160,6 +201,11 @@ export const DEMOS: Record<string, Demo> = {
     find: '.match({ name: "DARK SOULS™ III"',
     run: (igdb) =>
       igdb.games.select("name").match({ name: "DARK SOULS™ III", platforms: ["PS4"], year: 2016 }),
+  },
+  "match-psn": {
+    find: '.match({ name: "ELDEN RING PS4 & PS5"',
+    run: (igdb) =>
+      igdb.games.select("name").match({ name: "ELDEN RING PS4 & PS5", platforms: ["PS4", "PS5"] }),
   },
   popular: {
     find: "const trending = await igdb.games",
@@ -247,6 +293,64 @@ export const DEMOS: Record<string, Demo> = {
         "platforms",
         igdb.platforms.select("name"),
       ),
+  },
+  together: {
+    find: "const [game, genres] = await Promise.all([",
+    run: async (igdb) => {
+      const [game, genres] = await Promise.all([
+        igdb.games.select("name").findById(1942),
+        igdb.genres.select("name").limit(50),
+      ]);
+      return { game, genres };
+    },
+  },
+  batch: {
+    find: "const { top, total } = await igdb.batch({",
+    run: (igdb) =>
+      igdb.batch({
+        top: igdb.games.select("name").sort("total_rating_count", "desc").limit(5),
+        total: igdb.games.where((g) => g.total_rating.gte(90)).count(),
+      }),
+  },
+  keep: {
+    find: 'igdb.genres.select("name").limit(50).cache(',
+    run: (igdb) =>
+      igdb.genres
+        .select("name")
+        .limit(50)
+        .cache(24 * 3600_000)
+        .execute(),
+  },
+  timeout: {
+    find: '.search("zelda")\n  .execute({ signal',
+    run: (igdb) =>
+      igdb.games
+        .select("name")
+        .search("zelda")
+        .execute({ signal: AbortSignal.timeout(5000) }),
+  },
+  "condition-as-text": {
+    find: '.where("rating >= 90")',
+    run: (igdb) =>
+      igdb.games.select("name", "rating").where("rating >= 90").sort("rating", "desc").limit(10).execute(),
+  },
+  "condition-typed": {
+    find: ".where((g) => and(g.rating.gte(90), g.platforms.any(Platform.PlayStation5)))",
+    run: (igdb) =>
+      igdb.games
+        .select("name", "rating")
+        .where((g) => and(g.rating.gte(90), g.platforms.any(Platform.PlayStation5)))
+        .sort("rating", "desc")
+        .limit(10)
+        .execute(),
+  },
+  enums: {
+    find: 'await igdb.games.select("name").where((g) => g.platforms.any(Platform.PlayStation5));',
+    run: (igdb) =>
+      igdb.games
+        .select("name")
+        .where((g) => g.platforms.any(Platform.PlayStation5))
+        .execute(),
   },
 };
 

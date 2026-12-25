@@ -1,7 +1,7 @@
 // The ways to write one request, set as tabs over an example: igdb-kit's, fetch and Apicalypse.
 import record from "../data/by-hand.json";
 import { BY_HAND } from "./by-hand";
-import { fetchCode, sentCode } from "./code";
+import { fetchCode, readable, sentCode } from "./code";
 
 /** What scripts/by-hand.ts keeps of an example, once run on IGDB with igdb-kit and without it. */
 export type Kept = {
@@ -10,15 +10,59 @@ export type Kept = {
   /** What igdb-kit gives, when it is the answer to one request: its rows, the first of them, or a count. */
   gives?: "list" | "first" | "count";
   /**
-   * The requests of the code without igdb-kit, as Apicalypse shows them: an
-   * empty list where it shows none, no list where a few lines cannot give the
-   * answer.
+   * The requests as Apicalypse shows them: those of the code without igdb-kit,
+   * or igdb-kit's own. An empty list where they are right for a day only, none
+   * where igdb-kit is alone.
    */
   sent?: { path: string; body: string }[];
+  /**
+   * They are igdb-kit's own, and how it sends them: a few lines cannot give
+   * its answer, and there is no tab "fetch".
+   */
+  own?: "one by one" | "in fewer requests" | "in one request";
   /** igdb-kit sends others, or gives its answer in another shape: under its tabs, Try it runs this code. */
   apart?: true;
 };
 export const KEPT = record as Record<string, Kept>;
+
+const DAY = "its requests hold the ids of the games of the day";
+/** The examples shown with igdb-kit alone, and why. Any other has a tab at least beside it. */
+export const ALONE: Record<string, string> = {
+  awaited: DAY,
+  weighted: DAY,
+  releases: DAY,
+  "fn-GamesQuery.releases": DAY,
+  "fn-GamesQuery.weightedPopular": DAY,
+  "fn-Executable.toApicalypse": "it sends nothing, and gives the request itself",
+};
+
+/** A request as Apicalypse shows it: a clause a line, or as its code writes it when it holds several queries. */
+export const written = (path: string, body: string) =>
+  path === "multiquery"
+    ? body.replace(/^ {4}/gm, "").trim()
+    : readable(firstPage(body.replace(/\s+/g, " ").trim()));
+/** igdb-kit reads a list on from the last id it has. The first time that is -1, which every row is above. */
+const firstPage = (body: string) =>
+  body.replace("where id > -1; ", "").replace(/where \((.*)\) & \(id > -1\);/, "where $1;");
+
+/**
+ * The requests of a run in the order of the code over them: some leave
+ * together, and igdb-kit groups them in an order of its own.
+ */
+export function asShown<T extends { path: string; body: string }>(demo: string, ran: T[]): T[] {
+  const { sent = [] } = KEPT[demo] ?? {};
+  // One can hold the ids of the answer before it, which IGDB may have changed since.
+  const alike = (body: string) => body.replace(/\d+(?:,\d+)*/g, "7");
+  const placeOf = ({ path, body }: T) => {
+    const text = written(path, body);
+    const place = (is: (shown: string) => boolean) => sent.findIndex((s) => s.path === path && is(s.body));
+    const same = place((shown) => shown === text);
+    if (same >= 0) return same;
+    const near = place((shown) => alike(shown) === alike(text));
+    return near >= 0 ? near : sent.length;
+  };
+  return [...ran].sort((a, b) => placeOf(a) - placeOf(b));
+}
 
 export type Way = {
   id: "fetch" | "apicalypse";
@@ -30,15 +74,24 @@ export type Way = {
   to?: string;
 };
 
-/** The same answer without igdb-kit. */
+/** What igdb-kit does more with its own requests, which are all that Apicalypse shows. */
+function unread(demo: string, sent: number, own: Kept["own"]) {
+  if (sent > 1)
+    return `IGDB answers each one apart. igdb-kit ${own === "one by one" ? "" : `sends the ${sent} ${own} and `}joins their rows`;
+  const [, name] = /^fn-(?:\w+\.)?(\w+)/.exec(demo) ?? [];
+  return `IGDB gives its rows as they are. ${name ? `${name}()` : "igdb-kit"} reads them for you`;
+}
+
+/** The same request without igdb-kit. */
 export function waysOf(demo = ""): Way[] {
-  const { sent, gives = "list" } = KEPT[demo] ?? {};
+  const { sent, gives = "list", own } = KEPT[demo] ?? {};
   if (!sent) return [];
   const { code, note } = BY_HAND[demo] ?? {};
   const [first, second] = sent;
-  const fetched =
-    code ??
-    (first && fetchCode({ endpoint: first.path.replace(/\/count$/, ""), returns: gives }, first.body));
+  const fetched = own
+    ? undefined
+    : (code ??
+      (first && fetchCode({ endpoint: first.path.replace(/\/count$/, ""), returns: gives }, first.body)));
   return [
     ...(fetched ? [{ id: "fetch", name: "fetch", code: fetched, note } as const] : []),
     ...(first
@@ -49,14 +102,15 @@ export function waysOf(demo = ""): Way[] {
             ...(second
               ? { code: sentCode("apicalypse", sent) }
               : { code: first.body, to: `POST /${first.path}` }),
+            note: own && unread(demo, sent.length, own),
           } as const,
         ]
       : []),
   ];
 }
 
-/** The example of cache(). */
-export const CACHED = "fn-Query.cache";
+/** The examples of cache(). */
+export const CACHED = ["fn-Query.cache", "keep"];
 /**
  * What a cache is for: the same call again, and two at once. Its proof is not
  * IGDB's answer, the same each time. Held to igdb-kit and to the code by hand

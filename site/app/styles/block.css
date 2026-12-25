@@ -220,9 +220,30 @@ pre.code .line {
 .way-to + pre.code {
   padding-top: 6px;
 }
+/* On the code's first line, or that line goes under it. */
+.way-to.beside {
+  float: right;
+  padding: 16px 16px 0 12px;
+}
+.way-to.beside + pre.code {
+  padding-top: 16px;
+}
+@media (max-width: 460px) {
+  .way-to.beside.long {
+    float: none;
+    padding-bottom: 6px;
+  }
+  .way-to.beside.long + pre.code {
+    padding-top: 0;
+  }
+}
 .way-to + .note {
   margin: 0;
   padding: 6px 16px 16px;
+}
+/* On a phone it takes two lines: no word is left alone on the second. */
+.way > .panel-foot > .note {
+  text-wrap: balance;
 }
 
 @media (max-width: 520px) {

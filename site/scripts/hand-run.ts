@@ -7,6 +7,7 @@ import * as kit from "../../packages/igdb-kit/src/index.ts";
 import { BY_HAND } from "../lib/by-hand.ts";
 import { fetchCode } from "../lib/code.ts";
 import { DEMOS } from "../lib/demos.ts";
+import { ENUMS_INTRO } from "../lib/enums.ts";
 import { EXAMPLES } from "../lib/examples.gen.ts";
 import { splitMultiquery } from "../lib/exchanges.ts";
 import { guides, guideText } from "../lib/guides.ts";
@@ -16,8 +17,11 @@ import { endOf, namesOf } from "./named.ts";
 /** What code gives: the value it ends on, or the list of them, and each variable it names. */
 export type Ran = { value: unknown; names: Record<string, unknown> };
 
-/** Runs code; `scope` holds what it reads from elsewhere: its imports, or `fetch`. */
-export async function run(code: string, scope: Record<string, unknown>): Promise<Ran> {
+/**
+ * Runs code; `scope` holds what it reads from elsewhere: its imports, or
+ * `fetch`. Its value is that of `answer`, when given.
+ */
+export async function run(code: string, scope: Record<string, unknown>, answer?: string): Promise<Ran> {
   const file = ts.createSourceFile("x.ts", code, ts.ScriptTarget.Latest, true);
   let asked = false;
   let last = "undefined";
@@ -34,7 +38,7 @@ export async function run(code: string, scope: Record<string, unknown>): Promise
   });
   if (!asked) lines.push(`out.push(${last});`);
   const js = ts.transpile(
-    `return (async () => { const out: unknown[] = [], names = {};\n${lines.join("\n")}\nreturn { value: out.length > 1 ? out : out[0], names }; })()`,
+    `return (async () => { const out: unknown[] = [], names = {};\n${lines.join("\n")}\nreturn { value: ${answer ?? "out.length > 1 ? out : out[0]"}, names }; })()`,
     { target: ts.ScriptTarget.ESNext },
   );
   return new Function(...Object.keys(scope), js)(...Object.values(scope));
@@ -44,8 +48,11 @@ export const kitScope = (igdb: kit.IGDBClient) => ({ ...kit, ...game, createIGDB
 
 /** The examples that Try it runs: those of the guides, then those of the functions. */
 export const NAMES = [...Object.keys(DEMOS), ...Object.keys(EXAMPLES).map((name) => `fn-${name}`)];
-const blocks = Promise.all((await guides()).map((g) => guideText(g.slug))).then((all) =>
-  all.flatMap((md) => [...md.matchAll(/```ts\n([\s\S]*?)```/g)].map(([, code = ""]) => code)),
+/** The blocks of the guides, then that of the page of the enums. */
+export const blocks = Promise.all((await guides()).map((g) => guideText(g.slug))).then((all) =>
+  [...all, ENUMS_INTRO].flatMap((md) =>
+    [...md.matchAll(/```ts\n([\s\S]*?)```/g)].map(([, code = ""]) => code),
+  ),
 );
 /** igdb-kit's code, as the page shows it. */
 export async function codeOf(name: string) {
@@ -98,13 +105,17 @@ function answerTo(path: string, body: string): { result?: Row[]; count?: number 
   return { result: [row] };
 }
 /**
- * The client the examples run on: each query in a request of its own, as grouped
- * none is as a reader would send it, and no wait between them.
+ * The client the examples run on: no wait between its requests, and each query
+ * in one of its own, as a reader would send it, unless `grouped`.
  */
-export const clientOn = (network: typeof fetch, key = { clientId: "id", accessToken: "token" }) =>
+export const clientOn = (
+  network: typeof fetch,
+  key = { clientId: "id", accessToken: "token" },
+  { grouped = false } = {},
+) =>
   kit.createIGDB({
     ...key,
-    autoBatch: false,
+    multiquery: grouped,
     limiter: { acquire: async () => () => {}, reportRateLimited: () => {} },
     fetch: network,
   });

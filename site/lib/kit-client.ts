@@ -233,13 +233,22 @@ async function once(example: string, ask: () => Promise<Response>) {
 /**
  * One Try it: what the run returns, with the requests igdb-kit made for it
  * and what IGDB answered, or its error. The run of an `example` starts from
- * an empty cache, so that its requests are those its code costs. `refused`
- * is called when igdb-kit threw before it sent anything.
+ * an empty cache, so that its requests are those its code costs. `inOrder`
+ * sets the requests as the page shows them. `refused` is called when igdb-kit
+ * threw before it sent anything.
  */
 export async function answer(
   request: Request,
   run: (igdb: IGDBClient) => Promise<unknown>,
-  { example, refused }: { example?: string; refused?: (igdb: IGDBClient) => Promise<void> } = {},
+  {
+    example,
+    inOrder = (sent) => sent,
+    refused,
+  }: {
+    example?: string;
+    inOrder?: (sent: Exchange[]) => Exchange[];
+    refused?: (igdb: IGDBClient) => Promise<void>;
+  } = {},
 ): Promise<Response> {
   const log: RequestLog[] = [];
   const sent: Exchange[] = [];
@@ -253,7 +262,7 @@ export async function answer(
         const data = (await run(igdb)) ?? null;
         return Response.json({
           data,
-          sent: trim(sent, data),
+          sent: trim(inOrder(sent), data),
           calls: log,
           ms: Math.round(performance.now() - t0),
         });
@@ -265,7 +274,7 @@ export async function answer(
         if (name === "AuthError" && onDocsKey) console.error("Twitch refuses the docs key.");
         const before = refused ? sent.length === 0 : undefined;
         if (before) await refused?.(igdb);
-        return kitError(e, log, trim(sent, null), before);
+        return kitError(e, log, trim(inOrder(sent), null), before);
       }
     });
   };

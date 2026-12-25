@@ -402,10 +402,6 @@ button.hv {
     gap: 16px;
   }
 }
-.sent-body .code {
-  margin: 0;
-  border-bottom: 1px solid var(--line);
-}
 :is(.sent-body, .run-json) > .note {
   margin: 0;
   padding: 0 16px 12px;
@@ -423,7 +419,6 @@ button.hv {
   overflow: visible;
 }
 .sent-head,
-.sent-body > .code,
 .sent-body > .note {
   position: sticky;
   left: 0;

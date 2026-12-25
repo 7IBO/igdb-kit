@@ -4,13 +4,13 @@
 //
 // Each example, or those named, runs on IGDB as the page writes it, with
 // igdb-kit then without it, and nothing is written unless the two hold the
-// same answer, whole. An example that a few lines cannot answer keeps
-// igdb-kit's code alone. lib/by-hand.test.ts says when one is to be run again.
+// same answer, whole. Where a few lines cannot give it, the requests of
+// igdb-kit are kept. lib/by-hand.test.ts says when one is to be run again.
 import { isDeepStrictEqual } from "node:util";
 import { LocalLimiter } from "../../packages/igdb-kit/src/index.ts";
 import { BY_HAND } from "../lib/by-hand.ts";
 import { fetchCode, readable } from "../lib/code.ts";
-import { KEPT, type Kept } from "../lib/ways.ts";
+import { ALONE, KEPT, type Kept, written } from "../lib/ways.ts";
 import { clientOn, codeOf, keyOf, kitScope, NAMES, run } from "./hand-run.ts";
 
 const API = "https://api.igdb.com/v4/";
@@ -21,27 +21,23 @@ if (!clientId || !clientSecret) throw new Error("Set TWITCH_CLIENT_ID and TWITCH
 const limiter = new LocalLimiter();
 
 type Sent = { path: string; body: string; answer: unknown };
-/** The requests as the tab shows them. One over several lines is shown as its code writes it. */
-const said = (sent: Sent[]) =>
-  sent.map(({ path, body }) => ({
-    path,
-    body:
-      path === "multiquery" ? body.replace(/^ {4}/gm, "").trim() : readable(body.replace(/\s+/g, " ").trim()),
-  }));
+/** The requests as the tab shows them. */
+const said = (sent: Sent[]) => sent.map(({ path, body }) => ({ path, body: written(path, body) }));
 /** Two requests for what is next leave at two seconds, and ask for the same. */
 const same = (a: Sent[], b: Sent[]) => {
   const text = (sent: Sent[]) => JSON.stringify(said(sent)).replace(/\b\d{10}\b/g, "now");
   return text(a) === text(b);
 };
-/** The network, writing down each request to IGDB with its answer. */
+/** The network, writing down each request to IGDB as it leaves, then its answer. */
 const network = (sent: Sent[]) =>
   (async (url: string, init?: RequestInit) => {
     if (!url.startsWith(API)) return fetch(url, init);
+    const own: Sent = { path: url.slice(API.length), body: String(init?.body ?? ""), answer: undefined };
+    sent.push(own);
     const done = await limiter.acquire();
     const res = await fetch(url, init).finally(done);
-    const body = String(init?.body ?? "");
-    if (!res.ok) throw new Error(`${res.status} for ${body}\n${await res.text()}`);
-    sent.push({ path: url.slice(API.length), body, answer: await res.clone().json() });
+    if (!res.ok) throw new Error(`${res.status} for ${own.body}\n${await res.text()}`);
+    own.answer = await res.clone().json();
     return res;
   }) as typeof fetch;
 
@@ -66,21 +62,52 @@ function givesOf(kit: unknown, rows: unknown): Kept["gives"] {
 }
 
 const wrong: string[] = [];
+/** The requests as the tab shows them, which stays true: more ids than a reader writes are the answer of a day. */
+function shown(name: string, sent: Sent[]) {
+  const all = said(sent);
+  if (all.some(({ body }) => /\((?:\d+,){15}/.test(body)))
+    wrong.push(`${name}: its requests hold the ids of a day. Apicalypse is not to show them`);
+  return all;
+}
+/**
+ * igdb-kit's own requests, for Apicalypse to show. One is shown without what
+ * reads a list in pages: IGDB says whether it still gives the same rows.
+ */
+async function itsOwn(name: string, sent: Sent[]): Promise<Partial<Kept>> {
+  const all = shown(name, sent);
+  for (const [i, { path, body }] of all.entries()) {
+    if (body === readable(sent[i]?.body ?? "")) continue;
+    const again: Sent[] = [];
+    await network(again)(API + path, {
+      method: "POST",
+      headers: { "Client-ID": credentials.clientId, Authorization: `Bearer ${accessToken}` },
+      body,
+    });
+    if (!isDeepStrictEqual(again[0]?.answer, sent[i]?.answer))
+      wrong.push([name, `other rows without its pages: ${body}`].join("\n  "));
+  }
+  const grouped: Sent[] = [];
+  await run(await codeOf(name), kitScope(clientOn(network(grouped), credentials, { grouped: true })));
+  const fewer = grouped.length === 1 ? "in one request" : "in fewer requests";
+  return { sent: all, own: grouped.length < sent.length ? fewer : "one by one" };
+}
+
 async function keep(name: string): Promise<Kept> {
   const key = await keyOf(name);
+  if (Object.hasOwn(ALONE, name)) return { key };
   const sent: Sent[] = [];
-  const kit = await run(await codeOf(name), kitScope(clientOn(network(sent), credentials)));
   const hand = BY_HAND[name];
+  const kit = await run(await codeOf(name), kitScope(clientOn(network(sent), credentials)), hand?.answer);
   const [only, more] = sent;
   const gives = hand || !only || more ? undefined : givesOf(kit.value, only.answer);
   let code = hand?.code;
   if (only && gives)
     code = fetchCode({ endpoint: only.path.replace(/\/count$/, ""), returns: gives }, readable(only.body));
-  if (!code) return { key };
+  if (!code) return { key, ...(await itsOwn(name, sent)) };
   const own: Sent[] = [];
-  const mine = await run(code, { fetch: network(own) });
+  const mine = await run(code, { fetch: network(own) }, hand?.answer);
   const pairs = hand?.same
-    ? [hand.same(kit.names, mine.names)]
+    ? [hand.same({ ...kit.names, value: kit.value }, { ...mine.names, value: mine.value })]
     : [
         [kit.value, mine.value],
         // What both codes name the same holds the same.
@@ -94,7 +121,7 @@ async function keep(name: string): Promise<Kept> {
     key,
     ...(gives ? { gives } : {}),
     // Right for the day of the run only: not kept.
-    sent: hand?.only ? [] : said(own),
+    sent: hand?.only ? [] : shown(name, own),
     ...(same(own, sent) && !hand?.same ? {} : { apart: true as const }),
   };
 }

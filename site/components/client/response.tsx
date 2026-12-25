@@ -149,7 +149,7 @@ export function ResponsePanel() {
           ) : raw && !sent.length ? (
             <div className="empty">Nothing was sent to IGDB.</div>
           ) : many ? (
-            <SentList sent={sent} bodies={false} open={open} onOpen={setOpen} json={tools.json} />
+            <SentList sent={sent} open={open} onOpen={setOpen} json={tools.json} />
           ) : (
             <JsonView
               data={shown}

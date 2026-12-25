@@ -9,7 +9,6 @@ import { Facts, Sheet } from "../breaks";
 import { KeyOffer } from "./answer-states";
 import { callRows } from "./calls";
 import { JsonView } from "./json";
-import { Seg } from "./seg";
 import { SentAnswer, SentList } from "./sent";
 import { useTip } from "./tip";
 import { useWay, wayOf } from "./ways";
@@ -22,76 +21,48 @@ const HAND = "?by=hand";
 const runOf = (demo: string, block: HTMLElement | null, way?: string) =>
   way && way !== "kit" && block?.dataset.apart !== undefined ? demo + HAND : demo;
 
+/** A multiquery written by hand holds several. */
+const queries = ({ sent }: Answer) =>
+  sent.reduce((n, { path, rows }) => n + (path === "multiquery" ? rows : 1), 0);
 /** The rows of an answer, igdb-kit's or IGDB's to one request, then the requests it took. */
 const facts = (a: Answer, { data, rows }: { data?: unknown; rows?: number } = a) =>
   [
     Array.isArray(data) ? plural(rows ?? data.length, "row") : "",
-    a.sent.length ? requests(a.calls, a.sent.length) : "",
+    a.sent.length ? requests(a.calls, queries(a)) : "",
   ].filter(Boolean);
 const wrong = ({ error }: Answer) => error && `${error.name}: ${error.message}`;
 
 /**
- * What the code gave, or IGDB's answer to each request. Under an example with
- * tabs, the code shown says which: Apicalypse gives nothing but IGDB's answer,
- * drawn as the others' where one request has it all. Else the answer has tabs
- * of its own.
+ * What the code shown gave. Apicalypse gives nothing but IGDB's answer to each
+ * request, drawn as the others' where one request has it all.
  */
 function Out({ a, part, way }: { a: Answer; part?: string; way?: string }) {
-  const [view, setView] = useState<"kit" | "raw">("kit");
   const [open, setOpen] = useState<number | null>(null);
   const { el, hov } = useTip();
-  const raw = way ? way === "apicalypse" : view === "raw";
+  const raw = way === "apicalypse";
   const first = part && (
     <code className="note font-mono" {...hov("The answer to the first example of the block")}>
       {part}
     </code>
   );
-  const listed = raw && a.sent.length > (way ? 1 : 0);
+  const listed = raw && a.sent.length > 1;
   const alone = raw && !listed ? a.sent[0] : undefined;
   const status = a.sent.at(-1)?.status ?? 200;
   const grouped = a.sent.some((e) => e.grouped);
+  // Sent together, the first is the one the others add to. Else the last asks for what those before found.
+  const opened = open ?? (grouped ? 0 : a.sent.length - 1);
+  // Those of several requests are said beside each, those of a multiquery are not rows.
+  const rowsOf = listed || alone?.path === "multiquery" ? {} : status < 400 ? alone : undefined;
   const details = (
     <Sheet
-      of={[
-        raw &&
-          !way && [
-            "By hand",
-            a.sent.length === 1 ? "1 request" : `${a.sent.length} queries to send and join`,
-          ],
-        ...callRows(traceOf(a.calls)),
-        grouped && ["Grouped", "several queries in one multiquery"],
-      ]}
+      of={[...callRows(traceOf(a.calls)), grouped && ["Grouped", "several queries in one multiquery"]]}
     />
   );
   return (
     <>
       {el}
-      {/* The same head and foot as on a reference page. */}
-      {a.sent.length > 0 && !way && (
-        <div className="panel-head resp-head">
-          <Seg
-            label="Answer"
-            options={[
-              ["kit", "igdb-kit"],
-              ["raw", "Raw API"],
-            ]}
-            value={view}
-            onChange={setView}
-          />
-          {raw
-            ? status >= 400 && <span className="status">{status}</span>
-            : a.error && <span className="status">Error</span>}
-          {first}
-        </div>
-      )}
       {listed ? (
-        <SentList
-          sent={a.sent}
-          open={open ?? a.sent.length - 1}
-          onOpen={(i) => setOpen(i ?? -1)}
-          // Under its tab, the code above is the body of each.
-          bodies={!way}
-        />
+        <SentList sent={a.sent} open={opened} onOpen={(i) => setOpen(i ?? -1)} />
       ) : a.error && !alone ? (
         <div className="px-4 py-3 text-destructive">{wrong(a)}</div>
       ) : (
@@ -103,9 +74,9 @@ function Out({ a, part, way }: { a: Answer; part?: string; way?: string }) {
         <div className="panel-foot resp-foot">
           {alone && status >= 400 && <span className="status">{status}</span>}
           <span className="note sum" {...hov(details)}>
-            <Facts of={facts(a, status < 400 ? alone : undefined)} />
+            <Facts of={facts(a, rowsOf)} />
           </span>
-          {way && first}
+          {first}
         </div>
       )}
     </>

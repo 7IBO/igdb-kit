@@ -8,6 +8,26 @@
       }
     ]
   },
+  "ps5-games": {
+    "key": "110c68751426",
+    "gives": "list",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, cover.image_id;\nwhere platforms = (167);\nsort total_rating_count desc;\nlimit 20;"
+      }
+    ]
+  },
+  "cards": {
+    "key": "6d4b39092d7f",
+    "gives": "list",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, cover.image_id;\nlimit 20;"
+      }
+    ]
+  },
   "exclude": {
     "key": "c76eff6013f1",
     "gives": "list",
@@ -29,7 +49,7 @@
     ]
   },
   "upcoming": {
-    "key": "48ebc859e2ad",
+    "key": "3ac925b01700",
     "sent": []
   },
   "best": {
@@ -43,19 +63,77 @@
     ]
   },
   "game-page": {
-    "key": "a92c7bfca677"
+    "key": "a92c7bfca677",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields cover.image_id, name, game_localizations.name, game_localizations.region, alternative_names.name, alternative_names.comment, release_dates.date, release_dates.date_format, release_dates.release_region, release_dates.platform, release_dates.status, release_dates.human, release_dates.y, release_dates.m, involved_companies.company.name, involved_companies.developer, involved_companies.publisher, involved_companies.porting, involved_companies.supporting, websites.url, websites.trusted, external_games.uid, external_games.url, external_games.external_game_source, external_games.platform, external_games.countries, external_games.game_release_format, total_rating, total_rating_count, aggregated_rating, aggregated_rating_count, rating, rating_count, age_ratings.organization, age_ratings.rating_category.rating, age_ratings.synopsis, age_ratings.rating_content_descriptions.description;\nwhere id = 1942;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
+  },
+  "banner": {
+    "key": "776526812637",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, cover.image_id, cover.width, cover.height, artworks.image_id, artworks.image_type, artworks.artwork_type, artworks.width, artworks.height, screenshots.image_id, screenshots.width, screenshots.height;\nwhere id = 1942;\nlimit 1;"
+      },
+      {
+        "path": "logos",
+        "body": "fields image_id, image_type, width, height;\nwhere game = (1942);\nsort id asc;\nlimit 500;"
+      }
+    ],
+    "own": "in one request"
   },
   "search-witcher": {
-    "key": "c1f1282888d5"
+    "key": "c1f1282888d5",
+    "sent": [
+      {
+        "path": "search",
+        "body": "fields name, alternative_name, game.name, game.slug, game.cover.image_id, game.total_rating_count;\nsearch \"witcher\";\nwhere (game != null & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null);\nlimit 500;"
+      }
+    ],
+    "own": "one by one"
   },
   "search-known": {
-    "key": "7dc3bc731fdf"
+    "key": "7dc3bc731fdf",
+    "sent": [
+      {
+        "path": "search",
+        "body": "fields name, alternative_name, game.name, game.total_rating_count;\nsearch \"souls\";\nwhere (game != null & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null);\nlimit 500;"
+      },
+      {
+        "path": "search",
+        "body": "fields name, alternative_name, game.name, game.total_rating_count;\nsearch \"souls\";\nwhere (game != null & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null);\nlimit 500;\noffset 500;"
+      },
+      {
+        "path": "search",
+        "body": "fields name, alternative_name, game.name, game.total_rating_count;\nsearch \"souls\";\nwhere (game != null & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null);\nlimit 500;\noffset 1000;"
+      }
+    ],
+    "own": "one by one"
   },
   "search-zelda": {
-    "key": "04bd3404835e"
+    "key": "04bd3404835e",
+    "sent": [
+      {
+        "path": "search",
+        "body": "fields name, alternative_name, game.name, game.total_rating_count;\nsearch \"zelda\";\nwhere (game != null & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null & game.platforms = (130));\nlimit 500;"
+      },
+      {
+        "path": "alternative_names",
+        "body": "fields name, game.name, game.total_rating_count;\nwhere (name ~ *\"zelda\"*) & game != null & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null & game.platforms = (130);\nlimit 100;"
+      },
+      {
+        "path": "game_localizations",
+        "body": "fields name, game.name, game.total_rating_count;\nwhere (name ~ *\"zelda\"*) & game != null & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null & game.platforms = (130);\nlimit 100;"
+      }
+    ],
+    "own": "in fewer requests"
   },
   "steam": {
-    "key": "4ba92c03d39a",
+    "key": "0fa7fd28dfe4",
     "sent": [
       {
         "path": "external_games",
@@ -65,7 +143,7 @@
     "apart": true
   },
   "concepts": {
-    "key": "e728a0784101",
+    "key": "4b8380d094ae",
     "sent": [
       {
         "path": "external_games",
@@ -75,10 +153,65 @@
     "apart": true
   },
   "match": {
-    "key": "e598b37594e5"
+    "key": "370154f1911d",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nsearch \"DARK SOULS III\";\nlimit 50;"
+      },
+      {
+        "path": "games",
+        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nwhere name ~ \"DARK SOULS™ III\" | name ~ \"DARK SOULS III\";\nlimit 50;"
+      },
+      {
+        "path": "alternative_names",
+        "body": "fields name, game.name, game.game_type, game.version_parent, game.total_rating_count, game.first_release_date, game.platforms, game.release_dates.date, game.release_dates.platform;\nwhere name ~ \"DARK SOULS™ III\" | name ~ \"DARK SOULS III\";\nlimit 50;"
+      },
+      {
+        "path": "game_localizations",
+        "body": "fields name, game.name, game.game_type, game.version_parent, game.total_rating_count, game.first_release_date, game.platforms, game.release_dates.date, game.release_dates.platform;\nwhere name ~ \"DARK SOULS™ III\" | name ~ \"DARK SOULS III\";\nlimit 50;"
+      },
+      {
+        "path": "platforms",
+        "body": "fields id, name, abbreviation, alternative_name;\nsort id asc;\nlimit 500;"
+      }
+    ],
+    "own": "in fewer requests"
+  },
+  "match-psn": {
+    "key": "0dad78a99a89",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nsearch \"ELDEN RING PS4 & PS5\";\nlimit 50;"
+      },
+      {
+        "path": "games",
+        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nsearch \"ELDEN RING\";\nlimit 50;"
+      },
+      {
+        "path": "games",
+        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nwhere name ~ \"ELDEN RING PS4 & PS5\" | name ~ \"ELDEN RING\";\nlimit 50;"
+      },
+      {
+        "path": "alternative_names",
+        "body": "fields name, game.name, game.game_type, game.version_parent, game.total_rating_count, game.first_release_date, game.platforms, game.release_dates.date, game.release_dates.platform;\nwhere name ~ \"ELDEN RING PS4 & PS5\" | name ~ \"ELDEN RING\";\nlimit 50;"
+      },
+      {
+        "path": "game_localizations",
+        "body": "fields name, game.name, game.game_type, game.version_parent, game.total_rating_count, game.first_release_date, game.platforms, game.release_dates.date, game.release_dates.platform;\nwhere name ~ \"ELDEN RING PS4 & PS5\" | name ~ \"ELDEN RING\";\nlimit 50;"
+      },
+      {
+        "path": "platforms",
+        "body": "fields id, name, abbreviation, alternative_name;\nsort id asc;\nlimit 500;"
+      }
+    ],
+    "own": "in fewer requests"
   },
   "popular": {
-    "key": "075df48d2a32"
+    "key": "6b37d55a4b4a",
+    "sent": [],
+    "apart": true
   },
   "awaited": {
     "key": "a793b7287293"
@@ -90,7 +223,7 @@
     "key": "9d31d06dc136"
   },
   "time-to-beat": {
-    "key": "3469fc9ee81a",
+    "key": "ebcb0bf5a037",
     "sent": [
       {
         "path": "game_time_to_beats",
@@ -100,7 +233,7 @@
     "apart": true
   },
   "first-dates": {
-    "key": "5133ba8852de",
+    "key": "486e3fea2261",
     "sent": [
       {
         "path": "release_dates",
@@ -120,16 +253,65 @@
     "apart": true
   },
   "family": {
-    "key": "dfe505a477a5"
+    "key": "3067ced38365",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, cover.image_id, game_type, parent_game, version_parent, version_title;\nwhere id = 1942;\nlimit 1;"
+      },
+      {
+        "path": "games",
+        "body": "fields bundles.name, bundles.cover.image_id, bundles.first_release_date;\nwhere id = 1942;\nlimit 1;"
+      },
+      {
+        "path": "games",
+        "body": "fields name, cover.image_id, first_release_date;\nwhere version_parent = (1942);\nsort id asc;\nlimit 500;"
+      },
+      {
+        "path": "games",
+        "body": "fields name, cover.image_id, game_type, first_release_date;\nwhere parent_game = (1942);\nsort id asc;\nlimit 500;"
+      },
+      {
+        "path": "games",
+        "body": "fields name, cover.image_id, first_release_date;\nwhere bundles = (1942);\nsort id asc;\nlimit 500;"
+      },
+      {
+        "path": "collection_memberships",
+        "body": "fields type, collection.name, game.name, game.cover.image_id, game.first_release_date;\nwhere collection.games = (1942);\nsort id asc;\nlimit 500;"
+      }
+    ],
+    "own": "in one request"
   },
   "catalog": {
-    "key": "4afd6ffca942"
+    "key": "4afd6ffca942",
+    "sent": [
+      {
+        "path": "collection_relations",
+        "body": "fields parent_collection, child_collection, type, id;\nsort id asc;\nlimit 500;"
+      },
+      {
+        "path": "collection_memberships",
+        "body": "fields type, collection.name, game.name, game.first_release_date;\nwhere collection = (106,8993,9026,8988,6463,9849);\nsort id asc;\nlimit 500;"
+      },
+      {
+        "path": "involved_companies",
+        "body": "fields developer, game.name, game.first_release_date;\nwhere (developer = true) & (company = (1012));\nsort id asc;\nlimit 500;"
+      }
+    ],
+    "own": "one by one"
   },
   "view": {
-    "key": "a3d5b2a46bf2"
+    "key": "5f4989fee394",
+    "sent": [
+      {
+        "path": "multiquery",
+        "body": "query games \"game\" {\n  fields name, cover.image_id;\n  where id = 1942;\n};\nquery game_time_to_beats \"playtime\" {\n  fields normally;\n  where game_id = 1942;\n};\nquery characters \"characters\" {\n  fields name;\n  where games = (1942);\n  sort id asc;\n  limit 500;\n};\nquery games \"editions\" {\n  fields name;\n  where version_parent = 1942;\n  sort id asc;\n  limit 500;\n};"
+      }
+    ],
+    "apart": true
   },
   "expand": {
-    "key": "8ce38ad76c07",
+    "key": "e6886c9b67b6",
     "sent": [
       {
         "path": "platforms",
@@ -138,8 +320,82 @@
     ],
     "apart": true
   },
+  "together": {
+    "key": "c164cf7a70df",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name;\nwhere id = 1942;"
+      },
+      {
+        "path": "genres",
+        "body": "fields name;\nlimit 50;"
+      }
+    ],
+    "apart": true
+  },
+  "batch": {
+    "key": "aa30ba92f1e0",
+    "sent": [
+      {
+        "path": "multiquery",
+        "body": "query games \"top\" {\n  fields name;\n  sort total_rating_count desc;\n  limit 5;\n};\nquery games/count \"total\" {\n  where total_rating >= 90;\n};"
+      }
+    ],
+    "apart": true
+  },
+  "keep": {
+    "key": "d1cf8043a70a",
+    "sent": []
+  },
+  "timeout": {
+    "key": "f74949da4963",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name;\nsearch \"zelda\";"
+      }
+    ]
+  },
+  "condition-as-text": {
+    "key": "849e231d4e7a",
+    "gives": "list",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, rating;\nwhere rating >= 90;\nsort rating desc;\nlimit 10;"
+      }
+    ]
+  },
+  "condition-typed": {
+    "key": "45fc7376f2d0",
+    "gives": "list",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, rating;\nwhere rating >= 90 & platforms = (167);\nsort rating desc;\nlimit 10;"
+      }
+    ]
+  },
+  "enums": {
+    "key": "76579dbb9a4c",
+    "gives": "list",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name;\nwhere platforms = (167);"
+      }
+    ]
+  },
   "fn-artworkType": {
-    "key": "60c49af33f37"
+    "key": "60c49af33f37",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields artworks.artwork_type, artworks.image_type;\nwhere id = 1942;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-and": {
     "key": "d0e5cf0aca41",
@@ -162,94 +418,308 @@
     ]
   },
   "fn-ageRating": {
-    "key": "fd8d9cf35ecd"
+    "key": "fd8d9cf35ecd",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields age_ratings.organization, age_ratings.rating_category;\nwhere id = 1942;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-ageRatings": {
-    "key": "a396a9f7ad3b"
+    "key": "a396a9f7ad3b",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields age_ratings.organization, age_ratings.rating_category.rating, age_ratings.synopsis, age_ratings.rating_content_descriptions.description;\nwhere id = 1942;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-alternativeTitles": {
-    "key": "50b70d944b9a"
+    "key": "50b70d944b9a",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields alternative_names.name, alternative_names.comment;\nwhere id = 1020;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-companies": {
-    "key": "85b7bb4fe469"
+    "key": "85b7bb4fe469",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields involved_companies.company.name, involved_companies.developer, involved_companies.publisher, involved_companies.porting, involved_companies.supporting;\nwhere id = 1942;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-eventTime": {
-    "key": "ce288e944df9"
+    "key": "ce288e944df9",
+    "sent": [
+      {
+        "path": "events",
+        "body": "fields name, start_time, end_time, time_zone;\nwhere id = 1121;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-duplicateCandidates": {
-    "key": "3e09df3be55e"
+    "key": "3e09df3be55e",
+    "sent": [
+      {
+        "path": "companies",
+        "body": "fields id;\nwhere name ~ \"FromSoftware\";\nlimit 500;"
+      },
+      {
+        "path": "games",
+        "body": "fields name, game_type, version_parent, parent_game, first_release_date, platforms, alternative_names.name, involved_companies.company, involved_companies.developer, websites.url, external_games.external_game_source, external_games.uid, remakes, remasters, ports;\nwhere involved_companies.company = (1012) & involved_companies.developer = true;\nlimit 500;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-externalId": {
-    "key": "538f15505308"
+    "key": "538f15505308",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields external_games.external_game_source, external_games.uid, external_games.url;\nwhere id = 1942;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-externalIds": {
-    "key": "63b5c0e734c9"
+    "key": "63b5c0e734c9",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields external_games.external_game_source, external_games.uid;\nwhere id = 1942;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-bestImage": {
-    "key": "5e626060fc4a"
+    "key": "5e626060fc4a",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields cover.image_id, cover.width, cover.height, artworks.image_id, artworks.image_type, artworks.artwork_type, artworks.width, artworks.height, screenshots.image_id, screenshots.width, screenshots.height;\nwhere id = 119133;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-languages": {
-    "key": "6cf083a2bebb"
+    "key": "6cf083a2bebb",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields language_supports.language.native_name, language_supports.language.locale, language_supports.language_support_type;\nwhere id = 1942;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-videoLinks": {
-    "key": "6dd49f6b976a"
+    "key": "6dd49f6b976a",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields videos.video_id, videos.name;\nwhere id = 119133;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-websiteLinks": {
-    "key": "0c87456d55ca"
+    "key": "0c87456d55ca",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields websites.type, websites.url;\nwhere id = 1942;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-bestLogo": {
-    "key": "173e992bae40"
+    "key": "173e992bae40",
+    "sent": [
+      {
+        "path": "logos",
+        "body": "fields image_id, image_type, width, height;\nwhere game = (1942);\nsort id asc;\nlimit 500;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-multiplayer": {
-    "key": "065fbf750772"
+    "key": "065fbf750772",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields multiplayer_modes.*;\nwhere id = 1121;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-localization": {
-    "key": "91f9be5f80b5"
+    "key": "91f9be5f80b5",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, game_localizations.name, game_localizations.region, alternative_names.name, alternative_names.comment;\nwhere id = 1025;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-localizedCover": {
-    "key": "96115455bbf0"
+    "key": "96115455bbf0",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields cover.image_id, game_localizations.region, game_localizations.cover.image_id;\nwhere id = 1942;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-localizedName": {
-    "key": "f9b43066054c"
+    "key": "f9b43066054c",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, game_localizations.name, game_localizations.region, alternative_names.name, alternative_names.comment;\nwhere id = 1942;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-platformVersions": {
-    "key": "0fc4c58ab32c"
+    "key": "0fc4c58ab32c",
+    "sent": [
+      {
+        "path": "platforms",
+        "body": "fields name, versions.name, versions.platform_version_release_dates.date, versions.platform_version_release_dates.date_format, versions.platform_version_release_dates.release_region;\nwhere id = 130;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-playtimes": {
-    "key": "d8d69c345a92"
+    "key": "d8d69c345a92",
+    "sent": [
+      {
+        "path": "game_time_to_beats",
+        "body": "fields hastily, normally, completely, count;\nwhere game_id = 1942;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-timeToBeat": {
-    "key": "9e2d51940617"
+    "key": "9e2d51940617",
+    "sent": [
+      {
+        "path": "game_time_to_beats",
+        "body": "fields hastily, normally, completely, count;\nwhere game_id = 1942;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-ratingOf": {
-    "key": "afdf0fdbd1e6"
+    "key": "afdf0fdbd1e6",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, aggregated_rating, aggregated_rating_count, rating, rating_count;\nwhere id = 1942;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-franchisesOf": {
-    "key": "c7b02d51f3e0"
+    "key": "c7b02d51f3e0",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields franchise.name, franchises.name;\nwhere id = 1942;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-gameKind": {
-    "key": "1ab4c8d32905"
+    "key": "1ab4c8d32905",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, game_type, version_parent;\nwhere id = 119402;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-groupByParent": {
-    "key": "e23b61103237"
+    "key": "e23b61103237",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, game_type, parent_game, version_parent, version_title;\nwhere involved_companies.company = (1012) & involved_companies.developer = true;\nlimit 500;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-parentGame": {
-    "key": "e1a8689650eb"
+    "key": "e1a8689650eb",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields game_type, parent_game.name, version_parent.name, version_title;\nwhere id = 240009;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-relatedGames": {
-    "key": "bce3a3647b61"
+    "key": "bce3a3647b61",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, game_type, version_title, parent_game.name, version_parent.name, dlcs.name, expansions.name, standalone_expansions.name, remakes.name, remasters.name, expanded_games.name, ports.name, forks.name, bundles.name;\nwhere id = 1020;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-regionalReleases": {
-    "key": "ee91bced40ff"
+    "key": "ee91bced40ff",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields release_dates.date, release_dates.date_format, release_dates.release_region, release_dates.platform, release_dates.status, release_dates.human, release_dates.y, release_dates.m;\nwhere id = 7346;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-releaseDate": {
-    "key": "62565a3e8b23"
+    "key": "62565a3e8b23",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, release_dates.*;\nwhere id = 1942;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-releasesByPlatform": {
-    "key": "7d0dc614fa6f"
+    "key": "7d0dc614fa6f",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields release_dates.date, release_dates.date_format, release_dates.release_region, release_dates.platform, release_dates.status, release_dates.human, release_dates.y, release_dates.m;\nwhere id = 1942;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-storeLinks": {
-    "key": "7b9085e98a10"
+    "key": "7b9085e98a10",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields websites.url, websites.trusted;\nwhere id = 1942;\nlimit 1;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-NamedFilter.named": {
     "key": "6f74d6461c98",
@@ -262,7 +732,7 @@
     "apart": true
   },
   "fn-GameFilters.developedBy": {
-    "key": "f9e4c7088f19",
+    "key": "4d33efecf1cb",
     "sent": [
       {
         "path": "companies",
@@ -275,7 +745,7 @@
     ]
   },
   "fn-GameFilters.publishedBy": {
-    "key": "c4c409c168ae",
+    "key": "4b391ee49358",
     "sent": [
       {
         "path": "companies",
@@ -435,7 +905,7 @@
     ]
   },
   "fn-Query.findById": {
-    "key": "614618f624e6",
+    "key": "cdc0d521b3c7",
     "sent": [
       {
         "path": "games",
@@ -449,7 +919,7 @@
     "apart": true
   },
   "fn-Query.firstOrThrow": {
-    "key": "7941f9b01c5d",
+    "key": "d94414507922",
     "sent": [
       {
         "path": "platforms",
@@ -458,7 +928,7 @@
     ]
   },
   "fn-Query.findByIdOrThrow": {
-    "key": "7711856a08b2",
+    "key": "ef804b568fe6",
     "sent": [
       {
         "path": "games",
@@ -468,7 +938,7 @@
     "apart": true
   },
   "fn-Query.findByIds": {
-    "key": "2b6049a94940",
+    "key": "c04d3bdaf081",
     "sent": [
       {
         "path": "games",
@@ -477,7 +947,7 @@
     ]
   },
   "fn-Query.findBy": {
-    "key": "7dcef6fa29cf",
+    "key": "13478381c09a",
     "sent": [
       {
         "path": "games",
@@ -487,7 +957,7 @@
     "apart": true
   },
   "fn-Query.linkedBy": {
-    "key": "773fe0b5955d",
+    "key": "a8c1c1ef5f82",
     "sent": [
       {
         "path": "multiquery",
@@ -507,7 +977,7 @@
     ]
   },
   "fn-Query.withCount": {
-    "key": "ec63699e529b",
+    "key": "77f1635e11ee",
     "sent": [
       {
         "path": "games",
@@ -517,7 +987,7 @@
     "apart": true
   },
   "fn-GamesQuery.findByExternalIds": {
-    "key": "cb42c1d2335e",
+    "key": "d96d155c8f32",
     "sent": [
       {
         "path": "external_games",
@@ -527,7 +997,7 @@
     "apart": true
   },
   "fn-GamesQuery.popular": {
-    "key": "ce35395daf08",
+    "key": "c49e59962472",
     "sent": [],
     "apart": true
   },
@@ -538,13 +1008,51 @@
     "key": "0d375114873f"
   },
   "fn-GamesQuery.family": {
-    "key": "3f433615ff0c"
+    "key": "0955ce062fdc",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, cover.image_id, game_type, parent_game, version_parent, version_title;\nwhere id = 1942;\nlimit 1;"
+      },
+      {
+        "path": "games",
+        "body": "fields bundles.name, bundles.cover.image_id, bundles.first_release_date;\nwhere id = 1942;\nlimit 1;"
+      },
+      {
+        "path": "games",
+        "body": "fields name, cover.image_id, first_release_date;\nwhere version_parent = (1942);\nsort id asc;\nlimit 500;"
+      },
+      {
+        "path": "games",
+        "body": "fields name, cover.image_id, game_type, first_release_date;\nwhere parent_game = (1942);\nsort id asc;\nlimit 500;"
+      },
+      {
+        "path": "games",
+        "body": "fields name, cover.image_id, first_release_date;\nwhere bundles = (1942);\nsort id asc;\nlimit 500;"
+      },
+      {
+        "path": "collection_memberships",
+        "body": "fields type, collection.name, game.name, game.cover.image_id, game.first_release_date;\nwhere collection.games = (1942);\nsort id asc;\nlimit 500;"
+      }
+    ],
+    "own": "in one request"
   },
   "fn-GamesQuery.series": {
-    "key": "606fd9285058"
+    "key": "b3d3584d755d",
+    "sent": [
+      {
+        "path": "collection_relations",
+        "body": "fields parent_collection, child_collection;\nsort id asc;\nlimit 500;"
+      },
+      {
+        "path": "collection_memberships",
+        "body": "fields game.name, game.first_release_date;\nwhere collection = (106,8993,9026,8988,6463,9849);\nsort id asc;\nlimit 500;"
+      }
+    ],
+    "apart": true
   },
   "fn-GamesQuery.catalog": {
-    "key": "5e1af3c12094",
+    "key": "6a97347e1814",
     "sent": [
       {
         "path": "involved_companies",
@@ -554,10 +1062,33 @@
     "apart": true
   },
   "fn-GamesQuery.match": {
-    "key": "e835cd086505"
+    "key": "562358af424c",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nsearch \"DARK SOULS III\";\nlimit 50;"
+      },
+      {
+        "path": "games",
+        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nwhere name ~ \"DARK SOULS™ III\" | name ~ \"DARK SOULS III\";\nlimit 50;"
+      },
+      {
+        "path": "alternative_names",
+        "body": "fields name, game.name, game.game_type, game.version_parent, game.total_rating_count, game.first_release_date, game.platforms, game.release_dates.date, game.release_dates.platform;\nwhere name ~ \"DARK SOULS™ III\" | name ~ \"DARK SOULS III\";\nlimit 50;"
+      },
+      {
+        "path": "game_localizations",
+        "body": "fields name, game.name, game.game_type, game.version_parent, game.total_rating_count, game.first_release_date, game.platforms, game.release_dates.date, game.release_dates.platform;\nwhere name ~ \"DARK SOULS™ III\" | name ~ \"DARK SOULS III\";\nlimit 50;"
+      },
+      {
+        "path": "platforms",
+        "body": "fields id, name, abbreviation, alternative_name;\nsort id asc;\nlimit 500;"
+      }
+    ],
+    "own": "in fewer requests"
   },
   "fn-GameLinkedQuery.findByGames": {
-    "key": "cdf0cb0f2e64",
+    "key": "0e08830987cc",
     "sent": [
       {
         "path": "release_dates",
@@ -567,7 +1098,7 @@
     "apart": true
   },
   "fn-IGDBClient.batch": {
-    "key": "6749c2bd15bb",
+    "key": "474bb961b1e9",
     "sent": [
       {
         "path": "multiquery",
@@ -577,7 +1108,14 @@
     "apart": true
   },
   "fn-IGDBClient.searchAll": {
-    "key": "e2951228c0d4"
+    "key": "e2951228c0d4",
+    "sent": [
+      {
+        "path": "search",
+        "body": "fields name, alternative_name, game.name, game.cover.image_id, character.name, collection.name, platform.name, theme.name, game.total_rating_count;\nsearch \"zelda\";\nwhere (game != null & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null) | character != null | collection != null | platform != null | theme != null;\nlimit 500;"
+      }
+    ],
+    "own": "one by one"
   },
   "fn-IGDBClient.raw": {
     "key": "6fe5acfd8e90",
@@ -590,10 +1128,12 @@
     ]
   },
   "fn-IGDBClient.defineView": {
-    "key": "1e5d5f5f7769"
+    "key": "5dc22a2cfab5",
+    "sent": [],
+    "apart": true
   },
   "fn-IGDBClient.expand": {
-    "key": "277ddf1e98e6",
+    "key": "404978a8a97f",
     "sent": [
       {
         "path": "platforms",
