@@ -692,7 +692,10 @@ async function otherPages(browser: Browser, size: Size) {
   await page.waitForTimeout(100);
   await press(part);
   await page.waitForTimeout(1200);
-  if ((new URL(page.url()).pathname === path) !== (await title.isVisible()))
+  // Read at once: on a slow machine the page can come between two readings.
+  const agree = (all: Element[], here: string) =>
+    (location.pathname === here) === all.some((e) => e.checkVisibility());
+  if (!(await title.evaluateAll(agree, path)))
     problems.push(`${path} ${at}: a page slow to come shows under the address of this one`);
 
   await page.goto(SITE + path, { waitUntil: "networkidle" });
