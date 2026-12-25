@@ -47,7 +47,10 @@ export type SearchHit<
          * platform ("PS5"). With `order: "igdb"`, every other name IGDB indexed, in one string.
          */
         alternative_name?: string;
-        /** Whether the term was found in the name, or only in another one. */
+        /**
+         * `alternative_name` when only another name answers the term. `name` when its name does, alone or
+         * with its other names: "zelda botw" takes a word of each.
+         */
         matched: "name" | "alternative_name";
       } & { [Q in K]: SelectResult<KindEntities[K], P[K] | "name"> }
     >
@@ -69,12 +72,12 @@ export interface SearchAllOptions {
   /** Filters the games, as `igdb.games.where()` does: `{ game: (g) => g.platforms.named("Switch") }`. */
   where?: { game?: ((game: WhereRoot<"games">) => Condition) | undefined } | undefined;
   /**
-   * `relevance` (default) ranks by how well the name answers the term, and by how known the row is: a
-   * game by its ratings and the people who wait for it. A name equal to the term comes first, unless
-   * nobody knows it. `igdb` keeps the order of IGDB's `search` endpoint, which finds no unfinished word
-   * and no accent left out: the rows added last first (last week's mods before the original), or its
-   * own text score once the games are filtered. It can return fewer than `limit` hits, as IGDB still
-   * lists rows it deleted.
+   * `relevance` (default) ranks by how well a name answers the term and by how known the row is,
+   * together: a game by its ratings and the people who wait for it. A name equal to the term comes
+   * first, unless others are much better known: "souls" gives Dark Souls III before Souls. `igdb`
+   * keeps the order of IGDB's `search` endpoint, which finds no unfinished word: the rows added last
+   * first (last week's mods before the original), or its own text score once the games are filtered.
+   * It can return fewer than `limit` hits, as IGDB still lists rows it deleted.
    */
   order?: "relevance" | "igdb" | undefined;
   /**

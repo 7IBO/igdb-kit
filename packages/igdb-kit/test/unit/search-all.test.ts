@@ -40,6 +40,7 @@ const tables = {
     game(3002, "Counter-Strike: Global Offensive", 1300),
     game(3005, "Bridge Constructor Portal", 90),
     game(3006, "Ratchet & Clank", 300),
+    game(3007, "Don't Starve", 700),
     game(3003, "ポケモン", 1),
     game(3004, "ボケモン", 100),
   ],
@@ -136,6 +137,7 @@ describe("searchAll: what it finds", () => {
     ["ウィッチャー３", [1942]],
     ["ポケモン", [3003]], // kana keep their voicing marks
     ["ratchet and clank", [3006]],
+    ["dont starve", [3007]],
     ["zelda botw", [7346]], // two names of one game
     ["botw zelda", [7346]],
     ["bridge constructor", [3005]], // a word that JavaScript's objects hold
@@ -166,6 +168,39 @@ describe("searchAll: what it finds", () => {
     expect(await kinds("ps5")).toEqual(["platform 167"]);
     expect(await kinds("nx")).toEqual(["platform 130"]);
     expect(await kinds("fantasy")).toEqual(["theme 17", "game 427", "game 11169", "game 207"]);
+  });
+
+  test("a series is as known as its games that people know, and a platform more than most games", async () => {
+    const { fetch } = relationalFake({
+      games: [
+        ...[1, 2, 3].map((id) => game(id, `Zenith ${id}`, 30)),
+        game(4, "Zenith Tales", 60),
+        game(5, "Zenith Online", 19),
+        game(6, "Switch", 300),
+      ],
+      collections: [
+        { id: 62, name: "Zenith Saga", games: [1, 2, 3] },
+        { id: 63, name: "Zenith Fans", games: [5] },
+      ],
+      platforms: [
+        { id: 130, name: "Nintendo Switch", abbreviation: "Switch" },
+        { id: 18, name: "Nintendo Entertainment System", alternative_name: "NES, Famicom / FC" },
+      ],
+    });
+    const search = async (term: string) =>
+      (await testClient(fetch).searchAll(term)).map((hit) => `${hit.kind} ${hit.id}`);
+    expect(await search("zenith")).toEqual([
+      "collection 62",
+      "game 4",
+      "game 1",
+      "game 2",
+      "game 3",
+      "game 5",
+      "collection 63",
+    ]);
+    expect(await search("switch")).toEqual(["platform 130", "game 6"]);
+    const [nes] = await testClient(fetch).searchAll("famicom");
+    expect(nes).toMatchObject({ id: 18, alternative_name: "Famicom" });
   });
 
   test("a name that is the text keeps the last place when better known games fill the others", async () => {
@@ -205,6 +240,49 @@ describe("searchAll: what it finds", () => {
     expect(await search("portal", 1)).toEqual([1000]);
     expect(await search("zelda no", 1)).toEqual([1001]);
     expect(await search("zelda no", 200)).toHaveLength(200); // as many titles as hits asked for
+  });
+
+  test("nor is one past the first titles, a character with a picture, or a game IGDB's index gives late", async () => {
+    const others = Array.from({ length: 600 }, (_, i) => i + 1);
+    const { fetch } = relationalFake({
+      games: [...others.slice(0, 100).map((id) => game(id, `Portal ${id}`)), game(1000, "The Legend", 15)],
+      alternative_names: [
+        ...others.slice(0, 60).map((id) => ({ id, name: `Zelda no ${id}`, game: id })),
+        { id: 1000, name: "Zelda no Densetsu", game: 1000 },
+      ],
+      characters: [
+        ...others.map((id) => ({ id, name: `Zelda ${id}` })),
+        { id: 1000, name: "Zelda of Hyrule", mug_shot: 8 },
+      ],
+      search: [...others.slice(0, 60), 1000].map((id) => ({
+        id,
+        name: "Portal",
+        alternative_name: "BotW",
+        game: id,
+      })),
+    });
+    const first = async (term: string, kind: "game" | "character") =>
+      (await testClient(fetch).searchAll(term, { kinds: [kind] }))[0]?.id;
+    expect(await first("zelda no", "game")).toBe(1000);
+    expect(await first("zelda", "character")).toBe(1000);
+    expect(await first("portal botw", "game")).toBe(1000);
+  });
+
+  test("the same title of a game whichever of them IGDB answers first", async () => {
+    const mock = relationalFake({
+      games: [game(1, "Nadir", 50)],
+      alternative_names: [{ id: 1, name: "Zenith One", game: 1 }],
+      game_localizations: [{ id: 1, name: "Zenith Two", game: 1 }],
+    });
+    const found = async (slow: string) => {
+      const fetch = (async (url: string, init: RequestInit) => {
+        if (url.endsWith(slow)) await Bun.sleep(5);
+        return mock.fetch(url, init);
+      }) as typeof globalThis.fetch;
+      return (await testClient(fetch, { multiquery: false }).searchAll("zenith", { kinds: ["game"] }))[0];
+    };
+    expect(await found("alternative_names")).toMatchObject({ alternative_name: "Zenith One" });
+    expect(await found("game_localizations")).toMatchObject({ alternative_name: "Zenith One" });
   });
 });
 
@@ -360,11 +438,11 @@ describe("searchAll: what it asks", () => {
     });
     expect(hits[0]?.kind === "game" && hits[0].game).toEqual({ id: 7, name: "Zelda", summary });
     expect(calls.at(-1)?.body).toStartWith("fields name,summary; where id = (7);");
-    await expect(
-      testClient(mockFetch(() => apicalypseError(400, "Syntax Error")).fetch)
-        .searchAll("zelda")
-        .execute(),
-    ).rejects.toThrow("Syntax Error");
+    // Another error is said at once.
+    const refused = mockFetch(() => apicalypseError(400, "Syntax Error"));
+    const search = testClient(refused.fetch).searchAll("zelda", { kinds: ["theme"] });
+    await expect(search.execute()).rejects.toThrow("Syntax Error");
+    expect(refused.calls).toHaveLength(1);
   });
 
   test("where.game filters the games and their titles, its names turned to ids first", async () => {
@@ -394,32 +472,45 @@ describe("searchAll: what it asks", () => {
     expect(ranking?.match(/involved_companies/g)).toHaveLength(2); // in both blocks of games
     expect(reading).toContain("(involved_companies.company.country = 616)) & (id = (1942,12503))");
     // Its place goes to the next one.
+    const known = Array.from({ length: 40 }, (_, i) => i + 1);
     const next = relationalFake({
-      games: [game(1, "Known", 900), game(2, "Polish", 5, { involved_companies: [1] })],
-      alternative_names: [
-        { id: 1, name: "Wiedźmin", game: 1 },
-        { id: 2, name: "Wiedźmin", game: 2 },
+      games: [
+        ...known.map((id) => game(id, `Known ${id}`, 900)),
+        game(41, "Polish", 5, { involved_companies: [1] }),
       ],
+      alternative_names: [...known, 41].map((id) => ({ id, name: "Wiedźmin", game: id })),
       involved_companies: [{ id: 1, company: 1 }],
       companies: [{ id: 1, country: 616 }],
     });
     const [polish] = await testClient(next.fetch).searchAll("wiedźmin", { kinds: ["game"], limit: 1, where });
-    expect(polish?.id).toBe(2);
+    expect(polish?.id).toBe(41);
     await expect(igdb.searchAll("witcher", { where, order: "igdb" }).execute()).rejects.toThrow(
       "where.game reaches two relations away, which IGDB cannot filter in its own order: leave order out",
     );
   });
 
-  test("a proxy that refuses multiqueries gets the same questions one by one", async () => {
+  test("a proxy that refuses multiqueries gets the same questions one by one, and so does batch: false", async () => {
     const mock = relationalFake(tables);
+    const one = ["alternative_names", "alternative_names", "game_localizations", "games"];
     const igdb = testClient(mock.fetch, { multiquery: false });
     expect(ids(await igdb.searchAll("witcher 3", { kinds: ["game"] }))).toEqual([1942, 12503]);
-    expect(asked(mock.calls).sort()).toEqual([
-      "alternative_names",
-      "alternative_names",
-      "game_localizations",
-      "games",
-    ]);
+    expect(asked(mock.calls).sort()).toEqual(one);
+    const search = client();
+    await search.igdb.searchAll("witcher 3", { kinds: ["game"] }).execute({ batch: false });
+    expect(asked(search.calls).sort()).toEqual(one);
+  });
+
+  test("a text that no name holds finds nothing when a proxy keeps the search endpoint to itself", async () => {
+    const answers = (status: number) =>
+      mockFetch(({ url }) =>
+        url.endsWith("/search") ? apicalypseError(status, "Not here") : Response.json([]),
+      );
+    const search = (status: number) =>
+      testClient(answers(status).fetch)
+        .searchAll("zelda botw", { kinds: ["game"] })
+        .execute();
+    expect(await search(404)).toEqual([]);
+    await expect(search(400)).rejects.toThrow("Not here");
   });
 
   test("a very long text sends few letters", async () => {
@@ -500,6 +591,9 @@ describe('searchAll with order: "igdb"', () => {
     });
     const [hit] = await testClient(fetch).searchAll("Final Fantasy 7", { order: "igdb" });
     expect(hit).toMatchObject({ id: 11, matched: "name" });
+    // IGDB also finds a text inside a word, which answers none of the names.
+    const [inside] = await client().igdb.searchAll("azzle", { order: "igdb" });
+    expect(inside).toMatchObject({ id: 99, alternative_name: "Botwin", matched: "name" });
   });
 });
 

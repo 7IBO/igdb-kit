@@ -1,5 +1,5 @@
 // What a typed text asks IGDB for, and how well a name answers it: used by `searchAll()`.
-import { digitsOf, LONGEST, NUMERALS, plain } from "../core/titles";
+import { clean, digitsOf, LONGEST, NUMERALS, plain } from "../core/titles";
 import { literal } from "./where";
 
 /** Words sent to IGDB, and letters of each. The names it returns are compared with the text up to `LONGEST`. */
@@ -23,8 +23,7 @@ const GLUED = /(?<=\p{L})(?=\d)|(?<=\d)(?=\p{L})/gu;
 
 /** What the user typed, as words in lower case with their accents. "and" and "&" count for nothing. */
 export function wordsOf(term: string): string[] {
-  const words = term
-    .trim()
+  const words = clean(term)
     .slice(0, LONGEST)
     .normalize("NFKC")
     .toLowerCase()
@@ -83,7 +82,8 @@ function spellings(word: string, among: boolean): string[] {
         found.add(`${word.slice(0, i)}_${word.slice(i + 1)}`);
     }
   }
-  if (word.length > LOOKED_UP && word.endsWith("s")) found.add(`${word.slice(0, -1)}_s`);
+  // "assassin's" for "assassins", "don't" for "dont".
+  if (word.length > LOOKED_UP && /(?:s|nt)$/.test(word)) found.add(word.replace(/.$/, "_$&"));
   found.add(unglued(word));
   found.add(
     unglued(word).replace(/%(\d+)$/, (end, number) => (numeralOf(number) ? `%${numeralOf(number)}` : end)),
@@ -101,8 +101,13 @@ export const numeralOf = (digits: string) => (/^\d+$/.test(digits) && NUMERALS[N
 
 /** A letter typed with its accent is any character: the name may have it without. */
 function anyAccent(word: string): string {
-  return [...word].map((letter) => (plain(letter) === letter ? letter : "_")).join("");
+  return lettersOf(word)
+    .map((letter) => (plain(letter) === letter ? letter : "_"))
+    .join("");
 }
+
+/** The letters of a word, each with its marks: "İ" in lower case is an "i" and a dot. */
+const lettersOf = (word: string): string[] => word.match(/\P{M}\p{M}*|\p{M}+/gu) ?? [];
 
 /** The filter for titles that hold the words in this order, as typed. */
 export function holdsInOrder(words: readonly string[]): string {
@@ -120,7 +125,7 @@ export function anyAccentInOrder(words: readonly string[]): string {
     const pattern = inOrder(
       words.map((word) => {
         const digits = otherScript(word); // "３" beside kana
-        return [...word]
+        return lettersOf(word)
           .map((letter) =>
             letters.test(letter) || plain(letter) !== letter || (digits && /\d/.test(letter)) ? "_" : letter,
           )
@@ -166,32 +171,41 @@ const WORTH = {
   holdsUnfinished: -0.5,
   /** "wild hunt witcher" for "The Witcher 3: Wild Hunt". */
   scattered: -3,
+  /** The same when the last word is a letter so far: "witcher wild h". */
+  scatteredLetter: -5,
 };
 
 /** From this worth on, the name is what was typed. */
 export const EXACT = WORTH.exactUnspaced;
 
-/** Compares names with what was typed. */
-export function matcher(words: readonly string[]): (name: string) => number | undefined {
+/** Compares names with what was typed, its last word whole or not. */
+export function matcher(words: readonly string[], whole = false): (name: string) => number | undefined {
   const typed = plain(words.join(" "));
   /** The texts looked for. */
   const asked = new Map<string, Asked>();
   const add = (text: string, whole: boolean) => {
-    if (!asked.has(text))
-      asked.set(text, { text, whole, unspaced: text.replace(/ /g, ""), words: text.split(" ") });
+    if (asked.has(text)) return;
+    const each = text.split(" ").map((word, i, all) => ({
+      word,
+      // A number is whole, and so is a letter alone, but for one being typed: "witcher wild h".
+      whole: isNumber(word) || (/^\D$/.test(word) && (whole || i < all.length - 1)),
+    }));
+    // The longest first: "star" leaves "stars" to "stars".
+    each.sort((a, b) => b.word.length - a.word.length);
+    asked.set(text, { text, whole, unspaced: text.replace(/ /g, ""), words: each });
   };
   for (const text of [
     typed.replace(/['’]/g, ""),
     typed.replace(/['’]/g, " "), // "p.t." for "P.T."
     typed.replace(/['’]/g, "").replace(GLUED, " "),
   ]) {
-    add(text, false);
+    add(text, whole);
     // "gta 5" is also "gta v", which is then not the start of "GTA Vice City".
     for (const turned of [
       text.replace(/\S+/g, (word) => digitsOf(word) ?? word),
       text.replace(/\S+/g, (word) => numeralOf(word) ?? word),
     ])
-      add(turned, lastWord(turned) !== lastWord(text));
+      add(turned, whole || lastWord(turned) !== lastWord(text));
   }
   return (name) => {
     let best: number | undefined;
@@ -210,12 +224,12 @@ interface Asked {
   /** Whether its last word is whole, and not one being typed. */
   whole: boolean;
   unspaced: string;
-  words: readonly string[];
+  words: readonly { word: string; whole: boolean }[];
 }
 
 /** A name in the form it is compared in, its apostrophes left out, then as spaces: "l'étrange" is "letrange" or "l etrange". */
 function readings(name: string): Set<string> {
-  const text = plain(name);
+  const text = plain(clean(name));
   return new Set(
     [text.replace(/['’]/g, ""), text].map((reading) => {
       const words = reading
@@ -245,9 +259,14 @@ function worthOf(name: string, { text, whole, unspaced, words }: Asked): number 
       return WORTH.startsUnfinished;
     if (spaced.includes(` ${text}`)) return WORTH.holdsUnfinished;
   }
-  // A single letter stands at the start of too many words, and a number is whole.
-  const holdsAll = words.every(
-    (word) => !/^\D$/.test(word) && spaced.includes(isNumber(word) ? ` ${word} ` : ` ${word}`),
-  );
-  return holdsAll ? WORTH.scattered : undefined;
+  // Each word at the start of a word of its own: "chrono c" is not "Chrono Trigger".
+  const left = name.split(" ");
+  const holdsEach = words.every(({ word, whole }) => {
+    if (otherScript(word)) return name.includes(word);
+    const at = left.findIndex((one) => (whole ? one === word : one.startsWith(word)));
+    if (at >= 0) left.splice(at, 1);
+    return at >= 0;
+  });
+  if (!holdsEach) return undefined;
+  return !whole && words.length > 1 && / \D$/.test(text) ? WORTH.scatteredLetter : WORTH.scattered;
 }

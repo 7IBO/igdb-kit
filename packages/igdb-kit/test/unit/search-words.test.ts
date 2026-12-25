@@ -16,6 +16,8 @@ test("the words of a typed text", () => {
     ["S.T.A.L.K.E.R. 2", ["s't'a'l'k'e'r", "2"]],
     ["'Assassin’s'", ["assassin’s"]],
     ["ＦＩＦＡ ２３", ["fifa", "23"]],
+    ["DARK SOULS™ III", ["dark", "souls", "iii"]],
+    ["LEGO®Star Wars™", ["lego", "star", "wars"]],
   ] as const)
     expect([text, wordsOf(text)]).toEqual([text, [...words]]);
   expect(wordsOf("super ".repeat(20_000))).toHaveLength(50);
@@ -33,6 +35,7 @@ describe("what IGDB is asked for", () => {
       ["剣", ['*"剣"*']], // Japanese has no spaces
       ["f.e.a.r.", ['*"fear"*', '*"f_e_a_r"*']],
       ["dark 3", ['*"dark"*', '*"3"*', '*"iii"*']],
+      ["dont", ['*"dont"*', '*"don_t"*']],
       ["dark3", ['*"dark3"*', '*"d_rk3"*', '*"dark%3"*', '*"dark%iii"*']],
     ] as const)
       expect([text, patterns(text)]).toEqual([text, [...expected]]);
@@ -50,6 +53,9 @@ describe("what IGDB is asked for", () => {
     expect(anyAccentInOrder(["assassins"])).toBe("_ss_ss_ns");
     expect(anyAccentInOrder(["aeon"])).toBe("aeon");
     expect(anyAccentInOrder(["ウィッチャー3"])).toBe("ウィッチャー_"); // IGDB may have "３"
+    // In lower case, "İ" is an "i" and a dot: one letter.
+    expect(isWord(wordsOf("İstanbul")[0] as string)).toBe('(name ~ "_stanbul")');
+    expect(anyAccentInOrder(wordsOf("İstanbul"))).toBe("_st_nb_l");
   });
 
   test("few letters of a long word", () => {
@@ -74,6 +80,14 @@ describe("the names that answer a typed text", () => {
       ["p.t.", ["P.T.", "PT Boats"]],
       ["クエスト", ["クエスト", "クエスト 2", "ドラゴンクエスト"]], // no space before a word
       ["witcher iii wild", ["Witcher 3 Wild", "The Witcher 3: Wild Hunt", "Wild Hunt: The Witcher 3"]],
+      ["souls™", ["SOULS™", "Souls Sworn", "Dark Souls III"]],
+      // A letter alone is a word of its name, or one being typed when it is the last.
+      ["resident evil veronica x", ["Resident Evil: Veronica X", "Resident Evil Code: Veronica X HD"]],
+      ["x-men wolverine", ["X-Men: Wolverine", "X-Men: Wolverine's Rage", "Wolverine and the X-Men"]],
+      ["a hat time", ["A Hat Time", "A Hat in Time"]],
+      ["vitamin c", ["Vitamin C", "Multi Vitamin C", "Vitamin Connection", "Crazy Vitamins"]],
+      ["witcher wild hu", ["Wild Hunt: The Witcher"]],
+      ["ゼルダ 伝説", ["ゼルダ 伝説", "ゼルダの伝説 神々のトライフォース"]],
     ] as const) {
       const worth = matcher(wordsOf(text));
       expect(names.filter((name) => worth(name) === undefined)).toEqual([]);
@@ -86,11 +100,25 @@ describe("the names that answer a typed text", () => {
   test("not a name that only has its letters", () => {
     for (const [text, name] of [
       ["i t", "It"],
-      ["vitamin c", "Crazy Vitamins"],
+      ["chrono c", "Chrono Trigger"], // "c" is not the start of the "chrono" already found
+      ["star stars", "Star Wars"],
+      ["x men wolverine", "Wolverine of Men"],
       ["hunt 2", "2077: The Hunt"],
       ["zelda", "Grizelda"],
       ["wicther", "The Witcher"],
     ] as const)
       expect([text, name, matcher(wordsOf(text))(name)]).toEqual([text, name, undefined]);
+  });
+
+  test("words apart count for less than any other answer, and the letter being typed for less still", () => {
+    const worth = (text: string, name: string, whole?: boolean) => matcher(wordsOf(text), whole)(name);
+    expect(worth("ゼルダ", "リンクとゼルダの伝説")).toBe(1);
+    expect(worth("wild witcher", "The Witcher 3: Wild Hunt")).toBe(-3);
+    expect(worth("witcher wild h", "The Witcher 3: Wild Hunt")).toBe(-5);
+    // Each word takes one of the name, the longest first.
+    expect(worth("star stars", "Stars of the Star")).toBe(-3);
+    // A title that nobody is typing has no unfinished letter, whichever way its number is written.
+    expect(worth("final fantasy 7 w", "Final Fantasy VII World")).toBe(0.5);
+    expect(worth("final fantasy 7 w", "Final Fantasy VII World", true)).toBeUndefined();
   });
 });

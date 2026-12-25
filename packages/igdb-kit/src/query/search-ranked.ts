@@ -1,4 +1,5 @@
 // `searchAll()` by relevance.
+import { QueryError } from "../core/errors";
 import { type ExecuteOptions, MAX_LIMIT, type Query, type QueryOf, type QueryState } from "./query";
 import type { SearchHit, SearchKind } from "./search-all";
 import { readIndex } from "./search-index";
@@ -27,6 +28,10 @@ export interface Search {
   /** Whether `whereOfRows` is without `where.game`, which only the games can answer. */
   whereLeftOut: boolean;
   alternativeTitles: boolean;
+  /** Whether the last word is whole: nobody is typing a store's title. */
+  whole?: boolean;
+  /** Rows of each read. Default: as many as IGDB returns. */
+  rows?: number;
   /** Reads the selections for the hits alone, whatever they weigh: they were too much for every row ranked. */
   hitsAlone?: boolean;
 }
@@ -153,7 +158,8 @@ export async function ranked(
   index?: QueryOf<"search">,
 ): Promise<SearchHit[]> {
   const { words, kinds, select, limit, where, whereOfRows, whereLeftOut, alternativeTitles } = search;
-  const batch = { ...execute, batch: true };
+  const rowsRead = search.rows ?? MAX_LIMIT;
+  const batch = { ...execute, batch: execute.batch ?? true };
   // Titles and IGDB's index can hold games that `where.game` refuses: the hits are read again with it.
   const unfiltered = whereLeftOut && alternativeTitles;
   const readAgain = (kind: SearchKind) =>
@@ -165,7 +171,7 @@ export async function ranked(
   };
 
   const found = new Map<string, Found>();
-  const answers = matcher(words);
+  const answers = matcher(words, search.whole);
   /** Keeps a row for one of its names, or for a better one. */
   const keep = (kind: SearchKind, row: Row, name: string | undefined, penalty = 0, otherName?: string) => {
     const worth = name === undefined ? undefined : answers(name);
@@ -185,27 +191,32 @@ export async function ranked(
   const read = <T>(name: Table, state: QueryState, ...filters: (string | undefined)[]) => {
     const where = filters.filter((filter) => filter !== undefined).join(" & ") || undefined;
     return table<T>(name)
-      .with({ limit: MAX_LIMIT, ...state, where })
+      .with({ limit: rowsRead, ...state, where })
       .execute(batch);
   };
-  await Promise.all(
+  // Kept in this order, whichever answers first: two names worth the same give the same hit every time.
+  const reads = await Promise.all(
     kinds.flatMap((kind) => {
       const { endpoint, where: holds, sort, otherNames } = KINDS[kind];
       const fields = fieldsOf(kind);
       const state: QueryState = { fields, sort: sort ? { field: sort, direction: "desc" } : undefined };
       const rows = async (names: string | undefined) => {
-        for (const row of await read<Row>(endpoint, state, names, kind === "game" ? where : undefined))
-          add(kind, row, otherNames?.(row) ?? []);
+        const rows = await read<Row>(endpoint, state, names, kind === "game" ? where : undefined);
+        return () => {
+          for (const row of rows) add(kind, row, otherNames?.(row) ?? []);
+        };
       };
       if (kind !== "game") return [rows(holds?.(words))];
 
       const titles = async (from: Table, ...filters: string[]) => {
         const state = {
           fields: ["name", ...fields.map((field) => `game.${field}`)],
-          limit: Math.max(TITLES, limit),
+          limit: Math.min(Math.max(TITLES, limit), rowsRead),
         };
-        for (const { name, game } of await read<TitleRow>(from, state, ...filters, whereOfRows))
-          if (game) add("game", game, [name]); // none on the title of a deleted game
+        const rows = await read<TitleRow>(from, state, ...filters, whereOfRows);
+        return () => {
+          for (const { name, game } of rows) if (game) add("game", game, [name]); // none on the title of a deleted game
+        };
       };
       return [
         rows(holdsWords(words)),
@@ -226,10 +237,11 @@ export async function ranked(
       ];
     }),
   );
+  for (const keepAll of reads) keepAll();
   if (index && found.size === 0 && words.length > 1 && alternativeTitles) {
     // No name holds every word, but those of one game may together: "zelda botw".
     const typed = { ...search, term: sent(words).join(" ") };
-    const rows = await readIndex(index, typed, fieldsOf, MAX_LIMIT, execute);
+    const rows = await readIndex(index, typed, fieldsOf, rowsRead, execute).catch(noIndex);
     for (const { kind, row, name, otherNames = "" } of rows) keep(kind, row, `${name} ${otherNames}`);
   }
 
@@ -267,6 +279,12 @@ export async function ranked(
       ];
     })
     .slice(0, limit);
+}
+
+/** A proxy that keeps `search` to itself: a text that no name holds finds nothing. */
+function noIndex(error: unknown): [] {
+  if (error instanceof QueryError && error.status === 404) return [];
+  throw error;
 }
 
 /** The field a path starts from: `games` for `games.name`. */
