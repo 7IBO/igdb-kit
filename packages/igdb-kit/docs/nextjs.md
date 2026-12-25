@@ -27,7 +27,7 @@ export const igdb = createIGDB({
 });
 ```
 
-Import this one everywhere: it holds the token and the rate limit. On Cloudflare Workers, create it inside each request instead ([Cloudflare Workers](frameworks.md#cloudflare-workers)).
+Import this one everywhere: it holds the token and the rate limit. On [Cloudflare Workers](frameworks.md#cloudflare-workers), create it inside each request instead.
 
 ## A game, asked once a day
 

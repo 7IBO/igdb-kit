@@ -2,7 +2,7 @@
 
 The query is the same in every framework. What changes is where the key is read, and which file asks IGDB. Each app of this page was run as it is written, in development and once built, on 25 December 2026. [Next.js](nextjs.md) has a guide of its own.
 
-| Framework | Reads the key from | Asks for the game in |
+| Framework | Key read from | IGDB asked in |
 |---|---|---|
 | [Nuxt](#nuxt) 4.7 | `process.env` | a route of `server/api` |
 | [SvelteKit](#sveltekit) 3.7 | `$app/env/private` | `load`, in `+page.server.ts` |

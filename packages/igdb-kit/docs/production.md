@@ -5,7 +5,7 @@ One server with one client needs no more than [the first query](getting-started.
 ## Before you open
 
 - **The key stays on the server.** Nothing that holds `clientSecret` goes to the browser ([From the browser](#from-the-browser)).
-- **The app has one client.** It holds the token and the queue: import the same one everywhere. On Cloudflare Workers, each request makes its own ([Cloudflare Workers](frameworks.md#cloudflare-workers)).
+- **The app has one client.** It holds the token and the queue: import the same one everywhere. On [Cloudflare Workers](frameworks.md#cloudflare-workers), each request makes its own.
 - **A visitor does not wait for half a minute.** When IGDB fails, igdb-kit sends the request again for 30 seconds. For pages, `createIGDB({ retryTimeoutMs: 5000 })` gives up after about 5.
 - **Answers are kept.** A game changes little: ask for it once a day ([Keep an answer](client.md#keep-an-answer)).
 - **You know when the key stops working** ([What to watch](#what-to-watch)).
@@ -60,7 +60,7 @@ export const igdb = createIGDB({
 
 Another store takes a few lines: `memoryTokenStore()` shows them for Cloudflare Workers KV.
 
-On Cloudflare Workers, a request cannot use what another one opened, so each makes its own client: [Cloudflare Workers](frameworks.md#cloudflare-workers) has the file. Each visitor then has 4 requests a second to IGDB, and those who come together on a new copy of the Worker each ask for a token. For many visitors, share the queue and the token as above, with `Redis` from `@upstash/redis/cloudflare`: create `redisLimiter()` and `redisTokenStore()` inside the request too.
+On [Cloudflare Workers](frameworks.md#cloudflare-workers), a request cannot use what another one opened, so each makes its own client. Each visitor then has 4 requests a second to IGDB, and those who come together on a new copy of the Worker each ask for a token. For many visitors, share the queue and the token as above, with `Redis` from `@upstash/redis/cloudflare`: create `redisLimiter()` and `redisTokenStore()` inside the request too.
 
 ## From the browser
 
