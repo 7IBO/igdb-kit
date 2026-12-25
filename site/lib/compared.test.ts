@@ -37,21 +37,38 @@ test("the table under each need holds what its codes sent and gave", () => {
 test("the figure draws the covers of a run that the table counts", () => {
   const { ways, rows } = needs.find(({ need }) => need === "Twenty covers at once") ?? { ways: [], rows: [] };
   const { runs } = ran.needs["Twenty covers at once"] ?? { runs: {} };
-  const shelves = covers().split("<p>").slice(1);
-  expect([ran.twenty.length, shelves.length]).toEqual([20, ways.length]);
+  // As a build draws it with the pictures, then without them.
+  const drawn = [true, false].map((has) =>
+    covers(() => has)
+      .split("<p>")
+      .slice(1),
+  );
+  expect([ran.twenty.length, ...drawn.map(({ length }) => length)]).toEqual([20, ways.length, ways.length]);
+  const lost = new Set<string>();
   for (const [i, { name }] of ways.entries()) {
     const { covers: [least, most] = [0, 0], missing = [] } = runs[name] ?? {};
     const came = ran.twenty.filter((id) => !missing.includes(id)).length;
     expect(came).toBeWithin(least, most + 1);
-    expect(shelves[i]).toStartWith(`<b>${name}</b> ${came} of 20 covers</p>`);
-    expect(shelves[i]?.match(/<span class="none">/g)?.length ?? 0).toBe(20 - came);
+    for (const [shelves, full] of [
+      [drawn[0], (id: string) => `/covers/${id}.jpg`],
+      [drawn[1], () => "plain"],
+    ] as const) {
+      expect(shelves?.[i]).toStartWith(`<b>${name}</b> ${came} of 20 covers</p>`);
+      const frames = [...(shelves?.[i] ?? "").matchAll(/<span(?: class="(\w+)")?>(?:<img src="([^"]+)")?/g)];
+      expect(frames.map(([, plain, src]) => plain ?? src)).toEqual(
+        ran.twenty.map((id) => (missing.includes(id) ? "none" : full(id))),
+      );
+    }
+    // The caption: another run refuses more or fewer, and others.
+    if (missing.length) expect([least < most, lost.has(String(missing))]).toEqual([true, false]);
+    lost.add(String(missing));
   }
   expect(compared).toContain(`| ${rows.at(-1)?.join(" | ")} |\n\n${COVERS}\n`);
 });
 
 test("the first need takes the same time each way: no code adds a tenth of a second to IGDB's own", () => {
   const [first] = Object.values(ran.needs);
-  // Of a single request: the waits of several at once would add up to more than the time that went by.
+  // `adds` is the time that went by less the waits for IGDB. Those of several requests at once add up to more.
   const ones = Object.values(first?.runs ?? {}).map(({ requests = [], adds = 100 }) => [
     ...requests,
     adds < 100,
@@ -89,7 +106,7 @@ test("the page says which of the other packages give every cover, and in how lon
     (of) => WORDS[Math.round(of(...all.map(({ ms }) => ms)) / 1000)],
   );
   expect(compared).toContain(
-    `${Words(all.length)} of the ${WORDS[Object.keys(others).length]} [other packages](#the-other-packages) give the twenty too, in ${least} to ${most} seconds instead of ${((kit?.ms ?? 0) / 1000).toFixed(1)}.`,
+    `${Words(all.length)} of the ${WORDS[Object.keys(others).length]} [other packages](#the-other-packages) give the twenty too, in ${least} to ${most} seconds: igdb-kit takes ${((kit?.ms ?? 0) / 1000).toFixed(1)}.`,
   );
 });
 
@@ -127,7 +144,8 @@ test("each of the thirteen mistakes gets what its row says", () => {
     if (sent.startsWith("Refused: ")) expect(ran.igdb).toContain(quoted(sent)[0] ?? "");
     // Said in round words, within 5%: IGDB has more games each day.
     const counts = [ran.igdb, ran.meant].flatMap((said) => /"count":(\d+)/.exec(said ?? "")?.[1] ?? []);
-    const near = [...sent.matchAll(/(over )?\b(\d[\d,]*)\b/gi)].map(([, over, n = ""], i) => {
+    const numbers = sent.replace("PlayStation 5", "").matchAll(/(over |more than )?\b(\d[\d,]*)\b/gi);
+    const near = [...numbers].map(([, over, n = ""], i) => {
       const share = Number(counts[i]) / Number(n.replaceAll(",", ""));
       return share < 1.05 && share >= (over ? 1 : 0.95);
     });

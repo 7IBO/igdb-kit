@@ -8,12 +8,14 @@ import { textHeaders } from "./site";
 
 test("every page says what it may load, and refuses to be framed", async () => {
   const [every, ...others] = (await config.headers?.()) ?? [];
-  // A cover's own rule adds to them, and changes none. No other rule can keep a page out of the search engines.
-  expect(others.map(({ source }) => source)).toEqual(["/covers/:file"]);
+  // The rule of the covers adds to them, and changes none.
   const names = ({ headers = [] }: { headers?: { key: string }[] } = {}) =>
     headers.map((h) => h.key.toLowerCase());
   expect(others.flatMap(names).filter((name) => names(every).includes(name))).toEqual([]);
   expect(every?.source).toBe("/:path*");
+  // A cover is kept out of the search engines, and never a page.
+  const unlisted = [every, ...others].filter((rule) => names(rule).includes("x-robots-tag"));
+  expect(unlisted.map((rule) => rule?.source)).toEqual(["/covers/:file"]);
   const said = Object.fromEntries((every?.headers ?? []).map((h) => [h.key, h.value]));
   expect(said).toMatchObject({ "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff" });
   const csp = (said["Content-Security-Policy"] ?? "").split("; ");

@@ -45,7 +45,7 @@ Easy to make, and tried on 25 December 2026. The editor underlines ten of them, 
 | `game.summary`, without selecting it | The answer does not hold it | The games without it, no error |
 | `game.cover.image_id` | `'game.cover' is possibly 'undefined'` | Over 60,000 games have no cover: the page breaks on them |
 | `g.rating.gte("90")` | A number is expected | Refused: `Syntax Error` |
-| `g.platforms.eq(Platform.PlayStation5)` | A list takes `any()`, `all()` or `none()` | Only the games on no other platform: about 400, out of over 15,000 |
+| `g.platforms.eq(Platform.PlayStation5)` | A list takes `any()`, `all()` or `none()` | Only the games on that platform alone: about 400, out of over 15,000 |
 | `.sort("cover.image_id")` | Not a field that sorts | Games in no order, no error |
 | `g.platforms.any(99999)` | Nothing, and it leaves. A wrong name, such as `Platform.PS5`, is underlined | No game, no error |
 | `igdb.game` | `Did you mean 'games'?` | Refused: `Endpoint POST /game not found` |

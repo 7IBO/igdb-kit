@@ -105,8 +105,8 @@ const plain = await Promise.all(
     const picture = await fetch(imageUrl(id, "cover_small"), { signal: AbortSignal.timeout(5000) })
       .then(async (r) => (r.ok && r.headers.get("content-type") === "image/jpeg" ? r.bytes() : null))
       .catch(() => null);
-    if (picture) await writeFile(file, picture);
-    return !picture;
+    if (picture?.length) await writeFile(file, picture);
+    return !picture?.length;
   }),
 );
 if (plain.includes(true))

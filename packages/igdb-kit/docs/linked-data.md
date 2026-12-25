@@ -21,7 +21,7 @@ const times = await igdb.game_time_to_beats
   .select("normally")
   .findByGames([1942, 1020]);
 
-times.get(1942); // [{ id: 432, normally }]: in seconds, about 72 hours
+times.get(1942); // [{ id: 432, normally }], normally in seconds: about 72 hours
 ```
 
 The games are asked together: one request here for two games, and one for 500. A game that nothing points to has an empty list.

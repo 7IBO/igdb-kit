@@ -99,27 +99,28 @@ process.exit();`,
   );
   relay.reset();
   const node = ["node", "--permission", `--allow-fs-read=${folder(way)}/`, `--allow-fs-read=${HOOK}`];
-  const out = await run(way, [...node, "--import", HOOK, file], {
-    env: {
-      PATH: process.env.PATH,
-      RELAY: relay.origin,
-      TWITCH_CLIENT_ID: "relay",
-      IGDB_TOKEN: "relay",
-      TWITCH_APP_ACCESS_TOKEN: "relay",
-      NODE_NO_WARNINGS: "1",
-    },
-  });
+  const env = {
+    PATH: process.env.PATH,
+    RELAY: relay.origin,
+    TWITCH_CLIENT_ID: "relay",
+    IGDB_TOKEN: "relay",
+    TWITCH_APP_ACCESS_TOKEN: "relay",
+    NODE_NO_WARNINGS: "1",
+  };
+  // A code may stop on an IGDB that does not answer: it runs again all the same.
+  const [out] = await Promise.allSettled([run(way, [...node, "--import", HOOK, file], { env })]);
   const { seen, waited } = relay;
   if (seen.some((status) => status >= 500) && again) {
     console.warn(`${way}: IGDB did not answer, once more`);
     burst = true;
     return tell(way, code, refused, again - 1);
   }
+  if (out.status === "rejected") throw out.reason;
   const wrong = seen.find((status) => status !== 200 && !refused.includes(status));
   if (wrong || !seen.length)
     throw new Error(`${way}: ${wrong ? `IGDB answered ${wrong}` : "nothing reached IGDB"}`);
   burst = seen.length > 2;
-  return { ...JSON.parse(out), seen, waited };
+  return { ...JSON.parse(out.value), seen, waited };
 }
 const middle = (all: number[]) => all.toSorted((a, b) => a - b)[Math.floor(all.length / 2)] ?? 0;
 const spread = (runs: Told[], count: (told: Told) => number): Range => {

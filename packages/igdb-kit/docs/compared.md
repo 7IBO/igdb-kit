@@ -123,7 +123,7 @@ const games = await Promise.allSettled(ids.map(cover));
 
 <!-- covers -->
 
-igdb-kit puts the queries started together in one request, ten at a time. By hand, gather the twenty ids first and ask for them in one query. Each code ran three times. What IGDB refuses changes from one run to the next, not with the client: those that send twenty requests at once share one range. Three of the five [other packages](#the-other-packages) give the twenty too, in two to five seconds instead of 0.2.
+igdb-kit puts the queries started together in one request, ten at a time. By hand, gather the twenty ids first and ask for them in one query. Each code ran three times. What IGDB refuses changes from one run to the next, not with the client: those that send twenty requests at once share one range. Three of the five [other packages](#the-other-packages) give the twenty too, in two to five seconds: igdb-kit takes 0.2.
 
 ## The same list on every page
 
