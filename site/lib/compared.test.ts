@@ -63,6 +63,11 @@ test("the figure draws the covers of a run that the table counts", () => {
     if (missing.length) expect([least < most, lost.has(String(missing))]).toEqual([true, false]);
     lost.add(String(missing));
   }
+  // The caption again: why covers are missing, by the requests of each code in all its runs.
+  const [ours = [], ...others] = ways.map(({ name }) => runs[name]?.requests ?? []);
+  const [few = 0] = ours;
+  expect([new Set(ours).size, others.length, new Set(others.flat())]).toEqual([1, 2, new Set([20])]);
+  expect(covers()).toContain(`igdb-kit sent ${WORDS[few]} requests. The other two each sent twenty at once`);
   expect(compared).toContain(`| ${rows.at(-1)?.join(" | ")} |\n\n${COVERS}\n`);
 });
 

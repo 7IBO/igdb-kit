@@ -22,5 +22,5 @@ export function covers(has = kept) {
     const all = twenty.map((id) => (none.has(id) ? '<span class="none"></span>' : cover(id, has(id))));
     return `<p><b>${way}</b> ${twenty.length - none.size} of ${twenty.length} covers</p><div class="shelf" aria-hidden="true">${all.join("")}</div>`;
   });
-  return `<figure class="covers">${shelves.join("")}<figcaption>One run of each code. A dashed frame is a request that IGDB refused: their number and their place change from one run to the next. Covers from IGDB.com.</figcaption></figure>`;
+  return `<figure class="covers">${shelves.join("")}<figcaption>One run of each code. igdb-kit sent two requests. The other two each sent twenty at once, and IGDB allows four a second: a dashed frame is a request that it refused. Their number and their place change from one run to the next. Covers from IGDB.com.</figcaption></figure>`;
 }
