@@ -1,14 +1,15 @@
 import { PayloadTooLargeError, QueryError } from "../core/errors";
 import type { Character, Collection, Game, Platform, Theme } from "../generated/schema";
-import { type ExecuteOptions, MAX_LIMIT, type Query } from "./query";
+import { onGame } from "./on-game";
+import { type ExecuteOptions, endpointEntity, MAX_LIMIT, validatePath } from "./query";
+import { inIGDBsOrder } from "./search-index";
+import { KINDS, ranked, type Search, type SearchEndpoints } from "./search-ranked";
+import { wordsOf } from "./search-words";
 import type { Task } from "./task";
 import type { FieldPath, Prettify, SelectResult } from "./types";
-import { Condition, literal, MAIN_GAME_TYPES, type WhereFields, whereProxy } from "./where";
+import { type Condition, MAIN_GAME_TYPES, type WhereRoot } from "./where";
 
-/**
- * What the `search` endpoint indexes. It also has rows for people, which the API no longer has an
- * endpoint for, and no company at all, even though the schema has a `company` field.
- */
+/** What `searchAll()` finds. For a company, filter `companies` by name. */
 export type SearchKind = "game" | "character" | "collection" | "platform" | "theme";
 
 /** The kinds `searchAll()` can return. */
@@ -38,22 +39,22 @@ export type SearchHit<
         kind: K;
         /** Id of the game, character, collection, platform or theme. */
         id: number;
-        /** Its display name ("Final Fantasy VII", where IGDB's search index has "Final Fantasy 7"). */
+        /** Its name. */
         name: string;
         /**
-         * The alternative names IGDB matched against, joined with spaces into one string ("Geralt
-         * Gwynbleidd Butcher of Blaviken White Wolf"), or the one alternative or localized title of a
-         * game found by `alternativeTitles` ("Wiedźmin 3: Dziki Gon"). Missing when there are none.
+         * The other name that answers the term, when `name` does not: an alternative or localized
+         * title of a game ("Wiedźmin 3: Dziki Gon"), another name of a character ("White Wolf") or of a
+         * platform ("PS5"). With `order: "igdb"`, every other name IGDB indexed, in one string.
          */
         alternative_name?: string;
-        /** Whether the term was found in the name or only in the alternative names. */
+        /** Whether the term was found in the name, or only in another one. */
         matched: "name" | "alternative_name";
       } & { [Q in K]: SelectResult<KindEntities[K], P[K] | "name"> }
     >
   : never;
 
 export interface SearchAllOptions {
-  /** Kinds to return. Default: all of them. IGDB's search has no company: filter `companies` by name. */
+  /** Kinds to return. Default: all of them. */
   kinds?: readonly SearchKind[] | undefined;
   /** Number of hits, 1 to 500. Default 10. */
   limit?: number | undefined;
@@ -65,29 +66,25 @@ export interface SearchAllOptions {
   gameTypes?: number | readonly number[] | "all" | undefined;
   /** Also keep editions of a game (`version_parent` set, such as a "Complete Edition"). Default false. */
   includeEditions?: boolean | undefined;
+  /** Filters the games, as `igdb.games.where()` does: `{ game: (g) => g.platforms.named("Switch") }`. */
+  where?: { game?: ((game: WhereRoot<"games">) => Condition) | undefined } | undefined;
   /**
-   * Filters the games, on paths relative to the game, as in `select`:
-   * `{ game: (g) => g.platforms.named("Switch") }`. The filters made for games, such as
-   * `mainGames()`, are not available here. Under a search, IGDB leaves out the rows where the
-   * field of a `ne()` or `notIn()` is empty, and most games have no status: write
-   * `or(g.game_status.isNull(), g.game_status.ne(GameStatus.Cancelled))`.
-   */
-  where?: { game?: ((game: WhereFields<Game>) => Condition) | undefined } | undefined;
-  /**
-   * `relevance` (default) reads every match, up to `maxRows`, and ranks it: exact name, then names
-   * starting with the term, names containing its words, alternative names; ties go to the games
-   * with the most ratings. `igdb` keeps IGDB's order, in one request: the rows added last first
-   * (last week's mods before the original), or its own text score once the games are filtered. It
-   * can return fewer than `limit` hits, as IGDB still lists rows it deleted.
+   * `relevance` (default) ranks by how well the name answers the term, and by how known the row is: a
+   * game by its ratings and the people who wait for it. A name equal to the term comes first, unless
+   * nobody knows it. `igdb` keeps the order of IGDB's `search` endpoint, which finds no unfinished word
+   * and no accent left out: the rows added last first (last week's mods before the original), or its
+   * own text score once the games are filtered. It can return fewer than `limit` hits, as IGDB still
+   * lists rows it deleted.
    */
   order?: "relevance" | "igdb" | undefined;
-  /** With `relevance`, read at most this many matches, 500 per request. Default 2000. */
+  /**
+   * Without effect since 0.14: a search is one request.
+   * @deprecated The games that hold the words are read the best known first, whatever this is.
+   */
   maxRows?: number | undefined;
   /**
-   * Also finds games by their alternative and localized titles, such as "Wiedźmin 3" or "ウィッチャー",
-   * which IGDB's search often misses. One more request. `"auto"` (default) sends it when the term
-   * has letters of another script than Latin, or when fewer than `limit` hits match by name; `true`
-   * always, `false` never. Only with `relevance` and the `game` kind; accents must be exact.
+   * `false` finds games by their name alone, not by their alternative and localized titles ("GTA 5",
+   * "Wiedźmin 3", "ウィッチャー"). Default true; `"auto"`, the default before 0.14, is the same.
    */
   alternativeTitles?: boolean | "auto" | undefined;
 }
@@ -115,31 +112,7 @@ export type SearchAll = <
   },
 ) => Task<SearchHit<K, { game: PG; character: PC; collection: PS; platform: PP; theme: PT }>[]>;
 
-interface SearchRow {
-  id: number;
-  name?: string;
-  alternative_name?: string;
-  game?: { id: number; name?: string; total_rating_count?: number };
-  character?: { id: number; name?: string };
-  collection?: { id: number; name?: string };
-  platform?: { id: number; name?: string };
-  theme?: { id: number; name?: string };
-}
-
-/** The client's endpoints `searchAll()` reads. */
-export interface SearchEndpoints {
-  search: Query<"search">;
-  alternative_names: Query<"alternative_names">;
-  game_localizations: Query<"game_localizations">;
-}
-
-/** A row of `alternative_names` or `game_localizations` read by `alternativeTitles`. */
-interface TitleRow {
-  name?: string;
-  game?: { id: number; name?: string; total_rating_count?: number };
-}
-
-/** @internal Runs `searchAll()` on the client's `search` endpoint. */
+/** @internal Runs `searchAll()` on the client's endpoints. */
 export async function searchAll(
   endpoints: SearchEndpoints,
   term: string,
@@ -153,20 +126,17 @@ export async function searchAll(
     gameTypes = MAIN_GAME_TYPES,
     includeEditions = false,
     order = "relevance",
-    maxRows = 2000,
-    alternativeTitles = "auto",
+    maxRows = 1,
+    alternativeTitles = true,
     where,
   } = options;
-  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT)
     throw new QueryError(`limit must be an integer between 1 and ${MAX_LIMIT}, got ${limit}`);
-  }
-  if (kinds.length === 0 || kinds.some((kind) => !SEARCH_KINDS.includes(kind))) {
+  if (kinds.length === 0 || kinds.some((kind) => !SEARCH_KINDS.includes(kind)))
     throw new QueryError(`kinds must be some of ${SEARCH_KINDS.join(", ")}, got ${kinds.join(", ")}`);
-  }
   const types = typeof gameTypes === "number" ? [gameTypes] : gameTypes;
-  if (types !== "all" && (types.length === 0 || !types.every(Number.isSafeInteger))) {
+  if (types !== "all" && (types.length === 0 || !types.every(Number.isSafeInteger)))
     throw new QueryError(`gameTypes must be "all", a game type id or a non-empty list of them`);
-  }
   if (!Number.isInteger(maxRows) || maxRows < 1) throw new QueryError(`maxRows must be a positive integer`);
   if (![true, false, "auto"].includes(alternativeTitles))
     throw new QueryError(`alternativeTitles must be true, false or "auto", got ${alternativeTitles}`);
@@ -176,202 +146,36 @@ export async function searchAll(
     );
   if (where?.game !== undefined && !kinds.includes("game"))
     throw new QueryError(`where.game filters game hits: add "game" to kinds`);
-  const gameWhere = where?.game?.(whereProxy("Game", ["game"]) as WhereFields<Game>);
-  // IGDB answers an empty term with no rows.
-  if (normalize(term) === "") return [];
+  for (const kind of kinds)
+    for (const path of select[kind] ?? []) validatePath(endpointEntity(KINDS[kind].endpoint), path, false);
+  const games = where?.game && endpoints.games.where(where.game);
+  const words = wordsOf(term);
+  if (words.length === 0) return [];
 
-  const relevance = order === "relevance";
-  const fields = ["name", "alternative_name"];
-  for (const kind of kinds) {
-    fields.push(`${kind}.name`, ...(select[kind] ?? []).map((path) => `${kind}.${path}`));
-  }
-  const rating = "game.total_rating_count";
-  const keepRating = fields.includes(rating) || fields.includes("game.*");
-  if (relevance && kinds.includes("game") && !keepRating) fields.push(rating);
-
-  // A row whose entity was deleted still passes `!= null` (23 of 25 collections behind "pokemon"):
-  // the expansion then leaves the field out, and such rows are dropped below.
-  const gameParts = ["game != null"];
-  if (types !== "all") gameParts.push(`game.game_type = (${types.join(",")})`);
-  if (!includeEditions) gameParts.push("game.version_parent = null");
-  if (gameWhere) gameParts.push(gameWhere.operand);
-  // Names in `where.game` (`named()`) are looked up and replaced by ids before each query is sent.
-  const condition = (text: string) => () => new Condition(text, false, gameWhere?.lookups ?? []);
-  const filters = kinds.map((kind) => {
-    if (kind !== "game") return `${kind} != null`;
-    return gameParts.length > 1 ? `(${gameParts.join(" & ")})` : gameParts[0];
-  });
-
-  // Alternative and localized titles containing the term, with the same game filters and fields.
-  const titles = relevance && kinds.includes("game") && alternativeTitles !== false;
-  const readTitles = (): Promise<TitleRow[][]> => {
-    const variants = [...new Set([term.trim(), term.trim().normalize("NFKC")])];
-    const titleWhere = `(${variants.map((v) => `name ~ *${literal(v)}*`).join(" | ")}) & ${gameParts.join(" & ")}`;
-    const titleFields = ["name", ...fields.filter((field) => field.startsWith("game."))] as never[];
-    return Promise.all([
-      endpoints.alternative_names
-        .select(...titleFields)
-        .where(condition(titleWhere))
-        .limit(100)
-        .execute(execute),
-      endpoints.game_localizations
-        .select(...titleFields)
-        .where(condition(titleWhere))
-        .limit(100)
-        .execute(execute),
-    ]).catch(fewerFields) as Promise<TitleRow[][]>;
+  const products = [
+    ...(types === "all" ? [] : [`game_type = (${types.join(",")})`]),
+    ...(includeEditions ? [] : ["version_parent = null"]),
+  ];
+  const own = games && (await games.idsOfNames(execute)).where;
+  const ownOfRows = own && onGame(own);
+  const all = (filters: (string | undefined)[]) =>
+    filters.filter((filter) => filter !== undefined).join(" & ") || undefined;
+  const search: Search = {
+    term,
+    words,
+    kinds,
+    select,
+    limit,
+    where: all([...products, own && `(${own})`]),
+    whereOfRows: all([...products.map(onGame), ownOfRows && `(${ownOfRows})`]),
+    whereLeftOut: own !== undefined && ownOfRows === undefined,
+    alternativeTitles: alternativeTitles !== false,
   };
-  // Another script than Latin: IGDB's search finds few such titles, so ask alongside it.
-  let titleRows = titles && (alternativeTitles === true || otherScript(term)) ? readTitles() : undefined;
-  titleRows?.catch(() => undefined);
-
-  const query = endpoints.search
-    .select(...(fields as never[]))
-    .search(term)
-    .where(condition(filters.join(" | ")));
-
-  let rows: SearchRow[];
-  if (relevance) {
-    const first = await query.limit(MAX_LIMIT).withCount().execute(execute).catch(fewerFields);
-    // x-count is exact on this endpoint, also with a where.
-    const end = Math.min(first.total, Math.max(maxRows, MAX_LIMIT));
-    const pages = [];
-    for (let offset = MAX_LIMIT; offset < end; offset += MAX_LIMIT) {
-      pages.push(query.limit(MAX_LIMIT).offset(offset).execute(execute));
-    }
-    rows = [first.data, ...(await Promise.all(pages).catch(fewerFields))].flat() as SearchRow[];
-  } else {
-    rows = (await query.limit(limit).execute(execute)) as SearchRow[];
+  if (order === "igdb") return inIGDBsOrder(endpoints.search, search, execute);
+  try {
+    return await ranked(endpoints, search, execute);
+  } catch (error) {
+    if (!(error instanceof PayloadTooLargeError)) throw error;
+    return ranked(endpoints, { ...search, hitsAlone: true }, execute);
   }
-
-  const words = normalize(term).split(" ");
-  const ranked: { hit: SearchHit; tier: number; ratings: number; index: number }[] = [];
-  rows.forEach((row, index) => {
-    const kind = kinds.find((k) => row[k] !== undefined);
-    const entity = kind && row[kind];
-    if (!kind || !entity) return;
-    const name = entity.name ?? row.name ?? "";
-    const alternative = row.alternative_name || undefined;
-    const tier = Math.min(nameTier(name, words), nameTier(row.name ?? "", words));
-    const inAlternative = tier === 3 && alternative !== undefined && containsWords(alternative, words);
-    const ratings = (kind === "game" && row.game?.total_rating_count) || 0;
-    // The rating count was only added to rank: a copy drops it, since an identical search in flight
-    // shares these rows.
-    let shown: { id: number; total_rating_count?: number } = entity;
-    if (kind === "game" && !keepRating) {
-      shown = { ...entity };
-      delete shown.total_rating_count;
-    }
-    const hit = {
-      kind,
-      id: entity.id,
-      name,
-      ...(alternative === undefined ? {} : { alternative_name: alternative }),
-      matched: inAlternative ? "alternative_name" : "name",
-      [kind]: shown,
-    } as SearchHit;
-    // Tiers: 0 to 2 by name, 3 to 3.3 by an alternative name (3.2: its words), 4 neither.
-    ranked.push({ hit, tier: inAlternative ? 3.2 : tier === 3 ? 4 : tier, ratings, index });
-  });
-
-  if (titles && !titleRows && ranked.filter((r) => r.tier <= 2).length < limit) titleRows = readTitles();
-  if (titleRows) {
-    const games = new Map<number, (typeof ranked)[number] & { title?: boolean }>();
-    for (const entry of ranked) if (entry.hit.kind === "game") games.set(entry.hit.id, entry);
-    let index = rows.length;
-    for (const row of (await titleRows).flat()) {
-      const game = row.game;
-      const title = row.name?.trim();
-      index++;
-      // A deleted game passes `game != null` and is left out of the expansion.
-      if (!game || !title) continue;
-      // After every name match: an exact title, then one starting with the term, then the rest.
-      const tier = 3 + nameTier(title, words) / 10;
-      const found = games.get(game.id);
-      if (found) {
-        // A game found by its name keeps its rank; one found by IGDB's alternative names, or by
-        // another of these titles, takes this title when it matches better.
-        if ((found.title || found.tier >= 3) && tier < found.tier) {
-          found.tier = tier;
-          found.hit.matched = "alternative_name";
-          found.hit.alternative_name = title;
-        }
-        continue;
-      }
-      let shown: { id: number; total_rating_count?: number } = game;
-      if (!keepRating) {
-        shown = { ...game };
-        delete shown.total_rating_count;
-      }
-      const hit = {
-        kind: "game",
-        id: game.id,
-        name: game.name ?? title,
-        alternative_name: title,
-        matched: "alternative_name",
-        game: shown,
-      } as SearchHit;
-      const entry = { hit, tier, ratings: game.total_rating_count ?? 0, index, title: true };
-      ranked.push(entry);
-      games.set(game.id, entry);
-    }
-  }
-  if (relevance) {
-    ranked.sort(
-      (a, b) =>
-        a.tier - b.tier ||
-        b.ratings - a.ratings ||
-        a.hit.name.length - b.hit.name.length ||
-        a.index - b.index,
-    );
-  }
-  return ranked.slice(0, limit).map((r) => r.hit);
-}
-
-/**
- * IGDB refused a page `searchAll()` reads to rank as above 10 MB: its `limit` does not set the size
- * of these pages, so the error asks for fewer fields rather than a lower limit.
- */
-function fewerFields(error: unknown): never {
-  if (!(error instanceof PayloadTooLargeError) || !error.message.startsWith("Response")) throw error;
-  const refused = error.cause instanceof PayloadTooLargeError ? error.cause : error;
-  const { status, details, query, endpoint } = error;
-  throw new PayloadTooLargeError(
-    `${refused.message}. searchAll() reads pages of a fixed size to rank its hits, whatever its limit: select fewer fields`,
-    { status, details, query, endpoint, cause: refused },
-  );
-}
-
-/** Whether the term has letters of another script than Latin: "ウィッチャー", "Ведьмак". */
-function otherScript(term: string): boolean {
-  return /(?=\p{L})\P{Script=Latin}/u.test(term);
-}
-
-/**
- * Lower case, without accents or punctuation: "Pokémon: Red" -> "pokemon red". Kana keep their
- * voicing marks: ポ is not ボ.
- */
-function normalize(text: string): string {
-  return text
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .normalize("NFC") // puts back the kana voicing marks (ｶﾞ is ガ) and the hangul syllables
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-}
-
-/** Every word of the term starts a word of the text, as IGDB matches them. */
-function containsWords(text: string, words: string[]): boolean {
-  const padded = ` ${normalize(text)}`;
-  return words.every((word) => padded.includes(` ${word}`));
-}
-
-/** 0 exact name, 1 name starting with the term, 2 name containing its words, 3 neither. */
-function nameTier(name: string, words: string[]): number {
-  const normalized = normalize(name);
-  const term = words.join(" ");
-  if (normalized === term) return 0;
-  if (normalized.startsWith(term)) return 1;
-  return containsWords(name, words) ? 2 : 3;
 }

@@ -54,25 +54,35 @@ export function withoutEdition(title: string, { store = false } = {}): string {
   return base;
 }
 
-/** Roman numerals of sequels, as words: "Final Fantasy VII" is "final fantasy 7". "I" and "X" stay. */
-const ROMAN: Record<string, string> = Object.fromEntries(
-  ["ii", "iii", "iv", "v", "vi", "vii", "viii", "ix"]
-    .map((numeral, i) => [numeral, String(i + 2)])
-    .concat(["xi", "xii", "xiii", "xiv", "xv", "xvi"].map((numeral, i) => [numeral, String(i + 11)])),
+/** Sequel numerals, each at its number: `NUMERALS[7]` is "vii". */
+export const NUMERALS: readonly string[] = " i ii iii iv v vi vii viii ix x xi xii xiii xiv xv xvi".split(
+  " ",
 );
+
+/** The same as words: "Final Fantasy VII" is "final fantasy 7". "I" and "X" stay: they are also letters. */
+export const ROMAN: Readonly<Record<string, string>> = Object.fromEntries(
+  NUMERALS.flatMap((numeral, number) =>
+    ["", "i", "x"].includes(numeral) ? [] : [[numeral, String(number)]],
+  ),
+);
+
+/** Lower case, without accents: "Pokémon" is "pokemon". Kana keep their voicing marks: ガ is not カ. */
+export function plain(text: string): string {
+  return text
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .normalize("NFC") // puts back the kana voicing marks (ｶﾞ is ガ) and the hangul syllables
+    .toLowerCase()
+    .replace(/ł/g, "l")
+    .replace(/ø/g, "o");
+}
 
 /**
  * The form titles are compared in: lower case, without accents, trademark signs, apostrophes or
- * punctuation, with sequel numerals as digits and "GOTY" spelled out. Kana keep their voicing
- * marks: ガ is not カ.
+ * punctuation, with sequel numerals as digits and "GOTY" spelled out.
  */
 export function titleKey(title: string): string {
-  return title
-    .replace(/[™®©℠]/g, "")
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .normalize("NFC") // puts back the kana voicing marks (ｶﾞ is ガ) and the hangul syllables
-    .toLowerCase()
+  return plain(title.replace(/[™®©℠]/g, ""))
     .replace(/['’`´]/g, "")
     .replace(/&/g, " and ")
     .replace(/[^\p{L}\p{N}]+/gu, " ")

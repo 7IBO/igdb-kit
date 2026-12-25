@@ -96,16 +96,20 @@ const targets: Record<string, string> = {
   collection: "collections",
   company: "companies",
   parent: "companies",
+  character: "characters",
+  theme: "themes",
   platform: "platforms",
+  platforms: "platforms",
   genres: "genres",
   release_dates: "release_dates",
 };
 
 /**
  * A small IGDB over in-memory tables that follows relations: `where` with `path = (ids)`, `path =
- * value`, `path ~ "text"` (equal, ignoring case) and `id > n` joined by `&` and `|`
- * (`collection.games = (1)` reads the collection's games), `search` (names with every word),
- * `fields` with expanded paths (`game.name`), `sort id asc`, `limit` and `/count`.
+ * value`, `path ~ *"text"*` (ignoring case, with `_` for a character and `%` for any), `= null`,
+ * `>=` and the like joined by `&` and `|` (`collection.games = (1)` reads the collection's games),
+ * `search` (rows whose names hold every word), `fields` with expanded paths (`game.name`), `sort`,
+ * `limit` and `/count`.
  */
 export function relationalFake(tables: Record<string, Row[]>) {
   const byId = (table: string, id: unknown) => tables[table]?.find((row) => row.id === id);
@@ -147,35 +151,52 @@ export function relationalFake(tables: Record<string, Row[]>) {
       // Like IGDB's, it reads "7" as "VII".
       const words = (JSON.parse(search) as string).toLowerCase().replace(/\b7\b/g, "vii").split(/\s+/);
       rows = rows.filter((row) =>
-        words.every((word) =>
-          String(row.name ?? "")
-            .toLowerCase()
-            .includes(word),
-        ),
+        words.every((word) => `${row.name ?? ""} ${row.alternative_name ?? ""}`.toLowerCase().includes(word)),
       );
     }
     const where = call.body.match(/where (.*?);/)?.[1];
     if (where) {
       const code = where
-        .replace(/([\w.]+) ~ ("(?:[^"\\]|\\.)*")/g, 'M(r,"$1",$2)')
+        .replace(/([\w.]+) ~ (\*?)("(?:[^"\\]|\\.)*")(\*?)/g, 'M(r,"$1",$3,"$2$4","$2")')
         .replace(/([\w.]+) = \(([^)]*)\)/g, 'H(r,"$1",[$2])')
         .replace(/([\w.]+) = (true|false|\d+)/g, 'H(r,"$1",[$2])')
-        .replace(/id > (-?\d+)/g, "(r.id > $1)")
+        .replace(/([\w.]+) (>=|<=|>|<) (-?[\d.]+)/g, 'V(r,"$1").some((v) => v $2 $3)')
+        .replace(/([\w.]+) != null/g, '(V(r,"$1").length > 0)')
+        .replace(/([\w.]+) = null/g, '(V(r,"$1").length === 0)')
         .replaceAll("&", "&&")
         .replaceAll("|", "||");
       const has = (row: Row, field: string, wanted: unknown[]) =>
         values(row, field).some((v) => wanted.includes(v));
-      const equal = (row: Row, field: string, wanted: string) =>
-        values(row, field).some((v) => typeof v === "string" && v.toLowerCase() === wanted.toLowerCase());
-      const test = new Function("H", "M", "r", `return ${code};`) as (
+      /** `stars` is where the `*` stand: "" on neither side, "**" on both; `before` whether one is before. */
+      const like = (row: Row, field: string, pattern: string, stars: string, before: string) => {
+        const text = pattern
+          .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+          .replace(/_/g, ".")
+          .replace(/%/g, ".*");
+        const start = before ? "" : "^";
+        const end = stars.length > before.length ? "" : "$";
+        const read = new RegExp(`${start}${text}${end}`, "isu");
+        return values(row, field).some((v) => typeof v === "string" && read.test(v));
+      };
+      const test = new Function("H", "M", "V", "r", `return ${code};`) as (
         h: typeof has,
-        m: typeof equal,
+        m: typeof like,
+        v: typeof values,
         row: Row,
       ) => boolean;
-      rows = rows.filter((row) => test(has, equal, row));
+      rows = rows.filter((row) => test(has, like, values, row));
     }
     if (count) return Response.json({ count: rows.length });
-    if (call.body.includes("sort id asc")) rows = [...rows].sort((a, b) => a.id - b.id);
+    const [, by, direction] = call.body.match(/sort (\w+) (asc|desc);/) ?? [];
+    if (by) {
+      const sign = direction === "desc" ? -1 : 1;
+      const known = rows.filter((row) => row[by] !== undefined);
+      // The rows without the field come last, either way.
+      rows = [
+        ...known.sort((a, b) => sign * (Number(a[by]) - Number(b[by]))),
+        ...rows.filter((row) => row[by] === undefined),
+      ];
+    }
     rows = rows.slice(0, Number(call.body.match(/limit (\d+);/)?.[1] ?? 10));
     const fields = call.body.match(/fields (.*?);/)?.[1]?.split(",") ?? ["id"];
     return Response.json(rows.map((row) => project(row, fields, endpoint)));

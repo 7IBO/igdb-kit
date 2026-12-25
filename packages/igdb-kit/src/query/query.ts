@@ -1316,8 +1316,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     return popularGames(rows, this.rankedGames(), page, options, execute);
   }
 
-  /** This query's filter with its names replaced by ids, which rows of another table can say too. */
-  private async idsOfNames(execute: ExecuteOptions): Promise<Pick<QueryState, "where" | "lookups">> {
+  /** @internal This query's filter with its names replaced by ids, which rows of another table can say too. */
+  async idsOfNames(execute: ExecuteOptions): Promise<Pick<QueryState, "where" | "lookups">> {
     const { where, lookups } = this.state;
     if (where === undefined || !lookups?.length) return { where };
     return { where: await namesToIds(where, lookups, this.runner, execute), lookups: undefined };
