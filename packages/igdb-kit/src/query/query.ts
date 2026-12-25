@@ -18,17 +18,16 @@ import {
   type LinkField,
 } from "../links/by-game";
 import { type DateInput, dateSeconds } from "./dates";
+import { type ExternalRow, gamesByUid } from "./external";
 import { idsNamed } from "./lookups";
 import { type GameMatch, type MatchInput, matchGames } from "./match";
+import { withGame } from "./on-game";
 import {
-  allIds,
-  chunk,
-  FEW_GAMES,
-  firstIds,
   gameIds,
   type PopularityRow,
   type PopularityWeights,
-  validateRanking,
+  popularGames,
+  type RankedGames,
   type WeightedPopular,
   type WeightedPopularOptions,
   weightedPopular,
@@ -135,6 +134,17 @@ export interface QueryRequest {
    * rows or ids its caller halves, more than 1.
    */
   halvable?: number | undefined;
+  /** Rows asked for by their ids: the queries that differ by these ids alone can be sent as one. */
+  byIds?: RowsByIds | undefined;
+}
+
+/** What it takes to ask for rows by id together with those of the queries like this one. */
+export interface RowsByIds {
+  ids: readonly number[];
+  /** What these queries have in common: the endpoint, the fields and the other conditions. */
+  like: string;
+  /** The same query for other ids. */
+  request: (ids: readonly number[]) => QueryRequest;
 }
 
 export interface RawResponse {
@@ -318,6 +328,40 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   /** This query for a lookup by ids: an `offset` would skip the rows asked for, and `sort` is moot. */
   private byIds(): this {
     return this.with({ offset: undefined, sort: undefined });
+  }
+
+  /** The request of `findById()`. */
+  private oneById(id: number): QueryRequest {
+    const query = this.byIds();
+    return {
+      ...query
+        .where(`id = ${toId(id)}`)
+        .limit(1)
+        .toRequest(),
+      byIds: query.rowsByIds([id]),
+    };
+  }
+
+  /** The request of a page of `findByIds()`. */
+  private pageByIds(ids: readonly number[]): QueryRequest {
+    return this.where(`id = (${ids.join(",")})`)
+      .limit(ids.length)
+      .with({ halvable: ids.length })
+      .toRequest();
+  }
+
+  /**
+   * How the batcher asks for these rows with those of other queries. Not for a search, which goes
+   * alone, nor when names are looked up first.
+   */
+  private rowsByIds(ids: readonly number[]): RowsByIds | undefined {
+    const { fields, exclude, where, search, lookups } = this.state;
+    if (search !== undefined || lookups?.length) return undefined;
+    return {
+      ids,
+      like: [this.endpoint, fields, exclude, where].join("\n"),
+      request: (ids) => this.pageByIds(ids),
+    };
   }
 
   /**
@@ -552,11 +596,12 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * // { id: 1942, name: "The Witcher 3: Wild Hunt" }
    * await igdb.games.select("name").findById(999_999_999); // null
    * ```
+   *
+   * Several started together with the same fields, one per card of a page for example, are sent as
+   * one query.
    */
   findById(id: number): Single<R> {
-    return this.byIds()
-      .where(`id = ${toId(id)}`)
-      .first();
+    return new Single(this.runner, this.oneById(id));
   }
 
   /**
@@ -582,10 +627,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * ```
    */
   findByIdOrThrow(id: number): SingleOrThrow<R> {
-    const query = this.byIds()
-      .where(`id = ${toId(id)}`)
-      .limit(1);
-    return new SingleOrThrow(this.runner, query.toRequest(), `No ${this.endpoint} with id ${id}`);
+    return new SingleOrThrow(this.runner, this.oneById(id), `No ${this.endpoint} with id ${id}`);
   }
 
   /**
@@ -624,10 +666,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   /** The rows with these ids, read in halves when IGDB finds the response too heavy. */
   private async readIds(ids: readonly number[], options: ExecuteOptions | undefined): Promise<R[]> {
     try {
-      return await this.where(`id = (${ids.join(",")})`)
-        .limit(ids.length)
-        .with({ halvable: ids.length })
-        .execute(options);
+      const request = { ...this.pageByIds(ids), byIds: this.rowsByIds(ids) };
+      return this.parse(await this.runner.run(request, options));
     } catch (error) {
       if (ids.length === 1 || !tooHeavy(error, ids.length)) throw error;
       // Each half goes alone: batched together, they would make the same request again.
@@ -1214,33 +1254,18 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     uids: readonly (string | number)[],
     options: ExecuteOptions,
   ): Promise<Map<string, R>> {
-    const unique = [...new Set(uids.map(String))];
-    // One uid can have several rows (per platform or edition), so ask for fewer uids than rows.
-    const chunkSize = 100;
-    const rows = new Query<EndpointName, { uid?: string; game?: number }>(this.runner, "external_games", {
+    const products = new Query<EndpointName, ExternalRow<R>>(this.runner, "external_games", {
       fields: ["uid", "game"],
+      where: `external_game_source = ${toId(source)}`,
+      cacheTtlMs: this.state.cacheTtlMs,
     });
-    const gameOf = new Map<string, number>();
-    await Promise.all(
-      Array.from({ length: Math.ceil(unique.length / chunkSize) }, async (_, i) => {
-        const chunk = unique.slice(i * chunkSize, (i + 1) * chunkSize);
-        const filter = rows.where(
-          `external_game_source = ${toId(source)} & uid = (${chunk.map((uid) => JSON.stringify(uid)).join(",")})`,
-        );
-        for await (const row of filter.iterate({ ...options, pageSize: MAX_LIMIT })) {
-          if (row.uid !== undefined && row.game !== undefined && !gameOf.has(row.uid))
-            gameOf.set(row.uid, row.game);
-        }
-      }),
+    const joined = withGame(products, this);
+    return gamesByUid<R>(
+      joined ?? products,
+      joined === undefined ? (ids) => this.findByIds(ids).execute(options) : undefined,
+      [...new Set(uids.map(String))],
+      options,
     );
-    const games = await this.findByIds([...gameOf.values()]).execute(options);
-    const byId = new Map(games.map((game) => [(game as { id: number }).id, game]));
-    const result = new Map<string, R>();
-    for (const uid of unique) {
-      const game = byId.get(gameOf.get(uid) ?? -1);
-      if (game !== undefined) result.set(uid, game);
-    }
-    return result;
   }
 
   /**
@@ -1284,80 +1309,24 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     execute: ExecuteOptions,
   ): Promise<{ game: R; value: number }[]> {
     if (this.state.search) throw new QueryError("popular() cannot be combined with search");
-    const { maxRows = 5000, incomplete = "partial" } = options;
-    validateRanking(maxRows, incomplete);
     const page = this.rankingPage("popular()");
-    if (page.limit === 0) return [];
-    // The games before the page are ranked too.
-    const limit = page.offset + page.limit;
-    // Without a filter almost every row matches; a few spare rows cover deleted games.
-    const pageSize = this.state.where ? MAX_LIMIT : Math.min(MAX_LIMIT, limit + 10);
-    // A deep page needs at least the rows up to it.
-    const budget = Math.max(maxRows, this.state.where ? limit : limit + 10);
-    const rows = new Query<EndpointName, { game_id?: number; value?: number }>(
-      this.runner,
-      "popularity_primitives",
-      {
-        fields: ["game_id", "value"],
-        where: `popularity_type = ${toId(type)}`,
-        sort: { field: "value", direction: "desc" },
-      },
-    );
-    const matching = this.state.where ? gameIds(this as never) : undefined;
-    const results: { game: R; value: number }[] = [];
-    const seen = new Set<number>();
-    let scanned = 0;
-    let total: number | undefined;
-    let ended = false;
-    for (let offset = 0; offset < budget && results.length < limit; offset += pageSize) {
-      // The count and first ids of the matches go with the first page.
-      const [read, matches] = await Promise.all([
-        rows.limit(pageSize).offset(offset).execute(execute),
-        offset === 0 && matching !== undefined ? firstIds(matching, execute) : undefined,
-      ]);
-      if (matches?.total === 0) return [];
-      if (matches !== undefined) total = matches.total;
-      scanned += read.length;
-      const ranked: { id: number; value: number }[] = [];
-      for (const row of read) {
-        if (row.game_id === undefined || seen.has(row.game_id)) continue;
-        seen.add(row.game_id);
-        ranked.push({ id: row.game_id, value: row.value ?? 0 });
-      }
-      const games = await this.findByIds(ranked.map((row) => row.id)).execute(execute);
-      const byId = new Map(games.map((game) => [(game as { id: number }).id, game]));
-      for (const { id, value } of ranked) {
-        const game = byId.get(id);
-        if (game !== undefined && results.length < limit) results.push({ game, value });
-      }
-      ended = read.length < pageSize;
-      if (ended) break;
-      if (
-        results.length < limit &&
-        matching !== undefined &&
-        matches !== undefined &&
-        matches.total <= FEW_GAMES
-      ) {
-        const top = await this.popularAmong(
-          rows,
-          limit,
-          results,
-          await allIds(matching, matches, execute),
-          execute,
-        );
-        return top.slice(page.offset);
-      }
-    }
-    if (results.length < limit && !ended && incomplete === "throw") {
-      throw new QueryError(
-        `popular() read ${scanned} popularity rows and found ${results.length} of the ${limit} games the page needs` +
-          `${total === undefined ? "" : `, among ${total} games matching the where`}: raise maxRows or narrow the where`,
-      );
-    }
-    // Equal values in id order, as when the rows of few games are read.
-    return results
-      .sort((a, b) => b.value - a.value || (a.game as { id: number }).id - (b.game as { id: number }).id)
-      .slice(page.offset);
+    const rows = new Query<EndpointName, PopularityRow>(this.runner, "popularity_primitives", {
+      fields: ["game_id", "value"],
+      where: `popularity_type = ${toId(type)}`,
+      sort: { field: "value", direction: "desc" },
+      cacheTtlMs: this.state.cacheTtlMs,
+    });
+    return popularGames(rows, this.rankedGames(), page, options, execute);
+  }
+
+  /** The games this query selects and filters, for a ranking. */
+  private rankedGames(): RankedGames<R> {
+    return {
+      find: (ids, execute, expectedRows) => this.with({ expectedRows }).findByIds(ids).execute(execute),
+      ids: gameIds(this as never),
+      filtered: Boolean(this.state.where),
+      light: this.pageRows() === MAX_LIMIT,
+    };
   }
 
   /**
@@ -1371,41 +1340,6 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
       throw new QueryError(`limit must be an integer between 0 and ${MAX_LIMIT}, got ${limit}`);
     }
     return { limit, offset: this.state.offset ?? 0 };
-  }
-
-  /**
-   * The `limit` games among `candidates` with the most popular rows, ranked exactly: each game has one
-   * row per type at most, so the top `limit` rows of each list of ids hold the top of all. `found`
-   * holds games already read.
-   */
-  private async popularAmong(
-    rows: Query<EndpointName, { game_id?: number; value?: number }>,
-    limit: number,
-    found: readonly { game: R; value: number }[],
-    candidates: readonly number[],
-    execute: ExecuteOptions,
-  ): Promise<{ game: R; value: number }[]> {
-    const pages = await Promise.all(
-      chunk(candidates, MAX_LIMIT).map((ids) =>
-        rows
-          .where(`game_id = (${ids.join(",")})`)
-          // One row per game: 500 ids have 500 rows at most.
-          .limit(Math.min(limit, MAX_LIMIT))
-          .execute(execute),
-      ),
-    );
-    const best = new Map<number, number>();
-    for (const row of pages.flat()) {
-      if (row.game_id !== undefined && !best.has(row.game_id)) best.set(row.game_id, row.value ?? 0);
-    }
-    const ranked = [...best].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, limit);
-    const games = new Map(found.map(({ game }) => [(game as { id: number }).id, game]));
-    const read = await this.findByIds(ranked.flatMap(([id]) => (games.has(id) ? [] : [id]))).execute(execute);
-    for (const game of read) games.set((game as { id: number }).id, game);
-    return ranked.flatMap(([id, value]) => {
-      const game = games.get(id);
-      return game === undefined ? [] : [{ game, value }];
-    });
   }
 
   /**
@@ -1448,22 +1382,12 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
   ): Promise<WeightedPopular<R>[]> {
     if (this.state.search) throw new QueryError("weightedPopular() cannot be combined with search");
     const page = this.rankingPage("weightedPopular()");
-    if (page.limit === 0) return [];
     const rows = new Query<EndpointName, PopularityRow>(this.runner, "popularity_primitives", {
       fields: ["game_id", "popularity_type", "value"],
       sort: { field: "value", direction: "desc" },
+      cacheTtlMs: this.state.cacheTtlMs,
     });
-    const ranked = await weightedPopular(
-      rows,
-      (ids, execute) => this.findByIds(ids).execute(execute),
-      weights,
-      // The games before the page are ranked too.
-      page.offset + page.limit,
-      options,
-      execute,
-      this.state.where ? gameIds(this as never) : undefined,
-    );
-    return ranked.slice(page.offset);
+    return weightedPopular(rows, this.rankedGames(), weights, page, options, execute);
   }
 
   /**
@@ -1488,7 +1412,9 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * overlaps it. The query's fields and `where` apply to the games; its `limit` and `offset`, when
    * set, page the entries, and `sort` throws.
    *
-   * It takes 1 + `ceil(dates / 500)` requests, batched, plus `ceil(games / 500)`.
+   * How it reads: the release dates come 500 at a time, each with its game, so a window of up to
+   * 500 dates is one request. The games take a second one when the `where` follows a relation
+   * (`g.genres.name`) or looks a name up (`named()`), and when the selected fields are heavy.
    */
   releases(options: ReleasesOptions): Task<ReleaseCalendarEntry<R>[]> {
     return new Task((execute) => this.runReleases(options, execute));
@@ -1504,10 +1430,12 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     const dates = new Query<EndpointName, ReleaseRow>(this.runner, "release_dates", {
       fields: RELEASE_FIELDS,
       sort: { field: "id", direction: "asc" },
+      cacheTtlMs: this.state.cacheTtlMs,
     });
-    const entries = await releaseCalendar(
-      dates,
-      (ids, options) => this.findByIds(ids).execute(options),
+    const joined = withGame(dates, this);
+    const entries = await releaseCalendar<R>(
+      joined ?? dates,
+      joined === undefined ? (ids, options) => this.findByIds(ids).execute(options) : undefined,
       options,
       execute,
     );

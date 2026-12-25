@@ -343,7 +343,7 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
     if (ttlMs <= 0) return send();
     cache ??= memoryCache();
     const store = cache;
-    const key = await cacheKey(path, body);
+    const key = await batcher.hold(cacheKey(path, body));
     const hit = await readCache(store, key, signal);
     // A value that is not a response is a miss, and the answer replaces it.
     const response = hit ? parseResponse(hit) : undefined;

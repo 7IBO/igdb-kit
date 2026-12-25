@@ -1,14 +1,17 @@
 import { IGDBError, PayloadTooLargeError, QueryError, TierError } from "../core/errors";
 import type { Priority } from "../core/limiter";
 import type { SendOptions } from "../core/transport";
-import { MULTIQUERY_REFUSED } from "../core/util";
+import { LIMIT_REFUSED, MULTIQUERY_REFUSED } from "../core/util";
 import type { EndpointName } from "../generated/schema";
 import {
   type ExecuteOptions,
   MAX_BODY_BYTES,
+  MAX_LIMIT,
   pageTimedOut,
   type QueryRequest,
   type RawResponse,
+  type RowsByIds,
+  tooHeavy,
 } from "../query/query";
 
 /** IGDB accepts at most 10 queries per multiquery. */
@@ -17,11 +20,15 @@ export const MAX_BLOCKS = 10;
 /** IGDB refuses responses above 10 MB (413). */
 const RESPONSE_CAP_BYTES = 10_000_000;
 
+/** How many windows more a batch waits, at most, for the queries whose cache key is being made. */
+const LONGEST_WAIT = 5;
+
 export interface BatcherOptions {
   /**
    * Groups the queries started at the same time into multiqueries, 10 at most in each. Default
    * true. A query IGDB refuses fails alone: its batch is cut to find it. Identical queries in
-   * flight are sent once. `search()` and `withCount()` always go alone.
+   * flight are sent once, and rows asked for by id with the same fields (`findById()`,
+   * `findByIds()`) in one query. `search()` and `withCount()` always go alone.
    */
   autoBatch?: boolean | undefined;
   /** How long to wait for more queries before sending a batch. Default 2 ms. */
@@ -50,7 +57,6 @@ export type Send = (path: string, body: string, options: SendOptions) => Promise
 
 interface Entry {
   request: QueryRequest;
-  key: string;
   priority: Priority;
   /** Aborts once every caller waiting on the query has aborted. */
   signal: AbortSignal;
@@ -169,6 +175,9 @@ export class SizeEstimator {
  * Queries using `search` are always sent alone: one search block makes IGDB return an empty
  * multiquery. Behind a proxy that refuses multiqueries, every query is sent alone.
  *
+ * Queries for rows by id that differ by their ids alone become one, whose rows are handed back to
+ * each: 60 `findById()` are one block, not 60.
+ *
  * A request is cancelled once every caller waiting on it has aborted, and a multiquery once none of
  * its queries is wanted.
  */
@@ -180,10 +189,15 @@ export class Batcher {
   private readonly maxBodyBytes: number;
   /** Turned off by the option, or by the first multiquery a proxy refuses. */
   private multiquery: boolean;
+  /** Most rows asked for by id at once: a proxy can accept fewer than IGDB. */
+  private maxRows = MAX_LIMIT;
   private pending: Entry[] = [];
   private readonly pendingByKey = new Map<string, Entry>();
   private readonly inflight = new Map<string, Shared>();
   private timer: ReturnType<typeof setTimeout> | null = null;
+  /** Queries about to join the batch, and the windows it has waited for them. */
+  private held = 0;
+  private waited = 0;
 
   constructor(
     private readonly send: Send,
@@ -218,6 +232,16 @@ export class Batcher {
       shared = created;
     }
     return this.join(key, shared, options.signal);
+  }
+
+  /** Waits for `work`, after which a query may join the batch: one that is due waits a little for it. */
+  async hold<T>(work: Promise<T>): Promise<T> {
+    this.held++;
+    try {
+      return await work;
+    } finally {
+      this.held--;
+    }
   }
 
   /**
@@ -260,7 +284,6 @@ export class Batcher {
     return new Promise<RawResponse>((resolve, reject) => {
       const entry: Entry = {
         request,
-        key,
         priority: options.priority ?? "interactive",
         signal: options.signal,
         resolve,
@@ -281,23 +304,94 @@ export class Batcher {
         },
         { once: true },
       );
-      this.timer ??= setTimeout(() => this.flush(), this.windowMs);
+      this.timer ??= setTimeout(() => this.due(), this.windowMs);
     });
+  }
+
+  /** The window is over. */
+  private due(): void {
+    if (this.held > 0 && this.waited < LONGEST_WAIT) {
+      this.waited++;
+      this.timer = setTimeout(() => this.due(), this.windowMs);
+    } else this.flush();
   }
 
   /** Sends what is pending now. */
   flush(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    this.waited = 0;
     const entries = this.pending;
     this.pending = [];
     this.pendingByKey.clear();
-    for (const group of this.group(entries)) {
-      // Whatever goes wrong reading the answer rejects the group's queries rather than leave them pending.
-      this.sendGroup(group).catch((error) => {
-        for (const entry of group) fail(entry, error);
-      });
+    this.sendAll(entries);
+  }
+
+  private sendAll(entries: Entry[]): void {
+    for (const group of this.group(this.joinByIds(entries))) this.start(group);
+  }
+
+  private start(group: Entry[]): void {
+    // Whatever goes wrong reading the answer rejects the group's queries rather than leave them pending.
+    this.sendGroup(group).catch((error) => {
+      for (const entry of group) fail(entry, error);
+    });
+  }
+
+  /** These entries, with those for rows by id that differ by their ids alone made one. */
+  private joinByIds(entries: Entry[]): Entry[] {
+    const joined: Entry[] = [];
+    const alike = new Map<string, { entries: Entry[]; ids: Set<number> }>();
+    for (const entry of entries) {
+      const { byIds, endpoint, fields } = entry.request;
+      if (byIds === undefined || entry.signal.aborted) {
+        joined.push(entry);
+        continue;
+      }
+      const rows = Math.min(this.maxRows, Math.floor(this.maxBytes / this.sizes.rowBytes(endpoint, fields)));
+      const page = alike.get(byIds.like);
+      if (page && new Set([...page.ids, ...byIds.ids]).size <= rows) {
+        page.entries.push(entry);
+        for (const id of byIds.ids) page.ids.add(id);
+        continue;
+      }
+      if (page) joined.push(this.joinedEntry(page.entries));
+      alike.set(byIds.like, { entries: [entry], ids: new Set(byIds.ids) });
     }
+    for (const page of alike.values()) joined.push(this.joinedEntry(page.entries));
+    return joined;
+  }
+
+  /** One entry for the rows of all of these, which gives each its own. */
+  private joinedEntry(entries: Entry[]): Entry {
+    const [first] = entries as [Entry];
+    if (entries.length === 1) return first;
+    const idsOf = (entry: Entry) => (entry.request.byIds as RowsByIds).ids;
+    const ids = [...new Set(entries.flatMap(idsOf))];
+    const request = (first.request.byIds as RowsByIds).request(ids);
+    return {
+      request,
+      priority: urgent(entries),
+      signal: allAborted(entries.map((entry) => entry.signal)),
+      estimate: this.sizes.estimate(request),
+      blockBytes: blockBytes(request),
+      resolve: ({ data }) => {
+        const rows = new Map((Array.isArray(data) ? data : []).map((row) => [row.id, row]));
+        for (const entry of entries)
+          settle(entry, { data: idsOf(entry).flatMap((id) => rows.get(id) ?? []) });
+      },
+      reject: (error) => {
+        const accepted = limitRefused(error);
+        if (accepted !== undefined && accepted < ids.length) {
+          this.maxRows = Math.max(1, accepted);
+          this.sendAll(entries);
+        } else if (tooHeavy(error, ids.length)) {
+          const middle = Math.ceil(entries.length / 2);
+          this.start([this.joinedEntry(entries.slice(0, middle))]);
+          this.start([this.joinedEntry(entries.slice(middle))]);
+        } else for (const entry of entries) fail(entry, error);
+      },
+    };
   }
 
   private async direct(request: QueryRequest, options: ExecuteOptions): Promise<RawResponse> {
@@ -376,8 +470,6 @@ export class Batcher {
       await Promise.all(group.map((entry) => this.sendAlone(entry)));
       return;
     }
-    const priority: Priority = group.some((e) => e.priority === "interactive") ? "interactive" : "background";
-
     const names = group.map((_, i) => `q${i}`);
     const body = group
       .map((entry, i) => `query ${entry.request.path} "${names[i]}" { ${entry.request.body} };`)
@@ -385,7 +477,7 @@ export class Batcher {
     let response: RawResponse;
     try {
       response = await this.send("multiquery", body, {
-        priority,
+        priority: urgent(group),
         signal: allAborted(group.map((entry) => entry.signal)),
         splits: (error) => group.some((entry) => halved(entry.request, error)),
       });
@@ -468,6 +560,20 @@ function multiqueryRefused(error: unknown): boolean {
     error.status === 403 &&
     error.details.some((detail) => detail.cause === MULTIQUERY_REFUSED)
   );
+}
+
+/** The most rows a proxy made with `igdbProxy({ maxLimit })` accepts, when it refused a query for that. */
+function limitRefused(error: unknown): number | undefined {
+  if (!(error instanceof QueryError) || error.status !== 400) return undefined;
+  for (const { cause } of error.details) {
+    const accepted = cause?.match(LIMIT_REFUSED)?.[1];
+    if (accepted !== undefined) return Number(accepted);
+  }
+  return undefined;
+}
+
+function urgent(entries: readonly Entry[]): Priority {
+  return entries.some((entry) => entry.priority === "interactive") ? "interactive" : "background";
 }
 
 /** A page whose caller reads it again in halves after this timeout, instead of having it retried. */

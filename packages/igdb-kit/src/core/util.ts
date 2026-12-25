@@ -55,3 +55,6 @@ export const PROXY_AUTH_ERROR = "proxy_credentials";
 
 /** `cause` of igdbProxy's refusal of a multiquery: the browser client then sends its queries alone. */
 export const MULTIQUERY_REFUSED = "Multiqueries are not allowed";
+
+/** `cause` of igdbProxy's refusal of a `limit` above its own: the browser client then asks for fewer rows at once. */
+export const LIMIT_REFUSED = /^limit \d+ is above this proxy's maximum of (\d+)$/;

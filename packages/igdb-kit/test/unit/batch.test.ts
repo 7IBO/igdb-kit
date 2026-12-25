@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { createIGDB, IGDBError, LocalLimiter, PayloadTooLargeError, QueryError, TierError } from "../../src";
+import {
+  createIGDB,
+  type IGDBClient,
+  IGDBError,
+  LocalLimiter,
+  PayloadTooLargeError,
+  QueryError,
+  TierError,
+} from "../../src";
 import { apicalypseError, type Call, mockFetch, noAnswer, testClient } from "./helpers";
 
 const echoIds = mockFetch((call) => {
@@ -7,12 +15,15 @@ const echoIds = mockFetch((call) => {
   return Response.json([{ id, name: `game ${id}` }]);
 });
 
+/** A query of its own for each game: those of `findById()` are sent as one (by-ids.test.ts). */
+const game = (igdb: IGDBClient, id: number) => igdb.games.where(`id = ${id}`).first();
+
 describe("automatic batching", () => {
   test("queries started together share multiqueries of 10 blocks", async () => {
     const mock = mockFetch((call) => Response.json([{ id: Number(call.body.match(/id = (\d+)/)?.[1]) }]));
     const igdb = testClient(mock.fetch);
     const ids = Array.from({ length: 25 }, (_, i) => i + 1);
-    const games = await Promise.all(ids.map((id) => igdb.games.select("name").findById(id)));
+    const games = await Promise.all(ids.map((id) => game(igdb, id)));
     expect(games.map((g) => g?.id)).toEqual(ids);
     expect(mock.calls.map((c) => c.url.split("/").pop())).toEqual(["multiquery", "multiquery", "multiquery"]);
     expect(mock.calls.map((c) => c.body.split("\n").length).sort()).toEqual([10, 10, 5]);
@@ -21,7 +32,7 @@ describe("automatic batching", () => {
   test("a single query is sent on its own endpoint", async () => {
     const igdb = testClient(echoIds.fetch);
     const before = echoIds.calls.length;
-    await igdb.games.findById(5);
+    await game(igdb, 5);
     expect(echoIds.calls[before]?.url).toEndWith("/games");
   });
 
@@ -52,11 +63,7 @@ describe("automatic batching", () => {
   test("search queries are never put in a multiquery", async () => {
     const mock = mockFetch(() => Response.json([{ id: 1 }]));
     const igdb = testClient(mock.fetch);
-    await Promise.all([
-      igdb.games.search("zelda").limit(1).execute(),
-      igdb.games.findById(1),
-      igdb.games.findById(2),
-    ]);
+    await Promise.all([igdb.games.search("zelda").limit(1).execute(), game(igdb, 1), game(igdb, 2)]);
     const paths = mock.calls.map((c) => c.url.split("/").pop()).sort();
     expect(paths).toEqual(["games", "multiquery"]);
     expect(mock.calls.find((c) => c.url.endsWith("/multiquery"))?.body).not.toContain("search");
@@ -69,7 +76,7 @@ describe("automatic batching", () => {
         : Response.json([{ id: Number(call.body.match(/id = (\d+)/)?.[1]) }]),
     );
     const igdb = testClient(mock.fetch);
-    const results = await Promise.allSettled([1, 2, 3, 4, 5].map((id) => igdb.games.findById(id).execute()));
+    const results = await Promise.allSettled([1, 2, 3, 4, 5].map((id) => game(igdb, id).execute()));
     expect(results.map((r) => r.status)).toEqual([
       "fulfilled",
       "fulfilled",
@@ -92,7 +99,7 @@ describe("automatic batching", () => {
     );
     const igdb = testClient(mock.fetch);
     const results = await Promise.allSettled([
-      igdb.games.findById(1).execute(),
+      game(igdb, 1).execute(),
       igdb.platforms.findById(2).execute(),
       igdb.game_content_safety_ratings.limit(1).execute(),
     ]);
@@ -114,7 +121,7 @@ describe("automatic batching", () => {
           : undefined,
     );
     const igdb = testClient(mock.fetch);
-    const results = await Promise.all([1, 2, 3, 4, 5, 6].map((id) => igdb.games.findById(id)));
+    const results = await Promise.all([1, 2, 3, 4, 5, 6].map((id) => game(igdb, id)));
     expect(results).toHaveLength(6);
     // 6 blocks -> 413, then 3 + 3 -> 413, then 2 + 1 + 2 + 1 -> ok.
     expect(mock.calls).toHaveLength(7);
@@ -195,20 +202,20 @@ describe("automatic batching", () => {
   test("autoBatch: false sends queries alone, but batch() still groups them", async () => {
     const mock = mockFetch(() => Response.json([{ id: 1 }]));
     const igdb = testClient(mock.fetch, { autoBatch: false });
-    await Promise.all([igdb.games.findById(1), igdb.games.findById(2)]);
+    await Promise.all([game(igdb, 1), game(igdb, 2)]);
     expect(mock.calls.map((c) => c.url.split("/").pop())).toEqual(["games", "games"]);
-    await igdb.batch({ a: igdb.games.findById(1), b: igdb.games.findById(2) });
+    await igdb.batch({ a: game(igdb, 1), b: game(igdb, 2) });
     expect(mock.calls[2]?.url).toEndWith("/multiquery");
   });
 
   test("multiquery: false sends every query alone, batch() included, and identical ones once", async () => {
     const mock = mockFetch((call) => Response.json([{ id: Number(call.body.match(/id = (\d+)/)?.[1]) }]));
     const igdb = testClient(mock.fetch, { multiquery: false });
-    expect(await igdb.batch({ a: igdb.games.findById(1), b: igdb.platforms.findById(2) })).toEqual({
+    expect(await igdb.batch({ a: game(igdb, 1), b: igdb.platforms.findById(2) })).toEqual({
       a: { id: 1 },
       b: { id: 2 },
     });
-    await Promise.all([igdb.games.findById(3), igdb.games.findById(3), igdb.games.findById(4)]);
+    await Promise.all([game(igdb, 3), game(igdb, 3), game(igdb, 4)]);
     expect(mock.calls.map((c) => c.url.split("/").pop()).sort()).toEqual([
       "games",
       "games",
@@ -220,7 +227,7 @@ describe("automatic batching", () => {
   test("withCount is never batched (x-count only exists on single requests)", async () => {
     const mock = mockFetch(() => Response.json([{ id: 1 }], { headers: { "x-count": "7" } }));
     const igdb = testClient(mock.fetch);
-    const [page] = await Promise.all([igdb.games.limit(1).withCount(), igdb.games.findById(9)]);
+    const [page] = await Promise.all([igdb.games.limit(1).withCount(), game(igdb, 9)]);
     expect(page.total).toBe(7);
     expect(mock.calls.every((c) => c.url.endsWith("/games"))).toBe(true);
   });
@@ -229,7 +236,7 @@ describe("automatic batching", () => {
     const mock = mockFetch(() => Response.json([{ id: 1 }]));
     const igdb = testClient(mock.fetch);
     const controller = new AbortController();
-    const q = igdb.games.findById(1);
+    const q = game(igdb, 1);
     const aborted = q.execute({ signal: controller.signal });
     const other = q.execute();
     controller.abort(new Error("stop"));
@@ -241,8 +248,8 @@ describe("automatic batching", () => {
     const mock = mockFetch((call) => Response.json([{ id: Number(call.body.match(/id = (\d+)/)?.[1]) }]));
     const igdb = testClient(mock.fetch);
     const controller = new AbortController();
-    const aborted = igdb.games.findById(1).execute({ signal: controller.signal });
-    const kept = igdb.games.findById(2).execute();
+    const aborted = game(igdb, 1).execute({ signal: controller.signal });
+    const kept = game(igdb, 2).execute();
     controller.abort(new Error("stop"));
     await expect(aborted).rejects.toThrow("stop");
     expect(await kept).toEqual({ id: 2 });
@@ -255,7 +262,7 @@ describe("automatic batching", () => {
     const mock = mockFetch(noAnswer);
     const igdb = testClient(mock.fetch);
     const [first, second, third] = [new AbortController(), new AbortController(), new AbortController()];
-    const q = igdb.games.findById(1);
+    const q = game(igdb, 1);
     const waiting = [first, second].map((c) => q.execute({ signal: c.signal }).catch(String));
     await Bun.sleep(10);
     first.abort(new Error("stop"));
@@ -287,8 +294,7 @@ describe("automatic batching", () => {
     const igdb = testClient(fetch);
     const controllers = [1, 2, 3, 4].map(() => new AbortController());
     const run = (id: number) =>
-      igdb.games
-        .findById(id)
+      game(igdb, id)
         .execute({ signal: controllers[id - 1]?.signal })
         .catch(String);
     const [one, two] = [run(1), run(2)];
@@ -310,7 +316,7 @@ describe("automatic batching", () => {
     const igdb = testClient(mock.fetch, { limiter });
     const controller = new AbortController();
     const pending = [1, 2, 3, 4].map((id) =>
-      igdb.games.findById(id).execute({ signal: controller.signal, batch: false }).catch(String),
+      game(igdb, id).execute({ signal: controller.signal, batch: false }).catch(String),
     );
     await Bun.sleep(10);
     expect(limiter.queued).toBe(3);
@@ -330,7 +336,7 @@ describe("automatic batching", () => {
         () => (broken ? Response.json(answer) : undefined),
       );
       const igdb = testClient(mock.fetch);
-      const results = await Promise.allSettled([1, 2].map((id) => igdb.games.findById(id).execute()));
+      const results = await Promise.allSettled([1, 2].map((id) => game(igdb, id).execute()));
       for (const result of results) {
         expect(result.status).toBe("rejected");
         expect((result as PromiseRejectedResult).reason).toBeInstanceOf(IGDBError);
@@ -343,7 +349,7 @@ describe("automatic batching", () => {
       }
       // Nothing is left in flight: the same queries are sent again.
       broken = false;
-      expect(await Promise.all([1, 2].map((id) => igdb.games.findById(id)))).toEqual([{ id: 1 }, { id: 2 }]);
+      expect(await Promise.all([1, 2].map((id) => game(igdb, id)))).toEqual([{ id: 1 }, { id: 2 }]);
     }
   });
 });

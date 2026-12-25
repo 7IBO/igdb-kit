@@ -1,15 +1,17 @@
 import { QueryError } from "../core/errors";
 import type { EndpointName } from "../generated/schema";
-import type { ExecuteOptions, Query } from "./query";
+import type { ExecuteOptions, PopularOptions, Query } from "./query";
 
 /** IGDB's maximum `limit`: rows are read this many at a time. */
 const PAGE = 500;
 /**
- * When the first page of rows (the first round, for `weightedPopular()`) does not settle the ranking
- * and the `where` matches at most this many games, `popular()` and `weightedPopular()` read the rows
- * of those games instead of scanning on: exact, in a few requests.
+ * When a ranking holds too few of the games a `where` matches and they are at most this many,
+ * `popular()` and `weightedPopular()` read the rows of those games instead of scanning on: exact, in
+ * a few requests.
  */
-export const FEW_GAMES = 10_000;
+const FEW_GAMES = 10_000;
+/** Pages of a ranking read at once: one multiquery holds them, and another the 500 ids of each. */
+const PAGES_AT_ONCE = 8;
 
 /** Weight of each PopScore type, by id: `{ [PopularityType.IGDBWantToPlay]: 0.6, [PopularityType.IGDBPlaying]: 0.4 }`. */
 export type PopularityWeights = Readonly<Partial<Record<number, number>>>;
@@ -131,38 +133,192 @@ export function validateRanking(maxRows: number, incomplete: string): void {
   }
 }
 
-/** Splits ids into lists of `size`. */
-export function chunk(ids: readonly number[], size: number): number[][] {
-  const chunks: number[][] = [];
+/** Splits a list into lists of `size`. */
+export function chunk<T>(ids: readonly T[], size: number): T[][] {
+  const chunks: T[][] = [];
   for (let i = 0; i < ids.length; i += size) chunks.push(ids.slice(i, i + size));
   return chunks;
+}
+
+/** @internal The games a ranking picks from, as the caller's query selects and filters them. */
+export interface RankedGames<R> {
+  /**
+   * The games these ids name that pass the `where`, with the selected fields. `expected`, the games
+   * found among 500 ids, sizes the requests when few should pass.
+   */
+  find: (ids: readonly number[], execute: ExecuteOptions, expected?: number) => Promise<R[]>;
+  /** The ids of the games that pass it (`gameIds()`). */
+  ids: Query<EndpointName, { id: number }>;
+  /** Whether the query has a `where`. */
+  filtered: boolean;
+  /** Whether 500 games of this selection make one page: heavier ones are read once they are ranked. */
+  light: boolean;
+}
+
+/** What a ranking reads of its games, each of them once. */
+function gameReader<R>({ find, ids: all, light }: RankedGames<R>, execute: ExecuteOptions) {
+  const games = new Map<number, R>();
+  const read = async (ids: readonly number[], expected?: number) => {
+    const found = await find(ids, execute, expected);
+    for (const game of found) games.set(idOf(game), game);
+    return new Set(found.map(idOf));
+  };
+  return {
+    /** Reads the games of these ids, and says which ones pass the `where`. */
+    read,
+    /** Those of these ids that pass the `where`. Light games are read on the way. */
+    async passing(ids: readonly number[], expected?: number): Promise<ReadonlySet<number>> {
+      if (ids.length === 0) return new Set();
+      if (light) return read(ids, expected);
+      const kept = await Promise.all(
+        chunk(ids, PAGE).map((some) => all.where(`id = (${some.join(",")})`).execute(execute)),
+      );
+      return new Set(kept.flat().map(idOf));
+    },
+    /** These rows, in the same order, each with its game instead of its id. */
+    async withGames<T extends { id: number }>(rows: readonly T[]): Promise<({ game: R } & Omit<T, "id">)[]> {
+      const missing = rows.flatMap(({ id }) => (games.has(id) ? [] : [id]));
+      if (missing.length > 0) await read(missing);
+      return rows.flatMap(({ id, ...row }) => {
+        const game = games.get(id);
+        return game === undefined ? [] : [{ game, ...row }];
+      });
+    },
+  };
+}
+
+const idOf = (row: unknown) => (row as { id: number }).id;
+
+/**
+ * @internal The games `page` asks for in the ranking `rows`. Its first 500 rows are enough for most
+ * filters. Otherwise the next ones are read together, as many as the matches found so far call for;
+ * when that is too many pages, or not enough, and the `where` matches few games, their own rows are.
+ */
+export async function popularGames<R>(
+  /** `popularity_primitives` of one type, sorted by value, descending. */
+  rows: Query<EndpointName, PopularityRow>,
+  ranking: RankedGames<R>,
+  page: { limit: number; offset: number },
+  options: PopularOptions,
+  execute: ExecuteOptions,
+): Promise<{ game: R; value: number }[]> {
+  const { maxRows = 5000, incomplete = "partial" } = options;
+  validateRanking(maxRows, incomplete);
+  if (page.limit === 0) return [];
+  const { filtered, ids } = ranking;
+  // The games before the page are ranked too.
+  const wanted = page.offset + page.limit;
+  // Without a filter almost every row matches; a few spare rows cover deleted games.
+  const size = filtered ? PAGE : Math.min(PAGE, wanted + 10);
+  // A deep page needs at least the rows up to it.
+  const budget = Math.max(maxRows, filtered ? wanted : wanted + 10);
+  const rowsFrom = (offset: number) => rows.limit(size).offset(offset).execute(execute);
+
+  // The count and first ids of the matches go with the first page.
+  const [first, matches] = await Promise.all([rowsFrom(0), filtered ? firstIds(ids, execute) : undefined]);
+  if (matches?.total === 0) return [];
+  const few = matches !== undefined && matches.total <= FEW_GAMES;
+  /** Every match, when the first ids are all of them. */
+  const known = matches !== undefined && matches.total <= PAGE ? new Set(matches.first) : undefined;
+
+  const reader = gameReader(ranking, execute);
+  const seen = new Set<number>();
+  let ranked: { id: number; value: number }[] = [];
+  let scanned = 0;
+  let ended = false;
+  const scan = async (pages: PopularityRow[][], expected?: number) => {
+    const fresh: { id: number; value: number }[] = [];
+    for (const found of pages) {
+      scanned += found.length;
+      ended ||= found.length < size;
+      for (const row of found) {
+        if (row.game_id === undefined || seen.has(row.game_id)) continue;
+        seen.add(row.game_id);
+        fresh.push({ id: row.game_id, value: row.value ?? 0 });
+      }
+    }
+    const found = fresh.map((row) => row.id);
+    const kept = known ?? (await (filtered ? reader.passing : reader.read)(found, expected));
+    ranked.push(...fresh.filter((row) => kept.has(row.id)));
+  };
+
+  await scan([first]);
+  for (let scans = 0; ranked.length < wanted && !ended; scans++) {
+    // Half as many again as the matches found so far promise.
+    const pages = Math.ceil((1.5 * (wanted - ranked.length) * scanned) / ranked.length / size);
+    if (few && (known || scans > 0 || pages > PAGES_AT_ONCE)) {
+      ranked = await ownRows(rows, await allIds(ids, matches, execute), wanted, execute);
+      ended = true;
+      break;
+    }
+    const left = few ? pages : Math.ceil((budget - scanned) / size);
+    if (left <= 0) break;
+    const offsets = Array.from(
+      { length: Math.min(pages, PAGES_AT_ONCE, left) },
+      (_, i) => scanned + i * size,
+    );
+    const expected = Math.ceil((1.5 * ranked.length * size) / scanned);
+    await scan(await Promise.all(offsets.map(rowsFrom)), Math.min(size, Math.max(1, expected)));
+  }
+  if (ranked.length < wanted && !ended && incomplete === "throw") {
+    throw new QueryError(
+      `popular() read ${scanned} popularity rows and found ${ranked.length} of the ${wanted} games the page needs` +
+        `${matches === undefined ? "" : `, among ${matches.total} games matching the where`}: raise maxRows or narrow the where`,
+    );
+  }
+  // Equal values in id order, whichever way they were read.
+  ranked.sort((a, b) => b.value - a.value || a.id - b.id);
+  return reader.withGames(ranked.slice(page.offset, wanted));
+}
+
+/**
+ * The best `wanted` of these games in the ranking `rows`, from their own rows: each game has one
+ * per type at most, so the first ones of each list of ids hold the first ones of all.
+ */
+async function ownRows(
+  rows: Query<EndpointName, PopularityRow>,
+  ids: readonly number[],
+  wanted: number,
+  execute: ExecuteOptions,
+): Promise<{ id: number; value: number }[]> {
+  const pages = await Promise.all(
+    chunk(ids, PAGE).map((some) =>
+      rows
+        .where(`game_id = (${some.join(",")})`)
+        .limit(Math.min(wanted, PAGE))
+        .execute(execute),
+    ),
+  );
+  const values = new Map<number, number>();
+  for (const { game_id, value } of pages.flat()) {
+    if (game_id !== undefined && !values.has(game_id)) values.set(game_id, value ?? 0);
+  }
+  return [...values].map(([id, value]) => ({ id, value }));
 }
 
 /**
  * @internal Ranks games by a weighted sum of several PopScore types. Each positively weighted type is
  * read in value order, 500 rows per round; the other types of every new game are then looked up, so
- * scores are exact. It stops once the `limit`th game outscores any game not read yet (whose score is
- * at most the sum of each type's last value read), when the rows run out, or after `maxRows` per type.
- * With `matching`, the games of the caller's `where` are counted during the first round: if it does
- * not settle the ranking and they are at most `FEW_GAMES`, their own rows are read and ranked instead.
+ * scores are exact. It stops once the last game of the page outscores any game not read yet (whose
+ * score is at most the sum of each type's last value read), when the rows run out, or after `maxRows`
+ * per type. The games of the caller's `where` are counted during the first round: 500 at most are
+ * ranked from their own rows at once, and `FEW_GAMES` at most when that round settles nothing.
  */
 export async function weightedPopular<R>(
   /** `popularity_primitives` with the row fields selected and sorted by value, descending. */
   primitives: Query<EndpointName, PopularityRow>,
-  /** The games these ids name that pass the caller's filter, with its selected fields. */
-  findGames: (ids: number[], options: ExecuteOptions) => Promise<R[]>,
+  ranking: RankedGames<R>,
   weights: PopularityWeights,
-  /** The games to rank: the query's offset and limit, which the caller checked. */
-  limit: number,
+  page: { limit: number; offset: number },
   options: WeightedPopularOptions,
   execute: ExecuteOptions,
-  /** The games the caller's `where` matches (`gameIds()`); `undefined` without a `where`. */
-  matching?: Query<EndpointName, { id: number }>,
 ): Promise<WeightedPopular<R>[]> {
   const { maxRows = 5000, incomplete = "partial" } = options;
   validateRanking(maxRows, incomplete);
+  // The games before the page are ranked too.
+  const wanted = page.offset + page.limit;
   // A deep page needs at least the rows up to it.
-  const budget = Math.max(maxRows, limit);
+  const budget = Math.max(maxRows, wanted);
   const weightOf = new Map<number, number>();
   for (const [key, weight] of Object.entries(weights)) {
     const type = Number(key);
@@ -175,12 +331,13 @@ export async function weightedPopular<R>(
   // A negative weight can only lower a score: only positive types can bring a game to the top.
   const scanned = types.filter((type) => (weightOf.get(type) as number) > 0);
   if (scanned.length === 0) throw new QueryError("weightedPopular() needs at least one positive weight");
+  if (page.limit === 0) return [];
 
-  const page = (type: number, offset: number, size: number) =>
+  const read = (type: number, offset: number, size: number) =>
     primitives.where(`popularity_type = ${type}`).limit(size).offset(offset).execute(execute);
   const typeList = types.join(",");
-  // Each game has at most one row per type, so this many games fit in one page of rows.
-  const lookupSize = Math.max(1, Math.floor(PAGE / types.length));
+  // Each game has one row per type at most: these games never fill a page, which would call for another.
+  const lookupSize = Math.max(1, Math.floor((PAGE - 1) / types.length));
   /** The rows of these games in every weighted type, by game and type. */
   const lookup = async (ids: readonly number[]) => {
     const pages = await Promise.all(
@@ -204,20 +361,31 @@ export async function weightedPopular<R>(
   };
   /** Top value of each type, which scales it to 0..1. */
   const top = new Map<number, number>();
-  const scored = (game: R, byType: Map<number, number> | undefined): WeightedPopular<R> => {
-    const record: Record<number, number | null> = {};
+  const scored = (id: number, byType: Map<number, number> | undefined): Scored => {
+    const values: Record<number, number | null> = {};
     let score = 0;
     for (const type of types) {
       const value = byType?.get(type);
-      record[type] = value ?? null;
+      values[type] = value ?? null;
       const max = top.get(type) ?? 0;
       if (value !== undefined && max > 0) score += ((weightOf.get(type) as number) * value) / max;
     }
-    return { game, score, values: record };
+    return { id, score, values };
   };
-  const idOf = (game: R) => (game as { id: number }).id;
-  const byScore = (a: WeightedPopular<R>, b: WeightedPopular<R>) =>
-    b.score - a.score || idOf(a.game) - idOf(b.game);
+  const byScore = (a: Scored, b: Scored) => b.score - a.score || a.id - b.id;
+
+  const reader = gameReader(ranking, execute);
+  const results: Scored[] = [];
+  const pageOf = () => reader.withGames(results.sort(byScore).slice(page.offset, wanted));
+  /** Scores the matches not read yet from their own rows. */
+  const scoreOthers = async (matches: Matches) => {
+    const done = new Set(results.map(idOf));
+    const all = await allIds(ranking.ids, matches, execute);
+    for (const [id, byType] of await lookup(all.filter((id) => !done.has(id)))) {
+      // Like the scan, only games with a row in a positively weighted type can be ranked.
+      if (scanned.some((type) => byType.has(type))) results.push(scored(id, byType));
+    }
+  };
 
   const unscanned = types.filter((type) => !scanned.includes(type));
   const offsets = new Map(scanned.map((type) => [type, 0]));
@@ -225,7 +393,6 @@ export async function weightedPopular<R>(
   const threshold = new Map<number, number>();
   const ended = new Set<number>();
   const seen = new Set<number>();
-  const results: WeightedPopular<R>[] = [];
   let total: number | undefined;
   /** Rows read of the type read furthest: `maxRows`, or more for a deep page. */
   let deepest = 0;
@@ -234,9 +401,9 @@ export async function weightedPopular<R>(
     const reads = [...offsets.entries()];
     // The top of each other type, and the count and first ids of the matches, go with the first round.
     const [pages, firsts, matches] = await Promise.all([
-      Promise.all(reads.map(([type, offset]) => page(type, offset, PAGE))),
-      round === 0 ? Promise.all(unscanned.map((type) => page(type, 0, 1))) : [],
-      round === 0 && matching !== undefined ? firstIds(matching, execute) : undefined,
+      Promise.all(reads.map(([type, offset]) => read(type, offset, PAGE))),
+      round === 0 ? Promise.all(unscanned.map((type) => read(type, 0, 1))) : [],
+      round === 0 && ranking.filtered ? firstIds(ranking.ids, execute) : undefined,
     ]);
     if (matches?.total === 0) return [];
     if (matches !== undefined) total = matches.total;
@@ -258,12 +425,13 @@ export async function weightedPopular<R>(
       if (end || offset + PAGE >= budget) offsets.delete(type);
       else offsets.set(type, offset + PAGE);
     });
+    if (matches !== undefined && matches.total <= PAGE) {
+      await scoreOthers(matches);
+      return pageOf();
+    }
 
-    const [values, games] = await Promise.all([
-      lookup(fresh),
-      fresh.length > 0 ? findGames(fresh, execute) : [],
-    ]);
-    for (const game of games) results.push(scored(game, values.get(idOf(game))));
+    const [values, kept] = await Promise.all([lookup(fresh), reader.passing(fresh)]);
+    for (const id of fresh) if (kept.has(id)) results.push(scored(id, values.get(id)));
     results.sort(byScore);
 
     let bound = 0;
@@ -271,48 +439,30 @@ export async function weightedPopular<R>(
       const max = top.get(type) ?? 0;
       if (max > 0) bound += ((weightOf.get(type) as number) * (threshold.get(type) ?? 0)) / max;
     }
-    const last = results[limit - 1];
-    if (last !== undefined && last.score >= bound) return results.slice(0, limit);
-    if (
-      matching !== undefined &&
-      matches !== undefined &&
-      matches.total <= FEW_GAMES &&
-      ended.size < scanned.length
-    ) {
-      // Few games match: score the ones not read yet from their own rows, then read the winners.
-      const known = new Map(results.map((entry) => [idOf(entry.game), entry]));
-      const candidates = await allIds(matching, matches, execute);
-      const others = await lookup(candidates.filter((id) => !known.has(id)));
-      const ranked = [
-        ...known.values(),
-        // Like the scan, only games with a row in a positively weighted type can be ranked.
-        ...[...others]
-          .filter(([, byType]) => scanned.some((type) => byType.has(type)))
-          .map(([id, byType]) => scored({ id } as R, byType)),
-      ]
-        .sort(byScore)
-        .slice(0, limit);
-      const missing = ranked.flatMap((entry) => (known.has(idOf(entry.game)) ? [] : [idOf(entry.game)]));
-      const found = new Map(
-        (missing.length > 0 ? await findGames(missing, execute) : []).map((game) => [idOf(game), game]),
-      );
-      return ranked.flatMap((entry) => {
-        if (known.has(idOf(entry.game))) return [entry];
-        const game = found.get(idOf(entry.game));
-        return game === undefined ? [] : [{ ...entry, game }];
-      });
+    const last = results[wanted - 1];
+    if (last !== undefined && last.score >= bound) return pageOf();
+    if (matches !== undefined && matches.total <= FEW_GAMES && ended.size < scanned.length) {
+      await scoreOthers(matches);
+      return pageOf();
     }
   }
   // Every type ran out of rows, or one stopped at maxRows before the top was settled.
   if (ended.size < scanned.length && incomplete === "throw") {
     throw new QueryError(
-      `weightedPopular() read up to ${deepest} popularity rows per type without settling the top ${limit}` +
+      `weightedPopular() read up to ${deepest} popularity rows per type without settling the top ${wanted}` +
         (total === undefined
           ? `: raise maxRows above ${deepest}`
           : `, among ${total} games matching the where: raise maxRows above ${deepest} or narrow the where`),
     );
   }
-  return results.slice(0, limit);
+  return pageOf();
+}
+
+/** A game of `weightedPopular()`, before it is read. */
+interface Scored {
+  id: number;
+  score: number;
+  values: Record<number, number | null>;
 }
 
 /**

@@ -76,7 +76,7 @@ export interface ReleasesOptions extends ReleaseFilter {
    * a part of it is (`2026` in every window of 2026).
    */
   match?: "within" | "overlap" | undefined;
-  /** Throw instead of reading more than this many release dates. Default 10,000 (21 requests at most). */
+  /** Throw instead of reading more than this many release dates. Default 10,000. */
   maxRows?: number | undefined;
 }
 
@@ -104,7 +104,8 @@ export interface ReleaseRow {
   status?: number;
   y?: number;
   m?: number;
-  game?: number;
+  /** Its id, or the game itself when the rows are read with it (`withGame()`). */
+  game?: number | { id: number };
 }
 
 /** `date_format` ids of each precision. */
@@ -120,15 +121,17 @@ const DEFAULT_PRECISION: readonly ReleasePrecision[] = ["day", "month", "quarter
 const WORLDWIDE = 8;
 
 /**
- * @internal The calendar of releases in a window: matching `release_dates` are counted and read in
- * parallel pages (1 + `ceil(rows / 500)` requests, batched), then their games are read with the
- * caller's fields and filter (`ceil(games / 500)` requests), and grouped one entry per game.
+ * @internal The calendar of releases in a window, one entry per game. The matching `release_dates`
+ * are counted and read with the first page, then the other pages together.
  */
 export async function releaseCalendar<R>(
-  /** `release_dates` with `RELEASE_FIELDS` selected and sorted by id. */
+  /** `release_dates` with `RELEASE_FIELDS` selected and sorted by id, each with its game or its id. */
   releaseDates: Query<EndpointName, ReleaseRow>,
-  /** The games these ids name that pass the caller's filter, with its selected fields. */
-  findGames: (ids: number[], options: ExecuteOptions) => Promise<R[]>,
+  /**
+   * The games these ids name that pass the caller's filter, with its selected fields; `undefined`
+   * when each release date comes with its game, already filtered.
+   */
+  findGames: ((ids: number[], options: ExecuteOptions) => Promise<R[]>) | undefined,
   options: ReleasesOptions,
   execute: ExecuteOptions,
 ): Promise<ReleaseCalendarEntry<R>[]> {
@@ -175,17 +178,25 @@ export async function releaseCalendar<R>(
   );
 
   const byGame = new Map<number, CalendarRelease[]>();
+  const withDates = new Map<number, R>();
   const seen = new Set<number>();
   for (const row of [first, ...rest].flat()) {
     if (seen.has(row.id) || row.game === undefined) continue;
     seen.add(row.id);
     const release = toCalendarRelease(row);
     if (!precision.includes(release.precision) || !inWindow(release, window, match)) continue;
-    const releases = byGame.get(row.game) ?? [];
+    const id = typeof row.game === "number" ? row.game : row.game.id;
+    if (typeof row.game !== "number" && !withDates.has(id)) withDates.set(id, row.game as R);
+    const releases = byGame.get(id) ?? [];
     releases.push(release);
-    byGame.set(row.game, releases);
+    byGame.set(id, releases);
   }
-  const games = byGame.size > 0 ? await findGames([...byGame.keys()], execute) : [];
+  const games =
+    findGames === undefined
+      ? [...withDates.values()]
+      : byGame.size > 0
+        ? await findGames([...byGame.keys()], execute)
+        : [];
   const entries = games.map((game) => {
     const releases = (byGame.get((game as { id: number }).id) ?? []).sort(byDate);
     const release = [...releases].sort(

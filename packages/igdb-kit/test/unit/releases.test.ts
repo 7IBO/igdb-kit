@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { Platform, QueryError, ReleaseDateRegion, ReleaseDateStatus } from "../../src";
+import { and, type IGDBClient, Platform, QueryError, ReleaseDateRegion, ReleaseDateStatus } from "../../src";
 import { calendarWhere, type ReleaseRow, toCalendarRelease } from "../../src/query/releases";
 import { mockFetch, testClient } from "./helpers";
 
@@ -152,18 +152,25 @@ const rows: ReleaseRow[] = [
   },
 ];
 
-/** Returns every fixture row whatever the where (the calendar re-checks each row), paged by id. */
+/**
+ * Returns every fixture row whatever the where (the calendar re-checks each row), paged by id, with
+ * its game when the fields ask for it. Game 999 is deleted.
+ */
 function api(data: ReleaseRow[], options: { total?: number } = {}) {
+  const game = (id: number) => (id === 999 ? undefined : { id, name: `game ${id}` });
   return mockFetch((call) => {
     if (call.url.endsWith("/release_dates/count"))
       return Response.json({ count: options.total ?? data.length });
     if (call.url.endsWith("/release_dates")) {
       const limit = Number(call.body.match(/limit (\d+);/)?.[1] ?? 10);
       const offset = Number(call.body.match(/offset (\d+);/)?.[1] ?? 0);
-      return Response.json(data.slice(offset, offset + limit));
+      const page = data.slice(offset, offset + limit);
+      return Response.json(
+        call.body.includes("game.") ? page.map((row) => ({ ...row, game: game(row.game as number) })) : page,
+      );
     }
     const ids = (call.body.match(/id = \(([^)]*)\)/)?.[1] ?? "").split(",").map(Number);
-    return Response.json(ids.filter((id) => id !== 999).map((id) => ({ id, name: `game ${id}` })));
+    return Response.json(ids.flatMap((id) => game(id) ?? []));
   });
 }
 
@@ -207,6 +214,43 @@ describe("releases()", () => {
     expect(calendar[2]?.release).toMatchObject({ year: 2026, quarter: null, month: 10, day: 19 });
   });
 
+  test("the dates come with their game, in one request", async () => {
+    const mock = api(rows);
+    await testClient(mock.fetch)
+      .games.select("name", "cover.image_id")
+      .where((g) => and(g.rating.gte(80), g.themes.none(42)))
+      .releases({ from: "2026-10-01", to: "2026-11-01" });
+    expect(mock.calls).toHaveLength(1);
+    const [page, count] = mock.calls[0]?.body.split("\n") ?? [];
+    const filter = "(game.rating >= 80 & (game.themes = null | game.themes != (42)))";
+    expect(page).toContain(
+      `fields date,date_format,human,platform,release_region,status,y,m,game.name,game.cover.image_id; where ${filter} & `,
+    );
+    expect(count).toStartWith("query release_dates/count ");
+    expect(count).toContain(`where ${filter} & `);
+  });
+
+  test("the games are read by id for a filter on another table, a name, an exclude or heavy fields", async () => {
+    const october = { from: "2026-10-01", to: "2026-11-01" };
+    const games = testClient(api(rows).fetch).games;
+    const expected = await games.select("name").releases(october);
+    const asked: ((games: IGDBClient["games"]) => ReturnType<typeof games.releases>)[] = [
+      (games) =>
+        games
+          .select("name")
+          .where((g) => g.genres.slug.eq("shooter"))
+          .releases(october),
+      (games) => games.select("name", "summary").exclude("summary").releases(october),
+      (games) => games.select("name", "cover.*", "screenshots.*", "videos.*").releases(october),
+    ];
+    for (const ask of asked) {
+      const mock = api(rows);
+      expect(await ask(testClient(mock.fetch).games)).toEqual(expected);
+      expect(mock.calls.map((call) => call.url.split("/").pop())).toEqual(["multiquery", "games"]);
+      expect(mock.calls[0]?.body).not.toContain("game.");
+    }
+  });
+
   test("a quarter or a year is in a window that holds it whole, or overlaps it with match: overlap", async () => {
     const igdb = testClient(api(rows).fetch);
     const quarter = await igdb.games.releases({ from: "2026-10-01", to: "2027-01-01" });
@@ -247,6 +291,8 @@ describe("releases()", () => {
     const mock = api(many);
     const calendar = await testClient(mock.fetch).games.releases({ from: "2026-10-01", to: "2026-10-02" });
     expect(calendar).toHaveLength(1200);
+    // The count with the first page, then the two others.
+    expect(mock.calls).toHaveLength(2);
     const pages = mock.calls.flatMap((c) => c.body.match(/sort id asc; limit 500;( offset \d+;)?/g) ?? []);
     expect(pages.sort()).toEqual([
       "sort id asc; limit 500;",

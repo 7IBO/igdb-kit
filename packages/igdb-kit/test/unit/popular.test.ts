@@ -3,18 +3,22 @@ import { PopularityType, QueryError } from "../../src";
 import { type Call, mockFetch, testClient } from "./helpers";
 
 // 1000 popularity rows for games 1..1000, most popular first. Games go up to 30,000: even ids are
-// released (game_status = 0), one in 13 is on platform 508, none on platform 999.
+// released (game_status = 0), one in 13 is on platform 508, one in 90 on platform 90, none on platform 999.
 const rows = Array.from({ length: 1000 }, (_, i) => ({ id: i + 1, game_id: i + 1, value: 1 - i / 1000 }));
 const GAMES = 30_000;
 
 function matches(body: string, id: number): boolean {
   if (body.includes("game_status = 0") && id % 2 !== 0) return false;
   if (body.includes("platforms = (508)") && id % 13 !== 0) return false;
+  if (body.includes("platforms = (90)") && id % 90 !== 0) return false;
   if (body.includes("platforms = (999)")) return false;
   return true;
 }
 
-function api() {
+/** With `last`, the games of platform 508 have the last rows only: the first 1000 - `last` are of others. */
+function api({ last }: { last?: number } = {}) {
+  const ranking =
+    last === undefined ? rows : rows.filter((r) => r.game_id > 1000 - last || r.game_id % 13 !== 0);
   return mockFetch((call: Call) => {
     const body = call.body;
     const limit = Number(body.match(/limit (\d+);/)?.[1] ?? 10);
@@ -24,7 +28,7 @@ function api() {
         .match(/game_id = \(([^)]*)\)/)?.[1]
         ?.split(",")
         .map(Number);
-      const found = games ? rows.filter((r) => games.includes(r.game_id)) : rows;
+      const found = games ? ranking.filter((r) => games.includes(r.game_id)) : ranking;
       return Response.json(found.slice(offset, offset + limit));
     }
     const all = Array.from({ length: GAMES }, (_, i) => i + 1).filter((id) => matches(body, id));
@@ -92,7 +96,7 @@ describe("popular()", () => {
     expect(popularityCalls(mock.calls)).toHaveLength(2);
   });
 
-  test("a where matching few games reads their own rows when the first page is not enough", async () => {
+  test("a where matching few games reads the next pages, whatever maxRows, when they should be enough", async () => {
     const mock = api();
     const igdb = testClient(mock.fetch);
     const top = await igdb.games
@@ -100,19 +104,79 @@ describe("popular()", () => {
       .where((g) => g.platforms.any(508))
       .limit(50)
       .popular(PopularityType.IGDBVisits, { maxRows: 500 });
-    // 2,307 games match and 76 of them have a row: the 50 best, where the first 500 rows hold 38.
+    // 2,307 games match and 76 of them have a row: 38 in the first 500 rows, 38 in the next ones.
     expect(top.map((t) => t.game.id)).toEqual(Array.from({ length: 50 }, (_, i) => (i + 1) * 13));
     expect(top[0]).toEqual({ game: { id: 13, name: "game 13" }, value: 0.988 });
-    const lines = mock.calls.flatMap((c) => c.body.split("\n"));
-    expect(lines.filter((b) => b.includes("offset 500;") && b.includes("popularity_type"))).toEqual([]);
-    const own = lines.filter((b) => b.includes("game_id = ("));
+    // The first page with the count and first ids, its games, the second page, its games.
+    expect(mock.calls).toHaveLength(4);
+    expect(popularityCalls(mock.calls).map((c) => c.body.includes("game_id = ("))).toEqual([false, false]);
+  });
+
+  test("and their own rows when they are not", async () => {
+    const mock = api();
+    const igdb = testClient(mock.fetch);
+    const top = await igdb.games
+      .select("name")
+      .where((g) => g.platforms.any(508))
+      .limit(100)
+      .popular(PopularityType.IGDBVisits, { maxRows: 500 });
+    // The ranking ends after 76 of them.
+    expect(top.map((t) => t.game.id)).toEqual(Array.from({ length: 76 }, (_, i) => (i + 1) * 13));
+
+    // 40 rows of the games of platform 508 are far down the ranking of another type.
+    const deep = api({ last: 400 });
+    const found = await testClient(deep.fetch)
+      .games.select("name")
+      .where((g) => g.platforms.any(508))
+      .limit(20)
+      .popular(PopularityType.IGDBVisits, { maxRows: 500 });
+    expect(found).toHaveLength(20);
+    const own = deep.calls.flatMap((c) => c.body.split("\n")).filter((b) => b.includes("game_id = ("));
     expect(own).toHaveLength(5); // one list of 500 ids per block
-    expect(own.every((b) => b.includes("limit 50;"))).toBe(true);
-    // The first page with the count and first ids, its games, the other ids, the rows, the 12 new games.
-    expect(mock.calls).toHaveLength(5);
-    expect(mock.calls[4]?.body).toBe(
-      `fields name; where (platforms = (508)) & (id = (${Array.from({ length: 12 }, (_, i) => (i + 39) * 13).join(",")})); limit 12;`,
+    expect(own.every((b) => b.includes("limit 20;"))).toBe(true);
+  });
+
+  test("500 matches at most are ranked from their own rows, in three requests", async () => {
+    const mock = api();
+    const igdb = testClient(mock.fetch);
+    const top = await igdb.games
+      .select("name")
+      .where((g) => g.platforms.any(90))
+      .popular(PopularityType.IGDBVisits);
+    // 333 games match and 11 have a row, 5 of them in the first 500.
+    expect(top.map((t) => t.game.id)).toEqual(Array.from({ length: 10 }, (_, i) => (i + 1) * 90));
+    // The first page with the count and the ids, the rows of these ids, the games of the page.
+    expect(mock.calls).toHaveLength(3);
+    expect(mock.calls[2]?.body).toStartWith("fields name; where (platforms = (90)) & (id = (90,180,");
+  });
+
+  test("heavy games are read once they are ranked", async () => {
+    const mock = api();
+    const top = await testClient(mock.fetch)
+      .games.select("*", "cover.*", "screenshots.*", "videos.*")
+      .where((g) => g.game_status.eq(0))
+      .limit(5)
+      .popular(PopularityType.IGDBVisits);
+    expect(top.map((t) => t.game.id)).toEqual([2, 4, 6, 8, 10]);
+    // The first page, which of its games match, then the five games of the page.
+    expect(mock.calls).toHaveLength(3);
+    expect(mock.calls[1]?.body).toStartWith("fields id; where (game_status = 0) & (id = (1,2,3,");
+    expect(mock.calls[2]?.body).toBe(
+      "fields *,cover.*,screenshots.*,videos.*; where (game_status = 0) & (id = (2,4,6,8,10)); limit 5;",
     );
+  });
+
+  test("cache() keeps the whole answer", async () => {
+    const mock = api();
+    const igdb = testClient(mock.fetch);
+    const query = igdb.games
+      .select("name")
+      .where((g) => g.platforms.any(90))
+      .cache(60_000);
+    const first = await query.popular(PopularityType.IGDBVisits);
+    const calls = mock.calls.length;
+    expect(await query.popular(PopularityType.IGDBVisits)).toEqual(first);
+    expect(mock.calls).toHaveLength(calls);
   });
 
   test("a where whose first page is enough, or that matches nothing, reads nothing more", async () => {
