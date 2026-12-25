@@ -10,7 +10,7 @@ import {
   type QueryRequest,
   type QueryRunner,
 } from "./query";
-import { literal } from "./where";
+import { literal, type NameLookup } from "./where";
 
 /** How long a name lookup is cached: a day, like the reference endpoints of `expand()`. */
 const LOOKUP_TTL_MS = 24 * 3600_000;
@@ -46,25 +46,8 @@ export async function resolveLookups(
   runner: QueryRunner,
   options: ExecuteOptions = {},
 ): Promise<QueryRequest> {
-  const lookups = request.lookups ?? [];
-  if (lookups.length === 0) return request;
-  const send: ExecuteOptions = { signal: options.signal, priority: options.priority };
-  const namesBy = new Map<EndpointName, string[]>();
-  for (const lookup of lookups) {
-    const names = namesBy.get(lookup.endpoint) ?? [];
-    for (const name of lookup.names) if (!names.includes(name)) names.push(name);
-    namesBy.set(lookup.endpoint, names);
-  }
-  const idsOf = await findNames(runner, namesBy, send, request.body);
-
-  let body = request.body;
-  // Longest first: the filter of several names contains the filter of each one.
-  for (const lookup of [...lookups].sort((a, b) => b.text.length - a.text.length)) {
-    const ids = [
-      ...new Set(lookup.names.flatMap((name) => idsOf.get(nameKey(lookup.endpoint, name)) ?? [])),
-    ].sort((a, b) => a - b);
-    body = body.split(lookup.text).join(`${lookup.field} = (${ids.join(",")})`);
-  }
+  if (!request.lookups?.length) return request;
+  const body = await namesToIds(request.body, request.lookups, runner, options);
   const bytes = new TextEncoder().encode(body).length;
   if (bytes > MAX_BODY_BYTES) {
     throw new QueryError(
@@ -73,6 +56,33 @@ export async function resolveLookups(
     );
   }
   return { ...request, body, lookups: undefined };
+}
+
+/** @internal `text`, a filter or a whole query, with the names of its `lookups` replaced by ids. */
+export async function namesToIds(
+  text: string,
+  lookups: readonly NameLookup[],
+  runner: QueryRunner,
+  options: ExecuteOptions = {},
+): Promise<string> {
+  const send: ExecuteOptions = { signal: options.signal, priority: options.priority };
+  const namesBy = new Map<EndpointName, string[]>();
+  for (const lookup of lookups) {
+    const names = namesBy.get(lookup.endpoint) ?? [];
+    for (const name of lookup.names) if (!names.includes(name)) names.push(name);
+    namesBy.set(lookup.endpoint, names);
+  }
+  const idsOf = await findNames(runner, namesBy, send, text);
+
+  let out = text;
+  // Longest first: the filter of several names contains the filter of each one.
+  for (const lookup of [...lookups].sort((a, b) => b.text.length - a.text.length)) {
+    const ids = [
+      ...new Set(lookup.names.flatMap((name) => idsOf.get(nameKey(lookup.endpoint, name)) ?? [])),
+    ].sort((a, b) => a - b);
+    out = out.split(lookup.text).join(`${lookup.field} = (${ids.join(",")})`);
+  }
+  return out;
 }
 
 /**

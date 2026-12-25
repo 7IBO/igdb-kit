@@ -8,8 +8,9 @@ const OPERATORS = new Set(["=", "!=", ">", ">=", "<", "<=", "~", "&", "|"]);
 
 /**
  * @internal The filter of a games query as a row that points to a game says it: `rating >= 90` is
- * `game.rating >= 90` on `release_dates`. `undefined` for a filter that is better asked of the games:
- * a field of another table (`genres.name`), one relation further there, can take IGDB 27 seconds.
+ * `game.rating >= 90` on `release_dates`. `undefined` for a filter that only the games answer: beyond
+ * one more relation (`involved_companies.company.country`), IGDB finds fewer rows there, or none,
+ * without an error.
  *
  * `rating != 80` keeps the games without a rating on `games`, but not through `game.`, where they are
  * asked for by name.
@@ -31,8 +32,10 @@ export function onGame(where: string): string | undefined {
       out += OPERATORS.has(token) ? ` ${token} ` : token;
       continue;
     }
-    if (entities.Game?.[token] === undefined) return undefined;
-    const end = tokens[i + 1] === "!=" && tokens[i + 2] !== "null" ? valueEnd(tokens, i + 2) : i;
+    const [field = "", inner, ...further] = token.split(".");
+    if (entities.Game?.[field] === undefined || further.length > 0) return undefined;
+    const differs = inner === undefined && tokens[i + 1] === "!=" && tokens[i + 2] !== "null";
+    const end = differs ? valueEnd(tokens, i + 2) : i;
     if (end === undefined) return undefined;
     if (end === i) out += `game.${token}`;
     else out += `(game.${token} = null | game.${token} != ${tokens.slice(i + 2, end + 1).join("")})`;
@@ -53,30 +56,37 @@ function valueEnd(tokens: readonly string[], start: number): number | undefined 
   return tokens[value + 1] === "*" ? value + 1 : value;
 }
 
+/** @internal Rows that point to a game, and whether each one comes with that game as selected. */
+export interface RowsOfGames<T> {
+  rows: Query<EndpointName, T>;
+  /** False when `game` is only an id: the games are still to be read, and filtered. */
+  withGames: boolean;
+}
+
 /**
- * @internal The query `rows`, whose rows point to a game by `game`, with that game in each row as
- * `games` selects and filters it: one request where the rows, then their games, take two.
- * `undefined` when the games are better read on their own: a filter that only they answer, names to
- * look up, an `exclude` (IGDB ignores it there), or fields so heavy that a game repeated on several
- * rows would cost more than a request.
+ * @internal The query `rows`, whose rows point to a game by `game`, for the games that `games` selects
+ * and filters. Its rows are kept to those games when the filter can be said there, and come with them:
+ * one request where the rows, then their games, take two.
  *
- * A row whose game IGDB deleted comes back without `game`.
+ * The games are better read on their own with an `exclude` (IGDB ignores it there) and with fields so
+ * heavy that a game repeated on several rows would cost more than a request. A row whose game IGDB
+ * deleted comes back without it.
  */
-export function withGame<T>(
-  rows: Query<EndpointName, T>,
-  games: Query<"games", unknown>,
-): Query<EndpointName, T> | undefined {
+export function rowsOfGames<T>(rows: Query<EndpointName, T>, games: Query<"games", unknown>): RowsOfGames<T> {
   const { fields, exclude, where, search, lookups, cacheTtlMs } = games.state;
-  if (exclude?.length || search !== undefined || lookups?.length) return undefined;
+  const mine = rows.with({ cacheTtlMs });
+  // Beside a `search`, IGDB reads the same filter another way.
+  if (search !== undefined || lookups?.length) return { rows: mine, withGames: false };
   const filter = where === undefined ? undefined : onGame(where);
-  if (where !== undefined && filter === undefined) return undefined;
-  const joined = rows.with({
+  if (where !== undefined && filter === undefined) return { rows: mine, withGames: false };
+
+  const kept = filter === undefined ? mine : mine.where(filter);
+  if (exclude?.length) return { rows: kept, withGames: false };
+  const joined = kept.with({
     fields: [
       ...rows.state.fields.filter((field) => field !== "game"),
       ...(fields.length > 0 ? fields : ["id"]).map((field) => `game.${field}`),
     ],
-    cacheTtlMs,
   });
-  if (joined.pageRows() < MAX_LIMIT) return undefined;
-  return filter === undefined ? joined : joined.where(filter);
+  return joined.pageRows() < MAX_LIMIT ? { rows: kept, withGames: false } : { rows: joined, withGames: true };
 }

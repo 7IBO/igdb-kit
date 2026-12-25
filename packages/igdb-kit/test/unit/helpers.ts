@@ -90,6 +90,7 @@ const targets: Record<string, string> = {
   company: "companies",
   parent: "companies",
   platform: "platforms",
+  genres: "genres",
   release_dates: "release_dates",
 };
 

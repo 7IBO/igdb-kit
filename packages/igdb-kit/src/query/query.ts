@@ -19,9 +19,9 @@ import {
 } from "../links/by-game";
 import { type DateInput, dateSeconds } from "./dates";
 import { type ExternalRow, gamesByUid } from "./external";
-import { idsNamed } from "./lookups";
+import { idsNamed, namesToIds } from "./lookups";
 import { type GameMatch, type MatchInput, matchGames } from "./match";
-import { withGame } from "./on-game";
+import { rowsOfGames } from "./on-game";
 import {
   gameIds,
   type PopularityRow,
@@ -1257,12 +1257,12 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     const products = new Query<EndpointName, ExternalRow<R>>(this.runner, "external_games", {
       fields: ["uid", "game"],
       where: `external_game_source = ${toId(source)}`,
-      cacheTtlMs: this.state.cacheTtlMs,
     });
-    const joined = withGame(products, this);
+    const games = this.with(await this.idsOfNames(options));
+    const { rows, withGames } = rowsOfGames(products, games);
     return gamesByUid<R>(
-      joined ?? products,
-      joined === undefined ? (ids) => this.findByIds(ids).execute(options) : undefined,
+      rows,
+      withGames ? undefined : (ids) => games.findByIds(ids).execute(options),
       [...new Set(uids.map(String))],
       options,
     );
@@ -1317,6 +1317,13 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
       cacheTtlMs: this.state.cacheTtlMs,
     });
     return popularGames(rows, this.rankedGames(), page, options, execute);
+  }
+
+  /** This query's filter with its names replaced by ids, which rows of another table can say too. */
+  private async idsOfNames(execute: ExecuteOptions): Promise<Pick<QueryState, "where" | "lookups">> {
+    const { where, lookups } = this.state;
+    if (where === undefined || !lookups?.length) return { where };
+    return { where: await namesToIds(where, lookups, this.runner, execute), lookups: undefined };
   }
 
   /** The games this query selects and filters, for a ranking. */
@@ -1430,12 +1437,12 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     const dates = new Query<EndpointName, ReleaseRow>(this.runner, "release_dates", {
       fields: RELEASE_FIELDS,
       sort: { field: "id", direction: "asc" },
-      cacheTtlMs: this.state.cacheTtlMs,
     });
-    const joined = withGame(dates, this);
+    const games = this.with(await this.idsOfNames(execute));
+    const { rows, withGames } = rowsOfGames(dates, games);
     const entries = await releaseCalendar<R>(
-      joined ?? dates,
-      joined === undefined ? (ids, options) => this.findByIds(ids).execute(options) : undefined,
+      rows,
+      withGames ? undefined : (ids) => games.findByIds(ids).execute(execute),
       options,
       execute,
     );

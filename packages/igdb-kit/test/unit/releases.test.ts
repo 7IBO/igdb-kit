@@ -230,7 +230,7 @@ describe("releases()", () => {
     expect(count).toContain(`where ${filter} & `);
   });
 
-  test("the games are read by id for a filter on another table, a name, an exclude or heavy fields", async () => {
+  test("the games are read by id for a filter two relations away, an exclude or heavy fields", async () => {
     const october = { from: "2026-10-01", to: "2026-11-01" };
     const games = testClient(api(rows).fetch).games;
     const expected = await games.select("name").releases(october);
@@ -238,7 +238,7 @@ describe("releases()", () => {
       (games) =>
         games
           .select("name")
-          .where((g) => g.genres.slug.eq("shooter"))
+          .where((g) => g.involved_companies.company.country.eq(840))
           .releases(october),
       (games) => games.select("name", "summary").exclude("summary").releases(october),
       (games) => games.select("name", "cover.*", "screenshots.*", "videos.*").releases(october),
@@ -249,6 +249,18 @@ describe("releases()", () => {
       expect(mock.calls.map((call) => call.url.split("/").pop())).toEqual(["multiquery", "games"]);
       expect(mock.calls[0]?.body).not.toContain("game.");
     }
+  });
+
+  test("the dates are kept to the games that match even when the games are read by id", async () => {
+    const mock = api(rows);
+    await testClient(mock.fetch)
+      .games.select("name", "cover.*", "screenshots.*", "videos.*")
+      .where((g) => g.rating.gte(80))
+      .releases({ from: "2026-10-01", to: "2026-11-01" });
+    const [page, count] = mock.calls[0]?.body.split("\n") ?? [];
+    expect(page).toContain("y,m,game; where (game.rating >= 80) & ");
+    expect(count).toContain("where (game.rating >= 80) & ");
+    expect(mock.calls[1]?.body).toContain("where (rating >= 80) & (id = (");
   });
 
   test("a quarter or a year is in a window that holds it whole, or overlaps it with match: overlap", async () => {

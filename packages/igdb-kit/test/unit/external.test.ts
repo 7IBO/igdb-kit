@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { ExternalGameSource } from "../../src";
-import { mockFetch, testClient } from "./helpers";
+import { ExternalGameSource, type GamesQuery, type IGDBClient } from "../../src";
+import { mockFetch, relationalFake, testClient } from "./helpers";
 
 // Steam app id "1000" + n belongs to game n; app "1001" has two rows (two platforms), and app "1007"
 // belongs to a game that IGDB deleted.
@@ -48,13 +48,65 @@ describe("findByExternalIds()", () => {
     expect(mock.calls.splice(0).map((call) => call.body)).toEqual([
       'fields uid,game.id,id; where (((external_game_source = 1) & (game.rating >= 90)) & (uid = ("1001"))) & (id > -1); sort id asc; limit 500;',
     ]);
+    // Two relations away, IGDB finds nothing from a product.
     await games
-      .where((g) => g.genres.slug.eq("shooter"))
+      .where((g) => g.involved_companies.company.country.eq(840))
       .findByExternalIds(ExternalGameSource.Steam, ["1001", "1002"]);
     expect(mock.calls.map((call) => call.body)).toEqual([
       'fields uid,game,id; where ((external_game_source = 1) & (uid = ("1001","1002"))) & (id > -1); sort id asc; limit 500;',
-      'where (genres.slug = "shooter") & (id = (1,2)); limit 2;',
+      "where (involved_companies.company.country = 840) & (id = (1,2)); limit 2;",
     ]);
+  });
+
+  test("a product with several games gives the first that passes the where, however they are read", async () => {
+    const tables = {
+      external_games: [
+        { id: 10, external_game_source: 1, uid: "1001", game: 1 },
+        { id: 11, external_game_source: 1, uid: "1001", game: 2 },
+        { id: 12, external_game_source: 1, uid: "1001", game: 3 },
+        { id: 13, external_game_source: 1, uid: "1002", game: 1 },
+      ],
+      games: [
+        { id: 1, name: "a mod", game_type: 5, parent_game: 8, genres: [9] },
+        { id: 2, name: "a game", game_type: 0, parent_game: 9, genres: [5] },
+        { id: 3, name: "another", game_type: 0, parent_game: 9, genres: [5] },
+        { id: 8, name: "a parent", genres: [9] },
+        { id: 9, name: "another parent", genres: [5] },
+      ],
+      genres: [
+        { id: 5, slug: "shooter", name: "Shooter" },
+        { id: 9, slug: "sport", name: "Sport" },
+      ],
+    };
+    const ask = async (games: (games: IGDBClient["games"]) => GamesQuery<{ id: number; name?: string }>) => {
+      const mock = relationalFake(tables);
+      const query = games(testClient(mock.fetch).games);
+      const found = await query.findByExternalIds(ExternalGameSource.Steam, ["1001", "1002"]);
+      expect([...found]).toEqual([["1001", { id: 2, name: "a game" }]]);
+      return mock.calls.map((call) => call.body);
+    };
+    expect(await ask((games) => games.select("name").where((g) => g.game_type.eq(0)))).toHaveLength(1);
+    expect(await ask((games) => games.select("name").where((g) => g.genres.slug.in("shooter")))).toHaveLength(
+      1,
+    );
+    expect(
+      await ask((games) => games.select("name").where((g) => g.parent_game.genres.slug.in("shooter"))),
+    ).toHaveLength(2);
+    // A name is turned into its id first.
+    const named = await ask((games) => games.select("name").where((g) => g.genres.named("shooter")));
+    expect(named).toHaveLength(2);
+    expect(named[1]).toContain("(game.genres = (5))");
+    // The games are read apart: only those that pass, since the products are filtered too.
+    const [products, games] = await ask((games) =>
+      games
+        .select("name", "summary")
+        .exclude("summary")
+        .where((g) => g.game_type.eq(0)),
+    );
+    expect(products).toStartWith(
+      "fields uid,game,id; where (((external_game_source = 1) & (game.game_type = 0)) &",
+    );
+    expect(games).toContain("id = (2,3)");
   });
 
   test("splits long id lists, sent together", async () => {

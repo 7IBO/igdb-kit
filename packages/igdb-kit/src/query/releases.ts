@@ -104,7 +104,7 @@ export interface ReleaseRow {
   status?: number;
   y?: number;
   m?: number;
-  /** Its id, or the game itself when the rows are read with it (`withGame()`). */
+  /** Its id, or the game itself when the rows are read with it (`rowsOfGames()`). */
   game?: number | { id: number };
 }
 
@@ -131,7 +131,7 @@ export async function releaseCalendar<R>(
    * The games these ids name that pass the caller's filter, with its selected fields; `undefined`
    * when each release date comes with its game, already filtered.
    */
-  findGames: ((ids: number[], options: ExecuteOptions) => Promise<R[]>) | undefined,
+  findGames: ((ids: number[]) => Promise<R[]>) | undefined,
   options: ReleasesOptions,
   execute: ExecuteOptions,
 ): Promise<ReleaseCalendarEntry<R>[]> {
@@ -195,7 +195,7 @@ export async function releaseCalendar<R>(
     findGames === undefined
       ? [...withDates.values()]
       : byGame.size > 0
-        ? await findGames([...byGame.keys()], execute)
+        ? await findGames([...byGame.keys()])
         : [];
   const entries = games.map((game) => {
     const releases = (byGame.get((game as { id: number }).id) ?? []).sort(byDate);
