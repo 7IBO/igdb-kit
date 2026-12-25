@@ -1,10 +1,11 @@
 import { Fragment } from "react";
 import { callHtml } from "@/lib/hanging";
+import type { InkLang } from "@/lib/ink";
 
 /** Code in a row or a sentence, in the colours of the code panel. */
-export const Ink = ({ code }: { code: string }) => (
+export const Ink = ({ code, lang = "ts" }: { code: string; lang?: InkLang }) => (
   // biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by callHtml()
-  <code className="ink" dangerouslySetInnerHTML={{ __html: callHtml(code) }} />
+  <code className="ink" dangerouslySetInnerHTML={{ __html: callHtml(code, lang) }} />
 );
 
 /**
@@ -17,7 +18,7 @@ export function Snippet({ of }: { of: [from: string, code: string][] }) {
       {of.map(([from, code]) => (
         <Fragment key={from + code}>
           <span>{from}</span>
-          <Ink code={code} />
+          <Ink code={code} lang={from === "Apicalypse" ? "apicalypse" : "ts"} />
         </Fragment>
       ))}
     </span>

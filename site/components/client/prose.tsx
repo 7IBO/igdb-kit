@@ -23,7 +23,7 @@ async function copyCode(button: HTMLElement) {
   const ways = [...(block?.querySelectorAll<HTMLElement>(".way") ?? [])];
   const code = (ways.find((w) => w.offsetParent) ?? block)?.dataset.code ?? "";
   const say = (word: string, copied?: "yes" | "no") => {
-    button.ariaLabel = word;
+    button.setAttribute("aria-label", word);
     if (copied) button.dataset.copied = copied;
     else delete button.dataset.copied;
   };
@@ -50,7 +50,7 @@ export function Prose({ html }: { html: string }) {
   const { el: bubble, show, close } = useTip();
   const tell = (e: { target: EventTarget }) => {
     const sign = signOf(e.target);
-    if (sign) show({ currentTarget: sign }, sign.ariaLabel);
+    if (sign) show({ currentTarget: sign }, sign.getAttribute("aria-label"));
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: another text has other lines to open
   useEffect(() => reveal(anchorOf(location)), [html]);

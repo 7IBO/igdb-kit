@@ -304,8 +304,8 @@ async function guide(browser: Browser) {
  * The tabs over an example: one press shows that code in every example that
  * has it, igdb-kit's in the others, and the one pressed stays under the
  * finger. Copy takes the code shown, Try it runs it, and an example that ran
- * shows what each tab chosen gives. The choice holds on the next page, after a
- * reload, and on the reference.
+ * shows what each tab chosen gives, with all that IGDB's own answer has to say.
+ * The choice holds on the next page, after a reload, and on the reference.
  */
 async function tabs(browser: Browser) {
   const page = await browser.newPage({
@@ -314,10 +314,11 @@ async function tabs(browser: Browser) {
     permissions: ["clipboard-read", "clipboard-write"],
   });
   const asked: string[] = [];
+  let sent: object[] = ANSWER.sent;
   await page.route("**/api/run/**", (r) => {
     const byHand = r.request().url().endsWith("?by=hand");
     asked.push(byHand ? "by hand" : "with igdb-kit");
-    return r.fulfill({ json: { ...ANSWER, data: [{ ...row, name: asked.at(-1) }] } });
+    return r.fulfill({ json: { ...ANSWER, sent, data: [{ ...row, name: asked.at(-1) }] } });
   });
   /** The code each example shows, and the tab it marks. */
   const shown = () =>
@@ -371,6 +372,24 @@ async function tabs(browser: Browser) {
   await tab("fetch").press("ArrowRight");
   await on("apicalypse", "after an arrow");
   await gives(row.name, ["by hand", "with igdb-kit"]);
+  const own = block.locator(".cb-out");
+  await own
+    .locator(".hv", { hasText: "167" })
+    .hover({ timeout: 5000 })
+    .catch(() => problems.push("an answer under Apicalypse does not explain its ids"));
+  const [one] = ANSWER.sent;
+  const refused = { ...one, status: 400, rows: 0, data: [{ title: "Syntax Error", status: 400 }] };
+  for (const [what, given, said] of [
+    ["the rows it leaves out", [{ ...one, rows: 166 }], own.getByText("The first 1 of 166 rows.")],
+    ["that IGDB refused", [refused], own.locator(".status", { hasText: "400" })],
+    ["each request", [one, one], own.locator(".sent li").nth(1)],
+  ] as const) {
+    sent = [...given];
+    await block.getByRole("button", { name: "Try it" }).click();
+    await said
+      .waitFor({ timeout: 5000 })
+      .catch(() => problems.push(`an answer under Apicalypse does not say ${what}`));
+  }
   await page.locator('a[href="/functions/query"]').first().dispatchEvent("click");
   await page.locator("h1", { hasText: "Building a query" }).waitFor();
   await on("apicalypse", "on the next page");

@@ -11,6 +11,24 @@ import { Breaks, Facts } from "../breaks";
 import { Chevron } from "./icons";
 import { type JsonTools, JsonView } from "./json";
 
+/** IGDB's answer to one request, and how much of it the page leaves out. */
+export function SentAnswer({ of: e, json }: { of: Exchange; json?: JsonTools }) {
+  return (
+    <>
+      <JsonView
+        data={e.data}
+        endpoint={e.status < 400 ? e.path.replace(/\/count$/, "") : undefined}
+        {...json}
+      />
+      {Array.isArray(e.data) && e.rows > e.data.length && (
+        <p className="note">
+          The first {e.data.length} of {count(e.rows)} rows.
+        </p>
+      )}
+    </>
+  );
+}
+
 export function SentList({
   sent,
   open,
@@ -64,12 +82,7 @@ export function SentList({
                     />
                   </pre>
                 )}
-                <JsonView data={e.data} endpoint={e.path.replace(/\/count$/, "")} {...json} />
-                {Array.isArray(e.data) && e.rows > e.data.length && (
-                  <p className="note">
-                    The first {e.data.length} of {count(e.rows)} rows.
-                  </p>
-                )}
+                <SentAnswer of={e} json={json} />
               </div>
             )}
           </li>

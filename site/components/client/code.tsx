@@ -60,7 +60,7 @@ export function CodePanel() {
       {el}
       <div className="panel-head">
         <Seg
-          label="Language"
+          label="Written with"
           options={[
             ["kit", "igdb-kit"],
             ["fetch", "fetch"],

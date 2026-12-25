@@ -34,10 +34,33 @@
   margin-left: 8px;
 }
 @container (max-width: 335px) {
-  /* The four tools leave room for one of the two on a 360 px screen. */
-  .resp-head:has(> :is(.note, .status, .stale-btn)) > .panel-of {
+  /* Without the gaps, the two and the four tools hold on a 360 px screen. */
+  .resp-head {
+    gap: 0;
+  }
+}
+@container (max-width: 322px) {
+  /* Narrower, the longest words take the place of the name beside the tools. */
+  .resp-head:has(> .icon-btn):has(> :is(.note, .stale-btn)) > .panel-of {
     display: none;
   }
+  .resp-head:has(> .icon-btn) > :is(.note, .stale-btn) {
+    margin-left: 10px;
+  }
+}
+/* The field gives way, never the name nor the count of what it found. */
+.resp-head > .panel-of {
+  flex: none;
+}
+.resp-head > .find-box {
+  flex: 0 1 200px;
+}
+.resp-head .find-box .clear-in {
+  flex: 1;
+  min-width: 0;
+}
+.resp-head .ctl.find {
+  width: 100%;
 }
 .resp-head .find-box .note {
   flex: none;
@@ -56,15 +79,9 @@
   .resp-head > .push {
     flex: 1;
   }
-  .resp-head .find-box {
+  .resp-head > .find-box {
     order: 1;
     flex: 1 1 100%;
-  }
-  .resp-head .find-box .clear-in {
-    flex: 1;
-  }
-  .resp-head .ctl.find {
-    width: 100%;
   }
 }
 /* Under a quarter of a second nothing changes: most answers are there by then. */
@@ -122,10 +139,10 @@ pre.code .cs,
   max-width: 100%;
   text-indent: 0;
 }
-/* What went wrong with an answer, beside its tabs. One that went well says
-   nothing: a dot alone there means nothing to a reader. */
+/* What went wrong with an answer. One that went well says nothing: a dot alone
+   there means nothing to a reader. */
 .status {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--err);
 }
 .note {
@@ -169,7 +186,7 @@ pre.code .cs,
   align-items: center;
   gap: 8px 12px;
   flex: none;
-  padding: 12px;
+  padding: 12px 16px;
   border-top: 1px solid var(--line);
   color: var(--tx2);
   font-size: 13px;
@@ -208,6 +225,10 @@ pre.code .cs,
   cursor: pointer;
   padding: 0;
   font-size: 12px;
+}
+/* Its ring is drawn inside: the frame cuts what leaves it. */
+.json .fold:focus-visible {
+  outline-offset: -2px;
 }
 button.hv {
   padding: 0;
@@ -262,9 +283,9 @@ button.hv {
   padding: 4px 0 4px 16px;
 }
 @media (pointer: coarse) {
-  /* The next line has its own fold: the area is as high as the line. */
+  /* The next line has its own fold: the area is as high as the line, and goes to its first word. */
   .json .fold::before {
-    inset: 0 -8px 0 0;
+    inset: 0 -14px 0 0;
   }
   .json .ln {
     min-height: 28px;
@@ -332,7 +353,7 @@ button.hv {
   gap: 10px;
   width: 100%;
   min-height: 44px;
-  padding: 8px 12px;
+  padding: 8px 16px;
   border: 0;
   color: var(--tx);
   font-size: 13px;
@@ -386,8 +407,9 @@ button.hv {
   margin: 0;
   border-bottom: 1px solid var(--line);
 }
-.sent-body > .note {
-  padding: 6px 12px;
+:is(.sent-body, .run-json) > .note {
+  margin: 0;
+  padding: 0 16px 12px;
 }
 /* Several requests: the list scrolls in the answer's place, as the JSON of
    one request does, and the JSON inside it is not a second scroll box. */

@@ -10,7 +10,7 @@ import { KeyOffer } from "./answer-states";
 import { callRows } from "./calls";
 import { JsonView } from "./json";
 import { Seg } from "./seg";
-import { SentList } from "./sent";
+import { SentAnswer, SentList } from "./sent";
 import { useTip } from "./tip";
 import { useWay, wayOf } from "./ways";
 
@@ -22,10 +22,10 @@ const HAND = "?by=hand";
 const runOf = (demo: string, block: HTMLElement | null, way?: string) =>
   way && way !== "kit" && block?.dataset.apart !== undefined ? demo + HAND : demo;
 
-/** The rows of an answer, then the requests it took. */
-const facts = (a: Answer) =>
+/** The rows of an answer, igdb-kit's or IGDB's to one request, then the requests it took. */
+const facts = (a: Answer, { data, rows }: { data?: unknown; rows?: number } = a) =>
   [
-    Array.isArray(a.data) ? plural(a.data.length, "row") : "",
+    Array.isArray(data) ? plural(rows ?? data.length, "row") : "",
     a.sent.length ? requests(a.calls, a.sent.length) : "",
   ].filter(Boolean);
 const wrong = ({ error }: Answer) => error && `${error.name}: ${error.message}`;
@@ -96,13 +96,14 @@ function Out({ a, part, way }: { a: Answer; part?: string; way?: string }) {
         <div className="px-4 py-3 text-destructive">{wrong(a)}</div>
       ) : (
         <div className="run-json">
-          <JsonView data={(alone ?? a).data ?? null} />
+          {alone ? <SentAnswer of={alone} /> : <JsonView data={a.data ?? null} />}
         </div>
       )}
       {a.sent.length > 0 && (
         <div className="panel-foot resp-foot">
+          {alone && status >= 400 && <span className="status">{status}</span>}
           <span className="note sum" {...hov(details)}>
-            <Facts of={facts(a)} />
+            <Facts of={facts(a, status < 400 ? alone : undefined)} />
           </span>
           {way && first}
         </div>
@@ -170,8 +171,8 @@ export function useRuns(root: React.RefObject<HTMLElement | null>) {
   const run = async (b: HTMLElement) => {
     const demo = b.dataset.run;
     // Not disabled while it runs: a button that is loses the focus it had.
-    if (!demo || b.ariaBusy === "true") return;
-    b.ariaBusy = "true";
+    if (!demo || b.getAttribute("aria-busy") === "true") return;
+    b.setAttribute("aria-busy", "true");
     const block = b.closest<HTMLElement>(".codeblock");
     const run = runOf(demo, block, wayOf(block, chosenWay()));
     flushSync(() => start(run));
@@ -179,7 +180,7 @@ export function useRuns(root: React.RefObject<HTMLElement | null>) {
     const top = boxOf(demo)?.getBoundingClientRect().top ?? 0;
     if (top > innerHeight * 0.6) scrollBy({ top: top - innerHeight * 0.4, behavior: glide() });
     await send(run);
-    b.ariaBusy = "false";
+    b.setAttribute("aria-busy", "false");
   };
   const answers = (
     <>

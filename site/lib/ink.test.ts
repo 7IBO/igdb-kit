@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { apicalypse, type Consts, constsOf, curlCode, fetchCode, kitCode, sentCode } from "./code";
 import { highlighter, inked } from "./code-block";
 import { enums } from "./enums";
+import { callHtml } from "./hanging";
 import { type InkLang, ink } from "./ink";
 import { opening } from "./opens";
 import { allEndpoints, fieldOf } from "./schema";
@@ -34,6 +35,8 @@ test("the reference colours its code as the guides do", async () => {
   const codes: [string, InkLang][] = [];
   const queries = [
     ...allEndpoints.map(opening),
+    // What a visitor can type, each character that a code has to escape.
+    { ...opening("games"), search: `it's "a" \\ \`b\` $c \${d} é\u2028` },
     ...(await enums()).flatMap((e) => e.uses.map(({ query }) => query)),
   ];
   for (const q of queries) {
@@ -54,6 +57,12 @@ test("the reference colours its code as the guides do", async () => {
   codes.push([sentCode("fetch", sent), "ts"], [sentCode("curl", sent), "sh"]);
   for (const [code, lang] of codes)
     expect(parts(ink(code, lang))).toEqual(parts(inked(h, code, lang).join("\n")));
+});
+
+test("a call in a bubble has its language's colours", () => {
+  const call = "where rating >= 80 & version_parent = null;";
+  expect(parts(callHtml(call, "apicalypse"))).toEqual(parts(ink(call, "apicalypse")));
+  expect(parts(callHtml(call, "apicalypse"))).not.toEqual(parts(callHtml(call, "ts")));
 });
 
 test("Apicalypse, which shiki does not know, has the same colours", () => {

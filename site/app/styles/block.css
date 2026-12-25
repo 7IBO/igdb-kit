@@ -35,6 +35,10 @@
 .panel-head > .seg button {
   padding-inline: 10px;
 }
+/* Its ring stays clear of the white button beside it. */
+.panel-head > .icon-btn:focus-visible {
+  outline-offset: 0;
+}
 /* What the frame holds, where no tab says it: over the text of the code, 16 px in. */
 .panel-of {
   min-width: 0;

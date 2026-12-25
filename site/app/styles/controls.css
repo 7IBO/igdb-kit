@@ -560,9 +560,11 @@ select.ctl {
   }
   /* Buttons side by side share the room between them: 44 px each would run
      over the next one. */
-  .icon-btn::before,
-  .panel-head > .btn::before {
+  .icon-btn::before {
     inset: -10px -2px;
+  }
+  .panel-head > .btn::before {
+    inset: -10px -6px -10px -4px;
   }
   /* A finger at the end of a chip's name opens it: the area of its remove
      starts at the button's own edge. */

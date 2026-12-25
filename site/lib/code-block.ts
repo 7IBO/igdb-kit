@@ -4,6 +4,7 @@
 import { createHighlighter } from "shiki";
 import type { Both } from "./both-ways";
 import { DEMOS } from "./demos";
+import { wholePaths } from "./hanging";
 import { ink, span } from "./ink";
 import { LANGUAGE, TOKEN } from "./way";
 import { CACHED, KEPT, TWICE, type Written, waysOf } from "./ways";
@@ -143,11 +144,15 @@ function drawn(h: Highlighter, text: string, lang: string) {
           `<span class="line cn-up" style="--in:${own - 2}ch">${noteHtml(x, " ".repeat(own - 2))}\n</span>`,
       );
     const beside = mine.filter((x) => !x.above).map((x) => noteHtml(x, " "));
-    // An address goes on from where it starts: whole on the next line, it left an empty one before it.
-    const inner = atDots(line).replace(
-      /<span class="t-s">(?=\s*["'`]?https?:\/\/[^\s<]*<\/span>)/g,
-      '<span class="t-s cu">',
-    );
+    const broken = atDots(line)
+      // An address goes on from where it starts: whole on the next line, it left an empty one before it.
+      .replace(/<span class="t-s">(?=\s*["'`]?https?:\/\/[^\s<]*<\/span>)/g, '<span class="t-s cu">')
+      // An import breaks before "from": after it, the package is alone on the last line.
+      .replace(
+        /<span class="t-k">from<\/span> <span class="t-s">[^<]*<\/span>;?/g,
+        '<span class="cs">$&</span>',
+      );
+    const inner = lang === "apicalypse" ? wholePaths(broken) : broken;
     // Each line ends on a real line break: without one, a page read as text gives the code on a single line.
     return `${up.join("")}<span class="line" style="--in:${lang === "text" ? 0 : own}ch">${inner || " "}${beside.join("")}\n</span>`;
   });

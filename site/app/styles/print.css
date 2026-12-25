@@ -36,6 +36,9 @@
   .both {
     break-inside: avoid;
   }
+  .panel-head {
+    break-after: avoid;
+  }
   .skip,
   .panel-head > .icon-btn,
   .type-foot .btn,

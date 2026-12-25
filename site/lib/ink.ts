@@ -1,6 +1,7 @@
 // The colours of a code that the page writes while its form changes: GitHub's
 // dark theme, which the codes written ahead have from shiki. Its grammars weigh
-// more than the page they would come with. A test holds the two to the same.
+// more than the page they would come with. A test holds the two to the same,
+// but for the expressions inside a template.
 
 export type InkLang = "ts" | "sh" | "apicalypse";
 
@@ -16,24 +17,29 @@ const INKS: Record<InkLang, RegExp> = {
   apicalypse:
     /(?<c>\/\/.*)|(?<s>"(?:[^"\\]|\\.)*")|(?<k>(?<![\w.])(?:fields|exclude(?= \w)|where|sort|limit|offset|search(?= ")|query(?= [\w/]+ "))(?![\w.(])|(?<=\bsort [\w.]+ )(?:asc|desc)\b|[=!<>~&|*]+)|(?<n>(?<![\w.])-?\d+(?:\.\d+)?\b|\b(?:null|true|false)\b)/g,
 };
-/** What a string holds that is not its text: a variable of the shell, an expression of a template. */
-const HELD = { ts: /(\$\{[^}]*\})/, sh: /(\$\w+)/ };
+/** What a string holds that is not its text: an escape, the expression of a template, a variable of the shell. */
+const HELD = {
+  '"': /(\\(?:u[\da-f]{4}|.))/i,
+  "`": /(\\(?:u[\da-f]{4}|.)|\$\{[^}]*\})/i,
+  sh: /(\\["\\$`]|\$\w+)/,
+};
 
 /** A code as escaped, coloured HTML. */
 export function ink(code: string, lang: InkLang): string {
-  const inString = (text: string) =>
-    lang === "apicalypse" || /^['h]/.test(text) || (lang === "ts" && text[0] !== "`")
-      ? span("t-s", text)
-      : text
-          .split(HELD[lang])
-          .map((part, i) =>
-            i % 2 === 0
-              ? part && span("t-s", part)
-              : lang === "sh"
-                ? esc(part)
-                : span("t-s", "${") + ink(part.slice(2, -1), "ts") + span("t-s", "}"),
-          )
-          .join("");
+  const inString = (text: string) => {
+    const held = lang === "sh" ? text[0] === '"' && HELD.sh : HELD[text[0] as '"' | "`"];
+    if (!held || lang === "apicalypse") return span("t-s", text);
+    return text
+      .split(held)
+      .map((part, i) => {
+        if (i % 2 === 0) return part && span("t-s", part);
+        if (part[0] === "\\") return span("t-k", part);
+        return lang === "sh"
+          ? esc(part)
+          : span("t-s", "${") + ink(part.slice(2, -1), "ts") + span("t-s", "}");
+      })
+      .join("");
+  };
   let out = "";
   let last = 0;
   for (const m of code.matchAll(INKS[lang])) {
