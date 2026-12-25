@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { clean, withoutEdition } from "../../src/core/titles";
+import {
+  clean,
+  titleKey,
+  withoutEdition,
+  withoutStoreLabels,
+  withoutStorePrefix,
+} from "../../src/core/titles";
 
 const ofStore = (title: string) => withoutEdition(clean(title), { store: true });
 
@@ -22,6 +28,39 @@ describe("titles", () => {
     ] as const) {
       expect(ofStore(title)).toBe(game);
     }
+  });
+
+  test("what a store adds for a machine or a sale is told from an edition", () => {
+    for (const [title, game] of [
+      ["Yakuza 0 for Windows 10", "Yakuza 0"],
+      ["Dead Cells: Mac Edition", "Dead Cells"],
+      ["Avowed - Digital Pre-Order Bundle", "Avowed"],
+      ["HAWKED | Closed Alpha", "HAWKED"],
+      ["Sifu (Demo)", "Sifu"],
+      ["It Takes Two - Digital Version", "It Takes Two"],
+      ["The Walking Dead: Season One", "The Walking Dead"],
+      ["Gas Station Simulator - Airstrip DLC", "Gas Station Simulator - Airstrip"],
+      ["Celeste - Mac", "Celeste"],
+      ["Hades + Original Soundtrack", "Hades"],
+      ["HITMAN 3 - Deluxe Edition", "HITMAN 3 - Deluxe Edition"],
+      ["Big Mac", "Big Mac"],
+      ["Multiplayer", "Multiplayer"],
+    ] as const)
+      expect(withoutStoreLabels(title)).toBe(game);
+    for (const [title, game] of [
+      ["EA SPORTS FIFA 23", "FIFA 23"],
+      ["Tom Clancy’s Rainbow Six Siege", "Rainbow Six Siege"],
+      ["Disney•Pixar Cars 2", "Pixar Cars 2"],
+      ["[Chilla's Art] Parasocial", "Parasocial"],
+      ["Disneyland Adventures", "Disneyland Adventures"],
+      ["Disney", "Disney"],
+    ] as const)
+      expect(withoutStorePrefix(title)).toBe(game);
+  });
+
+  test("a word that JavaScript's objects hold is a word: constructor", () => {
+    expect(titleKey("Bridge Constructor Portal II")).toBe("bridge constructor portal 2");
+    expect(titleKey("toString valueOf __proto__")).toBe("tostring valueof proto");
   });
 
   test("a trademark sign alone between two words parts them", () => {

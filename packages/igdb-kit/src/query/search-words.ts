@@ -1,5 +1,5 @@
 // What a typed text asks IGDB for, and how well a name answers it: used by `searchAll()`.
-import { NUMERALS, plain, ROMAN } from "../core/titles";
+import { digitsOf, NUMERALS, plain } from "../core/titles";
 import { literal } from "./where";
 
 /** Words sent to IGDB, and letters of each. The names it returns are compared with the whole text. */
@@ -65,7 +65,7 @@ export const sent = (words: readonly string[]) =>
 
 /** The ways a name may write a word: "7" or "vii", "assassins" or "assassin's", "pokemon" or "pokémon". */
 function spellings(word: string, among: boolean): string[] {
-  const numeral = numeralOf(word) ?? ROMAN[word];
+  const numeral = numeralOf(word) ?? digitsOf(word);
   if (numeral || /^\d+$/.test(word)) return numeral ? [word, numeral] : [word];
   const parts = word.split(/['’]+/);
   const joined = anyAccent(parts.join(""));
@@ -90,10 +90,10 @@ function spellings(word: string, among: boolean): string[] {
 /** "witcher%3" for "witcher3". Not for "re4": "re%4" would find any name with both. */
 const unglued = (word: string) => (/^\p{L}{3,}\d/u.test(word) ? word.replace(GLUED, "%") : word);
 
-const isNumber = (word: string) => /^\d+$/.test(word) || ROMAN[word] !== undefined;
+const isNumber = (word: string) => /^\d+$/.test(word) || digitsOf(word) !== undefined;
 
 /** "vii" for "7". */
-const numeralOf = (digits: string) => (/^\d+$/.test(digits) && NUMERALS[Number(digits)]) || undefined;
+export const numeralOf = (digits: string) => (/^\d+$/.test(digits) && NUMERALS[Number(digits)]) || undefined;
 
 /** A letter typed with its accent is any character: the name may have it without. */
 function anyAccent(word: string): string {
@@ -107,6 +107,11 @@ export function holdsInOrder(words: readonly string[]): string {
 
 /** The same, whatever the accents: "pokemon ecarlate" finds "Pokémon Écarlate". */
 export function holdsInOrderAnyAccent(words: readonly string[]): string {
+  return `name ~ *${literal(anyAccentInOrder(words))}*`;
+}
+
+/** The words in this order in a pattern, each letter that can have an accent as any character. */
+export function anyAccentInOrder(words: readonly string[]): string {
   for (const letters of ACCENTED_ANYWHERE) {
     const pattern = inOrder(
       words.map((word) => {
@@ -118,16 +123,20 @@ export function holdsInOrderAnyAccent(words: readonly string[]): string {
           .join("");
       }),
     );
-    if (pattern.replace(/[_%]/g, "").length > LOOKED_UP) return `name ~ *${literal(pattern)}*`;
+    if (pattern.replace(/[_%]/g, "").length > LOOKED_UP) return pattern;
   }
-  return holdsInOrder(words);
+  return inOrder(words);
 }
 
 /** In a pattern, `%` is any characters, or none: "cs%go" finds "CS:GO" and "CSGO". */
-const inOrder = (words: readonly string[]) =>
-  sent(words)
+export function inOrder(words: readonly string[]): string {
+  const some = sent(words);
+  const cut = some.length < words.length || some.at(-1) !== words.at(-1);
+  const pattern = some
     .map((word) => unglued(word).replace(/['’]/g, ACRONYM.test(word) ? "_" : "%"))
     .join("%");
+  return cut ? `${pattern}%` : pattern;
+}
 
 /** Whether a text has letters of another script than Latin: "ウィッチャー", "Ведьмак". */
 export function otherScript(text: string): boolean {
@@ -171,7 +180,7 @@ export function matcher(words: readonly string[]): (name: string) => number | un
     asked.set(text, false);
     // "gta 5" is also "gta v", which is then not the start of "GTA Vice City".
     for (const turned of [
-      text.replace(/\S+/g, (word) => ROMAN[word] ?? word),
+      text.replace(/\S+/g, (word) => digitsOf(word) ?? word),
       text.replace(/\S+/g, (word) => numeralOf(word) ?? word),
     ])
       if (!asked.has(turned)) asked.set(turned, lastWord(turned) !== lastWord(text));

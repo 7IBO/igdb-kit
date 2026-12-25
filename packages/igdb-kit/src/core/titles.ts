@@ -20,27 +20,54 @@ const SUFFIXES = [
   /\s*[-–—:,]?\s*\b(?:PS4|PS5|PS4\s*(?:&|and|\/)\s*PS5|Xbox One|Xbox Series X\|S|Nintendo Switch)(?:\s+edition)?\s*$/i,
 ];
 
-const CONSOLE =
-  "PS[2-5]|PS ?Vita|PlayStation ?[2-5]|Xbox 360|Xbox One|Xbox Series X(?: ?[|/&] ?S)?|Nintendo Switch(?: 2)?";
+const MACHINE =
+  "PS[2-5]|PS ?Vita|PlayStation ?[2-5]|Xbox(?: 360| One| Series(?: X)?(?: ?[|/&] ?S)?)?|Nintendo Switch(?: 2)?|PC|Windows(?: ?1[01])?|Win ?1[01]";
+const MACHINES = `(?:${MACHINE})(?:\\s*(?:[,&/+|]|and)\\s*(?:${MACHINE}))*`;
 
 /**
- * What a store adds for the machine: "PS5 Version", "for Xbox One", "- Cross-Gen Bundle". IGDB has
- * games of their own named this way ("Minecraft: PlayStation 4 Edition"): only a store's title loses it.
+ * What a store adds for a machine or a sale: "PS5 Version", "for Windows 10", "Pre-Order", "Closed
+ * Beta". IGDB has games of their own named this way ("Minecraft: PlayStation 4 Edition"): only a
+ * store's title loses it. Read on 20,000 titles of eight stores.
  */
 const STORE_SUFFIXES = [
-  new RegExp(
-    `\\s*[-–—:,]?\\s*\\b(?:for\\s+)?(?:${CONSOLE})(?:\\s*(?:[,&/+|]|and)\\s*(?:${CONSOLE}))*(?:\\s+(?:edition|version))?\\s*$`,
-    "i",
-  ),
-  /\s*[-–—:,]?\s*\b(?:PC|Windows(?: 1[01])?|Mac|Steam)\s+(?:edition|version)\s*$/i,
-  /\s*[-–—:,]?\s*\bcross-gen(?:\s+[\w-]+)?\s+(?:bundle|edition|version)\s*$/i,
-];
+  `(?:for\\s+)?${MACHINES}(?:\\s+(?:edition|version|bundle))?`,
+  "for\\s+(?:Mac|OS ?X|Linux|Steam)|(?:Console|Mac|Steam|Free|Legacy)\\s+(?:edition|version)",
+  "cross-gen(?:\\s+[\\w-]+)?\\s+(?:bundle|edition|version)",
+  "(?:digital\\s+)?pre-? ?orders?(?:\\s+(?:edition|bundle|bonus|exclusive))?",
+  "(?:(?:open|closed|public)\\s+)?(?:beta|alpha)(?:\\s+test)?|early access|game preview|demo|(?:free\\s+)?trial",
+  "digital(?:\\s+(?:edition|version|download))?|full\\s+(?:version|game)|premium",
+  "(?:the\\s+)?complete season|season\\s+(?:1|one)",
+  "DLC|expansion(?:\\s+pack)?",
+].map(
+  (label) =>
+    new RegExp(
+      `\\s*[-–—:,|]?\\s*(?:[([]\\s*(?:${label})\\s*[)\\]]|(?<![\\p{L}\\p{N}])(?:${label}))\\s*$`,
+      "iu",
+    ),
+);
+STORE_SUFFIXES.push(
+  // Of too few letters, or in too many names, to be told from them without a separator.
+  /\s+[-–—|(]\s*(?:mac|os ?x|linux|steam|multiplayer|single ?player)\)?\s*$/i,
+  /\s*\+\s*(?:(?:original|digital)\s+)*(?:soundtrack|OST|art ?book)\s*$/i,
+);
+
+/** The same in front: "EA SPORTS FIFA 23", "[Chilla's Art] Parasocial". */
+const STORE_PREFIX =
+  /^(?:\[[^\]]+\]|(?:EA SPORTS|Disney|DreamWorks|T(?:om )?C(?:lancy)?['’]s|Sid Meier['’]s)(?=[\s:•/-]))[\s:•/-]*(?=\S)/i;
+
+/** The title without what a store adds to it, for a machine or a sale: "Yakuza 0 for Windows 10". */
+export const withoutStoreLabels = (title: string) => without(STORE_SUFFIXES, title);
+
+/** The title without the brand in front. */
+export const withoutStorePrefix = (title: string) => title.replace(STORE_PREFIX, "");
 
 /** The title without its trailing edition and platform labels, or the title when that leaves nothing. */
-export function withoutEdition(title: string, { store = false } = {}): string {
-  let base = title;
+export const withoutEdition = (title: string, { store = false } = {}) =>
   // The longest first: "for PS5" before "PS5".
-  const suffixes = store ? [...STORE_SUFFIXES, ...SUFFIXES] : SUFFIXES;
+  without(store ? [...STORE_SUFFIXES, ...SUFFIXES] : SUFFIXES, title);
+
+function without(suffixes: readonly RegExp[], title: string): string {
+  let base = title;
   for (let changed = true; changed; ) {
     changed = false;
     for (const suffix of suffixes) {
@@ -59,12 +86,11 @@ export const NUMERALS: readonly string[] = " i ii iii iv v vi vii viii ix x xi x
   " ",
 );
 
-/** The same as words: "Final Fantasy VII" is "final fantasy 7". "I" and "X" stay: they are also letters. */
-export const ROMAN: Readonly<Record<string, string>> = Object.fromEntries(
-  NUMERALS.flatMap((numeral, number) =>
-    ["", "i", "x"].includes(numeral) ? [] : [[numeral, String(number)]],
-  ),
-);
+const DIGITS = new Map(NUMERALS.map((numeral, number) => [numeral, String(number)]));
+for (const letter of ["", "i", "x"]) DIGITS.delete(letter);
+
+/** "7" for "vii". "I" and "X" are not read: they are also letters. */
+export const digitsOf = (numeral: string): string | undefined => DIGITS.get(numeral);
 
 /** Lower case, without accents: "Pokémon" is "pokemon". Kana keep their voicing marks: ガ is not カ. */
 export function plain(text: string): string {
@@ -88,6 +114,6 @@ export function titleKey(title: string): string {
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim()
     .split(" ")
-    .map((word) => ROMAN[word] ?? (word === "goty" ? "game of the year" : word))
+    .map((word) => digitsOf(word) ?? (word === "goty" ? "game of the year" : word))
     .join(" ");
 }

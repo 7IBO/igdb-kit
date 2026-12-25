@@ -38,6 +38,7 @@ const tables = {
     game(3001, "F.E.A.R.", 430),
     game(7346, "The Legend of Zelda: Breath of the Wild", 3500),
     game(3002, "Counter-Strike: Global Offensive", 1300),
+    game(3005, "Bridge Constructor Portal", 90),
     game(3003, "ポケモン", 1),
     game(3004, "ボケモン", 100),
   ],
@@ -132,6 +133,7 @@ describe("searchAll: what it finds", () => {
     ["ポケモン", [3003]], // kana keep their voicing marks
     ["zelda botw", [7346]], // two names of one game
     ["botw zelda", [7346]],
+    ["bridge constructor", [3005]], // a word that JavaScript's objects hold
     ["wicther", []],
   ];
   for (const [term, expected] of cases)

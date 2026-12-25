@@ -39,11 +39,10 @@ type Table =
   | "platforms"
   | "themes"
   | "alternative_names"
-  | "game_localizations"
-  | "search";
+  | "game_localizations";
 
 /** The same on the client. */
-export type SearchEndpoints = { [N in Table]: QueryOf<N> };
+export type Tables = { [N in Table]: QueryOf<N> };
 
 /** @internal A row of any kind, with what ranks it. */
 export interface Row {
@@ -143,11 +142,15 @@ interface Found {
   otherName: string | undefined;
 }
 
-/** @internal Hits by relevance: one multiquery, and another for the fields of a heavy selection. */
+/**
+ * @internal Hits by relevance: one multiquery, and another for the fields of a heavy selection. IGDB's
+ * own `index` is asked when no name holds every word.
+ */
 export async function ranked(
-  endpoints: SearchEndpoints,
+  endpoints: Tables,
   search: Search,
   execute: ExecuteOptions,
+  index?: QueryOf<"search">,
 ): Promise<SearchHit[]> {
   const { words, kinds, select, limit, where, whereOfRows, whereLeftOut, alternativeTitles } = search;
   const batch = { ...execute, batch: true };
@@ -224,10 +227,10 @@ export async function ranked(
       ];
     }),
   );
-  if (found.size === 0 && words.length > 1 && alternativeTitles) {
+  if (index && found.size === 0 && words.length > 1 && alternativeTitles) {
     // No name holds every word, but those of one game may together: "zelda botw".
     const typed = { ...search, term: sent(words).join(" ") };
-    const rows = await readIndex(endpoints.search, typed, fieldsOf, MAX_LIMIT, execute);
+    const rows = await readIndex(index, typed, fieldsOf, MAX_LIMIT, execute);
     for (const { kind, row, name, otherNames = "" } of rows) keep(kind, row, `${name} ${otherNames}`);
   }
 

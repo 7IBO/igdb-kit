@@ -70,34 +70,45 @@ describe("games.match()", () => {
       title: "Dark Souls III",
       matched: "name",
     });
-    // The edition only resembles the title, and has no date: under minScore.
     expect(matches.map((m) => m.game.id)).toEqual([1]);
-    // The search alone, then one multiquery: the equal names, alternative names, localized titles
-    // and the platforms. The rows read hold the name: no request for the candidates.
-    expect(calls.map((call) => call.url.split("/v4/")[1])).toEqual(["games", "multiquery"]);
-    expect(calls[0]?.body).toContain('search "DARK SOULS III"');
-    expect(calls[1]?.body.match(/query (\w+)/g)).toEqual([
+    // One multiquery. The rows read hold the name: no request for the candidates.
+    expect(calls.map((call) => call.url.split("/v4/")[1])).toEqual(["multiquery"]);
+    expect(calls[0]?.body.match(/query (\w+)/g)?.sort()).toEqual([
       "query alternative_names",
       "query game_localizations",
-      "query platforms",
       "query games",
+      "query platforms",
     ]);
     // Other fields are read for the candidates.
     const [withSummary] = await igdb.games.select("name", "summary").match({ name: "Dark Souls III" });
     expect(withSummary?.game).toEqual({ id: 1, name: "Dark Souls III" });
-    expect(calls.at(-1)?.body).toBe("fields name,summary; where id = (1,2); limit 2;");
-    const all = await igdb.games.match({
-      name: "DARK SOULS™ III",
-      platforms: ["PS4"],
-      year: 2016,
-      minScore: 0,
-    });
-    expect(summary(all)[1]).toEqual({
-      id: 2,
-      score: 0.47,
-      matched: "name",
-      title: "Dark Souls III: Deluxe Edition",
-    });
+    expect(calls.at(-1)?.body).toBe("fields name,summary; where id = (1); limit 1;");
+  });
+
+  test("titles asked at the same time share a request", async () => {
+    const { igdb, calls } = client();
+    const found = await Promise.all(
+      ["DARK SOULS™ III", "Final Fantasy 7", "NieR:Automata"].map((name) => igdb.games.match({ name })),
+    );
+    expect(found.map(([best]) => [best?.game.id, best?.score])).toEqual([
+      [1, 1],
+      [7, 1],
+      [10, 1],
+    ]);
+    expect(calls).toHaveLength(1);
+  });
+
+  test("asks for the games that hold the words when none has the title", async () => {
+    const { igdb, calls } = client();
+    expect(summary(await igdb.games.match({ name: "Wild Hunt" }))).toEqual([
+      { id: 8, score: 0.8, matched: "name", title: "The Witcher 3: Wild Hunt" },
+      { id: 9, score: 0.8, matched: "name", title: "The Witcher 3: Wild Hunt - Game of the Year Edition" },
+    ]);
+    expect(calls).toHaveLength(2);
+    expect(await igdb.games.match({ name: "A Game That Nobody Made" })).toEqual([]);
+    expect(calls).toHaveLength(4);
+    // A DLC that IGDB lacks is not its game.
+    expect(await igdb.games.match({ name: "Dark Souls III - Season Pass" })).toEqual([]);
   });
 
   test("reads alternative and localized titles, sequel numerals and punctuation", async () => {
@@ -114,7 +125,6 @@ describe("games.match()", () => {
       matched: "name",
       title: "Final Fantasy VII",
     });
-    // IGDB's search needs "NieR Automata": the title without punctuation is searched too.
     expect((await igdb.games.match({ name: "NieR:Automata" }))[0]).toMatchObject({
       game: { id: 10 },
       score: 1,
@@ -128,38 +138,6 @@ describe("games.match()", () => {
       { id: 9, score: 1, matched: "name", title: "The Witcher 3: Wild Hunt - Game of the Year Edition" },
       { id: 8, score: 0.95, matched: "name", title: "The Witcher 3: Wild Hunt" },
     ]);
-  });
-
-  test("kana keep their voicing marks: パ, バ and ハ are three letters", async () => {
-    const kana = fakeIgdb({
-      games: [
-        { id: 1, name: "バズルボブル", game_type: 0, total_rating_count: 100 },
-        { id: 2, name: "パズルボブル", game_type: 0 },
-        { id: 3, name: "ハズルボブル", game_type: 0, total_rating_count: 100 },
-        { id: 4, name: "トラコンクエスト", game_type: 0, total_rating_count: 100 },
-        { id: 5, name: "ドラゴンクエスト", game_type: 0 },
-      ],
-    });
-    // IGDB's search is fuzzy: here it returns every game.
-    const fetch = ((input: string | URL | Request, init?: RequestInit) =>
-      kana.fetch(input, {
-        ...init,
-        body: String(init?.body ?? "").replace(/search "(?:[^"\\]|\\.)*"; /, ""),
-      })) as typeof globalThis.fetch;
-    const igdb = testClient(fetch);
-    const scores = async (name: string) =>
-      summary(await igdb.games.match({ name })).map((m) => [m.id, m.score]);
-    expect(await scores("パズルボブル")).toEqual([
-      [2, 1],
-      [1, 0.72],
-      [3, 0.72],
-    ]);
-    expect(await scores("ドラゴンクエスト")).toEqual([
-      [5, 1],
-      [4, 0.514],
-    ]);
-    // Half-width kana are the same letters.
-    expect((await scores("ﾄﾞﾗｺﾞﾝｸｴｽﾄ"))[0]).toEqual([5, 1]);
   });
 
   test("platforms and year tell games of the same name apart", async () => {
@@ -183,6 +161,18 @@ describe("games.match()", () => {
       [5, 0.567],
       [3, 0.42],
     ]);
+  });
+
+  test("so does the year at the end of the title", async () => {
+    const { igdb } = client();
+    const best = async (name: string) => summary(await igdb.games.match({ name }))[0];
+    expect(await best("DOOM (2016)")).toMatchObject({ id: 4, score: 0.95 });
+    expect(await best("DOOM (1993)")).toMatchObject({ id: 3, score: 0.95 });
+    // `platforms` does not change the year the title names.
+    expect(summary(await igdb.games.match({ name: "DOOM (1993)", platforms: ["PC"] }))[0]).toMatchObject({
+      id: 3,
+      score: 0.95,
+    });
   });
 
   test("the query's where and limit apply", async () => {

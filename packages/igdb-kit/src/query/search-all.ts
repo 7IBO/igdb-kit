@@ -1,9 +1,9 @@
 import { PayloadTooLargeError, QueryError } from "../core/errors";
 import type { Character, Collection, Game, Platform, Theme } from "../generated/schema";
 import { onGame } from "./on-game";
-import { type ExecuteOptions, endpointEntity, MAX_LIMIT, validatePath } from "./query";
+import { type ExecuteOptions, endpointEntity, MAX_LIMIT, type QueryOf, validatePath } from "./query";
 import { inIGDBsOrder } from "./search-index";
-import { KINDS, ranked, type Search, type SearchEndpoints } from "./search-ranked";
+import { KINDS, ranked, type Search, type Tables } from "./search-ranked";
 import { wordsOf } from "./search-words";
 import type { Task } from "./task";
 import type { FieldPath, Prettify, SelectResult } from "./types";
@@ -114,7 +114,7 @@ export type SearchAll = <
 
 /** @internal Runs `searchAll()` on the client's endpoints. */
 export async function searchAll(
-  endpoints: SearchEndpoints,
+  endpoints: Tables & { search: QueryOf<"search"> },
   term: string,
   options: SearchAllOptions & { select?: Partial<Record<SearchKind, readonly string[]>> } = {},
   execute: ExecuteOptions = {},
@@ -173,9 +173,9 @@ export async function searchAll(
   };
   if (order === "igdb") return inIGDBsOrder(endpoints.search, search, execute);
   try {
-    return await ranked(endpoints, search, execute);
+    return await ranked(endpoints, search, execute, endpoints.search);
   } catch (error) {
     if (!(error instanceof PayloadTooLargeError)) throw error;
-    return ranked(endpoints, { ...search, hitsAlone: true }, execute);
+    return ranked(endpoints, { ...search, hitsAlone: true }, execute, endpoints.search);
   }
 }
