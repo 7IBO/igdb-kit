@@ -1,6 +1,6 @@
 declare global {
   interface Window {
-    /** Presses the button that `holdClicks` kept, and lets the next ones through. */
+    /** Presses what `holdClicks` kept, in the same order, and lets the next clicks through. */
     releaseClicks?: () => void;
   }
 }
@@ -12,8 +12,8 @@ declare global {
  * nothing but the browser.
  */
 export function holdClicks() {
-  let held: HTMLElement | null = null;
-  let [at, rank] = [0, 0];
+  // The last button pressed, and the last tab of each group: Apicalypse, then Try it, are both answered.
+  const held = new Map<Element | null, { button: HTMLElement; at: number; rank: number }>();
   const name = (b: HTMLElement) => b.getAttribute("aria-label") || b.textContent;
   const alike = (b: HTMLElement) =>
     [...document.querySelectorAll("button")].filter((other) => name(other) === name(b));
@@ -21,22 +21,23 @@ export function holdClicks() {
   const hold = (e: Event) => {
     const button = (e.target as Element).closest?.("button");
     if (!button) return;
+    const group = button.getAttribute("role") === "radio" ? button.parentElement : null;
     // Pressed twice, it is answered once.
-    held = e.type === "click" ? button : null;
-    if (!held) return;
+    held.delete(group);
+    if (e.type !== "click") return;
     e.stopImmediatePropagation();
-    at = e.timeStamp;
-    rank = alike(held).indexOf(button);
+    held.set(group, { button, at: e.timeStamp, rank: alike(button).indexOf(button) });
   };
   addEventListener("pointerdown", hold, { capture: true, signal: stop.signal });
   addEventListener("click", hold, { capture: true, signal: stop.signal });
   window.releaseClicks = () => {
     stop.abort();
-    // Five seconds later the reader has gone on: a menu that opens then is a surprise.
-    if (!held || performance.now() - at > 5000) return;
-    // On a phone, React has drawn again the buttons that open a sheet.
-    const button = held.isConnected ? held : alike(held)[rank];
-    held = null;
-    button?.click();
+    for (const { button, at, rank } of held.values()) {
+      // Five seconds later the reader has gone on: a menu that opens then is a surprise.
+      if (performance.now() - at > 5000) continue;
+      // On a phone, React has drawn again the buttons that open a sheet.
+      (button.isConnected ? button : alike(button)[rank])?.click();
+    }
+    held.clear();
   };
 }
