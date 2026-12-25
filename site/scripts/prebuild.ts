@@ -1,11 +1,14 @@
 // Writes the files the browser reads on demand: the whole schema (for linked
 // fields in select) and the reference tables shipped with igdb-kit.
 
+import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import tables from "../../packages/igdb-kit/codegen/reference-tables.json";
 import { functions } from "../../packages/igdb-kit/scripts/functions/read.ts";
 import { createLabels, en } from "../../packages/igdb-kit/src/i18n/index.ts";
+import { imageUrl } from "../../packages/igdb-kit/src/images.ts";
+import { twenty } from "../data/compared.json";
 import { ordered } from "../lib/order.ts";
 import { allEndpoints, USED } from "../lib/schema.ts";
 import { az, rowLabel } from "../lib/tables.ts";
@@ -89,6 +92,23 @@ const time = await fetch("https://registry.npmjs.org/igdb-kit", {
   .then(async (r) => ((await r.json()) as { time?: Record<string, string> }).time ?? {})
   .catch(() => ({}));
 await writeFile(`${pub}npm.json`, JSON.stringify(time));
+
+// The pictures of the comparison page (lib/covers.ts), served by the docs:
+// loaded from IGDB, they would tell it who opens the page. They are not ours to
+// publish with the code, so each build asks for them. Without the network, the
+// page draws them full and plain.
+await mkdir(`${pub}covers`, { recursive: true });
+await Promise.all(
+  twenty.map(async (id) => {
+    const file = `${pub}covers/${id}.jpg`;
+    if (existsSync(file)) return;
+    const res = await fetch(imageUrl(id, "cover_small"), { signal: AbortSignal.timeout(5000) }).catch(
+      () => null,
+    );
+    if (res?.ok) await writeFile(file, new Uint8Array(await res.arrayBuffer()));
+  }),
+);
+
 const fns = functions();
 if (!fns.length) throw new Error("No function read from igdb-kit's source: its pages would be empty");
 await writeFile(`${pub}functions.json`, JSON.stringify(fns));

@@ -13,6 +13,7 @@ import {
   rowsOf,
 } from "../scripts/compared/tables.ts";
 import { codeErrors } from "../scripts/guide-app.ts";
+import { COVERS, covers } from "./covers";
 import { guideText } from "./guides";
 import { writtenWith } from "./ways";
 
@@ -33,11 +34,24 @@ test("the table under each need holds what its codes sent and gave", () => {
   expect(compared).toContain(`Each code ran ${WORDS[ran.times]} times.`);
 });
 
-test("the first need takes the same time each way", () => {
+test("the figure draws the covers of a run that the table counts", () => {
+  const { ways, rows } = needs.find(({ need }) => need === "Twenty covers at once") ?? { ways: [], rows: [] };
+  const { runs } = ran.needs["Twenty covers at once"] ?? { runs: {} };
+  const shelves = covers().split("<p>").slice(1);
+  expect([ran.twenty.length, shelves.length]).toEqual([20, ways.length]);
+  for (const [i, { name }] of ways.entries()) {
+    const { covers: [least, most] = [0, 0], missing = [] } = runs[name] ?? {};
+    const came = ran.twenty.filter((id) => !missing.includes(id)).length;
+    expect(came).toBeWithin(least, most + 1);
+    expect(shelves[i]).toStartWith(`<b>${name}</b> ${came} covers</p>`);
+    expect(shelves[i]?.match(/<span class="none">/g)?.length ?? 0).toBe(20 - came);
+  }
+  expect(compared).toContain(`| ${rows.at(-1)?.join(" | ")} |\n\n${COVERS}\n`);
+});
+
+test("the first need takes the same time each way: no code adds a tenth of a second to IGDB's own", () => {
   const [first] = Object.values(ran.needs);
-  const ms = Object.values(first?.runs ?? {}).map((one) => one.ms ?? 0);
-  // Nobody sees a tenth of a second.
-  expect([ms.length, Math.max(...ms) - Math.min(...ms) < 100]).toEqual([3, true]);
+  expect(Object.values(first?.runs ?? {}).map(({ adds = 100 }) => adds < 100)).toEqual([true, true, true]);
 });
 
 test("the lines of a cache by hand are counted", () => {
@@ -95,9 +109,13 @@ test("each of the thirteen mistakes gets what its row says", () => {
     else for (const words of quoted(editor).filter((w) => /\s/.test(w))) expect(ran.editor).toContain(words);
     expect([code, sent.startsWith("Refused: ")]).toEqual([code, !ran.igdb.startsWith("200 ")]);
     if (sent.startsWith("Refused: ")) expect(ran.igdb).toContain(quoted(sent)[0] ?? "");
+    // Said in round words: IGDB has more games each day.
     const numbers = [...sent.replace("PlayStation 5", "").matchAll(/\b\d[\d,]*\b/g)].map(([n]) => n);
-    const counts = [ran.igdb, ran.meant].map((said) => Number(/"count":(\d+)/.exec(said ?? "")?.[1]));
-    expect(numbers.map((n) => Number(n.replaceAll(",", "")))).toEqual(counts.slice(0, numbers.length));
+    const counts = [ran.igdb, ran.meant].flatMap((said) => /"count":(\d+)/.exec(said ?? "")?.[1] ?? []);
+    const near = numbers.map(
+      (n, i) => Math.abs(Number(n.replaceAll(",", "")) / Number(counts[i]) - 1) < 0.05,
+    );
+    expect([code, near]).toEqual([code, counts.map(() => true)]);
   }
 });
 

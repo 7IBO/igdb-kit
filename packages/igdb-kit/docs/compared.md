@@ -118,8 +118,10 @@ const games = await Promise.allSettled(ids.map(cover));
 | | Requests | Refused | Covers |
 |---|---|---|---|
 | **igdb-kit** | 2 | 0 | 20 |
-| **fetch** | 20 | 3 to 11 | 9 to 17 |
-| **igdb-api-node** | 20 | 3 to 11 | 9 to 17 |
+| **fetch** | 20 | 5 to 8 | 12 to 15 |
+| **igdb-api-node** | 20 | 5 to 8 | 12 to 15 |
+
+<!-- covers -->
 
 igdb-kit puts the queries started together in one request, ten at a time. By hand, gather the twenty ids first and ask for them in one query. Each code ran three times. What IGDB refuses changes from one run to the next, not with the client: those that send twenty requests at once share one range.
 
@@ -216,10 +218,10 @@ Five other clients of npm with a version since 2025, each used as its README sho
 |---|---|---|---|---|
 | igdb-kit | 0.13.1, Dec 2026 | 10 of 13 | 20, with 2 requests in 0.2 s | 37 KB |
 | [@liry24/igdb](https://www.npmjs.com/package/@liry24/igdb) | 4.5.2, Dec 2026 | 8 of 13 | 20, with 20 requests in 4.2 s | 8 KB |
-| [@phalcode/ts-igdb-client](https://www.npmjs.com/package/@phalcode/ts-igdb-client) | 1.0.31, Jun 2026 | 7 of 13 | 9 to 17, with 20 requests in 0.2 s | 74 KB |
+| [@phalcode/ts-igdb-client](https://www.npmjs.com/package/@phalcode/ts-igdb-client) | 1.0.31, Jun 2026 | 7 of 13 | 12 to 15, with 20 requests in 0.2 s | 74 KB |
 | [@api-wrappers/igdb-wrapper](https://www.npmjs.com/package/@api-wrappers/igdb-wrapper) | 1.1.1, Aug 2026 | 5 of 13 | 20, with 20 requests in 4.9 s | 10 KB |
-| [@carlosnc/igdb-sdk](https://www.npmjs.com/package/@carlosnc/igdb-sdk) | 0.1.1, May 2026 | 4 of 13 | 19 to 20, with 34 to 35 requests in 2.1 s | 3 KB |
-| [igdb-api-node](https://www.npmjs.com/package/igdb-api-node) | 6.0.5, Feb 2025 | 0 of 13 | 9 to 17, with 20 requests in 0.2 s | 85 KB |
+| [@carlosnc/igdb-sdk](https://www.npmjs.com/package/@carlosnc/igdb-sdk) | 0.1.1, May 2026 | 4 of 13 | 20, with 32 to 36 requests in 2.1 s | 3 KB |
+| [igdb-api-node](https://www.npmjs.com/package/igdb-api-node) | 6.0.5, Feb 2025 | 0 of 13 | 12 to 15, with 20 requests in 0.2 s | 85 KB |
 
 The two slowest keep to IGDB's four requests a second. Four of the five can also put several queries in one request, when you write it that way.
 

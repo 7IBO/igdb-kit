@@ -43,9 +43,9 @@ Easy to make, and tried on 25 December 2026. The editor underlines ten of them, 
 | `.select("cover.imageid")` | No field of a cover has this name | Refused: `Invalid field name: 'cover.imageid'` |
 | `.select("category")` | No field has this name: IGDB replaced it | The games without it, no error |
 | `game.summary`, without selecting it | The answer does not hold it | The games without it, no error |
-| `game.cover.image_id` | `'game.cover' is possibly 'undefined'` | 60,959 games have no cover: the page breaks on them |
+| `game.cover.image_id` | `'game.cover' is possibly 'undefined'` | Over 60,000 games have no cover: the page breaks on them |
 | `g.rating.gte("90")` | A number is expected | Refused: `Syntax Error` |
-| `g.platforms.eq(Platform.PlayStation5)` | A list takes `any()`, `all()` or `none()` | The 393 games on PlayStation 5 alone, out of 15,198 |
+| `g.platforms.eq(Platform.PlayStation5)` | A list takes `any()`, `all()` or `none()` | Some 400 games, on PlayStation 5 alone, out of 15,000 |
 | `.sort("cover.image_id")` | Not a field that sorts | Games in no order, no error |
 | `g.platforms.any(99999)` | Nothing, and it leaves. A wrong name, such as `Platform.PS5`, is underlined | No game, no error |
 | `igdb.game` | `Did you mean 'games'?` | Refused: `Endpoint POST /game not found` |

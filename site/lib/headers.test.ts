@@ -8,7 +8,10 @@ import { textHeaders } from "./site";
 
 test("every page says what it may load, and refuses to be framed", async () => {
   const [every, ...others] = (await config.headers?.()) ?? [];
-  expect(others).toEqual([]);
+  // The rule of a file adds to them, and changes none.
+  const names = ({ headers = [] }: { headers?: { key: string }[] } = {}) =>
+    headers.map((h) => h.key.toLowerCase());
+  expect(others.flatMap(names).filter((name) => names(every).includes(name))).toEqual([]);
   expect(every?.source).toBe("/:path*");
   const said = Object.fromEntries((every?.headers ?? []).map((h) => [h.key, h.value]));
   expect(said).toMatchObject({ "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff" });
