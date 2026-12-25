@@ -74,7 +74,7 @@ export function cuts(html: string, lang: string) {
     .replace(END, (end: string, at: number) => {
       // A number goes alone after a name that leaves it no room.
       const [name = ""] = /(?:\??\.)?[^\s.]*$/.exec(textOf(html.slice(0, at))) ?? [];
-      const fits = !/\w/.test(textOf(end)) || name.length + textOf(end).length <= left;
+      const fits = !/[\p{L}\p{N}_]/u.test(textOf(end)) || name.length + textOf(end).length <= left;
       return fits ? `<span class="nb">${end}</span>` : end;
     })
     .replace(/=(?:<\/span>)?(?=[$\w])/g, "$&<wbr>");

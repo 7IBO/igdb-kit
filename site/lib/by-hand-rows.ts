@@ -141,7 +141,7 @@ known ? { hastily, normally, completely, count } : null;`),
   "fn-timeToBeat": times(`
 type Times = { hastily?: number; normally?: number; completely?: number };
 const [row] = (await res.json()) as Times[];
-const seconds = row?.normally ?? row?.hastily ?? row?.completely ?? 0;
+const seconds = row?.normally || row?.hastily || row?.completely || 0;
 const minutes = Math.max(1, Math.round(seconds / 60));
 const hours = seconds / 3600;
 // Half an hour counts under ten hours.

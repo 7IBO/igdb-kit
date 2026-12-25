@@ -242,7 +242,7 @@ export const MAIN_GAMES =
   "game_type = (0,2,4,8,9,10,11) & version_parent = null & themes != (42) & (game_status = null | game_status != (5,6,7))";
 export const MORE = "IGDB gives 500 rows at most. igdb-kit reads the next ones too";
 export const WORDS =
-  "IGDB has no word for an edition. Its words are for display, such as Pack / Addon. igdb-kit's are ones TypeScript knows: edition, pack, dlc";
+  "IGDB has no game type for an edition. Its words are for display, such as Pack / Addon. igdb-kit's are ones TypeScript knows: edition, pack, dlc";
 /** A list of ids that an earlier line makes can have none. */
 export const NONE = "IGDB refuses an empty list. igdb-kit sends nothing then";
 

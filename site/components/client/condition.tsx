@@ -18,7 +18,7 @@ import {
   valuesFor,
   valueText,
 } from "@/lib/ops";
-import { type Cond, type Op, typeHint } from "@/lib/query";
+import { type Cond, LONGEST, type Op, typeHint } from "@/lib/query";
 import { singular } from "@/lib/singular";
 import { Breaks } from "../breaks";
 import { control, fieldMenu } from "../ui/menu";
@@ -124,6 +124,7 @@ function ValueEditor({
         }
         // A phone's keyboard of digits has no comma.
         inputMode={ids && !isList(c.op) ? "numeric" : undefined}
+        maxLength={ids || isList(c.op) ? undefined : LONGEST}
         defaultValue={ids || isList(c.op) ? joinList(c.values) : c.values[0]}
         onChange={(e) => {
           const typed = ids || isList(c.op) ? splitList(e.target.value) : [e.target.value];

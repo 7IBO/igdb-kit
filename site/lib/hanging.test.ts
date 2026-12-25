@@ -70,18 +70,19 @@ test("a line of code is cut where a reader would cut it", async () => {
 test("the codes of a search are drawn at each key, whatever its signs", () => {
   // A pattern that goes back over the same signs takes twice the time with each one more: hours at 40.
   const at = (path: string) => fieldOf("games", path);
-  const lengths = [...Array.from({ length: 20 }, (_, i) => 2 * i + 2), 193];
+  const counts = [...Array.from({ length: 20 }, (_, i) => 2 * i + 2), 193];
   const slow: string[] = [];
-  for (const sign of ["-", " -", "Г", "Г ", "1", "(1,", "[1,", ".a", "a_", "&", "<", "$", "\\", "`", '"'])
-    for (const length of lengths) {
-      const q = { ...opening("games"), search: `zelda (${sign.repeat(length).slice(0, length)}` };
+  for (const sign of ["-", " -", "Г", "Г ", "1", "1,", ".a", "a_", "&", "<", "$", "\\", "`", '"'])
+    for (const count of counts) {
+      // With a limit of one digit, a line ends on a short number, after all that is typed.
+      const q = { ...opening("games"), limit: 5, search: `zelda (${sign.repeat(count).slice(0, 193)}` };
       const body = apicalypse(q, at);
       const from = performance.now();
       for (const code of [kitCode(q, at, () => null), fetchCode(q, body)]) hanging(code, "ts");
       hanging(body, "apicalypse");
       hanging(curlCode(q, body), "sh");
       if (performance.now() - from < 500) continue;
-      slow.push(`${length} characters of ${sign}`);
+      slow.push(`${count} times ${sign}`);
       break;
     }
   expect(slow).toEqual([]);
