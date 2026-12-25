@@ -1,7 +1,7 @@
 import { QueryError } from "../core/errors";
-import type { EndpointName } from "../generated/schema";
 import { type DateInput, dateMillis } from "./dates";
-import type { ExecuteOptions, Query } from "./query";
+import type { RowsOfGames } from "./on-game";
+import { type ExecuteOptions, tooHeavy } from "./query";
 import {
   NOT_RELEASED_STATUSES,
   type ReleaseDetails,
@@ -122,16 +122,14 @@ const WORLDWIDE = 8;
 
 /**
  * @internal The calendar of releases in a window, one entry per game. The matching `release_dates`
- * are counted and read with the first page, then the other pages together.
+ * are counted and read with the first page, then the other pages together: with their games while
+ * these pages fit in one request, else with their ids, and the games not seen yet are read after.
  */
 export async function releaseCalendar<R>(
-  /** `release_dates` with `RELEASE_FIELDS` selected and sorted by id, each with its game or its id. */
-  releaseDates: Query<EndpointName, ReleaseRow>,
-  /**
-   * The games these ids name that pass the caller's filter, with its selected fields; `undefined`
-   * when each release date comes with its game, already filtered.
-   */
-  findGames: ((ids: number[]) => Promise<R[]>) | undefined,
+  /** `release_dates` with `RELEASE_FIELDS` selected and sorted by id. */
+  releaseDates: RowsOfGames<ReleaseRow>,
+  /** The games these ids name that pass the caller's filter, with its selected fields. */
+  findGames: (ids: number[]) => Promise<R[]>,
   options: ReleasesOptions,
   execute: ExecuteOptions,
 ): Promise<ReleaseCalendarEntry<R>[]> {
@@ -157,28 +155,35 @@ export async function releaseCalendar<R>(
     precision,
     match,
   });
-  const query = releaseDates.where(where);
+  const dates = releaseDates.rows.where(where);
+  let withGames = releaseDates.withGames?.where(where);
+  const readPage = async (index: number) => {
+    const page = { limit: PAGE, offset: index * PAGE || undefined };
+    if (withGames !== undefined) {
+      const halvable = withGames.halvableAt(PAGE);
+      try {
+        return await withGames.with({ ...page, halvable }).execute(execute);
+      } catch (error) {
+        if (!tooHeavy(error, halvable)) throw error;
+        withGames = undefined;
+      }
+    }
+    return dates.with(page).execute(execute);
+  };
 
-  const [total, first] = await Promise.all([
-    query.count().execute(execute),
-    query.limit(PAGE).execute(execute),
-  ]);
+  const [total, first] = await Promise.all([dates.count().execute(execute), readPage(0)]);
   if (total > maxRows) {
     throw new QueryError(
       `${total} release dates match, more than maxRows (${maxRows}): narrow the window or raise maxRows`,
     );
   }
-  const rest = await Promise.all(
-    Array.from({ length: Math.max(0, Math.ceil(total / PAGE) - 1) }, (_, i) =>
-      query
-        .limit(PAGE)
-        .offset((i + 1) * PAGE)
-        .execute(execute),
-    ),
-  );
+  const left = Math.max(0, Math.ceil(total / PAGE) - 1);
+  // The first page has just told what a date weighs with its game.
+  if (!withGames?.fitsOneRequest(left * PAGE)) withGames = undefined;
+  const rest = await Promise.all(Array.from({ length: left }, (_, i) => readPage(i + 1)));
 
   const byGame = new Map<number, CalendarRelease[]>();
-  const withDates = new Map<number, R>();
+  const games = new Map<number, R>();
   const seen = new Set<number>();
   for (const row of [first, ...rest].flat()) {
     if (seen.has(row.id) || row.game === undefined) continue;
@@ -186,18 +191,14 @@ export async function releaseCalendar<R>(
     const release = toCalendarRelease(row);
     if (!precision.includes(release.precision) || !inWindow(release, window, match)) continue;
     const id = typeof row.game === "number" ? row.game : row.game.id;
-    if (typeof row.game !== "number" && !withDates.has(id)) withDates.set(id, row.game as R);
+    if (typeof row.game !== "number") games.set(id, row.game as R);
     const releases = byGame.get(id) ?? [];
     releases.push(release);
     byGame.set(id, releases);
   }
-  const games =
-    findGames === undefined
-      ? [...withDates.values()]
-      : byGame.size > 0
-        ? await findGames([...byGame.keys()])
-        : [];
-  const entries = games.map((game) => {
+  const missing = [...byGame.keys()].filter((id) => !games.has(id));
+  const found = missing.length > 0 ? await findGames(missing) : [];
+  const entries = [...games.values(), ...found].map((game) => {
     const releases = (byGame.get((game as { id: number }).id) ?? []).sort(byDate);
     const release = [...releases].sort(
       (a, b) => ORDER[a.precision] - ORDER[b.precision] || byDate(a, b),

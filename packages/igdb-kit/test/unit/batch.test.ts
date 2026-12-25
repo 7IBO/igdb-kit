@@ -138,7 +138,7 @@ describe("automatic batching", () => {
     const igdb = testClient(mock.fetch);
     const ids = Array.from({ length: 300 }, (_, i) => i + 1);
     const { games, total } = await igdb.batch({
-      games: igdb.games.findByIds(ids),
+      games: igdb.games.select("*", "cover.*").findByIds(ids),
       total: igdb.games.count(),
     });
     expect(games.map((g) => g.id)).toEqual(ids);

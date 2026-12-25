@@ -109,11 +109,43 @@ describe("findByExternalIds()", () => {
     expect(games).toContain("id = (2,3)");
   });
 
+  test("no id is no game, asked of nobody", async () => {
+    const mock = api();
+    const games = testClient(mock.fetch).games.where((g) => g.publishedBy("Nintendo"));
+    expect((await games.findByExternalIds(ExternalGameSource.Steam, [])).size).toBe(0);
+    await expect(games.findByExternalIds(-1, []).execute()).rejects.toThrow("Invalid id: -1");
+    expect(mock.calls).toEqual([]);
+  });
+
+  test("cache() finds the same question again, whichever part of the products came first", async () => {
+    const { fetch, calls } = api();
+    let sent = 0;
+    // The first request comes back last.
+    const late = (async (...args: Parameters<typeof fetch>) => {
+      const answer = await fetch(...args);
+      if (!String(args[0]).includes("twitch") && sent++ === 0) await Bun.sleep(20);
+      return answer;
+    }) as typeof fetch;
+    const games = testClient(late, { autoBatch: false })
+      .games.select("name", "summary")
+      .exclude("summary")
+      .cache(60_000);
+    const uids = Array.from({ length: 200 }, (_, i) => String(1100 + i));
+    const first = await games.findByExternalIds(ExternalGameSource.Steam, uids);
+    expect([...first.keys()]).toEqual(uids);
+    expect(calls).toHaveLength(3);
+    expect(await games.findByExternalIds(ExternalGameSource.Steam, uids)).toEqual(first);
+    expect(calls).toHaveLength(3);
+  });
+
   test("splits long id lists, sent together", async () => {
     const mock = api();
     const igdb = testClient(mock.fetch);
     const uids = Array.from({ length: 1000 }, (_, i) => String(1001 + i));
-    const games = await igdb.games.select("name").findByExternalIds(ExternalGameSource.Steam, uids);
+    // Two kilobytes a product before any answer: ten full pages would not fit in one request.
+    const games = await igdb.games
+      .select("name", "cover.image_id", "platforms.name")
+      .findByExternalIds(ExternalGameSource.Steam, uids);
     expect(games.size).toBe(999);
     const lookups = mock.calls.flatMap((c) => [...c.body.matchAll(/uid = \(/g)]);
     expect(lookups).toHaveLength(10);

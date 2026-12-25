@@ -81,7 +81,9 @@ A release date is a day, not an hour. Pass a text such as `"2027-01-01"`, which 
 
 ## What it costs
 
-One request for a month on one platform, or for a year of one publisher: `.where((g) => g.publishedBy("Nintendo"))`. Two for a month on every platform. Above 10,000 dates, `releases()` throws rather than give a part of them: read a year one month at a time.
+One request up to 500 dates, as for a month on PlayStation 5 or a year of one publisher. Two or three for a month on every platform, depending on the fields you select. Above 10,000 dates, `releases()` throws rather than give a part of them: read a year one month at a time.
+
+A name in the filter, as in `.where((g) => g.publishedBy("Nintendo"))`, takes one more request the first time: igdb-kit then keeps the id of the company for a day.
 
 ## Next
 

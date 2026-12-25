@@ -384,7 +384,7 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
     pageSize: (endpoint, fields) => {
       const rowBytes = batcher.sizes.rowBytes(endpoint, fields);
       const rows = Math.max(1, Math.min(MAX_LIMIT, Math.floor(pageBytes / rowBytes)));
-      return { rows, bytes: rows * rowBytes };
+      return { rows, bytes: rows * rowBytes, maxBytes: pageBytes };
     },
   };
 

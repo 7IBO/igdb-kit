@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { and, Language, or } from "../../src";
-import { onGame } from "../../src/query/on-game";
+import { onGame, rowsOfGames } from "../../src/query/on-game";
+import type { ReleaseRow } from "../../src/query/releases";
 import { mockFetch, testClient } from "./helpers";
 
 const games = testClient(mockFetch(() => Response.json([])).fetch).games;
@@ -11,8 +12,8 @@ const said = (filter: Filter) => games.where(filter).toApicalypse().slice("where
 describe("onGame()", () => {
   test("puts game. in front of each field, and leaves values as they are", () => {
     expect(onGame("rating >= 90")).toBe("game.rating >= 90");
-    expect(onGame('id = (1,2) & slug = "a & b = rating (1) \\" id"')).toBe(
-      'game.id = (1,2) & game.slug = "a & b = rating (1) \\" id"',
+    expect(onGame('rating = (1,2) & slug = "a & b = rating (1) \\" id"')).toBe(
+      'game.rating = (1,2) & game.slug = "a & b = rating (1) \\" id"',
     );
     expect(onGame('name ~ *"zelda"* | first_release_date < -86400')).toBe(
       'game.name ~ *"zelda"* | game.first_release_date < -86400',
@@ -20,6 +21,25 @@ describe("onGame()", () => {
     expect(onGame("platforms = [48,6] & platforms = {48} & cover != null")).toBe(
       "game.platforms = [48,6] & game.platforms = {48} & game.cover != null",
     );
+  });
+
+  test("keeps the rest of the text, so that IGDB refuses what it would have refused", () => {
+    // Without its spaces, a list whose comma is missing would name another game.
+    expect(onGame("platforms = (48 6)")).toBe("game.platforms = (48 6)");
+    expect(onGame("genres != (4 8)  &rating>=90")).toBe(
+      "(game.genres = null | game.genres != (4 8))  &game.rating>=90",
+    );
+    expect(onGame("rating >= 90 && themes = (1,)")).toBe("game.rating >= 90 && game.themes = (1,)");
+    expect(onGame(" rating = 1 ")).toBe(" game.rating = 1 ");
+  });
+
+  test("the game's id is the row's own game: IGDB ignores a filter on the id of a relation", () => {
+    expect(onGame("id = 1942 | id = (1,2)")).toBe("game = 1942 | game = (1,2)");
+    expect(onGame("id != (1,2) & id >= 300 & rating > 1")).toBe(
+      "game != (1,2) & game >= 300 & game.rating > 1",
+    );
+    expect(onGame("genres.id = 12")).toBeUndefined();
+    expect(onGame("parent_game.id != 1942")).toBeUndefined();
   });
 
   test("follows one relation of the game, where a != asks for a row that differs", () => {
@@ -77,11 +97,12 @@ describe("onGame()", () => {
       const there = onGame(where);
       // No field is left without the word, and taking it away again gives the filter back.
       expect(there?.replace(/"(?:[^"\\]|\\.)*"/g, "")).not.toMatch(
-        /(?<![\w.])(?!game\.|(?:null|true)\b)[a-z]/,
+        /(?<![\w.])(?!game(?:\.| )|(?:null|true)\b)[a-z]/,
       );
       const back = there
         ?.replace(/\((game\.\w+) = null \| \1 != ("(?:[^"\\]|\\.)*"|\([^)]*\)|[^)]*)\)/g, "$1 != $2")
-        .replace(/\bgame\.(?=[\w.]+ (?:[=~<>]|!=))/g, "");
+        .replace(/\bgame\.(?=[\w.]+ (?:[=~<>]|!=))/g, "")
+        .replace(/\bgame(?= (?:[=<>]|!=))/g, "id");
       expect(back).toBe(where);
     }
   });
@@ -97,8 +118,57 @@ describe("onGame()", () => {
       "rating != ",
       "platforms != (48",
       'name = "open',
+      "",
+      "  ",
     ]) {
       expect([where, onGame(where)]).toEqual([where, undefined]);
     }
+  });
+});
+
+describe("rowsOfGames()", () => {
+  const dates = testClient(mockFetch(() => Response.json([])).fetch).release_dates.select("human", "game");
+  const rowsOf = (query: Pick<typeof games, "state" | "pageRows">) => {
+    const { rows, withGames } = rowsOfGames<ReleaseRow>(dates as never, query);
+    return [rows.toApicalypse(), withGames?.toApicalypse()];
+  };
+
+  test("each row comes with its game as selected, of the games that pass", () => {
+    expect(rowsOf(games.select("name", "cover.image_id").where((g) => g.rating.gte(90)))).toEqual([
+      "fields human,game; where game.rating >= 90;",
+      "fields human,game.name,game.cover.image_id; where game.rating >= 90;",
+    ]);
+    expect(rowsOf(games)).toEqual(["fields human,game;", "fields human,game.id;"]);
+    expect(rowsOf(games.where(""))).toEqual(["fields human,game;", "fields human,game.id;"]);
+  });
+
+  test("the games are read on their own when the rows cannot carry them", () => {
+    const filtered = "fields human,game; where game.rating >= 90;";
+    const good = games.where((g) => g.rating.gte(90));
+    expect(rowsOf(good.select("name", "summary").exclude("summary"))).toEqual([filtered, undefined]);
+    expect(rowsOf(good.select("*", "cover.*", "videos.*"))).toEqual([filtered, undefined]);
+    expect(rowsOf(good.search("zelda"))).toEqual(["fields human,game;", undefined]);
+    expect(rowsOf(games.where((g) => g.involved_companies.company.country.eq(840)))).toEqual([
+      "fields human,game;",
+      undefined,
+    ]);
+    // A company's name becomes its id first.
+    expect(rowsOf(games.where((g) => g.publishedBy("Nintendo")))).toEqual(["fields human,game;", undefined]);
+  });
+
+  test("a long filter, or a long selection, is not repeated with every page of rows", () => {
+    const hidden = Array.from({ length: 400 }, (_, i) => 100_000 + i);
+    expect(rowsOf(games.where((g) => g.id.notIn(...hidden)))).toEqual(["fields human,game;", undefined]);
+    // Short on games, long with the word before each field.
+    const long = Array.from({ length: 120 }, () => "rating >= 90").join(" & ");
+    expect(rowsOf(games.where(long))).toEqual(["fields human,game;", undefined]);
+    // Light once igdb-kit has seen what these games weigh.
+    const { state } = games
+      .where("rating >= 90")
+      .with({ fields: Array.from({ length: 100 }, () => "alternative_names.comment") });
+    expect(rowsOf({ state, pageRows: () => 500 })).toEqual([
+      "fields human,game; where game.rating >= 90;",
+      undefined,
+    ]);
   });
 });

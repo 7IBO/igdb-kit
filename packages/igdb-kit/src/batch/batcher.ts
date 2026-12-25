@@ -25,10 +25,10 @@ const LONGEST_WAIT = 5;
 
 export interface BatcherOptions {
   /**
-   * Groups the queries started at the same time into multiqueries, 10 at most in each. Default
-   * true. A query IGDB refuses fails alone: its batch is cut to find it. Identical queries in
-   * flight are sent once, and rows asked for by id with the same fields (`findById()`,
-   * `findByIds()`) in one query. `search()` and `withCount()` always go alone.
+   * Groups the queries started at the same time into multiqueries, 10 at most in each. Those for
+   * rows by id (`findById()`, `findByIds()`) with the same fields and `where` become one query first.
+   * Default true. A query IGDB refuses fails alone: its batch is cut to find it. Identical queries
+   * in flight are sent once. `search()` and `withCount()` always go alone.
    */
   autoBatch?: boolean | undefined;
   /** How long to wait for more queries before sending a batch. Default 2 ms. */
@@ -328,7 +328,15 @@ export class Batcher {
   }
 
   private sendAll(entries: Entry[]): void {
-    for (const group of this.group(this.joinByIds(entries))) this.start(group);
+    let groups: Entry[][];
+    try {
+      groups = this.group(this.joinByIds(entries));
+    } catch (error) {
+      // A timer calls this: what it threw would stop the process and leave the queries pending.
+      for (const entry of entries) fail(entry, error);
+      return;
+    }
+    for (const group of groups) this.start(group);
   }
 
   private start(group: Entry[]): void {
@@ -341,7 +349,8 @@ export class Batcher {
   /** These entries, with those for rows by id that differ by their ids alone made one. */
   private joinByIds(entries: Entry[]): Entry[] {
     const joined: Entry[] = [];
-    const alike = new Map<string, { entries: Entry[]; ids: Set<number> }>();
+    const maxBody = Math.min(this.maxBodyBytes, MAX_BODY_BYTES);
+    const alike = new Map<string, { entries: Entry[]; ids: Set<number>; body: number }>();
     for (const entry of entries) {
       const { byIds, endpoint, fields } = entry.request;
       if (byIds === undefined || entry.signal.aborted) {
@@ -350,13 +359,19 @@ export class Batcher {
       }
       const rows = Math.min(this.maxRows, Math.floor(this.maxBytes / this.sizes.rowBytes(endpoint, fields)));
       const page = alike.get(byIds.like);
-      if (page && new Set([...page.ids, ...byIds.ids]).size <= rows) {
-        page.entries.push(entry);
-        for (const id of byIds.ids) page.ids.add(id);
-        continue;
+      if (page) {
+        const fresh = byIds.ids.filter((id) => !page.ids.has(id));
+        const body = fresh.reduce((bytes, id) => bytes + String(id).length + 1, page.body);
+        if (page.ids.size + fresh.length <= rows && body <= maxBody) {
+          page.entries.push(entry);
+          for (const id of fresh) page.ids.add(id);
+          page.body = body;
+          continue;
+        }
+        joined.push(this.joinedEntry(page.entries));
       }
-      if (page) joined.push(this.joinedEntry(page.entries));
-      alike.set(byIds.like, { entries: [entry], ids: new Set(byIds.ids) });
+      // One id becomes a list, and `limit 1` can become `limit 500`: a few bytes more.
+      alike.set(byIds.like, { entries: [entry], ids: new Set(byIds.ids), body: entry.blockBytes + 8 });
     }
     for (const page of alike.values()) joined.push(this.joinedEntry(page.entries));
     return joined;
@@ -376,7 +391,7 @@ export class Batcher {
       estimate: this.sizes.estimate(request),
       blockBytes: blockBytes(request),
       resolve: ({ data }) => {
-        const rows = new Map((Array.isArray(data) ? data : []).map((row) => [row.id, row]));
+        const rows = new Map((data as { id: number }[]).map((row) => [row.id, row]));
         for (const entry of entries)
           settle(entry, { data: idsOf(entry).flatMap((id) => rows.get(id) ?? []) });
       },
@@ -385,7 +400,7 @@ export class Batcher {
         if (accepted !== undefined && accepted < ids.length) {
           this.maxRows = Math.max(1, accepted);
           this.sendAll(entries);
-        } else if (tooHeavy(error, ids.length)) {
+        } else if (tooHeavy(error, request.halvable)) {
           const middle = Math.ceil(entries.length / 2);
           this.start([this.joinedEntry(entries.slice(0, middle))]);
           this.start([this.joinedEntry(entries.slice(middle))]);
@@ -419,9 +434,16 @@ export class Batcher {
       }
       throw error;
     }
-    if (Array.isArray(response.data) && response.bytes) {
-      this.sizes.learn(request, response.bytes, response.data.length);
+    const { data, bytes } = response;
+    if (request.kind === "count") return response;
+    if (!Array.isArray(data)) {
+      // A proxy or a gateway answering 200 with something of its own, for example.
+      throw new IGDBError(
+        `Response of ${request.path} is not a list of rows: ${JSON.stringify(data).slice(0, 100)}`,
+        { endpoint: request.path, query: request.body },
+      );
     }
+    if (bytes) this.sizes.learn(request, bytes, data.length);
     return response;
   }
 

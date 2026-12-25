@@ -94,7 +94,8 @@ describe("pages sized in bytes", () => {
       limit > 100 ? Response.json({ message: "Endpoint request timed out" }, { status: 504 }) : undefined,
     );
     const igdb = testClient(timedOut.fetch);
-    expect(await igdb.games.select("name").findByIds(range(1, 300))).toHaveLength(300);
+    // 7.5 KB a row before any answer: a light page that times out is retried instead.
+    expect(await igdb.games.select("*", "cover.*").findByIds(range(1, 300))).toHaveLength(300);
     // Each page once, with no retry, and no multiquery that would hold two halves.
     expect(limits(timedOut.calls)).toEqual([300, 150, 150, 75, 75, 75, 75]);
     expect(timedOut.calls.every((c) => c.url.endsWith("/games"))).toBe(true);
@@ -119,7 +120,7 @@ describe("pages sized in bytes", () => {
     // Pages above 100 rows never get an answer.
     const slow = games(1000, 30, (call, limit) => (limit > 100 ? noAnswer(call) : undefined));
     const igdb = testClient(slow.fetch, { attemptTimeoutMs: 50 });
-    expect(await igdb.games.select("name").findByIds(range(1, 300))).toHaveLength(300);
+    expect(await igdb.games.select("*", "cover.*").findByIds(range(1, 300))).toHaveLength(300);
     expect(limits(slow.calls)).toEqual([300, 150, 150, 75, 75, 75, 75]);
     expect(slow.calls.every((c) => c.url.endsWith("/games"))).toBe(true);
 
@@ -134,7 +135,7 @@ describe("pages sized in bytes", () => {
     // With no answer at all, pages under 100 rows are not halved again.
     const dead = games(300, 30, noAnswer);
     const error = await testClient(dead.fetch, { attemptTimeoutMs: 50, retryTimeoutMs: 1 })
-      .games.select("name")
+      .games.select("*", "cover.*")
       .findByIds(range(1, 300))
       .catch((e) => e);
     expect(error).toBeInstanceOf(NetworkError);

@@ -164,10 +164,11 @@ function gameReader<R>({ find, ids: all, light }: RankedGames<R>, execute: Execu
     async passing(ids: readonly number[], expected?: number): Promise<ReadonlySet<number>> {
       if (ids.length === 0) return new Set();
       if (light) return read(ids, expected);
-      const kept = await Promise.all(
-        chunk(ids, PAGE).map((some) => all.where(`id = (${some.join(",")})`).execute(execute)),
-      );
-      return new Set(kept.flat().map(idOf));
+      return new Set((await all.findByIds(ids).execute(execute)).map(idOf));
+    },
+    /** Reads these games now when they are light, to come with their rows rather than after them. */
+    async ahead(ids: readonly number[]): Promise<void> {
+      if (light) await read(ids);
     },
     /** These rows, in the same order, each with its game instead of its id. */
     async withGames<T extends { id: number }>(rows: readonly T[]): Promise<({ game: R } & Omit<T, "id">)[]> {
@@ -232,7 +233,9 @@ export async function popularGames<R>(
       }
     }
     const found = fresh.map((row) => row.id);
-    const kept = known ?? (await (filtered ? reader.passing : reader.read)(found, expected));
+    // With no filter and no offset, these rows are the page itself: its games are read, heavy or not.
+    const check = filtered || page.offset > 0 ? reader.passing : reader.read;
+    const kept = known ?? (await check(found, expected));
     ranked.push(...fresh.filter((row) => kept.has(row.id)));
   };
 
@@ -241,7 +244,8 @@ export async function popularGames<R>(
     // Half as many again as the matches found so far promise.
     const pages = Math.ceil((1.5 * (wanted - ranked.length) * scanned) / ranked.length / size);
     if (few && (known || scans > 0 || pages > PAGES_AT_ONCE)) {
-      ranked = await ownRows(rows, await allIds(ids, matches, execute), wanted, execute);
+      const all = await allIds(ids, matches, execute);
+      [ranked] = await Promise.all([ownRows(rows, all, wanted, execute), known && reader.ahead(all)]);
       ended = true;
       break;
     }
@@ -420,7 +424,7 @@ export async function weightedPopular<R>(
       else offsets.set(type, offset + PAGE);
     });
     if (matches !== undefined && matches.total <= PAGE) {
-      await scoreOthers(matches);
+      await Promise.all([scoreOthers(matches), reader.ahead(matches.first)]);
       return pageOf();
     }
 

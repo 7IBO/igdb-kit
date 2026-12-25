@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { and, NotFoundError, or } from "../../src";
+import { and, NotFoundError, or, QueryError } from "../../src";
 import { type Call, mockFetch, testClient } from "./helpers";
 
 /** Companies by lowercased name, as IGDB's `name ~ "..."` matches them. */
@@ -43,6 +43,20 @@ function api() {
 const gameCalls = (calls: Call[]) => calls.filter((c) => /\/games(\/count)?$/.test(c.url));
 
 describe("company names in developedBy() and publishedBy()", () => {
+  test("too many ids for one request are refused before they leave", async () => {
+    // Twelve names of 500 companies each: 42 KB once they are ids.
+    const names = Array.from({ length: 12 }, (_, i) => `studio ${i}`);
+    const mock = mockFetch((call) => {
+      const at = Number(/name ~ "studio (\d+)"/.exec(call.body)?.[1]);
+      return Response.json(Array.from({ length: 500 }, (_, i) => ({ id: 100_000 + at * 500 + i })));
+    });
+    const query = testClient(mock.fetch).games.where((g) => g.developedBy(...names));
+    const error = await query.execute().catch((error) => error);
+    expect(error).toBeInstanceOf(QueryError);
+    expect(String(error)).toMatch(/Query body is 4\d+ bytes once names are replaced by ids/);
+    expect(gameCalls(mock.calls)).toHaveLength(0);
+  });
+
   test("are looked up first, then the query filters on their ids", async () => {
     const mock = api();
     const igdb = testClient(mock.fetch);

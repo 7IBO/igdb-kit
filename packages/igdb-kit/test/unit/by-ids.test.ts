@@ -1,5 +1,7 @@
 import { describe, expect, spyOn, test } from "bun:test";
-import { NetworkError, NotFoundError, QueryError } from "../../src";
+import { IGDBError, LocalLimiter, NetworkError, NotFoundError, QueryError } from "../../src";
+import { Batcher } from "../../src/batch/batcher";
+import type { QueryRequest } from "../../src/query/query";
 import { apicalypseError, type Call, mockFetch, noAnswer, testClient } from "./helpers";
 
 /** Rows 1 to 2,000 of any endpoint, named after it, by id or by list of ids. */
@@ -46,6 +48,18 @@ describe("rows asked for by id at the same time", () => {
     expect(sent(mock.calls)).toEqual([["games", "fields name; where id = (2,3,9999,9998,9997); limit 5;"]]);
   });
 
+  test("sync({ ids }) keeps its id order when its rows come with another query's", async () => {
+    const mock = api();
+    const names = testClient(mock.fetch).games.select("name", "id");
+    const pages: { id: number }[][] = [];
+    const read = async () => {
+      for await (const page of names.sync({ ids: [30, 10, 20] })) pages.push(page);
+    };
+    await Promise.all([names.findById(40).execute(), read()]);
+    expect(pages.map((page) => page.map((game) => game.id))).toEqual([[10, 20, 30]]);
+    expect(sent(mock.calls)).toEqual([["games", "fields name,id; where id = (40,10,20,30); limit 4;"]]);
+  });
+
   test("other fields, another where or another endpoint make another query", async () => {
     const mock = api();
     const igdb = testClient(mock.fetch);
@@ -57,10 +71,14 @@ describe("rows asked for by id at the same time", () => {
       released.findById(4),
       released.findById(5),
       igdb.platforms.select("name").findById(6),
+      igdb.games.select("*").exclude("tags").findById(7),
+      igdb.games.select("*").exclude("summary").findById(8),
     ]);
     expect(mock.calls).toHaveLength(1);
     const queries = mock.calls[0]?.body.split("\n").map((line) => line.match(/\{ (.*) \}/)?.[1]);
     expect(queries?.sort()).toEqual([
+      "fields *; exclude summary; where id = 8; limit 1;",
+      "fields *; exclude tags; where id = 7; limit 1;",
       "fields name; where (game_status = 0) & (id = (4,5)); limit 2;",
       "fields name; where id = (1,2); limit 2;",
       "fields name; where id = 6; limit 1;",
@@ -82,6 +100,73 @@ describe("rows asked for by id at the same time", () => {
     // Two relations read whole: 10.5 KB a row before any answer, and 4 MB a page.
     await Promise.all(range(1, 500).map((id) => igdb.games.select("*", "cover.*", "videos.*").findById(id)));
     expect(limits()).toEqual([380, 120]);
+  });
+
+  test("the ids stop before IGDB's body limit when the filter is long", async () => {
+    const mock = api((call) =>
+      call.body.length > 32_000
+        ? apicalypseError(413, "Payload Too Large", "Request size exceeds 32KB")
+        : undefined,
+    );
+    const hidden = range(100_000, 104_300);
+    const shown = testClient(mock.fetch)
+      .games.select("name")
+      .where((g) => g.id.notIn(...hidden));
+    const found = await Promise.all(range(1, 1000).map((id) => shown.findById(id)));
+    expect(found.map((game) => game?.id)).toEqual(range(1, 1000));
+    expect(mock.calls.every((call) => call.body.length <= 32_000)).toBe(true);
+    expect(mock.calls.length).toBeLessThan(6);
+  });
+
+  test("a fault while they are put together fails them, and nothing else", async () => {
+    // Thrown in a timer, it would stop the process.
+    const batcher = new Batcher(async () => ({ data: [{ id: 3 }] }));
+    const request = (id: number, body: string): QueryRequest => ({
+      endpoint: "games",
+      path: "games",
+      body,
+      kind: "list",
+      hasSearch: false,
+      fields: [],
+      limit: 1,
+      byIds: {
+        ids: [id],
+        like: "",
+        request: () => {
+          throw new QueryError("too long");
+        },
+      },
+    });
+    const results = await Promise.allSettled(
+      [1, 2].map((id) => batcher.run(request(id, `where id = ${id};`))),
+    );
+    expect(results.map((r) => r.status === "rejected" && String(r.reason))).toEqual(
+      Array(2).fill("QueryError: too long"),
+    );
+    expect(await batcher.run({ ...request(3, "where id = 3;"), byIds: undefined })).toEqual({
+      data: [{ id: 3 }],
+    });
+  });
+
+  test("an id no row can have finds nothing, alone or with others", async () => {
+    // IGDB refuses it alone, not in a list.
+    const mock = api((call) =>
+      / = 9{10}/.test(call.body) ? apicalypseError(400, "Invalid filter operation") : undefined,
+    );
+    const names = testClient(mock.fetch).games.select("name");
+    expect(await names.findById(9_999_999_999)).toBeNull();
+    expect(await Promise.all([names.findById(9_999_999_999), names.findById(1)])).toEqual([
+      null,
+      { id: 1, name: "games 1" },
+    ]);
+    await expect(names.findByIdOrThrow(2_147_483_648).execute()).rejects.toThrow(NotFoundError);
+    await names.findById(2_147_483_647);
+    expect(sent(mock.calls).map(([, body]) => body)).toEqual([
+      "fields name; where id = (9999999999); limit 1;",
+      "fields name; where id = (9999999999,1); limit 2;",
+      "fields name; where id = (2147483648); limit 1;",
+      "fields name; where id = 2147483647; limit 1;",
+    ]);
   });
 
   test("a search, or a name to look up first, goes on its own", async () => {
@@ -140,19 +225,73 @@ describe("rows asked for by id at the same time", () => {
     expect(mock.calls).toHaveLength(1);
   });
 
-  test("rows too heavy together are asked for in halves", async () => {
+  const timedOut = () => Response.json({ message: "Endpoint request timed out" }, { status: 504 });
+
+  test("rows too heavy together are asked for in halves, each on its own", async () => {
     const tooLarge = () => apicalypseError(413, "Payload Too Large", "Response size exceeds maximum allowed");
-    const timedOut = () => Response.json({ message: "Endpoint request timed out" }, { status: 504 });
     for (const answer of [tooLarge, timedOut]) {
-      const mock = api((_, ids) => (ids.length > 2 ? answer() : undefined));
-      const names = testClient(mock.fetch).games.select("name");
+      const mock = api((_, ids) => (ids.length > 160 ? answer() : undefined));
+      // 7.5 KB a row before any answer: 200 of them weigh 1.5 MB.
+      const heavy = testClient(mock.fetch).games.select("*", "cover.*");
       const [list, ...found] = await Promise.all([
-        names.findByIds([1, 2, 3, 4]),
-        ...range(5, 10).map((id) => names.findById(id)),
+        heavy.findByIds(range(1, 100)),
+        ...range(101, 200).map((id) => heavy.findById(id)),
       ]);
-      expect(list.map((game) => game.id)).toEqual([1, 2, 3, 4]);
-      expect(found.map((game) => game?.id)).toEqual(range(5, 10));
+      expect(list.map((game) => game.id)).toEqual(range(1, 100));
+      expect(found.map((game) => game?.id)).toEqual(range(101, 200));
+      expect(mock.calls[0]?.body).toContain("limit 200;");
+      // In one multiquery, two halves would make the same answer again.
+      expect(mock.calls.every((call) => call.url.endsWith("/games"))).toBe(true);
     }
+  });
+
+  test("light ones that time out are retried together, not cut down to single rows: IGDB is down", async () => {
+    const random = spyOn(Math, "random").mockReturnValue(0); // backoffs of 100 ms
+    try {
+      const mock = api(timedOut);
+      const names = testClient(mock.fetch, { retryTimeoutMs: 300 }).games.select("name");
+      const results = await Promise.allSettled([
+        ...range(1, 60).map((id) => names.findById(id).execute()),
+        names.findByIds(range(61, 200)).execute(),
+      ]);
+      expect(results.every((r) => r.status === "rejected" && r.reason instanceof NetworkError)).toBe(true);
+      expect(mock.calls.length).toBeGreaterThan(1);
+      expect(mock.calls.every((call) => call.body.endsWith("limit 200;"))).toBe(true);
+    } finally {
+      random.mockRestore();
+    }
+  });
+
+  test("they go before others as soon as one caller waits for them", async () => {
+    const mock = api((call) =>
+      call.url.endsWith("/genres") ? Bun.sleep(20).then(() => Response.json([{ id: 1 }])) : undefined,
+    );
+    // One request at a time, so that the others queue behind the first.
+    const igdb = testClient(mock.fetch, {
+      limiter: new LocalLimiter({ requestsPerSecond: 1000, maxConcurrent: 1 }),
+    });
+    const names = igdb.games.select("name");
+    await Promise.all([
+      igdb.genres.findById(1).execute({ priority: "background", batch: false }),
+      igdb.platforms.findById(1).execute({ priority: "background", batch: false }),
+      names.findById(1).execute({ priority: "background" }),
+      names.findById(2).execute(),
+    ]);
+    expect(mock.calls.map((call) => call.url.split("/").pop())).toEqual(["genres", "games", "platforms"]);
+  });
+
+  test("an answer that is not a list is an error, which cache() does not keep", async () => {
+    // A gateway answering 200 with something of its own.
+    let down = true;
+    const mock = api(() => (down ? Response.json({ message: "maintenance" }) : undefined));
+    const names = testClient(mock.fetch).games.select("name").cache(60_000);
+    const alone = names.findById(1).execute();
+    await expect(alone).rejects.toThrow('Response of games is not a list of rows: {"message":"maintenance"}');
+    await expect(alone).rejects.toBeInstanceOf(IGDBError);
+    const both = await Promise.allSettled([names.findById(1).execute(), names.findById(2).execute()]);
+    expect(both.map((r) => r.status)).toEqual(["rejected", "rejected"]);
+    down = false;
+    expect(await names.findById(1)).toEqual({ id: 1, name: "games 1" });
   });
 
   test("an outage fails each with its own error", async () => {
@@ -160,6 +299,27 @@ describe("rows asked for by id at the same time", () => {
     const igdb = testClient(mock.fetch, { attemptTimeoutMs: 20, retryTimeoutMs: 1 });
     const results = await Promise.allSettled([1, 2].map((id) => igdb.games.findById(id).execute()));
     expect(results.every((r) => r.status === "rejected" && r.reason instanceof NetworkError)).toBe(true);
+  });
+
+  test("an id that nobody waits for any more is not asked again", async () => {
+    const caller = new AbortController();
+    const mock = api((_, ids) => {
+      if (ids.length < 3) return undefined;
+      caller.abort(new Error("stop"));
+      return apicalypseError(400, "Refused by proxy", "limit 3 is above this proxy's maximum of 2");
+    });
+    const { games } = testClient(mock.fetch);
+    const [first, ...others] = await Promise.allSettled([
+      games.findById(1).execute({ signal: caller.signal }),
+      games.findById(2),
+      games.findById(3),
+    ]);
+    expect(first?.status === "rejected" && String(first.reason)).toBe("Error: stop");
+    expect(others.map((r) => r.status === "fulfilled" && r.value?.id)).toEqual([2, 3]);
+    expect(sent(mock.calls)).toEqual([
+      ["games", "where id = (1,2,3); limit 3;"],
+      ["games", "where id = (2,3); limit 2;"],
+    ]);
   });
 
   test("one that stops waiting changes nothing for the others", async () => {
@@ -202,6 +362,26 @@ describe("cached queries started together", () => {
       expect(mock.calls).toHaveLength(1);
     } finally {
       slow.mockRestore();
+    }
+  });
+
+  test("each batch waits for five more windows at most, and none for a key that failed", async () => {
+    const batcher = new Batcher(async () => ({ data: [] }), { batchWindowMs: 1.5 });
+    const timers = spyOn(globalThis, "setTimeout");
+    const windows = async (id: number) => {
+      timers.mockClear();
+      const request = { endpoint: "games", path: "games", kind: "list", hasSearch: false } as const;
+      await batcher.run({ ...request, body: `where id = ${id};`, fields: [], limit: 1 });
+      return timers.mock.calls.filter(([, delay]) => delay === 1.5).length;
+    };
+    try {
+      await batcher.hold(Promise.reject(new Error("no key"))).catch(() => {});
+      expect(await windows(1)).toBe(1);
+      batcher.hold(new Promise(() => {}));
+      expect(await windows(2)).toBe(6);
+      expect(await windows(3)).toBe(6);
+    } finally {
+      timers.mockRestore();
     }
   });
 

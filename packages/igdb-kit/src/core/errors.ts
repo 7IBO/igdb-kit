@@ -116,8 +116,8 @@ export class TierError extends IGDBError {
 /**
  * IGDB gave up on the query after about 27 s (408), typically a `where` on a deeply expanded field.
  * An answer too long to build ends after 29 s with a 504 instead: igdb-kit reads the pages of
- * `iterate()`, `sync()` and `findByIds()` again in halves, and retries any other query, then throws a
- * `NetworkError`.
+ * `iterate()` and `sync()`, and the heavy ones of `findByIds()`, again in halves. It retries any other
+ * query, then throws a `NetworkError`.
  */
 export class QueryTimeoutError extends IGDBError {
   override name = "QueryTimeoutError";

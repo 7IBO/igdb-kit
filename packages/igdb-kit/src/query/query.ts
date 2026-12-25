@@ -60,6 +60,8 @@ import { type Condition, type NameLookup, throwIfRemoved, type WhereRoot, whereP
 export const MAX_LIMIT = 500;
 /** IGDB rejects request bodies above 32,000 bytes (413), although its message says 32KB. */
 export const MAX_BODY_BYTES = 32_000;
+/** The largest number IGDB compares an `id` with. In a list, it accepts any. */
+const LARGEST_NUMBER = 2_147_483_647;
 /** Bytes of pages `sync()` requests or holds at once, at most, about. */
 const SYNC_BYTES_IN_FLIGHT = 64_000_000;
 /** Requests `sync()` sends together, at most: as many as one multiquery holds. */
@@ -71,14 +73,17 @@ const SYNC_WAVE = 10;
  */
 const TIMEOUT_HALVING_SIZE = 100;
 
+/** Weight from which rows asked for by id are too heavy, rather than IGDB down, when they time out. */
+const HEAVY_BYTES = 1_000_000;
+
 /**
  * @internal IGDB refused a page for its size: a response above 10 MB (413), or one it gave up
  * building after 29 s (504 "Endpoint request timed out"). The same rows pass in smaller pages. So do
  * those of a page that got no answer within `attemptTimeoutMs`, when its caller halves 100 rows or
- * ids or more (`size`).
+ * ids or more (`size`; `undefined` when a timeout says nothing of the page).
  */
-export function tooHeavy(error: unknown, size: number): boolean {
-  return error instanceof PayloadTooLargeError || pageTimedOut(error, size);
+export function tooHeavy(error: unknown, size: number | undefined): boolean {
+  return error instanceof PayloadTooLargeError || (size !== undefined && pageTimedOut(error, size));
 }
 
 /**
@@ -161,9 +166,12 @@ export interface QueryRunner {
   run(request: QueryRequest, options?: ExecuteOptions): Promise<RawResponse>;
   /**
    * Rows of this selection in one of igdb-kit's own pages (500 at most, fewer once rows are heavy),
-   * and what such a page should weigh, from the sizes learned so far.
+   * what such a page should weigh, from the sizes learned so far, and what a request should at most.
    */
-  pageSize?(endpoint: EndpointName, fields: readonly string[]): { rows: number; bytes: number };
+  pageSize?(
+    endpoint: EndpointName,
+    fields: readonly string[],
+  ): { rows: number; bytes: number; maxBytes: number };
   /** Dictionaries whose labels `named()` also matches on reference endpoints. */
   labels?: readonly LabelDictionary[] | undefined;
 }
@@ -172,7 +180,8 @@ export interface PopularOptions {
   /**
    * Stop after reading this many popularity rows when a `where` leaves most games out. Default
    * 5000; a deeper page reads at least the rows up to it. It does not apply when the `where`
-   * matches 10,000 games or fewer: their own rows are read instead.
+   * matches 10,000 games or fewer: every row the page needs is read, further in the ranking or among
+   * the rows of these games.
    */
   maxRows?: number;
   /**
@@ -334,11 +343,10 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   /** The request of `findById()`. */
   private oneById(id: number): QueryRequest {
     const query = this.byIds();
+    // IGDB refuses a number this large, which no row has, except in a list.
+    const value = toId(id) > LARGEST_NUMBER ? `(${id})` : id;
     return {
-      ...query
-        .where(`id = ${toId(id)}`)
-        .limit(1)
-        .toRequest(),
+      ...query.where(`id = ${value}`).limit(1).toRequest(),
       byIds: query.rowsByIds([id]),
     };
   }
@@ -347,17 +355,17 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   private pageByIds(ids: readonly number[]): QueryRequest {
     return this.where(`id = (${ids.join(",")})`)
       .limit(ids.length)
-      .with({ halvable: ids.length })
+      .with({ halvable: this.halvableAt(ids.length) })
       .toRequest();
   }
 
   /**
-   * How the batcher asks for these rows with those of other queries. Not for a search, which goes
-   * alone, nor when names are looked up first.
+   * How the batcher asks for these rows with those of other queries, unless names are looked up
+   * first. A search goes alone, whatever this says.
    */
   private rowsByIds(ids: readonly number[]): RowsByIds | undefined {
-    const { fields, exclude, where, search, lookups } = this.state;
-    if (search !== undefined || lookups?.length) return undefined;
+    const { fields, exclude, where, lookups } = this.state;
+    if (lookups?.length) return undefined;
     return {
       ids,
       like: [this.endpoint, fields, exclude, where].join("\n"),
@@ -373,6 +381,22 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   pageRows(max: number = MAX_LIMIT): number {
     const size = this.runner.pageSize?.(this.endpoint, this.state.fields);
     return Math.max(1, Math.min(max, size?.rows ?? max));
+  }
+
+  /** @internal Whether one request should hold this many rows of the selection. */
+  fitsOneRequest(rows: number): boolean {
+    const size = this.runner.pageSize?.(this.endpoint, this.state.fields);
+    return size === undefined || (size.bytes / size.rows) * rows <= size.maxBytes;
+  }
+
+  /**
+   * @internal The `halvable` of a page of this many rows, `undefined` for a light one: when that one
+   * times out, IGDB is down, and it is retried like any query. Smaller pages would only wait as long,
+   * one after the other.
+   */
+  halvableAt(rows: number): number | undefined {
+    const size = this.runner.pageSize?.(this.endpoint, this.state.fields);
+    return size === undefined || (size.bytes / size.rows) * rows >= HEAVY_BYTES ? rows : undefined;
   }
 
   /**
@@ -644,8 +668,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * `sync({ ids })` reads the rows page by page instead of holding them all.
    *
    * How it reads: 500 ids at a time, fewer when the selected rows are heavy, sent together in
-   * multiqueries. A part IGDB finds too heavy, or of 100 rows or more that gets no answer in time,
-   * is asked again in two halves. Nothing is sent before the query is awaited.
+   * multiqueries. A part IGDB finds too heavy is asked again in two halves, and so is one that should
+   * weigh 1 MB or more and gets no answer in time. Nothing is sent before the query is awaited.
    */
   findByIds(ids: readonly number[]): Task<R[]> {
     return new Task((execute) => this.runFindByIds(ids, execute));
@@ -662,13 +686,13 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     return unique.flatMap((id) => (byId.has(id) ? [byId.get(id) as R] : []));
   }
 
-  /** The rows with these ids, read in halves when IGDB finds the response too heavy. */
+  /** The rows with these ids, read in halves when IGDB finds them too heavy together. */
   private async readIds(ids: readonly number[], options: ExecuteOptions | undefined): Promise<R[]> {
+    const request = { ...this.pageByIds(ids), byIds: this.rowsByIds(ids) };
     try {
-      const request = { ...this.pageByIds(ids), byIds: this.rowsByIds(ids) };
       return this.parse(await this.runner.run(request, options));
     } catch (error) {
-      if (ids.length === 1 || !tooHeavy(error, ids.length)) throw error;
+      if (ids.length === 1 || !tooHeavy(error, request.halvable)) throw error;
       // Each half goes alone: batched together, they would make the same request again.
       const alone = { ...options, batch: false };
       const middle = Math.ceil(ids.length / 2);
@@ -1257,11 +1281,11 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
       fields: ["uid", "game"],
       where: `external_game_source = ${toId(source)}`,
     });
+    if (uids.length === 0) return new Map();
     const games = this.with(await this.idsOfNames(options));
-    const { rows, withGames } = rowsOfGames(products, games);
     return gamesByUid<R>(
-      rows,
-      withGames ? undefined : (ids) => games.findByIds(ids).execute(options),
+      rowsOfGames(products, games),
+      (ids) => games.findByIds(ids).execute(options),
       [...new Set(uids.map(String))],
       options,
     );
@@ -1419,10 +1443,11 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * overlaps it. The query's fields and `where` apply to the games; its `limit` and `offset`, when
    * set, page the entries, and `sort` throws.
    *
-   * How it reads: the release dates of the games that match come 500 at a time, each with its game,
-   * so a month on one platform or a year of one publisher is one request. The games take another one
-   * when the selected fields are heavy, or when the `where` goes two relations away
-   * (`g.involved_companies.company.country`): every date of the window is then read.
+   * How it reads: the release dates of the games that match are counted and come 500 at a time, each
+   * with its game. Up to 500 dates, as for a month on PlayStation 5 or a year of one publisher, are
+   * one request. The games take another one when the selected fields are heavy, with an `exclude()`,
+   * and when the `where` goes two relations away (`g.involved_companies.company.country`) or is
+   * longer than 2,000 characters: every date of the window is then read.
    */
   releases(options: ReleasesOptions): Task<ReleaseCalendarEntry<R>[]> {
     return new Task((execute) => this.runReleases(options, execute));
@@ -1440,10 +1465,9 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
       sort: { field: "id", direction: "asc" },
     });
     const games = this.with(await this.idsOfNames(execute));
-    const { rows, withGames } = rowsOfGames(dates, games);
     const entries = await releaseCalendar<R>(
-      rows,
-      withGames ? undefined : (ids) => games.findByIds(ids).execute(execute),
+      rowsOfGames(dates, games),
+      (ids) => games.findByIds(ids).execute(execute),
       options,
       execute,
     );
