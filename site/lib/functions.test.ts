@@ -16,7 +16,8 @@ test(
     const all = await Promise.all(
       (await guides()).map(async (g) => [g.slug, await guideText(g.slug)] as const),
     );
-    const apps = all.filter(([, md]) => appFiles(md).size);
+    // Those of Frameworks make an app for each: lib/frameworks.test.ts holds them.
+    const apps = all.filter(([slug, md]) => slug !== "frameworks" && appFiles(md).size);
     expect(apps.map(([slug]) => slug)).toContain("nextjs");
     expect(apps.flatMap(([slug, md]) => appErrors(md).map((e) => `${slug}: ${e}`))).toEqual([]);
     // It reads the files together: a field one of them no longer selects is missed by the other.

@@ -14,11 +14,16 @@ const LANGS: Record<string, string> = {
   ts: "TypeScript",
   tsx: "TypeScript",
   js: "JavaScript",
+  vue: "Vue",
+  svelte: "Svelte",
+  astro: "Astro",
   sh: "Shell",
   json: "JSON",
   sql: "SQL",
   python: "Python",
 };
+/** Those that hold TypeScript, where `${` opens code. */
+const SCRIPT = new Set(["ts", "tsx", "js", "vue", "svelte", "astro"]);
 const THEME = "github-dark-default";
 let hl: ReturnType<typeof createHighlighter> | null = null;
 export const highlighter = () => (hl ??= createHighlighter({ themes: [THEME], langs: Object.keys(LANGS) }));
@@ -52,7 +57,7 @@ export function inked(h: Highlighter, code: string, lang: string): string[] {
         continue;
       }
       html += ink(held ?? "", "ts") + span(cls || plain, content);
-      held = lang.startsWith("ts") && content.endsWith("${") ? "" : undefined;
+      held = SCRIPT.has(lang) && content.endsWith("${") ? "" : undefined;
     }
     return html + ink(held ?? "", "ts");
   });
@@ -116,8 +121,17 @@ const indentOf = (line = "") => (/^ */.exec(line)?.[0].length ?? 0) + 2;
 const esc = (t: string) =>
   t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-/** A block that opens on the path of its file (`// lib/igdb.ts`) shows it over the code, and copies without it. */
-const FILE = /^(?:\/\/|#) ((?:[\w@.[\]()-]+\/)*[\w@.[\]-]*\.(?:tsx?|m?js|json|py|local))\n([\s\S]*)$/;
+/**
+ * A block that opens on the path of its file (`// lib/igdb.ts`, `<!-- app.vue -->`) shows it over the code, and
+ * copies without it. A page of Astro has its own under the `---` it opens on.
+ */
+const FILE =
+  /^(---\n)?(?:\/\/|#|<!--) ((?:[\w@.[\]()+-]+\/)*[\w@.[\]+-]*\.(?:tsx?|m?js|json|py|env|local|vue|svelte|astro))(?: -->)?\n([\s\S]*)$/;
+/** The file a block is, by its path, and its code as it copies. */
+export function fileOf(text: string) {
+  const [, fence = "", file, code = ""] = FILE.exec(text) ?? [];
+  return file ? { file, code: fence + code } : undefined;
+}
 
 /** Code as it copies, and as coloured lines with its comments. */
 function drawn(h: Highlighter, text: string, lang: string) {
@@ -236,8 +250,8 @@ export function codeBlock(
   both?: Both,
 ) {
   const l = lang === "apicalypse" || LANGS[lang] ? lang : "text";
-  const [, file, inFile] = FILE.exec(text) ?? [];
-  const { code, html } = drawn(h, inFile ?? text, l);
+  const { file, code: inFile = text } = fileOf(text) ?? {};
+  const { code, html } = drawn(h, inFile, l);
   const demo = example(code);
   const of = demo ? DEMOS[demo]?.answer : undefined;
   const answer = demo

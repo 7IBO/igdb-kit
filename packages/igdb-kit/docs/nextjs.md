@@ -27,7 +27,7 @@ export const igdb = createIGDB({
 });
 ```
 
-Import this one everywhere: it holds the token and the rate limit. On Cloudflare Workers, create it inside each request instead ([Serverless](production.md#serverless)).
+Import this one everywhere: it holds the token and the rate limit. On [Cloudflare Workers](frameworks.md#cloudflare-workers), create it inside each request instead.
 
 ## A game, asked once a day
 
@@ -134,3 +134,4 @@ export default function Page() {
 - [A game page](display.md): the date for the visitor's country, the stores, the age rating, the best image
 - [Finding games](finding-games.md): a search box, with `searchAll()` in a route of your app
 - [In production, serverless](production.md#serverless): on Vercel, one token for every instance
+- [Frameworks](frameworks.md): the same in Nuxt, SvelteKit, Astro and others

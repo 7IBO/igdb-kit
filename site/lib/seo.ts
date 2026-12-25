@@ -196,6 +196,11 @@ export const GUIDE: Record<string, { title: string; description: string }> = {
     description:
       "A search box over IGDB's games in every language, games from their Steam, GOG, Epic or Xbox ids, and from a store title with a score.",
   },
+  frameworks: {
+    title: "IGDB in Nuxt, SvelteKit, Astro, React",
+    description:
+      "Show an IGDB game in Nuxt, SvelteKit, Astro, React Router, Hono, Express, Cloudflare Workers or React with Vite: where the Twitch key goes, and the code.",
+  },
   languages: {
     title: "IGDB game titles in other languages",
     description:

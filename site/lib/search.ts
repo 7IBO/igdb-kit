@@ -46,7 +46,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
   // Arriving
   [["igdb", "what is igdb", "home"], ["Getting started"]],
   [["install", "setup", "quick start", "quickstart", "tutorial", "introduction", "npm"], ["Getting started"]],
-  [["node", "node.js", "nodejs", "bun", "deno", "express"], ["Getting started"]],
+  [["node", "nodejs", "bun", "deno"], ["Getting started"]],
   [
     ["typescript", "typed", "type error", "type safety", "typesafe"],
     ["TypeScript", "Selecting fields"],
@@ -63,7 +63,32 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["why igdb-kit", "comparison", "compare", "alternatives", "benchmark", "with or without igdb-kit"],
     ["igdb-kit, fetch and the other clients", "Getting started"],
   ],
-  [["nextjs", "react", "app router", "server components", "website"], ["Next.js"]],
+  [["nextjs", "app router", "server components"], ["Next.js"]],
+  [
+    [
+      "framework",
+      "web app",
+      "backend",
+      "nestjs",
+      "fastify",
+      "koa",
+      "elysia",
+      "solidjs",
+      "solidstart",
+      "tanstack start",
+    ],
+    ["Frameworks", "Next.js"],
+  ],
+  [
+    ["react", "reactjs", "vite", "spa", "angular", "tanstack query", "react query", "usequery"],
+    ["React with Vite", "Next.js", "React Router"],
+  ],
+  [["nuxt", "nuxtjs", "vue", "vuejs", "nitro"], ["Nuxt"]],
+  [["svelte", "sveltekit"], ["SvelteKit"]],
+  [["astro"], ["Astro"]],
+  [["remix", "react router"], ["React Router"]],
+  [["hono"], ["Hono"]],
+  [["express", "expressjs"], ["Express"]],
   [
     ["key", "api key", "client id", "client secret", "secret", "credentials", "login", "sign up"],
     ["Get a key", "Getting started"],
@@ -71,7 +96,23 @@ export const SAID: [typed: string[], titles: string[]][] = [
   [["twitch", "twitch app", "create twitch app", "register application", "account"], ["Get a key"]],
   [["token", "access token", "app access token", "bearer", "oauth"], ["Get a token"]],
   [
-    ["python", "php", "go", "golang", "java", "c#", "ruby", "rust", "swift", "kotlin", "curl", "rest"],
+    [
+      "python",
+      "django",
+      "php",
+      "laravel",
+      "go",
+      "golang",
+      "java",
+      "c#",
+      "ruby",
+      "rails",
+      "rust",
+      "swift",
+      "kotlin",
+      "curl",
+      "rest",
+    ],
     ["The raw API", "Send a request"],
   ],
   [
@@ -108,7 +149,15 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["From the browser", "igdbProxy()"],
   ],
   [["vercel"], ["Next.js", "Serverless"]],
-  [["netlify", "lambda", "edge", "serverless", "cloudflare workers"], ["Serverless"]],
+  [["netlify", "lambda", "edge", "serverless"], ["Serverless"]],
+  [
+    ["cloudflare", "cloudflare workers", "workers", "wrangler"],
+    ["Cloudflare Workers", "Serverless"],
+  ],
+  [
+    ["env", "dotenv", "environment variable", "process env"],
+    ["The same file everywhere", "The key"],
+  ],
   [["deploy", "hosting", "production", "go live", "launch"], ["In production"]],
   [
     ["redis", "several servers", "cluster"],
@@ -306,7 +355,7 @@ const PER = 6;
 const TOP = ["games", "platforms", "genres", "companies", "covers", "release_dates"];
 /** Words left out beside another: "igdb" is every page's, and "redis hosting" asks about Redis. */
 const JOIN = new Set(
-  "a an the all of by to in on for from with how what which are be can you do does i get is it my me and or not list find use igdb hosting".split(
+  "a an the all of by to in on for from with how what which are be can you do does i get is it my me and or not list find use igdb hosting example examples".split(
     " ",
   ),
 );
@@ -521,7 +570,11 @@ export function find(pool: Item[], text: string): Found {
 function results(pool: Item[], text: string): { list: Item[]; whole: boolean } {
   const all = (list: Item[]) => ({ list, whole: true });
   const some = (list: Item[]) => ({ list, whole: false });
-  const w = text.toLowerCase().trim().replace(/^\./, "").replace(/\(.*$/, "").replace(/\s+/g, " ");
+  const typed = text.toLowerCase().trim().replace(/^\./, "").replace(/\(.*$/, "").replace(/\s+/g, " ");
+  // "solid.js" is solidjs where that name is known, or else its first word. Next.js is the title of a page.
+  const w = pool.some((i) => read(i).title === typed)
+    ? typed
+    : typed.replace(/(\w+)[. ]js$/, (_, x) => (answered(`${x}js`).length ? `${x}js` : x));
   if (!w)
     return all(
       KINDS.flatMap((k) =>
@@ -556,13 +609,13 @@ function results(pool: Item[], text: string): { list: Item[]; whole: boolean } {
   // A name of code is found where it is written: t_cover_big.
   if (found.some((i) => i.kind !== "Text") || (found.length && !w.includes(" ")))
     return { list: found, whole: named };
-  // The words are together in no name. A question among them answers for the
-  // whole, "python" in "igdb python example"; or else those of them that say
-  // the most are asked alone, "switch 2" in "games on switch 2". Both before
-  // the texts that hold every word.
+  // The words are together in no name. A question among them answers first,
+  // "browser" in "browser cookies"; or else those of them that say the most
+  // are asked alone, "switch 2" in "games on switch 2". Both before the texts
+  // that hold every word, and neither is sure: Astro Bot is a game.
   if (each.length > 1) {
     const part = top(pool, kinds, answer(answered(w, true)));
-    if (part.length) return all([...part, ...found]);
+    if (part.length) return some([...part, ...found]);
     const names = pool.filter((i) => i.kind !== "Text");
     for (let n = each.length - 1; n > 0; n--) {
       const [alone] = each

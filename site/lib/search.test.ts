@@ -83,6 +83,10 @@ test("the title of a game asks IGDB for it, and finds no page by a piece of a wo
     ["the last of us", "AgeRatingOrganization.USK"],
     ["zelda", ""],
     ["hades", ""],
+    // A word of theirs is a question about the docs, which has its answer first.
+    ["astro bot", "Images"],
+    ["total war", "Images"],
+    ["mirror's edge", "Images"],
   ] as const) {
     const { list, game } = find(pool, text);
     expect([text, list.some((i) => i.title === title), game?.title]).toEqual([
@@ -95,7 +99,17 @@ test("the title of a game asks IGDB for it, and finds no page by a piece of a wo
     });
   }
   // What the docs name is not a game to look for.
-  for (const text of ["games", "ps5", "api key", "t_cover_big", "first_release_date", "igdb python example"])
+  for (const text of [
+    "games",
+    "ps5",
+    "api key",
+    "t_cover_big",
+    "first_release_date",
+    "igdb python example",
+    "react.js",
+    "react-router",
+    "environment variables",
+  ])
     expect([text, find(pool, text).game]).toEqual([text, undefined]);
 });
 
@@ -151,7 +165,29 @@ test("the questions of someone who arrives have their answer first", () => {
     ["postman", "Send a request"],
     ["commercial use", "Terms"],
     ["next.js", "Next.js"],
-    ["react", "Next.js"],
+    ["react", "React with Vite"],
+    ["react.js", "React with Vite"],
+    ["vue", "Nuxt"],
+    ["nuxt.js", "Nuxt"],
+    ["svelte", "SvelteKit"],
+    ["astro", "Astro"],
+    ["remix", "React Router"],
+    ["hono", "Hono"],
+    ["express.js", "Express"],
+    ["solid.js", "Frameworks"],
+    // The name of a framework beside another word, and that of its package.
+    ["react-router", "React Router"],
+    ["react router loader", "React Router"],
+    ["sveltekit env", "SvelteKit"],
+    ["workers env", "Cloudflare Workers"],
+    ["astro vercel", "Astro"],
+    ["tanstack start", "Frameworks"],
+    [".env", "The same file everywhere"],
+    ["environment variables", "The same file everywhere"],
+    ["websites", "Websites"],
+    ["nestjs", "Frameworks"],
+    ["cloudflare workers", "Cloudflare Workers"],
+    ["laravel", "The raw API"],
     ["does it work with deno", "Getting started"],
     ["400", "QueryError"],
     ["403", "QueryError"],

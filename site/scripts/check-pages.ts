@@ -251,26 +251,29 @@ async function hold(page: Page) {
  * it opens a sheet there.
  */
 async function early(browser: Browser) {
-  for (const [path, name, answer] of [
-    ["/guides/queries", "Menu", ".side[data-open]"],
-    ["/guides/queries", "Search", ".dlg input"],
-    ["/guides/queries", "Try it", ".cb-out .json"],
-    ["/reference/games", "Key for Try it", ".sheet"],
+  for (const [path, first, then, answer] of [
+    // Twice, as one does when nothing comes.
+    ["/guides/queries", "Menu", "Menu", ".side[data-open]"],
+    ["/guides/queries", "Search", "Search", ".dlg input"],
+    ["/guides/queries", "Try it", "Try it", ".cb-out .json"],
+    ["/reference/games", "Key for Try it", "Key for Try it", ".sheet"],
+    // A tab, then what it is chosen for.
+    ["/guides/queries", "Apicalypse", "Try it", '[data-way="apicalypse"] .cb-out .json'],
   ] as const) {
     const page = await browser.newPage({ ...PHONE, reducedMotion: "reduce" });
     const release = await hold(page);
     await page.route("**/api/run/**", (r) => r.fulfill({ json: ANSWER }));
     await page.goto(SITE + path, { waitUntil: "commit" });
-    const button = page.getByRole("button", { name }).first();
-    // Twice, as one does when nothing comes.
-    await button.click();
-    await button.click();
+    for (const name of [first, then])
+      await page.getByRole("button", { name }).or(page.getByRole("radio", { name })).first().click();
     release();
     await page
       .locator(answer)
       .first()
       .waitFor({ timeout: 5000 })
-      .catch(() => problems.push(`${path}: ${name}, pressed before the scripts have come, is lost`));
+      .catch(() =>
+        problems.push(`${path}: ${first} then ${then}, pressed before the scripts have come: one is lost`),
+      );
     await page.close();
   }
 }
@@ -689,7 +692,10 @@ async function otherPages(browser: Browser, size: Size) {
   await page.waitForTimeout(100);
   await press(part);
   await page.waitForTimeout(1200);
-  if ((new URL(page.url()).pathname === path) !== (await title.isVisible()))
+  // Read at once: on a slow machine the page can come between two readings.
+  const agree = (all: Element[], here: string) =>
+    (location.pathname === here) === all.some((e) => e.checkVisibility());
+  if (!(await title.evaluateAll(agree, path)))
     problems.push(`${path} ${at}: a page slow to come shows under the address of this one`);
 
   await page.goto(SITE + path, { waitUntil: "networkidle" });

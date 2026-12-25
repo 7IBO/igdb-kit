@@ -14,7 +14,16 @@ export const packageFile = (name: string) => readFile(`${PKG}/${name}`, "utf8");
 const GROUPS = [
   {
     label: "Start",
-    slugs: ["getting-started", "compared", "typescript", "nextjs", "raw-api", "apicalypse", "mcp"],
+    slugs: [
+      "getting-started",
+      "compared",
+      "typescript",
+      "nextjs",
+      "frameworks",
+      "raw-api",
+      "apicalypse",
+      "mcp",
+    ],
   },
   {
     label: "Build",
