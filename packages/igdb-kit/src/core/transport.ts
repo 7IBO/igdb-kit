@@ -152,8 +152,11 @@ export class PageTimeoutError extends NetworkError {
   }
 }
 
-/** What IGDB answers at once whenever it is up. */
-const ONE_ROW = "limit 1;";
+/** @internal What IGDB answers at once whenever it is up. */
+export const ONE_ROW = "limit 1;";
+
+/** How long one row is waited for once the retry budget is spent. */
+const ONE_ROW_MS = 5_000;
 
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
 
@@ -259,7 +262,8 @@ export class Transport {
         release = await this.options.limiter.acquire({ signal, priority });
         started = Date.now();
         if (deadline !== undefined) deadline += started - queued;
-        timeout = AbortSignal.timeout(timeoutMs);
+        const late = slow !== undefined && started > (deadline ?? started);
+        timeout = AbortSignal.timeout(late ? Math.min(ONE_ROW_MS, timeoutMs) : timeoutMs);
         const res = await fetchFn(`${this.baseUrl}/${sent.path}`, {
           method,
           headers: {
@@ -357,7 +361,10 @@ export class Transport {
     reason: unknown,
     signal: AbortSignal | undefined,
   ): Promise<boolean> {
-    const delayMs = backoffDelay(attempt + 1, 300, 10_000) + 100;
+    // Without a deadline, the page has just timed out: one row is asked for soon, however many tries
+    // came before.
+    const pauses = deadline === Number.POSITIVE_INFINITY ? 0 : attempt;
+    const delayMs = backoffDelay(pauses + 1, 300, 10_000) + 100;
     if (Date.now() + delayMs > deadline) return false;
     this.options.hooks?.onRetry?.({ path, attempt: attempt + 1, delayMs, reason });
     await sleep(delayMs, signal);

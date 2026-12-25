@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { ExternalGameSource, type GamesQuery, type IGDBClient } from "../../src";
-import { mockFetch, relationalFake, testClient } from "./helpers";
+import { type Call, endpointTimedOut, mockFetch, relationalFake, testClient } from "./helpers";
 
 // Steam app id "1000" + n belongs to game n; app "1001" has two rows (two platforms), and app "1007"
 // belongs to a game that IGDB deleted.
-function api() {
+function api(onMultiquery?: (call: Call) => Response | undefined) {
   const game = (id: number) => (id === 7 ? undefined : { id, name: `game ${id}` });
   return mockFetch((call) => {
     if (call.url.endsWith("/external_games")) {
@@ -22,7 +22,7 @@ function api() {
     }
     const ids = (call.body.match(/id = \(([^)]*)\)/)?.[1] ?? "").split(",").map(Number);
     return Response.json(ids.flatMap((id) => game(id) ?? []));
-  });
+  }, onMultiquery);
 }
 
 describe("findByExternalIds()", () => {
@@ -150,5 +150,21 @@ describe("findByExternalIds()", () => {
     const lookups = mock.calls.flatMap((c) => [...c.body.matchAll(/uid = \(/g)]);
     expect(lookups).toHaveLength(10);
     expect(mock.calls).toHaveLength(1);
+  });
+
+  test("lists that take too long together are asked for one by one", async () => {
+    const mock = api(endpointTimedOut);
+    const uids = Array.from({ length: 300 }, (_, i) => String(1001 + i));
+    const games = await testClient(mock.fetch)
+      .games.select("name")
+      .findByExternalIds(ExternalGameSource.Steam, uids);
+    expect(games.size).toBe(299);
+    expect(mock.calls.map((call) => call.body.match(/limit \d+/)?.[0] ?? "together")).toEqual([
+      "limit 500", // three times, in a multiquery
+      "limit 1",
+      "limit 250",
+      "limit 250",
+      "limit 250",
+    ]);
   });
 });

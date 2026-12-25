@@ -321,6 +321,13 @@ describe("browser client through igdbProxy", () => {
     expect(api.calls).toHaveLength(1);
   });
 
+  test("cacheTtlMs does not keep one row, which says whether IGDB is up", async () => {
+    const { api, browser } = setup({ cacheTtlMs: 60_000 });
+    await browser.raw("games", "limit 1;");
+    await browser.raw("games", "limit 1;");
+    expect(api.calls).toHaveLength(2);
+  });
+
   test("cacheTtlMs does not keep an answer that is not IGDB's", async () => {
     let down = true;
     const api = mockFetch(() => Response.json(down ? { message: "maintenance" } : [{ id: 1 }]));

@@ -97,6 +97,17 @@ describe("pages sized in bytes", () => {
     expect(sent.slice(4).every((limit) => limit <= 63)).toBe(true);
   });
 
+  test("iterate still stops with its signal after such a page", async () => {
+    const stop = new AbortController();
+    const mock = games(1000, 30, (call, limit) => (limit > 250 ? tooLarge() : noAnswer(call)));
+    const pages = testClient(mock.fetch).games.select("name").iterate({ signal: stop.signal });
+    const first = pages.next();
+    while (mock.calls.length < 2) await Bun.sleep(1);
+    stop.abort(new Error("stop"));
+    await expect(first).rejects.toThrow("stop");
+    expect(mock.calls.map((call) => call.signal?.aborted)).toEqual([false, true]);
+  });
+
   test("a page IGDB gave up building after 29 s (504) is read in halves, each alone; other 504s are retried", async () => {
     const timedOut = games(300, 30, (_, limit) => (limit > 100 ? endpointTimedOut() : undefined));
     const igdb = testClient(timedOut.fetch);

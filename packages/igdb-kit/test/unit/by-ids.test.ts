@@ -2,7 +2,15 @@ import { describe, expect, spyOn, test } from "bun:test";
 import { IGDBError, LocalLimiter, NetworkError, NotFoundError, QueryError } from "../../src";
 import { Batcher } from "../../src/batch/batcher";
 import type { QueryRequest } from "../../src/query/query";
-import { apicalypseError, type Call, endpointTimedOut, mockFetch, noAnswer, testClient } from "./helpers";
+import {
+  apicalypseError,
+  type Call,
+  endpointTimedOut,
+  isProbe,
+  mockFetch,
+  noAnswer,
+  testClient,
+} from "./helpers";
 
 /** Rows 1 to 2,000 of any endpoint, named after it, by id or by list of ids. */
 function api(refuse?: (call: Call, ids: number[]) => Response | Promise<Response> | undefined) {
@@ -17,6 +25,9 @@ function api(refuse?: (call: Call, ids: number[]) => Response | Promise<Response
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 const sent = (calls: Call[]) => calls.map((call) => [call.url.split("/").pop(), call.body]);
+/** The `limit` of each request, but the one row asked for after a page that timed out. */
+const limits = (calls: Call[]) =>
+  calls.flatMap((call) => (isProbe(call) ? [] : [Number(call.body.match(/limit (\d+)/)?.[1])]));
 
 describe("rows asked for by id at the same time", () => {
   test("findById() with the same fields are one query, and each gets its row", async () => {
@@ -239,9 +250,13 @@ describe("rows asked for by id at the same time", () => {
     expect(mock.calls).toHaveLength(1);
   });
 
-  test("rows too heavy together are asked for in halves, each on its own", async () => {
+  test("rows too heavy together are asked for in smaller requests, each on its own", async () => {
     const tooLarge = () => apicalypseError(413, "Payload Too Large", "Response size exceeds maximum allowed");
-    for (const answer of [tooLarge, endpointTimedOut]) {
+    const byTen = [109, ...Array(9).fill(10), 1];
+    for (const [answer, then] of [
+      [tooLarge, [150, 50]],
+      [endpointTimedOut, byTen],
+    ] as const) {
       const mock = api((_, ids) => (ids.length > 160 ? answer() : undefined));
       const names = testClient(mock.fetch).games.select("name");
       const [list, ...found] = await Promise.all([
@@ -250,10 +265,39 @@ describe("rows asked for by id at the same time", () => {
       ]);
       expect(list.map((game) => game.id)).toEqual(range(1, 100));
       expect(found.map((game) => game?.id)).toEqual(range(101, 200));
-      expect(mock.calls[0]?.body).toContain("limit 200;");
+      expect(limits(mock.calls)).toEqual([200, ...then]);
       // In one multiquery, two halves would make the same answer again.
       expect(mock.calls.every((call) => call.url.endsWith("/games"))).toBe(true);
     }
+  });
+
+  test("cards that take too long together are asked for ten at a time", async () => {
+    for (const slow of [noAnswer, endpointTimedOut]) {
+      const mock = api((call, ids) => (ids.length > 10 ? slow(call) : undefined));
+      const names = testClient(mock.fetch, { attemptTimeoutMs: 50 }).games.select("name");
+      const found = await Promise.all(range(1, 65).map((id) => names.findById(id).execute()));
+      expect(found.map((game) => game?.id)).toEqual(range(1, 65));
+      expect(limits(mock.calls)).toEqual([65, 10, 10, 10, 10, 10, 10, 5]);
+    }
+  });
+
+  test("ten lists that take too long together are cut in halves", async () => {
+    const mock = api((_, ids) => (ids.length > 15 ? endpointTimedOut() : undefined));
+    const names = testClient(mock.fetch).games.select("name");
+    const lists = range(0, 9).map((i) => names.findByIds(range(3 * i + 1, 3 * i + 3)).execute());
+    expect((await Promise.all(lists)).flat().map((game) => game.id)).toEqual(range(1, 30));
+    expect(limits(mock.calls)).toEqual([30, 15, 15]);
+  });
+
+  test("ten cards or fewer are not cut, and a list among them is, down to its rows", async () => {
+    const mock = api((_, ids) => (ids.length > 1 ? endpointTimedOut() : undefined));
+    const names = testClient(mock.fetch, { retryTimeoutMs: 1 }).games.select("name");
+    const cards = await Promise.allSettled(range(1, 10).map((id) => names.findById(id).execute()));
+    expect(cards.every((r) => r.status === "rejected" && r.reason instanceof NetworkError)).toBe(true);
+    expect(limits(mock.calls.splice(0))).toEqual([10]);
+    const [card, list] = await Promise.all([names.findById(1).execute(), names.findByIds([2, 3]).execute()]);
+    expect([card?.id, ...list.map((game) => game.id)]).toEqual([1, 2, 3]);
+    expect(limits(mock.calls)).toEqual([3, 1, 2, 1, 1]);
   });
 
   test("when IGDB is down, they fail together, not cut down to single rows", async () => {

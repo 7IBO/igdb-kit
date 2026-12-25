@@ -1,7 +1,7 @@
 import { IGDBError, type NetworkError, PayloadTooLargeError, QueryError, TierError } from "../core/errors";
 import type { Priority } from "../core/limiter";
 import { type HalvablePage, PageTimeoutError, type SendOptions } from "../core/transport";
-import { isAnswer, LIMIT_REFUSED, MULTIQUERY_REFUSED } from "../core/util";
+import { chunk, isAnswer, LIMIT_REFUSED, MULTIQUERY_REFUSED } from "../core/util";
 import type { EndpointName } from "../generated/schema";
 import {
   type ExecuteOptions,
@@ -390,7 +390,10 @@ export class Batcher {
     if (entries.length === 1) return first;
     const idsOf = (entry: Entry) => (entry.request.byIds as RowsByIds).ids;
     const ids = [...new Set(entries.flatMap(idsOf))];
-    const request = (first.request.byIds as RowsByIds).request(ids);
+    const request = {
+      ...(first.request.byIds as RowsByIds).request(ids),
+      halvable: joinedSize(entries, ids.length),
+    };
     return {
       request,
       priority: urgent(entries),
@@ -408,9 +411,10 @@ export class Batcher {
           this.maxRows = Math.max(1, accepted);
           this.sendAll(entries);
         } else if (tooHeavy(error)) {
-          const middle = Math.ceil(entries.length / 2);
-          this.start([this.joinedEntry(entries.slice(0, middle))]);
-          this.start([this.joinedEntry(entries.slice(middle))]);
+          // Too long to build: by ten, as a multiquery holds them. Above 10 MB: in halves.
+          const byTen = error instanceof PageTimeoutError && entries.length > MAX_BLOCKS;
+          const size = byTen ? MAX_BLOCKS : Math.ceil(entries.length / 2);
+          for (const some of chunk(entries, size)) this.start([this.joinedEntry(some)]);
         } else for (const entry of entries) fail(entry, error);
       },
     };
@@ -598,6 +602,16 @@ function limitRefused(error: unknown): number | undefined {
 
 function urgent(entries: readonly Entry[]): Priority {
   return entries.some((entry) => entry.priority === "interactive") ? "interactive" : "background";
+}
+
+/**
+ * What `halvable` says of a list that joins these entries, `rows` in all. Above ten, more than a
+ * multiquery of single rows holds, their number can be what takes too long, even below 100. Up to
+ * ten, the list is only cut to reach a page among them, which its caller halves.
+ */
+function joinedSize(entries: readonly Entry[], rows: number): number | undefined {
+  if (rows > MAX_BLOCKS) return Math.max(rows, TIMEOUT_HALVING_SIZE);
+  return entries.some((entry) => entry.request.halvable !== undefined) ? rows : undefined;
 }
 
 /**

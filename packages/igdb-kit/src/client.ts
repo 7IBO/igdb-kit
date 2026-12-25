@@ -3,7 +3,7 @@ import { type CacheStore, cacheKey, memoryCache, parseResponse, readCache, seria
 import { TokenProvider, type TokenStore } from "./core/auth";
 import { IGDBError, QueryError } from "./core/errors";
 import { type Limiter, LocalLimiter, type LocalLimiterOptions, sharedLimiter } from "./core/limiter";
-import { blocksOf, reportRequest, Transport, type TransportHooks } from "./core/transport";
+import { blocksOf, ONE_ROW, reportRequest, Transport, type TransportHooks } from "./core/transport";
 import { isAnswer } from "./core/util";
 import { type EndpointName, endpoints, type Game, PopularityType } from "./generated/schema";
 import type { LabelDictionary } from "./i18n/types";
@@ -56,7 +56,7 @@ interface CommonClientOptions extends BatcherOptions {
   /**
    * Timeout of one HTTP attempt, reading the response included. Default 45 s: IGDB gives up on a
    * query after 29 s, and a large response takes time to download. When nothing answers at all, a
-   * request then fails after about 90 s, and a page of 500 rows after about 4 minutes.
+   * request then fails after about 90 s.
    */
   attemptTimeoutMs?: number | undefined;
   /**
@@ -346,9 +346,9 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
     const store = cache;
     const key = await batcher.hold(cacheKey(path, body));
     const hit = await readCache(store, key, signal);
-    // A value that is not a response is a miss, and the answer replaces it.
+    // A value that holds no answer of IGDB's is a miss, and the answer replaces it.
     const response = hit ? parseResponse(hit) : undefined;
-    if (hit && response) {
+    if (hit && response && isAnswer(path, response.data)) {
       reportRequest(options.hooks, {
         path,
         method: "POST",
@@ -448,9 +448,10 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
     },
     expand: (rows: readonly object[], key: never, target: never) =>
       new Task((execute) => expand(rows, key, target, execute)),
-    [forwardKey]: ((path, body, forwardOptions) =>
-      cached(path, body, forwardOptions.cacheTtlMs ?? 0, forwardOptions.signal, () =>
-        transport.send(path, body, { signal: forwardOptions.signal }),
+    [forwardKey]: ((path, body, { cacheTtlMs = 0, signal }) =>
+      // One row is how the client of a browser asks whether IGDB is up: a cache would say it is.
+      cached(path, body, body === ONE_ROW ? 0 : cacheTtlMs, signal, () =>
+        transport.send(path, body, { signal }),
       )) satisfies Forward,
   };
   for (const endpoint of Object.keys(endpoints) as EndpointName[]) {

@@ -1128,13 +1128,15 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * @internal Every match after the id `after` (default: all), page by page in id order, with an id
    * cursor. A page holds `pageSize` rows (default 500), fewer when rows are heavy; a page IGDB finds
    * too heavy, or of 100 rows or more that gets no answer in time, is asked again at half the size,
-   * and later pages stay at most that size.
+   * and later pages stay at most that size. They then go alone: the pages of other queries in the
+   * same multiquery can be what made it too heavy.
    */
   async *cursorPages(
     options: ExecuteOptions & { pageSize?: number | undefined; after?: number | undefined } = {},
   ): AsyncGenerator<R[], void, undefined> {
     if (this.state.search) throw new QueryError("iterate() cannot be combined with search");
-    const { pageSize = MAX_LIMIT, after = -1, ...execute } = options;
+    const { pageSize = MAX_LIMIT, after = -1, ...given } = options;
+    let execute: ExecuteOptions = given;
     const base = this.with({
       fields: this.fieldsWithId(),
       sort: { field: "id", direction: "asc" },
@@ -1149,6 +1151,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
         page = await base.where(`id > ${last}`).limit(size).with({ halvable: size }).execute(execute);
       } catch (error) {
         if (size === 1 || !tooHeavy(error)) throw error;
+        execute = { ...given, batch: false };
         cap = Math.ceil(size / 2);
         size = cap;
         continue;
