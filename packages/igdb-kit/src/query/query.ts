@@ -1,5 +1,6 @@
 import { NetworkError, NotFoundError, PayloadTooLargeError, QueryError } from "../core/errors";
 import type { Priority } from "../core/limiter";
+import { chunk } from "../core/util";
 import {
   type EndpointName,
   type Endpoints,
@@ -655,9 +656,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     const unique = [...new Set(ids.map(toId))];
     const query = this.byIds();
     const size = query.pageRows();
-    const chunks: number[][] = [];
-    for (let i = 0; i < unique.length; i += size) chunks.push(unique.slice(i, i + size));
-    const pages = await Promise.all(chunks.map((chunk) => query.readIds(chunk, options)));
+    const pages = await Promise.all(chunk(unique, size).map((some) => query.readIds(some, options)));
     const byId = new Map<number, R>();
     for (const page of pages) for (const item of page) byId.set((item as { id: number }).id, item);
     return unique.flatMap((id) => (byId.has(id) ? [byId.get(id) as R] : []));
@@ -1096,9 +1095,9 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     const pages: Promise<R[]>[] = [];
     let next = 0;
     const read = () => {
-      const chunk = sorted.slice(next, next + this.pageRows());
-      next += chunk.length;
-      const page = this.readIds(chunk, options);
+      const some = sorted.slice(next, next + this.pageRows());
+      next += some.length;
+      const page = this.readIds(some, options);
       page.catch(() => {}); // awaited in order below
       pages.push(page);
     };
@@ -1237,7 +1236,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    *
    * An id IGDB does not know is missing from the map, and so is an id whose game the query's
    * `where` leaves out. Give any number of ids, as texts or numbers: they are read 100 at a time,
-   * grouped in as few requests as IGDB allows.
+   * each with its game, grouped in as few requests as IGDB allows.
    *
    * A Microsoft Store product is under `Microsoft` or, for some games such as Hollow Knight:
    * Silksong, only under `XboxGamePassUltimateCloud`: look it up in both. An Xbox 360 game's uuid
@@ -1283,10 +1282,11 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * The query's fields and `where` apply to the games, its `limit` (10 by default) and `offset`
    * pick the page of the ranking, and `sort` throws.
    *
-   * How it reads: popularity rows come 500 at a time, until enough games match or `maxRows` rows
-   * were read. When the first page is not enough and the `where` matches 10,000 games or fewer,
-   * their own rows are read instead, which is exact and takes a few requests. With more than
-   * 10,000, the list can be shorter than the page: `incomplete: "throw"` makes it throw instead.
+   * How it reads: the 500 most popular games first, which are enough for most pages, in two
+   * requests. Otherwise the next ones, several pages at once, until enough games match or `maxRows`
+   * rows were read. When the `where` matches 10,000 games or fewer, their own rows are read if the
+   * ranking holds too few of them, so the page is exact. With more than 10,000, the list can be
+   * shorter than the page: `incomplete: "throw"` makes it throw instead.
    */
   popular(
     type: number,
@@ -1369,10 +1369,10 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * and `sort` throws.
    *
    * How it reads: each round takes 500 rows per type with a positive weight, then the other types
-   * and the games of the new ids, about 2 multiqueries. It stops once no unread game can enter the
-   * page. When the first round does not settle the top and the `where` matches 10,000 games or
-   * fewer, their own rows are scored instead. Otherwise a type stops after `maxRows` rows, and the
-   * top may not be settled: `incomplete: "throw"` then makes it throw.
+   * and the games of the new ids, about two requests. It stops once no unread game can enter the
+   * page. When the `where` matches 10,000 games or fewer and the first round does not settle the
+   * top, their own rows are scored instead, at once below 500 games. Otherwise a type stops after
+   * `maxRows` rows, and the top may not be settled: `incomplete: "throw"` then makes it throw.
    */
   weightedPopular(
     weights: PopularityWeights,
@@ -1419,9 +1419,10 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * overlaps it. The query's fields and `where` apply to the games; its `limit` and `offset`, when
    * set, page the entries, and `sort` throws.
    *
-   * How it reads: the release dates come 500 at a time, each with its game, so a window of up to
-   * 500 dates is one request. The games take a second one when the `where` follows a relation
-   * (`g.genres.name`) or looks a name up (`named()`), and when the selected fields are heavy.
+   * How it reads: the release dates of the games that match come 500 at a time, each with its game,
+   * so a month on one platform or a year of one publisher is one request. The games take another one
+   * when the selected fields are heavy, or when the `where` goes two relations away
+   * (`g.involved_companies.company.country`): every date of the window is then read.
    */
   releases(options: ReleasesOptions): Task<ReleaseCalendarEntry<R>[]> {
     return new Task((execute) => this.runReleases(options, execute));

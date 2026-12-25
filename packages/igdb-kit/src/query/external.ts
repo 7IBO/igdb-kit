@@ -1,5 +1,5 @@
+import { chunk } from "../core/util";
 import type { EndpointName } from "../generated/schema";
-import { chunk } from "./popularity";
 import type { ExecuteOptions, Query } from "./query";
 import { literal } from "./where";
 

@@ -1,4 +1,5 @@
 import { QueryError } from "../core/errors";
+import { chunk } from "../core/util";
 import type { EndpointName } from "../generated/schema";
 import type { ExecuteOptions, PopularOptions, Query } from "./query";
 
@@ -131,13 +132,6 @@ export function validateRanking(maxRows: number, incomplete: string): void {
   if (incomplete !== "partial" && incomplete !== "throw") {
     throw new QueryError(`incomplete must be "partial" or "throw", got ${incomplete}`);
   }
-}
-
-/** Splits a list into lists of `size`. */
-export function chunk<T>(ids: readonly T[], size: number): T[][] {
-  const chunks: T[][] = [];
-  for (let i = 0; i < ids.length; i += size) chunks.push(ids.slice(i, i + size));
-  return chunks;
 }
 
 /** @internal The games a ranking picks from, as the caller's query selects and filters them. */

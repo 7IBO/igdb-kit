@@ -81,7 +81,7 @@ A release date is a day, not an hour. Pass a text such as `"2027-01-01"`, which 
 
 ## What it costs
 
-About three requests for a month: the count, the dates, then the games. Above 10,000 dates, `releases()` throws rather than give a part of them: read a year one month at a time.
+One request for a month on one platform, or for a year of one publisher: `.where((g) => g.publishedBy("Nintendo"))`. Two for a month on every platform. Above 10,000 dates, `releases()` throws rather than give a part of them: read a year one month at a time.
 
 ## Next
 

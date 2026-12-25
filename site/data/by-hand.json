@@ -133,7 +133,7 @@
     "own": "in fewer requests"
   },
   "steam": {
-    "key": "0fa7fd28dfe4",
+    "key": "a8d2e74830ab",
     "sent": [
       {
         "path": "external_games",
@@ -143,7 +143,7 @@
     "apart": true
   },
   "concepts": {
-    "key": "4b8380d094ae",
+    "key": "6fe4e1567eb8",
     "sent": [
       {
         "path": "external_games",
@@ -220,7 +220,7 @@
     "key": "d00b5fc4db94"
   },
   "releases": {
-    "key": "9d31d06dc136"
+    "key": "b4ea6b2c66fc"
   },
   "time-to-beat": {
     "key": "ebcb0bf5a037",
@@ -967,7 +967,7 @@
     "apart": true
   },
   "fn-GamesQuery.findByExternalIds": {
-    "key": "d96d155c8f32",
+    "key": "7a4555300a43",
     "sent": [
       {
         "path": "external_games",
@@ -985,7 +985,7 @@
     "key": "e14dc9a39446"
   },
   "fn-GamesQuery.releases": {
-    "key": "0d375114873f"
+    "key": "0e2e4ea20558"
   },
   "fn-GamesQuery.family": {
     "key": "ab73f1090f8d",

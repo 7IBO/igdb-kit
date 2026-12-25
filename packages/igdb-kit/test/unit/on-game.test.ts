@@ -76,7 +76,9 @@ describe("onGame()", () => {
       const where = said(filter);
       const there = onGame(where);
       // No field is left without the word, and taking it away again gives the filter back.
-      expect(there?.replace(/"(?:[^"\\]|\\.)*"/g, "")).not.toMatch(/(?<![\w.])(?!game\.|(?:null|true)\b)[a-z]/);
+      expect(there?.replace(/"(?:[^"\\]|\\.)*"/g, "")).not.toMatch(
+        /(?<![\w.])(?!game\.|(?:null|true)\b)[a-z]/,
+      );
       const back = there
         ?.replace(/\((game\.\w+) = null \| \1 != ("(?:[^"\\]|\\.)*"|\([^)]*\)|[^)]*)\)/g, "$1 != $2")
         .replace(/\bgame\.(?=[\w.]+ (?:[=~<>]|!=))/g, "");

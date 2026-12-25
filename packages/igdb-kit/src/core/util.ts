@@ -13,6 +13,13 @@ export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+/** Splits a list into lists of `size`. */
+export function chunk<T>(items: readonly T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size));
+  return chunks;
+}
+
 /** Exponential backoff with full jitter: random delay in [0, min(cap, base * 2^attempt)]. */
 export function backoffDelay(attempt: number, base = 250, cap = 8_000): number {
   return Math.random() * Math.min(cap, base * 2 ** attempt);
