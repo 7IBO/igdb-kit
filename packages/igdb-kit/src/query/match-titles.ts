@@ -1,15 +1,7 @@
 // What a store's title asks IGDB for, and how well a name answers it: used by `games.match()`.
-import {
-  clean,
-  digitsOf,
-  LONGEST,
-  plain,
-  titleKey,
-  withoutEdition,
-  withoutStoreLabels,
-  withoutStorePrefix,
-} from "../core/titles";
+import { clean, digitsOf, LONGEST, plain, titleKey } from "../core/titles";
 import { anyAccentInOrder, inOrder, numeralOf, otherScript, wordsOf } from "./search-words";
+import { withoutStoreEdition, withoutStoreLabels, withoutStorePrefix, withPlainBrands } from "./store-labels";
 import { literal } from "./where";
 
 /** A way to read a store's title, with what a name equal to it is worth. */
@@ -23,8 +15,10 @@ export interface Reading {
 /** Between the parts of a name: "Demetrios: The Big Cynical Adventure". */
 const PARTS = /\s*:\s*|\s+[-–—|/]\s+/;
 
+const plainKey = (text: string) => withPlainBrands(titleKey(text));
 /** The form names are compared in. One without a letter or a digit is its own: "!!!". */
-const keyOf = (name: string) => titleKey(name) || name.trim();
+const keyOf = (name: string) => plainKey(name) || name.trim();
+const partsOf = (name: string) => name.split(PARTS).map(plainKey);
 
 /** The title, then without what a store adds to it, then each of its names, the best first. */
 export function readingsOf(title: string): Reading[] {
@@ -32,12 +26,12 @@ export function readingsOf(title: string): Reading[] {
   const add = (text: string, worth: number) => {
     const key = keyOf(text);
     if (key !== "" && !readings.has(key))
-      readings.set(key, { title: text, key, parts: text.split(PARTS).map(titleKey), worth });
+      readings.set(key, { title: text, key, parts: partsOf(text), worth });
   };
   const addAll = (text: string, worth: number) => {
     add(text, worth);
     add(withoutStorePrefix(withoutStoreLabels(text)), worth * 0.98);
-    add(withoutStorePrefix(withoutEdition(text, { store: true })), worth * 0.95);
+    add(withoutStorePrefix(withoutStoreEdition(text)), worth * 0.95);
   };
   const whole = clean(title)
     .slice(0, LONGEST)
@@ -107,6 +101,8 @@ function spellings(words: readonly string[]): string[][] {
 
 /** Words of the longest start or end of a title that is looked for. */
 const LONGEST_PIECE = 10;
+/** Letters of all the addresses asked for. The longest real titles make 3,000; a proxy takes 16,384 in all. */
+const SLUG_LETTERS = 4000;
 
 /**
  * IGDB's address of a game holds its name: "it-takes-two". Those of the title, and of each of its
@@ -114,6 +110,13 @@ const LONGEST_PIECE = 10;
  */
 function slugsOf(title: string): string[] {
   const slugs = new Set<string>();
+  let letters = 0;
+  const add = (words: readonly string[]) => {
+    const slug = words.join("-");
+    if (slug === "" || slugs.has(slug) || letters + slug.length > SLUG_LETTERS) return;
+    slugs.add(slug);
+    letters += slug.length;
+  };
   for (const text of [title, title.replace(JOINTS, " ")])
     for (const apostrophe of ["", " "])
       for (const and of [" and ", " "]) {
@@ -123,10 +126,10 @@ function slugsOf(title: string): string[] {
           .split(/[^a-z0-9]+/)
           .filter((word) => word !== "");
         for (const spelled of spellings(words)) {
-          if (spelled.length > 0) slugs.add(spelled.join("-"));
+          add(spelled);
           for (let n = Math.min(spelled.length, LONGEST_PIECE); n > 0; n--) {
-            slugs.add(spelled.slice(0, n).join("-"));
-            slugs.add(spelled.slice(-n).join("-"));
+            add(spelled.slice(0, n));
+            add(spelled.slice(-n));
           }
         }
       }
@@ -138,7 +141,7 @@ export function worthOf(readings: readonly Reading[], name: string): number {
   const compared = {
     key: keyOf(name),
     short: keyOf(withoutStorePrefix(name)),
-    parts: name.split(PARTS).map(titleKey),
+    parts: partsOf(name),
   };
   return Math.max(0, ...readings.map((reading) => reading.worth * likeness(reading, compared)));
 }
@@ -156,8 +159,8 @@ function likeness(
     // "Goodbye Deponia" for "Deponia 3: Goodbye Deponia", not "Origins" for "Assassin's Creed: Origins".
     if (said.from > 0) return key.length / title.key.length > 0.4 ? 0.6 : 0.3;
     // "Tera" for "TERA - Action MMORPG". A DLC that IGDB lacks is not its game.
-    const [rest, ...more] = title.parts.slice(said.to);
-    return more.length === 0 && TAGLINE.test(rest as string) ? 0.75 : 0.45;
+    const [rest = "", ...more] = title.parts.slice(said.to);
+    return more.length === 0 && TAGLINE.test(rest) && !CONTENT.test(rest) ? 0.75 : 0.45;
   }
   let letters = 0.9 * dice(title.key, key);
   if (markersOf(title.key) !== markersOf(key)) letters *= 0.55;
@@ -193,6 +196,10 @@ function partsThatSay(text: string, parts: readonly string[]): { from: number; t
 /** In what a store says of a game after its name, and seldom in the name of a DLC. */
 const TAGLINE =
   /\b(?:games?|videogame|(?:mini)?series|\w*rpg|\w*sim|simulat(?:or|ion)|puzzles?|adventures?|platformer|shooter|rogueli[kt]e|tycoon|builder|clicker|survival|horror|novel|hidden object|match 3|(?:episode|part|chapter) 1|complete|single player)\b/;
+
+/** What is sold for a game: "Dying Light: Survival Pack". */
+const CONTENT =
+  /\b(?:packs?|pass|bundle|set|kit|dlc|add ?ons?|expansion|skins?|costumes?|outfits?|soundtrack|ost)\b/;
 
 /** What makes another product of the same name: "Doom 3", "Metro: Last Light Redux", "Galaga Legions DX". */
 const MARKERS =

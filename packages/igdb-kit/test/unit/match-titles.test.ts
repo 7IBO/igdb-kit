@@ -19,6 +19,8 @@ describe("a store's title against IGDB's names", () => {
       ["Minecraft: PlayStation®4 Edition", "Minecraft: PlayStation 4 Edition"],
       ["Bridge Constructor Portal", "Bridge Constructor Portal"],
       ["!!!", "!!!"],
+      ["Disney Hercules", "Disney's Hercules"],
+      ["Marvel's Avengers", "Marvel Avengers"],
       ["ドラゴンクエスト", "ﾄﾞﾗｺﾞﾝｸｴｽﾄ"], // half-width kana are the same letters
     ] as const)
       expect([title, name, worth(title, name)]).toEqual([title, name, 1]);
@@ -38,6 +40,9 @@ describe("a store's title against IGDB's names", () => {
       ["HAWKED | Closed Alpha", "Hawked"],
       ["EA SPORTS FIFA 23", "FIFA 23"],
       ["Rainbow Six Siege", "Tom Clancy's Rainbow Six Siege"],
+      ["Civilization VI", "Sid Meier's Civilization VI"],
+      ["DreamWorks Shrek 2", "Shrek 2"],
+      ["Vector 2 Premium", "Vector 2"],
     ] as const)
       expect([title, name, worth(title, name)]).toEqual([title, name, 0.98]);
   });
@@ -61,6 +66,8 @@ describe("a store's title against IGDB's names", () => {
       ["Episode 1 - Culture Shock", "Sam & Max: Save the World - Episode 1: Culture Shock", 0.8],
       ["TERA - Action MMORPG", "Tera", 0.75],
       ["The Walking Dead: Michonne - A Telltale Miniseries", "The Walking Dead: Michonne", 0.75],
+      ["Dreamfall Chapters: Complete", "Dreamfall Chapters", 0.75],
+      ["Crysis 3 - Single Player Campaign", "Crysis 3", 0.75],
       ["Deponia 3: Goodbye Deponia", "Goodbye Deponia", 0.6],
       ["Quake II: Ground Zero", "Quake II Mission Pack: Ground Zero", 0.648],
       ["Metro: Last Light", "Metro: Last Light - Ranger Mode", 0.8],
@@ -82,6 +89,18 @@ describe("a store's title against IGDB's names", () => {
       ["Rayman Legends", "Legends"],
       ["Metro: Last Light", "Metro: Last Light Redux"],
       ["Final Fantasy II", "Final Fantasy Fables: Chocobo Tales 2"],
+      ["Dying Light: Survival Pack", "Dying Light"],
+      ["Two Point Hospital: Adventure Pack", "Two Point Hospital"],
+      ["Superhot", "Superhot VR"],
+      ["Okami", "Okami HD"],
+      ["Galaga Legions", "Galaga Legions DX"],
+      ["Street Fighter", "Street Fighter EX"],
+      ["The Division", "The Division Beta"],
+      ["Splatoon 3", "Splatoon 3 Demo"],
+      ["Crackdown", "Crackdown Alpha"],
+      ["Elder Scrolls", "Elder Scrolls Online"],
+      ["Black Desert", "Black Desert Mobile"],
+      ["Everybody 1-2", "Everybody 1-2 Plus"],
     ] as const) {
       expect([title, name, worth(title, name) < 0.5]).toEqual([title, name, true]);
     }
@@ -145,6 +164,14 @@ describe("what match() asks", () => {
     const [title] = readingsOf("Is It Wrong to Try to Pick Up Girls in a Dungeon Infinite Combate");
     expect(titlesNamed([title as NonNullable<typeof title>])).toBe('name ~ "is%it%wrong%to%try%to%pick%up%"');
     expect(gamesNamed(readingsOf(`${"word ".repeat(400)}end`)).length).toBeLessThan(8000);
+  });
+
+  test("addresses for a few thousand letters at most, those of the title first", () => {
+    const words = Array.from({ length: 12 }, (_, i) => `extraordinarily${i}`);
+    const filter = gamesNamed(readingsOf(`${words.join(" & ")} O'Neil`));
+    const slugs = [...(/slug = \(([^)]*)\)/.exec(filter)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((s) => s[1]);
+    expect(slugs[0]).toBe(`${words.join("-and-")}-oneil`);
+    expect(slugs.join("").length).toBeWithin(3000, 4001);
   });
 
   test("a title longer than any name is cut", () => {

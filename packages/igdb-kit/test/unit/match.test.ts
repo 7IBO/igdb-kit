@@ -119,8 +119,14 @@ describe("games.match()", () => {
     expect(calls).toHaveLength(2);
     expect(await igdb.games.match({ name: "A Game That Nobody Made" })).toEqual([]);
     expect(calls).toHaveLength(4);
+    // Without what the store adds, which no name holds.
+    calls.splice(0);
+    expect((await igdb.games.match({ name: "Wild Hunt - Digital Version" }))[0]?.score).toBe(0.784);
+    expect(calls[1]?.body).not.toContain("digital");
     // A DLC that IGDB lacks is not its game.
     expect(await igdb.games.match({ name: "Dark Souls III - Season Pass" })).toEqual([]);
+    // Nobody is typing a store's title: its last letter is not the start of "Wild".
+    expect(await igdb.games.match({ name: "The Witcher: W", minScore: 0 })).toEqual([]);
     // Part of a title in another language.
     expect(summary(await igdb.games.match({ name: "Dziki Gon" }))).toEqual([
       { id: 8, score: 0.776, matched: "alternative_name", title: "Wiedźmin 3: Dziki Gon" },
@@ -140,16 +146,16 @@ describe("games.match()", () => {
   });
 
   test("reads enough games of one name to find the one on the platform", async () => {
-    const memory = Array.from({ length: 40 }, (_, i) => ({
+    const memory = Array.from({ length: 50 }, (_, i) => ({
       id: i + 1,
       name: "Memory",
       game_type: 0,
       total_rating_count: 100 - i,
-      platforms: [i === 39 ? 48 : 6],
+      platforms: [i === 49 ? 48 : 6],
     }));
     const igdb = testClient(fakeIgdb({ games: memory }).fetch);
     const [best] = await igdb.games.match({ name: "Memory", platforms: [48] });
-    expect([best?.game.id, best?.score]).toEqual([40, 1]);
+    expect([best?.game.id, best?.score]).toEqual([50, 1]);
   });
 
   test("reads alternative and localized titles, sequel numerals and punctuation", async () => {
@@ -218,8 +224,48 @@ describe("games.match()", () => {
     const best = async (name: string) => summary(await igdb.games.match({ name }))[0];
     expect(await best("DOOM (2016)")).toMatchObject({ id: 4, score: 0.95 });
     expect(await best("DOOM (1993)")).toMatchObject({ id: 3, score: 0.95 });
+    // Before what the store adds too.
+    expect(await best("DOOM (1993) (PS4)")).toMatchObject({ id: 3, score: 0.95 });
+    expect(await best("DOOM (1993) - PC")).toMatchObject({ id: 3, score: 0.95 });
     // `platforms` does not change the year the title names: the first one, on any platform.
     expect((await igdb.games.match({ name: "Nadir (1993)", platforms: ["PS4"] }))[0]?.score).toBe(0.95);
+  });
+
+  test("the same title of a game whichever of them IGDB answers first", async () => {
+    const mock = fakeIgdb({
+      games: [{ id: 1, name: "Nadir" }],
+      alternative_names: [{ id: 1, name: "Zenith", game: 1 }],
+      game_localizations: [{ id: 1, name: "Zenith", game: 1 }],
+    });
+    for (const slow of ["alternative_names", "game_localizations"]) {
+      const fetch = (async (url: string, init: RequestInit) => {
+        if (url.endsWith(slow)) await Bun.sleep(5);
+        return mock.fetch(url, init);
+      }) as typeof globalThis.fetch;
+      const [best] = await testClient(fetch, { multiquery: false }).games.match({ name: "Zenith" });
+      expect(best).toMatchObject({ matched: "alternative_name", score: 0.97 });
+    }
+  });
+
+  test("batch: false sends each question alone", async () => {
+    const { igdb, calls } = client();
+    await igdb.games.match({ name: "Wild Hunt" }).execute({ batch: false });
+    expect(calls.some((call) => call.url.endsWith("/multiquery"))).toBe(false);
+  });
+
+  test("cache() keeps everything a title asked, the games found and those not", async () => {
+    const fake = fakeIgdb(tables);
+    // The names of cached queries are hashed first: a longer window keeps them in one request.
+    const igdb = testClient(fake.fetch, { batchWindowMs: 50 });
+    const cached = igdb.games.select("name", "summary").cache(60_000);
+    for (const name of ["DARK SOULS™ III", "Wild Hunt", "A Game That Nobody Made"]) {
+      const found = await cached.match({ name });
+      expect(fake.calls.splice(0).length).toBeGreaterThan(0);
+      expect(await cached.match({ name })).toEqual(found);
+      expect(fake.calls).toEqual([]);
+    }
+    await igdb.games.match({ name: "DARK SOULS™ III" });
+    expect(fake.calls).toHaveLength(1);
   });
 
   test("the query's where and limit apply", async () => {

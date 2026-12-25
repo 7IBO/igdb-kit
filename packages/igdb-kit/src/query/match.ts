@@ -1,7 +1,7 @@
 import { QueryError } from "../core/errors";
 import { type EndpointName, GameType } from "../generated/schema";
 import { gamesNamed, localizedNamed, readingsOf, titlesNamed, titleWords, worthOf } from "./match-titles";
-import type { ExecuteOptions, Query } from "./query";
+import type { ExecuteOptions, Query, QueryState } from "./query";
 import type { MakeQuery } from "./related";
 import { ranked as searched, type Tables } from "./search-ranked";
 
@@ -61,7 +61,7 @@ const READ = new Set([
   "platforms",
 ]);
 
-/** Rows read per block. */
+/** Rows of each read: a proxy that caps `limit` often does at 50. */
 const CANDIDATES = 50;
 
 /** From this score on, the game is the one: nothing more is asked. */
@@ -132,7 +132,8 @@ export async function matchGames<R>(
 
   const readings = readingsOf(name);
   if (readings.length === 0) return []; // "™"
-  const batch = { ...execute, batch: true };
+  const { fields, exclude, where, cacheTtlMs } = query.state;
+  const batch = { ...execute, batch: execute.batch ?? true };
   const candidates = new Map<number, Candidate>();
   const add = (
     game: ScoredGame | undefined,
@@ -148,34 +149,25 @@ export async function matchGames<R>(
     }
     if (title && kind) candidate.titles.push({ title, kind });
   };
-  const titled = async (
-    endpoint: EndpointName,
-    kind: "alternative_name" | "localized_name",
-    where: string,
-  ) => {
-    const rows = await make<TitleRow>(endpoint, {
-      fields: ["name", ...SCORED.map((field) => `game.${field}`)],
-      where,
-      limit: CANDIDATES,
-    }).execute(batch);
-    for (const row of rows) add(row.game, row.name, kind);
-  };
-  const named = async () => {
-    const rows = await make<ScoredGame>("games", {
+  const read = <T>(endpoint: EndpointName, state: QueryState) =>
+    make<T>(endpoint, { ...state, limit: CANDIDATES, cacheTtlMs }).execute(batch);
+  const titled = (endpoint: EndpointName, filter: string) =>
+    read<TitleRow>(endpoint, { fields: ["name", ...SCORED.map((field) => `game.${field}`)], where: filter });
+  const [platforms, named, alternative, localized] = await Promise.all([
+    names.length > 0 ? platformIds(names, execute) : [],
+    read<ScoredGame>("games", {
       fields: SCORED,
       where: gamesNamed(readings),
       sort: { field: "total_rating_count", direction: "desc" },
-      limit: CANDIDATES,
-    }).execute(batch);
-    for (const game of rows) add(game);
-  };
-  const [platforms] = await Promise.all([
-    names.length > 0 ? platformIds(names, execute) : [],
-    named(),
-    titled("alternative_names", "alternative_name", titlesNamed(readings)),
-    titled("game_localizations", "localized_name", localizedNamed(readings)),
+    }),
+    titled("alternative_names", titlesNamed(readings)),
+    titled("game_localizations", localizedNamed(readings)),
   ]);
+  for (const game of named) add(game);
+  for (const row of alternative) add(row.game, row.name, "alternative_name");
+  for (const row of localized) add(row.game, row.name, "localized_name");
 
+  const released = year ?? readings.map(({ title }) => yearIn(title)).find((found) => found !== undefined);
   const onPlatforms = new Set([...wanted.filter((p): p is number => typeof p === "number"), ...platforms]);
   const rank = () =>
     [...candidates.values()]
@@ -187,7 +179,7 @@ export async function matchGames<R>(
         }
         const factor =
           platformFactor(game, onPlatforms) *
-          yearFactor(game, year === undefined ? new Set() : onPlatforms, year ?? yearIn(readings[0]?.title)) *
+          yearFactor(game, year === undefined ? new Set() : onPlatforms, released) *
           (NOT_SOLD.has(game.game_type ?? -1) ? 0.9 : 1);
         return { game, ...best, score: Math.round(best.score * factor * 1000) / 1000 };
       })
@@ -204,7 +196,7 @@ export async function matchGames<R>(
   const words = titleWords(readings.at(-1)?.title ?? "");
   if (!(ranked[0] && ranked[0].score >= SURE) && words.length > 0) {
     const endpoints = Object.fromEntries(
-      SEARCHED.map((endpoint) => [endpoint, make(endpoint, { fields: ["name"] })]),
+      SEARCHED.map((endpoint) => [endpoint, make(endpoint, { fields: ["name"], cacheTtlMs })]),
     ) as unknown as Tables;
     const hits = await searched(
       endpoints,
@@ -214,6 +206,8 @@ export async function matchGames<R>(
         kinds: ["game"],
         select: { game: SCORED },
         limit: CANDIDATES,
+        whole: true,
+        rows: CANDIDATES,
         where: undefined,
         whereOfRows: undefined,
         whereLeftOut: false,
@@ -231,7 +225,6 @@ export async function matchGames<R>(
     ranked = rank();
   }
 
-  const { fields, exclude, where } = query.state;
   if (!where && !exclude?.length && fields.every((field) => READ.has(field))) {
     return ranked.slice(0, limit).map(({ game, title, kind, score }) => {
       const picked = fields.flatMap((field) =>
@@ -253,7 +246,7 @@ export async function matchGames<R>(
 }
 
 /** The year at the end of a title, which tells games of one name apart: "DOOM (2016)". */
-const yearIn = (title = "") => Number(/\(((?:19|20)\d\d)\)\s*$/.exec(title)?.[1]) || undefined;
+const yearIn = (title: string) => Number(/\(((?:19|20)\d\d)\)\s*$/.exec(title)?.[1]) || undefined;
 
 /** 1 on one of the platforms, 0.7 on none of them, 0.9 when IGDB lists no platform. */
 function platformFactor(game: ScoredGame, platforms: ReadonlySet<number>): number {
