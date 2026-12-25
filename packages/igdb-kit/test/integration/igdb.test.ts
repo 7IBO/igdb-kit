@@ -838,7 +838,8 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
   });
 
   test("searchAll() returns typed hits of several kinds, ranked, without mods", async () => {
-    const witcher = await igdb.searchAll("witcher", {
+    // A word being typed.
+    const witcher = await igdb.searchAll("witche", {
       select: { game: ["game_type", "version_parent"] },
       limit: 30,
     });
@@ -1338,6 +1339,18 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
     expect((doom[1]?.score ?? 0) < 1).toBe(true);
     const [sword] = await igdb.games.match({ name: "Pokémon Épée", platforms: ["Nintendo Switch"] });
     expect(sword).toMatchObject({ game: { id: 37382 }, matched: "alternative_name", title: "Pokémon Épée" });
+    // As stores write them, asked for together.
+    const written = [
+      "Pokemon Ecarlate",
+      "It Takes Two - Digital Version",
+      "Forza Horizon 5 Édition Standard",
+    ];
+    const found = await Promise.all(written.map((name) => igdb.games.select("name").match({ name })));
+    expect(found.map(([best]) => [best?.game.name, best?.score])).toEqual([
+      ["Pokémon Scarlet", 0.97],
+      ["It Takes Two", 0.98],
+      ["Forza Horizon 5", 0.95],
+    ]);
     // The edition named by the title, then the game.
     const witcher = await igdb.games
       .where("game_type != 14")
