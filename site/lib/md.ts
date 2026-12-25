@@ -1,7 +1,7 @@
 import { Marked, type Token, type Tokens } from "marked";
 import { BOTH_WAYS } from "./both-ways";
 import { breaks, inCode } from "./breaks";
-import { annotate, codeBlock, highlighter, writtenBlock } from "./code-block";
+import { annotate, codeBlock, highlighter, inked, writtenBlock } from "./code-block";
 import { demoFor } from "./demos";
 import { EXAMPLES } from "./examples.gen";
 import { topicText } from "./function-text";
@@ -223,14 +223,13 @@ export async function render(
       /(?<=>[^<]*)(?<![\w/])(@[\w-]+\/)([\w-]+)(?=[^<]*<(?!\/code))/g,
       '<span class="nb">$1</span><wbr aria-hidden="true"><span class="nb">$2</span>',
     )
-    .replace(/<span style="([^"]*)">(?=\s*"igdb-kit[\w/-]*"<)/g, '<span class="nb" style="$1">');
+    .replace(/<span class="t-s">(?=\s*"igdb-kit[\w/-]*"<)/g, '<span class="t-s nb">');
   // A signature takes the colours of the examples under it. Alone it is no
   // TypeScript: read as a function's first line, its names and types are told apart.
   html = html.replace(/(<p class="call"><code>)([^<]*)(?=<\/code>)/g, (_, open: string, call: string) => {
     const said = call.replace(/&lt;/g, "<").replace(/&amp;/g, "&");
-    const line = h.codeToHtml(`function ${said}`, { lang: "ts", theme: "github-dark-default" });
-    const inner = /<span class="line">([\s\S]*)<\/span><\/code>/.exec(line)?.[1] ?? call;
-    return open + inner.replace(/^<span[^>]*>function<\/span>(<span[^>]*>) /, "$1");
+    const [line = ""] = inked(h, `function ${said}`, "ts");
+    return open + line.replace(/^<span[^>]*>function<\/span>(<span[^>]*>)? /, "$1");
   });
   // A list item that opens on a function in bold is its definition: the
   // signature on a line of its own, the text under it, an anchor to link to.

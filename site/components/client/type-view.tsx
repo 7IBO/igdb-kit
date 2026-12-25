@@ -38,7 +38,7 @@ export function TypeView({
   }
   const ts = (f: FieldInfo) => (f.type === "string" ? "string" : f.type === "boolean" ? "boolean" : "number");
   const lines: React.ReactNode[] = [];
-  const pun = (t: string) => <span className="t-p">{t}</span>;
+  const sign = (t: string) => <span className="t-k">{t}</span>;
   const line = (depth: number, ...parts: React.ReactNode[]) =>
     lines.push(
       <div className="ln" key={lines.length} style={{ "--in": depth } as React.CSSProperties}>
@@ -50,8 +50,8 @@ export function TypeView({
   // so that a line stays as short as the type it shows.
   const key = (f: FieldInfo, opt: string) => (
     <span className={f.description ? "hv-k" : undefined} {...(f.description ? hov(about(f), false) : {})}>
-      <span className="t-key">{f.name}</span>
-      {pun(`${opt}: `)}
+      <span className="t-v">{f.name}</span>
+      {sign(`${opt}: `)}
     </span>
   );
   let unread = false;
@@ -70,21 +70,21 @@ export function TypeView({
       const sub = t.get(k);
       const opt = k === "id" ? "" : "?";
       if (f.endpoint && sub?.size) {
-        line(depth, key(f, opt), pun("{"));
+        line(depth, key(f, opt), "{");
         walk(sub, path, depth + 1);
-        line(depth, pun(`}${f.array ? "[]" : ""};`));
+        line(depth, `}${f.array ? "[]" : ""};`);
       } else
         line(
           depth,
           key(f, opt),
-          <span className="t-ty">{f.endpoint ? "number" : ts(f)}</span>,
-          pun(`${f.array ? "[]" : ""};`),
+          <span className="t-n">{f.endpoint ? "number" : ts(f)}</span>,
+          `${f.array ? "[]" : ""};`,
         );
     }
   };
-  line(0, <span className="t-kw">type </span>, <span className="t-ty">Row</span>, pun(" = {"));
+  line(0, sign("type "), <span className="t-v">Row</span>, sign(" = "), "{");
   walk(tree, "", 1);
-  line(0, pun("};"));
+  line(0, "};");
   // The fields of the page's own query are known from the start, the others once the schema is read.
   if (unread && !tables)
     return tables === null ? (

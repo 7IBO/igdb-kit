@@ -65,9 +65,6 @@ type Ctx = {
   /** The code tab: the answer follows it (igdb-kit's return, or IGDB's raw body). */
   tab: Tab;
   setTab: (t: Tab) => void;
-  /** The answer shown: what igdb-kit returns, or what IGDB's API sends. Choosing a code tab picks it too. */
-  src: Src;
-  setSrc: (s: Src) => void;
   lastRun: LastRun | null;
   setLastRun: (r: LastRun | null) => void;
 };
@@ -99,7 +96,6 @@ export type EnumOf = {
   translated: boolean;
   uses: Use[];
 };
-type Src = "kit" | "raw";
 export const TABS = ["kit", "fetch", "apicalypse", "curl"] as const;
 export type Tab = (typeof TABS)[number];
 const C = createContext<Ctx | null>(null);
@@ -136,13 +132,6 @@ export function Provider({
   // The requests the last Try it sent, and the query they were for: the code
   // tabs show them when that query is still the one on screen.
   const [lastRun, setLastRun] = useState<LastRun | null>(null);
-  // The code and the answer beside it speak of the same thing: igdb-kit's
-  // code with igdb-kit's answer, a raw tab with IGDB's, whichever is chosen.
-  const src: Src = tab === "kit" ? "kit" : "raw";
-  const setSrc = useCallback(
-    (v: Src) => chooseWay(v === "kit" ? "kit" : tab === "kit" ? "apicalypse" : tab, false),
-    [tab],
-  );
   const setError = useCallback(
     (id: number, e: string | null) => setErrors((x) => ((x[id] ?? null) === e ? x : { ...x, [id]: e })),
     [],
@@ -337,8 +326,6 @@ export function Provider({
       setError,
       tab,
       setTab: chooseWay,
-      src,
-      setSrc,
       lastRun,
       setLastRun,
     };
@@ -363,8 +350,6 @@ export function Provider({
     errors,
     setError,
     tab,
-    src,
-    setSrc,
     lastRun,
   ]);
   return <C.Provider value={value}>{children}</C.Provider>;

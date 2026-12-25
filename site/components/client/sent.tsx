@@ -1,14 +1,33 @@
 "use client";
-import { highlight, readable } from "@/lib/code";
+import { readable } from "@/lib/code";
 // The raw view of a Try it that took more than one request: what a
 // developer without igdb-kit would send, one request after the other, each
 // with its Apicalypse body and IGDB's answer. How each one was answered
 // (IGDB, the cache, a block of a multiquery) is said beside it.
 import type { Exchange } from "@/lib/exchanges";
+import { hanging } from "@/lib/hanging";
 import { answered, count } from "@/lib/summary";
 import { Breaks, Facts } from "../breaks";
 import { Chevron } from "./icons";
 import { type JsonTools, JsonView } from "./json";
+
+/** IGDB's answer to one request, and how much of it the page leaves out. */
+export function SentAnswer({ of: e, json }: { of: Exchange; json?: JsonTools }) {
+  return (
+    <>
+      <JsonView
+        data={e.data}
+        endpoint={e.status < 400 ? e.path.replace(/\/count$/, "") : undefined}
+        {...json}
+      />
+      {Array.isArray(e.data) && e.rows > e.data.length && (
+        <p className="note">
+          The first {e.data.length} of {count(e.rows)} rows.
+        </p>
+      )}
+    </>
+  );
+}
 
 export function SentList({
   sent,
@@ -54,19 +73,16 @@ export function SentList({
                 {bodies && (
                   <pre className="code">
                     <code
-                      // biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by highlight()
+                      // biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by hanging()
                       dangerouslySetInnerHTML={{
-                        __html: e.body ? highlight(readable(e.body)) : "(no body: every row counts)",
+                        __html: e.body
+                          ? hanging(readable(e.body), "apicalypse")
+                          : "(no body: every row counts)",
                       }}
                     />
                   </pre>
                 )}
-                <JsonView data={e.data} endpoint={e.path.replace(/\/count$/, "")} {...json} />
-                {Array.isArray(e.data) && e.rows > e.data.length && (
-                  <p className="note">
-                    The first {e.data.length} of {count(e.rows)} rows.
-                  </p>
-                )}
+                <SentAnswer of={e} json={json} />
               </div>
             )}
           </li>

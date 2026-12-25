@@ -118,7 +118,7 @@ The token and its renewal, the queue, the retries, the types of the answers, you
 
 ## For an AI assistant
 
-The steps to give to an assistant, or to follow as one. The guides are in the package: `node_modules/igdb-kit/llms.txt` lists them.
+The steps to give to an assistant, or to follow as one. The package holds the guides, listed in `node_modules/igdb-kit/llms.txt`.
 
 1. Search the code for `api.igdb.com`, `igdb-api-node`, `apicalypse`, `oauth2/token` and `Client-ID`. List each call with its file before you change anything.
 2. Add one module for the client, with the id and the secret read from the environment. On Cloudflare Workers, make it a function to call inside each request. Delete the token's code only when nothing calls it.

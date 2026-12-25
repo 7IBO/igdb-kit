@@ -144,8 +144,8 @@ export function sayValue(say: Say, v: unknown, at: JsonLine["field"], path: stri
     }
     return said ? explained(hov, path, s, said) : s;
   }
-  if (typeof v !== "number") return <span className="t-k">{mark(say.find, String(v))}</span>;
   const n = <span className="t-n">{mark(say.find, String(v))}</span>;
+  if (typeof v !== "number") return n;
   if (f?.endpoint) {
     // Only the reference tables are loaded with names (lib/tables).
     const row = say.label(f.endpoint, v);

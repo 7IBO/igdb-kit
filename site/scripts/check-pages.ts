@@ -182,7 +182,9 @@ async function answer(browser: Browser, size: Size) {
   const head = page.locator(".resp-head");
   const height = async () => (await head.boundingBox())?.height;
   const empty = await height();
-  await page.getByRole("region", { name: "Answer" }).getByRole("button", { name: "Try it" }).click();
+  // On a phone the answer is under the code, and has the button too.
+  const near = page.getByRole("region", { name: size === SCREEN ? "Code" : "Answer" });
+  await near.getByRole("button", { name: "Try it" }).click();
   await page.getByRole("button", { name: "Copy the answer" }).waitFor();
   if ((await height()) !== empty) problems.push(`an answer ${at}: its head changes height`);
   await look(page, `an answer ${at}`);
@@ -200,6 +202,14 @@ async function answer(browser: Browser, size: Size) {
   await page.getByRole("button", { name: "More limit" }).click();
   await head.getByRole("button", { name: "Run again" }).waitFor();
   if ((await height()) !== empty) problems.push(`an answer out of date ${at}: its head changes height`);
+  if (size !== SMALL && !(await head.getByText("igdb-kit's answer").isVisible()))
+    problems.push(`an answer out of date ${at}: its head lost its name`);
+  if (size === SCREEN) {
+    await page.getByText("where", { exact: true }).first().hover();
+    const words = await page.getByRole("tooltip").locator(".t-k").allTextContents();
+    if (!words.includes("where"))
+      problems.push("the bubble of where: its Apicalypse has another language's colours");
+  }
   // An image's id has the longest word of all bubbles: the address it makes.
   await page.goto(`${SITE}/reference/covers`, { waitUntil: "load" });
   await bubbles(page, `the fields of covers ${at}`);
@@ -302,8 +312,8 @@ async function guide(browser: Browser) {
  * The tabs over an example: one press shows that code in every example that
  * has it, igdb-kit's in the others, and the one pressed stays under the
  * finger. Copy takes the code shown, Try it runs it, and an example that ran
- * shows what each tab chosen gives. The choice holds on the next page, after a
- * reload, and on the reference.
+ * shows what each tab chosen gives, with all that IGDB's own answer has to say.
+ * The choice holds on the next page, after a reload, and on the reference.
  */
 async function tabs(browser: Browser) {
   const page = await browser.newPage({
@@ -312,12 +322,13 @@ async function tabs(browser: Browser) {
     permissions: ["clipboard-read", "clipboard-write"],
   });
   const asked: string[] = [];
+  let sent: object[] = ANSWER.sent;
   await page.route("**/api/run/**", (r) => {
     const byHand = r.request().url().endsWith("?by=hand");
     asked.push(byHand ? "by hand" : "with igdb-kit");
-    return r.fulfill({ json: { ...ANSWER, data: [{ ...row, name: asked.at(-1) }] } });
+    return r.fulfill({ json: { ...ANSWER, sent, data: [{ ...row, name: asked.at(-1) }] } });
   });
-  /** The code each example shows, and the tab it marks. The answer of the reference has tabs without a code. */
+  /** The code each example shows, and the tab it marks. */
   const shown = () =>
     page.locator("[data-ways]").evaluateAll((all) =>
       all.map((block) => ({
@@ -331,7 +342,7 @@ async function tabs(browser: Browser) {
   const on = async (way: string, where: string) => {
     for (const { has, codes, marked } of await shown()) {
       const own = has.includes(way) ? way : has[0];
-      if ((codes.length && codes.join() !== own) || marked !== own)
+      if (codes.join() !== own || marked !== own)
         problems.push(`the tabs ${where}: ${way} chosen shows ${codes.join()}, marked ${marked}`);
     }
   };
@@ -368,21 +379,39 @@ async function tabs(browser: Browser) {
   await gives("by hand", ["by hand", "with igdb-kit"]);
   await tab("fetch").press("ArrowRight");
   await on("apicalypse", "after an arrow");
-  await block.locator(".cb-out .sent").waitFor();
+  await gives(row.name, ["by hand", "with igdb-kit"]);
+  const own = block.locator(".cb-out");
+  await own
+    .locator(".hv", { hasText: "167" })
+    .hover({ timeout: 5000 })
+    .catch(() => problems.push("an answer under Apicalypse does not explain its ids"));
+  const [one] = ANSWER.sent;
+  const refused = { ...one, status: 400, rows: 0, data: [{ title: "Syntax Error", status: 400 }] };
+  for (const [what, given, said] of [
+    ["the rows it leaves out", [{ ...one, rows: 166 }], own.getByText("The first 1 of 166 rows.")],
+    ["that IGDB refused", [refused], own.locator(".status", { hasText: "400" })],
+    ["each request", [one, one], own.locator(".sent li").nth(1)],
+  ] as const) {
+    sent = [...given];
+    await block.getByRole("button", { name: "Try it" }).click();
+    await said
+      .waitFor({ timeout: 5000 })
+      .catch(() => problems.push(`an answer under Apicalypse does not say ${what}`));
+  }
   await page.locator('a[href="/functions/query"]').first().dispatchEvent("click");
   await page.locator("h1", { hasText: "Building a query" }).waitFor();
   await on("apicalypse", "on the next page");
   await page.reload({ waitUntil: "networkidle" });
   await on("apicalypse", "after a reload");
   await page.goto(`${SITE}/reference/games`, { waitUntil: "networkidle" });
-  if (!(await page.getByRole("radio", { name: "Raw API" }).isChecked()))
-    problems.push("the reference does not follow the code chosen over an example");
   await on("apicalypse", "on the reference");
-  // The answer's own switch is for what is on screen: the next visit opens on the tab chosen.
-  await page.getByRole("region", { name: "Answer" }).getByRole("radio", { name: "igdb-kit" }).click();
-  await on("kit", "after the answer's own switch");
-  await page.reload({ waitUntil: "networkidle" });
-  await on("apicalypse", "on a visit after the answer's own switch");
+  const answers = page.getByRole("region", { name: "Answer" });
+  if (!(await answers.getByText("IGDB's answer").isVisible()))
+    problems.push("the reference does not show IGDB's answer under its Apicalypse tab");
+  await page.getByRole("radio", { name: "igdb-kit" }).click();
+  if (!(await answers.getByText("igdb-kit's answer").isVisible()))
+    problems.push("the reference does not show igdb-kit's answer under its tab");
+  await page.getByRole("radio", { name: "Apicalypse" }).click();
   // Another package's tab stands on one page: its next visit opens on the tab chosen before.
   await page.goto(`${SITE}/guides/compared`, { waitUntil: "networkidle" });
   await page.getByRole("radio", { name: "igdb-api-node" }).first().click();

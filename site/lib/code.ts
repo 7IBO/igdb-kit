@@ -1,5 +1,4 @@
-// A query as code: igdb-kit, Apicalypse, curl and fetch, and the colours of
-// the code panel.
+// A query as code: igdb-kit, Apicalypse, curl and fetch.
 import { filled, noValue } from "./ops";
 import { type Cond, type FieldInfo, type Op, type QueryState, sortOf } from "./query";
 import { setsIn } from "./select";
@@ -328,20 +327,3 @@ export function sentCode(
 
 /** What the Apicalypse tab says for a request sent with no body. */
 export const EMPTY_BODY = "// No body: IGDB counts every row.";
-
-/** A small highlighter for TypeScript, shell and Apicalypse, enough for the code panel. */
-export function highlight(code: string) {
-  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  const re =
-    /((?<!:)\/\/[^\n]*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|(?<![.\w])(const|await|new|import|from|return|if|throw|async|function|fields|where|sort|limit|offset|curl|search(?= ")|exclude(?= \w)|query(?= [\w/]+ "))(?![\w(])|\b(\d+(?:\.\d+)?)\b|([A-Za-z_$][\w$]*)(?=\()|([{}()[\];,.=>&|!~*:<-])/g;
-  let out = "";
-  let last = 0;
-  for (const m of code.matchAll(re)) {
-    out += esc(code.slice(last, m.index));
-    const [t, note, str, kw, n, fn] = m;
-    const cls = note ? "t-c" : str ? "t-s" : kw ? "t-k" : n ? "t-n" : fn ? "t-f" : "t-p";
-    out += `<span class="${cls}">${esc(t)}</span>`;
-    last = (m.index ?? 0) + t.length;
-  }
-  return out + esc(code.slice(last));
-}

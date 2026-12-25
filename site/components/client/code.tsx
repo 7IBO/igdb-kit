@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 import { apicalypse, curlCode, fetchCode, kitCode, pathOf, sentCode } from "@/lib/code";
 import { hanging } from "@/lib/hanging";
+import type { InkLang } from "@/lib/ink";
 import { CLOSED_NOTE } from "@/lib/links";
 import { filled } from "@/lib/ops";
 import { searchNote } from "@/lib/query";
@@ -13,6 +14,9 @@ import { PageLink } from "./page-link";
 import { Seg } from "./seg";
 import { TABS, type Tab, useQ } from "./store";
 import { useTip } from "./tip";
+
+/** The language of a tab that is not TypeScript. */
+const INK: { [T in Tab]?: InkLang } = { apicalypse: "apicalypse", curl: "sh" };
 
 export function CodePanel() {
   const { s, field, constOf, run: go, blocked, busy, tab, setTab, lastRun } = useQ();
@@ -56,7 +60,7 @@ export function CodePanel() {
       {el}
       <div className="panel-head">
         <Seg
-          label="Language"
+          label="Written with"
           options={[
             ["kit", "igdb-kit"],
             ["fetch", "fetch"],
@@ -102,7 +106,7 @@ export function CodePanel() {
           title="Ctrl Enter"
           onClick={go}
         >
-          <Play /> <span className="word">{busy ? "Running" : "Try it"}</span>
+          <Play /> <span className="word">Try it</span>
         </button>
       </div>
       {/* The styles show the one chosen, from the first paint: written once React comes, it would move the answer. */}
@@ -120,7 +124,7 @@ export function CodePanel() {
             {codeOf(t) ? (
               <pre className="code">
                 {/* biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by hanging() */}
-                <code dangerouslySetInnerHTML={{ __html: hanging(codeOf(t)) }} />
+                <code dangerouslySetInnerHTML={{ __html: hanging(codeOf(t), INK[t] ?? "ts") }} />
               </pre>
             ) : (
               <p className="note">No body: IGDB counts every row.</p>

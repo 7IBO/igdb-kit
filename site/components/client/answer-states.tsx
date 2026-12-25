@@ -64,8 +64,8 @@ export function KitErrorView({ error }: { error: KitError }) {
       {error.name === "TierError" && <p className="note">{CLOSED_NOTE}</p>}
       <p className="note">
         {error.before
-          ? "Nothing was sent. Raw API shows IGDB's own answer to it."
-          : "The requests sent are in Raw API."}
+          ? "Nothing was sent. The Apicalypse tab shows IGDB's own answer to it."
+          : "The requests sent are in the Apicalypse tab."}
       </p>
     </div>
   );
