@@ -182,7 +182,9 @@ async function answer(browser: Browser, size: Size) {
   const head = page.locator(".resp-head");
   const height = async () => (await head.boundingBox())?.height;
   const empty = await height();
-  await page.getByRole("region", { name: "Answer" }).getByRole("button", { name: "Try it" }).click();
+  // On a phone the answer is under the code, and has the button too.
+  const near = page.getByRole("region", { name: size === SCREEN ? "Code" : "Answer" });
+  await near.getByRole("button", { name: "Try it" }).click();
   await page.getByRole("button", { name: "Copy the answer" }).waitFor();
   if ((await height()) !== empty) problems.push(`an answer ${at}: its head changes height`);
   await look(page, `an answer ${at}`);
@@ -317,7 +319,7 @@ async function tabs(browser: Browser) {
     asked.push(byHand ? "by hand" : "with igdb-kit");
     return r.fulfill({ json: { ...ANSWER, data: [{ ...row, name: asked.at(-1) }] } });
   });
-  /** The code each example shows, and the tab it marks. The answer of the reference has tabs without a code. */
+  /** The code each example shows, and the tab it marks. */
   const shown = () =>
     page.locator("[data-ways]").evaluateAll((all) =>
       all.map((block) => ({
@@ -331,7 +333,7 @@ async function tabs(browser: Browser) {
   const on = async (way: string, where: string) => {
     for (const { has, codes, marked } of await shown()) {
       const own = has.includes(way) ? way : has[0];
-      if ((codes.length && codes.join() !== own) || marked !== own)
+      if (codes.join() !== own || marked !== own)
         problems.push(`the tabs ${where}: ${way} chosen shows ${codes.join()}, marked ${marked}`);
     }
   };
@@ -368,21 +370,21 @@ async function tabs(browser: Browser) {
   await gives("by hand", ["by hand", "with igdb-kit"]);
   await tab("fetch").press("ArrowRight");
   await on("apicalypse", "after an arrow");
-  await block.locator(".cb-out .sent").waitFor();
+  await gives(row.name, ["by hand", "with igdb-kit"]);
   await page.locator('a[href="/functions/query"]').first().dispatchEvent("click");
   await page.locator("h1", { hasText: "Building a query" }).waitFor();
   await on("apicalypse", "on the next page");
   await page.reload({ waitUntil: "networkidle" });
   await on("apicalypse", "after a reload");
   await page.goto(`${SITE}/reference/games`, { waitUntil: "networkidle" });
-  if (!(await page.getByRole("radio", { name: "Raw API" }).isChecked()))
-    problems.push("the reference does not follow the code chosen over an example");
   await on("apicalypse", "on the reference");
-  // The answer's own switch is for what is on screen: the next visit opens on the tab chosen.
-  await page.getByRole("region", { name: "Answer" }).getByRole("radio", { name: "igdb-kit" }).click();
-  await on("kit", "after the answer's own switch");
-  await page.reload({ waitUntil: "networkidle" });
-  await on("apicalypse", "on a visit after the answer's own switch");
+  const answers = page.getByRole("region", { name: "Answer" });
+  if (!(await answers.getByText("IGDB's answer").isVisible()))
+    problems.push("the reference does not show IGDB's answer under its Apicalypse tab");
+  await page.getByRole("radio", { name: "igdb-kit" }).click();
+  if (!(await answers.getByText("igdb-kit's answer").isVisible()))
+    problems.push("the reference does not show igdb-kit's answer under its tab");
+  await page.getByRole("radio", { name: "Apicalypse" }).click();
   // Another package's tab stands on one page: its next visit opens on the tab chosen before.
   await page.goto(`${SITE}/guides/compared`, { waitUntil: "networkidle" });
   await page.getByRole("radio", { name: "igdb-api-node" }).first().click();

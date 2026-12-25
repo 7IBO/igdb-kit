@@ -1,0 +1,260 @@
+/* A request, its code and what is pressed over it: one frame in the guides,
+   the functions and the reference, and the colours of every code. */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--s1);
+  container-type: inline-size;
+}
+.codeblock {
+  margin: 16px 0;
+}
+/* 48 px with its line: 8 px around what is pressed. */
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+  padding: 8px 8px 7px;
+  border-bottom: 1px solid var(--line);
+}
+/* Nothing to press but Copy. */
+.panel-head.plain {
+  min-height: 40px;
+  padding-block: 4px 3px;
+}
+.panel-head > :is(.seg, .icon-btn, .btn, .status) {
+  flex: none;
+  white-space: nowrap;
+}
+.panel-head > .seg button {
+  padding-inline: 10px;
+}
+/* What the frame holds, where no tab says it: over the text of the code, 16 px in. */
+.panel-of {
+  min-width: 0;
+  margin-left: 8px;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--tx3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panel-of.mono {
+  color: var(--tx2);
+}
+.panel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+}
+
+/* The two actions of a text written ahead, whose signs are those of
+   components/client/icons.tsx. */
+.cb-copy::after,
+.cb-run::after {
+  content: "";
+  flex: none;
+  background: currentColor;
+  mask: var(--sign) center / contain no-repeat;
+}
+.cb-copy::after {
+  width: 16px;
+  height: 16px;
+}
+.cb-run::after {
+  order: -1;
+  width: 12px;
+  height: 12px;
+}
+.cb-run {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 4v16l13-8z'/%3E%3C/svg%3E");
+}
+.cb-copy {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='12' height='12' rx='2'/%3E%3Cpath d='M5 15V5a2 2 0 0 1 2-2h8'/%3E%3C/svg%3E");
+}
+.cb-copy[data-copied="yes"] {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E");
+}
+.cb-copy[data-copied="no"] {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E");
+  color: var(--err);
+}
+/* Under colours the browser imposes, a sign drawn by its background has none left. */
+@media (forced-colors: active) {
+  .cb-copy::after,
+  .cb-run::after {
+    background: ButtonText;
+    forced-color-adjust: none;
+  }
+}
+
+/* A line of code too long for its frame goes on under itself. */
+pre.code {
+  margin: 0;
+  padding: 16px;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+pre.code code {
+  font-size: inherit;
+}
+pre.code .line {
+  display: block;
+  padding-left: var(--in);
+  text-indent: calc(-1 * var(--in));
+}
+/* GitHub's dark theme (lib/code-block.ts, lib/ink.ts). */
+.t-k {
+  color: var(--k);
+}
+.t-s {
+  color: var(--str);
+}
+.t-n {
+  color: var(--num);
+}
+.t-f {
+  color: var(--fn);
+}
+.t-v {
+  color: var(--var);
+}
+.t-key {
+  color: var(--key);
+}
+.t-p {
+  color: var(--pun);
+}
+.t-c {
+  color: var(--tx3);
+}
+
+/* The same request written each way, under tabs. The page's root says which
+   one the reader chose, before the first paint: an example that has not that
+   one shows igdb-kit's. */
+.way:not([data-way="kit"]),
+:root[data-way="fetch"] [data-ways~="fetch"] > .way,
+:root[data-way="apicalypse"] [data-ways~="apicalypse"] > .way,
+:root[data-way="curl"] [data-ways~="curl"] > .way,
+:root[data-way="igdb-api-node"] [data-ways~="igdb-api-node"] > .way {
+  display: none;
+}
+:root[data-way="fetch"] [data-ways] > .way[data-way="fetch"],
+:root[data-way="apicalypse"] [data-ways] > .way[data-way="apicalypse"],
+:root[data-way="curl"] [data-ways] > .way[data-way="curl"],
+:root[data-way="igdb-api-node"] [data-ways] > .way[data-way="igdb-api-node"] {
+  display: block;
+}
+/* Each code says its name to who has no tabs: heard, never copied with it. */
+.way > .sr {
+  user-select: none;
+}
+/* Without JavaScript no tab answers: the codes stand one under the other. */
+@media (scripting: none) {
+  .codeblock[data-ways] > .panel-head {
+    display: none;
+  }
+  .codeblock > .way:not([data-way="kit"]) {
+    display: block;
+  }
+  .way > .sr {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    padding: 12px 16px 0;
+    font-size: 13px;
+    color: var(--tx3);
+  }
+}
+/* Over a code: where its request goes, and what it takes for known. */
+.way-to {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  padding: 14px 16px 0;
+  font: 13px / 20px var(--font-geist-mono);
+  color: var(--tx3);
+}
+.way-to a,
+.prose .way-to a {
+  margin-left: auto;
+  font-family: var(--font-geist-sans);
+  color: var(--tx3);
+}
+@media (hover: hover) {
+  .way-to a:hover,
+  .prose .way-to a:hover {
+    color: var(--tx);
+  }
+}
+.way-to + pre.code {
+  padding-top: 6px;
+}
+.way-to + .note {
+  margin: 0;
+  padding: 6px 16px 16px;
+}
+
+@media (max-width: 520px) {
+  /* "Copy page", at the top of the page, does as much. */
+  .panel-head > .for-ai {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  /* On a phone the tabs and the actions hold on one line: the signs alone,
+     each word said to who hears the page. */
+  .panel-head {
+    min-height: 44px;
+    padding: 6px 6px 5px;
+  }
+  .panel-of {
+    margin-left: 10px;
+  }
+  .panel-head > .btn:has(> .word) {
+    justify-content: center;
+    width: 32px;
+    padding: 0;
+  }
+  .panel-head .word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* Narrower tabs before they push the actions out: four of them, then three. */
+@container (max-width: 354px) {
+  .panel-head > .seg:has(> :nth-child(4)) button {
+    padding-inline: 6px;
+  }
+}
+@container (max-width: 308px) {
+  .panel-head > .seg button {
+    padding-inline: 6px;
+  }
+}
+@container (max-width: 322px) {
+  /* Four fill the line: the actions go under them, on the right. */
+  .panel-head:has(> .seg > :nth-child(4)) {
+    flex-wrap: wrap;
+  }
+  .panel-head > .seg:has(> :nth-child(4)) {
+    flex: 1 1 100%;
+  }
+}

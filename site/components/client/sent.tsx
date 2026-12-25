@@ -1,10 +1,11 @@
 "use client";
-import { highlight, readable } from "@/lib/code";
+import { readable } from "@/lib/code";
 // The raw view of a Try it that took more than one request: what a
 // developer without igdb-kit would send, one request after the other, each
 // with its Apicalypse body and IGDB's answer. How each one was answered
 // (IGDB, the cache, a block of a multiquery) is said beside it.
 import type { Exchange } from "@/lib/exchanges";
+import { hanging } from "@/lib/hanging";
 import { answered, count } from "@/lib/summary";
 import { Breaks, Facts } from "../breaks";
 import { Chevron } from "./icons";
@@ -54,9 +55,11 @@ export function SentList({
                 {bodies && (
                   <pre className="code">
                     <code
-                      // biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by highlight()
+                      // biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by hanging()
                       dangerouslySetInnerHTML={{
-                        __html: e.body ? highlight(readable(e.body)) : "(no body: every row counts)",
+                        __html: e.body
+                          ? hanging(readable(e.body), "apicalypse")
+                          : "(no body: every row counts)",
                       }}
                     />
                   </pre>

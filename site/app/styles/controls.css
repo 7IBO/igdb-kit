@@ -97,11 +97,15 @@ select.ctl {
     background: var(--tx-body);
   }
 }
-/* A run that cannot start looks so; one under way keeps its look, "Running". */
-.btn[aria-disabled="true"]:not([aria-busy="true"]),
+/* What cannot be pressed looks so, and what is under way too: its words stay. */
+.btn[aria-disabled="true"],
 .icon-btn[aria-disabled="true"] {
   opacity: 0.5;
   cursor: default;
+}
+.btn[aria-busy="true"] {
+  opacity: 0.6;
+  cursor: progress;
 }
 .btn.sm,
 .ctl.sm {
@@ -557,8 +561,7 @@ select.ctl {
   /* Buttons side by side share the room between them: 44 px each would run
      over the next one. */
   .icon-btn::before,
-  .cb-copy::before,
-  .cb-run::before {
+  .panel-head > .btn::before {
     inset: -10px -2px;
   }
   /* A finger at the end of a chip's name opens it: the area of its remove

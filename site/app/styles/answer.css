@@ -1,30 +1,5 @@
 /* The panels beside the form: the code, then the answer. */
 
-.panel {
-  border-radius: 12px;
-  background: var(--s1);
-  border: 1px solid var(--line);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  container-type: inline-size;
-}
-.panel-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 12px;
-  border-bottom: 1px solid var(--line);
-}
-.panel-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 12px;
-  border-top: 1px solid var(--line);
-}
 .cr > .panel:first-child {
   flex: none;
   max-height: 50%;
@@ -42,12 +17,45 @@
   max-height: none;
   min-height: 0;
 }
-.panel-head .find-box .note {
+.resp-foot {
+  flex: none;
+  min-height: 40px;
+  padding: 4px 8px 4px 16px;
+}
+.resp-foot .note {
+  font-variant-numeric: tabular-nums;
+}
+:root:is([data-way="fetch"], [data-way="apicalypse"], [data-way="curl"]) .of-kit,
+:root:not([data-way="fetch"], [data-way="apicalypse"], [data-way="curl"]) .of-raw {
+  display: none;
+}
+/* What is said beside the answer's name, apart from it. */
+.resp-head > :is(.note, .status, .stale-btn) {
+  margin-left: 8px;
+}
+@container (max-width: 335px) {
+  /* The four tools leave room for one of the two on a 360 px screen. */
+  .resp-head:has(> :is(.note, .status, .stale-btn)) > .panel-of {
+    display: none;
+  }
+}
+.resp-head .find-box .note {
   flex: none;
   overflow: visible;
 }
+.resp-head .note {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 @media (max-width: 760px) {
   /* On a phone the find box has a line of its own, under the tools. */
+  .resp-head {
+    flex-wrap: wrap;
+  }
+  .resp-head > .push {
+    flex: 1;
+  }
   .resp-head .find-box {
     order: 1;
     flex: 1 1 100%;
@@ -57,122 +65,6 @@
   }
   .resp-head .ctl.find {
     width: 100%;
-  }
-}
-.panel-head .seg,
-.panel-head .icon-btn,
-.panel-head .btn,
-.panel-head .status {
-  flex: none;
-  white-space: nowrap;
-}
-@media (max-width: 760px) {
-  .panel-head {
-    flex-wrap: wrap;
-  }
-}
-.resp-foot {
-  flex: none;
-  min-height: 40px;
-  padding: 4px 8px 4px 12px;
-}
-.resp-foot .note {
-  font-variant-numeric: tabular-nums;
-}
-.panel-head .note {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-@media (max-width: 760px) {
-  .panel-head > .push {
-    flex: 1;
-  }
-}
-@media (max-width: 480px) {
-  /* The head of an example on a phone, its tabs and its actions on one line. */
-  .panel > .panel-head {
-    min-height: 44px;
-    padding: 5px 6px;
-  }
-  .panel-head:not(.resp-head) {
-    gap: 4px;
-  }
-}
-@media (max-width: 520px) {
-  /* "Copy page", at the top of the page, does as much. */
-  .panel-head > .for-ai {
-    display: none;
-  }
-}
-@media (min-width: 360px) and (max-width: 480px) {
-  /* The sign alone, its word said to who hears the page. */
-  .panel-head > .btn.primary:has(.word) {
-    justify-content: center;
-    width: 32px;
-    padding: 0;
-  }
-  .panel-head > .btn.primary .word {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-@media (max-width: 359px) {
-  /* Four tabs fill the line: the actions go under them, on the right. */
-  .panel-head:not(.resp-head) > .seg {
-    flex: 1 1 100%;
-  }
-}
-@container (max-width: 560px) {
-  .panel-head {
-    gap: 6px;
-  }
-  /* Narrower tabs, so Try it keeps its margin at 1280 px. */
-  .panel-head .seg button {
-    padding-inline: 10px;
-  }
-}
-@media (min-width: 360px) and (max-width: 389px) {
-  .panel-head:not(.resp-head) > .seg button {
-    padding-inline: 6px;
-  }
-}
-@container (max-width: 400px) {
-  /* Beside the four tools there is no room for a word: the answer dims while it is asked again. */
-  .resp-head > [data-again] {
-    display: none;
-  }
-}
-@container (max-width: 392px) {
-  /* Nor for "Run again": it takes their place, an answer out of date is asked again first. */
-  .resp-head:has(> .stale-btn) > .icon-btn {
-    display: none;
-  }
-  .resp-head > .stale-btn {
-    order: 1;
-    margin-right: 4px;
-  }
-}
-@container (max-width: 340px) {
-  .resp-head {
-    gap: 8px 2px;
-    padding-inline: 8px;
-  }
-  .resp-head > :is(.note, .status) {
-    margin-left: 6px;
-  }
-}
-@container (max-width: 303px) {
-  /* The tabs and the four tools still hold on one line at 320 px, answered or not. */
-  .resp-head {
-    padding-inline: 6px;
-  }
-  .panel-head.resp-head .seg button {
-    padding-inline: 6px;
   }
 }
 /* Under a quarter of a second nothing changes: most answers are there by then. */
@@ -199,64 +91,30 @@
     background: var(--s1);
   }
 }
-pre.code {
-  margin: 0;
-  padding: 16px 16px;
-  overflow-x: auto;
-  font-size: 13px;
-  line-height: 1.65;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.t-k {
-  color: var(--k);
-}
-.t-s {
-  color: var(--str);
-}
-.t-n {
-  color: var(--num);
-}
-.t-p {
-  color: var(--pun);
-}
-.t-f {
-  color: var(--fn);
-}
-.t-key {
-  color: var(--key);
-}
-.t-c {
-  color: var(--tx3);
-}
-.t-kw {
-  color: var(--k);
-}
-.t-ty {
-  color: var(--fn);
-}
 .hv-k {
   cursor: help;
   border-radius: 4px;
 }
-.hv-k:focus-visible .t-key {
+.hv-k:focus-visible .t-v {
   text-decoration: underline dashed var(--tx3);
   text-underline-offset: 3px;
 }
 @media (hover: hover) {
-  .hv-k:hover .t-key {
+  .hv-k:hover .t-v {
     text-decoration: underline dashed var(--tx3);
     text-underline-offset: 3px;
+  }
+}
+/* Beside the code, Try it is already at hand. */
+@media (min-width: 901px) {
+  .type-foot .btn {
+    display: none;
   }
 }
 .type-foot code {
   font: 13px var(--font-geist-mono);
   color: var(--tx2);
   overflow-wrap: anywhere;
-}
-/* One block per line of code, so a wrapped line keeps its indent. */
-pre.code .cl {
-  display: block;
 }
 pre.code .cs,
 .ink .cs {
@@ -323,7 +181,7 @@ pre.code .cs,
 .json {
   transition: opacity 150ms ease-out;
   margin: 0;
-  padding: 12px 12px 16px 4px;
+  padding: 12px 12px 16px 0;
   overflow: auto;
   font-size: 13px;
   line-height: 1.6;
@@ -340,8 +198,9 @@ pre.code .cs,
 .json [data-block] {
   min-width: var(--w);
 }
+/* As wide as the frame's padding: the answer starts under its code. */
 .json .fold {
-  width: 18px;
+  width: 16px;
   flex: none;
   border: 0;
   background: none;
@@ -393,7 +252,6 @@ button.hv {
 }
 @media (max-width: 760px) {
   .json .fold {
-    width: 24px;
     height: 24px;
   }
   .json .ln {
@@ -406,7 +264,7 @@ button.hv {
 @media (pointer: coarse) {
   /* The next line has its own fold: the area is as high as the line. */
   .json .fold::before {
-    inset-block: 0;
+    inset: 0 -8px 0 0;
   }
   .json .ln {
     min-height: 28px;

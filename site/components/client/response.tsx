@@ -10,14 +10,13 @@ import { Lighter, useWeight } from "./heavy";
 import { Braces, Play } from "./icons";
 import { JsonView } from "./json";
 import { useRun } from "./run";
-import { Seg } from "./seg";
 import { SentList } from "./sent";
 import { useQ } from "./store";
 import { useTip } from "./tip";
 import { TypeView } from "./type-view";
 
 export function ResponsePanel() {
-  const { s, set, field, run: again, busy, src: shape, setSrc, blocked } = useQ();
+  const { s, set, field, run: again, busy, tab, blocked } = useQ();
   const panel = useRef<HTMLElement>(null);
   const { hov, el } = useTip();
   const [view, setView] = useState<"json" | "type">("json");
@@ -31,9 +30,11 @@ export function ResponsePanel() {
   const weight = useWeight(heavy);
   const link = useLinkCard(hold);
 
-  // One run holds both views: what igdb-kit returned, and what IGDB answered
-  // to each request igdb-kit sent, as a list when there were several.
-  const raw = shape === "raw";
+  // One run holds both answers, and the tab of the code says which is shown:
+  // what igdb-kit returned, or what IGDB answered to each request igdb-kit
+  // sent, as a list when there were several.
+  const raw = tab !== "kit";
+  const typed = view === "type" && !raw;
   const sent = res?.sent ?? [];
   const many = raw && sent.length > 1;
   const kitErr = raw ? undefined : res?.kitError;
@@ -52,7 +53,7 @@ export function ResponsePanel() {
   const ready = (!busy || filling) && !failed && res !== null;
   const stale = res !== null && JSON.stringify(s) !== JSON.stringify(at);
   const empty = ready && !res.kitError && res.count === 0;
-  const hasJson = ready && view === "json" && !kitErr && (!raw || sent.length > 0);
+  const hasJson = ready && !typed && !kitErr && (!raw || sent.length > 0);
   // The rows, then the requests, in the same order under both views.
   const rows = res && !res.kitError ? rowsSummary(at, res) : "";
   const calls = kitErr?.before ? "0 requests" : requests(res?.trace ?? [], sent.length);
@@ -67,20 +68,11 @@ export function ResponsePanel() {
     >
       {/* First, so that Tab from a button with a bubble never meets it. */}
       {el}
-      {/* One row at every width: the view, what went wrong if anything did, the tools of the answer. */}
-      <div className="panel-head resp-head" data-ways="raw kit">
-        <Seg
-          label="Answer of"
-          options={[
-            ["kit", "igdb-kit"],
-            ["raw", "Raw API"],
-          ]}
-          value={shape}
-          onChange={(v) => {
-            setSrc(v);
-            if (v === "raw") setView("json");
-          }}
-        />
+      {/* One row at every width: whose answer it is, what went wrong if anything did, its tools. */}
+      <div className="panel-head resp-head">
+        {/* The styles show the one of the tab chosen, from the first paint. */}
+        <span className="panel-of of-kit">igdb-kit's answer</span>
+        <span className="panel-of of-raw">IGDB's answer</span>
         {busy ? (
           <span className="note" data-again={filling ? "" : undefined}>
             Running
@@ -120,16 +112,16 @@ export function ResponsePanel() {
           <button
             type="button"
             className="icon-btn"
-            aria-pressed={view === "type"}
+            aria-pressed={typed}
             aria-label="The type igdb-kit returns"
-            {...hov(view === "type" ? "Back to the JSON" : "The TypeScript type igdb-kit returns", false)}
-            onClick={() => setView(view === "type" ? "json" : "type")}
+            {...hov(typed ? "Back to the JSON" : "The TypeScript type igdb-kit returns", false)}
+            onClick={() => setView(typed ? "json" : "type")}
           >
             <Braces />
           </button>
         )}
       </div>
-      {view === "type" || (!res && !busy && !failed) ? (
+      {typed || (!res && !busy && !failed) ? (
         <TypeView raw={raw}>
           {!res && (
             <button type="button" className="btn sm" aria-disabled={Boolean(blocked)} onClick={again}>
@@ -187,7 +179,7 @@ export function ResponsePanel() {
         </>
       )}
       {link.card}
-      {ready && view === "json" && (
+      {ready && !typed && (
         <AnswerFoot res={res} at={at} raw={raw} shown={shown} said={said} stale={stale} hov={hov} />
       )}
     </section>

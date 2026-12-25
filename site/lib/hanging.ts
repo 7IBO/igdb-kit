@@ -1,4 +1,4 @@
-import { highlight } from "./code";
+import { type InkLang, ink } from "./ink";
 
 // A line too long for its box wraps under its own start, two characters
 // in, as a formatter would indent it, never back at the left edge.
@@ -6,24 +6,19 @@ import { highlight } from "./code";
 // leaves an empty line above itself, then is cut inside a word.
 const wordBreaks = (html: string) =>
   html
-    .replace(/(\w{3,})\.(?=\w{3,})(?![^<]*>)/g, "$1<wbr>.")
-    // The same dot in code, where it has a colour: PlatformFamily.PlayStation.
-    .replace(/(\w{3,})(<span class="t-p">\.<\/span>)(?=\w{3,}|<span class="t-f">)/g, "$1<wbr>$2")
+    .replace(/(\w{3,})\.(?=\w{3,}|<span class="t-[fn]">)(?![^<]*>)/g, "$1<wbr>.")
     // The one name wider than a phone's line: rating_content_descriptions.
     .replace(/(\w{12,}_)(?=\w{10,})(?![^<]*>)/g, "$1<wbr>")
     // A quoted name keeps its comma, and goes to the next line whole while it fits there.
-    .replace(
-      /<span class="t-s">.*?<\/span>(<span class="t-p">[,)\];]+<\/span>)*/g,
-      '<span class="cs">$&</span>',
-    );
+    .replace(/<span class="t-s">(["'])(?:(?!<\/span>).)*\1<\/span>[,)\];]*/g, '<span class="cs">$&</span>');
 
 /** Code as escaped, coloured HTML, one block per line. */
-export function hanging(code: string) {
+export function hanging(code: string, lang: InkLang) {
   return code
     .split("\n")
     .map((l) => {
       const n = (l.match(/^ */)?.[0].length ?? 0) + 2;
-      return `<span class="cl" style="padding-left:${n}ch;text-indent:-${n}ch">${wordBreaks(highlight(l)) || " "}\n</span>`;
+      return `<span class="line" style="--in:${n}ch">${wordBreaks(ink(l, lang)) || " "}\n</span>`;
     })
     .join("");
 }
@@ -32,5 +27,5 @@ export function hanging(code: string) {
 export const callHtml = (code: string) =>
   code
     .split(/ (?=\{ )/)
-    .map((part, i) => (i ? ` <span class="cs">${highlight(part)}</span>` : wordBreaks(highlight(part))))
+    .map((part, i) => (i ? ` <span class="cs">${ink(part, "ts")}</span>` : wordBreaks(ink(part, "ts"))))
     .join("");

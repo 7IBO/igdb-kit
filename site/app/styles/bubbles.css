@@ -25,6 +25,8 @@
   box-shadow: 1px -1px 0 var(--pop-line);
 }
 .tip {
+  /* Short: over the white button beside its own, a menu's shadow reads as a stain. */
+  --pop-shadow: 0 0 0 1px var(--pop-line), 0 2px 8px rgba(0, 0, 0, 0.3);
   overflow-wrap: anywhere;
 }
 .tip b {

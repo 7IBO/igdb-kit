@@ -65,7 +65,7 @@ test("codes that write one need several ways stand under tabs, each without its 
   const html = await render(
     '```ts\n// With igdb-kit\nawait igdb.genres.select("name");\n```\n\n```js\n// With fetch\nawait fetch(url);\n```\n\nThen:\n\n```ts\nawait igdb.genres.count();\n```',
   );
-  const blocks = html.split('<div class="codeblock"').slice(1);
+  const blocks = html.split('<div class="panel codeblock"').slice(1);
   expect(blocks.map((b) => /data-ways="([^"]*)"/.exec(b)?.[1])).toEqual(["kit fetch", undefined]);
   expect([...html.matchAll(/data-code="([^"]*)"/g)].map(([, code]) => code)).toEqual([
     "await igdb.genres.select(&quot;name&quot;);",

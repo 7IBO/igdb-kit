@@ -48,10 +48,9 @@ export function watchWay(tell: () => void) {
 }
 export const chosenWay = () => document.documentElement.dataset.way ?? "kit";
 
-/** `kept` is false for a switch that is no tab over a code: it holds for this visit alone. */
-export function chooseWay(way: string, kept = true) {
+export function chooseWay(way: string) {
   document.documentElement.dataset.way = way;
-  if (kept) keep(way);
+  keep(way);
   for (const tell of readers) tell();
 }
 function keep(way: string) {

@@ -31,9 +31,10 @@ const facts = (a: Answer) =>
 const wrong = ({ error }: Answer) => error && `${error.name}: ${error.message}`;
 
 /**
- * What the code gave, or the requests with IGDB's answer to each. Under an
- * example with tabs, the code shown says which: Apicalypse gives nothing but
- * IGDB's answer. Else the answer has tabs of its own.
+ * What the code gave, or IGDB's answer to each request. Under an example with
+ * tabs, the code shown says which: Apicalypse gives nothing but IGDB's answer,
+ * drawn as the others' where one request has it all. Else the answer has tabs
+ * of its own.
  */
 function Out({ a, part, way }: { a: Answer; part?: string; way?: string }) {
   const [view, setView] = useState<"kit" | "raw">("kit");
@@ -45,6 +46,8 @@ function Out({ a, part, way }: { a: Answer; part?: string; way?: string }) {
       {part}
     </code>
   );
+  const listed = raw && a.sent.length > (way ? 1 : 0);
+  const alone = raw && !listed ? a.sent[0] : undefined;
   const status = a.sent.at(-1)?.status ?? 200;
   const grouped = a.sent.some((e) => e.grouped);
   const details = (
@@ -81,7 +84,7 @@ function Out({ a, part, way }: { a: Answer; part?: string; way?: string }) {
           {first}
         </div>
       )}
-      {raw && a.sent.length ? (
+      {listed ? (
         <SentList
           sent={a.sent}
           open={open ?? a.sent.length - 1}
@@ -89,11 +92,11 @@ function Out({ a, part, way }: { a: Answer; part?: string; way?: string }) {
           // Under its tab, the code above is the body of each.
           bodies={!way}
         />
-      ) : a.error ? (
+      ) : a.error && !alone ? (
         <div className="px-4 py-3 text-destructive">{wrong(a)}</div>
       ) : (
         <div className="run-json">
-          <JsonView data={a.data ?? null} />
+          <JsonView data={(alone ?? a).data ?? null} />
         </div>
       )}
       {a.sent.length > 0 && (
@@ -167,8 +170,8 @@ export function useRuns(root: React.RefObject<HTMLElement | null>) {
   const run = async (b: HTMLElement) => {
     const demo = b.dataset.run;
     // Not disabled while it runs: a button that is loses the focus it had.
-    if (!demo || b.ariaDisabled === "true") return;
-    b.ariaDisabled = "true";
+    if (!demo || b.ariaBusy === "true") return;
+    b.ariaBusy = "true";
     const block = b.closest<HTMLElement>(".codeblock");
     const run = runOf(demo, block, wayOf(block, chosenWay()));
     flushSync(() => start(run));
@@ -176,8 +179,7 @@ export function useRuns(root: React.RefObject<HTMLElement | null>) {
     const top = boxOf(demo)?.getBoundingClientRect().top ?? 0;
     if (top > innerHeight * 0.6) scrollBy({ top: top - innerHeight * 0.4, behavior: glide() });
     await send(run);
-    b.ariaDisabled = "false";
-    (b.firstElementChild as HTMLElement).textContent = "Run again";
+    b.ariaBusy = "false";
   };
   const answers = (
     <>

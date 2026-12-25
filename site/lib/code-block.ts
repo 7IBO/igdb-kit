@@ -3,8 +3,8 @@
 // without igdb-kit too.
 import { createHighlighter } from "shiki";
 import type { Both } from "./both-ways";
-import { highlight } from "./code";
 import { DEMOS } from "./demos";
+import { ink, span } from "./ink";
 import { LANGUAGE, TOKEN } from "./way";
 import { CACHED, KEPT, TWICE, type Written, waysOf } from "./ways";
 
@@ -18,9 +18,38 @@ const LANGS: Record<string, string> = {
   sql: "SQL",
   python: "Python",
 };
+const THEME = "github-dark-default";
 let hl: ReturnType<typeof createHighlighter> | null = null;
-export const highlighter = () =>
-  (hl ??= createHighlighter({ themes: ["github-dark-default"], langs: Object.keys(LANGS) }));
+export const highlighter = () => (hl ??= createHighlighter({ themes: [THEME], langs: Object.keys(LANGS) }));
+type Highlighter = Awaited<ReturnType<typeof highlighter>>;
+
+/** The theme's colours, by the class that has each in the styles. Its white is the text's own. */
+const INKS: Record<string, string> = {
+  "#F0F6FC": "",
+  "#FF7B72": "t-k",
+  "#A5D6FF": "t-s",
+  "#79C0FF": "t-n",
+  "#D2A8FF": "t-f",
+  "#FFA657": "t-v",
+  "#7EE787": "t-key",
+  "#9198A1": "t-c",
+};
+/** The lines of a code, coloured: by shiki, or as the reference does for Apicalypse, which shiki does not know. */
+export function inked(h: Highlighter, code: string, lang: string): string[] {
+  if (lang === "apicalypse") return code.split("\n").map((line) => ink(line, lang));
+  // In JSON what is no key and no value is a bracket or a comma: grey, as in an answer.
+  const plain = lang === "json" ? "t-p" : "";
+  return h.codeToTokens(code, { lang: lang as "ts", theme: THEME }).tokens.map((line) =>
+    line
+      .map(({ content, color = "#F0F6FC" }) => {
+        const cls = INKS[color.toUpperCase()];
+        if (cls === undefined)
+          throw new Error(`The docs have no name for the colour ${color} of "${content}"`);
+        return span(cls || plain, content);
+      })
+      .join(""),
+  );
+}
 
 type CodeNote = { line: number; text: string; above: boolean };
 
@@ -83,60 +112,51 @@ const noteHtml = (n: CodeNote, before: string) => {
 // a word.
 const indentOf = (line = "") => (/^ */.exec(line)?.[0].length ?? 0) + 2;
 const atDots = (html: string) =>
-  html
+  `>${html}<`
     .replace(
       />([^<"'`]*)</g,
       (_, t: string) =>
         `>${t.replace(/(?<=\w\w|[)\]])\.(?=[A-Za-z_]|$)/g, "<wbr>.").replace(/^\./, "<wbr>.")}<`,
     )
-    .replace(/(\w{8,})(?:<\/span><span[^>]*>)?\((?=(\w+))/g, (call, name: string, first: string) =>
+    .replace(/(\w{8,})<\/span>\((?=(\w+))/g, (call, name: string, first: string) =>
       name.length + first.length > 28 ? `${call}<wbr>` : call,
-    );
+    )
+    .slice(1, -1);
 const esc = (t: string) =>
   t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** A block that opens on the path of its file (`// lib/igdb.ts`) shows it over the code, and copies without it. */
 const FILE = /^(?:\/\/|#) ((?:[\w@.[\]()-]+\/)*[\w@.[\]-]*\.(?:tsx?|m?js|json|py|local))\n([\s\S]*)$/;
 
-type Highlighter = Awaited<ReturnType<typeof highlighter>>;
-
 /** Code as it copies, and as coloured lines with its comments. */
 function drawn(h: Highlighter, text: string, lang: string) {
   const { code, notes } = ["ts", "js", "tsx"].includes(lang) ? annotate(text) : { code: text, notes: [] };
   const lines = code.split("\n");
-  // Shiki does not know Apicalypse: it has the colours of the reference's own code.
-  const own = () =>
-    `<pre class="shiki"><code>${highlight(code)
-      .split("\n")
-      .map((line) => `<span class="line">${line}</span>`)
-      .join("\n")}</code></pre>`;
-  const coloured = lang === "apicalypse" ? own() : h.codeToHtml(code, { lang, theme: "github-dark-default" });
-  let i = -1;
-  const html = coloured
+  const html = inked(h, code, lang).map((line, i) => {
+    const mine = notes.filter((x) => x.line === i);
+    const own = indentOf(lines[i]);
+    // A line of its own, over the code and at its indent.
+    const up = mine
+      .filter((x) => x.above)
+      .map(
+        (x) =>
+          `<span class="line cn-up" style="--in:${own - 2}ch">${noteHtml(x, " ".repeat(own - 2))}\n</span>`,
+      );
+    const beside = mine.filter((x) => !x.above).map((x) => noteHtml(x, " "));
     // An address goes on from where it starts: whole on the next line, it left an empty one before it.
-    .replace(/<span style="([^"]*)">(?=\s*["'`]?https?:\/\/[^\s<]*<\/span>)/g, '<span class="cu" style="$1">')
-    .replace(/<span class="line">([\s\S]*?)<\/span>(?:\n|(?=<\/code>))/g, (_, inner) => {
-      i++;
-      const mine = notes.filter((x) => x.line === i);
-      const own = indentOf(lines[i]);
-      // A line of its own, over the code and at its indent.
-      const up = mine
-        .filter((x) => x.above)
-        .map(
-          (x) =>
-            `<span class="line cn-up" style="--in:${own - 2}ch">${noteHtml(x, " ".repeat(own - 2))}\n</span>`,
-        );
-      const beside = mine.filter((x) => !x.above).map((x) => noteHtml(x, " "));
-      // Each line ends on a real line break: without one, a page read as text gives the code on a single line.
-      return `${up.join("")}<span class="line" style="--in:${lang === "text" ? 0 : own}ch">${atDots(inner) || " "}${beside.join("")}\n</span>`;
-    });
-  return { code, html };
+    const inner = atDots(line).replace(
+      /<span class="t-s">(?=\s*["'`]?https?:\/\/[^\s<]*<\/span>)/g,
+      '<span class="t-s cu">',
+    );
+    // Each line ends on a real line break: without one, a page read as text gives the code on a single line.
+    return `${up.join("")}<span class="line" style="--in:${lang === "text" ? 0 : own}ch">${inner || " "}${beside.join("")}\n</span>`;
+  });
+  return { code, html: `<pre class="code"><code>${html.join("")}</code></pre>` };
 }
 
-/** The words are there for a screen reader: on a phone the eye has the signs alone. */
-const COPY = '<button type="button" class="cb-copy" aria-label="Copy the code"><span>Copy</span></button>';
+const COPY = '<button type="button" class="icon-btn cb-copy" aria-label="Copy the code"></button>';
 const runs = (demo: string) =>
-  `<button type="button" class="cb-run" data-run="${demo}"><span>Try it</span></button>`;
+  `<button type="button" class="btn primary cb-run" data-run="${demo}"><span class="word">Try it</span></button>`;
 
 const foot = (note?: string) =>
   note ? `<div class="panel-foot"><span class="note">${note}</span></div>` : "";
@@ -178,8 +198,9 @@ type Framed = {
   /** What stands under the code and its answer. */
   after?: string;
 };
+/** The frame of the reference's own panels. A code with nothing to press but Copy has a lower head. */
 const framed = (title: string, body: string, { demo, attributes = "", after = "" }: Framed = {}) =>
-  `<div class="codeblock"${attributes}><div class="cb-head">${title}<span class="cb-tools">${COPY}${demo ? runs(demo) : ""}</span></div>${body}${after}</div>`;
+  `<div class="panel codeblock"${attributes}><div class="panel-head${demo || title.includes('class="seg"') ? "" : " plain"}">${title}<span class="push"></span>${COPY}${demo ? runs(demo) : ""}</div>${body}${after}</div>`;
 
 /** One of the codes that write the same thing. */
 type Tab = { id: string; name: string; code: string; body: string };
@@ -234,8 +255,8 @@ export function codeBlock(
   if (!others.length)
     return framed(
       file
-        ? `<span class="cb-file">${file}</span>`
-        : `<span>${l === "apicalypse" ? "Apicalypse" : (LANGS[l] ?? "Text")}</span>`,
+        ? `<span class="panel-of mono">${file}</span>`
+        : `<span class="panel-of">${l === "apicalypse" ? "Apicalypse" : (LANGS[l] ?? "Text")}</span>`,
       html,
       { demo, attributes: ` data-code="${esc(code)}"`, after },
     );

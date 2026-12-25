@@ -58,13 +58,18 @@
   width: 100%;
   font-size: 13px;
 }
-.prose th,
-.prose td {
+/* As every list of the site: the first column under the text, a line over each row. */
+.prose :is(th, td) {
+  padding: 8px 24px 8px 0;
   text-align: left;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--line);
   vertical-align: top;
   overflow-wrap: normal;
+}
+.prose :is(th, td):last-child {
+  padding-right: 0;
+}
+.prose td {
+  border-top: 1px solid var(--line);
 }
 @media (max-width: 700px) {
   /* A target of 24 pixels that stays in its line: an inline-block leaves a
@@ -87,6 +92,8 @@
   white-space: nowrap;
 }
 .prose th {
+  font-weight: 400;
+  color: var(--tx3);
   white-space: nowrap;
 }
 /* Two codes side by side, each on one line where the column holds them with
@@ -117,7 +124,7 @@
   }
   .prose .tw:not(.fig) tr {
     padding: 10px 0;
-    border-bottom: 1px solid var(--line);
+    border-top: 1px solid var(--line);
   }
   .prose .tw:not(.fig) td {
     padding: 2px 0;
@@ -144,17 +151,14 @@
     display: none;
   }
   /* Figures stay a table: they are short, and compared at a glance. */
-  .prose .tw.fig :is(th, td) {
-    padding: 8px 6px 8px 0;
+  .prose .tw.fig :is(th, td):not(:last-child) {
+    padding-right: 6px;
   }
   .prose .tw.fig th {
     white-space: normal;
   }
   .prose .tw.fig td {
     white-space: nowrap;
-  }
-  .prose .tw.fig :is(th, td):last-child {
-    padding-right: 0;
   }
 }
 @media (max-width: 760px) {

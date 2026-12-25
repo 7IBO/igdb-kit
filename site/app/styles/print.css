@@ -30,11 +30,6 @@
     --hl: #fef08a;
     color-scheme: light;
   }
-  .shiki,
-  :is(.shiki, .call) [style] {
-    /* biome-ignore lint/complexity/noImportantStyles: the highlighter writes the dark theme's colours on each word */
-    color: var(--tx) !important;
-  }
   .fold::details-content {
     content-visibility: visible;
   }
@@ -42,7 +37,8 @@
     break-inside: avoid;
   }
   .skip,
-  .cb-tools,
+  .panel-head > .icon-btn,
+  .type-foot .btn,
   .btn.primary {
     display: none;
   }
