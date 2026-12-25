@@ -41,6 +41,15 @@ const config: NextConfig = {
   turbopack: { root },
   headers: async () => [
     { source: "/:path*", headers: Object.entries(HEADERS).map(([key, value]) => ({ key, value })) },
+    {
+      // When a cover changes, IGDB gives it a new id: a file here never changes. A search engine
+      // finds a cover at its publisher's, not here.
+      source: "/covers/:file",
+      headers: [
+        { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        { key: "X-Robots-Tag", value: "noindex" },
+      ],
+    },
   ],
   // The file docs/getting-started.md is the home page: its address as a guide leads there.
   redirects: async () => [

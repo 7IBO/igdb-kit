@@ -1,0 +1,48 @@
+/* The twenty covers of a comparison: a shelf for each way to ask for them. */
+.covers {
+  margin: 20px 0;
+}
+.prose .covers p {
+  margin: 16px 0 8px;
+  font-size: 13px;
+  color: var(--tx3);
+}
+.covers b {
+  margin-right: 8px;
+  font-weight: 500;
+  color: var(--tx);
+}
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(20, 1fr);
+  gap: 4px;
+}
+.shelf span {
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--s4);
+}
+.shelf .plain {
+  border: 1px solid var(--tx3);
+}
+.shelf .none {
+  border: 1px dashed var(--tx3);
+  background: none;
+}
+.shelf img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.covers figcaption {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--tx3);
+}
+@media (max-width: 640px) {
+  .shelf {
+    grid-template-columns: repeat(10, 1fr);
+  }
+}

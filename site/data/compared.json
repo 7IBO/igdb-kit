@@ -1,6 +1,28 @@
 {
   "on": "2026-12-25",
   "times": 3,
+  "twenty": [
+    "co2lbd",
+    "coaarl",
+    "co1rs4",
+    "cocs1l",
+    "co2lb9",
+    "coay61",
+    "co1q1f",
+    "cobkt6",
+    "co1r7f",
+    "co1nmw",
+    "co1rcf",
+    "co2mli",
+    "co2lbb",
+    "co3p2d",
+    "coc2ea",
+    "co20ac",
+    "co1voh",
+    "co1r7h",
+    "co2n12",
+    "co1voj"
+  ],
   "needs": {
     "A list of games": {
       "codes": [
@@ -14,21 +36,21 @@
             1,
             1
           ],
-          "ms": 250
+          "adds": 38
         },
         "fetch": {
           "requests": [
             1,
             1
           ],
-          "ms": 160
+          "adds": 20
         },
         "igdb-api-node": {
           "requests": [
             1,
             1
           ],
-          "ms": 234
+          "adds": 22
         }
       }
     },
@@ -52,7 +74,8 @@
             20,
             20
           ],
-          "ms": 195
+          "ms": 182,
+          "missing": []
         },
         "fetch": {
           "requests": [
@@ -60,14 +83,23 @@
             20
           ],
           "refused": [
-            3,
-            11
+            5,
+            8
           ],
           "covers": [
-            9,
-            17
+            12,
+            15
           ],
-          "ms": 203
+          "ms": 198,
+          "missing": [
+            "co2lbd",
+            "co1rs4",
+            "coay61",
+            "co1q1f",
+            "cobkt6",
+            "co1voh",
+            "co1voj"
+          ]
         },
         "igdb-api-node": {
           "requests": [
@@ -75,14 +107,22 @@
             20
           ],
           "refused": [
-            3,
-            11
+            5,
+            8
           ],
           "covers": [
-            9,
-            17
+            12,
+            15
           ],
-          "ms": 190
+          "ms": 212,
+          "missing": [
+            "cocs1l",
+            "co2lb9",
+            "co1q1f",
+            "cobkt6",
+            "co3p2d",
+            "co1r7h"
+          ]
         }
       }
     },
@@ -147,7 +187,7 @@
         20,
         20
       ],
-      "ms": 195
+      "ms": 182
     },
     "@liry24/igdb": {
       "mark": "ed2d1b29f53e",
@@ -176,7 +216,7 @@
         20,
         20
       ],
-      "ms": 4185
+      "ms": 4200
     },
     "@phalcode/ts-igdb-client": {
       "mark": "7e18836339b9",
@@ -197,14 +237,14 @@
         20
       ],
       "refused": [
-        3,
-        11
+        5,
+        8
       ],
       "covers": [
-        9,
-        17
+        12,
+        15
       ],
-      "ms": 208
+      "ms": 212
     },
     "@api-wrappers/igdb-wrapper": {
       "mark": "72f3053b30e4",
@@ -230,7 +270,7 @@
         20,
         20
       ],
-      "ms": 4920
+      "ms": 4937
     },
     "@carlosnc/igdb-sdk": {
       "mark": "f1c5f9314309",
@@ -244,18 +284,18 @@
       ],
       "weight": 3,
       "requests": [
-        34,
-        35
+        32,
+        36
       ],
       "refused": [
-        14,
+        12,
         16
       ],
       "covers": [
-        19,
+        20,
         20
       ],
-      "ms": 2056
+      "ms": 2128
     },
     "igdb-api-node": {
       "mark": "22a8fcaadb37",
@@ -268,14 +308,14 @@
         20
       ],
       "refused": [
-        3,
-        11
+        5,
+        8
       ],
       "covers": [
-        9,
-        17
+        12,
+        15
       ],
-      "ms": 190
+      "ms": 212
     }
   },
   "mistakes": "19ffe57a46b7",
@@ -313,7 +353,7 @@
       "editor": "'game.cover' is possibly 'undefined'.",
       "says": null,
       "requests": 0,
-      "igdb": "200 {\"count\":60959}"
+      "igdb": "200 {\"count\":60972}"
     },
     {
       "what": "a number written as a text",
@@ -328,7 +368,7 @@
       "says": null,
       "requests": 1,
       "igdb": "200 {\"count\":393}",
-      "meant": "200 {\"count\":15198}"
+      "meant": "200 {\"count\":15200}"
     },
     {
       "what": "a sort on a relation",

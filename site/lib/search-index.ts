@@ -51,6 +51,8 @@ export async function pages(): Promise<Item[]> {
 const plain = (md: string) =>
   md
     .replace(/```[\s\S]*?```/g, " ")
+    // The place of a list or a figure.
+    .replace(/<!--.*?-->/g, " ")
     // The line of dashes under a table's headers says nothing.
     .replace(/^\|[\s|:-]+\|$/gm, " ")
     .replace(/^(#+|>|-|\d+\.) /gm, "")

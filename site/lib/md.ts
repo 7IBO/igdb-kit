@@ -2,6 +2,7 @@ import { Marked, type Token, type Tokens } from "marked";
 import { BOTH_WAYS } from "./both-ways";
 import { breaks, inCode } from "./breaks";
 import { annotate, codeBlock, highlighter, inked, writtenBlock } from "./code-block";
+import { COVERS, covers } from "./covers";
 import { demoFor } from "./demos";
 import { EXAMPLES } from "./examples.gen";
 import { topicText } from "./function-text";
@@ -138,6 +139,9 @@ export async function render(
       }
     },
     renderer: {
+      html({ text }) {
+        return text.trim() === COVERS ? covers() : text;
+      },
       code({ text, lang = "", ways }: Codes) {
         if (ways) return writtenBlock(h, ways);
         const [language, name = ""] = lang.split(" ");

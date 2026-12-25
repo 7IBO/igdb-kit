@@ -59,18 +59,25 @@ await Promise.all(
   }),
 );
 
-/** Twenty games that everybody knows. */
-const known = await ask("games", "fields id; where cover != null; sort total_rating_count desc; limit 20;");
-const ids = ((await known.json()) as { id: number }[]).map((game) => game.id);
+/** Twenty games that everybody knows, and the picture of each one's cover. */
+const known = await ask(
+  "games",
+  "fields cover.image_id; where cover != null; sort total_rating_count desc; limit 20;",
+);
+const twenty = (await known.json()) as { id: number; cover: { image_id: string } }[];
+const ids = twenty.map((game) => game.id);
 
 /** Whether the last run may have sent more than IGDB takes. */
 let burst = true;
 /** What a code writes to `told`, and how long it took. */
 type Told = {
   ms: number;
+  /** The status of each of IGDB's answers, and how long IGDB took to give them. */
   seen: number[];
+  waited: number;
   rows?: number[];
-  covers?: number;
+  /** Whether each of the twenty came. */
+  covers?: boolean[];
   calls?: number[];
 };
 /** `refused` are the answers that a figure counts: any other one stops the script, or it would count as a cover less. */
@@ -92,30 +99,30 @@ process.exit();`,
   );
   relay.reset();
   const node = ["node", "--permission", `--allow-fs-read=${folder(way)}/`, `--allow-fs-read=${HOOK}`];
-  const out = await run(way, [...node, "--import", HOOK, file], {
-    env: {
-      PATH: process.env.PATH,
-      RELAY: relay.origin,
-      TWITCH_CLIENT_ID: "relay",
-      IGDB_TOKEN: "relay",
-      TWITCH_APP_ACCESS_TOKEN: "relay",
-      NODE_NO_WARNINGS: "1",
-    },
-  });
-  const { seen } = relay;
+  const env = {
+    PATH: process.env.PATH,
+    RELAY: relay.origin,
+    TWITCH_CLIENT_ID: "relay",
+    IGDB_TOKEN: "relay",
+    TWITCH_APP_ACCESS_TOKEN: "relay",
+    NODE_NO_WARNINGS: "1",
+  };
+  // A code may stop on an IGDB that does not answer: it runs again all the same.
+  const [out] = await Promise.allSettled([run(way, [...node, "--import", HOOK, file], { env })]);
+  const { seen, waited } = relay;
   if (seen.some((status) => status >= 500) && again) {
     console.warn(`${way}: IGDB did not answer, once more`);
     burst = true;
     return tell(way, code, refused, again - 1);
   }
+  if (out.status === "rejected") throw out.reason;
   const wrong = seen.find((status) => status !== 200 && !refused.includes(status));
   if (wrong || !seen.length)
     throw new Error(`${way}: ${wrong ? `IGDB answered ${wrong}` : "nothing reached IGDB"}`);
   burst = seen.length > 2;
-  return { ...JSON.parse(out), seen };
+  return { ...JSON.parse(out.value), seen, waited };
 }
-const middle = (runs: Told[]) =>
-  runs.map((told) => told.ms).toSorted((a, b) => a - b)[Math.floor(runs.length / 2)] ?? 0;
+const middle = (all: number[]) => all.toSorted((a, b) => a - b)[Math.floor(all.length / 2)] ?? 0;
 const spread = (runs: Told[], count: (told: Told) => number): Range => {
   const all = runs.map(count);
   return [Math.min(...all), Math.max(...all)];
@@ -202,26 +209,29 @@ for (const [i, { what, path: to, body, meant }] of MISTAKES.entries())
 
 /** IGDB does not refuse the same number each time: several runs, and the least and the most of them. */
 const TIMES = 3;
+const came = ({ covers = [] }: Told) => covers.filter(Boolean).length;
 async function covers(way: string, code: string) {
   const runs: Told[] = [];
   for (let i = 0; i < TIMES; i++)
-    runs.push(await tell(way, `${code}\ntold.covers = games.filter((game) => game.value?.cover).length;`));
+    runs.push(await tell(way, `${code}\ntold.covers = games.map((game) => !!game.value?.cover);`));
+  const drawn = runs.toSorted((a, b) => came(a) - came(b))[Math.floor(TIMES / 2)]?.covers ?? [];
   return {
     requests: spread(runs, requests),
     refused: spread(runs, (told) => told.seen.filter((status) => status === 429).length),
-    covers: spread(runs, (told) => told.covers ?? 0),
-    ms: middle(runs),
+    covers: spread(runs, came),
+    ms: middle(runs.map((told) => told.ms)),
+    missing: twenty.flatMap(({ cover }, i) => (drawn[i] ? [] : [cover.image_id])),
   };
 }
 
 const needs: Record<string, Record<string, Measured>> = {};
-const twenty: Record<string, Awaited<ReturnType<typeof covers>>> = {};
+const received: Record<string, Awaited<ReturnType<typeof covers>>> = {};
 const page = needsOf(await guideText("compared"));
 for (const { need, ways } of page) {
   const same = new Set<string>();
   needs[need] = {};
   for (const { name, code } of ways) {
-    if (/Promise\.allSettled/.test(code)) needs[need][name] = twenty[name] = await covers(name, code);
+    if (/Promise\.allSettled/.test(code)) needs[need][name] = received[name] = await covers(name, code);
     else if (/const genres =|function genres/.test(code)) {
       const calls =
         "await genres(); told.calls = [await seen()]; await genres(); told.calls.push(await seen());";
@@ -233,7 +243,9 @@ for (const { need, ways } of page) {
       for (let i = 0; i < 5; i++)
         runs.push(await tell(name, `${code}\ntold.rows = games.map((game) => game.id);`));
       for (const { rows } of runs) same.add(JSON.stringify(rows));
-      needs[need][name] = { requests: spread(runs, requests), ms: middle(runs) };
+      // IGDB answers one same query in 140 or 230 ms, whoever asks: the rest is the code's.
+      const adds = Math.round(middle(runs.map(({ ms, waited }) => ms - waited)));
+      needs[need][name] = { requests: spread(runs, requests), adds };
     }
   }
   if (same.size > 1)
@@ -241,21 +253,23 @@ for (const { need, ways } of page) {
 }
 for (const [name, { cover }] of Object.entries(PACKAGES))
   if (cover)
-    twenty[name] = await covers(name, `${cover}\nconst games = await Promise.allSettled(ids.map(cover));`);
+    received[name] = await covers(name, `${cover}\nconst games = await Promise.allSettled(ids.map(cover));`);
 
 // Those that send their twenty requests at once differ by what IGDB refused
 // that time, not by their code: one range says it for all of them.
-const atOnce = Object.values(twenty).filter((ran) => ran.requests[1] === ids.length && ran.refused[1]);
+const atOnce = Object.values(received).filter((ran) => ran.requests[1] === ids.length && ran.refused[1]);
 const whole = (of: "refused" | "covers"): Range => [
   Math.min(...atOnce.map((ran) => ran[of][0])),
   Math.max(...atOnce.map((ran) => ran[of][1])),
 ];
-const [refused, received] = [whole("refused"), whole("covers")];
-for (const ran of atOnce) Object.assign(ran, { refused, covers: received });
+const share = { refused: whole("refused"), covers: whole("covers") };
+for (const ran of atOnce) Object.assign(ran, share);
 
 const record = {
   on: new Date().toISOString().slice(0, 10),
   times: TIMES,
+  /** The covers of the twenty games, by the ids of their pictures. */
+  twenty: twenty.map(({ cover }) => cover.image_id),
   needs: Object.fromEntries(
     page.map((need) => [need.need, { codes: need.ways.map(({ code }) => code), runs: needs[need.need] }]),
   ),
@@ -275,7 +289,8 @@ const record = {
           released: npm.time[version]?.slice(0, 10),
           underlined: [...found.keys()].toSorted((a, b) => a - b),
           weight: await weigh(way, uses),
-          ...twenty[way],
+          ...received[way],
+          missing: undefined,
         };
         return [way, ran] as const;
       }),

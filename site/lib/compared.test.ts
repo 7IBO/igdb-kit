@@ -13,6 +13,7 @@ import {
   rowsOf,
 } from "../scripts/compared/tables.ts";
 import { codeErrors } from "../scripts/guide-app.ts";
+import { COVERS, covers } from "./covers";
 import { guideText } from "./guides";
 import { writtenWith } from "./ways";
 
@@ -33,11 +34,46 @@ test("the table under each need holds what its codes sent and gave", () => {
   expect(compared).toContain(`Each code ran ${WORDS[ran.times]} times.`);
 });
 
-test("the first need takes the same time each way", () => {
+test("the figure draws the covers of a run that the table counts", () => {
+  const { ways, rows } = needs.find(({ need }) => need === "Twenty covers at once") ?? { ways: [], rows: [] };
+  const { runs } = ran.needs["Twenty covers at once"] ?? { runs: {} };
+  // As a build draws it with the pictures, then without them.
+  const drawn = [true, false].map((has) =>
+    covers(() => has)
+      .split("<p>")
+      .slice(1),
+  );
+  expect([ran.twenty.length, ...drawn.map(({ length }) => length)]).toEqual([20, ways.length, ways.length]);
+  const lost = new Set<string>();
+  for (const [i, { name }] of ways.entries()) {
+    const { covers: [least, most] = [0, 0], missing = [] } = runs[name] ?? {};
+    const came = ran.twenty.filter((id) => !missing.includes(id)).length;
+    expect(came).toBeWithin(least, most + 1);
+    for (const [shelves, full] of [
+      [drawn[0], (id: string) => `/covers/${id}.jpg`],
+      [drawn[1], () => "plain"],
+    ] as const) {
+      expect(shelves?.[i]).toStartWith(`<b>${name}</b> ${came} of 20 covers</p>`);
+      const frames = [...(shelves?.[i] ?? "").matchAll(/<span(?: class="(\w+)")?>(?:<img src="([^"]+)")?/g)];
+      expect(frames.map(([, plain, src]) => plain ?? src)).toEqual(
+        ran.twenty.map((id) => (missing.includes(id) ? "none" : full(id))),
+      );
+    }
+    // The caption: another run refuses more or fewer, and others.
+    if (missing.length) expect([least < most, lost.has(String(missing))]).toEqual([true, false]);
+    lost.add(String(missing));
+  }
+  expect(compared).toContain(`| ${rows.at(-1)?.join(" | ")} |\n\n${COVERS}\n`);
+});
+
+test("the first need takes the same time each way: no code adds a tenth of a second to IGDB's own", () => {
   const [first] = Object.values(ran.needs);
-  const ms = Object.values(first?.runs ?? {}).map((one) => one.ms ?? 0);
-  // Nobody sees a tenth of a second.
-  expect([ms.length, Math.max(...ms) - Math.min(...ms) < 100]).toEqual([3, true]);
+  // `adds` is the time that went by less the waits for IGDB. Those of several requests at once add up to more.
+  const ones = Object.values(first?.runs ?? {}).map(({ requests = [], adds = 100 }) => [
+    ...requests,
+    adds < 100,
+  ]);
+  expect(ones).toEqual([1, 2, 3].map(() => [1, 1, true]));
 });
 
 test("the lines of a cache by hand are counted", () => {
@@ -61,6 +97,17 @@ test("the other packages stand as they ran, at their version", () => {
   const slow = Object.values(ran.packages).filter(({ ms }) => ms > 3_900);
   for (const { requests, covers } of slow) expect([...requests, ...covers]).toEqual([20, 20, 20, 20]);
   expect(compared).toContain(`The ${WORDS[slow.length]} slowest keep to IGDB's four requests a second.`);
+});
+
+test("the page says which of the other packages give every cover, and in how long", () => {
+  const { "igdb-kit": kit, ...others } = ran.packages;
+  const all = Object.values(others).filter(({ covers }) => covers[0] === 20);
+  const [least, most] = [Math.min, Math.max].map(
+    (of) => WORDS[Math.round(of(...all.map(({ ms }) => ms)) / 1000)],
+  );
+  expect(compared).toContain(
+    `${Words(all.length)} of the ${WORDS[Object.keys(others).length]} [other packages](#the-other-packages) give the twenty too, in ${least} to ${most} seconds: igdb-kit takes ${((kit?.ms ?? 0) / 1000).toFixed(1)}.`,
+  );
 });
 
 test("both pages say the day it was", () => {
@@ -95,9 +142,14 @@ test("each of the thirteen mistakes gets what its row says", () => {
     else for (const words of quoted(editor).filter((w) => /\s/.test(w))) expect(ran.editor).toContain(words);
     expect([code, sent.startsWith("Refused: ")]).toEqual([code, !ran.igdb.startsWith("200 ")]);
     if (sent.startsWith("Refused: ")) expect(ran.igdb).toContain(quoted(sent)[0] ?? "");
-    const numbers = [...sent.replace("PlayStation 5", "").matchAll(/\b\d[\d,]*\b/g)].map(([n]) => n);
-    const counts = [ran.igdb, ran.meant].map((said) => Number(/"count":(\d+)/.exec(said ?? "")?.[1]));
-    expect(numbers.map((n) => Number(n.replaceAll(",", "")))).toEqual(counts.slice(0, numbers.length));
+    // Said in round words, within 5%: IGDB has more games each day.
+    const counts = [ran.igdb, ran.meant].flatMap((said) => /"count":(\d+)/.exec(said ?? "")?.[1] ?? []);
+    const numbers = sent.replace("PlayStation 5", "").matchAll(/(over |more than )?\b(\d[\d,]*)\b/gi);
+    const near = [...numbers].map(([, over, n = ""], i) => {
+      const share = Number(counts[i]) / Number(n.replaceAll(",", ""));
+      return share < 1.05 && share >= (over ? 1 : 0.95);
+    });
+    expect([code, near]).toEqual([code, counts.map(() => true)]);
   }
 });
 

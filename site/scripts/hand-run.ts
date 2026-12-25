@@ -124,6 +124,8 @@ export const clientOn = (
   kit.createIGDB({
     ...key,
     multiquery: grouped,
+    // Longer than igdb-kit's own: a busy machine can take more to start the queries of one example.
+    batchWindowMs: 50,
     limiter: { acquire: async () => () => {}, reportRateLimited: () => {} },
     fetch: network,
   });

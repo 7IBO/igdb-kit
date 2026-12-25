@@ -2,9 +2,10 @@
  * What no unit test sees, on every page of the built site and on an answer:
  * an error in the console, a page or a table that scrolls sideways, a control
  * whose place a finger finds taken by its neighbour, a bubble that overflows,
- * a link to a page or an anchor that does not exist or stays folded, a thing
- * kept in the browser that the privacy page does not name. And igdb-kit itself
- * in a page. With the site started: `bun run check [its address]`.
+ * a link to a page or an anchor that does not exist or stays folded, a page
+ * that asks another site for something as it opens, a thing kept in the browser
+ * that the privacy page does not name. And igdb-kit itself in a page. With the
+ * site started: `bun run check [its address]`.
  */
 import { type Browser, chromium, type Page } from "playwright";
 import { WAY } from "../lib/way";
@@ -145,6 +146,11 @@ async function each(browser: Browser, paths: string[], size: Size) {
     let path = "";
     page.on("pageerror", (e) => problems.push(`${path}: ${e.message}`));
     page.on("console", (m) => m.type() === "error" && problems.push(`${path}: ${m.text()}`));
+    page.on("request", (r) => {
+      const { protocol, host } = new URL(r.url());
+      if (protocol.startsWith("http") && host !== new URL(SITE).host)
+        problems.push(`${path}: asks ${host} for something as it opens`);
+    });
     for (path = left.pop() ?? ""; path; path = left.pop() ?? "") {
       await page.goto(SITE + path, { waitUntil: "load" });
       await look(page, `${path} at ${size.viewport.width} px`);

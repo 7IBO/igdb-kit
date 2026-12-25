@@ -214,7 +214,7 @@ const kindOfVariant: Partial<Record<AlternativeNameVariant, AlternativeNameKind>
 };
 
 /**
- * Reads the free-text `comment` of an `alternative_names` row: 739 different comments in IGDB, from
+ * Reads the free-text `comment` of an `alternative_names` row: over 700 different ones in IGDB, from
  * "Japanese title - romanization" and "Chinese title - simplified" to "Brazilian title", "Korean
  * title - translated", "UK title" or "Windows Executable", with their typos and capitalizations.
  *

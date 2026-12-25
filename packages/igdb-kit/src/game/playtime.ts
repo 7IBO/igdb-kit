@@ -52,8 +52,8 @@ export interface TimeToBeatOptions {
  *   .select("hastily", "normally", "completely", "count")
  *   .where((t) => t.game_id.eq(1942))
  *   .first();
- * const time = timeToBeat(row); // { seconds: 254778, kind: "normally", count: 41 }
- * formatPlaytime(time?.seconds); // "71 hr"
+ * const time = timeToBeat(row); // { seconds, kind: "normally", count }
+ * formatPlaytime(time?.seconds); // about "72 hr"
  * ```
  */
 export function timeToBeat<R extends object>(
@@ -94,7 +94,7 @@ export interface Playtimes {
  *   .select("hastily", "normally", "completely", "count")
  *   .where((t) => t.game_id.eq(1942))
  *   .first();
- * playtimes(row); // { hastily: 134552, normally: 254778, completely: 581483, count: 41 }
+ * playtimes(row); // { hastily, normally, completely, count }
  * ```
  *
  * A time IGDB does not have is `null`, and so is the answer without a row or without any time in it.

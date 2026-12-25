@@ -21,7 +21,7 @@ const times = await igdb.game_time_to_beats
   .select("normally")
   .findByGames([1942, 1020]);
 
-times.get(1942); // [{ id: 432, normally: 258675 }]: in seconds, about 72 hours
+times.get(1942); // [{ id: 432, normally }], normally in seconds: about 72 hours
 ```
 
 The games are asked together: one request here for two games, and one for 500. A game that nothing points to has an empty list.
@@ -41,7 +41,7 @@ const first = await igdb.release_dates
 ```ts
 const studios = await igdb.companies.select("name").findBy("parent", [104]);
 
-studios.get(104); // 61 companies: Ubisoft Montreal, Ubisoft Annecy…
+studios.get(104); // some 60 companies: Ubisoft Montreal, Ubisoft Annecy…
 ```
 
 ## DLCs, editions and series

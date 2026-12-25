@@ -68,7 +68,7 @@ type VersionOf<P> = ItemOf<P, "versions">;
 /**
  * The versions of a platform (PlayStation 4, Slim, Pro; Switch, Lite, OLED) with their release
  * dates, earliest first, undated last. `locale` or `region` picks the date to show, as
- * `releaseDate()` does for a game. 311 of IGDB's 423 versions have a date.
+ * `releaseDate()` does for a game. Some three quarters of IGDB's versions have a date.
  *
  * ```ts
  * const nintendoSwitch = await igdb.platforms

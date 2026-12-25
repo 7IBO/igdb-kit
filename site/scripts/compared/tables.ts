@@ -35,8 +35,12 @@ export type Measured = {
   refused?: Range;
   covers?: Range;
   ms?: number;
+  /** What the code adds to the time that IGDB takes over its one request, in ms. */
+  adds?: number;
   /** The requests of a first call, of the same call again, and of two at once. */
   calls?: [number, number, number];
+  /** Of the twenty covers, those that did not come in the middle run, by the ids of their pictures. */
+  missing?: string[];
 };
 /** What data/compared.json keeps of a package. */
 export type Tried = {
@@ -55,6 +59,7 @@ export type Ran = {
   on: string;
   /** How many times each code asked for the twenty covers. */
   times: number;
+  twenty: string[];
   needs: Record<string, { codes: string[]; runs: Record<string, Measured> }>;
   packages: Record<string, Tried>;
 };
