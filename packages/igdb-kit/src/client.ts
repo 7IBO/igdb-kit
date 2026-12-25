@@ -177,9 +177,10 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    * added last. A typo finds nothing. Mods, DLCs and editions are left out of the games by default,
    * expansions stay.
    *
-   * One request, a multiquery that other queries sent at once share. One more reads the fields of a heavy
-   * selection for the hits alone, or asks IGDB's own index when no single name holds every word
-   * ("zelda botw"). An empty term gives `[]` without a request.
+   * One request, a multiquery that other queries sent at once share. One more asks IGDB's own index
+   * when no single name holds every word ("zelda botw"), and one more reads a heavy selection for the
+   * hits alone: a `*`, the games of a series, or more than five relations. Without multiqueries, the
+   * games take five requests and each other kind one. An empty term gives `[]` without a request.
    */
   searchAll: SearchAll;
   /** Registers, lists and removes your app's webhooks. */

@@ -4,12 +4,17 @@
 
 `searchAll()` finds what is being typed, puts the games people look for first, and takes one request.
 
-It reads the names themselves. IGDB's `search`, which it asked before, waits for whole words, wants every accent and gives the rows added last. “cyberpu” now finds Cyberpunk 2077, “pokemon ecarlate” finds Pokémon Scarlet, “gta 5” and “witcher3” find their game. Of 99 known games typed up to 60% of their name, 93 are in the first five hits, where 55 were.
+It reads the names themselves. It asked IGDB's `search` before, which waits for whole words, gives the rows added last, and lacks some titles in other languages. “cyberpu” now finds Cyberpunk 2077, and “witcher3”, “dont starve” and “pokemon ecarlate” find their games, where they found nothing. Of 99 known games typed up to 60% of their name, 93 are in the first five hits, where 55 were.
 
-The names that answer the text best come first, then the best known: “souls” gives Dark Souls III before the games called Souls, which nobody rated. `order: "igdb"` keeps IGDB's own order and its own words.
+How well a name answers the text and how known the game is count together: “souls” gives Dark Souls III before the games called Souls. `order: "igdb"` keeps IGDB's own order and its own words.
 
-A common word such as “super” took four or five requests, and takes one. A second one leaves when no name holds every word, as for “zelda botw”, or when the fields you select are heavy. The median search of games takes 0.27 second where it took 0.20, and the slowest tenth starts at 0.30 where it started at 0.38.
+A common word such as “super” took four requests, and takes one. A second one leaves when no name holds every word (“zelda botw”), and one more for a heavy selection: a `*`, the games of a series, or more than five relations. On thirty common texts, the median answer takes 0.30 second where it took 0.20, and the slowest 0.48 where it took 0.92.
 
-`where: { game: … }` takes the filters by name, as in `(g) => g.platforms.named("Switch")`. `matched` is `"name"` as soon as the name answers the text. `maxRows` no longer does anything.
+`where: { game: … }` takes `mainGames()`, `developedBy()` and `supportsLanguage()` too. `maxRows` is deprecated and does nothing.
 
-Behind `igdbProxy({ endpoints })`, let `games`, `alternative_names` and `game_localizations` through, with `characters`, `collections`, `platforms` and `themes` for the other kinds: `search` alone was enough before.
+Breaking changes:
+
+- `alternative_name` is only on a hit found by another name than its own. A hit found by its name had it too.
+- `ne()` and `notIn()` in `where.game` keep the games whose field is empty, as they do in `igdb.games.where()`.
+- `order: "igdb"` refuses a `where.game` that reaches two relations away, such as `g.involved_companies.company.country`: IGDB found few of its games, or none. Leave `order` out.
+- Behind `igdbProxy({ endpoints })`, let through `games`, `alternative_names`, `game_localizations` and `search`, and for the other kinds `characters`, `collections`, `platforms` and `themes`. Keep `maxLimit` at 500, its default.

@@ -6,9 +6,16 @@ import { type EndpointName, endpoints } from "../generated/schema";
 export interface ProxyOptions {
   /** The server-side client whose credentials, limiter, retries and cache the proxy uses. */
   igdb: IGDBClient;
-  /** Endpoints the browser may query. Default: all of them. */
+  /**
+   * Endpoints the browser may query. Default: all of them. For its games, `searchAll()` reads `games`,
+   * `alternative_names`, `game_localizations` and `search`, and each other kind its own endpoint:
+   * `characters`, `collections`, `platforms`, `themes`. `match()` reads the first three.
+   */
   endpoints?: readonly EndpointName[] | ((endpoint: EndpointName) => boolean) | undefined;
-  /** Highest `limit` accepted in a query. Default 500, IGDB's own maximum. */
+  /**
+   * Highest `limit` accepted in a query. Default 500, IGDB's own maximum, which `searchAll()` needs.
+   * `match()` needs 50.
+   */
   maxLimit?: number | undefined;
   /**
    * Allow multiqueries, which the client sends when it batches. Default true. When false, the browser

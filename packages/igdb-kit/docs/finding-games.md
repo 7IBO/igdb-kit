@@ -28,8 +28,8 @@ Without `kinds`, it also gives characters, series, platforms and themes: `kind` 
 
 IGDB's own `search` waits for whole words, mixes mods and DLCs with the games, and gives them in an order of its own. `searchAll()` changes four things:
 
-- **A word can be unfinished**, or lack its accents: “cyberpu” and “pokemon” find their games. A number reads both ways: “gta 5” gives Grand Theft Auto V. A typo finds nothing.
-- **The games people look for come first**: the names that answer the text best, then the best known. “souls” gives Dark Souls III before the games called Souls.
+- **A word can be unfinished**: “cyberpu” finds Cyberpunk 2077. A number reads both ways, as in “gta 5” and “witcher3”, and an accent can be left out. A typo finds nothing.
+- **The games people look for come first**: how well a name answers the text and how known the game is count together. “souls” gives Dark Souls III before the games called Souls.
 - **Mods, DLCs and editions are left out.** Expansions stay, such as Blood and Wine. `gameTypes` and `includeEditions` change that.
 - **Titles in other languages count.** “Pokémon Épée” finds Pokémon Sword: the hit has `matched: "alternative_name"`, and the title it was found by in `alternative_name`.
 
@@ -63,7 +63,7 @@ export async function GET(request: Request) {
 }
 ```
 
-A search takes one request, at times two, and your whole app has 4 a second: call the route when the typing stops, not at each letter. An empty text gives `[]` without a request.
+This search takes one request, and a second one when no name holds every word, as for “zelda botw”. A selection of more than five relations, or a `*`, adds one. Your whole app has 4 a second: call the route when the typing stops, not at each letter. An empty text gives `[]` without a request.
 
 ## Ids from a store
 
