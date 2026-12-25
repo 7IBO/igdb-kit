@@ -13,6 +13,8 @@ const PAGE = 500;
 const FEW_GAMES = 10_000;
 /** Pages of a ranking read at once: one multiquery holds them, and another the 500 ids of each. */
 const PAGES_AT_ONCE = 8;
+/** Weight, in bytes, from which one more request saves reading the games ranked before the page. */
+const HEAVY_BYTES = 1_000_000;
 
 /** Weight of each PopScore type, by id: `{ [PopularityType.IGDBWantToPlay]: 0.6, [PopularityType.IGDBPlaying]: 0.4 }`. */
 export type PopularityWeights = Readonly<Partial<Record<number, number>>>;
@@ -147,6 +149,8 @@ export interface RankedGames<R> {
   filtered: boolean;
   /** Whether 500 games of this selection make one page: heavier ones are read once they are ranked. */
   light: boolean;
+  /** What one game of this selection weighs, about, in bytes. */
+  rowBytes: number;
 }
 
 /** What a ranking reads of its games, each of them once. */
@@ -233,8 +237,8 @@ export async function popularGames<R>(
       }
     }
     const found = fresh.map((row) => row.id);
-    // With no filter and no offset, these rows are the page itself: its games are read, heavy or not.
-    const check = filtered || page.offset > 0 ? reader.passing : reader.read;
+    // With no filter, these rows are the page and what comes before it: all their games are read.
+    const check = filtered || page.offset * ranking.rowBytes > HEAVY_BYTES ? reader.passing : reader.read;
     const kept = known ?? (await check(found, expected));
     ranked.push(...fresh.filter((row) => kept.has(row.id)));
   };

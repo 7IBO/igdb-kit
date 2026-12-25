@@ -320,6 +320,15 @@ describe("browser client through igdbProxy", () => {
     await browser.raw("games", "fields name; where id = (1);");
     expect(api.calls).toHaveLength(1);
   });
+
+  test("cacheTtlMs does not keep an answer that is not IGDB's", async () => {
+    let down = true;
+    const api = mockFetch(() => Response.json(down ? { message: "maintenance" } : [{ id: 1 }]));
+    const { browser } = setup({ cacheTtlMs: 60_000 }, { api });
+    await expect(browser.games.findById(1).execute()).rejects.toThrow("Response of games is not a list");
+    down = false;
+    expect(await browser.games.findById(1)).toEqual({ id: 1 });
+  });
 });
 
 describe("igdbProxy requests", () => {

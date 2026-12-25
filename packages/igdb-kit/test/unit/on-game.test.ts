@@ -152,13 +152,13 @@ describe("rowsOfGames()", () => {
       "fields human,game;",
       undefined,
     ]);
-    // A company's name becomes its id first.
-    expect(rowsOf(games.where((g) => g.publishedBy("Nintendo")))).toEqual(["fields human,game;", undefined]);
   });
 
   test("a long filter, or a long selection, is not repeated with every page of rows", () => {
     const hidden = Array.from({ length: 400 }, (_, i) => 100_000 + i);
     expect(rowsOf(games.where((g) => g.id.notIn(...hidden)))).toEqual(["fields human,game;", undefined]);
+    const [, carried] = rowsOf(games.where((g) => g.id.notIn(...hidden.slice(0, 250))));
+    expect(carried).toStartWith("fields human,game.id; where game != (100000,100001,");
     // Short on games, long with the word before each field.
     const long = Array.from({ length: 120 }, () => "rating >= 90").join(" & ");
     expect(rowsOf(games.where(long))).toEqual(["fields human,game;", undefined]);

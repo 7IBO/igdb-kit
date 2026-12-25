@@ -20,6 +20,12 @@ export function chunk<T>(items: readonly T[], size: number): T[][] {
   return chunks;
 }
 
+/** Whether IGDB can have answered this at `path`. A proxy or a gateway can answer 200 with its own error. */
+export function isAnswer(path: string, data: unknown): boolean {
+  if (!path.endsWith("/count")) return Array.isArray(data);
+  return typeof (data as { count?: unknown } | null)?.count === "number";
+}
+
 /** Exponential backoff with full jitter: random delay in [0, min(cap, base * 2^attempt)]. */
 export function backoffDelay(attempt: number, base = 250, cap = 8_000): number {
   return Math.random() * Math.min(cap, base * 2 ** attempt);

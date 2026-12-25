@@ -160,11 +160,10 @@ export async function releaseCalendar<R>(
   const readPage = async (index: number) => {
     const page = { limit: PAGE, offset: index * PAGE || undefined };
     if (withGames !== undefined) {
-      const halvable = withGames.halvableAt(PAGE);
       try {
-        return await withGames.with({ ...page, halvable }).execute(execute);
+        return await withGames.with({ ...page, halvable: PAGE }).execute(execute);
       } catch (error) {
-        if (!tooHeavy(error, halvable)) throw error;
+        if (!tooHeavy(error)) throw error;
         withGames = undefined;
       }
     }

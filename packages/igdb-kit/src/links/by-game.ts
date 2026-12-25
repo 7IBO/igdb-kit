@@ -193,7 +193,7 @@ export async function findByLink<R>(
       first = page.rows as Row[];
       counted = page.total;
     } catch (error) {
-      if (!tooHeavy(error, halvable)) throw error;
+      if (!tooHeavy(error)) throw error;
       if (chunk.length > 1) {
         const middle = Math.ceil(chunk.length / 2);
         await Promise.all([load(chunk.slice(0, middle), true), load(chunk.slice(middle), true)]);

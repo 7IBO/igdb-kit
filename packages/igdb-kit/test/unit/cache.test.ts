@@ -100,6 +100,19 @@ describe("cache", () => {
     expect(await igdb.games.select("name").cache(1000)).toEqual([{ id: 1, name: "a" }]);
   });
 
+  test("a count that is not one is an error, which cache() does not keep", async () => {
+    let down = true;
+    const mock = mockFetch(() => Response.json(down ? { message: "maintenance" } : { count: 3 }));
+    const count = testClient(mock.fetch).games.cache(60_000).count();
+    await expect(count.execute()).rejects.toThrow(
+      'Response of games/count is not a count: {"message":"maintenance"}',
+    );
+    down = false;
+    expect(await count).toBe(3);
+    expect(await count).toBe(3);
+    expect(mock.calls).toHaveLength(2);
+  });
+
   test("cache() rejects invalid durations", () => {
     const igdb = testClient(games().fetch);
     expect(() => igdb.games.cache(0)).toThrow(QueryError);

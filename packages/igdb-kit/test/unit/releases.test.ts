@@ -1,7 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { and, type IGDBClient, Platform, QueryError, ReleaseDateRegion, ReleaseDateStatus } from "../../src";
+import {
+  and,
+  type IGDBClient,
+  NetworkError,
+  Platform,
+  QueryError,
+  ReleaseDateRegion,
+  ReleaseDateStatus,
+} from "../../src";
 import { calendarWhere, type ReleaseRow, toCalendarRelease } from "../../src/query/releases";
-import { apicalypseError, type Call, mockFetch, testClient } from "./helpers";
+import { apicalypseError, type Call, endpointTimedOut, mockFetch, testClient } from "./helpers";
 
 const day = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 1000;
 const window = (from: string, to: string) => ({ from: day(from) * 1000, to: day(to) * 1000 });
@@ -276,18 +284,32 @@ describe("releases()", () => {
   test("a page of dates too heavy with its games is read again without them", async () => {
     const october = { from: "2026-10-01", to: "2026-11-01" };
     const expected = await testClient(api(rows).fetch).games.select("name").releases(october);
-    const refusals = [
-      () => apicalypseError(413, "Payload Too Large", "Response size exceeds maximum allowed"),
-      () => Response.json({ message: "Endpoint request timed out" }, { status: 504 }),
-    ];
-    for (const refusal of refusals) {
-      const mock = api(rows, { refuse: (call) => (withGames(call) ? refusal() : undefined) });
-      const games = testClient(mock.fetch).games.select("name", "cover.*");
+    const tooLarge = () => apicalypseError(413, "Payload Too Large", "Response size exceeds maximum allowed");
+    for (const refusal of [tooLarge, endpointTimedOut]) {
+      let refused = false;
+      const mock = api(rows, { refuse: (call) => (refused && withGames(call) ? refusal() : undefined) });
+      const games = testClient(mock.fetch).games.select("name");
+      // The first calendar says that a date weighs little with its game.
+      expect(await games.releases(october)).toEqual(expected);
+      expect(mock.calls).toHaveLength(1);
+      refused = true;
       expect(await games.releases(october)).toEqual(expected);
       // Refused with the count, then on its own when the answer does not say which is too heavy.
-      expect(mock.calls.filter((call) => call.body.includes("game.name")).length).toBeLessThan(3);
-      expect(mock.calls.at(-1)?.body).toStartWith("fields name,cover.*; where id = (");
+      expect(mock.calls.slice(1).filter(withGames).length).toBeLessThan(3);
+      expect(mock.calls.at(-1)?.body).toStartWith("fields name; where id = (");
     }
+  });
+
+  test("the pages after one too heavy come without their games at once", async () => {
+    const dates = Array.from({ length: 1500 }, (_, i) => ({
+      ...(rows[3] as ReleaseRow),
+      id: i + 1,
+      game: 2000 + i,
+    }));
+    const mock = api(dates, { refuse: (call) => (withGames(call) ? endpointTimedOut() : undefined) });
+    const day = { from: "2026-10-01", to: "2026-10-02" };
+    expect(await testClient(mock.fetch).games.select("name").releases(day)).toHaveLength(1500);
+    expect(mock.calls.filter((call) => call.body.includes("game.name"))).toHaveLength(1);
   });
 
   test("a page that IGDB refuses for another reason is not", async () => {
@@ -301,14 +323,13 @@ describe("releases()", () => {
     expect(mock.calls.some((call) => /m,game;/.test(call.body))).toBe(false);
   });
 
-  test("a light page that times out is tried again as it is: IGDB is down", async () => {
-    let times = 0;
-    const down = () =>
-      times++ === 0 ? Response.json({ message: "Endpoint request timed out" }, { status: 504 }) : undefined;
-    const mock = api(rows, { refuse: down });
-    await testClient(mock.fetch).games.select("name").releases({ from: "2026-10-01", to: "2026-11-01" });
-    expect(mock.calls).toHaveLength(2);
-    expect(mock.calls[1]?.body).toBe(mock.calls[0]?.body);
+  test("when IGDB is down, it fails like any query, without asking for the dates alone", async () => {
+    const mock = api(rows, { refuse: endpointTimedOut });
+    const igdb = testClient(mock.fetch, { retryTimeoutMs: 1 });
+    const calendar = igdb.games.select("name").releases({ from: "2026-10-01", to: "2026-11-01" });
+    await expect(calendar.execute()).rejects.toBeInstanceOf(NetworkError);
+    expect(mock.calls.map((call) => call.url.split("/").pop())).toEqual(["multiquery", "release_dates"]);
+    expect(mock.calls[1]?.body).toBe("limit 1;");
   });
 
   test("the pages after the first come without their games when these would fill more than one request", async () => {

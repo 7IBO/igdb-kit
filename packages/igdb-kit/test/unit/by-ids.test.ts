@@ -2,7 +2,7 @@ import { describe, expect, spyOn, test } from "bun:test";
 import { IGDBError, LocalLimiter, NetworkError, NotFoundError, QueryError } from "../../src";
 import { Batcher } from "../../src/batch/batcher";
 import type { QueryRequest } from "../../src/query/query";
-import { apicalypseError, type Call, mockFetch, noAnswer, testClient } from "./helpers";
+import { apicalypseError, type Call, endpointTimedOut, mockFetch, noAnswer, testClient } from "./helpers";
 
 /** Rows 1 to 2,000 of any endpoint, named after it, by id or by list of ids. */
 function api(refuse?: (call: Call, ids: number[]) => Response | Promise<Response> | undefined) {
@@ -217,6 +217,20 @@ describe("rows asked for by id at the same time", () => {
     ]);
   });
 
+  test("their ids stop at the longest body, the client's or IGDB's", async () => {
+    const long = `name != "${"x".repeat(30_000)}"`;
+    for (const [maxBodyBytes, where] of [
+      [1_000, "rating > 90"],
+      [100_000, long],
+    ] as const) {
+      const mock = api();
+      const games = testClient(mock.fetch, { maxBodyBytes }).games.where(where);
+      const found = await Promise.all(range(1001, 1500).map((id) => games.findById(id)));
+      expect(found.map((game) => game?.id)).toEqual(range(1001, 1500));
+      expect(mock.calls.every((call) => call.body.length <= maxBodyBytes)).toBe(true);
+    }
+  });
+
   test("a query that IGDB refuses is sent once, and fails each", async () => {
     const mock = api(() => apicalypseError(400, "Invalid Field", "Invalid field name: 'x'"));
     const igdb = testClient(mock.fetch);
@@ -225,17 +239,14 @@ describe("rows asked for by id at the same time", () => {
     expect(mock.calls).toHaveLength(1);
   });
 
-  const timedOut = () => Response.json({ message: "Endpoint request timed out" }, { status: 504 });
-
   test("rows too heavy together are asked for in halves, each on its own", async () => {
     const tooLarge = () => apicalypseError(413, "Payload Too Large", "Response size exceeds maximum allowed");
-    for (const answer of [tooLarge, timedOut]) {
+    for (const answer of [tooLarge, endpointTimedOut]) {
       const mock = api((_, ids) => (ids.length > 160 ? answer() : undefined));
-      // 7.5 KB a row before any answer: 200 of them weigh 1.5 MB.
-      const heavy = testClient(mock.fetch).games.select("*", "cover.*");
+      const names = testClient(mock.fetch).games.select("name");
       const [list, ...found] = await Promise.all([
-        heavy.findByIds(range(1, 100)),
-        ...range(101, 200).map((id) => heavy.findById(id)),
+        names.findByIds(range(1, 100)),
+        ...range(101, 200).map((id) => names.findById(id)),
       ]);
       expect(list.map((game) => game.id)).toEqual(range(1, 100));
       expect(found.map((game) => game?.id)).toEqual(range(101, 200));
@@ -245,20 +256,17 @@ describe("rows asked for by id at the same time", () => {
     }
   });
 
-  test("light ones that time out are retried together, not cut down to single rows: IGDB is down", async () => {
-    const random = spyOn(Math, "random").mockReturnValue(0); // backoffs of 100 ms
-    try {
-      const mock = api(timedOut);
-      const names = testClient(mock.fetch, { retryTimeoutMs: 300 }).games.select("name");
+  test("when IGDB is down, they fail together, not cut down to single rows", async () => {
+    for (const down of [endpointTimedOut, noAnswer]) {
+      const mock = api(down);
+      const igdb = testClient(mock.fetch, { attemptTimeoutMs: 20, retryTimeoutMs: 1 });
+      const names = igdb.games.select("name");
       const results = await Promise.allSettled([
         ...range(1, 60).map((id) => names.findById(id).execute()),
         names.findByIds(range(61, 200)).execute(),
       ]);
       expect(results.every((r) => r.status === "rejected" && r.reason instanceof NetworkError)).toBe(true);
-      expect(mock.calls.length).toBeGreaterThan(1);
-      expect(mock.calls.every((call) => call.body.endsWith("limit 200;"))).toBe(true);
-    } finally {
-      random.mockRestore();
+      expect(mock.calls.map((call) => call.body.match(/limit \d+/)?.[0])).toEqual(["limit 200", "limit 1"]);
     }
   });
 

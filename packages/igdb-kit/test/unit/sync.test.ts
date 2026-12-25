@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ArtworkType, artworkType, ImageType, imageUrl, LocalLimiter, QueryError } from "../../src";
-import { apicalypseError, type Call, mockFetch, noAnswer, testClient } from "./helpers";
+import { apicalypseError, type Call, endpointTimedOut, mockFetch, noAnswer, testClient } from "./helpers";
 
 /** A fake endpoint holding `ids` (in increasing order, read at each call), answering the queries sync() sends. */
 function dataset(ids: number[], updatedAt: (id: number) => number = () => 1000, extra: object = {}) {
@@ -194,9 +194,7 @@ describe("sync", () => {
     const handler = dataset(ids);
     // Skipping more than 3,000 rows times out, and fails the whole multiquery.
     const mock = mockFetch((call) =>
-      Number(call.body.match(/offset (\d+)/)?.[1] ?? 0) > 3000
-        ? Response.json({ message: "Endpoint request timed out" }, { status: 504 })
-        : handler(call),
+      Number(call.body.match(/offset (\d+)/)?.[1] ?? 0) > 3000 ? endpointTimedOut() : handler(call),
     );
     const igdb = testClient(mock.fetch);
     const pages = await collect(igdb.games.select("name").sync());
@@ -215,8 +213,7 @@ describe("sync", () => {
     const ids = Array.from({ length: 2_000 }, (_, i) => i + 1);
     const handler = dataset(ids);
     const tooLarge = () => apicalypseError(413, "Payload Too Large", "Response size exceeds maximum allowed");
-    const timedOut = () => Response.json({ message: "Endpoint request timed out" }, { status: 504 });
-    for (const refuse of [tooLarge, timedOut]) {
+    for (const refuse of [tooLarge, endpointTimedOut]) {
       for (const cursorThreshold of [0, 5000]) {
         const mock = mockFetch((call) =>
           Number(call.body.match(/limit (\d+)/)?.[1]) > 300 ? refuse() : handler(call),

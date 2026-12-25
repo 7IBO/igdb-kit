@@ -1,5 +1,6 @@
-import { NetworkError, NotFoundError, PayloadTooLargeError, QueryError } from "../core/errors";
+import { NotFoundError, PayloadTooLargeError, QueryError } from "../core/errors";
 import type { Priority } from "../core/limiter";
+import { PageTimeoutError } from "../core/transport";
 import { chunk } from "../core/util";
 import {
   type EndpointName,
@@ -66,34 +67,13 @@ const LARGEST_NUMBER = 2_147_483_647;
 const SYNC_BYTES_IN_FLIGHT = 64_000_000;
 /** Requests `sync()` sends together, at most: as many as one multiquery holds. */
 const SYNC_WAVE = 10;
-/**
- * Smallest page read again in halves when no answer came within `attemptTimeoutMs`, in the rows or
- * ids its caller halves: when the connection answers nothing at all, smaller halves would only
- * multiply the requests.
- */
-const TIMEOUT_HALVING_SIZE = 100;
-
-/** Weight from which rows asked for by id are too heavy, rather than IGDB down, when they time out. */
-const HEAVY_BYTES = 1_000_000;
 
 /**
- * @internal IGDB refused a page for its size: a response above 10 MB (413), or one it gave up
- * building after 29 s (504 "Endpoint request timed out"). The same rows pass in smaller pages. So do
- * those of a page that got no answer within `attemptTimeoutMs`, when its caller halves 100 rows or
- * ids or more (`size`; `undefined` when a timeout says nothing of the page).
+ * @internal A page failed for its size: IGDB refuses its response, above 10 MB (413), or takes too
+ * long to build it. The same rows pass in smaller pages.
  */
-export function tooHeavy(error: unknown, size: number | undefined): boolean {
-  return error instanceof PayloadTooLargeError || (size !== undefined && pageTimedOut(error, size));
-}
-
-/**
- * @internal The timeouts of `tooHeavy()`. A page that its caller reads again in halves after one is
- * not retried.
- */
-export function pageTimedOut(error: unknown, size: number): boolean {
-  if (!(error instanceof NetworkError)) return false;
-  if (error.timedOut) return size >= TIMEOUT_HALVING_SIZE;
-  return error.status === 504 && /timed out/i.test(error.message);
+export function tooHeavy(error: unknown): boolean {
+  return error instanceof PayloadTooLargeError || error instanceof PageTimeoutError;
 }
 
 export interface ExecuteOptions {
@@ -136,8 +116,8 @@ export interface QueryRequest {
   /** Company names in `body` that the client turns into ids before sending (`developedBy("Nintendo")`). */
   lookups?: readonly NameLookup[] | undefined;
   /**
-   * One of igdb-kit's own pages, read again in halves rather than retried when it times out: the
-   * rows or ids its caller halves, more than 1.
+   * One of igdb-kit's own pages, read again in halves when it takes too long to build: the rows or
+   * ids its caller halves, more than 1.
    */
   halvable?: number | undefined;
   /** Rows asked for by their ids: the queries that differ by these ids alone can be sent as one. */
@@ -208,8 +188,8 @@ export interface QueryState {
   /** The field pointing to games that views and `findByGames()` group by, from `linkedBy()`. */
   link?: string | undefined;
   /**
-   * One of igdb-kit's own pages, read again in halves when IGDB or the attempt timeout gives up on it:
-   * the rows or ids its caller halves.
+   * One of igdb-kit's own pages, read again in halves when it takes too long to build: the rows or
+   * ids its caller halves.
    */
   halvable?: number | undefined;
 }
@@ -355,7 +335,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   private pageByIds(ids: readonly number[]): QueryRequest {
     return this.where(`id = (${ids.join(",")})`)
       .limit(ids.length)
-      .with({ halvable: this.halvableAt(ids.length) })
+      .with({ halvable: ids.length })
       .toRequest();
   }
 
@@ -387,16 +367,6 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   fitsOneRequest(rows: number): boolean {
     const size = this.runner.pageSize?.(this.endpoint, this.state.fields);
     return size === undefined || (size.bytes / size.rows) * rows <= size.maxBytes;
-  }
-
-  /**
-   * @internal The `halvable` of a page of this many rows, `undefined` for a light one: when that one
-   * times out, IGDB is down, and it is retried like any query. Smaller pages would only wait as long,
-   * one after the other.
-   */
-  halvableAt(rows: number): number | undefined {
-    const size = this.runner.pageSize?.(this.endpoint, this.state.fields);
-    return size === undefined || (size.bytes / size.rows) * rows >= HEAVY_BYTES ? rows : undefined;
   }
 
   /**
@@ -668,8 +638,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * `sync({ ids })` reads the rows page by page instead of holding them all.
    *
    * How it reads: 500 ids at a time, fewer when the selected rows are heavy, sent together in
-   * multiqueries. A part IGDB finds too heavy is asked again in two halves, and so is one that should
-   * weigh 1 MB or more and gets no answer in time. Nothing is sent before the query is awaited.
+   * multiqueries. A part IGDB finds too heavy, or of 100 rows or more that gets no answer in time,
+   * is asked again in two halves. Nothing is sent before the query is awaited.
    */
   findByIds(ids: readonly number[]): Task<R[]> {
     return new Task((execute) => this.runFindByIds(ids, execute));
@@ -692,7 +662,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     try {
       return this.parse(await this.runner.run(request, options));
     } catch (error) {
-      if (ids.length === 1 || !tooHeavy(error, request.halvable)) throw error;
+      if (ids.length === 1 || !tooHeavy(error)) throw error;
       // Each half goes alone: batched together, they would make the same request again.
       const alone = { ...options, batch: false };
       const middle = Math.ceil(ids.length / 2);
@@ -996,7 +966,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
           if (rows.length < segment.size) total = Math.min(total, segment.start + rows.length);
         } catch (error) {
           used--;
-          if (segment.size > 1 && tooHeavy(error, segment.size)) {
+          if (segment.size > 1 && tooHeavy(error)) {
             // Halves of the same size, the second starting on the last row of the first as segments
             // do (two rows make two pages of one), unless it starts past the matches: the first one
             // then shows whether rows were added.
@@ -1178,7 +1148,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
       try {
         page = await base.where(`id > ${last}`).limit(size).with({ halvable: size }).execute(execute);
       } catch (error) {
-        if (size === 1 || !tooHeavy(error, size)) throw error;
+        if (size === 1 || !tooHeavy(error)) throw error;
         cap = Math.ceil(size / 2);
         size = cap;
         continue;
@@ -1352,11 +1322,13 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
 
   /** The games this query selects and filters, for a ranking. */
   private rankedGames(): RankedGames<R> {
+    const size = this.runner.pageSize?.(this.endpoint, this.state.fields);
     return {
       find: (ids, execute, expectedRows) => this.with({ expectedRows }).findByIds(ids).execute(execute),
       ids: gameIds(this as never),
       filtered: Boolean(this.state.where),
       light: this.pageRows() === MAX_LIMIT,
+      rowBytes: size === undefined ? 0 : size.bytes / size.rows,
     };
   }
 

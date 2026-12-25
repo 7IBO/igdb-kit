@@ -1,7 +1,15 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import { LocalLimiter, NetworkError, PayloadTooLargeError, QueryError } from "../../src";
 import { Transport } from "../../src/core/transport";
-import { apicalypseError, type Call, mockFetch, noAnswer, testClient } from "./helpers";
+import {
+  apicalypseError,
+  type Call,
+  endpointTimedOut,
+  isProbe,
+  mockFetch,
+  noAnswer,
+  testClient,
+} from "./helpers";
 
 /** Games 1..n whose names make each row about `bytes` long, answering id lists, cursors and limits. */
 function games(
@@ -89,15 +97,13 @@ describe("pages sized in bytes", () => {
     expect(sent.slice(4).every((limit) => limit <= 63)).toBe(true);
   });
 
-  test("a page IGDB gave up building after 29 s (504) is halved at once, each half alone; other 504s are retried", async () => {
-    const timedOut = games(300, 30, (_, limit) =>
-      limit > 100 ? Response.json({ message: "Endpoint request timed out" }, { status: 504 }) : undefined,
-    );
+  test("a page IGDB gave up building after 29 s (504) is read in halves, each alone; other 504s are retried", async () => {
+    const timedOut = games(300, 30, (_, limit) => (limit > 100 ? endpointTimedOut() : undefined));
     const igdb = testClient(timedOut.fetch);
-    // 7.5 KB a row before any answer: a light page that times out is retried instead.
-    expect(await igdb.games.select("*", "cover.*").findByIds(range(1, 300))).toHaveLength(300);
-    // Each page once, with no retry, and no multiquery that would hold two halves.
-    expect(limits(timedOut.calls)).toEqual([300, 150, 150, 75, 75, 75, 75]);
+    expect(await igdb.games.select("name").findByIds(range(1, 300))).toHaveLength(300);
+    // Each page once, and no multiquery that would hold two halves.
+    expect(limits(timedOut.calls.filter((c) => !isProbe(c)))).toEqual([300, 150, 150, 75, 75, 75, 75]);
+    expect(timedOut.calls.filter(isProbe)).toHaveLength(3);
     expect(timedOut.calls.every((c) => c.url.endsWith("/games"))).toBe(true);
 
     const random = spyOn(Math, "random").mockReturnValue(0); // backoffs of 100 ms
@@ -116,32 +122,21 @@ describe("pages sized in bytes", () => {
     }
   });
 
-  test("a page that gets no answer in time is halved at once, down to pages of 100 rows", async () => {
+  test("a page that gets no answer in time is read in halves, down to pages of 100 rows", async () => {
     // Pages above 100 rows never get an answer.
     const slow = games(1000, 30, (call, limit) => (limit > 100 ? noAnswer(call) : undefined));
     const igdb = testClient(slow.fetch, { attemptTimeoutMs: 50 });
-    expect(await igdb.games.select("*", "cover.*").findByIds(range(1, 300))).toHaveLength(300);
-    expect(limits(slow.calls)).toEqual([300, 150, 150, 75, 75, 75, 75]);
+    expect(await igdb.games.select("name").findByIds(range(1, 300))).toHaveLength(300);
+    expect(limits(slow.calls.filter((c) => !isProbe(c)))).toEqual([300, 150, 150, 75, 75, 75, 75]);
     expect(slow.calls.every((c) => c.url.endsWith("/games"))).toBe(true);
 
     const before = slow.calls.length;
     const seen: number[] = [];
     for await (const game of igdb.games.select("name").iterate()) seen.push(game.id);
     expect(seen).toEqual(range(1, 1000));
-    const sent = limits(slow.calls.slice(before));
+    const sent = limits(slow.calls.slice(before).filter((c) => !isProbe(c)));
     expect(sent.slice(0, 4)).toEqual([500, 250, 125, 63]);
     expect(sent.slice(4).every((limit) => limit <= 63)).toBe(true);
-
-    // With no answer at all, pages under 100 rows are not halved again.
-    const dead = games(300, 30, noAnswer);
-    const error = await testClient(dead.fetch, { attemptTimeoutMs: 50, retryTimeoutMs: 1 })
-      .games.select("*", "cover.*")
-      .findByIds(range(1, 300))
-      .catch((e) => e);
-    expect(error).toBeInstanceOf(NetworkError);
-    expect(error).toMatchObject({ timedOut: true });
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    expect(limits(dead.calls)).toEqual([300, 150, 150, 75, 75, 75, 75]);
   });
 
   test("iterate and sync refuse a sort other than the id", async () => {

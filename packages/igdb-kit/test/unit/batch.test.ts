@@ -8,7 +8,15 @@ import {
   QueryError,
   TierError,
 } from "../../src";
-import { apicalypseError, type Call, mockFetch, noAnswer, testClient } from "./helpers";
+import {
+  apicalypseError,
+  type Call,
+  endpointTimedOut,
+  isProbe,
+  mockFetch,
+  noAnswer,
+  testClient,
+} from "./helpers";
 
 const echoIds = mockFetch((call) => {
   const id = Number(call.body.match(/id = (\d+)/)?.[1] ?? 0);
@@ -131,23 +139,46 @@ describe("automatic batching", () => {
     const mock = mockFetch((call) => {
       if (call.url.endsWith("/count")) return Response.json({ count: 300 });
       const ids = (call.body.match(/id = \(([\d,]+)\)/)?.[1] ?? "").split(",").map(Number);
-      return ids.length > 100
-        ? Response.json({ message: "Endpoint request timed out" }, { status: 504 })
-        : Response.json(ids.map((id) => ({ id })));
+      return ids.length > 100 ? endpointTimedOut() : Response.json(ids.map((id) => ({ id })));
     });
     const igdb = testClient(mock.fetch);
     const ids = Array.from({ length: 300 }, (_, i) => i + 1);
     const { games, total } = await igdb.batch({
-      games: igdb.games.select("*", "cover.*").findByIds(ids),
+      games: igdb.games.findByIds(ids),
       total: igdb.games.count(),
     });
     expect(games.map((g) => g.id)).toEqual(ids);
     expect(total).toBe(300);
     // The multiquery once, then the count alone, and the page in 2 halves, then 4.
-    const paths = mock.calls.map((c) => c.url.split("/").pop());
+    const paths = mock.calls.filter((c) => !isProbe(c)).map((c) => c.url.split("/").pop());
     expect(paths.filter((path) => path === "multiquery")).toHaveLength(1);
     expect(paths.filter((path) => path === "count")).toHaveLength(1);
     expect(paths.filter((path) => path === "games")).toHaveLength(6);
+    // One row asked for after each page that timed out.
+    expect(mock.calls.filter(isProbe).map((c) => c.url.split("/").pop())).toEqual([
+      "games",
+      "games",
+      "games",
+    ]);
+  });
+
+  test("in a multiquery without an answer, only the pages of 100 rows or more are read in halves", async () => {
+    const mock = mockFetch((call) => {
+      const ids = (call.body.match(/id = \(([\d,]+)\)/)?.[1] ?? "").split(",").map(Number);
+      return ids.length > 100 ? noAnswer(call) : Response.json(ids.map((id) => ({ id })));
+    });
+    const igdb = testClient(mock.fetch, { attemptTimeoutMs: 20, retryTimeoutMs: 1 });
+    const ids = Array.from({ length: 150 }, (_, i) => i + 1);
+    const { few, many } = await igdb.batch({
+      // The heaviest block goes first: here, not the one with the most rows.
+      few: igdb.games.select("*", "cover.*").findByIds(ids.slice(0, 40)),
+      many: igdb.games.select("name").findByIds(ids),
+    });
+    expect([few.length, many.length]).toEqual([40, 150]);
+    const [multiquery, probe, ...others] = mock.calls as [Call, Call, ...Call[]];
+    expect(multiquery.body.indexOf("cover.*")).toBeLessThan(multiquery.body.indexOf("fields name"));
+    expect(isProbe(probe)).toBe(true);
+    expect(others.map((c) => c.body.split("id = ")[1]?.split(",").length).sort()).toEqual([40, 75, 75]);
   });
 
   test("a single block that is too large rejects with PayloadTooLargeError", async () => {

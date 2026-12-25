@@ -256,6 +256,19 @@ describe("popular()", () => {
     expect(mock.calls[2]?.body).toEndWith("where id = (101,102); limit 2;");
   });
 
+  test("the few games before the page are read with it, in one request, heavy or not", async () => {
+    for (const fields of [["name"], ["*", "cover.*", "screenshots.*", "videos.*"]] as const) {
+      const mock = api();
+      const second = await testClient(mock.fetch)
+        .games.select(...fields)
+        .limit(10)
+        .offset(10)
+        .popular(PopularityType.IGDBVisits);
+      expect(second.map((t) => t.game.id)).toEqual(Array.from({ length: 10 }, (_, i) => 11 + i));
+      expect(mock.calls).toHaveLength(2);
+    }
+  });
+
   test("a game with two rows is ranked once, by its best", async () => {
     const twice = [4, 2, 4, 6].map((game_id, i) => ({ id: i + 1, game_id, value: 1 - i / 10 }));
     for (const where of ["game_status = 0", undefined]) {

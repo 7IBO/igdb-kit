@@ -102,10 +102,10 @@ export function rowsOfGames<T>(
   rows: Query<EndpointName, T>,
   games: Pick<Query<"games", unknown>, "state" | "pageRows">,
 ): RowsOfGames<T> {
-  const { fields, exclude, where, search, lookups, cacheTtlMs } = games.state;
+  const { fields, exclude, where, search, cacheTtlMs } = games.state;
   const mine = rows.with({ cacheTtlMs });
   // Beside a `search`, IGDB reads the same filter another way.
-  if (search !== undefined || lookups?.length) return { rows: mine, withGames: undefined };
+  if (search !== undefined) return { rows: mine, withGames: undefined };
   const filter = where && where.length <= LONGEST ? onGame(where) : undefined;
   if (where && (filter === undefined || filter.length > LONGEST)) return { rows: mine, withGames: undefined };
 

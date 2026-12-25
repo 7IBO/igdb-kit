@@ -59,6 +59,13 @@ export const noAnswer = (call: Call) =>
     call.signal?.addEventListener("abort", () => reject(call.signal?.reason), { once: true }),
   );
 
+/** The gateway's answer when IGDB takes more than 29 s to build a response. */
+export const endpointTimedOut = () =>
+  Response.json({ message: "Endpoint request timed out" }, { status: 504 });
+
+/** What is asked after a page that timed out: IGDB answers it unless it is down. */
+export const isProbe = (call: Call) => call.body === "limit 1;";
+
 /** Answers a multiquery by running each block through the single-query handler, like IGDB does. */
 async function emulateMultiquery(call: Call, handler: Handler): Promise<Response> {
   const blocks = [...call.body.matchAll(/query (\S+) "([^"]+)" \{ (.*?) \};/g)];

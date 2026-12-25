@@ -1,3 +1,4 @@
+import type { EndpointName } from "../generated/schema";
 import type { ExecuteOptions, RawResponse } from "../query/query";
 import type { TokenProvider } from "./auth";
 import {
@@ -34,7 +35,9 @@ export interface TransportHooks {
   /**
    * A request ended, with a response or an error, or a response came from the cache: for logs and
    * metrics. Called once per try, `attempt` counting them from 1. `status` is 0 when no answer came,
-   * and `blocks` is the number of queries in a multiquery. An error thrown here is ignored.
+   * and `blocks` is the number of queries in a multiquery. After a page of igdb-kit's own that timed
+   * out, the next try asks for one row of its endpoint, to tell a page too heavy from an IGDB that is
+   * down. An error thrown here is ignored.
    */
   onRequest?: (info: RequestLog) => void;
   /**
@@ -126,14 +129,31 @@ export interface TransportOptions {
   hooks?: TransportHooks | undefined;
 }
 
-/** @internal Request options, and the errors after which the caller reads the request in parts. */
+/** @internal Request options, and what makes the request a page its caller can read in smaller ones. */
 export interface SendOptions extends ExecuteOptions {
-  /**
-   * True for an error after which the caller reads the request again in smaller parts (a page that
-   * timed out): it is thrown at once instead of retried.
-   */
-  splits?: ((error: IGDBError) => boolean) | undefined;
+  page?: HalvablePage | undefined;
 }
+
+/** @internal A page that its caller reads again in smaller ones after a {@link PageTimeoutError}. */
+export interface HalvablePage {
+  /** The endpoint asked for one row once the page has timed out. */
+  endpoint: EndpointName;
+  /** Whether this error can come from the size of the page. */
+  timedOut: (error: NetworkError) => boolean;
+}
+
+/**
+ * @internal A page timed out while IGDB answered a light query: it takes too long to build, and
+ * smaller ones will pass. One that times out because IGDB is down throws a plain `NetworkError`.
+ */
+export class PageTimeoutError extends NetworkError {
+  constructor(failure: NetworkError) {
+    super(failure.message, failure);
+  }
+}
+
+/** What IGDB answers at once whenever it is up. */
+const ONE_ROW = "limit 1;";
 
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
 
@@ -141,6 +161,10 @@ const RETRYABLE = new Set([429, 500, 502, 503, 504]);
  * Sends one POST to IGDB through the limiter, with auth renewal on 401 and retries on 429, 5xx and
  * network errors until the retry budget, which starts at the first failure, runs out. Every IGDB
  * request is a read, so retries are safe.
+ *
+ * A page that times out takes too long to build, or IGDB is down. The next tries ask for one row to
+ * tell which: answered, the page is left to its caller, which reads smaller ones. Otherwise it fails
+ * when any query would, rather than have each of its halves wait in turn.
  */
 export class Transport {
   private readonly fetchFn: Fetch;
@@ -186,7 +210,7 @@ export class Transport {
     { body, contentType }: { body?: string | undefined; contentType?: string | undefined },
     options: SendOptions = {},
   ): Promise<RawResponse> {
-    const { signal, priority, splits } = options;
+    const { signal, priority, page } = options;
     // Called on its own: a browser and Cloudflare Workers refuse a `fetch` called as another object's method.
     const { fetchFn } = this;
     const budget = this.options.retryTimeoutMs ?? 30_000;
@@ -194,21 +218,31 @@ export class Transport {
     // Set at the first failure, and pushed back by the time retries wait for a token and a slot.
     let deadline: number | undefined;
     let renewedToken = false;
+    /** What the page failed with, once it has timed out. */
+    let slow: NetworkError | undefined;
+    /** Until when to try again after this failure. One row is asked for whatever time is left. */
+    const until = (failure: IGDBError): number => {
+      deadline ??= Date.now() + budget;
+      if (slow || !(failure instanceof NetworkError && page?.timedOut(failure))) return deadline;
+      slow = failure;
+      return Number.POSITIVE_INFINITY;
+    };
 
     for (let attempt = 0; ; attempt++) {
       signal?.throwIfAborted();
+      const sent = page && slow ? { path: page.endpoint, body: ONE_ROW } : { path, body };
       const queued = Date.now();
       let started = queued;
       let release = () => {};
       const report = (status: number, bytes: number) =>
         reportRequest(this.options.hooks, {
-          path,
+          path: sent.path,
           method,
           status,
           durationMs: Date.now() - started,
           bytes,
           attempt: attempt + 1,
-          blocks: blocksOf(path, body),
+          blocks: blocksOf(sent.path, sent.body),
           cached: false,
         });
       let status: number;
@@ -226,7 +260,7 @@ export class Transport {
         started = Date.now();
         if (deadline !== undefined) deadline += started - queued;
         timeout = AbortSignal.timeout(timeoutMs);
-        const res = await fetchFn(`${this.baseUrl}/${path}`, {
+        const res = await fetchFn(`${this.baseUrl}/${sent.path}`, {
           method,
           headers: {
             ...(this.options.clientId ? { "Client-ID": this.options.clientId } : {}),
@@ -234,7 +268,7 @@ export class Transport {
             Accept: "application/json",
             ...(contentType ? { "Content-Type": contentType } : {}),
           },
-          ...(body === undefined ? {} : { body }),
+          ...(sent.body === undefined ? {} : { body: sent.body }),
           signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
         });
         status = res.status;
@@ -262,20 +296,17 @@ export class Transport {
             : `Request to ${path} failed: ${errorMessage(error)}`,
           { cause: error, endpoint: path, query: body, timedOut },
         );
-        deadline ??= Date.now() + budget;
-        if (splits?.(failure) || !(await this.backoff(path, attempt, deadline, error, signal))) throw failure;
+        if (!(await this.backoff(path, attempt, until(failure), error, signal))) throw failure;
         continue;
       }
       release();
       report(status, bytes);
 
       if (status >= 200 && status < 300) {
+        const data = parseBody(text, headers, { status, endpoint: path, query: body });
+        if (slow) throw new PageTimeoutError(slow);
         const count = headers.get("x-count");
-        return {
-          data: parseBody(text, headers, { status, endpoint: path, query: body }),
-          total: count === null ? undefined : Number(count),
-          bytes,
-        };
+        return { data, total: count === null ? undefined : Number(count), bytes };
       }
 
       const error = errorFromResponse(status, text, { endpoint: path, query: body });
@@ -296,14 +327,17 @@ export class Transport {
       }
       if (status === 429) {
         this.options.limiter.reportRateLimited();
-        this.options.hooks?.onRateLimited?.({ path });
+        this.options.hooks?.onRateLimited?.({ path: sent.path });
       }
       // A proxy's 502 for its own refused credentials is an AuthError: retrying will not help.
       if (error instanceof AuthError)
-        reportAuthError(this.options.hooks?.onAuthError, { path, error, expiresAt: null });
-      if (!RETRYABLE.has(status) || error instanceof AuthError || splits?.(error)) throw error;
-      deadline ??= Date.now() + budget;
-      if (!(await this.backoff(path, attempt, deadline, error, signal))) {
+        reportAuthError(this.options.hooks?.onAuthError, { path: sent.path, error, expiresAt: null });
+      if (!RETRYABLE.has(status) || error instanceof AuthError) {
+        // A proxy that refuses to give one row is up all the same.
+        if (slow && !(error instanceof AuthError)) throw new PageTimeoutError(slow);
+        throw error;
+      }
+      if (!(await this.backoff(path, attempt, until(error), error, signal))) {
         throw status === 429
           ? new RateLimitError(`Still rate limited after retrying ${path}`, {
               status,

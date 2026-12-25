@@ -9,3 +9,5 @@ IGDB now filters the release dates and the store products by their game, and sen
 `maxRows` counts the dates of the games that match, and no longer every date of the window: `publishedBy("Nintendo")` over 2025 reads 56 dates, where it threw at 47,000. Only a `where` that goes two relations away, or that long, still counts them all.
 
 A store id with several products gives the first game that passes the `where`: it was missing when the first product's game did not.
+
+A company name that IGDB does not know throws a `NotFoundError` whatever the window: `releases()` gave an empty list when no date was in it.

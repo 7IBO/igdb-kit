@@ -4,6 +4,7 @@ import { TokenProvider, type TokenStore } from "./core/auth";
 import { IGDBError, QueryError } from "./core/errors";
 import { type Limiter, LocalLimiter, type LocalLimiterOptions, sharedLimiter } from "./core/limiter";
 import { blocksOf, reportRequest, Transport, type TransportHooks } from "./core/transport";
+import { isAnswer } from "./core/util";
 import { type EndpointName, endpoints, type Game, PopularityType } from "./generated/schema";
 import type { LabelDictionary } from "./i18n/types";
 import { gameLink } from "./links/by-game";
@@ -361,6 +362,7 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
       return response;
     }
     const sent = await send();
+    if (!isAnswer(path, sent.data)) return sent;
     // Not awaited: a slow store must not hold the answer back.
     Promise.resolve()
       .then(() => store.set(key, serializeResponse(sent), ttlMs))
