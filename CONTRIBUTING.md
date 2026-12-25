@@ -43,6 +43,8 @@ Over an example, the tabs fetch and Apicalypse show how the same answer is had w
 
 Under some functions that read a row, such as `releaseDate()`, the page shows what IGDB's field gives alone, then what the call gives: only where the two differ. The pairs and the words beside them are in `site/lib/both-ways.ts`, the queries of their rows in `site/lib/both-rows.ts`. `bun scripts/both-ways.ts`, in `site/` and with the Twitch credentials, reads the rows again into `site/data/both-ways.json`. The test runs both codes on them, and names each pair whose words no longer hold.
 
+In a guide, codes that follow each other and open on `// With igdb-kit`, `// With fetch` and `// With igdb-api-node` go under tabs, igdb-kit's first; on GitHub they stand one after the other. The comparison page has them, with the figures of what they send and give. `bun scripts/compared.ts`, in `site/` and with the Twitch credentials, installs the other packages at the versions of `site/scripts/compared/packages.ts`, runs every code on IGDB, writes `site/data/compared.json`, then the tables and the date of the page. It takes three minutes and some 500 requests. A test asks for another run when a code changes, and names each sentence of the two pages that no longer holds.
+
 `site/texts` holds the legal notice and the privacy page. A change to what the site keeps about a visitor, for how long, or to who receives it changes the sentence and the date of `privacy.md` in the same pull request. The notice leaves out its publisher's postal address, which French law allows to a site published on a non-professional basis whose host holds its publisher's details. `site/lib/legal.test.ts` holds the list of the sites the docs may link to, and says when one may join it.
 
 ### Deploying it

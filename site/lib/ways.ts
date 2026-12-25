@@ -77,3 +77,14 @@ export function writtenWith(text: string, lang = "ts"): Written | undefined {
   const [, name, code] = WITH.exec(text.trim()) ?? [];
   return name && code ? { name, lang, code } : undefined;
 }
+
+/** The names that a guide's tabs have a style for, the one shown first at their head. */
+const TABS = ["igdb-kit", "fetch", "igdb-api-node"];
+/** A group that the tabs would show empty or twice stops the build: the page itself says nothing. */
+export function holdTogether(ways: Written[]) {
+  const names = ways.map(({ name }) => name);
+  if (names[0] !== TABS[0] || names[1] === undefined || new Set(names).size < names.length)
+    throw new Error(`Tabs open on igdb-kit, then have each other way once: ${names.join(", ")}`);
+  const unknown = names.find((name) => !TABS.includes(name));
+  if (unknown) throw new Error(`No tab is named ${unknown}`);
+}

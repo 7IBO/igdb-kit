@@ -25,8 +25,12 @@
   font-weight: 600;
   color: var(--tx);
 }
-.prose :is(p, li, td) {
+.prose :is(p, li) {
   text-wrap: pretty;
+}
+/* A cell is narrow: only lines of the same length leave no word alone there. */
+.prose td {
+  text-wrap: balance;
 }
 .prose ul,
 .prose ol {
@@ -36,6 +40,9 @@
 .prose code {
   font-size: 0.9em;
   color: var(--tx);
+}
+.prose a code {
+  color: inherit;
 }
 /* What the code gives stands out, not the code. */
 .prose .both code {

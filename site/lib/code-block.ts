@@ -164,9 +164,10 @@ const readings = ({ of, field, call }: Both) =>
     })
     .join("")}</dl></div>`;
 
-const leadsTo = (to: string, asks?: typeof TOKEN) =>
-  asks || to
-    ? `<div class="way-to">${to ? `<span>${to}</span>` : ""}${asks ? `<a href="${asks.href}">${asks.text}</a>` : ""}</div>`
+/** Over a code without igdb-kit: where its request goes, and what explains what it takes for known. */
+const leadsTo = (asks: typeof TOKEN | undefined, to = "") =>
+  asks
+    ? `<div class="way-to">${to && `<span>${to}</span>`}<a href="${asks.href}">${asks.text}</a></div>`
     : "";
 const token = (code: string) => (code.includes("IGDB_TOKEN") ? TOKEN : undefined);
 
@@ -205,7 +206,7 @@ export const writtenBlock = (h: Highlighter, ways: Written[]) =>
   tabbed(
     ways.map(({ name, lang, code: text }) => {
       const { code, html } = drawn(h, text, lang);
-      return { id: name === "igdb-kit" ? "kit" : name, name, code, body: leadsTo("", token(code)) + html };
+      return { id: name === "igdb-kit" ? "kit" : name, name, code, body: leadsTo(token(code)) + html };
     }),
   );
 
@@ -241,7 +242,7 @@ export function codeBlock(
   const under = demo === CACHED ? twice : "";
   const ways = others.map((w) => {
     const own = drawn(h, w.code, w.id === "fetch" ? "ts" : w.id);
-    const to = leadsTo(w.to ?? "", w.id === "apicalypse" ? LANGUAGE : token(own.code));
+    const to = leadsTo(w.id === "apicalypse" ? LANGUAGE : token(own.code), w.to);
     return { id: w.id, name: w.name, code: own.code, body: to + own.html + under + foot(w.note) };
   });
   return tabbed([{ id: "kit", name: "igdb-kit", code, body: html + under }, ...ways], {

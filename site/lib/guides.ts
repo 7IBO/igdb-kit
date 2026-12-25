@@ -46,7 +46,8 @@ export const slugOf = (t: string) =>
     .trim()
     .replace(/ +/g, "-");
 
-export const guideText = (slug: string) => readFile(`${DOCS}${slug}.md`, "utf8");
+export const guideFile = (slug: string) => `${DOCS}${slug}.md`;
+export const guideText = (slug: string) => readFile(guideFile(slug), "utf8");
 
 /** Every guide, in the order of the menu. */
 export async function guides(): Promise<Guide[]> {

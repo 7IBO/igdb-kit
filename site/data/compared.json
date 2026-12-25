@@ -1,28 +1,31 @@
 {
-  "on": "2026-12-24",
+  "on": "2026-12-25",
   "needs": {
     "A list of games": {
       "codes": [
-        "const games = await igdb.games\n  .select(\"name\", \"cover.image_id\", \"total_rating\")\n  .where((g) =>\n    and(\n      g.platforms.any(Platform.PlayStation5),\n      g.genres.any(Genre.RolePlayingRPG),\n      g.total_rating_count.gte(100),\n      g.mainGames(),\n    ),\n  )\n  .sort(\"total_rating\", \"desc\")\n  .limit(10);",
-        "const res = await fetch(\"https://api.igdb.com/v4/games\", {\n  method: \"POST\",\n  headers: {\n    \"Client-ID\": process.env.TWITCH_CLIENT_ID ?? \"\",\n    Authorization: `Bearer ${process.env.IGDB_TOKEN}`,\n  },\n  body: `\n    fields name, cover.image_id, total_rating;\n    where platforms = (167) & genres = (12) & total_rating_count >= 100\n      & game_type = (0,2,4,8,9,10,11) & version_parent = null & themes != (42)\n      & (game_status = null | game_status != (5,6,7));\n    sort total_rating desc;\n    limit 10;\n  `,\n});\nif (!res.ok) throw new Error(`IGDB answered ${res.status}`);\nconst games = await res.json();",
-        "const { data: games } = await igdb()\n  .fields([\"name\", \"cover.image_id\", \"total_rating\"])\n  .where([\n    \"platforms = (167)\",\n    \"genres = (12)\",\n    \"total_rating_count >= 100\",\n    \"game_type = (0,2,4,8,9,10,11)\",\n    \"version_parent = null\",\n    \"themes != (42)\",\n    \"(game_status = null | game_status != (5,6,7))\",\n  ])\n  .sort(\"total_rating\", \"desc\")\n  .limit(10)\n  .request(\"/games\");"
+        "const games = await igdb.games\n  .select(\"name\", \"cover.image_id\", \"total_rating\")\n  .where((g) =>\n    and(\n      g.platforms.any(Platform.PlayStation5),\n      g.genres.any(Genre.RolePlayingRPG),\n      g.game_type.in(GameType.MainGame, GameType.Remake, GameType.Remaster),\n      g.version_parent.isNull(),\n      g.total_rating_count.gte(100),\n    ),\n  )\n  .sort(\"total_rating\", \"desc\")\n  .limit(10);",
+        "const res = await fetch(\"https://api.igdb.com/v4/games\", {\n  method: \"POST\",\n  headers: {\n    \"Client-ID\": process.env.TWITCH_CLIENT_ID ?? \"\",\n    Authorization: `Bearer ${process.env.IGDB_TOKEN}`,\n  },\n  body: `\n    fields name, cover.image_id, total_rating;\n    where platforms = (167) & genres = (12) & game_type = (0,8,9)\n      & version_parent = null & total_rating_count >= 100;\n    sort total_rating desc;\n    limit 10;\n  `,\n});\nif (!res.ok) throw new Error(`IGDB answered ${res.status}`);\nconst games = await res.json();",
+        "const { data: games } = await igdb()\n  .fields([\"name\", \"cover.image_id\", \"total_rating\"])\n  .where([\n    \"platforms = (167)\",\n    \"genres = (12)\",\n    \"game_type = (0,8,9)\",\n    \"version_parent = null\",\n    \"total_rating_count >= 100\",\n  ])\n  .sort(\"total_rating\", \"desc\")\n  .limit(10)\n  .request(\"/games\");"
       ],
       "runs": {
         "igdb-kit": {
-          "requests": 1
+          "requests": 1,
+          "ms": 315
         },
         "fetch": {
-          "requests": 1
+          "requests": 1,
+          "ms": 292
         },
         "igdb-api-node": {
-          "requests": 1
+          "requests": 1,
+          "ms": 244
         }
       }
     },
     "Twenty covers at once": {
       "codes": [
         "const cover = (id: number) =>\n  igdb.games.select(\"name\", \"cover.image_id\").findById(id);\n\nconst games = await Promise.allSettled(ids.map(cover));",
-        "async function cover(id: number) {\n  const res = await fetch(\"https://api.igdb.com/v4/games\", {\n    method: \"POST\",\n    headers: {\n      \"Client-ID\": process.env.TWITCH_CLIENT_ID ?? \"\",\n      Authorization: `Bearer ${process.env.IGDB_TOKEN}`,\n    },\n    body: `fields name, cover.image_id; where id = ${id};`,\n  });\n  if (!res.ok) throw new Error(`IGDB answered ${res.status}`);\n  const [game] = await res.json();\n  return game;\n}\n\nconst games = await Promise.allSettled(ids.map(cover));",
+        "type Game = { name?: string; cover?: { image_id?: string } };\n\nasync function cover(id: number) {\n  const res = await fetch(\"https://api.igdb.com/v4/games\", {\n    method: \"POST\",\n    headers: {\n      \"Client-ID\": process.env.TWITCH_CLIENT_ID ?? \"\",\n      Authorization: `Bearer ${process.env.IGDB_TOKEN}`,\n    },\n    body: `fields name, cover.image_id; where id = ${id};`,\n  });\n  if (!res.ok) throw new Error(`IGDB answered ${res.status}`);\n  const [game] = (await res.json()) as Game[];\n  return game;\n}\n\nconst games = await Promise.allSettled(ids.map(cover));",
         "async function cover(id) {\n  const { data } = await igdb()\n    .fields([\"name\", \"cover.image_id\"])\n    .where(`id = ${id}`)\n    .request(\"/games\");\n  return data[0];\n}\n\nconst games = await Promise.allSettled(ids.map(cover));"
       ],
       "runs": {
@@ -36,31 +39,31 @@
             20,
             20
           ],
-          "ms": 218
+          "ms": 214
         },
         "fetch": {
           "requests": 20,
           "refused": [
-            6,
-            7
-          ],
-          "covers": [
-            13,
-            14
-          ],
-          "ms": 208
-        },
-        "igdb-api-node": {
-          "requests": 20,
-          "refused": [
-            6,
+            5,
             8
           ],
           "covers": [
             12,
-            14
+            15
           ],
-          "ms": 187
+          "ms": 181
+        },
+        "igdb-api-node": {
+          "requests": 20,
+          "refused": [
+            5,
+            8
+          ],
+          "covers": [
+            12,
+            15
+          ],
+          "ms": 189
         }
       }
     },
@@ -97,6 +100,7 @@
   },
   "packages": {
     "igdb-kit": {
+      "mark": "adeb481387cc",
       "version": "0.13.1",
       "released": "2026-12-24",
       "underlined": [
@@ -108,10 +112,10 @@
         5,
         6,
         7,
-        8,
         9,
         10
       ],
+      "weight": 37,
       "requests": 2,
       "refused": [
         0,
@@ -121,9 +125,10 @@
         20,
         20
       ],
-      "ms": 218
+      "ms": 214
     },
     "@liry24/igdb": {
+      "mark": "ed2d1b29f53e",
       "version": "4.5.2",
       "released": "2026-12-17",
       "underlined": [
@@ -136,6 +141,7 @@
         9,
         10
       ],
+      "weight": 8,
       "requests": 20,
       "refused": [
         0,
@@ -145,9 +151,10 @@
         20,
         20
       ],
-      "ms": 4198
+      "ms": 4191
     },
     "@phalcode/ts-igdb-client": {
+      "mark": "7e18836339b9",
       "version": "1.0.31",
       "released": "2026-06-12",
       "underlined": [
@@ -159,18 +166,20 @@
         7,
         9
       ],
+      "weight": 74,
       "requests": 20,
       "refused": [
         5,
-        7
+        8
       ],
       "covers": [
-        13,
+        12,
         15
       ],
-      "ms": 220
+      "ms": 194
     },
     "@api-wrappers/igdb-wrapper": {
+      "mark": "72f3053b30e4",
       "version": "1.1.1",
       "released": "2026-08-11",
       "underlined": [
@@ -180,6 +189,7 @@
         5,
         9
       ],
+      "weight": 10,
       "requests": 20,
       "refused": [
         0,
@@ -189,9 +199,10 @@
         20,
         20
       ],
-      "ms": 4836
+      "ms": 4871
     },
     "@carlosnc/igdb-sdk": {
+      "mark": "f1c5f9314309",
       "version": "0.1.1",
       "released": "2026-05-27",
       "underlined": [
@@ -200,33 +211,37 @@
         7,
         9
       ],
+      "weight": 3,
       "requests": 36,
       "refused": [
-        14,
+        13,
         16
       ],
       "covers": [
         20,
         20
       ],
-      "ms": 2115
+      "ms": 2186
     },
     "igdb-api-node": {
+      "mark": "22a8fcaadb37",
       "version": "6.0.5",
       "released": "2025-02-13",
       "underlined": [],
+      "weight": 85,
       "requests": 20,
       "refused": [
-        6,
+        5,
         8
       ],
       "covers": [
         12,
-        14
+        15
       ],
-      "ms": 187
+      "ms": 189
     }
   },
+  "mistakes": "19ffe57a46b7",
   "thirteen": [
     {
       "what": "a misspelled field",
@@ -258,10 +273,10 @@
     },
     {
       "what": "a value that can be missing",
-      "editor": "Object is possibly 'undefined'.",
+      "editor": "'game.cover' is possibly 'undefined'.",
       "says": null,
       "requests": 0,
-      "igdb": "200 {\"count\":60961}"
+      "igdb": "200 {\"count\":60959}"
     },
     {
       "what": "a number written as a text",
@@ -276,7 +291,7 @@
       "says": null,
       "requests": 1,
       "igdb": "200 {\"count\":393}",
-      "meant": "200 {\"count\":15196}"
+      "meant": "200 {\"count\":15197}"
     },
     {
       "what": "a sort on a relation",
@@ -286,9 +301,9 @@
       "igdb": "200 [{\"id\":350392,\"name\":\"Rival Species\"},{\"id\":357869,\"name\":\"Bear vs. Wolf Jigsaw Puzzle: Expansion Pack 4\"},{\"id\":339266,\"name\":\"Power Guy World\"},{\"id\":73906,\"n"
     },
     {
-      "what": "a value that does not exist",
-      "editor": "Property 'PS5' does not exist on type '{ readonly Linux: 3; readonly Nintendo64: 4; readonly Wii: 5; readonly PCMicrosoftWindows: 6; readonly PlayStation: 7; readonly PlayStation2: 8; readonly PlayStation3: 9; readonly Xbox: 11; ... 210 more ...; readonly EReaderCardEReader: 510; }'.",
-      "says": "Invalid query on games: Syntax Error: Expecting a STRING as input, surround your input with quotes starting at 'undefined' expecting {'{', 'f', '(', '[', 'true', 't', 'false', 'null', 'n'",
+      "what": "a wrong id",
+      "editor": null,
+      "says": null,
       "requests": 1,
       "igdb": "200 []"
     },

@@ -9,7 +9,7 @@ import { functionPages, listed } from "./functions";
 import { guidePath, guideText, slugOf, taught } from "./guides";
 import { allEndpoints } from "./schema";
 import { SITE } from "./site";
-import { type Written, writtenWith } from "./ways";
+import { holdTogether, type Written, writtenWith } from "./ways";
 import { constants } from "./written";
 
 const GH = "https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/docs/";
@@ -79,8 +79,11 @@ function underTabs(tokens: Token[]) {
       out.push(own ? ({ ...token, ways } as Codes) : token);
     }
   }
+  for (const { ways } of out as Codes[]) if (ways) holdTogether(ways);
   return out;
 }
+
+const textOf = (html: string) => html.replace(/<[^>]+>/g, "");
 
 type Rendering = {
   /** The page's address: its text sends nobody to the part they are reading. */
@@ -210,10 +213,15 @@ export async function render(
   });
   let html = await marked.parse(md);
   // The library's name stays whole on its line, in a text and in an import, and so does IGDB's own client's.
+  // Another package's breaks after its scope alone.
   html = html
     .replace(
       /(?<=>[^<]*)(?<![\w/@])igdb-(?:kit|api-node)(?![\w/-])(?=[^<]*<(?!\/code))/g,
       '<span class="nb">$&</span>',
+    )
+    .replace(
+      /(?<=>[^<]*)(?<![\w/])(@[\w-]+\/)([\w-]+)(?=[^<]*<(?!\/code))/g,
+      '<span class="nb">$1</span><wbr><span class="nb">$2</span>',
     )
     .replace(/<span style="([^"]*)">(?=\s*"igdb-kit[\w/-]*"<)/g, '<span class="nb" style="$1">');
   // A signature takes the colours of the examples under it. Alone it is no
@@ -235,7 +243,7 @@ export async function render(
   // On a phone each row stacks, every cell beside its column's name. With two
   // columns the name says nothing more: "Use" comes back twelve times in a page.
   return html.replace(/<table>[\s\S]*?<\/table>/g, (t) => {
-    const heads = [...t.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]+>/g, ""));
+    const heads = [...t.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map(([, head]) => textOf(head));
     if (heads.length < 3) return `<div class="tw">${t}</div>`;
     // Beside its column's name, a stacked cell holds 15 characters on the narrowest phone.
     const narrow = t.replace(
@@ -244,13 +252,17 @@ export async function render(
     );
     const rows = narrow.replace(/<tr>([\s\S]*?)<\/tr>/g, (row) => {
       let i = 0;
-      return row.replace(/<td([^>]*)>/g, (_, a) => `<td${a} data-label="${heads[i++] ?? ""}">`);
+      return row.replace(/<td([^>]*)>([\s\S]*?)<\/td>/g, (_, a: string, cell: string) => {
+        // The name of a row holds on one line, or its last word stands alone under it.
+        const name = i === 0 && textOf(cell).length < 21 ? ' class="nb"' : "";
+        return `<td${a}${name} data-label="${heads[i++] ?? ""}">${cell}</td>`;
+      });
     });
     const label = Math.max(...heads.slice(1).map((h) => h.length));
     // Two ways to write one thing are read side by side, each whole on its line.
     const pair = heads[0] === "Apicalypse" ? " pair" : "";
     // Figures under names: short, they stay a table on a phone, where they are compared at a glance.
-    const cells = [...t.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map((m) => m[1].replace(/<[^>]+>/g, ""));
+    const cells = [...t.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map(([, cell]) => textOf(cell));
     const figures = heads[0] === "" && cells.every((cell) => cell.length < 17) ? " fig" : "";
     return `<div class="tw${pair}${figures}" style="--label:${label}ch">${rows}</div>`;
   });

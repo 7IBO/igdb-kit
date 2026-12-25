@@ -2,7 +2,8 @@ import { expect, test } from "bun:test";
 import { Glob } from "bun";
 import { functionPages } from "./functions";
 import { guideOrder, guides } from "./guides";
-import { allEndpoints, leads } from "./schema";
+import { titleLines } from "./og";
+import { allEndpoints, title as endpointName, leads } from "./schema";
 import {
   CHANGELOG,
   ENUMS,
@@ -35,6 +36,21 @@ test("every page has a title and a description of its own, of a length search re
   expect(wrong.map((p) => `${p.path} ${p.title.length} ${p.description.length}`)).toEqual([]);
   expect(new Set(pages.map((p) => p.title)).size).toBe(pages.length);
   expect(new Set(pages.map((p) => p.description)).size).toBe(pages.length);
+});
+
+test("a share image's title is cut at a space, on two lines that hold in the image", () => {
+  // A page of functions and one of the reference have a title of their own on their image.
+  const titles = [
+    ...[HOME, INDEX, ENUMS, FUNCTIONS, GUIDES, ...Object.values(GUIDE)].map((p) => p.title),
+    ...TOPICS.flatMap((g) => g.topics.map((t) => t.title)),
+    ...allEndpoints.map((e) => `IGDB ${endpointName(e).toLowerCase()}`),
+  ];
+  const wrong = titles.map(titleLines).filter((lines) => lines.some((line) => line.length > 32));
+  expect(wrong).toEqual([]);
+  expect(titleLines("igdb-kit, fetch and igdb-api-node compared")).toEqual([
+    "igdb-kit, fetch and",
+    "igdb-api-node compared",
+  ]);
 });
 
 test("every page has its share image beside it", () => {

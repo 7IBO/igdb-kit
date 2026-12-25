@@ -138,6 +138,7 @@
 .adds-all {
   display: inline-block;
   margin-top: 10px;
+  text-wrap: balance;
 }
 .adds-more {
   margin: 8px 0 0;

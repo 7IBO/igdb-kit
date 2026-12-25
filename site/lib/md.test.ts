@@ -63,16 +63,25 @@ test("no page sends its reader to the part they are reading", async () => {
 
 test("codes that write one need several ways stand under tabs, each without its first line", async () => {
   const html = await render(
-    '```ts\n// With igdb-kit\nawait igdb.genres.select("name");\n```\n\n```js\n// With fetch\nawait fetch(url);\n```\n\nThen:\n\n```ts\n// With igdb-kit\nawait igdb.genres.count();\n```',
+    '```ts\n// With igdb-kit\nawait igdb.genres.select("name");\n```\n\n```js\n// With fetch\nawait fetch(url);\n```\n\nThen:\n\n```ts\nawait igdb.genres.count();\n```',
   );
   const blocks = html.split('<div class="codeblock"').slice(1);
-  expect(blocks.map((b) => /data-ways="([^"]*)"/.exec(b)?.[1])).toEqual(["kit fetch", "kit"]);
+  expect(blocks.map((b) => /data-ways="([^"]*)"/.exec(b)?.[1])).toEqual(["kit fetch", undefined]);
   expect([...html.matchAll(/data-code="([^"]*)"/g)].map(([, code]) => code)).toEqual([
     "await igdb.genres.select(&quot;name&quot;);",
     "await fetch(url);",
     "await igdb.genres.count();",
   ]);
   expect(html).not.toContain("// With");
+});
+
+test("a group of codes that the tabs would show empty or twice stops the build", async () => {
+  const group = (...names: string[]) =>
+    render(names.map((name) => `\`\`\`ts\n// With ${name}\nawait x;\n\`\`\``).join("\n\n"));
+  expect(await group("igdb-kit", "igdb-api-node", "fetch")).toContain('data-ways="kit igdb-api-node fetch"');
+  for (const wrong of [["igdb-kit"], ["fetch"], ["fetch", "igdb-kit"], ["igdb-kit", "fetch", "igdb-kit"]])
+    expect(group(...wrong)).rejects.toThrow("Tabs open on igdb-kit");
+  expect(group("igdb-kit", "axios")).rejects.toThrow("No tab is named axios");
 });
 
 test("figures under names stay a table on a phone, words do not", async () => {
