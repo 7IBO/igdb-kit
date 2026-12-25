@@ -2,6 +2,7 @@
 import {
   clean,
   digitsOf,
+  LONGEST,
   plain,
   titleKey,
   withoutEdition,
@@ -39,6 +40,7 @@ export function readingsOf(title: string): Reading[] {
     add(withoutStorePrefix(withoutEdition(text, { store: true })), worth * 0.95);
   };
   const whole = clean(title)
+    .slice(0, LONGEST)
     .normalize("NFKC") // "Ⅻ" is "XII"
     .replace(/^(.+?), (The|An?)(?= *(?:$|[-–—:]))/, "$2 $1"); // "Ball, The"
   addAll(whole, 1);
@@ -104,7 +106,7 @@ function spellings(words: readonly string[]): string[][] {
 }
 
 /** Words of the longest start or end of a title that is looked for. */
-const LONGEST = 10;
+const LONGEST_PIECE = 10;
 
 /**
  * IGDB's address of a game holds its name: "it-takes-two". Those of the title, and of each of its
@@ -122,7 +124,7 @@ function slugsOf(title: string): string[] {
           .filter((word) => word !== "");
         for (const spelled of spellings(words)) {
           if (spelled.length > 0) slugs.add(spelled.join("-"));
-          for (let n = Math.min(spelled.length, LONGEST); n > 0; n--) {
+          for (let n = Math.min(spelled.length, LONGEST_PIECE); n > 0; n--) {
             slugs.add(spelled.slice(0, n).join("-"));
             slugs.add(spelled.slice(-n).join("-"));
           }
@@ -175,11 +177,16 @@ const bare = (key: string) =>
     .replace(/ (?:video ?)?game$/, "")
     .replace(/ 1(?= |$)(?! (?:and )?\d)/g, "");
 
-/** The parts of a name that say a text, when others are beside them. */
+/** The parts of a name that say a text. */
 function partsThatSay(text: string, parts: readonly string[]): { from: number; to: number } | undefined {
-  for (let from = 0; from < parts.length; from++)
-    for (let to = from + 1; to <= parts.length; to++)
-      if (to - from < parts.length && same(parts.slice(from, to).join(" "), text)) return { from, to };
+  const wanted = text.replace(/ /g, "");
+  for (let from = 0; from < parts.length; from++) {
+    let said = "";
+    for (let to = from + 1; to <= parts.length && said.length < wanted.length; to++) {
+      said += (parts[to - 1] as string).replace(/ /g, "");
+      if (said === wanted) return { from, to };
+    }
+  }
   return undefined;
 }
 
@@ -200,7 +207,7 @@ function holding(title: string, name: string): number {
   const share = title.length / name.length;
   const words = title.split(" ");
   const all = name.split(" ");
-  if (share < 0.5 || words.length < 2 || words[0] !== all[0]) return 0;
+  if (share < 0.5 || words[0] !== all[0]) return 0;
   // "Metro: Last Light Redux" is not "Metro: Last Light".
   const longer = name.startsWith(`${title} `) && markersOf(title) === markersOf(name);
   if (words.at(-1) !== all.at(-1) && !longer) return 0;

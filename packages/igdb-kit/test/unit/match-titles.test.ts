@@ -34,6 +34,7 @@ describe("a store's title against IGDB's names", () => {
       ["It Takes Two - Digital Version", "It Takes Two"],
       ["Yakuza 0 for Windows 10", "Yakuza 0"],
       ["ELDEN RING PS4 & PS5", "Elden Ring"],
+      ["ELDEN RING （ＰＳ５）", "Elden Ring"],
       ["HAWKED | Closed Alpha", "Hawked"],
       ["EA SPORTS FIFA 23", "FIFA 23"],
       ["Rainbow Six Siege", "Tom Clancy's Rainbow Six Siege"],
@@ -73,6 +74,9 @@ describe("a store's title against IGDB's names", () => {
       ["Divinity: Original Sin 2", "Divinity: Original Sin"],
       ["Resident Evil 5", "Resident Evil 6"],
       ["Quake II: Ground Zero", "Quake II"],
+      ["Quake II: Ground Zero", "Map Pack for Quake II: Ground Zero"],
+      ["LEGO Dimensions: Sonic Level Pack", "LEGO Dimensions: Portal 2 Level Pack"],
+      ["TERA - Action MMORPG - Founder's Pack", "Tera"],
       ["Call of Duty: Modern Warfare - Season Pass", "Call of Duty: Modern Warfare"],
       ["Counter-Strike: GO", "Go"],
       ["Rayman Legends", "Legends"],
@@ -104,6 +108,10 @@ describe("what match() asks", () => {
     expect(filter).toStartWith('slug = ("it-takes-two-digital-version",');
     for (const slug of ["it-takes-two", "digital-version"]) expect(filter).toContain(`"${slug}"`);
     expect(filter).toEndWith(' | name ~ "it%takes%two%digital%version" | name ~ "it%takes%two"');
+    const heroes = "The Legend of Heroes: Trails of Cold Steel IV";
+    expect(gamesNamed(readingsOf(`${heroes} - The End of Saga`))).toContain(
+      '"the-legend-of-heroes-trails-of-cold-steel-iv"',
+    );
   });
 
   test("the ways IGDB writes an address", () => {
@@ -117,6 +125,10 @@ describe("what match() asks", () => {
     expect(titlesNamed(readingsOf("Deus Ex GOTY Edition"))).toContain(
       'name ~ "deus%ex%game%of%the%year%edition"',
     );
+  });
+
+  test("words written as one, apart", () => {
+    expect(titlesNamed(readingsOf("BraveDungeon"))).toBe('name ~ "brave%dungeon"');
   });
 
   test("any accent in localized titles", () => {
@@ -133,6 +145,10 @@ describe("what match() asks", () => {
     const [title] = readingsOf("Is It Wrong to Try to Pick Up Girls in a Dungeon Infinite Combate");
     expect(titlesNamed([title as NonNullable<typeof title>])).toBe('name ~ "is%it%wrong%to%try%to%pick%up%"');
     expect(gamesNamed(readingsOf(`${"word ".repeat(400)}end`)).length).toBeLessThan(8000);
+  });
+
+  test("a title longer than any name is cut", () => {
+    expect(readingsOf("a : ".repeat(2000))[0]?.title).toHaveLength(300);
   });
 
   test("nothing for a title without a letter, a digit or a sign", () => {

@@ -39,6 +39,7 @@ const tables = {
     game(7346, "The Legend of Zelda: Breath of the Wild", 3500),
     game(3002, "Counter-Strike: Global Offensive", 1300),
     game(3005, "Bridge Constructor Portal", 90),
+    game(3006, "Ratchet & Clank", 300),
     game(3003, "ポケモン", 1),
     game(3004, "ボケモン", 100),
   ],
@@ -54,7 +55,7 @@ const tables = {
     { id: 9, name: "STALKER 2", game: 3000 },
     { id: 10, name: "FEAR", game: 3001 },
   ],
-  game_localizations: [{ id: 1, name: "ウィッチャー3 ワイルドハント", game: 1942 }],
+  game_localizations: [{ id: 1, name: "ウィッチャー３ ワイルドハント", game: 1942 }],
   characters: [
     { id: 1453, name: "Geralt of Rivia", akas: ["White Wolf", "Gwynbleidd"], mug_shot: 7, games: [1942] },
     { id: 1454, name: "Witcher Student", games: [] },
@@ -110,11 +111,13 @@ describe("searchAll: what it finds", () => {
     ["cyberpu", [1877]], // a word being typed
     ["witcher 3", [1942, 12503]],
     ["witcher3", [1942, 12503]],
+    ["witcher iii", [1942, 12503]],
     ["wild hunt witcher", [1942, 12503]], // in any order
     ["pokemon", [1561]], // an accent left out
     ["pokémon", [1561]],
     ["final fantasy 7", [427, 11169, 207]], // a number either way
     ["final fantasy vii", [427, 11169, 207]],
+    ["final fantasy7", [427, 11169, 207]],
     ["final fantasy 7 rem", [11169]],
     ["gta 5", [1020]], // "gta v" is not the start of "GTA Vice City"
     ["gta v", [1020, 732]],
@@ -129,8 +132,10 @@ describe("searchAll: what it finds", () => {
     ["f.e.a.r.", [3001]],
     ["wiedźmin 3", [1942, 12503]], // another language
     ["wiedzmin 3", [1942, 12503]],
+    ["ウィッチャー3", [1942]],
     ["ウィッチャー３", [1942]],
     ["ポケモン", [3003]], // kana keep their voicing marks
+    ["ratchet and clank", [3006]],
     ["zelda botw", [7346]], // two names of one game
     ["botw zelda", [7346]],
     ["bridge constructor", [3005]], // a word that JavaScript's objects hold
@@ -154,8 +159,8 @@ describe("searchAll: what it finds", () => {
       "game 12503",
       "game 324505",
     ]);
-    // A series and a character nobody knows are ranked like a game nobody knows.
-    expect((await kinds("witcher")).slice(-3).sort()).toEqual(["character 1454", "collection 63", "game 99"]);
+    // A series and a character nobody knows are ranked like a game nobody knows: by their name, the shorter first.
+    expect((await kinds("witcher")).slice(-3)).toEqual(["character 1454", "collection 63", "game 99"]);
     expect(await kinds("zelda")).toEqual(["character 14390", "game 7346"]);
     expect(await kinds("white wolf")).toEqual(["character 1453"]);
     expect(await kinds("ps5")).toEqual(["platform 167"]);
@@ -172,6 +177,34 @@ describe("searchAll: what it finds", () => {
     expect(await found(10)).toEqual([9, 100]);
     expect(await found(5)).toEqual([4, 100]);
     expect(await found(3)).toEqual([2, 3]); // too few places to give one away
+  });
+
+  test("a name counts for more than another name", async () => {
+    const { fetch } = relationalFake({
+      games: [game(1, "Nadir", 50), game(2, "Zenith", 50)],
+      alternative_names: [{ id: 1, name: "Zenith", game: 1 }],
+    });
+    expect(ids(await testClient(fetch).searchAll("zenith", { kinds: ["game"] }))).toEqual([2, 1]);
+  });
+
+  test("a game people know is found however many names hold the text", async () => {
+    const unknown = Array.from({ length: 600 }, (_, i) => i + 1);
+    const { fetch } = relationalFake({
+      games: [
+        ...unknown.map((id) => game(id, `Portal ${id}`)),
+        game(1000, "Portal Stories", 900),
+        game(1001, "The Legend of Zelda", 900),
+      ],
+      alternative_names: [
+        ...unknown.map((id) => ({ id, name: `Zelda no ${id}`, game: id })),
+        { id: 1000, name: "Zelda no Densetsu", game: 1001 },
+      ],
+    });
+    const search = async (term: string, limit: number) =>
+      ids(await testClient(fetch).searchAll(term, { kinds: ["game"], limit }));
+    expect(await search("portal", 1)).toEqual([1000]);
+    expect(await search("zelda no", 1)).toEqual([1001]);
+    expect(await search("zelda no", 200)).toHaveLength(200); // as many titles as hits asked for
   });
 });
 
@@ -204,6 +237,19 @@ describe("searchAll: what it returns", () => {
       total_rating_count: 604,
     });
     expect(pokemon).not.toHaveProperty("alternative_name");
+    // Its other name is the text, and its name holds it: it is found by its name.
+    const { fetch } = relationalFake({
+      games: [game(1, "The Witcher 3")],
+      alternative_names: [{ id: 1, name: "Witcher 3", game: 1 }],
+    });
+    const [witcher] = await testClient(fetch).searchAll("witcher 3", { kinds: ["game"] });
+    expect(witcher).toEqual({
+      kind: "game",
+      id: 1,
+      name: "The Witcher 3",
+      matched: "name",
+      game: { id: 1, name: "The Witcher 3" },
+    });
     // Two of its names hold the text together: neither is "the" title.
     const [zelda] = await igdb.searchAll("zelda botw");
     expect(zelda).toMatchObject({ id: 7346, matched: "name" });
@@ -218,7 +264,10 @@ describe("searchAll: what it returns", () => {
     expect(await search({ includeEditions: true })).toEqual([1942, 501, 12503]);
     expect(await search({ gameTypes: Mod })).toEqual([500]);
     expect(await search({ gameTypes: [DLC, Mod] })).toEqual([500]);
-    expect(await search({ gameTypes: "all", includeEditions: true })).toEqual([1942, 501, 12503, 500]);
+    const all = { gameTypes: "all", includeEditions: true } as const;
+    expect(await search(all)).toEqual([1942, 501, 12503, 500]);
+    // The title of a game that IGDB deleted finds nothing.
+    expect(ids(await igdb.searchAll("wiedźmin 3", { kinds: ["game"], ...all }))).toEqual([1942, 12503]);
   });
 
   test("alternativeTitles: false finds games by their name alone", async () => {
@@ -272,6 +321,17 @@ describe("searchAll: what it asks", () => {
     expect(ranking?.body).not.toContain("*,");
     expect(reading?.body).toStartWith("fields name,*; where id = (1942);");
     calls.splice(0);
+    const relations = [
+      "cover.url",
+      "genres.name",
+      "themes.name",
+      "platforms.name",
+      "franchises.name",
+    ] as const;
+    await igdb.searchAll("witcher 3", { kinds: ["game"], select: { game: relations } });
+    expect(calls.splice(0)).toHaveLength(1);
+    await igdb.searchAll("witcher 3", { kinds: ["game"], select: { game: [...relations, "keywords.name"] } });
+    expect(calls.splice(0)).toHaveLength(2);
     // The ranking reads the ratings of a series' games: the selection has them its own way.
     const [series] = await igdb.searchAll("the witcher", {
       kinds: ["collection"],
@@ -333,6 +393,18 @@ describe("searchAll: what it asks", () => {
     const [ranking, reading] = calls.splice(0).map((call) => call.body);
     expect(ranking?.match(/involved_companies/g)).toHaveLength(2); // in both blocks of games
     expect(reading).toContain("(involved_companies.company.country = 616)) & (id = (1942,12503))");
+    // Its place goes to the next one.
+    const next = relationalFake({
+      games: [game(1, "Known", 900), game(2, "Polish", 5, { involved_companies: [1] })],
+      alternative_names: [
+        { id: 1, name: "Wiedźmin", game: 1 },
+        { id: 2, name: "Wiedźmin", game: 2 },
+      ],
+      involved_companies: [{ id: 1, company: 1 }],
+      companies: [{ id: 1, country: 616 }],
+    });
+    const [polish] = await testClient(next.fetch).searchAll("wiedźmin", { kinds: ["game"], limit: 1, where });
+    expect(polish?.id).toBe(2);
     await expect(igdb.searchAll("witcher", { where, order: "igdb" }).execute()).rejects.toThrow(
       "where.game reaches two relations away, which IGDB cannot filter in its own order: leave order out",
     );
@@ -350,7 +422,7 @@ describe("searchAll: what it asks", () => {
     ]);
   });
 
-  test("a very long text sends few letters, and is compared whole", async () => {
+  test("a very long text sends few letters", async () => {
     const { igdb, calls } = client();
     expect(await igdb.searchAll(`witcher ${"é".repeat(3000)} ${"a ".repeat(3000)}`)).toEqual([]);
     expect(calls.every((call) => call.body.length < 8000)).toBe(true);

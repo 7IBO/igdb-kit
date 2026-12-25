@@ -95,6 +95,7 @@ const targets: Record<string, string> = {
   version_parent: "games",
   collection: "collections",
   company: "companies",
+  involved_companies: "involved_companies",
   parent: "companies",
   character: "characters",
   theme: "themes",

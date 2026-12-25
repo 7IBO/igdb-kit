@@ -26,6 +26,14 @@ const games: Row[] = [
   { id: 8, name: "The Witcher 3: Wild Hunt", game_type: 0, total_rating_count: 3000 },
   { id: 9, name: "The Witcher 3: Wild Hunt - Game of the Year Edition", game_type: 3, version_parent: 8 },
   { id: 10, name: "NieR: Automata", game_type: 0 },
+  // A game, better known DLC and edition of the same name.
+  { id: 11, name: "Zenith", game_type: 0 },
+  { id: 12, name: "Zenith", game_type: 1, total_rating_count: 500 },
+  { id: 13, name: "Zenith", game_type: 0, version_parent: 11, total_rating_count: 300 },
+  { id: 14, name: "Culture Shock", slug: "culture-shock", game_type: 0 },
+  { id: 15, name: "Sam & Max: Save the World - Episode 1: Culture Shock", game_type: 6 },
+  { id: 16, name: "Nadir", game_type: 0, platforms: [6, 48], release_dates: [105, 106] },
+  { id: 998 }, // without a name
 ];
 const tables = {
   games,
@@ -33,6 +41,8 @@ const tables = {
     { id: 1, name: "Pokémon Épée", game: 6 },
     // A row of a deleted game: its game does not expand.
     { id: 2, name: "Doom", game: 999 },
+    { id: 3, name: "Doom", game: 998 },
+    { id: 4, name: "Wiedźmin 3: Dziki Gon", game: 8 },
   ],
   game_localizations: [{ id: 1, name: "ウィッチャー3 ワイルドハント", game: 8 }],
   release_dates: [
@@ -40,6 +50,8 @@ const tables = {
     { id: 102, date: MARCH_2016, platform: 6 },
     { id: 103, date: DECEMBER_1993, platform: 6 },
     { id: 104, date: MAY_2016, platform: 48 },
+    { id: 105, date: DECEMBER_1993, platform: 6 },
+    { id: 106, date: MAY_2016, platform: 48 },
   ],
   platforms: [
     { id: 6, name: "PC (Microsoft Windows)", abbreviation: "PC" },
@@ -109,6 +121,35 @@ describe("games.match()", () => {
     expect(calls).toHaveLength(4);
     // A DLC that IGDB lacks is not its game.
     expect(await igdb.games.match({ name: "Dark Souls III - Season Pass" })).toEqual([]);
+    // Part of a title in another language.
+    expect(summary(await igdb.games.match({ name: "Dziki Gon" }))).toEqual([
+      { id: 8, score: 0.776, matched: "alternative_name", title: "Wiedźmin 3: Dziki Gon" },
+    ]);
+  });
+
+  test("so it does when a game only looks like the title, but not when the title is one with an edition", async () => {
+    const { igdb, calls } = client();
+    const found = await igdb.games.match({ name: "Episode 1 - Culture Shock" });
+    expect(found.map(({ game, score }) => [game.id, score])).toEqual([
+      [15, 0.8],
+      [14, 0.6],
+    ]);
+    expect(calls.splice(0)).toHaveLength(2);
+    expect((await igdb.games.match({ name: "NieR: Automata - Ultimate Edition" }))[0]?.score).toBe(0.95);
+    expect(calls).toHaveLength(1);
+  });
+
+  test("reads enough games of one name to find the one on the platform", async () => {
+    const memory = Array.from({ length: 40 }, (_, i) => ({
+      id: i + 1,
+      name: "Memory",
+      game_type: 0,
+      total_rating_count: 100 - i,
+      platforms: [i === 39 ? 48 : 6],
+    }));
+    const igdb = testClient(fakeIgdb({ games: memory }).fetch);
+    const [best] = await igdb.games.match({ name: "Memory", platforms: [48] });
+    expect([best?.game.id, best?.score]).toEqual([40, 1]);
   });
 
   test("reads alternative and localized titles, sequel numerals and punctuation", async () => {
@@ -161,6 +202,15 @@ describe("games.match()", () => {
       [5, 0.567],
       [3, 0.42],
     ]);
+    // On PC in 1993, on PS4 in 2016.
+    expect((await igdb.games.match({ name: "Nadir", platforms: ["PS4"], year: 1993 }))[0]?.score).toBe(0.6);
+    // IGDB has no platform for it.
+    expect((await igdb.games.match({ name: "Final Fantasy VII", platforms: ["PS4"] }))[0]?.score).toBe(0.9);
+  });
+
+  test("a game comes before an edition and a DLC of its name, however known they are", async () => {
+    const { igdb } = client();
+    expect((await igdb.games.match({ name: "Zenith" })).map((match) => match.game.id)).toEqual([11, 13, 12]);
   });
 
   test("so does the year at the end of the title", async () => {
@@ -168,11 +218,8 @@ describe("games.match()", () => {
     const best = async (name: string) => summary(await igdb.games.match({ name }))[0];
     expect(await best("DOOM (2016)")).toMatchObject({ id: 4, score: 0.95 });
     expect(await best("DOOM (1993)")).toMatchObject({ id: 3, score: 0.95 });
-    // `platforms` does not change the year the title names.
-    expect(summary(await igdb.games.match({ name: "DOOM (1993)", platforms: ["PC"] }))[0]).toMatchObject({
-      id: 3,
-      score: 0.95,
-    });
+    // `platforms` does not change the year the title names: the first one, on any platform.
+    expect((await igdb.games.match({ name: "Nadir (1993)", platforms: ["PS4"] }))[0]?.score).toBe(0.95);
   });
 
   test("the query's where and limit apply", async () => {
@@ -181,6 +228,9 @@ describe("games.match()", () => {
     expect(mains.map((m) => m.game.id)).toEqual([4, 3]);
     const first = await igdb.games.limit(1).match({ name: "Doom" });
     expect(first.map((m) => m.game.id)).toEqual([4]);
+    // The best that passes the filter, not the best if it passes.
+    const mod = await igdb.games.where("game_type = 5").limit(1).match({ name: "Doom" });
+    expect(mod.map((m) => m.game.id)).toEqual([5]);
     expect(await igdb.games.limit(0).match({ name: "Doom" })).toEqual([]);
   });
 

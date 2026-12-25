@@ -1,8 +1,8 @@
 // What a typed text asks IGDB for, and how well a name answers it: used by `searchAll()`.
-import { digitsOf, NUMERALS, plain } from "../core/titles";
+import { digitsOf, LONGEST, NUMERALS, plain } from "../core/titles";
 import { literal } from "./where";
 
-/** Words sent to IGDB, and letters of each. The names it returns are compared with the whole text. */
+/** Words sent to IGDB, and letters of each. The names it returns are compared with the text up to `LONGEST`. */
 const MOST_WORDS = 8;
 const MOST_LETTERS = 24;
 
@@ -24,6 +24,8 @@ const GLUED = /(?<=\p{L})(?=\d)|(?<=\d)(?=\p{L})/gu;
 /** What the user typed, as words in lower case with their accents. "and" and "&" count for nothing. */
 export function wordsOf(term: string): string[] {
   const words = term
+    .trim()
+    .slice(0, LONGEST)
     .normalize("NFKC")
     .toLowerCase()
     .replace(ACRONYMS, (letters) => letters.replace(/\./g, "'"))
@@ -55,7 +57,9 @@ export function holdsWords(words: readonly string[]): string {
 
 /** The filter for names that are this word alone: "doom", and "pokémon" for "pokemon". */
 export function isWord(word: string): string {
-  const names = spellings(word, false).map((spelling) => `name ~ ${literal(spelling)}`);
+  const names = sent([word]).flatMap((some) =>
+    spellings(some, false).map((name) => `name ~ ${literal(name)}`),
+  );
   return `(${names.join(" | ")})`;
 }
 
@@ -170,30 +174,43 @@ export const EXACT = WORTH.exactUnspaced;
 /** Compares names with what was typed. */
 export function matcher(words: readonly string[]): (name: string) => number | undefined {
   const typed = plain(words.join(" "));
-  /** The texts looked for, each with whether its last word is whole. */
-  const asked = new Map<string, boolean>();
+  /** The texts looked for. */
+  const asked = new Map<string, Asked>();
+  const add = (text: string, whole: boolean) => {
+    if (!asked.has(text))
+      asked.set(text, { text, whole, unspaced: text.replace(/ /g, ""), words: text.split(" ") });
+  };
   for (const text of [
     typed.replace(/['’]/g, ""),
     typed.replace(/['’]/g, " "), // "p.t." for "P.T."
     typed.replace(/['’]/g, "").replace(GLUED, " "),
   ]) {
-    asked.set(text, false);
+    add(text, false);
     // "gta 5" is also "gta v", which is then not the start of "GTA Vice City".
     for (const turned of [
       text.replace(/\S+/g, (word) => digitsOf(word) ?? word),
       text.replace(/\S+/g, (word) => numeralOf(word) ?? word),
     ])
-      if (!asked.has(turned)) asked.set(turned, lastWord(turned) !== lastWord(text));
+      add(turned, lastWord(turned) !== lastWord(text));
   }
   return (name) => {
     let best: number | undefined;
     for (const read of readings(name))
-      for (const [text, whole] of asked) {
-        const worth = worthOf(read, text, whole);
+      for (const text of asked.values()) {
+        const worth = worthOf(read, text);
         if (worth !== undefined && (best === undefined || worth > best)) best = worth;
       }
     return best;
   };
+}
+
+/** A text looked for in the names. */
+interface Asked {
+  text: string;
+  /** Whether its last word is whole, and not one being typed. */
+  whole: boolean;
+  unspaced: string;
+  words: readonly string[];
 }
 
 /** A name in the form it is compared in, its apostrophes left out, then as spaces: "l'étrange" is "letrange" or "l etrange". */
@@ -213,13 +230,12 @@ function readings(name: string): Set<string> {
 
 const lastWord = (text: string) => text.slice(text.lastIndexOf(" ") + 1);
 
-function worthOf(name: string, text: string, whole: boolean): number | undefined {
+function worthOf(name: string, { text, whole, unspaced, words }: Asked): number | undefined {
   if (name === text) return WORTH.exact;
   const spaced = ` ${name} `;
   if (spaced.startsWith(` ${text} `)) return WORTH.starts;
   // Japanese and Chinese have no spaces: the text stands anywhere.
   if (spaced.includes(` ${text} `) || (otherScript(text) && name.includes(text))) return WORTH.holds;
-  const unspaced = text.replace(/ /g, "");
   const nameUnspaced = name.replace(/ /g, "");
   // "kh 2" is "KH2", but "i t" is not "It".
   const long = unspaced.length > LOOKED_UP || /\d/.test(unspaced);
@@ -229,9 +245,9 @@ function worthOf(name: string, text: string, whole: boolean): number | undefined
       return WORTH.startsUnfinished;
     if (spaced.includes(` ${text}`)) return WORTH.holdsUnfinished;
   }
-  const holdsAll = text
-    .split(" ")
-    // A single letter stands at the start of too many words, and a number is whole.
-    .every((word) => !/^\D$/.test(word) && spaced.includes(isNumber(word) ? ` ${word} ` : ` ${word}`));
+  // A single letter stands at the start of too many words, and a number is whole.
+  const holdsAll = words.every(
+    (word) => !/^\D$/.test(word) && spaced.includes(isNumber(word) ? ` ${word} ` : ` ${word}`),
+  );
   return holdsAll ? WORTH.scattered : undefined;
 }

@@ -187,7 +187,7 @@ export async function matchGames<R>(
         }
         const factor =
           platformFactor(game, onPlatforms) *
-          yearFactor(game, year === undefined ? new Set() : onPlatforms, year ?? yearIn(name)) *
+          yearFactor(game, year === undefined ? new Set() : onPlatforms, year ?? yearIn(readings[0]?.title)) *
           (NOT_SOLD.has(game.game_type ?? -1) ? 0.9 : 1);
         return { game, ...best, score: Math.round(best.score * factor * 1000) / 1000 };
       })
@@ -253,7 +253,7 @@ export async function matchGames<R>(
 }
 
 /** The year at the end of a title, which tells games of one name apart: "DOOM (2016)". */
-const yearIn = (title: string) => Number(/\(((?:19|20)\d\d)\)\s*$/.exec(title)?.[1]) || undefined;
+const yearIn = (title = "") => Number(/\(((?:19|20)\d\d)\)\s*$/.exec(title)?.[1]) || undefined;
 
 /** 1 on one of the platforms, 0.7 on none of them, 0.9 when IGDB lists no platform. */
 function platformFactor(game: ScoredGame, platforms: ReadonlySet<number>): number {

@@ -54,8 +54,7 @@ export async function inIGDBsOrder(
   const rows = await readIndex(endpoint, search, fieldsOf, limit, execute);
   const answers = matcher(words);
   return rows.map(({ kind, row, name, otherNames }) => {
-    // The index writes "Final Fantasy 7" where the game is "Final Fantasy VII".
-    const byName = answers(row.name ?? "") !== undefined || answers(name) !== undefined;
+    const byName = answers(row.name ?? name) !== undefined;
     const byOther = !byName && otherNames !== undefined && answers(otherNames) !== undefined;
     return {
       kind,

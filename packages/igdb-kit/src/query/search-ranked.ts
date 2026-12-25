@@ -161,8 +161,7 @@ export async function ranked(
   const selected = (kind: SearchKind) => [...new Set(["name", ...(select[kind] ?? [])])];
   const fieldsOf = (kind: SearchKind) => {
     const asked = readAgain(kind) ? ["name"] : selected(kind);
-    const there = new Set(asked.map(root));
-    return [...new Set([...asked, ...KINDS[kind].rankedBy.filter((path) => !there.has(root(path)))])];
+    return [...new Set([...asked, ...KINDS[kind].rankedBy])];
   };
 
   const found = new Map<string, Found>();

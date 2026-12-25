@@ -1,5 +1,8 @@
 // How titles are compared: by `games.match()` and `duplicateCandidates()`.
 
+/** Letters read of a text: no name in IGDB is as long. */
+export const LONGEST = 300;
+
 /** Without trademark signs and repeated spaces: "DARK SOULS™ III" -> "DARK SOULS III", "PlayStation®4" -> "PlayStation 4". */
 export function clean(title: string): string {
   return title
