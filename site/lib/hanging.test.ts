@@ -16,6 +16,10 @@ const LINES: [string, string, string?][] = [
   ["ts", 'await igdb¦.games¦.select("name", "cover.image_id");'],
   ["ts", "const games = new Map<string, Game‹>();"],
   ["ts", "const rows = (await res¦.json()) as { id: number; name: string‹ }[];"],
+  // The signs that close a line stay with its last word, whatever their number.
+  ["ts", "const edition = game¦?.version_parent‹ && {"],
+  ["ts", "  platforms: row¦.platforms¦.flatMap((id) => byId¦.get(id)‹ ?? []),"],
+  ["ts", "const rows = await ask<{ game: Game‹ }[]>("],
   // A long call is cut at its dots, then at its bracket, and process.env never.
   ["ts", "await igdb¦.games¦.findByExternalIds(¦ExternalGameSource¦.Steam, uids);"],
   ["ts", '⟦"Client-ID": process.env¦.TWITCH_CLIENT_ID,'],
@@ -29,6 +33,12 @@ const LINES: [string, string, string?][] = [
   ["ts", "const ratings = await igdb¦⟦.age_rating_content_¦descriptions"],
   ["apicalypse", "fields name, cover.image_id, ⟦external_games¦.external_game_source;"],
   ["ts", "fields name, cover.image_id, ⟦external_games¦.external_game_source;", "body: `"],
+  // Further from the edge, a line holds less of it.
+  ["ts", "        bundles.name, ⟦bundles¦.cover¦.image_id;", "body: `"],
+  // The sign before a long path goes with it, and a long list is cut after a comma.
+  ["apicalypse", "where platforms = (167) ⟦& external_games¦.external_game_source = (1);"],
+  ["apicalypse", "where collection = (106,¦8993,¦9026,¦8988,¦6463,¦9849);"],
+  ["apicalypse", "where game_type = (0,2,4,8,9,10,11);"],
 ];
 const seen = (html: string) =>
   html
@@ -37,7 +47,8 @@ const seen = (html: string) =>
     .replaceAll('<span class="nb">', "‹")
     .replace(/<[^>]*>/g, "")
     .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">");
+    .replaceAll("&gt;", ">")
+    .replaceAll("&amp;", "&");
 
 test("a line of code is cut where a reader would cut it", async () => {
   const h = await highlighter();

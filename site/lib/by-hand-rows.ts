@@ -1,7 +1,7 @@
 // The functions that read a row, as they are written without igdb-kit
 // (lib/by-hand.ts): what IGDB leaves to its reader, where a few lines do it.
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: the code shown fills its own strings
-import { type ByHand, one } from "./hand-code";
+import { type ByHand, one, WORDS, word } from "./hand-code";
 
 /** What both read of the row is the same: the row itself has other fields. */
 const read: ByHand["same"] = (kit, hand) => [kit.value, hand.value];
@@ -74,18 +74,22 @@ const parent = dlc?.parent_game && {
 };
 edition ?? parent ?? null;`,
     ),
-    // IGDB's own name for it: "Expansion".
-    same: (kit, { value }) => [kit.value, { ...value, relation: value.relation.toLowerCase() }],
+    note: WORDS,
+    same: (kit, { value }) => [kit.value, { ...value, relation: word(value.relation) }],
   },
-  "fn-gameKind": game(
-    "name, game_type.type, version_parent",
-    119402,
-    `
+  "fn-gameKind": {
+    ...game(
+      "name, game_type.type, version_parent",
+      119402,
+      `
 type Row = { game_type?: { type: string }; version_parent?: number };
 const [game] = (await res.json()) as Row[];
 // IGDB has some editions as bundles.
-game?.version_parent ? "edition" : game?.game_type?.type;`,
-  ),
+game?.version_parent ? "Edition" : game?.game_type?.type;`,
+    ),
+    note: WORDS,
+    same: (kit, { value }) => [kit.value, word(value)],
+  },
   "fn-franchisesOf": game(
     "franchise.name, franchises.name",
     1942,
@@ -130,22 +134,20 @@ type Times = {
   count?: number;
 };
 const [row] = (await res.json()) as Times[];
-// IGDB writes 0, or nothing, for a time it does not have.
-const shown = row && {
-  hastily: row.hastily || null,
-  normally: row.normally || null,
-  completely: row.completely || null,
-  count: row.count ?? null,
-};
-shown;`),
+const { hastily = null, normally = null, completely = null, count = null } = row ?? {};
+// A row can have no time at all.
+const known = hastily ?? normally ?? completely;
+known ? { hastily, normally, completely, count } : null;`),
   "fn-timeToBeat": times(`
 type Times = { hastily?: number; normally?: number; completely?: number };
 const [row] = (await res.json()) as Times[];
-// IGDB writes 0, or nothing, for a time it does not have.
-const seconds = row?.normally || row?.hastily || row?.completely || 0;
-const hours = Math.round(seconds / 3600);
+const seconds = row?.normally ?? row?.hastily ?? row?.completely ?? 0;
 const minutes = Math.round(seconds / 60);
-seconds ? (hours ? \`\${hours} hr\` : \`\${minutes} min\`) : null;`),
+const hours = seconds / 3600;
+// Half an hour counts under ten hours.
+const rounded = hours < 10 ? Math.round(hours * 2) / 2 : Math.round(hours);
+const played = minutes < 60 ? \`\${minutes} min\` : \`\${rounded} hr\`;
+seconds ? played : null;`),
   "fn-videoLinks": game(
     "videos.video_id, videos.name",
     119133,
@@ -179,8 +181,8 @@ type Support = {
   language_support_type?: number;
 };
 const [game] = (await res.json()) as { language_supports?: Support[] }[];
-const audio = game?.language_supports
-  ?.filter((support) => support.language_support_type === 1) // 1: audio
+const audio = (game?.language_supports ?? [])
+  .filter((support) => support.language_support_type === 1) // 1: audio
   .flatMap(({ language }) => language?.native_name ?? []);
 audio;`,
     ),
@@ -193,10 +195,10 @@ audio;`,
 type Title = { name: string; comment?: string };
 const [game] = (await res.json()) as { alternative_names?: Title[] }[];
 // What a name is stands in its comment, as its author wrote it.
-const abbreviations = game?.alternative_names?.filter(({ comment = "" }) =>
+const abbreviations = (game?.alternative_names ?? []).filter(({ comment = "" }) =>
   /^(acronym|abbreviat|short)/i.test(comment),
 );
-abbreviations?.map((title) => title.name);`,
+abbreviations.map((title) => title.name);`,
   ),
   "fn-localization": game(
     "game_localizations.name, game_localizations.region",

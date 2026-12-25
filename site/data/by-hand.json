@@ -418,7 +418,7 @@
     "own": "one by one"
   },
   "fn-alternativeTitles": {
-    "key": "6173e767deb7",
+    "key": "57fdbd572597",
     "sent": [
       {
         "path": "games",
@@ -492,7 +492,7 @@
     "own": "one by one"
   },
   "fn-languages": {
-    "key": "3ff75c08a85c",
+    "key": "260afb8c090b",
     "sent": [
       {
         "path": "games",
@@ -582,7 +582,7 @@
     "own": "one by one"
   },
   "fn-playtimes": {
-    "key": "30621d6e0758",
+    "key": "54a521310529",
     "sent": [
       {
         "path": "game_time_to_beats",
@@ -592,7 +592,7 @@
     "apart": true
   },
   "fn-timeToBeat": {
-    "key": "de09dadd15b2",
+    "key": "3d868463e0b2",
     "sent": [
       {
         "path": "game_time_to_beats",
@@ -622,7 +622,7 @@
     "apart": true
   },
   "fn-gameKind": {
-    "key": "f23192c42169",
+    "key": "ea0e6b03c0fb",
     "sent": [
       {
         "path": "games",
@@ -988,7 +988,7 @@
     "key": "0d375114873f"
   },
   "fn-GamesQuery.family": {
-    "key": "cdf90ed8ae8e",
+    "key": "ab73f1090f8d",
     "sent": [
       {
         "path": "multiquery",
@@ -1088,7 +1088,7 @@
     ]
   },
   "fn-IGDBClient.defineView": {
-    "key": "5a9ac28997e9",
+    "key": "5ef6c78f05e4",
     "sent": [],
     "apart": true
   },

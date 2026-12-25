@@ -58,10 +58,11 @@ export const triedOf = (name: string) => GUIDES[name] ?? EXAMPLES[name.slice(3)]
 
 /**
  * IGDB without a network: each query gets one row that has every field it asks
- * for, with `any` for the numbers it does not name. With `full`, the first page
- * of a query that takes 500 rows has them all.
+ * for, with `any` for the numbers it does not name. Else `rows` are "full" (the
+ * first page of a query that takes 500 has them all), "bare" (an id, and no
+ * other field), or "none". It refuses an empty list, as IGDB does.
  */
-export function pretend({ any = 7, full = false } = {}) {
+export function pretend({ any = 7, rows = "one" }: { any?: number; rows?: string } = {}) {
   const asked: string[] = [];
   const send = async (url: string | URL | Request, init?: RequestInit) => {
     const path = /\/v4\/(.+)$/.exec(String(url))?.[1];
@@ -71,10 +72,13 @@ export function pretend({ any = 7, full = false } = {}) {
       .trim();
     // A request that asks for what is next holds the second it leaves at.
     asked.push(`${path} ${body}`.replace(/\b\d{10}\b/g, "now"));
+    if (body.includes("= ()"))
+      return Response.json([{ title: "Syntax Error", status: 400 }], { status: 400 });
     const answer = (path: string, body: string) => {
-      if (path.endsWith("/count")) return { count: 1 };
-      const row = rowFor(path, body, any);
-      if (!full || !body.includes("limit 500;")) return { result: [row] };
+      if (path.endsWith("/count")) return { count: rows === "none" ? 0 : 1 };
+      if (rows === "none") return { result: [] };
+      const row = rows === "bare" ? { id: any } : rowFor(path, body, any);
+      if (rows !== "full" || !body.includes("limit 500;")) return { result: [row] };
       const next = /\bid > \d|\boffset [1-9]/.test(body);
       return { result: Array.from({ length: next ? 0 : 500 }, (_, i) => ({ ...row, id: i + 1 })) };
     };

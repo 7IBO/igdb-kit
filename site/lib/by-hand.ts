@@ -18,6 +18,7 @@ import {
   inFiveSeconds,
   MAIN_GAMES,
   MORE,
+  NONE,
   one,
   readAnswers,
   several,
@@ -106,7 +107,7 @@ for (const { game, human } of rows)
     }),
     same: (kit, hand) => [kit.studios.get(104), hand.studios],
   },
-  expand: { code: expanded("full", "full[0]?.platforms") },
+  expand: { note: NONE, code: expanded("full", "full[0]?.platforms") },
   "fn-NamedFilter.named": {
     code: fetchCode(
       { endpoint: "games", returns: "count" },
@@ -160,6 +161,7 @@ game.name;`,
     }),
   },
   "fn-Query.findByIds": {
+    note: "IGDB refuses more than 500 ids here, and an empty list. igdb-kit takes any number",
     code: one("games", "fields name; where id = (${ids}); limit ${ids.length};", {
       before: "const ids = [1942, 1020];",
       after: `const rows = (await res.json()) as { id: number; name: string }[];
@@ -326,6 +328,7 @@ const [games, genres] = await Promise.all([
 const game = games[0] ?? null;`),
   },
   "fn-IGDBClient.expand": {
+    note: NONE,
     code: expanded("[witcher]", "witcher?.platforms[0]"),
   },
   "fn-IGDBClient.defineView": {
@@ -338,6 +341,7 @@ type Character = Row & { games: number[] };
 
 async function gamePages(which: string) {
   const games = await ask<Row[]>("games", \`fields name, cover.image_id; \${which}\`);
+  if (!games.length) return []; // IGDB refuses an empty list
   const ids = games.map((game) => game.id);
   const answers = await ask<{ name: string; result?: Row[] }[]>(
     "multiquery",
@@ -426,16 +430,12 @@ witcher?.editions.length;`,
       },
     ),
   },
-  family: {
-    ...family(`family?.children;
+  family: family(`family?.children;
 family?.editions;
 family?.bundles;
 family?.series;
 family?.parent;`),
-  },
-  "fn-GamesQuery.family": family(`family?.children
-  .filter((c) => c.relation === "Expansion")
-  .map((c) => c.game.name);`),
+  "fn-GamesQuery.family": family(),
   popular: {
     note: "A narrow filter can leave fewer than 20 of these 500 games. igdb-kit then reads on",
     only: "fetch",

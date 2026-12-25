@@ -1521,15 +1521,13 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    *
    * ```ts
    * const family = await igdb.games.select("name", "cover.image_id").family(1942);
-   * family?.children
-   *   .filter((c) => c.relation === "expansion")
-   *   .map((c) => c.game.name);
-   * // ["The Witcher 3: Wild Hunt - Hearts of Stone", "The Witcher 3: Wild Hunt - Blood and Wine", ...]
+   * // { game, parent, editions, children, bundles, contents, series }
    * ```
    *
    * Every game comes with the fields of this query, and the lists are in release order, undated
-   * games last. Null when the game does not exist. `where`, `search`, `sort`, `limit` and `offset`
-   * throw: the family is read whole.
+   * games last. A child has its `relation` to the game: `"dlc"`, `"expansion"`, `"mod"`... Null when
+   * the game does not exist. `where`, `search`, `sort`, `limit` and `offset` throw: the family is
+   * read whole.
    *
    * It also finds what no field of the game lists: every game whose `parent_game` it is (mods,
    * episodes, seasons, packs and updates among them), the games it contains when it is a bundle,

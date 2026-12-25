@@ -7,6 +7,7 @@ import { codeErrors } from "../scripts/guide-app.ts";
 import { clientOn, codeOf, keyOf, kitScope, NAMES, pretend, run, triedOf } from "../scripts/hand-run.ts";
 import { BY_HAND } from "./by-hand";
 import { HANDS } from "./by-hand.gen";
+import { ROWS } from "./by-hand-rows";
 import { DEMOS } from "./demos";
 import { ENUMS_INTRO } from "./enums";
 import { guides } from "./guides";
@@ -155,18 +156,46 @@ test("else it shows igdb-kit's own, and says how they leave", async () => {
 
 test("a code by hand that stops at 500 rows says so, where igdb-kit reads on", async () => {
   for (const name of handed) {
-    const sends = async (full: boolean) => {
-      const { asked, fetch } = pretend({ full });
+    const sends = async (rows: string) => {
+      const { asked, fetch } = pretend({ rows });
       await run(await codeOf(name), kitScope(clientOn(fetch)));
       return asked.length;
     };
-    const readsOn = fetchOf(name).includes("limit 500;") && (await sends(true)) > (await sends(false));
+    const readsOn = fetchOf(name).includes("limit 500;") && (await sends("full")) > (await sends("one"));
     const note = wayOf(name, "fetch")?.note ?? "";
     expect([name, note.includes("500") && /igdb-kit.* reads (on|the next)/.test(note)]).toEqual([
       name,
       readsOn,
     ]);
   }
+});
+
+test("a row without what a function reads gives the same nothing with igdb-kit and by hand", async () => {
+  // Each game has a type.
+  for (const name of Object.keys(ROWS).filter((name) => name !== "fn-gameKind")) {
+    const { fetch } = pretend({ rows: "bare" });
+    const own = await run(await codeOf(name), kitScope(clientOn(fetch)));
+    const mine = await run(fetchOf(name), { fetch });
+    expect([name, text(mine.value)]).toEqual([name, text(own.value)]);
+  }
+});
+
+test("a code by hand never sends IGDB an empty list, or says that it is refused", async () => {
+  const stops = async (code: string, scope: (network: typeof fetch) => Record<string, unknown>) =>
+    run(code, scope(pretend({ rows: "none" }).fetch)).then(
+      () => false,
+      () => true,
+    );
+  const alone: string[] = [];
+  for (const name of handed) {
+    const kitStops = await stops(await codeOf(name), (network) => kitScope(clientOn(network)));
+    if ((await stops(fetchOf(name), (network) => ({ fetch: network }))) && !kitStops) alone.push(name);
+    // The list is its reader's own.
+    if (/^const ids = \[/m.test(fetchOf(name)))
+      expect([name, wayOf(name, "fetch")?.note]).toEqual([name, expect.stringContaining("an empty list")]);
+  }
+  // What is popular is never empty.
+  expect(alone).toEqual(["popular", "fn-GamesQuery.popular"]);
 });
 
 test("what Copy takes of Apicalypse is a request IGDB reads, or refuses", async () => {
@@ -304,19 +333,31 @@ test("the memory of igdb-kit's cache has the bounds its page says", async () => 
   expect(await left(51, 1_000_000)).toEqual([false, true]);
 });
 
-test("a page gives each of these examples a tab for each way to write it, igdb-kit's first", async () => {
+test("a page gives each example a tab for each way to write it, and names what its answer is", async () => {
   const pages = await Promise.all([
     ...(await guides()).map((g) => guide(g.slug)),
     ...TOPICS.flatMap((g) => g.topics).map((t) => functionTopic(t.slug)),
     render(ENUMS_INTRO),
   ]);
   const shown = pages.flatMap((html) =>
-    [...html.matchAll(/ data-ways="([^"]+)"[\s\S]*? data-out="([^"]+)"/g)].map(([, ways, name]) => [
+    html.split('<div class="panel codeblock"').flatMap((block) => {
+      const [, name, of] = / data-out="([^"]+)"(?: data-of="([^"]+)")?/.exec(block) ?? [];
+      const [, ways] = / data-ways="([^"]+)"/.exec(block) ?? [];
+      const numbers = [...block.matchAll(/"way-to">(?:<span class="n">(\d+)<\/span>)?<span>POST/g)];
+      return name ? [[name, { of, ways, numbers: numbers.map(([, n]) => n) }]] : [];
+    }),
+  );
+  const expected = NAMES.map((name) => {
+    const { answer = "" } = DEMOS[name] ?? {};
+    const requests = wayOf(name, "apicalypse")?.requests ?? [];
+    return [
       name,
-      ways,
-    ]),
-  );
-  expect(Object.fromEntries(shown)).toEqual(
-    Object.fromEntries(tabbed.map((name) => [name, ["kit", ...waysOf(name).map((w) => w.id)].join(" ")])),
-  );
+      {
+        of: /^\w+$/.test(answer) ? answer : undefined,
+        ways: waysOf(name).length ? ["kit", ...waysOf(name).map((w) => w.id)].join(" ") : undefined,
+        numbers: requests.map((_, i) => (requests.length > 1 ? `${i + 1}` : undefined)),
+      },
+    ];
+  });
+  expect(Object.fromEntries(shown)).toEqual(Object.fromEntries(expected));
 }, 20_000);

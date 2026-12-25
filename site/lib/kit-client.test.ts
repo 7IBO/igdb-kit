@@ -140,6 +140,15 @@ test("under its tab, the code by hand is the one that runs", async () => {
   });
 });
 
+test("no address runs what every object holds", async () => {
+  for (const demo of ["constructor", "__proto__", "fn-constructor", "fn-nothing"])
+    for (const by of ["", "?by=hand"]) {
+      const request = new Request(`https://docs.test/api/run/${demo}${by}`, { method: "POST" });
+      const { status } = await runExample(request, { params: Promise.resolve({ demo }) });
+      expect([demo, by, status]).toEqual([demo, by, 404]);
+    }
+});
+
 test("an example says what its code costs, and is asked once for the visitors that follow", async () => {
   const first = await press("fn-Query.first");
   expect(first.calls.map((c) => c.cached)).toEqual([false]);
