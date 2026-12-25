@@ -8,7 +8,8 @@ import { textHeaders } from "./site";
 
 test("every page says what it may load, and refuses to be framed", async () => {
   const [every, ...others] = (await config.headers?.()) ?? [];
-  // The rule of a file adds to them, and changes none.
+  // A cover's own rule adds to them, and changes none. No other rule can keep a page out of the search engines.
+  expect(others.map(({ source }) => source)).toEqual(["/covers/:file"]);
   const names = ({ headers = [] }: { headers?: { key: string }[] } = {}) =>
     headers.map((h) => h.key.toLowerCase());
   expect(others.flatMap(names).filter((name) => names(every).includes(name))).toEqual([]);

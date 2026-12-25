@@ -42,7 +42,8 @@ const config: NextConfig = {
   headers: async () => [
     { source: "/:path*", headers: Object.entries(HEADERS).map(([key, value]) => ({ key, value })) },
     {
-      // IGDB gives another picture another id. A search engine finds a cover at its publisher's, not here.
+      // IGDB gives a cover that changes a new id: a file here never changes. A search engine finds
+      // a cover at its publisher's, not here.
       source: "/covers/:file",
       headers: [
         { key: "Cache-Control", value: "public, max-age=31536000, immutable" },

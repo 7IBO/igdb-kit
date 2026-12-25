@@ -95,19 +95,24 @@ await writeFile(`${pub}npm.json`, JSON.stringify(time));
 
 // The pictures of the comparison page (lib/covers.ts), served by the docs:
 // loaded from IGDB, they would tell it who opens the page. They are not ours to
-// publish with the code, so each build asks for them. Without the network, the
-// page draws them full and plain.
+// publish with the code, so each build asks for them. The page draws a cover
+// without its picture full and plain: IGDB's pictures never stop a build.
 await mkdir(`${pub}covers`, { recursive: true });
-await Promise.all(
+const plain = await Promise.all(
   twenty.map(async (id) => {
     const file = `${pub}covers/${id}.jpg`;
-    if (existsSync(file)) return;
-    const res = await fetch(imageUrl(id, "cover_small"), { signal: AbortSignal.timeout(5000) }).catch(
-      () => null,
-    );
-    if (res?.ok) await writeFile(file, new Uint8Array(await res.arrayBuffer()));
+    if (existsSync(file)) return false;
+    const picture = await fetch(imageUrl(id, "cover_small"), { signal: AbortSignal.timeout(5000) })
+      .then(async (r) => (r.ok && r.headers.get("content-type") === "image/jpeg" ? r.bytes() : null))
+      .catch(() => null);
+    if (picture) await writeFile(file, picture);
+    return !picture;
   }),
 );
+if (plain.includes(true))
+  console.warn(
+    `${plain.filter(Boolean).length} of the ${twenty.length} covers are drawn without their picture`,
+  );
 
 const fns = functions();
 if (!fns.length) throw new Error("No function read from igdb-kit's source: its pages would be empty");

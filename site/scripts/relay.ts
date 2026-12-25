@@ -35,7 +35,7 @@ export async function openRelay() {
     origin: "",
     /** The status of each answer of IGDB to the program. */
     seen: [] as number[],
-    /** How long IGDB took over them, in ms. */
+    /** How long IGDB took to give each of them, added up, in ms. */
     waited: 0,
     /** The keys that it asks with: the client ids of its requests, and the secrets it wants a token for. */
     ids: new Set<string>(),
@@ -72,10 +72,12 @@ export async function openRelay() {
       const [, at] = /^\/v4\/(.+)$/.exec(pathname) ?? [];
       if (!at) return new Response("Not IGDB", { status: 404 });
       const asked = performance.now();
-      // A connection that is cut is no answer of IGDB: the program is to run again.
+      // A connection that is cut, inside an answer too, is no answer of IGDB: the program is to run again.
       const res = relay.refuses
         ? Response.json([{ title: "Refused", status: 403 }], { status: 403 })
-        : await ask(at, body).catch(({ message }) => new Response(message, { status: 502 }));
+        : await ask(at, body)
+            .then(async (answer) => new Response(await answer.text(), answer))
+            .catch(({ message }) => new Response(message, { status: 502 }));
       const text = await res.text();
       relay.waited += performance.now() - asked;
       relay.seen.push(res.status);

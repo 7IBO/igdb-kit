@@ -72,7 +72,7 @@ let burst = true;
 /** What a code writes to `told`, and how long it took. */
 type Told = {
   ms: number;
-  /** The status of each of IGDB's answers, and how long IGDB took over them. */
+  /** The status of each of IGDB's answers, and how long IGDB took to give them. */
   seen: number[];
   waited: number;
   rows?: number[];
@@ -242,7 +242,7 @@ for (const { need, ways } of page) {
       for (let i = 0; i < 5; i++)
         runs.push(await tell(name, `${code}\ntold.rows = games.map((game) => game.id);`));
       for (const { rows } of runs) same.add(JSON.stringify(rows));
-      // IGDB takes 140 ms or 230 ms over one same query, whoever asks: the rest is the code's.
+      // IGDB answers one same query in 140 or 230 ms, whoever asks: the rest is the code's.
       const adds = Math.round(middle(runs.map(({ ms, waited }) => ms - waited)));
       needs[need][name] = { requests: spread(runs, requests), adds };
     }
