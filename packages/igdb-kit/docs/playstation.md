@@ -42,7 +42,7 @@ const [best] = await igdb.games
   .select("name")
   .match({ name: "ELDEN RING PS4 & PS5", platforms: ["PS4", "PS5"] });
 
-best; // { game: { id: 119133, name: "Elden Ring" }, score: 0.95, title: "Elden Ring", matched: "name" }
+best; // { game: { id: 119133, name: "Elden Ring" }, score: 0.98, title: "Elden Ring", matched: "name" }
 ```
 
 [Finding games, a title alone](finding-games.md#a-title-alone) says how to read the score.

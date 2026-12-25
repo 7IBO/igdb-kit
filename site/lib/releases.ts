@@ -17,7 +17,7 @@ export const releaseDates = (): Promise<Record<string, string>> => published().c
  * release: without them, a version shows its number.
  */
 export const BROUGHT: Record<string, string> = {
-  "0.14": "Fewer requests",
+  "0.14": "Better search, fewer requests",
   "0.13": "Next.js 16, API in one file",
   "0.12": "Duplicate games, awards",
   "0.11": "Webhook routes, ratings",

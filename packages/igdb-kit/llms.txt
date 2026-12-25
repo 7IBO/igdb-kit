@@ -34,7 +34,7 @@ const games = await igdb.games
 
 ## What people build
 
-- A search box, in any language: `igdb.searchAll("zelda")`. [Finding games](docs/finding-games.md)
+- A search box, as the text is typed and in any language: `igdb.searchAll("zeld")`. [Finding games](docs/finding-games.md)
 - Games from their Steam, GOG or Epic ids: `igdb.games.select("name").findByExternalIds(ExternalGameSource.Steam, ["292030"])`. [Finding games](docs/finding-games.md), and [PlayStation ids](docs/playstation.md)
 - Games from store titles: `igdb.games.select("name").match({ name: "DARK SOULS™ III", platforms: ["PS4"] })`. [Finding games](docs/finding-games.md)
 - A game page, with its date, studios, stores and images: the functions of `igdb-kit/game`. [A game page](docs/display.md)

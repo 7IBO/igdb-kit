@@ -18,7 +18,7 @@ const ROW_HELP: Record<string, [what: string, code: [string, string][]]> = {
     both(".where((g) => and(g.rating.gte(80), …))", "where rating >= 80 & …;"),
   ],
   search: [
-    "Words to look for, the best match first. searchAll() goes further: every language, mods and editions left out.",
+    "Whole words to look for, the best match first. searchAll() goes further: words being typed, every language, no mods.",
     both('.search("zelda")', 'search "zelda";'),
   ],
   sort: ["The order of the rows.", both('.sort("rating", "desc")', "sort rating desc;")],

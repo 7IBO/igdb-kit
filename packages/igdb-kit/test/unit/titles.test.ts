@@ -10,6 +10,21 @@ import {
 const ofStore = (title: string) => withoutEdition(clean(title), { store: true });
 
 describe("titles", () => {
+  test("a store's title loses the edition that another language writes", () => {
+    for (const [title, game] of [
+      ["Forza Horizon 5 Édition Standard", "Forza Horizon 5"],
+      ["FAR CRY 6 EDITION STANDARD", "FAR CRY 6"],
+      ["The Witcher® 3: Wild Hunt – Édition Jeu de l’année", "The Witcher 3: Wild Hunt"],
+      ["The Witcher 3: Wild Hunt - Edición Juego del Año", "The Witcher 3: Wild Hunt"],
+      ["Cyberpunk 2077 - Edizione Ultimate", "Cyberpunk 2077"],
+      ["Hogwarts Legacy: Edição Digital Deluxe", "Hogwarts Legacy"],
+      ["Starfield Digitale Deluxe-Edition", "Starfield"],
+    ] as const)
+      expect(ofStore(title)).toBe(game);
+    for (const title of ["Édition Standard", "L’Édition du siècle", "Clair Obscur: Expedition 33"])
+      expect(ofStore(title)).toBe(title);
+  });
+
   test("a store's title loses the console, the version and the edition it ends with", () => {
     for (const [title, game] of [
       ["Hogwarts Legacy PS5 Version", "Hogwarts Legacy"],

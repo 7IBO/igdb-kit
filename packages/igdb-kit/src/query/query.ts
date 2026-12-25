@@ -1554,7 +1554,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    *
    * The query's fields and `where` apply to the candidates and its `limit` (5 by default) caps
    * them; `sort`, `search` and `offset` throw. One request, which other titles asked for at the same
-   * time can share; a second when no name is the title; and one more when the query has a `where` or
+   * time can share; a second when no game scores 0.9; and one more when the query has a `where` or
    * selects other fields than `name`, `game_type`, `version_parent`, `first_release_date`,
    * `platforms` and `total_rating_count`.
    */

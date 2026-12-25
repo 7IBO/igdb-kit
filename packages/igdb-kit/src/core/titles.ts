@@ -51,7 +51,14 @@ STORE_SUFFIXES.push(
   /\s*\+\s*(?:(?:original|digital)\s+)*(?:soundtrack|OST|art ?book)\s*$/i,
 );
 
-/** The same in front: "EA SPORTS FIFA 23", "[Chilla's Art] Parasocial". */
+/** An edition as the stores of other countries write it: "Édition Standard", "Edición Juego del Año", "Deluxe-Edition". */
+const EDITIONS_ELSEWHERE = [
+  /\s*[-–—:,]?\s*(?<![\p{L}\p{N}'’])(?:édition|edición|edizione|edição)(?:\s+[\p{L}\p{N}'’-]+){1,4}\s*$/iu,
+  /\s*[-–—:,]?\s*(?<![\p{L}\p{N}'’])edition\s+(?:digitale?\s+)?(?:standard|deluxe|ultimate|collector|complète|définitive)\s*$/iu,
+  /\s*[-–—:,]?\s*(?<![\p{L}\p{N}'’])(?:digitale?[\s-]+)?(?:standard|deluxe|ultimate|gold|premium|complete)-edition\s*$/iu,
+];
+
+/** What a store adds in front: "EA SPORTS FIFA 23", "[Chilla's Art] Parasocial". */
 const STORE_PREFIX =
   /^(?:\[[^\]]+\]|(?:EA SPORTS|Disney|DreamWorks|T(?:om )?C(?:lancy)?['’]s|Sid Meier['’]s)(?=[\s:•/-]))[\s:•/-]*(?=\S)/i;
 
@@ -64,7 +71,7 @@ export const withoutStorePrefix = (title: string) => title.replace(STORE_PREFIX,
 /** The title without its trailing edition and platform labels, or the title when that leaves nothing. */
 export const withoutEdition = (title: string, { store = false } = {}) =>
   // The longest first: "for PS5" before "PS5".
-  without(store ? [...STORE_SUFFIXES, ...SUFFIXES] : SUFFIXES, title);
+  without(store ? [...STORE_SUFFIXES, ...EDITIONS_ELSEWHERE, ...SUFFIXES] : SUFFIXES, title);
 
 function without(suffixes: readonly RegExp[], title: string): string {
   let base = title;

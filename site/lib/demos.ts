@@ -20,8 +20,7 @@ export const DEMOS: Record<string, Demo> = {
   best: { find: "const best = await igdb.games" },
   "game-page": { find: "const release = releaseDate(game, { locale });\nconst stores = ", answer: "page" },
   banner: { find: "const { game, logos } = await igdb.batch({" },
-  "search-witcher": { find: 'igdb.searchAll("witcher"', answer: "hits" },
-  "search-known": { find: 'const known = await igdb.searchAll("souls"', answer: "known" },
+  "search-typed": { find: 'igdb.searchAll("witche"', answer: "hits" },
   "search-zelda": { find: 'const onSwitch = await igdb.searchAll("zelda"' },
   steam: { find: 'findByExternalIds(ExternalGameSource.Steam, ["292030", "570"])', answer: "games" },
   concepts: {

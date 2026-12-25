@@ -64,10 +64,10 @@ const READ = new Set([
 /** Rows read per block. */
 const CANDIDATES = 50;
 
-/** From this score on, the title is the game's: nothing more is asked. */
+/** From this score on, the game is the one: nothing more is asked. */
 const SURE = 0.9;
 
-/** What is asked when no name is the title. */
+/** What is asked when no game is surely the one. */
 const SEARCHED = ["games", "alternative_names", "game_localizations"] as const;
 
 /** Game types that are not products a store sells. */
@@ -106,8 +106,8 @@ interface Candidate {
 /**
  * @internal Runs `games.match()`: reads the games, alternative names and localized titles that are
  * named as the title in one multiquery, which other titles asked for at the same time can share; when
- * none is the title, those that hold its words, as `searchAll()` does; then the best candidates with
- * `query`'s fields and `where`, unless the scored rows already hold the selection.
+ * none is surely the one, those that hold its words, as `searchAll()` does; then the best candidates
+ * with `query`'s fields and `where`, unless the scored rows already hold the selection.
  */
 export async function matchGames<R>(
   query: Query<"games", R>,

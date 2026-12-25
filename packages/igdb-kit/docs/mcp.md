@@ -52,7 +52,7 @@ It needs Node.js 20 or later on the `PATH` of the app that starts it, which can 
 
 | Tool | What it does |
 |---|---|
-| `search_games` | Finds games by title in any language, without mods, DLCs, bundles and editions unless `include_all` asks for them |
+| `search_games` | Finds games by title or part of it, in any language, without mods, DLCs, bundles and editions unless `include_all` asks for them |
 | `get_game` | One game by id or slug: dates, platforms, studios, genres, series, rating, websites, time to beat |
 | `upcoming_releases` | The games released in a window of up to 92 days, by platform |
 | `popular_games` | A ranking: `IGDBPlaying`, `IGDBVisits`, `SteamGlobalTopSellers`… |

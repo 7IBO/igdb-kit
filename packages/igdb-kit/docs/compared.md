@@ -199,9 +199,9 @@ One line with igdb-kit. With `fetch`, 23, of which 11 for the cache: it fits aro
 | A token | Ask Twitch, keep it two months, ask again after a 401 | Done, and shared by several servers [with Redis](production.md#several-servers) |
 | Data in the browser | A route of your server, since the key is secret | [`igdb-kit/proxy`](production.md#from-the-browser) |
 | Every row, past the first 500 | Page after page, each from the last id of the one before | [`iterate()`](queries.md#reading-results) |
-| A search box | Leave out the mods, then look for the titles in other languages | [`searchAll()`](finding-games.md#a-search-box) |
+| A search box | Leave out the mods, put the known games first, and look in the titles of other languages | [`searchAll()`](finding-games.md#a-search-box) |
 | The games of a Steam library | A query on `external_games`, 500 ids at a time | [`findByExternalIds()`](finding-games.md#ids-from-a-store) |
-| A game from its title in a store | Search, then compare the titles | [`match()`](finding-games.md#a-title-alone), with a score |
+| A game from its title in a store | Take off “PS5 Version”, search, then compare the titles | [`match()`](finding-games.md#a-title-alone), with a score |
 | Its DLCs, editions and series | Two queries in one request, then a place for each game | [`family()`](linked-data.md#dlcs-editions-and-series) |
 | The games of a studio | Pages of 500, and its role in each game to look for | [`catalog()`](linked-data.md#the-games-of-a-series-or-a-studio): all of them, with the role |
 | The most played | Read the scores, then the games | [`popular()`](popularity.md) |
