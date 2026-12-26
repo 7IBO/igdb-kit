@@ -264,7 +264,7 @@ describe("game filters", () => {
       'where franchise.name ~ "The Witcher" & rating > 80;',
     );
     expect(() => w((g) => g.genres.named())).toThrow(/at least one name/);
-    expect(() => w((g) => g.genres.named(""))).toThrow(/non-empty/);
+    expect(() => w((g) => g.genres.named(""))).toThrow(/takes names, got the text ""/);
     // @ts-expect-error release dates have no name
     expect(() => w((g) => g.release_dates.named("x"))).toThrow(/Unknown field "release_dates.named"/);
   });

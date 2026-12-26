@@ -1,5 +1,6 @@
-import { didYouMean } from "../core/closest";
+import { unknownField } from "../core/closest";
 import { QueryError } from "../core/errors";
+import { shown } from "../core/util";
 import { type Locale, resolveLocale } from "../game/locale";
 import { listFields } from "../generated/lists";
 import {
@@ -94,15 +95,14 @@ export class Condition {
 export const isCondition = (value: unknown): value is Condition =>
   typeof value === "object" && value !== null && Object.hasOwn(value, "text");
 
-function join(op: "&" | "|", conditions: Condition[]): Condition {
+function join(op: "&" | "|", given: Condition[]): Condition {
+  const conditions = given.flat(); // and([a, b])
   if (conditions.length === 0) throw new QueryError("and()/or() need at least one condition");
   const wrong = conditions.findIndex((condition) => !isCondition(condition));
-  if (wrong !== -1) {
-    const got = conditions[wrong] as unknown;
+  if (wrong !== -1)
     throw new QueryError(
-      `${op === "&" ? "and" : "or"}(): argument ${wrong + 1} is ${got === undefined || got === null || typeof got === "boolean" ? got : `of type ${typeof got}`}, not a condition such as g.rating.gte(80)`,
+      `${op === "&" ? "and" : "or"}(): argument ${wrong + 1} is ${shown(conditions[wrong])}, not a condition such as g.rating.gte(80)`,
     );
-  }
   if (conditions.length === 1) return conditions[0] as Condition;
   return new Condition(
     conditions.map((c) => c.operand).join(` ${op} `),
@@ -344,12 +344,12 @@ function checked(path: string, { kind, target }: Field) {
     const takes = target === undefined ? "takes a plain value" : "takes ids";
     if (typeof value === "object" && value !== null && !(value instanceof Date)) {
       const row = typeof (value as { id?: unknown }).id === "number";
-      throw new QueryError(`${path} ${takes}, got an object${row ? ": pass its id" : ""}`);
+      throw new QueryError(`${path} ${takes}, got ${shown(value)}${row ? ": pass its id" : ""}`);
     }
     if (target !== undefined && typeof value === "string") {
       const named = "name" in (entities[target] ?? {}) && !/^\d*$/.test(value);
       throw new QueryError(
-        `${path} takes ids, got the text ${JSON.stringify(value)}${named ? `: use ${path}.named(${JSON.stringify(value)})` : ""}`,
+        `${path} takes ids, got ${shown(value)}: ${named ? `use ${path}.named(${JSON.stringify(value)})` : "pass a number"}`,
       );
     }
     if (typeof value === "number" && !Number.isFinite(value))
@@ -417,12 +417,12 @@ function filterOps(path: string, field: Field = {}): Record<string, (...args: ne
   const c = (rest: string) => new Condition(`${path} ${rest}`);
   const { one, all } = checked(path, field);
   const text = (op: string, before: string, after: string) => (value: string, options?: TextOptions) => {
-    if (typeof value !== "string") throw new QueryError(`${path}.${op}() takes a text, got ${value}`);
+    if (typeof value !== "string") throw new QueryError(`${path}.${op}() takes a text, got ${shown(value)}`);
     return c(`${options?.caseSensitive ? "=" : "~"} ${before}${literal(value)}${after}`);
   };
   const ordered = (op: string, value: Value) => {
     if (field.kind !== "timestamp" && typeof value === "string")
-      throw new QueryError(`${path}.${op}() takes a number, got the text ${JSON.stringify(value)}`);
+      throw new QueryError(`${path}.${op}() takes a number, got ${shown(value)}`);
     return literal(one(value));
   };
   const ofSeveral = (op: string) => (): Condition => {
@@ -649,9 +649,9 @@ function companyRole(role: "developer" | "publisher") {
   return (...given: number[] | string[]) => {
     const companies = (given as unknown[]).flat(); // developedBy([908, 1020])
     if (companies.length === 0) throw new QueryError(`${by}: pass at least one company`);
-    const empty = companies.find((c) => typeof c !== "number" && (typeof c !== "string" || !c.trim()));
-    if (companies.includes(empty))
-      throw new QueryError(`${by} takes company ids or names, got ${JSON.stringify(empty)}`);
+    for (const one of companies)
+      if (typeof one !== "number" && (typeof one !== "string" || one.trim() === ""))
+        throw new QueryError(`${by} takes company ids or names, got ${shown(one)}`);
     let company: string;
     let lookups: NameLookup[] = [];
     if (companies.every((c) => typeof c === "number")) {
@@ -764,10 +764,12 @@ for (const [endpoint, { entity }] of Object.entries(endpoints) as [EndpointName,
 /** `named()` on the relation at `path`, to rows of `entity`. */
 function named(path: string[], entity: string) {
   const field = path.join(".");
-  return (...names: string[]): Condition => {
+  return (...given: string[]): Condition => {
+    const names = given.flat(); // named(["RPG", "Shooter"])
     if (names.length === 0) throw new QueryError(`${field}.named(): pass at least one name`);
-    if (names.some((name) => typeof name !== "string" || name.trim() === ""))
-      throw new QueryError(`${field}.named(): names must be non-empty strings`);
+    for (const name of names)
+      if (typeof name !== "string" || name.trim() === "")
+        throw new QueryError(`${field}.named() takes names, got ${shown(name)}`);
     const endpoint = endpointOf.get(entity);
     if (endpoint === undefined) throw new QueryError(`${field}.named(): ${entity} has no endpoint`);
     // The text IGDB would also accept, replaced by `field = (ids)` before sending (see NameLookup).
@@ -807,7 +809,7 @@ export function whereProxy(entity: string, path: string[] = [], several = false)
       }
       if (!Object.hasOwn(fields, prop)) {
         throwIfRemoved(entity, prop, at);
-        throw new QueryError(`Unknown field "${at}" on ${entity}${didYouMean(prop, Object.keys(fields))}`);
+        throw new QueryError(unknownField(entity, at, Object.keys(fields)));
       }
       const target = fields[prop];
       const holdsSeveral = listFields[entity]?.includes(prop) ?? false;

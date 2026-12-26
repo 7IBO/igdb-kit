@@ -72,13 +72,10 @@ export function distance(typed: string, name: string): number {
 /** "firstReleaseDate" is written as `first_release_date`. */
 const bare = (field: string) => field.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-/**
- * ` Did you mean "release_dates"?` for a field that does not exist, or nothing when no field is
- * near: a typing mistake, other capitals, or a part of a longer name.
- */
-export function didYouMean(field: string, fields: readonly string[]): string {
+/** The field that one that does not exist was meant for: a typing mistake, other capitals, a part of its name. */
+function fieldMeant(field: string, fields: readonly string[]): string | undefined {
   const typed = bare(field);
-  if (typed === "") return "";
+  if (typed === "") return undefined;
   const most = forgiven(typed);
   let near: string | undefined;
   let least = most + 1;
@@ -91,5 +88,21 @@ export function didYouMean(field: string, fields: readonly string[]): string {
   }
   if (typed.length > 2) near ??= fields.find((name) => bare(name).startsWith(typed));
   if (typed.length > 3) near ??= fields.find((name) => bare(name).includes(typed));
-  return near === undefined ? "" : `. Did you mean "${near}"?`;
+  return near;
+}
+
+/**
+ * What to say of the field at `path`, whose last part is none of the `fields` of `entity`: "Unknown
+ * field "naem" on Game. Did you mean "name"?".
+ */
+export function unknownField(entity: string, path: string, fields: readonly string[]): string {
+  const parts = path.split(".");
+  const field = parts.pop() as string;
+  const meant = fieldMeant(field, fields);
+  return (
+    (parts.length === 0
+      ? `Unknown field "${field}" on ${entity}`
+      : `Unknown field "${path}": ${entity} has no field "${field}"`) +
+    (meant === undefined ? "" : `. Did you mean "${[...parts, meant].join(".")}"?`)
+  );
 }

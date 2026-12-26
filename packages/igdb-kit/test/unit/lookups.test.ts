@@ -1,45 +1,28 @@
 import { describe, expect, test } from "bun:test";
 import { and, NotFoundError, or, QueryError } from "../../src";
-import { type Call, mockFetch, testClient } from "./helpers";
+import { type Call, mockFetch, relationalFake, testClient } from "./helpers";
 
-/** Companies by lowercased name, as IGDB's `name ~ "..."` matches them. */
-const COMPANIES: Record<string, number[]> = {
-  "cd projekt red": [908],
-  "square enix": [26],
-  nintendo: [70, 4116],
-};
-/** Companies with their number of games, for suggestions. */
-const ALL_NAMES: [string, number][] = [
-  ["CD Projekt RED", 40],
-  ["Ubisoft Annecy", 12],
-  ["Square Enix", 900],
-  ["Ubisoft Montreal", 393],
-  ["Ubisoft Entertainment", 1351],
+const games = (count: number) => Array.from({ length: count }, (_, i) => i + 1);
+
+/** Companies as IGDB holds them, with their games: some twice, by their accents alone. */
+const COMPANIES = [
+  { id: 26, name: "Square Enix", published: games(900) },
+  { id: 27, name: "Eidos Montréal", developed: games(59) },
+  { id: 70, name: "Nintendo", developed: games(500), published: games(1500) },
+  { id: 908, name: "CD Projekt RED", developed: games(40) },
+  { id: 1000, name: "Ubisoft Annecy", published: games(12) },
+  { id: 1001, name: "Ubisoft Montreal", published: games(393) },
+  { id: 1002, name: "Ubisoft Entertainment", published: games(1351) },
+  { id: 4116, name: "NINTENDO" },
+  { id: 32631, name: "Eidos Montreal", developed: games(1) },
 ];
+const INVOLVED = [
+  { id: 1, company: 908, developer: true },
+  { id: 2, company: 26, publisher: true },
+];
+const GAMES = [{ id: 1942, name: "The Witcher 3: Wild Hunt", involved_companies: [1, 2] }];
 
-function companiesApi(call: Call): Response {
-  const contains = /name ~ \*"(.*)"\*/.exec(call.body)?.[1];
-  if (contains !== undefined) {
-    const found = ALL_NAMES.filter(([name]) => name.toLowerCase().includes(contains.toLowerCase()));
-    return Response.json(
-      found.map(([name, games], i) => ({
-        id: 1000 + i,
-        name,
-        published: Array.from({ length: games }, (_, g) => g),
-      })),
-    );
-  }
-  const name = /name ~ "(.*)"/.exec(call.body)?.[1] ?? "";
-  return Response.json((COMPANIES[name.toLowerCase()] ?? []).map((id) => ({ id })));
-}
-
-function api() {
-  return mockFetch((call) => {
-    if (call.url.endsWith("/companies")) return companiesApi(call);
-    if (call.url.endsWith("/games/count")) return Response.json({ count: 42 });
-    return Response.json([{ id: 1942 }]);
-  });
-}
+const api = () => relationalFake({ companies: COMPANIES, involved_companies: INVOLVED, games: GAMES });
 const gameCalls = (calls: Call[]) => calls.filter((c) => /\/games(\/count)?$/.test(c.url));
 
 describe("company names in developedBy() and publishedBy()", () => {
@@ -48,7 +31,8 @@ describe("company names in developedBy() and publishedBy()", () => {
     const names = Array.from({ length: 12 }, (_, i) => `studio ${i}`);
     const mock = mockFetch((call) => {
       const at = Number(/name ~ "studio (\d+)"/.exec(call.body)?.[1]);
-      return Response.json(Array.from({ length: 500 }, (_, i) => ({ id: 100_000 + at * 500 + i })));
+      const rows = Array.from({ length: 500 }, (_, i) => ({ id: 100_000 + at * 500 + i }));
+      return Response.json(rows.map((row) => ({ ...row, name: `Studio ${at}` })));
     });
     const query = testClient(mock.fetch).games.where((g) => g.developedBy(...names));
     const error = await query.execute().catch((error) => error);
@@ -61,9 +45,12 @@ describe("company names in developedBy() and publishedBy()", () => {
     const mock = api();
     const igdb = testClient(mock.fetch);
     const query = igdb.games.where((g) => g.developedBy("CD Projekt RED"));
-    expect(await query.count()).toBe(42);
+    expect(await query.count()).toBe(1);
     expect(mock.calls.map((c) => c.url.split("/").pop())).toEqual(["companies", "count"]);
-    expect(mock.calls[0]?.body).toBe('fields id; where name ~ "CD Projekt RED"; limit 500;');
+    // Whatever the accents of the name, which IGDB's "~" tells apart.
+    expect(mock.calls[0]?.body).toBe(
+      'fields name; where name ~ "CD Projekt RED" | name ~ "_d pr_j_kt r_d"; limit 500;',
+    );
     expect(mock.calls[1]?.body).toBe(
       "where involved_companies.company = (908) & involved_companies.developer = true;",
     );
@@ -105,8 +92,8 @@ describe("company names in developedBy() and publishedBy()", () => {
     const lookups = mock.calls.filter((c) => c.url.endsWith("/companies"));
     // "cd projekt red" is another query body, so it has its own cache entry.
     expect(lookups.map((c) => c.body)).toEqual([
-      'fields id; where name ~ "CD Projekt RED"; limit 500;',
-      'fields id; where name ~ "cd projekt red"; limit 500;',
+      'fields name; where name ~ "CD Projekt RED" | name ~ "_d pr_j_kt r_d"; limit 500;',
+      'fields name; where name ~ "cd projekt red" | name ~ "_d pr_j_kt r_d"; limit 500;',
     ]);
     expect(gameCalls(mock.calls).every((c) => c.body.includes("involved_companies.company = (908)"))).toBe(
       true,
@@ -140,6 +127,51 @@ describe("company names in developedBy() and publishedBy()", () => {
     expect((none as NotFoundError).suggestions).toEqual([]);
   });
 
+  /** The error of a name that no company has. */
+  const refused = async (name: string, mock = api()): Promise<NotFoundError> => {
+    const error = await testClient(mock.fetch)
+      .games.where((g) => g.developedBy(name))
+      .execute()
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(NotFoundError);
+    return error as NotFoundError;
+  };
+
+  test("a name is found whatever its accents, in every row that has it", async () => {
+    // Two rows, one with 59 games and one with a single one: either spelling gives both.
+    for (const name of ["Eidos Montreal", "eidos montréal"]) {
+      const mock = api();
+      await testClient(mock.fetch).games.where((g) => g.developedBy(name));
+      expect(mock.calls.map((c) => c.url.split("/").pop())).toEqual(["companies", "games"]);
+      expect(mock.calls[1]?.body).toContain("involved_companies.company = (27,32631)");
+    }
+  });
+
+  test("the signs of a pattern are letters in a name", async () => {
+    // "~" reads "%" as any letters and "_" as any one: both rows would come back.
+    for (const name of ["Nint%", "N_nt_nd_", "%"]) expect((await refused(name)).suggestions).toEqual([]);
+  });
+
+  test("a misspelled name throws with the ones it is close to, the best known first", async () => {
+    // "NINTENDO" and "Nintendo" are one name to type.
+    expect((await refused("Nintedo")).message).toBe('No company named "Nintedo". Close names: "Nintendo"');
+    expect((await refused("Eidos Montreel")).suggestions).toEqual(["Eidos Montréal"]);
+    expect((await refused("CD Project Red")).suggestions).toEqual(["CD Projekt RED"]);
+    expect((await refused("SquareEnix")).suggestions).toEqual(["Square Enix"]);
+    expect((await refused("Ubisfot Montreal")).suggestions).toEqual(["Ubisoft Montreal"]);
+  });
+
+  test("a name that matches nothing costs one more request, with every pattern together", async () => {
+    const mock = api();
+    await refused("Nintedo", mock);
+    expect(mock.calls.map((c) => c.url.split("/").pop())).toEqual(["companies", "multiquery"]);
+    const asked = "fields name,developed,published; where";
+    expect(mock.calls[1]?.body).toContain(`${asked} name ~ *"Nintedo"*; sort id asc; limit 500;`);
+    expect(mock.calls[1]?.body).toContain(
+      `${asked} name ~ "Nint"* | name ~ *"edo" | name ~ "Nin%do"; sort id asc; limit 500;`,
+    );
+  });
+
   test("ids are sent as given, without a lookup", async () => {
     const mock = api();
     const igdb = testClient(mock.fetch);
@@ -161,26 +193,20 @@ describe("named() on relations", () => {
     { id: 12, name: "Role-playing (RPG)" },
     { id: 11, name: "Real Time Strategy (RTS)" },
   ];
-  const FRANCHISES: Record<string, number[]> = { "the witcher": [452] };
-
-  function namesApi() {
-    return mockFetch((call) => {
-      if (call.url.endsWith("/platforms")) return Response.json(PLATFORMS);
-      if (call.url.endsWith("/genres")) return Response.json(GENRES);
-      if (call.url.endsWith("/franchises")) {
-        const contains = /name ~ \*"(.*)"\*/.exec(call.body)?.[1];
-        if (contains !== undefined)
-          return Response.json([
-            { id: 1, name: "Witcher Fan Games", games: [1] },
-            { id: 452, name: "The Witcher", games: [1, 2, 3] },
-          ]);
-        const name = /name ~ "(.*)"/.exec(call.body)?.[1] ?? "";
-        return Response.json((FRANCHISES[name.toLowerCase()] ?? []).map((id) => ({ id })));
-      }
-      if (call.url.endsWith("/companies")) return companiesApi(call);
-      return Response.json([{ id: 1942 }]);
+  const FRANCHISES = [
+    { id: 1, name: "Witcher Fan Games", games: games(1) },
+    { id: 60, name: "Pokémon", games: games(112) },
+    { id: 452, name: "The Witcher", games: games(3) },
+  ];
+  const namesApi = () =>
+    relationalFake({
+      platforms: PLATFORMS,
+      genres: GENRES,
+      franchises: FRANCHISES,
+      companies: COMPANIES,
+      involved_companies: INVOLVED,
+      games: GAMES,
     });
-  }
 
   test("a reference table is read once and matched by name, abbreviation, alternative name and parts", async () => {
     const mock = namesApi();
@@ -211,10 +237,12 @@ describe("named() on relations", () => {
       "games",
     ]);
     expect(mock.calls[0]?.body).toContain(
-      'query franchises "q0" { fields id; where name ~ "The Witcher"; limit 500; };',
+      'query franchises "q0" { fields name; where name ~ "The Witcher" | name ~ "th_ w_t_h_r"; limit 500; };',
     );
-    expect(mock.calls[0]?.body).toContain('fields id; where name ~ "the witcher"; limit 500;');
-    expect(mock.calls[2]?.body).toBe('fields id; where name ~ "Square Enix"; limit 500;');
+    expect(mock.calls[0]?.body).toContain('fields name; where name ~ "the witcher" | name ~ "th_ w_t_h_r";');
+    expect(mock.calls[2]?.body).toBe(
+      'fields name; where name ~ "Square Enix" | name ~ "sq__r_ _n_x"; limit 500;',
+    );
     expect(gameCalls(mock.calls).map((c) => c.body)).toEqual([
       "where franchise = (452) | franchises = (452);",
       "where involved_companies.company = (26);",
@@ -229,9 +257,14 @@ describe("named() on relations", () => {
       .execute()
       .catch((e: unknown) => e);
     expect((error as NotFoundError).message).toBe(
-      'No platform named "PlayStation 6"; No genre named "Strategy". Close names: "Real Time Strategy (RTS)"',
+      'No platform named "PlayStation 6"; No genre named "Strategy". ' +
+        'Close names: "PlayStation 5", "PlayStation", "Real Time Strategy (RTS)"',
     );
-    expect((error as NotFoundError).suggestions).toEqual(["Real Time Strategy (RTS)"]);
+    expect((error as NotFoundError).suggestions).toEqual([
+      "PlayStation 5",
+      "PlayStation",
+      "Real Time Strategy (RTS)",
+    ]);
     const franchise = await igdb.games
       .where((g) => g.franchises.named("Witcher"))
       .execute()
@@ -241,17 +274,54 @@ describe("named() on relations", () => {
     expect(gameCalls(mock.calls)).toHaveLength(0);
   });
 
+  test("a misspelled name throws with the one it is close to, in every kind of table", async () => {
+    const igdb = testClient(namesApi().fetch);
+    const suggestions = async (query: PromiseLike<unknown>) => {
+      const error = await Promise.resolve(query).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(NotFoundError);
+      return (error as NotFoundError).suggestions;
+    };
+    const { games } = igdb;
+    expect(await suggestions(games.where((g) => g.platforms.named("Swicth")))).toEqual(["Nintendo Switch"]);
+    expect(await suggestions(games.where((g) => g.platforms.named("PS4")))).toEqual([
+      "PlayStation",
+      "PlayStation 5",
+    ]);
+    expect(await suggestions(games.where((g) => g.genres.named("Role playing")))).toEqual([
+      "Role-playing (RPG)",
+    ]);
+    expect(await suggestions(games.where((g) => g.franchises.named("The Witchr")))).toEqual(["The Witcher"]);
+    expect(await suggestions(games.where((g) => g.franchises.named("Pokemn")))).toEqual(["Pokémon"]);
+  });
+
+  test("close games are the best rated ones first", async () => {
+    const mock = relationalFake({
+      games: [
+        { id: 1, name: "Doom Fan Game", total_rating_count: 2 },
+        { id: 2, name: "Doom Eternal", total_rating_count: 900 },
+        { id: 3, name: "Doom II", total_rating_count: 700 },
+        { id: 4, name: "Doom Unrated" },
+      ],
+    });
+    const error = await testClient(mock.fetch)
+      .games.where((g) => g.parent_game.named("Doom"))
+      .execute()
+      .catch((e: unknown) => e);
+    expect((error as NotFoundError).message).toBe(
+      'No game named "Doom". Close names: "Doom Eternal", "Doom II", "Doom Fan Game", "Doom Unrated"',
+    );
+    expect(mock.calls[1]?.body).toContain("sort total_rating_count desc; limit 500;");
+  });
+
   test("names that match nothing are told in the order of the query, whichever table is read first", async () => {
     const igdb = testClient(namesApi().fetch);
     // The genres are in the cache from here on: they answer before the platforms.
     await igdb.games.where((g) => g.genres.named("RPG"));
     const error = await igdb.games
-      .where((g) => and(g.platforms.named("PlayStation 6"), g.genres.named("Baking")))
+      .where((g) => and(g.platforms.named("Atari 2600"), g.genres.named("Baking")))
       .execute()
       .catch((e: unknown) => e);
-    expect((error as NotFoundError).message).toBe(
-      'No platform named "PlayStation 6"; No genre named "Baking"',
-    );
+    expect((error as NotFoundError).message).toBe('No platform named "Atari 2600"; No genre named "Baking"');
     expect((error as NotFoundError).endpoint).toBe("platforms");
   });
 });

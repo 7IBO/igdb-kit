@@ -66,6 +66,13 @@ export async function readBodyCapped(request: Request, maxBytes: number): Promis
  */
 export const PROXY_AUTH_ERROR = "proxy_credentials";
 
+/** A value as an error shows it: `the text "10"` where a number was wanted. */
+export function shown(value: unknown): string {
+  if (typeof value === "string") return `the text ${JSON.stringify(value)}`;
+  if (typeof value === "function") return "a function";
+  return typeof value === "object" && value !== null ? "an object" : String(value);
+}
+
 /** `cause` of igdbProxy's refusal of a multiquery: the browser client then sends its queries alone. */
 export const MULTIQUERY_REFUSED = "Multiqueries are not allowed";
 

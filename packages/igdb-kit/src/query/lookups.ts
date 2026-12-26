@@ -219,8 +219,13 @@ function closest(wanted: string, rows: readonly (readonly Named[])[], weights?: 
     return best && best.far < Number.POSITIVE_INFINITY ? [best] : [];
   });
   near.sort((a, b) => a.far - b.far || b.weight - a.weight);
-  const enough = near.filter(({ far }) => far <= (near[0]?.far ?? 0) + 1);
-  return [...new Set(enough.map(({ shown }) => shown))].slice(0, SUGGESTIONS);
+  // Rows that differ by capitals or accents alone are one name to type.
+  const names = new Map<string, string>();
+  for (const { far, shown } of near) {
+    const key = foldName(shown);
+    if (far <= (near[0]?.far ?? 0) + 1 && !names.has(key)) names.set(key, shown);
+  }
+  return [...names.values()].slice(0, SUGGESTIONS);
 }
 
 /** The labels of `endpoint` in each dictionary, by id: "Jeu de rôle (RPG)" for genre 12 in French. */
