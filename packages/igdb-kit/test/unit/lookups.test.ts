@@ -506,12 +506,12 @@ describe("named() on relations", () => {
       "companies",
       "games",
     ]);
-    expect(mock.calls[0]?.body).toContain(
-      'query franchises "q0" { fields name; where name ~ "The Witcher" | slug = ("the-witcher","the-witcher--1","the-witcher--2") | name ~ "th_ w_t_h_r"; limit 500; };',
-    );
-    expect(mock.calls[0]?.body).toContain(
-      'fields name; where name ~ "the witcher" | slug = ("the-witcher","the-witcher--1","the-witcher--2") | name ~ "th_ w_t_h_r";',
-    );
+    const together = mock.calls[0]?.body ?? "";
+    expect(together.match(/query franchises "/g)).toHaveLength(2);
+    for (const name of ["The Witcher", "the witcher"])
+      expect(together).toContain(
+        `{ fields name; where name ~ "${name}" | slug = ("the-witcher","the-witcher--1","the-witcher--2") | name ~ "th_ w_t_h_r"; limit 500; };`,
+      );
     expect(mock.calls[2]?.body).toBe(
       'fields name; where name ~ "Square Enix" | slug = ("square-enix","square-enix--1","square-enix--2") | name ~ "_q__r_ ___x"; limit 500;',
     );
