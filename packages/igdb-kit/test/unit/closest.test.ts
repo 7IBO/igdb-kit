@@ -140,11 +140,6 @@ describe("a whole name whatever its accents", () => {
     expect(whateverAccents("Aioli")).toBeUndefined();
     expect(whateverAccents("EA")).toBeUndefined();
   });
-
-  test("a text longer than any name has none", () => {
-    expect(whateverAccents("b".repeat(300))).toBe("b".repeat(300));
-    expect(whateverAccents("b".repeat(301))).toBeUndefined();
-  });
 });
 
 test("didYouMean() ends a sentence with the names to suggest", () => {

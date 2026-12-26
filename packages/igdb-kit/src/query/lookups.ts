@@ -281,6 +281,8 @@ async function byName(
     cacheTtlMs: LOOKUP_TTL_MS,
   });
   const ask = async (name: string): Promise<Row[]> => {
+    // IGDB takes 9 seconds to say that no row has a name of 16,000 letters.
+    if (name.length > LONGEST) return [];
     const exact = [`name ~ ${literal(name)}`, ...("slug" in fields ? slugs(name) : [])];
     const pattern = whateverAccents(name);
     const all =
@@ -353,7 +355,6 @@ async function byName(
  * "eidos-montreal--1" for the second of a name.
  */
 function slugs(name: string): string[] {
-  if (name.length > LONGEST) return [];
   const slug = plain(name)
     .replace(/['’]/g, "")
     .replace(/&/g, " and ")

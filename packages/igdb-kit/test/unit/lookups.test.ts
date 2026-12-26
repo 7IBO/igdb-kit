@@ -210,6 +210,10 @@ describe("company names in developedBy() and publishedBy()", () => {
     await testClient(mock.fetch).games.where((g) => g.developedBy(" CD Projekt RED\n"));
     expect(mock.calls[0]?.body).toContain('name ~ "CD Projekt RED" |');
     expect(mock.calls[1]?.body).toContain("involved_companies.company = (908)");
+    const other = api();
+    await testClient(other.fetch).games.where((g) => g.involved_companies.company.named("\tCD Projekt RED "));
+    expect(other.calls[0]?.body).toContain('name ~ "CD Projekt RED" |');
+    expect(other.calls[1]?.body).toContain("involved_companies.company = (908)");
   });
 
   test("the signs of a pattern are letters in a name", async () => {
@@ -339,17 +343,19 @@ describe("company names in developedBy() and publishedBy()", () => {
     expect((await refused("Nintedo", mock)).suggestions).toEqual(["Nintendo"]);
   });
 
-  test("a text longer than any name is sent alone, and compared with nothing", async () => {
+  test("a text longer than any name is not sent, nor compared with anything", async () => {
     // U+FDFA is one character that stands for eighteen.
     for (const name of ["é".repeat(1000), "nintedo ".repeat(2000), "\u{FDFA}".repeat(10_000)]) {
       const mock = api();
       const started = performance.now();
       expect((await refused(name, mock)).suggestions).toEqual([]);
       expect(performance.now() - started).toBeLessThan(500);
-      expect(mock.calls.map((c) => c.body)).toEqual([
-        `fields name; where name ~ "${name.trim()}"; limit 500;`,
-      ]);
+      expect(mock.calls).toHaveLength(0);
     }
+    // The longest one that is.
+    const longest = api();
+    expect((await refused("é".repeat(300), longest)).suggestions).toEqual([]);
+    expect(longest.calls).toHaveLength(1);
     // Between a name's length and the longest compared, no suggestion either.
     const mock = api();
     expect((await refused("nintedo ".repeat(13).trim(), mock)).suggestions).toEqual([]);

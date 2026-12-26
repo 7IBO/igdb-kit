@@ -147,10 +147,9 @@ export function anyAccentInOrder(words: readonly string[]): string {
 /**
  * The pattern of a whole name whatever its accents, "p_k_m_n" for "pokemon": each letter that can
  * have one is any character, or each vowel alone ("s_n_" for "sony"), as long as one letter in four
- * is left: fewer are those of hundreds of names. None for "io", nor for a text longer than any name.
+ * is left: fewer are those of hundreds of names. None for "io".
  */
 export function whateverAccents(name: string): string | undefined {
-  if (name.length > LONGEST) return undefined;
   const letters = lettersOf(name.normalize("NFKC").toLowerCase());
   const count = (some: readonly string[]) => some.filter((letter) => /[\p{L}\p{N}]/u.test(letter)).length;
   return ACCENTED_ANYWHERE.map((can) =>
