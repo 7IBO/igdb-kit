@@ -395,7 +395,7 @@ describe("the other methods", () => {
     expect(said(() => igdb.games.cache("60"))).toBe(
       'cache() takes a positive duration in milliseconds or false, got the text "60"',
     );
-    await expect(igdb.games.findById("1942").execute()).rejects.toThrow('Invalid id: the text "1942"');
+    expect(said(() => igdb.games.findById("1942"))).toBe('Invalid id: the text "1942"');
     await expect(igdb.games.iterate({ pageSize: "10" }).next()).rejects.toThrow(
       'pageSize must be an integer between 1 and 500, got the text "10"',
     );

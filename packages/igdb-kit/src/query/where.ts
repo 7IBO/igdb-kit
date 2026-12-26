@@ -264,8 +264,9 @@ export interface NamedFilter {
    *
    * Capitals and accents do not count, and a platform also matches by its abbreviation or
    * alternative name. A name that no row has throws a `NotFoundError`, which suggests the closest
-   * ones. When you know the value as you write the code, its enum (`Platform.PlayStation5`) is
-   * checked by TypeScript and sends no request more.
+   * ones, and a name that 500 rows have, such as "Trailer" among videos, throws a `QueryError`:
+   * compare it with `name.eq()`. When you know the value as you write the code, its enum
+   * (`Platform.PlayStation5`) is checked by TypeScript and sends no request more.
    *
    * The client looks the names up before the query and filters on their ids, kept for a day: a
    * reference endpoint (platforms, genres, themes, game modes…) is read whole, any other is asked for

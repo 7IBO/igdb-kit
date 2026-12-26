@@ -63,7 +63,7 @@ export class QueryError extends IGDBError {
  */
 export class NotFoundError extends IGDBError {
   override name = "NotFoundError";
-  /** For a name that no row has: the closest ones, a typing mistake away or longer, five at most. */
+  /** For names that no row has: the closest ones to each, a typing mistake away or longer, five at most. */
   readonly suggestions: readonly string[];
 
   constructor(

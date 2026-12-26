@@ -63,7 +63,7 @@ What goes after `where`, here to choose games:
 - After a dot, `!=` looks for one that differs: `genres.name != "Shooter"` keeps a shooter that has a second genre. To leave shooters out, write `genres != (5)`.
 - Never write `.id` after a relation: IGDB ignores `genres.id = (5)`, with no error, and gives every game. Write `genres = (5)`.
 - A text goes between double quotes, a number, `true` and `false` without them.
-- In a text after `~`, `_` stands for any letter and `%` for any number of them. Accents count: `name ~ "pok_mon"*` finds Pokemon and Pokémon.
+- In a text after `~`, `_` stands for any one character and `%` for any number of them. Accents count: `name ~ "pok_mon"*` finds Pokemon and Pokémon.
 - Numbers are whole: IGDB refuses `rating > 80.5`.
 - A date is in Unix seconds, counted from 1 January 1970 in UTC: 1767225600 is 1 January 2026.
 
