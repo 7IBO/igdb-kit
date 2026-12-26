@@ -131,7 +131,7 @@ test("igdb-kit/game computes nothing as it loads that a page would have to keep"
     const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest);
     const look = (node: ts.Node): void => {
       if (ts.isFunctionLike(node) || ts.isTypeNode(node)) return;
-      if ((ts.isCallExpression(node) || ts.isNewExpression(node)) && node.arguments?.length) {
+      if (ts.isCallExpression(node) || (ts.isNewExpression(node) && node.arguments?.length)) {
         const call = node.getFullText(file).trim();
         if (!call.startsWith("/* @__PURE__ */")) kept.push(`${name}: ${call}`);
         return;
