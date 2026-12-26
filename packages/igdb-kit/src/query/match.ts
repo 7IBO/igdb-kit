@@ -1,6 +1,7 @@
 import { QueryError } from "../core/errors";
 import { shown } from "../core/util";
-import { type EndpointName, GameType } from "../generated/schema";
+import { type EndpointName, GameType, type PlatformId } from "../generated/schema";
+import type { IdsOf } from "./ids";
 import { gamesNamed, localizedNamed, readingsOf, titlesNamed, titleWords, worthOf } from "./match-titles";
 import { onGame } from "./on-game";
 import type { ExecuteOptions, GamesQuery, QueryState } from "./query";
@@ -8,14 +9,14 @@ import type { MakeQuery } from "./related";
 import { ranked as searched, type Tables } from "./search-ranked";
 
 /** What `games.match()` looks for. */
-export interface MatchInput {
+export interface MatchInput<V extends number = number, W extends number = number> {
   /** The title as a store or a list writes it: "DARK SOULS™ III", "Pokémon Épée", "NieR:Automata". */
   name: string;
   /**
    * Platforms the game is on, by id (`Platform.PlayStation5`) or by name, abbreviation or
    * alternative name ("PS5", "Nintendo Switch"). Games released on none of them score lower.
    */
-  platforms?: number | string | readonly (number | string)[] | undefined;
+  platforms?: IdsOf<PlatformId, V, W, string> | string | undefined;
   /** The year it came out, on `platforms` when given. Games released in another year score lower. */
   year?: number | undefined;
   /** Lowest score returned, 0 to 1. Default 0.5. */
@@ -124,7 +125,9 @@ export async function matchGames<R>(
 ): Promise<GameMatch<R>[]> {
   const { name, year, minScore = 0.5 } = input ?? {};
   if (typeof name !== "string" || name.trim() === "")
-    throw new QueryError("match(): name must be a non-empty string");
+    throw new QueryError(
+      'match() takes a title, alone or with more: match("Doom"), match({ name: "Doom", year: 1993 })',
+    );
   if (year !== undefined && !Number.isInteger(year))
     throw new QueryError(`match(): year must be an integer, got ${shown(year)}`);
   if (typeof minScore !== "number" || !(minScore >= 0 && minScore <= 1))

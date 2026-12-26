@@ -1,4 +1,6 @@
+import type { AgeRatingOrganizationId } from "../generated/schema";
 import type { Selection } from "../links/selection";
+import type { IdsOf } from "../query/ids";
 import { type Locale, resolveLocale } from "./locale";
 import { type ItemOf, idOf, type Ref, type Requires } from "./select";
 
@@ -136,9 +138,9 @@ const categories: Record<number, [organization: number, label: string, minimumAg
  * descriptors as text, which `age_ratings.*` leaves as ids: select {@link ageRatingFields}, or add
  * `age_ratings.rating_content_descriptions.description`.
  */
-export function ageRating<G extends object>(
+export function ageRating<G extends object, V extends number = number, W extends number = number>(
   game: G & Requires<G, AgeRatingFields | DescriptorPath<G>>,
-  organization: number | readonly number[] | { locale: Locale },
+  organization: IdsOf<AgeRatingOrganizationId, V, W> | { locale: Locale },
 ): GameAgeRating<ItemOf<G, "age_ratings">> | null {
   const rows = (game as AgeRatingInput).age_ratings ?? [];
   const organizations =

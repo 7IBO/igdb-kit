@@ -1,6 +1,6 @@
 import { QueryError } from "../core/errors";
 import { type EndpointName, type Endpoints, endpoints, entities, type Game } from "../generated/schema";
-import { type ExecuteOptions, endpointEntity, type Query, toId, tooHeavy } from "../query/query";
+import { type ExecuteOptions, endpointEntity, type Query, toIds, tooHeavy } from "../query/query";
 import type { Unarray } from "../query/types";
 
 /** The field of `E` that points to games: a `game` or `games` relation, or a `game_id` number. */
@@ -133,7 +133,7 @@ export async function findByLink<R>(
   if (offset !== undefined)
     throw new QueryError(`${method} cannot be combined with offset: use limit, per id`);
 
-  const ids = [...new Set(targetIds.map(toId))];
+  const ids = toIds(targetIds);
   const result = new Map<number, R[]>(ids.map((id) => [id, []]));
   if (ids.length === 0) return result;
   const single = ids.length === 1;

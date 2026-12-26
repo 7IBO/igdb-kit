@@ -2,12 +2,14 @@ import { unknownField } from "../core/closest";
 import { NotFoundError, PayloadTooLargeError, QueryError } from "../core/errors";
 import type { Priority } from "../core/limiter";
 import { PageTimeoutError } from "../core/transport";
-import { chunk, shown } from "../core/util";
+import { chunk, DAY_MS, shown } from "../core/util";
 import {
   type EndpointName,
   type Endpoints,
+  type ExternalGameSourceId,
   endpoints,
   entities,
+  type PopularityTypeId,
   type SearchableEndpoint,
 } from "../generated/schema";
 import type { LabelDictionary } from "../i18n/types";
@@ -22,6 +24,7 @@ import {
 } from "../links/by-game";
 import { type DateInput, dateSeconds } from "./dates";
 import { type ExternalRow, gamesByUid } from "./external";
+import type { IdOf } from "./ids";
 import { idsNamed, namesToIds } from "./lookups";
 import { type GameMatch, type MatchInput, matchGames } from "./match";
 import { rowsOfGames } from "./on-game";
@@ -244,14 +247,21 @@ export interface SyncOptions extends ExecuteOptions {
   ids?: number | readonly number[] | undefined;
 }
 
-/** Base of everything that can be awaited or put in a `batch()`. */
-export abstract class Executable<T> implements PromiseLike<T> {
+/**
+ * Base of everything that can be awaited or put in a `batch()`. Typed as a promise, so that a query
+ * goes where one is expected, such as the `queryFn` of TanStack Query. Each `await` runs it again.
+ */
+export abstract class Executable<T> implements Promise<T> {
   /** @internal */
   abstract toRequest(): QueryRequest;
   /** @internal */
   abstract parse(response: RawResponse): T;
   /** @internal */
   protected abstract readonly runner: QueryRunner;
+
+  get [Symbol.toStringTag](): string {
+    return "Query";
+  }
 
   /**
    * Sends the query, with options for this call alone: a `signal` to cancel it, its `priority`, or
@@ -310,6 +320,16 @@ function notACondition(got: unknown): string {
   if (typeof got === "boolean")
     return `The function given to where() returned ${got}: compare with a filter, g.rating.gt(80) for g.rating > 80`;
   return `The function given to where() returned ${shown(got)}, not a condition: ${Array.isArray(got) ? "join its conditions with and() or or()" : "end with a filter, such as g.rating.gte(80)"}`;
+}
+
+/** The path of one field, for a method that takes them apart: `select("name, rating")` holds two, as Apicalypse says it. */
+function oneField(method: string, path: string): string {
+  if (typeof path !== "string" || !/[\w*][\s,;]+[\w*]/.test(path)) return path;
+  const names = path.match(/[\w.*]+/g)?.filter((name) => name !== "fields") ?? [];
+  const shownNames = names.slice(0, 3).map((name) => `"${name}"`);
+  throw new QueryError(
+    `${method}() takes each field apart: ${method}(${shownNames.join(", ")}${names.length > 3 ? ", …" : ""})`,
+  );
 }
 
 /** @internal Checks a field path against the schema; `scalarOnly` for `sort`. */
@@ -434,7 +454,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     ...fields: FieldPath<Endpoints[N], P>[]
   ): QueryOf<N, SelectResult<Endpoints[N], P>> {
     const paths = (fields as unknown[]).flat() as string[]; // select(["name", "cover"])
-    for (const path of paths) validatePath(this.entity, path, false);
+    for (const path of paths) validatePath(this.entity, oneField("select", path), false);
     return this.with({ fields: [...new Set(paths)], exclude: undefined }) as never;
   }
 
@@ -453,7 +473,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    */
   exclude<P extends string>(...fields: ExcludePath<R, P>[]): QueryOf<N, ExcludeResult<R, P>> {
     const paths = (fields as unknown[]).flat() as string[];
-    for (const path of paths) this.validateExclude(path);
+    for (const path of paths) this.validateExclude(oneField("exclude", path));
     return this.with({ exclude: [...new Set([...(this.state.exclude ?? []), ...paths])] }) as never;
   }
 
@@ -537,6 +557,12 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * ```
    */
   sort(field: ScalarKeys<Endpoints[N]>, direction: "asc" | "desc" = "asc"): this {
+    // As Apicalypse says it, "rating desc", or "-rating".
+    const [, minus, name, way] = /^\s*(-?)([\w.]+)(?:[\s:,]+(asc|desc))?[\s;]*$/i.exec(field) ?? [];
+    if (minus || way)
+      throw new QueryError(
+        `sort() takes the direction apart: sort("${name}", "${minus ? "desc" : way?.toLowerCase()}")`,
+      );
     validatePath(this.entity, field, true);
     if (direction !== "asc" && direction !== "desc")
       throw new QueryError(`sort() takes "asc" or "desc", got ${shown(direction)}`);
@@ -607,17 +633,18 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   }
 
   /**
-   * Caches the response for `ttlMs` in the client's `cache` store (memory by default), or disables
-   * caching for this query with `false`. Identical queries then skip IGDB and the rate limit.
+   * Caches the response for a day, or `ttlMs` milliseconds, in the client's `cache` store (memory by
+   * default). Identical queries then skip IGDB and the rate limit. `false` disables caching for this
+   * query.
    *
    * ```ts
    * await igdb.genres
    *   .select("name")
    *   .limit(500)
-   *   .cache(24 * 3600_000); // kept a day
+   *   .cache(); // kept a day
    * ```
    */
-  cache(ttlMs: number | false): this {
+  cache(ttlMs: number | false = DAY_MS): this {
     if (ttlMs !== false && (!Number.isFinite(ttlMs) || ttlMs <= 0)) {
       throw new QueryError(`cache() takes a positive duration in milliseconds or false, got ${shown(ttlMs)}`);
     }
@@ -703,7 +730,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
 
   /** `findByIds()`, run. */
   private async runFindByIds(ids: readonly number[], options: ExecuteOptions): Promise<R[]> {
-    const unique = [...new Set(ids.map(toId))];
+    const unique = toIds(ids);
     const query = this.byIds();
     const size = query.pageRows();
     const pages = await Promise.all(chunk(unique, size).map((some) => query.readIds(some, options)));
@@ -1143,7 +1170,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     concurrency: number,
     options: ExecuteOptions,
   ): AsyncGenerator<R[], void, undefined> {
-    const sorted = [...new Set(ids.map(toId))].sort((a, b) => a - b);
+    const sorted = toIds(ids).sort((a, b) => a - b);
     const pages: Promise<R[]>[] = [];
     let next = 0;
     const read = () => {
@@ -1300,7 +1327,10 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * is under `XboxMarketplace` as it is, and under `Microsoft` after `"xbox360"`. PlayStation ids
    * are the store's concepts, under `PlaystationStoreUS`.
    */
-  findByExternalIds(source: number, uids: readonly (string | number)[]): Task<Map<string, R>> {
+  findByExternalIds<V extends number>(
+    source: IdOf<ExternalGameSourceId, V>,
+    uids: readonly (string | number)[],
+  ): Task<Map<string, R>> {
     return new Task((execute) => this.runFindByExternalIds(source, uids, execute));
   }
 
@@ -1314,6 +1344,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
       fields: ["uid", "game"],
       where: `external_game_source = ${toId(source)}`,
     });
+    if (!Array.isArray(uids))
+      throw new QueryError(`findByExternalIds() takes a list of ids, got ${shown(uids)}`);
     if (uids.length === 0) return new Map();
     const games = this.with(await this.idsOfNames(options));
     return gamesByUid<R>(
@@ -1345,8 +1377,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * ranking holds too few of them, so the page is exact. With more than 10,000, the list can be
    * shorter than the page: `incomplete: "throw"` makes it throw instead.
    */
-  popular(
-    type: number,
+  popular<V extends number>(
+    type: IdOf<PopularityTypeId, V>,
     options: PopularOptions = {},
   ): Task<
     {
@@ -1486,7 +1518,9 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * and when the `where` goes two relations away (`g.involved_companies.company.country`) or is
    * longer than 2,000 characters: every date of the window is then read.
    */
-  releases(options: ReleasesOptions): Task<ReleaseCalendarEntry<R>[]> {
+  releases<V extends number, W extends number>(
+    options: ReleasesOptions<V, W>,
+  ): Task<ReleaseCalendarEntry<R>[]> {
     return new Task((execute) => this.runReleases(options, execute));
   }
 
@@ -1605,8 +1639,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    *
    * It is for the games IGDB does not link to a store id, such as many PlayStation and Xbox titles:
    * with an id, use `findByExternalIds()`. From a score of 0.9 on, the title is the game's; below, it
-   * only looks like it. Several games can have a high score: remakes and ports often share a name,
-   * which `platforms` and `year` tell apart.
+   * only looks like it. The title alone goes too, `match("Dark Souls III")`. Several games can then
+   * have a high score: remakes and ports often share a name, which `platforms` and `year` tell apart.
    *
    * It looks in names, alternative names and localized titles. Trademark signs, punctuation,
    * spaces, accents and case do not count (kana keep their voicing marks: ガ is not カ), and "VII"
@@ -1622,7 +1656,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * `total_rating_count`. A `where` that lists hundreds of ids, or reaches two relations away
    * (`g.involved_companies.company.country`), is checked by a request of its own after each.
    */
-  match(input: MatchInput): Task<GameMatch<R>[]> {
+  match<V extends number, W extends number>(input: string | MatchInput<V, W>): Task<GameMatch<R>[]> {
     return new Task(async (execute) => {
       const { sort, search, offset } = this.state;
       if (sort || search !== undefined || offset !== undefined) {
@@ -1632,7 +1666,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
       }
       const platformIds = (names: string[], options: ExecuteOptions) =>
         idsNamed(this.runner, "platforms", names, options);
-      return matchGames(this, this.maker(), input, this.state.limit ?? 5, platformIds, execute);
+      const asked = typeof input === "string" ? { name: input } : input;
+      return matchGames(this, this.maker(), asked, this.state.limit ?? 5, platformIds, execute);
     });
   }
 
@@ -1823,6 +1858,12 @@ interface SyncSegment<R> {
 export function toId(id: number): number {
   if (!Number.isSafeInteger(id) || id < 0) throw new QueryError(`Invalid id: ${shown(id)}`);
   return id;
+}
+
+/** @internal Checks a list of ids, and keeps each one once. */
+export function toIds(ids: readonly number[]): number[] {
+  if (!Array.isArray(ids)) throw new QueryError(`Expected a list of ids, got ${shown(ids)}`);
+  return [...new Set(ids.map(toId))];
 }
 
 /** @internal */

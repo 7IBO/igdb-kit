@@ -1,4 +1,6 @@
+import type { PlatformId } from "../generated/schema";
 import type { Selection } from "../links/selection";
+import type { IdOf } from "../query/ids";
 import { idOf, positive, type Ref, type Requires } from "./select";
 
 /** Fields of `multiplayer_modes` that {@link multiplayer} reads (`multiplayer_modes.*` covers them). */
@@ -94,9 +96,9 @@ export interface Multiplayer {
  * ```
  */
 export function multiplayer<G extends object>(game: G & Requires<G, MultiplayerFields>): Multiplayer[];
-export function multiplayer<G extends object>(
+export function multiplayer<G extends object, V extends number = number>(
   game: G & Requires<G, MultiplayerFields>,
-  platform: number,
+  platform: IdOf<PlatformId, V>,
 ): Multiplayer | null;
 export function multiplayer(game: MultiplayerInput, platform?: number): Multiplayer[] | Multiplayer | null {
   const modes = (game.multiplayer_modes ?? []).map(toMultiplayer);

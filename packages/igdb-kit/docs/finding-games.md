@@ -126,7 +126,7 @@ best; // { game: { id: 11133, name: "Dark Souls III" }, score: 1, title: "Dark S
 | 0.95 | its name and an edition, such as “GOTY Edition” |
 | below 0.9 | only close to it |
 
-Several games can have the same name: IGDB has 16 called Doom. `platforms` and `year` lower the ones that do not agree, and a year in brackets in the title counts too: “DOOM (2016)”. Keep the first game when its score is 0.9 or more and the next one has less; let a person choose for the others:
+The title is enough: `match("Dark Souls III")`. But several games can have the same name, and IGDB has 16 called Doom. `platforms` and `year` lower the ones that do not agree, and a year in brackets in the title counts too: “DOOM (2016)”. Keep the first game when its score is 0.9 or more and the next one has less; let a person choose for the others:
 
 ```ts
 if (best && best.score >= 0.9 && (next?.score ?? 0) < best.score) save(best.game.id);

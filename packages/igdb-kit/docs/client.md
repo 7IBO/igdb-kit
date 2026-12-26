@@ -43,10 +43,10 @@ Several `findById()` with the same fields, one per card of a page for example, b
 ## Keep an answer
 
 ```ts
-const genres = await igdb.genres.select("name").limit(50).cache(24 * 3600_000); // a day, in milliseconds
+const genres = await igdb.genres.select("name").limit(50).cache(); // for a day
 ```
 
-For a day, the same query gets this answer without a request. Answers stay in memory, 1,000 of them at most.
+For a day, the same query gets this answer without a request. Another duration goes in milliseconds: `cache(3600_000)` keeps it an hour. Answers stay in memory, 1,000 of them at most.
 
 To keep every answer, give `cacheTtlMs` to `createIGDB()`. `cache(false)` then leaves one query out. In Next.js, use `"use cache"` instead: [A game, asked once a day](nextjs.md#a-game-asked-once-a-day).
 
@@ -71,7 +71,7 @@ Too many requests, a failure of IGDB's servers or of the network: igdb-kit sends
 |---|---|
 | `QueryError` | The query is wrong: a `limit` above 500, a field that does not exist |
 | `NotFoundError` | `findByIdOrThrow()` found nothing, or no row has the name given to `named()`: `suggestions` lists the closest |
-| `AuthError` | Twitch or IGDB refuses your key |
+| `AuthError` | Your key is missing, or Twitch or IGDB refuses it |
 | `TierError` | Your key does not open this endpoint |
 | `QueryTimeoutError` | IGDB gave up on the query after 27 seconds |
 | `PayloadTooLargeError` | The answer would pass 10 MB: `suggestedLimit` gives a `limit` that fits |

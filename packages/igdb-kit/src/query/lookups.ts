@@ -1,6 +1,7 @@
 import { COMPARED, didYouMean, distanceFrom } from "../core/closest";
 import { NotFoundError, QueryError } from "../core/errors";
 import { LONGEST, plain } from "../core/titles";
+import { DAY_MS } from "../core/util";
 import { type EndpointName, endpoints, entities } from "../generated/schema";
 import type { LabelDictionary } from "../i18n/types";
 import { REFERENCE_ENDPOINTS } from "../links/expand";
@@ -15,9 +16,7 @@ import {
 import { whateverAccents } from "./search-words";
 import { literal, type NameLookup } from "./where";
 
-/** How long a name lookup is cached: a day, like the reference endpoints of `expand()`. */
-const LOOKUP_TTL_MS = 24 * 3600_000;
-/** How long the rows that suggestions are taken from are: they weigh a hundred times more. */
+/** How long the rows that suggestions are taken from are cached: they weigh a hundred times more than a name looked up. */
 const SUGGESTIONS_TTL_MS = 3600_000;
 
 interface Row {
@@ -174,7 +173,7 @@ async function fromTable(
     sort: { field: "id", direction: "asc" },
     limit: MAX_LIMIT,
     inPages: true,
-    cacheTtlMs: LOOKUP_TTL_MS,
+    cacheTtlMs: DAY_MS,
   }).execute(send);
   const ownLabels = (row: Row) => translated.flatMap((labels) => labels[row.id] ?? []);
   // A row's names: its own, a platform's other names ("PSX, PSOne, PS" is a list), then its labels
@@ -278,7 +277,7 @@ async function byName(
     fields: ["name"],
     limit: MAX_LIMIT,
     inPages: true,
-    cacheTtlMs: LOOKUP_TTL_MS,
+    cacheTtlMs: DAY_MS,
   });
   const ask = async (name: string): Promise<Row[]> => {
     // IGDB takes 9 seconds to say that no row has a name of 16,000 letters.

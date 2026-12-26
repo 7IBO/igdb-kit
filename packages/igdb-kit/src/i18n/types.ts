@@ -28,6 +28,7 @@ import type {
   Theme,
   WebsiteType,
 } from "../generated/schema";
+import type { IdOf, Plain } from "../query/ids";
 
 type Ids<E> = E[keyof E];
 
@@ -80,14 +81,19 @@ type Texts<T extends LabelTable> = { readonly [Id in LabelIds[T]]?: string };
  * The ids every endpoint of `T` has a label for: `LabelIds[T]` for one, the ids they share for
  * several. English has a label for each, so `label()` of such an id is never null.
  */
-type KnownId<T extends LabelTable> = (T extends LabelTable ? (id: LabelIds[T]) => void : never) extends (
-  id: infer Id extends number,
-) => void
+type KnownId<T extends LabelTable> = (
+  T extends LabelTable
+    ? (id: Plain<LabelIds[T]>) => void
+    : never
+) extends (id: infer Id extends number) => void
   ? Id
   : never;
 
 /** What `label()` and `description()` take: an id, or a row of a query with any selection. */
-type LabelInput = number | LabelRow | null | undefined;
+type LabelInput<T extends LabelTable, V extends number> = IdOf<LabelIds[T], V> | LabelRow | null | undefined;
+
+/** An id that has a label for sure, never any `number`. */
+type Known<T extends LabelTable, V extends number> = V extends KnownId<T> ? IdOf<LabelIds[T], V> : never;
 
 /**
  * The labels of one language. igdb-kit has `en` built in and one entry point per language
@@ -133,8 +139,12 @@ export interface Labels {
    * version. Null for an unknown id without a row; a known id, such as `Genre.RolePlayingRPG`,
    * always has a label, so its result is a `string`.
    */
-  label<T extends LabelTable>(endpoint: T, row: KnownId<T>, locale: Locale): string;
-  label<T extends LabelTable>(endpoint: T, row: LabelInput, locale: Locale): string | null;
+  label<T extends LabelTable, V extends number>(endpoint: T, row: Known<T, V>, locale: Locale): string;
+  label<T extends LabelTable, V extends number>(
+    endpoint: T,
+    row: LabelInput<T, V>,
+    locale: Locale,
+  ): string | null;
   /**
    * The description of a release status or collection type, as {@link Labels.label} does labels.
    *
@@ -148,8 +158,16 @@ export interface Labels {
    * // "Statut indiquant quand le jeu a été annulé sur une plateforme et dans une région données."
    * ```
    */
-  description<T extends DescribedTable>(endpoint: T, row: KnownId<T>, locale: Locale): string;
-  description<T extends DescribedTable>(endpoint: T, row: LabelInput, locale: Locale): string | null;
+  description<T extends DescribedTable, V extends number>(
+    endpoint: T,
+    row: Known<T, V>,
+    locale: Locale,
+  ): string;
+  description<T extends DescribedTable, V extends number>(
+    endpoint: T,
+    row: LabelInput<T, V>,
+    locale: Locale,
+  ): string | null;
   /**
    * Every id of an endpoint with its label, in IGDB's id order: the options of a filter. To add an
    * option of your own, such as "All", type the list as `LabelEntry[]`.

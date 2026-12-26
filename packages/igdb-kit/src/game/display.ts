@@ -1,5 +1,7 @@
+import type { LanguageId, ReleaseDateRegionId } from "../generated/schema";
 import type { Selection } from "../links/selection";
 import { type DateInput, dateMillis } from "../query/dates";
+import type { IdOf } from "../query/ids";
 import type { ReleasePrecision } from "../query/release-period";
 import { alpha2 } from "./countries";
 import { type Locale, parseLocale, resolveLocale } from "./locale";
@@ -147,7 +149,10 @@ const releaseRegionCodes: Record<number, [code: string, english: string]> = {
  * releaseRegionName(ReleaseDateRegion.NorthAmerica, "fr-FR"); // "Amérique du Nord"
  * ```
  */
-export function releaseRegionName(region: number, locale: Locale): string | null {
+export function releaseRegionName<V extends number>(
+  region: IdOf<ReleaseDateRegionId, V>,
+  locale: Locale,
+): string | null {
   const known = releaseRegionCodes[region];
   if (!known) return null;
   return displayName("region", known[0], locale) ?? known[1];
@@ -229,8 +234,8 @@ export interface LanguageNameOptions {
  * languageName(Language.Japanese, "en-US", { native: true }); // "日本語"
  * ```
  */
-export function languageName(
-  language: number | Locale,
+export function languageName<V extends number>(
+  language: IdOf<LanguageId, V> | Locale,
   locale: Locale,
   options: LanguageNameOptions = {},
 ): string | null {

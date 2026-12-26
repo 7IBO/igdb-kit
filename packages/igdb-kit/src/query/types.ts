@@ -62,12 +62,12 @@ type TopLevelKeys<E, P extends string> = "*" extends P
 
 type SubPaths<P extends string, K extends string> = P extends `${K}.${infer Rest}` ? Rest : never;
 
-type IdOf<T> = T extends readonly unknown[] ? number[] : number;
+type Unread<T> = T extends readonly unknown[] ? number[] : number;
 
 type FieldResult<T, Sub extends string> = [Sub] extends [never]
   ? Unarray<T> extends Scalar
     ? T
-    : IdOf<T>
+    : Unread<T>
   : T extends readonly (infer U)[]
     ? SelectResult<U, Sub>[]
     : SelectResult<T, Sub>;

@@ -61,7 +61,10 @@ export interface PlatformVersionReleases<V, R> {
   releases: GameRelease<R>[];
 }
 
-export type PlatformVersionsOptions = Pick<ReleaseDateOptions, "region" | "locale">;
+export type PlatformVersionsOptions<W extends number = number> = Pick<
+  ReleaseDateOptions<number, W>,
+  "region" | "locale"
+>;
 
 type VersionOf<P> = ItemOf<P, "versions">;
 
@@ -87,9 +90,9 @@ type VersionOf<P> = ItemOf<P, "versions">;
  * // [["Initial version", 2017], ["Switch Lite", 2019], ["OLED Model", 2021]]
  * ```
  */
-export function platformVersions<P extends object>(
+export function platformVersions<P extends object, W extends number = number>(
   platform: P & PlatformVersionsRequires<P>,
-  options: PlatformVersionsOptions = {},
+  options: PlatformVersionsOptions<W> = {},
 ): PlatformVersionReleases<VersionOf<P>, ItemOf<VersionOf<P>, "platform_version_release_dates">>[] {
   const versions = (platform as PlatformVersionsInput).versions ?? [];
   const entries = versions.map((version) => {

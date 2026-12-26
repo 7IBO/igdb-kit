@@ -1,5 +1,5 @@
 import { describe, expect, setSystemTime, spyOn, test } from "bun:test";
-import { AuthError, memoryTokenStore, NetworkError } from "../../src";
+import { AuthError, createIGDB, memoryTokenStore, NetworkError } from "../../src";
 import { TokenProvider } from "../../src/core/auth";
 import { testClient } from "./helpers";
 
@@ -15,6 +15,88 @@ function twitch(status: () => number) {
   }) as typeof globalThis.fetch;
   return { fetch, calls };
 }
+
+describe("the key", () => {
+  // biome-ignore lint/suspicious/noExplicitAny: what a file that is not type-checked can pass.
+  const create = createIGDB as (options?: any) => unknown;
+
+  test("a client without it says what is missing as soon as it is created, and where to get one", () => {
+    const of = (options?: object | null) => {
+      try {
+        create(options);
+        return undefined;
+      } catch (error) {
+        expect(error).toBeInstanceOf(AuthError);
+        return (error as AuthError).message;
+      }
+    };
+    const both = of({});
+    expect(both).toBe(
+      "createIGDB() got no clientId and no clientSecret. Are the environment variables set where this code runs? " +
+        "Node.js reads a .env file only with --env-file=.env. " +
+        "How to get a key: https://igdb-kit.7ibo.dev/guides/raw-api#get-a-key",
+    );
+    expect(of()).toBe(both);
+    expect(of(null)).toBe(both);
+    expect(of({ clientId: undefined, clientSecret: undefined })).toBe(both);
+    expect(of({ clientId: "", clientSecret: " \n" })).toBe(both);
+    expect(of({ clientId: "id" })).toStartWith("createIGDB() got no clientSecret. ");
+    expect(of({ clientId: "id", clientSecret: undefined, accessToken: undefined })).toStartWith(
+      "createIGDB() got no clientSecret. ",
+    );
+    expect(of({ clientSecret: "secret" })).toStartWith("createIGDB() got no clientId. ");
+    expect(of({ clientId: "id", accessToken: "" })).toStartWith("createIGDB() got no accessToken. ");
+    expect(of({ accessToken: "token" })).toStartWith("createIGDB() got no clientId. ");
+    expect(of({ clientId: "id", accessToken: "token" })).toBeUndefined();
+    expect(of({ clientId: "id", clientSecret: "secret" })).toBeUndefined();
+    expect(of({ proxyUrl: "/api/igdb" })).toBeUndefined();
+  });
+
+  test("a line break or a space around it is left out, as a command or a file can add one", async () => {
+    const sent: { body: string; id: string | null; token: string | null }[] = [];
+    const fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+      const headers = new Headers(init?.headers);
+      sent.push({
+        body: String(init?.body),
+        id: headers.get("client-id"),
+        token: headers.get("authorization"),
+      });
+      return Response.json(
+        sent.length === 1 ? { access_token: "token", expires_in: 5_184_000 } : [{ id: 1 }],
+      );
+    }) as typeof globalThis.fetch;
+    const query = "limit 1;";
+    await testClient(fetch, { clientId: "id\n", clientSecret: " secret\r\n" }).games.limit(1);
+    expect(sent).toEqual([
+      { body: "client_id=id&client_secret=secret&grant_type=client_credentials", id: null, token: null },
+      { body: query, id: "id", token: "Bearer token" },
+    ]);
+    await testClient(fetch, { clientId: "id", clientSecret: undefined, accessToken: " own\n" }).games.limit(
+      1,
+    );
+    expect(sent[2]).toEqual({ body: query, id: "id", token: "Bearer own" });
+  });
+
+  test("when Twitch refuses it, the error gives Twitch's words and where to compare the key", async () => {
+    const { fetch } = twitch(() => 403);
+    const error = await testClient(fetch)
+      .games.limit(1)
+      .execute()
+      .catch((e) => e);
+    expect(error).toBeInstanceOf(AuthError);
+    expect(error.status).toBe(403);
+    expect(error.message).toBe(
+      "Twitch refused the key (403, invalid client secret). Compare it with your application's, " +
+        "where a new secret cancels the one before: https://dev.twitch.tv/console/apps",
+    );
+    // Something between here and Twitch can answer in its place, with a page of its own.
+    const blocked = `<html>${"Blocked ".repeat(1_000)}</html>`;
+    const page = (async () => new Response(blocked, { status: 403 })) as never;
+    await expect(testClient(page).games.limit(1).execute()).rejects.toThrow(
+      `(403, ${blocked.slice(0, 200)}). `,
+    );
+  });
+});
 
 describe("tokens", () => {
   test("a try of the token request that gets no answer in time is given up, and the request fails after 4", async () => {

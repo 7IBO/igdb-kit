@@ -1,6 +1,7 @@
 import { QueryError } from "../core/errors";
 import { chunk, shown } from "../core/util";
-import type { EndpointName } from "../generated/schema";
+import type { EndpointName, PopularityTypeId } from "../generated/schema";
+import type { IdsOf } from "./ids";
 import type { ExecuteOptions, PopularOptions, Query } from "./query";
 
 /** IGDB's maximum `limit`: rows are read this many at a time. */
@@ -68,9 +69,10 @@ export interface PopularitySnapshotRow {
   external_popularity_source: number | null;
 }
 
-export interface PopularitySnapshotOptions extends ExecuteOptions {
+export interface PopularitySnapshotOptions<V extends number = number, W extends number = number>
+  extends ExecuteOptions {
   /** PopScore types to read: `PopularityType` ids, one or several. Default: every type. */
-  types?: number | readonly number[] | undefined;
+  types?: IdsOf<PopularityTypeId, V, W> | undefined;
   /**
    * Rows per type: only the `limit` most popular rows of each type, read in value order. Default:
    * every row.

@@ -1,3 +1,6 @@
+/** A day in milliseconds: how long igdb-kit keeps what hardly changes, such as a genre or an id found by name. */
+export const DAY_MS = 86_400_000;
+
 export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(signal.reason);

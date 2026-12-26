@@ -103,9 +103,6 @@ export class TokenProvider {
   private renewAfter = 0;
 
   constructor(private readonly options: TokenProviderOptions) {
-    if (!options.accessToken && !options.clientSecret) {
-      throw new AuthError("Either clientSecret or accessToken is required");
-    }
     this.store = options.store ?? memoryTokenStore();
     this.fetchFn = options.fetch ?? uncachedFetch();
   }
@@ -257,9 +254,11 @@ export class TokenProvider {
       }
       if (res.status < 500 && res.status !== 429) {
         // Bad client id or secret: retrying will not help.
-        throw new AuthError(`Twitch refused the credentials (${res.status}): ${text.slice(0, 200)}`, {
-          status: res.status,
-        });
+        throw new AuthError(
+          `Twitch refused the key (${res.status}, ${said(text)}). Compare it with your application's, ` +
+            "where a new secret cancels the one before: https://dev.twitch.tv/console/apps",
+          { status: res.status },
+        );
       }
       lastError = new NetworkError(`Twitch token endpoint returned ${res.status}`, { status: res.status });
     }
@@ -270,4 +269,15 @@ export class TokenProvider {
           { cause: lastError },
         );
   }
+}
+
+/** The message of Twitch's error, or its text. */
+function said(text: string): string {
+  try {
+    const { message } = JSON.parse(text) as { message?: unknown };
+    if (typeof message === "string") return message;
+  } catch {
+    // ignored: not Twitch's JSON
+  }
+  return text.slice(0, 200);
 }

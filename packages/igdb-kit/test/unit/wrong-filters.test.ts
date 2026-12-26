@@ -446,6 +446,25 @@ describe("the other methods", () => {
     expect(said(() => igdb.games.select(undefined))).toBe("Expected a field of Game, got undefined");
   });
 
+  test("several fields in one text, as Apicalypse writes them, are to give apart", () => {
+    const apart = 'select() takes each field apart: select("name", "cover.image_id")';
+    for (const text of ["name, cover.image_id", "name,cover.image_id;", "fields name, cover.image_id;"])
+      expect(said(() => igdb.games.select(text))).toBe(apart);
+    expect(said(() => igdb.games.select("*, cover.*"))).toBe(
+      'select() takes each field apart: select("*", "cover.*")',
+    );
+    expect(said(() => igdb.games.select("name", "id rating slug url"))).toBe(
+      'select() takes each field apart: select("id", "rating", "slug", …)',
+    );
+    expect(said(() => igdb.games.select("*").exclude("tags,slug,url"))).toBe(
+      'exclude() takes each field apart: exclude("tags", "slug", "url")',
+    );
+    // One field between blanks is a name written wrong.
+    expect(said(() => igdb.games.select("name "))).toBe(
+      'Unknown field "name " on Game. Did you mean "name"?',
+    );
+  });
+
   test("sort() takes a field of the table itself, and a direction", () => {
     expect(said(() => igdb.games.sort("cover"))).toBe(
       'Cannot sort on the relation "cover": sort on a field of Game itself, such as "name"',
@@ -458,6 +477,12 @@ describe("the other methods", () => {
     );
     expect(said(() => igdb.games.sort("rating", "DESC"))).toBe(
       'sort() takes "asc" or "desc", got the text "DESC"',
+    );
+    const apart = 'sort() takes the direction apart: sort("rating", "desc")';
+    for (const text of ["rating desc", "rating DESC;", "rating:desc", "-rating"])
+      expect(said(() => igdb.games.sort(text))).toBe(apart);
+    expect(said(() => igdb.games.sort("rating asc"))).toBe(
+      'sort() takes the direction apart: sort("rating", "asc")',
     );
   });
 
@@ -506,6 +531,19 @@ describe("the other methods", () => {
       ],
       [() => igdb.games.releases({ ...window, precision: [] }), `${precision} an empty list`],
       [() => igdb.games.releases({ ...window, platforms: ["6"] }), 'Invalid id in platforms: the text "6"'],
+      ...[undefined, 5, "", " ", { title: "Doom" }, ["Doom"]].map(
+        (input): [() => PromiseLike<unknown>, string] => [
+          () => igdb.games.match(input),
+          'match() takes a title, alone or with more: match("Doom"), match({ name: "Doom", year: 1993 })',
+        ],
+      ),
+      [() => igdb.games.findByIds(5), "Expected a list of ids, got 5"],
+      [() => igdb.games.removed("5"), 'Expected a list of ids, got the text "5"'],
+      [() => igdb.release_dates.findByGames(1942), "Expected a list of ids, got 1942"],
+      [
+        () => igdb.games.findByExternalIds(1, "730"),
+        'findByExternalIds() takes a list of ids, got the text "730"',
+      ],
       [
         () => igdb.games.match({ name: "Doom", year: "1993" }),
         'match(): year must be an integer, got the text "1993"',

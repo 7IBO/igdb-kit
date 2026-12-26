@@ -1,7 +1,7 @@
 import { Batcher, type BatcherOptions } from "./batch/batcher";
 import { type CacheStore, cacheKey, memoryCache, parseResponse, readCache, serializeResponse } from "./cache";
 import { TokenProvider, type TokenStore } from "./core/auth";
-import { IGDBError, QueryError } from "./core/errors";
+import { AuthError, IGDBError, QueryError } from "./core/errors";
 import { type Limiter, LocalLimiter, type LocalLimiterOptions, sharedLimiter } from "./core/limiter";
 import { blocksOf, ONE_ROW, reportRequest, Transport, type TransportHooks } from "./core/transport";
 import { isAnswer } from "./core/util";
@@ -207,8 +207,8 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    * players and reviews had not been computed again since 25 November when checked on 23 December
    * 2026.
    */
-  popularitySnapshot(
-    options?: PopularitySnapshotOptions,
+  popularitySnapshot<V extends number, W extends number>(
+    options?: PopularitySnapshotOptions<V, W>,
   ): AsyncGenerator<PopularitySnapshotRow[], void, undefined>;
   /**
    * Sends a raw Apicalypse body to a path (`games`, `games/count`, `multiquery`). With `withCount:
@@ -332,6 +332,7 @@ export const forwardKey: unique symbol = Symbol.for("igdb-kit.forward");
  * ```
  */
 export function createIGDB(options: IGDBClientOptions): IGDBClient {
+  if (!options) throw missingKey({}); // no TypeError in a file that is not type-checked
   const transport = options.proxyUrl === undefined ? directTransport(options) : proxyTransport(options);
   const batcher = new Batcher((path, body, sendOptions) => transport.send(path, body, sendOptions), {
     ...options,
@@ -471,10 +472,15 @@ function directTransport(options: IGDBServerClientOptions): Transport {
         "Pass proxyUrl to go through your own proxy (see igdb-kit/proxy).",
     );
   }
+  // A key read from a file or a command often ends with a line break, which Twitch refuses.
+  const clientId = options.clientId?.trim();
+  const clientSecret = options.clientSecret?.trim();
+  const accessToken = options.accessToken?.trim();
+  if (!clientId || !(clientSecret || accessToken)) throw missingKey(options);
   const tokens = new TokenProvider({
-    clientId: options.clientId,
-    clientSecret: options.clientSecret,
-    accessToken: options.accessToken,
+    clientId,
+    clientSecret,
+    accessToken,
     store: options.tokenStore,
     fetch: options.fetch,
     onTokenRefresh: options.hooks?.onTokenRefresh,
@@ -482,15 +488,29 @@ function directTransport(options: IGDBServerClientOptions): Transport {
     onAuthError: options.hooks?.onAuthError,
   });
   return new Transport({
-    clientId: options.clientId,
+    clientId,
     tokens,
-    limiter: limiterFor(options.clientId, options.limiter),
+    limiter: limiterFor(clientId, options.limiter),
     fetch: options.fetch,
     baseUrl: options.baseUrl,
     retryTimeoutMs: options.retryTimeoutMs,
     attemptTimeoutMs: options.attemptTimeoutMs,
     hooks: options.hooks,
   });
+}
+
+/** What the key lacks: said when the client is created, not by Twitch at the first query. */
+function missingKey(options: Partial<IGDBServerClientOptions>): AuthError {
+  const secret = "accessToken" in options && !("clientSecret" in options) ? "accessToken" : "clientSecret";
+  const missing = [
+    options.clientId?.trim() ? [] : "clientId",
+    options.clientSecret?.trim() || options.accessToken?.trim() ? [] : secret,
+  ].flat();
+  return new AuthError(
+    `createIGDB() got no ${missing.join(" and no ")}. Are the environment variables set where this code runs? ` +
+      "Node.js reads a .env file only with --env-file=.env. " +
+      "How to get a key: https://igdb-kit.7ibo.dev/guides/raw-api#get-a-key",
+  );
 }
 
 function proxyTransport(options: IGDBProxyClientOptions): Transport {

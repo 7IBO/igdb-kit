@@ -1,4 +1,5 @@
 import { QueryError } from "../core/errors";
+import { DAY_MS } from "../core/util";
 import { type EndpointName, entities } from "../generated/schema";
 import { type ExecuteOptions, MAX_LIMIT, type Query, toId } from "../query/query";
 import type { Prettify } from "../query/types";
@@ -46,7 +47,7 @@ export const REFERENCE_ENDPOINTS: ReadonlySet<EndpointName> = new Set<EndpointNa
 ]);
 
 /** How long `expand()` keeps a reference endpoint when its query sets no `cache()`: a day. */
-export const REFERENCE_TTL_MS = 24 * 3600_000;
+export const REFERENCE_TTL_MS: number = DAY_MS;
 
 /** Keys of `T` holding ids (a number or an array of numbers), which `expand()` can replace. */
 export type IdKeys<T> = Exclude<

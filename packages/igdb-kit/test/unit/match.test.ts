@@ -126,6 +126,13 @@ describe("games.match()", () => {
     expect(calls.at(-1)?.body).toBe("fields name,summary; where id = (1); limit 1;");
   });
 
+  test("a title alone is one without a platform nor a year", async () => {
+    const { igdb } = client();
+    const alone = await igdb.games.select("name").match("DARK SOULS™ III");
+    expect(alone[0]?.game).toEqual({ id: 1, name: "Dark Souls III" });
+    expect(alone).toEqual(await igdb.games.select("name").match({ name: "DARK SOULS™ III" }));
+  });
+
   test("titles asked at the same time share a request", async () => {
     const { igdb, calls } = client();
     const found = await Promise.all(

@@ -1,21 +1,28 @@
-// npm shows the README of the last version: a link that leads nowhere stays
-// there until the next one.
+// npm serves the README and the messages of the last version: a link that
+// leads nowhere stays there until the next one.
 import { expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { marked, type Tokens } from "marked";
 import sitemap from "../app/sitemap";
 import { guides } from "./guides";
 import { SITE } from "./site";
 
-const tokens = marked.lexer(readFileSync(`${import.meta.dir}/../../packages/igdb-kit/README.md`, "utf8"));
+const kit = `${import.meta.dir}/../../packages/igdb-kit`;
+const tokens = marked.lexer(readFileSync(`${kit}/README.md`, "utf8"));
 const links: string[] = [];
 marked.walkTokens(tokens, (t) => {
   if (t.type === "link") links.push(t.href);
   if (t.type === "html") links.push(t.raw);
 });
+for (const file of readdirSync(`${kit}/src`, { recursive: true, encoding: "utf8" })) {
+  if (!file.endsWith(".ts")) continue;
+  links.push(
+    ...(readFileSync(`${kit}/src/${file}`, "utf8").match(/https:\/\/igdb-kit\.7ibo\.dev[^\s"'`)\\]*/g) ?? []),
+  );
+}
 const all = (await guides()).map((g) => ({ ...g, url: g.path === "/" ? SITE : `${SITE}${g.path}` }));
 
-test("a link of the README to the docs leads to a page, and to a heading it has", async () => {
+test("a link of the README or of a message to the docs leads to a page, and to a heading it has", async () => {
   // npm and GitHub do not complete an address the same way: each one is whole.
   expect(links.filter((href) => !/^(https:\/\/|mailto:)/.test(href))).toEqual([]);
   const pages = (await sitemap()).map((p) => p.url);

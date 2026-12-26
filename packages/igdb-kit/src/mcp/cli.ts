@@ -25,8 +25,10 @@ if (command !== "mcp") {
 const clientId = process.env.TWITCH_CLIENT_ID;
 const clientSecret = process.env.TWITCH_CLIENT_SECRET;
 if (!clientId || !clientSecret) {
+  const missing = [clientId ? [] : "TWITCH_CLIENT_ID", clientSecret ? [] : "TWITCH_CLIENT_SECRET"].flat();
   process.stderr.write(
-    "igdb-kit mcp: set TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET (https://api-docs.igdb.com/#account-creation)\n",
+    `igdb-kit mcp got no ${missing.join(" and no ")}: write them in the "env" of this server, as in ` +
+      "https://igdb-kit.7ibo.dev/guides/mcp#to-read-igdb-the-mcp-server\n",
   );
   process.exit(1);
 }

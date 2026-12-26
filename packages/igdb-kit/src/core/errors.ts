@@ -95,8 +95,8 @@ export class PayloadTooLargeError extends IGDBError {
 }
 
 /**
- * Credentials are invalid or revoked, or the token was still refused after one renewal. Through
- * `proxyUrl`, the proxy's own credentials.
+ * The key is missing, invalid or revoked, or the token was still refused after one renewal. Through
+ * `proxyUrl`, the proxy's own key.
  */
 export class AuthError extends IGDBError {
   override name = "AuthError";

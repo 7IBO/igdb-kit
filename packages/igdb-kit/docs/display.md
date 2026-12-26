@@ -77,7 +77,7 @@ The query is the same for every visitor. Only `locale` changes:
 
 ## The fields to select
 
-Each function has its list of fields, to spread into `select()`: `releaseDateFields()` for `releaseDate()`. Without a field it needs, the call does not compile, and the error names the field. `companyFields()` takes the ones you want to show, such as `companyFields("name", "logo.image_id")`.
+Each function has its list of fields, to spread into `select()`: `releaseDateFields()` for `releaseDate()`. Without a field it needs, the call does not compile, and the error names the field. `companyFields()` brings the name of each company, or the fields you want to show: `companyFields("name", "logo.image_id")`.
 
 A function takes one game: for a list, `games.map((game) => releaseDate(game, { locale }))`.
 

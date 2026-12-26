@@ -27,7 +27,7 @@ Every endpoint of the client is a query. Each method gives a new query and chang
 - `sort()`: Sorts on one scalar field of this endpoint.
 - `limit()`: Number of results, 0 to 500.
 - `offset()`: Skips this many results, to read a page.
-- `cache()`: Caches the response for `ttlMs` in the client's `cache` store (memory by default), or disables caching for this query with `false`.
+- `cache()`: Caches the response for a day, or `ttlMs` milliseconds, in the client's `cache` store (memory by default).
 - `linkedBy()`: The field of this query's rows that points to games, for a view (`with`) and `findByGames()`, when it is not the endpoint's own `game` field.
 - `execute()`: Sends the query, with options for this call alone.
 - `toApicalypse()`: The Apicalypse body this query sends.
@@ -199,7 +199,7 @@ Every error of a request is an `IGDBError`, so one `catch` tells them from yours
 - `PayloadTooLargeError`: IGDB refused a size (413).
 - `QueryTimeoutError`: IGDB gave up on the query after about 27 s (408), typically a `where` on a deeply expanded field.
 - `NetworkError`: A 5xx or network failure, from IGDB or from Twitch's token endpoint, that persisted until the retry budget ran out.
-- `AuthError`: Credentials are invalid or revoked, or the token was still refused after one renewal.
+- `AuthError`: The key is missing, invalid or revoked, or the token was still refused after one renewal.
 - `TierError`: The data exists but your API access tier does not include it (403, e.g. `content_safety_*`).
 - `WebhookError`: Thrown by `parseWebhook` for a delivery that is not from IGDB or cannot be read.
 - `errorFromResponse()`: Turns an IGDB error response into a typed error.
