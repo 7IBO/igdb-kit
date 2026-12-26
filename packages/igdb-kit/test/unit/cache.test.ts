@@ -20,12 +20,14 @@ describe("cache", () => {
     Object.defineProperty(crypto, "subtle", { value: undefined, configurable: true });
     try {
       const mock = games();
-      const query = testClient(mock.fetch).games.select("name").cache(60_000);
+      const igdb = testClient(mock.fetch);
+      const query = igdb.games.select("name").cache(60_000);
       expect(await query).toEqual([{ id: 1, name: "a" }]);
       await query;
       expect(mock.calls).toHaveLength(1);
       await query.limit(3);
-      expect(mock.calls).toHaveLength(2);
+      await igdb.genres.select("name").cache(60_000);
+      expect(mock.calls).toHaveLength(3);
     } finally {
       Reflect.deleteProperty(crypto, "subtle");
     }

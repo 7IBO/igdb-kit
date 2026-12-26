@@ -1,9 +1,10 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, type Mock, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
+import ts from "typescript-5.9";
 import type { Limiter, Priority } from "../../src";
 import * as kit from "../../src";
 import * as browser from "../../src/browser";
@@ -122,6 +123,26 @@ test("a page that takes one function of igdb-kit/game gets it alone", async () =
   expect(sizes.filter(({ bytes }) => !(bytes < 1_500))).toEqual([]);
 });
 
+test("igdb-kit/game computes nothing as it loads that a page would have to keep", () => {
+  // A bundler drops an unused call only when a mark says that it does nothing else.
+  const kept: string[] = [];
+  for (const name of readdirSync(path.join(SRC, "game"))) {
+    const text = readFileSync(path.join(SRC, "game", name), "utf8");
+    const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest);
+    const look = (node: ts.Node): void => {
+      if (ts.isFunctionLike(node) || ts.isTypeNode(node)) return;
+      if ((ts.isCallExpression(node) || ts.isNewExpression(node)) && node.arguments?.length) {
+        const call = node.getFullText(file).trim();
+        if (!call.startsWith("/* @__PURE__ */")) kept.push(`${name}: ${call}`);
+        return;
+      }
+      ts.forEachChild(node, look);
+    };
+    look(file);
+  }
+  expect(kept).toEqual([]);
+});
+
 describe("The code of a method, downloaded at its first call", () => {
   /** A client that has downloaded its first files alone; `prepare` changes the later ones. */
   async function newPage(
@@ -208,7 +229,19 @@ describe("The code of a method, downloaded at its first call", () => {
     expect(asked).not.toContain(String(Date.UTC(2027, 11, 31) / 1000));
   });
 
-  test("so do the options of execute(), which can be null", async () => {
+  test("so do the objects among its options", async () => {
+    const { igdb, calls } = await newPage("select", onItsWay);
+    const select: { game: ("summary" | "storyline")[] } = { game: ["summary"] };
+    const hits = igdb.searchAll("Zelda", { kinds: ["game"], select }).execute();
+    select.game = ["storyline"];
+    arrives();
+    await hits;
+    const asked = calls.map((call) => call.body).join("\n");
+    expect(asked).toContain("summary");
+    expect(asked).not.toContain("storyline");
+  });
+
+  test("so do the options of execute()", async () => {
     const priorities: unknown[] = [];
     const limiter: Limiter = {
       acquire: async (asked) => {
@@ -224,7 +257,13 @@ describe("The code of a method, downloaded at its first call", () => {
     arrives();
     await rows;
     expect([...new Set(priorities)]).toEqual(["background"]);
-    expect(await igdb.genres.removed([1]).execute(null as never)).toHaveLength(1);
+  });
+
+  test("execute(null) is execute(), with the code on its way as with the code here", async () => {
+    const { igdb } = await newPage("null", async () => {});
+    for (const _ of ["first", "second"])
+      expect(await igdb.covers.findByGames([1]).execute(null as never)).toEqual(new Map([[1, []]]));
+    expect(await igdb.games.execute(null as never)).toEqual([]);
   });
 
   test("an object that holds itself is no trouble", async () => {
@@ -326,7 +365,9 @@ describe("A download that fails", () => {
     const { part, asked } = partOf(offline, offline, offline, offline, code);
     await expect(part.load(wait)).rejects.toMatchObject({
       name: "NetworkError",
-      message: expect.stringContaining("reload the page"),
+      message: expect.stringMatching(
+        /reload the page\. In a service worker, import createIGDB\(\) from igdb-kit$/,
+      ),
       cause: new TypeError("Failed to fetch"),
     });
     expect(asked).toHaveLength(4);

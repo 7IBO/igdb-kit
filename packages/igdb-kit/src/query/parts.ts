@@ -43,8 +43,8 @@ export interface Parts {
 }
 
 /**
- * @internal A task run by a function of `Parts`. It gets the arguments through `args`, so that a list or
- * an option changed after the call, while the code is on its way, changes nothing.
+ * @internal A task run by a function of `Parts`. It gets the arguments through `args`, copied while the
+ * code is on its way: a list or an option that the caller changes meanwhile changes nothing.
  */
 export function later<K extends keyof Parts, A extends unknown[], T>(
   runner: QueryRunner,
@@ -76,8 +76,8 @@ export async function* laterPages<K extends keyof Parts, A extends unknown[], T>
 }
 
 /**
- * A copy of a list, or of an object of options with the lists and the objects it holds, no deeper: the
- * items of a list are not copied, and an object can hold itself.
+ * A copy of a list, or of an object of options with the lists and the objects it holds. No deeper, as an
+ * object can hold itself: a list inside `select` of `searchAll()` stays the caller's.
  */
 function copyOf(value: unknown, deeper = true): unknown {
   if (Array.isArray(value)) return [...value];

@@ -4,7 +4,7 @@ const entry = {
   index: "src/index.ts",
   browser: "src/browser.ts",
   // Imported by nobody, so that `dist/index.js` stays a list of names. Turbopack drops what a page does
-  // not use file by file: with code beside the names, one of them would bring the whole client.
+  // not use file by file: with code beside the names, `imageUrl()` alone would weigh 8 KB more.
   exports: "src/exports.ts",
   redis: "src/redis/index.ts",
   webhooks: "src/webhooks/index.ts",

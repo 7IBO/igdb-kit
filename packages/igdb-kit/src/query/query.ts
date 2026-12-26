@@ -250,7 +250,7 @@ export abstract class Executable<T> implements Promise<T> {
    * ```
    */
   async execute(options?: ExecuteOptions): Promise<T> {
-    return this.parse(await this.runner.run(this.toRequest(), options));
+    return this.parse(await this.runner.run(this.toRequest(), options ?? {}));
   }
 
   // biome-ignore lint/suspicious/noThenProperty: queries are awaitable on purpose.

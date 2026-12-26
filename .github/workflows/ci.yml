@@ -51,6 +51,8 @@ jobs:
           size=$(du -sb packages/igdb-kit/dist | cut -f1)
           echo "dist: $size bytes"
           test "$size" -lt 2500000
+          # Code beside these names would reach every page that takes one of them (tsdown.config.ts).
+          if grep -vE '^(import|export) ' packages/igdb-kit/dist/index.js; then exit 1; fi
 
   redis:
     name: Redis adapters
