@@ -174,14 +174,15 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    * Made for a search box: it finds a word being typed ("cyberpu"), one without its accents
    * ("pokemon"), a number either way ("gta 5", "witcher3"), a title in another language and a short
    * name ("tlou 2"). What answers best and is best known comes first, where IGDB returns the rows
-   * added last. A typo finds nothing. Mods, DLCs and editions are left out of the games by default,
-   * expansions stay.
+   * added last. A typo finds nothing, nor does a French "d'" or "l'" without its apostrophe ("jeanne
+   * darc"). Mods, DLCs and editions are left out of the games by default, expansions stay.
    *
    * One request, a multiquery that other queries sent at once share. One more asks IGDB's own index
    * when no single name holds every word ("zelda botw"). One more reads the hits alone when the
-   * selection is heavy (a `*`, the games of a series, more than five fields read through relations) or
-   * when `where.game` reaches two relations away. Without multiqueries, the games take four or five
-   * requests and each other kind one. An empty term gives `[]` without a request.
+   * selection is heavy (a `*`, the games of a series, or fields that cross more than five relations in
+   * all, two for `involved_companies.company.name`) or when `where.game` reaches two relations away.
+   * Without multiqueries, the games take four or five requests and each other kind one. An empty term
+   * gives `[]` without a request.
    */
   searchAll: SearchAll;
   /** Registers, lists and removes your app's webhooks. */

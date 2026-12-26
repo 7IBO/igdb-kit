@@ -21,7 +21,10 @@ export interface Search {
   kinds: readonly SearchKind[];
   select: Partial<Record<SearchKind, readonly string[]>>;
   limit: number;
-  /** The filter of the games: their types, their editions, and `where.game` with its names as ids. */
+  /**
+   * The filter of the games: their types, their editions, and `where.game` with its names as ids. In
+   * brackets when it is an "or": others are joined to it.
+   */
   where: string | undefined;
   /** The same as a row that points to a game says it, such as a title. */
   whereOfRows: string | undefined;
@@ -133,8 +136,8 @@ const OTHER_NAME = -1;
 /** From this `limit` on, one hit is a row whose name is the term, however little known. */
 const ROOM_FOR_EXACT = 5;
 /**
- * Fields a selection can read through relations for every row ranked, one two relations away counting
- * for two. Beyond, the hits alone are read again.
+ * Relations that a selection can cross in all for every row ranked: `involved_companies.company.name`
+ * crosses two. Beyond, the hits alone are read again.
  */
 const LIGHT = 5;
 /** Hits read again beyond `limit`, when some may not pass `where.game`. */

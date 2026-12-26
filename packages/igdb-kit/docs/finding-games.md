@@ -63,7 +63,7 @@ export async function GET(request: Request) {
 }
 ```
 
-This search takes one request, and a second one when no name holds every word, as for “zelda botw”. A selection with a `*`, or with more than five fields read through relations, adds one. Your whole app has 4 a second: call the route when the typing stops, not at each letter. An empty text gives `[]` without a request.
+This search takes one request, and a second one when no name holds every word, as for “zelda botw”. A selection with a `*` adds one, and so do fields that cross more than five relations in all: `cover.image_id` crosses one, `involved_companies.company.name` two. Your whole app has 4 a second: call the route when the typing stops, not at each letter. An empty text gives `[]` without a request.
 
 ## Ids from a store
 

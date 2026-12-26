@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
   anyAccentInOrder,
+  holdsInOrder,
+  holdsInOrderAnyAccent,
   holdsWords,
   inOrder,
   isWord,
@@ -37,6 +39,8 @@ describe("what IGDB is asked for", () => {
       ["dark 3", ['*"dark"*', '*"3"*', '*"iii"*']],
       ["dont", ['*"dont"*', '*"don_t"*']],
       ["its", ['"its"*', '*" its"*', '*"-its"*']],
+      ["well", ['*"well"*']], // "we_ll" has no three letters in a row to look up
+      ["well done", ['*"well"*', '*"we_ll"*', '*"done"*', '*"don_"*']],
       ["idle this", ['*"idle"*', '*"_dle"*', '*"idl_"*', '*"this"*', '*"thi_s"*']],
       ["is it", ['"is"*', '*" is"*', '*"-is"*', '"it"*', '*" it"*', '*"-it"*']],
       ["its time", ['*"its"*', '*"it_s"*', '*"time"*', '*"tim_"*']],
@@ -46,6 +50,12 @@ describe("what IGDB is asked for", () => {
       ["dark3", ['*"dark3"*', '*"d_rk3"*', '*"dark%3"*', '*"dark%iii"*']],
     ] as const)
       expect([text, patterns(text)]).toEqual([text, [...expected]]);
+  });
+
+  test("titles that hold the words in order, one typed twice once", () => {
+    const words = wordsOf("the evil within the house");
+    expect(holdsInOrder(words)).toBe('name ~ *"the%evil%within%house"*');
+    expect(holdsInOrderAnyAccent(words)).toBe('name ~ *"th_%_v__%w_th__%h____"*');
   });
 
   test("names in the order of the words", () => {
@@ -112,6 +122,7 @@ describe("the names that answer a typed text", () => {
       ["chrono c", "Chrono Trigger"], // "c" is not the start of the "chrono" already found
       ["star stars", "Star Wars"],
       ["x men wolverine", "Wolverine of Men"],
+      ["x wing x", "Xenon Wing"], // "x" is whole where it is not the last word
       ["hunt 2", "2077: The Hunt"],
       ["zelda", "Grizelda"],
       ["wicther", "The Witcher"],

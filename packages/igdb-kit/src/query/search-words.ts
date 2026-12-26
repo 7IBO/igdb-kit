@@ -40,12 +40,12 @@ export function wordsOf(term: string): string[] {
  * lets a few others through: "maria" for "mario". In a pattern, `_` is any one character.
  */
 export function holdsWords(words: readonly string[]): string {
-  const different = [...new Set(words)];
+  const each = different(words);
   // Words this short stand inside others: "it" in "city". A longer word beside them narrows enough.
-  const short = different.every((word) => word.length <= LOOKED_UP && !otherScript(word));
-  return sent(different)
+  const short = each.every((word) => word.length <= LOOKED_UP && !otherScript(word));
+  return sent(each)
     .map((word) => {
-      const patterns = spellings(word, different.length > 1).flatMap((spelling) =>
+      const patterns = spellings(word, each.length > 1).flatMap((spelling) =>
         short
           ? [`${literal(spelling)}*`, `*${literal(` ${spelling}`)}*`, `*${literal(`-${spelling}`)}*`]
           : [`*${literal(spelling)}*`],
@@ -62,6 +62,9 @@ export function isWord(word: string): string {
   );
   return `(${names.join(" | ")})`;
 }
+
+/** A word typed twice is looked for once: "The Legend of Zelda: The Ocarina of Time". */
+const different = (words: readonly string[]) => [...new Set(words)];
 
 /** The words as IGDB is asked for them, fewer and shorter than those of a very long text. */
 export const sent = (words: readonly string[]) =>
@@ -83,12 +86,11 @@ function spellings(word: string, among: boolean): string[] {
         found.add(`${word.slice(0, i)}_${word.slice(i + 1)}`);
     }
   }
-  if (among || word.length > LOOKED_UP) {
-    // "assassin's" for "assassins", "don't" for "dont", "it's" for "its".
-    if (/(?:..s|nt)$/.test(word)) found.add(word.replace(/.$/, "_$&"));
-    // "you're" for "youre".
-    found.add(word.replace(/^(?:i|you|we|they)(?=(?:m|re|ve|ll|d)$)/, "$&_"));
-  }
+  // "assassin's" for "assassins", "don't" for "dont", "it's" for "its", "you're" for "youre".
+  const apart = word
+    .replace(/(?<=..)s$|(?<=n)t$/, "_$&")
+    .replace(/^(?:i|you|we|they)(?=(?:m|re|ve|ll|d)$)/, "$&_");
+  if (among || apart.split("_").some((letters) => letters.length >= LOOKED_UP)) found.add(apart);
   found.add(unglued(word));
   found.add(
     unglued(word).replace(/%(\d+)$/, (end, number) => (numeralOf(number) ? `%${numeralOf(number)}` : end)),
@@ -116,12 +118,12 @@ const lettersOf = (word: string): string[] => word.match(/\P{M}\p{M}*|\p{M}+/gu)
 
 /** The filter for titles that hold the words in this order, as typed. */
 export function holdsInOrder(words: readonly string[]): string {
-  return `name ~ *${literal(inOrder(words))}*`;
+  return `name ~ *${literal(inOrder(different(words)))}*`;
 }
 
 /** The same, whatever the accents: "pokemon ecarlate" finds "Pokémon Écarlate". */
 export function holdsInOrderAnyAccent(words: readonly string[]): string {
-  return `name ~ *${literal(anyAccentInOrder(words))}*`;
+  return `name ~ *${literal(anyAccentInOrder(different(words)))}*`;
 }
 
 /** The words in this order in a pattern, each letter that can have an accent as any character. */
@@ -191,8 +193,7 @@ export function matcher(words: readonly string[], whole = false): (name: string)
   const add = (text: string, whole: boolean) => {
     if (asked.has(text)) return;
     const all = text.split(" ");
-    // A word typed twice is looked for once: "The Legend of Zelda: The Ocarina of Time".
-    const each = [...new Set(all)].map((word) => ({
+    const each = different(all).map((word) => ({
       word,
       // A number is whole, and so is a letter alone, but for one being typed: "witcher wild h".
       whole: isNumber(word) || (/^\D$/.test(word) && (whole || all.indexOf(word) < all.length - 1)),

@@ -1556,8 +1556,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * them; `sort`, `search` and `offset` throw. One request, which other titles asked for at the same
    * time can share, and a second when no game scores 0.9. One more when the query selects other fields
    * than `name`, `game_type`, `version_parent`, `first_release_date`, `platforms` and
-   * `total_rating_count`, or when its `where` lists hundreds of ids or reaches two relations away
-   * (`g.involved_companies.company.country`).
+   * `total_rating_count`. A `where` that lists hundreds of ids, or reaches two relations away
+   * (`g.involved_companies.company.country`), is checked by a request of its own after each.
    */
   match(input: MatchInput): Task<GameMatch<R>[]> {
     return new Task(async (execute) => {

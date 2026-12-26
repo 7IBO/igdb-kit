@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { NotFoundError, QueryError } from "../../src";
+import { NotFoundError, or, QueryError } from "../../src";
 import { relationalFake as fakeIgdb, testClient } from "./helpers";
 
 type Row = Record<string, unknown> & { id: number };
@@ -33,6 +33,7 @@ const games: Row[] = [
   { id: 14, name: "Culture Shock", slug: "culture-shock", game_type: 0 },
   { id: 15, name: "Sam & Max: Save the World - Episode 1: Culture Shock", game_type: 6 },
   { id: 16, name: "Nadir", game_type: 0, platforms: [6, 48], release_dates: [105, 106] },
+  { id: 17, name: "Colony: The Return", game_type: 0, release_dates: [106] },
   { id: 998 }, // without a name
 ];
 const tables = {
@@ -43,6 +44,7 @@ const tables = {
     { id: 2, name: "Doom", game: 999 },
     { id: 3, name: "Doom", game: 998 },
     { id: 4, name: "Wiedźmin 3: Dziki Gon", game: 8 },
+    { id: 5, name: "Colony (1993) - History Edition", game: 17 },
   ],
   game_localizations: [{ id: 1, name: "ウィッチャー3 ワイルドハント", game: 8 }],
   release_dates: [
@@ -79,6 +81,7 @@ function withFilter() {
     alternative_names: [
       { id: 1, name: "ペルソナ5", game: 1 },
       { id: 2, name: "Fighter", game: 3 },
+      { id: 3, name: "Duel", game: 4 },
     ],
     game_localizations: [],
     involved_companies: [
@@ -265,6 +268,12 @@ describe("games.match()", () => {
     expect(await best("DOOM (1993) - PC")).toMatchObject({ id: 3, score: 0.95 });
     expect(await best("DOOM (1993) - Gold Edition")).toMatchObject({ id: 3, score: 0.95 });
     expect(await best("DOOM [1993] Deluxe Edition")).toMatchObject({ id: 3, score: 0.95 });
+    expect(await best("DOOM（1993）")).toMatchObject({ id: 3, score: 0.95 });
+    // Not when it is part of a title of the game: this one came out in 2016.
+    expect(await best("Colony (1993) - History Edition")).toMatchObject({ id: 17, score: 0.97 });
+    expect((await igdb.games.match({ name: "Colony (1993) - History Edition", year: 1993 }))[0]?.score).toBe(
+      0.582,
+    );
     // The caller's year is the one that counts.
     expect((await igdb.games.match({ name: "DOOM (1993)", year: 2016 }))[0]?.game.id).toBe(4);
     // `platforms` does not change the year the title names: the first one, on any platform.
@@ -348,7 +357,63 @@ describe("games.match()", () => {
     const { igdb: other, calls } = withFilter();
     const one = other.games.where("involved_companies.company.country = 392").limit(1);
     expect((await one.match({ name: "Fighter" })).map((m) => m.game.id)).toEqual([4]);
-    expect(calls).toHaveLength(3);
+    expect(calls.splice(0)).toHaveLength(4);
+    // Once the filter lets the title's game through, nothing more is asked.
+    expect(summary(await one.match({ name: "Duel" }))).toEqual([
+      { id: 4, score: 0.97, matched: "alternative_name", title: "Duel" },
+    ]);
+    expect(calls).toHaveLength(2);
+  });
+
+  test('a filter with an "or" keeps to the games that have the words', async () => {
+    // Better known games of one of the platforms, more than a request returns.
+    const others = Array.from({ length: 60 }, (_, i) => ({
+      id: 100 + i,
+      name: `Someone Else ${i}`,
+      game_type: 0,
+      platforms: [14],
+      total_rating_count: 1000 + i,
+    }));
+    const lisa = { id: 1, name: "Lisa: The Painful", game_type: 0, platforms: [6], total_rating_count: 90 };
+    const titles = [{ id: 1, name: "Lisa der Schmerz", game: 1 }];
+    const fake = fakeIgdb({
+      games: [...others, lisa],
+      alternative_names: [
+        ...others.map(({ id, name }) => ({ id: id + 1000, name: `Other ${name}`, game: id })),
+        ...titles,
+      ],
+      game_localizations: [],
+    });
+    const igdb = testClient(fake.fetch, { batchWindowMs: 20 });
+    const onEither = igdb.games.where((g) => or(g.platforms.any(6), g.platforms.any(14)));
+    expect((await onEither.match({ name: "LISA" })).map((m) => m.game.id)).toEqual([1]);
+    expect((await onEither.match({ name: "Schmerz" })).map((m) => m.title)).toEqual(["Lisa der Schmerz"]);
+  });
+
+  test("no more games than the limit, and no more read", async () => {
+    const { igdb, calls } = client();
+    const named = await igdb.games.select("name").limit(1).match({ name: "Doom" });
+    expect(named.map((m) => m.game)).toEqual([{ id: 4, name: "Doom" }]);
+    const first = igdb.games.select("name", "summary").limit(1);
+    expect((await first.match({ name: "Doom" })).map((m) => m.game.id)).toEqual([4]);
+    expect(calls.at(-1)?.body).toContain("where id = (4);");
+    // With a filter that the last read applies, others are read in case it refuses the first.
+    const ids = [3, 4, 5, 16, ...Array.from({ length: 500 }, (_, i) => 1000 + i)];
+    const owned = first.where((g) => g.id.in(...ids));
+    expect((await owned.match({ name: "Doom" })).map((m) => m.game.id)).toEqual([4]);
+    // None is surely the one: the mod has no date.
+    expect((await owned.match({ name: "Doom", year: 1970 })).map((m) => m.game.id)).toEqual([5]);
+  });
+
+  test("excluded fields are left out by IGDB, in a read of its own", async () => {
+    const { igdb, calls } = client();
+    await igdb.games.select("name", "platforms").exclude("platforms").match({ name: "Doom" });
+    expect(calls.at(-1)?.body).toContain("exclude platforms;");
+  });
+
+  test("an empty filter is none", async () => {
+    const { igdb } = client();
+    expect((await igdb.games.where("").match({ name: "Nadir" })).map((m) => m.game.id)).toEqual([16]);
   });
 
   test("a long filter is asked of the best candidates alone", async () => {
@@ -356,7 +421,11 @@ describe("games.match()", () => {
     const owned = [2, ...Array.from({ length: 500 }, (_, i) => 1000 + i)];
     const found = await igdb.games.where((g) => g.id.in(...owned)).match({ name: "Persona 5 Royal" });
     expect(found.map((m) => m.game.id)).toEqual([2]);
-    expect(calls.map(({ body }) => body.includes("1499"))).toEqual([false, true]);
+    expect(calls.splice(0).map(({ body }) => body.includes("1499"))).toEqual([false, true]);
+    // The title's own game is not one of them: those that look like it are, and are looked for.
+    const others = await igdb.games.where((g) => g.id.in(...owned)).match({ name: "Persona 5" });
+    expect(summary(others)).toEqual([{ id: 2, score: 0.663, matched: "name", title: "Persona 5 Royal" }]);
+    expect(calls.map(({ body }) => body.includes("1499"))).toEqual([false, true, false, true]);
   });
 
   test("rejects bad input", async () => {
