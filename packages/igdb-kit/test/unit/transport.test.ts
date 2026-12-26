@@ -1,7 +1,9 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import {
   AuthError,
+  createIGDB,
   IGDBError,
+  type IGDBProxyClientOptions,
   type Limiter,
   LocalLimiter,
   memoryTokenStore,
@@ -221,6 +223,27 @@ describe("transport", () => {
     }
   });
 
+  test("a limiter that fails is asked again after a pause of the request's own", async () => {
+    const mock = mockFetch(() => Response.json([{ id: 1 }]));
+    const delays: number[] = [];
+    let left = 2;
+    const limiter: Limiter = {
+      async acquire() {
+        if (left-- > 0) throw new NetworkError("The queue cannot be reached");
+        return () => {};
+      },
+      reportRateLimited() {},
+    };
+    const random = spyOn(Math, "random").mockReturnValue(0);
+    try {
+      const hooks = { onRetry: ({ delayMs }: { delayMs: number }) => delays.push(delayMs) };
+      expect(await testClient(mock.fetch, { limiter, hooks }).games.limit(1)).toEqual([{ id: 1 }]);
+    } finally {
+      random.mockRestore();
+    }
+    expect(delays).toEqual([100, 100]);
+  });
+
   test("errors name the endpoint, and a body that is not JSON is an IGDBError", async () => {
     const broken = mockFetch(() => {
       throw new TypeError("fetch failed");
@@ -250,6 +273,48 @@ describe("transport", () => {
     expect(page.message).toBe("Response of games is not JSON (text/html): <!doctype html><title>App</title>");
     expect(page).toMatchObject({ status: 200, endpoint: "games", query: "limit 1;" });
     expect(page.cause).toBeInstanceOf(SyntaxError);
+  });
+
+  test("a relative proxyUrl fails at once where no page completes it, and says so", async () => {
+    const real = globalThis.fetch;
+    const random = spyOn(Math, "random").mockReturnValue(0); // a first pause of 100 ms
+    let asked = 0;
+    const failing = (async () => {
+      asked++;
+      throw new TypeError("Failed to parse URL");
+    }) as unknown as typeof globalThis.fetch;
+    const failure = async (options: IGDBProxyClientOptions) => {
+      asked = 0;
+      const query = createIGDB({ retryTimeoutMs: 200, ...options }).games.limit(1);
+      return await query.catch((e) => e);
+    };
+    try {
+      globalThis.fetch = failing;
+      for (const proxyUrl of ["/api/igdb", ""]) {
+        const error = await failure({ proxyUrl });
+        expect(error).toBeInstanceOf(IGDBError);
+        expect(error).not.toBeInstanceOf(NetworkError);
+        expect((error as Error).message).toBe(
+          `proxyUrl is "${proxyUrl}", which only a page can complete. On a server, give the whole address, or use ` +
+            "a client made with clientId and clientSecret",
+        );
+        expect(error).toMatchObject({ endpoint: "games", query: "limit 1;" });
+        expect(asked).toBe(1);
+      }
+      // A whole address can fail for a while, and an app's own fetch can complete a relative one.
+      expect(await failure({ proxyUrl: "https://app.example/api/igdb" })).toBeInstanceOf(NetworkError);
+      expect(asked).toBeGreaterThan(1);
+      expect(await failure({ proxyUrl: "/api/igdb/own", fetch: failing })).toBeInstanceOf(NetworkError);
+      expect(asked).toBeGreaterThan(1);
+      // In a page.
+      const request = spyOn(globalThis, "Request").mockImplementation((() => ({})) as never);
+      expect(await failure({ proxyUrl: "/api/igdb/page" })).toBeInstanceOf(NetworkError);
+      request.mockRestore();
+      expect(asked).toBeGreaterThan(1);
+    } finally {
+      globalThis.fetch = real;
+      random.mockRestore();
+    }
   });
 
   test("400 and 413 are not retried", async () => {

@@ -1,6 +1,5 @@
 import { describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { AuthError, createIGDB, memoryTokenStore, NetworkError } from "../../src";
-import { TokenProvider } from "../../src/core/auth";
 import { sharedLimiter } from "../../src/core/limiter";
 import { apicalypseError, mockFetch, testClient } from "./helpers";
 
@@ -260,31 +259,117 @@ describe("the key", () => {
 });
 
 describe("tokens", () => {
-  test("a try of the token request that gets no answer in time is given up, and the request fails after 4", async () => {
+  /** Twitch not answering its first `silent` requests, and when each of them left. */
+  const silentTwitch = (silent: number) => {
+    const asked: number[] = [];
+    const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      if (!String(input).startsWith("https://id.twitch.tv")) return Response.json([{ id: 1 }]);
+      if (asked.push(Date.now()) > silent) return Response.json({ access_token: "t", expires_in: 5_000_000 });
+      return new Promise<Response>((_, reject) =>
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true }),
+      );
+    }) as typeof globalThis.fetch;
+    return { fetch, asked };
+  };
+
+  test("a silent Twitch is given up for as long as IGDB is, then the request fails", async () => {
     const random = spyOn(Math, "random").mockReturnValue(0); // no wait between tries
     try {
-      const signals: (AbortSignal | null | undefined)[] = [];
-      let answerFrom = 2;
-      const fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
-        signals.push(init?.signal);
-        if (signals.length >= answerFrom)
-          return Response.json({ access_token: "late", expires_in: 5_000_000 });
-        return new Promise<Response>((_, reject) =>
-          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true }),
-        );
-      }) as typeof globalThis.fetch;
-      const options = { clientId: "id", clientSecret: "secret", fetch, timeoutMs: 50 };
-      expect(await new TokenProvider(options).getToken()).toBe("late");
-      expect(signals.map((signal) => signal?.aborted)).toEqual([true, false]);
-
-      answerFrom = Number.POSITIVE_INFINITY;
-      const error = await new TokenProvider(options).getToken().catch((e) => e);
+      const options = { attemptTimeoutMs: 100, retryTimeoutMs: 170 };
+      const back = silentTwitch(1);
+      expect(await testClient(back.fetch, options).games.limit(1)).toEqual([{ id: 1 }]);
+      expect(back.asked).toHaveLength(2);
+      const gone = silentTwitch(Number.POSITIVE_INFINITY);
+      const error = await testClient(gone.fetch, options)
+        .games.limit(1)
+        .catch((e) => e);
       expect(error).toBeInstanceOf(NetworkError);
-      expect(error.message).toStartWith("Could not obtain a Twitch token: ");
-      expect(signals).toHaveLength(6);
+      expect(error).toMatchObject({ endpoint: "games", query: "limit 1;" });
+      expect((error as Error).message).toStartWith("Could not obtain a Twitch token: ");
+      // 100 ms, then the 170 ms of the budget: two more tries start in them.
+      expect(gone.asked).toHaveLength(3);
+      // Without a budget, one.
+      const once = silentTwitch(Number.POSITIVE_INFINITY);
+      const igdb = testClient(once.fetch, { attemptTimeoutMs: 20, retryTimeoutMs: 0 });
+      await expect(igdb.games.limit(1).execute()).rejects.toBeInstanceOf(NetworkError);
+      expect(once.asked).toHaveLength(1);
     } finally {
       random.mockRestore();
     }
+  });
+
+  test("Twitch is waited for 10 s at most, less when IGDB is", async () => {
+    const timeout = spyOn(AbortSignal, "timeout");
+    try {
+      for (const [attemptTimeoutMs, wait] of [
+        [undefined, 10_000],
+        [60_000, 10_000],
+        [5_000, 5_000],
+      ] as const) {
+        timeout.mockClear();
+        await testClient(twitch(() => 200).fetch, { attemptTimeoutMs }).games.limit(1);
+        expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([wait, attemptTimeoutMs ?? 45_000]);
+      }
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
+  test("the requests that wait for a token share one try, and the pause after it", async () => {
+    const random = spyOn(Math, "random").mockReturnValue(0.2); // a pause of 100 ms, then 200
+    try {
+      let failures = 2;
+      const asked: number[] = [];
+      const fetch = (async (input: string | URL | Request) => {
+        if (!String(input).startsWith("https://id.twitch.tv")) return Response.json([{ id: 1 }]);
+        asked.push(Date.now());
+        return failures-- > 0
+          ? new Response("", { status: 503 })
+          : Response.json({ access_token: "t", expires_in: 5_000_000 });
+      }) as typeof globalThis.fetch;
+      const igdb = testClient(fetch, { autoBatch: false });
+      // One every 20 ms, before, during and after the pauses.
+      const visitors = Array.from({ length: 12 }, async (_, i) => {
+        await new Promise((resolve) => setTimeout(resolve, i * 20));
+        return igdb.games.limit(i + 1).execute();
+      });
+      expect(await Promise.all(visitors)).toHaveLength(12);
+      expect(asked).toHaveLength(3);
+      const [first, second, third] = asked as [number, number, number];
+      expect(second - first).toBeGreaterThanOrEqual(99);
+      expect(third - second).toBeGreaterThanOrEqual(199);
+    } finally {
+      random.mockRestore();
+    }
+  });
+
+  test("the pause between two tries stops growing, so that Twitch is found again soon", async () => {
+    const random = spyOn(Math, "random").mockReturnValue(0.01); // a hundredth of 500, 1,000, 2,000, 3,000...
+    try {
+      const pauses: number[] = [];
+      const igdb = testClient(twitch(() => 503).fetch, {
+        retryTimeoutMs: 250,
+        hooks: { onRetry: ({ delayMs }) => pauses.push(delayMs) },
+      });
+      await expect(igdb.games.limit(1).execute()).rejects.toBeInstanceOf(NetworkError);
+      expect(pauses.length).toBeGreaterThan(5);
+      expect(pauses[0]).toBeLessThanOrEqual(5);
+      expect(Math.max(...pauses)).toBeGreaterThan(20);
+      expect(Math.max(...pauses)).toBeLessThanOrEqual(30);
+    } finally {
+      random.mockRestore();
+    }
+  });
+
+  test("a process that holds the lock of the token is waited for no longer than Twitch", async () => {
+    const { fetch, calls } = twitch(() => 200);
+    let asked = 0;
+    const tokenStore = { ...memoryTokenStore(), lock: async () => void asked++ };
+    const start = Date.now();
+    await testClient(fetch, { tokenStore: tokenStore as never, attemptTimeoutMs: 500 }).games.limit(1);
+    expect(Date.now() - start).toBeLessThan(1_500);
+    expect(asked).toBeGreaterThan(1);
+    expect(calls.tokens).toBe(1);
   });
 
   test("a renewal ahead of expiry that fails waits 1 min, then 2, and is reported to hooks.onRetry", async () => {
@@ -406,7 +491,7 @@ describe("tokens", () => {
   });
 
   test("a token request that fails is retried like IGDB, then rejects each query with its endpoint and query", async () => {
-    const random = spyOn(Math, "random").mockReturnValue(0); // no wait between tries
+    const random = spyOn(Math, "random").mockReturnValue(0.01); // pauses of 5 ms, then 10, 20 and 30
     try {
       for (const [answer, type, retried] of [
         [() => Promise.reject(new TypeError("fetch failed")), NetworkError, true],
@@ -424,7 +509,6 @@ describe("tokens", () => {
           igdb.games.limit(1).catch((e) => e),
           igdb.platforms.limit(1).catch((e) => e),
         ]);
-        // 4 tries for each request of the token, which the two queries share.
         if (retried) expect(tokens).toBeGreaterThan(4);
         else expect(tokens).toBe(1);
         expect(games).toBeInstanceOf(type);

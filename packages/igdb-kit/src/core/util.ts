@@ -64,10 +64,21 @@ export async function readBodyCapped(request: Request, maxBytes: number): Promis
 }
 
 /**
- * `error` of igdbProxy's 502 when IGDB or Twitch refuses its own credentials: the browser client
+ * `error` of igdbProxy's 503 when IGDB or Twitch refuses its own credentials: the browser client
  * throws an `AuthError` instead of retrying it.
  */
 export const PROXY_AUTH_ERROR = "proxy_credentials";
+
+/** `error` of igdbProxy once its own client has given up retrying: the browser client does not start again. */
+export const PROXY_GAVE_UP = "proxy_gave_up";
+
+/** The same when IGDB was too slow: the browser client reads a page of igdb-kit's own in halves. */
+export const PROXY_TIMED_OUT = "proxy_timed_out";
+
+/** What a query is refused for when IGDB fails on it each time and not on others, since it does not say. */
+export const failsAlone = (details: readonly { title: string; cause?: string }[]): string =>
+  `IGDB answers others and fails on this one each time (500 ${details.map((d) => d.cause ?? d.title).join("; ")}). ` +
+  "A text in a list of numbers does that, or a list on a decimal field";
 
 /** A text as an error quotes it: its first 100 letters. */
 export const quoted = (text: string): string =>

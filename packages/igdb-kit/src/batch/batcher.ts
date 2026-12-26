@@ -175,13 +175,13 @@ export class SizeEstimator {
  * Collects queries started within a short window and sends them as multiqueries, so 30 queries
  * written one by one cost 3 HTTP requests instead of 30. Also deduplicates identical queries in flight.
  *
- * IGDB fails a whole multiquery when one block is invalid (400, without naming it) and when the
- * response exceeds 10 MB (413). Both, and a 403 for a block outside the API tier, are handled by
- * splitting the batch in two and retrying each half, so only the faulty query rejects. When pages
- * of igdb-kit's own make it too long to build, they fail, for their callers to read them in halves,
- * and the other blocks are sent again. Queries using `search` are always sent alone: one search
- * block makes IGDB return an empty multiquery. Behind a proxy that refuses multiqueries, every
- * query is sent alone.
+ * IGDB fails a whole multiquery when one block is invalid (400, without naming it), when it cannot
+ * run one (500) and when the response exceeds 10 MB (413). These, and a 403 for a block outside the
+ * API tier, are handled by splitting the batch in two and retrying each half, so only the faulty
+ * query rejects. When pages of igdb-kit's own make it too long to build, they fail, for their
+ * callers to read them in halves, and the other blocks are sent again. Queries using `search` are
+ * always sent alone: one search block makes IGDB return an empty multiquery. Behind a proxy that
+ * refuses multiqueries, every query is sent alone.
  *
  * Queries for rows by id that differ by their ids alone become one, whose rows are handed back to
  * each: 60 `findById()` are one block, not 60.
@@ -566,6 +566,7 @@ export class Batcher {
         priority: urgent(group),
         signal: allAborted(group.map((entry) => entry.signal)),
         page: pageOf(group.map((entry) => entry.request)),
+        halves: true,
       });
     } catch (error) {
       if (multiqueryRefused(error)) {
@@ -588,12 +589,12 @@ export class Batcher {
       const splittable =
         error instanceof PayloadTooLargeError ||
         error instanceof TierError ||
-        (error instanceof QueryError && error.status === 400);
+        (error instanceof QueryError && (error.status === 400 || error.status === 500));
       if (!splittable) {
         for (const entry of group) fail(entry, error);
         return;
       }
-      // Isolate the faulty block (400, 403 outside the tier) or shrink the response (413): retry each half.
+      // Isolate the faulty block (400, 500, 403 outside the tier) or shrink the response (413): retry each half.
       const middle = Math.ceil(group.length / 2);
       await Promise.all([this.sendGroup(group.slice(0, middle)), this.sendGroup(group.slice(middle))]);
       return;

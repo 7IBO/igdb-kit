@@ -225,7 +225,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
   ],
   // The number of rows as well as the number of requests.
   [["limit"], ["limit()", "What IGDB allows", "Limits and errors"]],
-  [["500"], ["NetworkError", "limit()"]],
+  [["500"], ["NetworkError", "QueryError", "limit()"]],
   [["502", "503"], ["NetworkError"]],
   [
     ["empty", "empty array", "empty list", "no results", "returns nothing", "[]"],

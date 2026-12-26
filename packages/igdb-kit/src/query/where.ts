@@ -415,7 +415,7 @@ function instead(path: string, field: Field, op: string, value: unknown): string
 
 /**
  * The values given to an operator, checked against the field: IGDB's own errors do not name it, a text
- * in a list of ids is a 500, which would be sent again for 30 seconds, and `any([6, 48])` is `any(6, 48)`.
+ * in a list of ids is a 500, as when IGDB is down, and `any([6, 48])` is `any(6, 48)`.
  */
 function checked(path: string, field: Field) {
   const [type, single, plural] = HELD[field.kind];
