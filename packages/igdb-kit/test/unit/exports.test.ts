@@ -12,6 +12,7 @@ const docs = ["README.md", "functions.md", ...readdirSync(join(root, "docs")).ma
 
 const ENTRIES: Record<string, string> = {
   "igdb-kit": "src/index.ts",
+  "igdb-kit/browser": "src/browser.ts",
   "igdb-kit/game": "src/game/index.ts",
   "igdb-kit/i18n": "src/i18n/index.ts",
   "igdb-kit/webhooks": "src/webhooks/index.ts",

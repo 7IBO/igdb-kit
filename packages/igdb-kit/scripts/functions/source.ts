@@ -8,6 +8,7 @@ import ts from "typescript-5.9";
 export const SRC = fileURLToPath(new URL("../../src/", import.meta.url)).replaceAll("\\", "/");
 export const ENTRIES: Record<string, string> = {
   "igdb-kit": "index.ts",
+  "igdb-kit/browser": "browser.ts",
   "igdb-kit/game": "game/index.ts",
   "igdb-kit/i18n": "i18n/index.ts",
   "igdb-kit/redis": "redis/index.ts",

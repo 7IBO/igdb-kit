@@ -93,7 +93,7 @@ export async function idsOfNames(
 ): Promise<Pick<QueryState, "where" | "lookups">> {
   const { where, lookups } = games.state;
   if (where === undefined || !lookups?.length) return { where };
-  const { namesToIds } = await runner.load(() => import("./lookups"), execute.signal);
+  const { namesToIds } = runner.part("lookups") ?? (await runner.load("lookups", execute.signal));
   return { where: await namesToIds(where, lookups, runner, execute), lookups: undefined };
 }
 

@@ -81,12 +81,12 @@ export const POST = igdbProxy({
 
 ```ts
 // lib/browser.ts
-import { createIGDB } from "igdb-kit";
+import { createIGDB } from "igdb-kit/browser";
 
 export const igdb = createIGDB({ proxyUrl: "/api/igdb" });
 ```
 
-A page starts with about 30 KB of igdb-kit, compressed. The code of `match()`, `searchAll()`, `popular()` and most methods that send several requests comes at their first call.
+`igdb-kit/browser` is `igdb-kit` for a page: it starts with about 30 KB of code, compressed, instead of 50. Import `imageUrl()` or `Platform` from it too. The code of `match()`, `searchAll()`, `popular()` and most methods that send several requests comes at their first call. It can be gone when your site changed after the page was opened: the call then throws a `NetworkError`, and a reload cures it. A site built in one file, or a service worker, keeps `igdb-kit`.
 
 Anyone who finds this address can query IGDB with your key: `endpoints` and `maxLimit` bound what they ask, and `authorize` refuses a request, such as one without a session. To call `searchAll(text, { kinds: ["game"] })` in the browser, let through `games`, `alternative_names`, `game_localizations` and `search`. With a `maxLimit` under 500, a search reads its answers in several pages: leave it out for a search box.
 

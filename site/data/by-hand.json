@@ -87,7 +87,7 @@
     "own": "in one request"
   },
   "search-typed": {
-    "key": "de2c896ad405",
+    "key": "050789f0cee7",
     "sent": [
       {
         "path": "games",
@@ -113,7 +113,7 @@
     "own": "in one request"
   },
   "search-zelda": {
-    "key": "30c00656108b",
+    "key": "611abca17b26",
     "sent": [
       {
         "path": "games",
@@ -159,7 +159,7 @@
     "apart": true
   },
   "match": {
-    "key": "d300df8bef16",
+    "key": "b972c31e2eb4",
     "sent": [
       {
         "path": "games",
@@ -181,7 +181,7 @@
     "own": "in one request"
   },
   "match-psn": {
-    "key": "7d85916abcc1",
+    "key": "4594859dfb66",
     "sent": [
       {
         "path": "games",
@@ -203,18 +203,18 @@
     "own": "in one request"
   },
   "popular": {
-    "key": "f534cb928f34",
+    "key": "6b37d55a4b4a",
     "sent": [],
     "apart": true
   },
   "awaited": {
-    "key": "b7362dcaaa90"
+    "key": "a793b7287293"
   },
   "weighted": {
-    "key": "5a7cc52bdf0b"
+    "key": "d00b5fc4db94"
   },
   "releases": {
-    "key": "1178a0857bfe"
+    "key": "b4ea6b2c66fc"
   },
   "time-to-beat": {
     "key": "ebcb0bf5a037",
@@ -247,7 +247,7 @@
     "apart": true
   },
   "family": {
-    "key": "67b0ff40166b",
+    "key": "9fb932ba0b8e",
     "sent": [
       {
         "path": "multiquery",
@@ -257,7 +257,7 @@
     "apart": true
   },
   "catalog": {
-    "key": "17e474df721d",
+    "key": "8f1c1deda19a",
     "sent": [
       {
         "path": "collection_relations",
@@ -275,7 +275,7 @@
     "own": "one by one"
   },
   "view": {
-    "key": "6be69779a7b2",
+    "key": "5f4989fee394",
     "sent": [
       {
         "path": "multiquery",
@@ -696,7 +696,7 @@
     "own": "one by one"
   },
   "fn-NamedFilter.named": {
-    "key": "2e4c9dcdd151",
+    "key": "6f74d6461c98",
     "sent": [
       {
         "path": "games/count",
@@ -932,7 +932,7 @@
     "apart": true
   },
   "fn-Query.linkedBy": {
-    "key": "4a7f6c6a1c80",
+    "key": "a8c1c1ef5f82",
     "sent": [
       {
         "path": "multiquery",
@@ -972,18 +972,18 @@
     "apart": true
   },
   "fn-GamesQuery.popular": {
-    "key": "3ca0183143fb",
+    "key": "c49e59962472",
     "sent": [],
     "apart": true
   },
   "fn-GamesQuery.weightedPopular": {
-    "key": "2a3321336393"
+    "key": "e14dc9a39446"
   },
   "fn-GamesQuery.releases": {
-    "key": "5759d556fefe"
+    "key": "0e2e4ea20558"
   },
   "fn-GamesQuery.family": {
-    "key": "ea3ebae46d1c",
+    "key": "ab73f1090f8d",
     "sent": [
       {
         "path": "multiquery",
@@ -993,7 +993,7 @@
     "apart": true
   },
   "fn-GamesQuery.series": {
-    "key": "23b4e8bddd7c",
+    "key": "553cc4a8275d",
     "sent": [
       {
         "path": "collection_relations",
@@ -1017,7 +1017,7 @@
     "apart": true
   },
   "fn-GamesQuery.match": {
-    "key": "2a48b7e12958",
+    "key": "278a8cd3cb8b",
     "sent": [
       {
         "path": "games",
@@ -1059,7 +1059,7 @@
     "apart": true
   },
   "fn-IGDBClient.searchAll": {
-    "key": "4b8ba5da2dac",
+    "key": "ae3c8e6f3e2b",
     "sent": [
       {
         "path": "games",
@@ -1111,7 +1111,7 @@
     ]
   },
   "fn-IGDBClient.defineView": {
-    "key": "80d08c54c47a",
+    "key": "5ef6c78f05e4",
     "sent": [],
     "apart": true
   },

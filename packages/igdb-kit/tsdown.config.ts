@@ -2,6 +2,7 @@ import { defineConfig } from "tsdown";
 
 const entry = {
   index: "src/index.ts",
+  browser: "src/browser.ts",
   redis: "src/redis/index.ts",
   webhooks: "src/webhooks/index.ts",
   proxy: "src/proxy/index.ts",

@@ -1,7 +1,9 @@
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Browser } from "playwright";
 
 const row = { id: 1942, name: "The Witcher 3: Wild Hunt" };
+const src = fileURLToPath(new URL("../../packages/igdb-kit/src/", import.meta.url));
 
 /**
  * What is wrong with igdb-kit itself in a page, where it asks through a proxy.
@@ -9,23 +11,35 @@ const row = { id: 1942, name: "The Witcher 3: Wild Hunt" };
  * called as another object's method.
  */
 export async function client(browser: Browser, site: string): Promise<string[]> {
-  const entry = fileURLToPath(new URL("../../packages/igdb-kit/src/index.ts", import.meta.url));
-  const built = await Bun.build({ entrypoints: [entry], target: "browser" });
-  // The site's own policy takes no script made in the page.
-  const page = await browser.newPage({ bypassCSP: true });
-  await page.route("**/api/igdb/games", (r) => r.fulfill({ json: [row] }));
-  await page.goto(site);
-  const found = await page.evaluate(
-    async (code) => {
-      const { createIGDB } = await import(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
+  const problems: string[] = [];
+  for (const entry of ["index", "browser"]) {
+    const { outputs } = await Bun.build({
+      entrypoints: [`${src}${entry}.ts`],
+      target: "browser",
+      splitting: true,
+    });
+    const files = new Map(outputs.map((file) => [path.basename(file.path), file]));
+    // The site's own policy takes no script that is not its own.
+    const page = await browser.newPage({ bypassCSP: true });
+    await page.route("**/api/igdb/games", (r) => r.fulfill({ json: [row] }));
+    await page.route("**/kit/*", async (r) => {
+      const file = files.get(path.basename(r.request().url()));
+      await r.fulfill({ contentType: "text/javascript", body: await file?.text() });
+    });
+    await page.goto(site);
+    const found = await page.evaluate(async (file) => {
+      const { createIGDB } = await import(file);
       const igdb = createIGDB({ proxyUrl: "/api/igdb", retryTimeoutMs: 0 });
-      return igdb.games
-        .select("name")
-        .findById(1942)
-        .then((game: { name: string } | null) => game?.name, String);
-    },
-    await (built.outputs[0] as Blob).text(),
-  );
-  await page.close();
-  return found === row.name ? [] : [`igdb-kit in a browser: ${found}`];
+      try {
+        const game = await igdb.games.select("name").findById(1942);
+        // The code of removed() comes at this call, in `igdb-kit/browser`.
+        return `${game?.name}, ${(await igdb.games.removed([1942])).length} removed`;
+      } catch (error) {
+        return String(error);
+      }
+    }, `/kit/${entry}.js`);
+    await page.close();
+    if (found !== `${row.name}, 0 removed`) problems.push(`igdb-kit's ${entry} in a browser: ${found}`);
+  }
+  return problems;
 }

@@ -30,7 +30,7 @@ Every query has `findBy()`. `QueryOf<"release_dates">` names the type of an endp
 - A method that returns an endpoint's rows is on that endpoint, even when it reads others along the way: `igdb.games.popular()`, `igdb.release_dates.findByGames()`.
 - The rest is on the client: `igdb.batch()`, `igdb.searchAll()`, `igdb.expand()`, `igdb.popularitySnapshot()`.
 - Functions that send no request are in `igdb-kit/game`. Those over the rows of a client method sit beside it in `igdb-kit`, such as `rankChanges()` over `popularitySnapshot()`.
-- The schema as data is in `igdb-kit/schema`. Server pieces are in `igdb-kit/proxy`, `igdb-kit/redis` and `igdb-kit/webhooks`.
+- The schema as data is in `igdb-kit/schema`. Server pieces are in `igdb-kit/proxy`, `igdb-kit/redis` and `igdb-kit/webhooks`. `igdb-kit/browser` exports what `igdb-kit` does, for a page.
 
 ## Laziness
 

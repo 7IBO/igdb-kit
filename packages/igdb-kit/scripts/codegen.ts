@@ -118,7 +118,7 @@ if (process.argv.includes("--fetch")) {
 
   const { TWITCH_CLIENT_ID: clientId, TWITCH_CLIENT_SECRET: clientSecret } = process.env;
   if (!clientId || !clientSecret) throw new Error("--fetch needs TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET");
-  const { createIGDB } = await import("../src/client");
+  const { createIGDB } = await import("../src/create");
   const igdb = createIGDB({ clientId, clientSecret });
   const tables: Record<string, ReferenceRow[]> = {};
   for (const t of REFERENCE_TABLES) {

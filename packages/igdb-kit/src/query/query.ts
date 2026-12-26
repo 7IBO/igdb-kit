@@ -23,11 +23,12 @@ import {
 import { type DateInput, dateSeconds } from "./dates";
 import type { IdOf } from "./ids";
 import type { GameMatch, MatchInput } from "./match";
+import { later, laterPages, type Parts } from "./parts";
 import type { PopularityWeights, WeightedPopular, WeightedPopularOptions } from "./popularity";
 import type { CatalogGame, CatalogOptions, GameFamily, SeriesGame, SeriesOptions } from "./related";
 import type { ReleaseCalendarEntry, ReleasesOptions } from "./releases";
 import type { RemovedRow } from "./removed";
-import { later, Task } from "./task";
+import { Task } from "./task";
 import type { ExcludePath, ExcludeResult, FieldPath, ScalarKeys, SelectResult } from "./types";
 import {
   type Condition,
@@ -155,11 +156,10 @@ export interface QueryRunner {
     endpoint: EndpointName,
     fields: readonly string[],
   ): { rows: number; bytes: number; maxBytes: number };
-  /**
-   * The code of a method that few pages call, downloaded at its first call. The queries sent meanwhile
-   * wait a little for it, to share its requests.
-   */
-  load<P>(part: () => Promise<P>, signal: AbortSignal | undefined): Promise<P>;
+  /** The code of a method that has a file of its own, when it is there: always in `igdb-kit`. */
+  part<K extends keyof Parts>(name: K): Parts[K] | undefined;
+  /** Downloads it, in `igdb-kit/browser`. */
+  load<K extends keyof Parts>(name: K, signal: AbortSignal | undefined): Promise<Parts[K]>;
   /** Dictionaries whose labels `named()` also matches on reference endpoints. */
   labels?: readonly LabelDictionary[] | undefined;
 }
@@ -807,10 +807,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     field: (F & LinkField<Endpoints[N]>) | (F extends LinkField<Endpoints[N]> ? F : LinkField<Endpoints[N]>),
     ids: readonly IdOf<LinkedRow<Endpoints[N], F & keyof Endpoints[N]>>[],
   ): Task<Map<number, R[]>> {
-    return later(
-      this.runner,
-      () => import("../links/by-game"),
-      ({ findBy }, execute) => findBy<R>(this as never, field, ids, execute),
+    return later(this.runner, "byGame", [field, ids], ({ findBy }, execute, field, ids) =>
+      findBy<R>(this as never, field, ids, execute),
     );
   }
 
@@ -858,10 +856,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * Ids are checked 500 per query, batched; the query's fields and `where` are not used.
    */
   removed(ids: readonly IdOf<Endpoints[N]>[]): Task<RemovedRow[]> {
-    return later(
-      this.runner,
-      () => import("./removed"),
-      ({ removedRows }, execute) => removedRows(this.runner, this.endpoint, ids, execute),
+    return later(this.runner, "removed", [ids], ({ removedRows }, execute, ids) =>
+      removedRows(this.runner, this.endpoint, ids, execute),
     );
   }
 
@@ -1010,13 +1006,12 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
       }
       query = query.where(`updated_at >= ${dateSeconds(options.since, "since")}`);
     }
-    const { pagesByIds, pagesOfMatches } = await this.runner.load(() => import("./sync"), execute.signal);
-    if (ids === undefined) {
-      yield* pagesOfMatches<R>(query as never, this.runner, concurrency, cursorThreshold, execute);
-      return;
-    }
     const read = (some: readonly number[], proven: boolean) => query.with({ proven }).readIds(some, execute);
-    yield* pagesByIds(query as never, this.runner, ids, concurrency, read);
+    yield* laterPages(this.runner, "sync", execute.signal, [ids], ({ pagesByIds, pagesOfMatches }, ids) =>
+      ids === undefined
+        ? pagesOfMatches<R>(query as never, this.runner, concurrency, cursorThreshold, execute)
+        : pagesByIds<R>(query as never, this.runner, ids, concurrency, read),
+    );
   }
 
   /** Throws when the query sorts on anything but the id: the method reads in id order. */
@@ -1160,10 +1155,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     source: IdOf<ExternalGameSource>,
     uids: readonly (string | number)[],
   ): Task<Map<string, R>> {
-    return later(
-      this.runner,
-      () => import("./external"),
-      ({ findByExternalIds }, execute) => findByExternalIds(this, this.runner, source, uids, execute),
+    return later(this.runner, "external", [source, uids], ({ findByExternalIds }, execute, source, uids) =>
+      findByExternalIds(this, this.runner, source, uids, execute),
     );
   }
 
@@ -1199,10 +1192,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
       value: number;
     }[]
   > {
-    return later(
-      this.runner,
-      () => import("./popularity"),
-      ({ popular }, execute) => popular(this, this.runner, type, options, execute),
+    return later(this.runner, "popularity", [type, options], ({ popular }, execute, type, options) =>
+      popular(this, this.runner, type, options, execute),
     );
   }
 
@@ -1237,8 +1228,10 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
   ): Task<WeightedPopular<R>[]> {
     return later(
       this.runner,
-      () => import("./popularity"),
-      ({ weightedPopular }, execute) => weightedPopular(this, this.runner, weights, options, execute),
+      "popularity",
+      [weights, options],
+      ({ weightedPopular }, execute, weights, options) =>
+        weightedPopular(this, this.runner, weights, options, execute),
     );
   }
 
@@ -1271,10 +1264,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * longer than 2,000 characters: every date of the window is then read.
    */
   releases(options: ReleasesOptions): Task<ReleaseCalendarEntry<R>[]> {
-    return later(
-      this.runner,
-      () => import("./releases"),
-      ({ releases }, execute) => releases(this, this.runner, options, execute),
+    return later(this.runner, "releases", [options], ({ releases }, execute, options) =>
+      releases(this, this.runner, options, execute),
     );
   }
 
@@ -1298,10 +1289,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * takes more pages.
    */
   family(id: number): Task<GameFamily<R> | null> {
-    return later(
-      this.runner,
-      () => import("./related"),
-      ({ gameFamily }, execute) => gameFamily(this, this.runner, id, execute),
+    return later(this.runner, "related", [id], ({ gameFamily }, execute, id) =>
+      gameFamily(this, this.runner, id, execute),
     );
   }
 
@@ -1324,10 +1313,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * `sort`, `limit` and `offset` throw.
    */
   series(collectionId: number, options: SeriesOptions = {}): Task<SeriesGame<R>[]> {
-    return later(
-      this.runner,
-      () => import("./related"),
-      ({ seriesGames }, execute) => seriesGames(this, this.runner, collectionId, { ...options, ...execute }),
+    return later(this.runner, "related", [collectionId, options], ({ seriesGames }, execute, id, options) =>
+      seriesGames(this, this.runner, id, { ...options, ...execute }),
     );
   }
 
@@ -1353,11 +1340,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * (`changed_company_id`) keeps its own games.
    */
   catalog(companyId: number, options: CatalogOptions = {}): Task<CatalogGame<R>[]> {
-    return later(
-      this.runner,
-      () => import("./related"),
-      ({ companyCatalog }, execute) =>
-        companyCatalog(this, this.runner, companyId, { ...options, ...execute }),
+    return later(this.runner, "related", [companyId, options], ({ companyCatalog }, execute, id, options) =>
+      companyCatalog(this, this.runner, id, { ...options, ...execute }),
     );
   }
 
@@ -1392,10 +1376,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * (`g.involved_companies.company.country`), is checked by a request of its own after each.
    */
   match(input: string | MatchInput): Task<GameMatch<R>[]> {
-    return later(
-      this.runner,
-      () => import("./match"),
-      ({ matchGames }, execute) => matchGames(this, this.runner, input, execute),
+    return later(this.runner, "match", [input], ({ matchGames }, execute, input) =>
+      matchGames(this, this.runner, input, execute),
     );
   }
 }
@@ -1431,10 +1413,8 @@ export class GameLinkedQuery<N extends GameLinkedEndpoint, R = { id: number }> e
    * game: read them with `localizedCover()`.
    */
   findByGames(gameIds: readonly number[]): Task<Map<number, R[]>> {
-    return later(
-      this.runner,
-      () => import("../links/by-game"),
-      ({ findByGames }, execute) => findByGames<R>(this as never, gameIds, execute),
+    return later(this.runner, "byGame", [gameIds], ({ findByGames }, execute, ids) =>
+      findByGames<R>(this as never, ids, execute),
     );
   }
 }

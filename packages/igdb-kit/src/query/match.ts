@@ -316,6 +316,6 @@ async function platformsNamed(
   runner: QueryRunner,
   execute: ExecuteOptions,
 ): Promise<number[]> {
-  const { idsNamed } = await runner.load(() => import("./lookups"), execute.signal);
+  const { idsNamed } = runner.part("lookups") ?? (await runner.load("lookups", execute.signal));
   return idsNamed(runner, "platforms", names, execute);
 }

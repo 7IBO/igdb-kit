@@ -132,10 +132,7 @@ export const clientOn = (
     fetch: network,
   });
 
-/**
- * What an example says and asks for, whatever its comments and the order of its requests: once one of
- * them changes, it is run again on IGDB.
- */
+/** What an example says and asks for, its comments aside: once one of them changes, it is run again on IGDB. */
 export async function keyOf(name: string) {
   const code = await codeOf(name);
   const { asked, fetch } = pretend();
@@ -143,6 +140,6 @@ export async function keyOf(name: string) {
   const hand =
     BY_HAND[name]?.code ??
     (["list", "first", "count"] as const).map((returns) => fetchCode({ endpoint: "x", returns }, "x"));
-  const said = [code, hand, asked.toSorted()].join("\n").replace(/(?<!:)\/\/.*$/gm, "");
+  const said = [code, hand, asked].join("\n").replace(/(?<!:)\/\/.*$/gm, "");
   return createHash("sha256").update(said.replace(/\s+/g, "")).digest("hex").slice(0, 12);
 }

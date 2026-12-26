@@ -532,8 +532,9 @@ export async function* popularitySnapshot(
   runner: QueryRunner,
   options: PopularitySnapshotOptions,
 ): AsyncGenerator<PopularitySnapshotRow[], void, undefined> {
-  const { types: given = Object.values(PopularityType), limit, ...rest } = options;
-  const types: readonly number[] = typeof given === "number" ? [given] : given;
+  const { types: given, limit, ...rest } = options;
+  const types: readonly number[] =
+    typeof given === "number" ? [given] : (given ?? Object.values(PopularityType));
   const execute: ExecuteOptions = { ...rest, priority: rest.priority ?? "background" };
   if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) {
     throw new QueryError(`limit must be a positive integer, got ${shown(limit)}`);

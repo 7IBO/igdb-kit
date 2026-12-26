@@ -76,7 +76,7 @@ Too many requests, a failure of IGDB's servers or of the network: igdb-kit sends
 | `QueryTimeoutError` | IGDB gave up on the query after 27 seconds |
 | `PayloadTooLargeError` | The answer would pass 10 MB: `suggestedLimit` gives a `limit` that fits |
 | `RateLimitError` | IGDB still answers 429 after 30 seconds |
-| `NetworkError` | IGDB or Twitch still fails after 30 seconds |
+| `NetworkError` | IGDB or Twitch still fails after 30 seconds, or a page could not download the code of a method of [`igdb-kit/browser`](production.md#from-the-browser) |
 
 To give up sooner, pass a signal. The query then throws the signal's own error, here a `TimeoutError`:
 

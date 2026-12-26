@@ -3,7 +3,8 @@
 
 import { createRequire } from "node:module";
 import { createInterface } from "node:readline";
-import { createIGDB, type IGDBClient } from "../client";
+import type { IGDBClient } from "../client";
+import { createIGDB } from "../create";
 import { createMcpServer } from "./server";
 import { serveLines } from "./stdio";
 
