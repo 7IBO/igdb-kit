@@ -418,6 +418,20 @@ describe("tokens", () => {
     }
   });
 
+  test("an abort while the stored token is read is heard as soon as it is", async () => {
+    const { fetch } = silentTwitch(1);
+    const get = async () => {
+      await Bun.sleep(30);
+      return null;
+    };
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(new Error("stop")), 10);
+    const igdb = testClient(fetch, { tokenStore: { ...memoryTokenStore(), get }, attemptTimeoutMs: 1_000 });
+    const start = Date.now();
+    await expect(igdb.raw("games", "limit 1;", { signal: controller.signal })).rejects.toThrow("stop");
+    expect(Date.now() - start).toBeLessThan(500);
+  });
+
   test("a signal keeps nothing of the requests it was given to", async () => {
     const random = spyOn(Math, "random").mockReturnValue(0.02);
     try {
@@ -516,6 +530,18 @@ describe("tokens", () => {
     expect(Date.now() - start).toBeLessThan(1_500);
     expect(asked).toBeGreaterThan(1);
     expect(calls.tokens).toBe(1);
+  });
+
+  test("the token of the process that holds the lock is taken as soon as it is stored", async () => {
+    const { fetch, calls } = twitch(() => 200);
+    const memory = memoryTokenStore();
+    // The other process still holds the lock.
+    const tokenStore = { ...memory, lock: async () => null };
+    setTimeout(() => memory.set({ token: "theirs", expiresAt: Date.now() + 5_000_000 }), 100);
+    const start = Date.now();
+    await testClient(fetch, { tokenStore: tokenStore as never, attemptTimeoutMs: 2_000 }).games.limit(1);
+    expect(Date.now() - start).toBeLessThan(1_000);
+    expect(calls.tokens).toBe(0);
   });
 
   test("a renewal ahead of expiry that fails waits 1 min, then 2, and is reported to hooks.onRetry", async () => {

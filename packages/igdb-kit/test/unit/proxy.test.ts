@@ -475,17 +475,21 @@ describe("browser client through igdbProxy", () => {
   });
 
   test("cacheTtlMs does not keep one row, which says whether IGDB is up", async () => {
-    const { api, browser } = setup({ cacheTtlMs: 60_000 });
-    await browser.raw("games", "limit 1;");
-    await browser.raw("games", "limit 1;");
-    expect(api.calls).toHaveLength(2);
+    for (const row of ["limit 1;", 'search "mario"; limit 1;']) {
+      const { api, browser } = setup({ cacheTtlMs: 60_000 });
+      await browser.raw("games", row);
+      await browser.raw("games", row);
+      expect(api.calls).toHaveLength(2);
+    }
   });
 
   test("cacheTtlMs does not keep an answer that is not IGDB's", async () => {
     let down = true;
     const api = mockFetch(() => Response.json(down ? { message: "maintenance" } : [{ id: 1 }]));
     const { browser } = setup({ cacheTtlMs: 60_000 }, { api });
-    await expect(browser.games.findById(1).execute()).rejects.toThrow("Response of games is not a list");
+    await expect(browser.games.findById(1).execute()).rejects.toThrow(
+      "a 200 that is not an answer of IGDB's",
+    );
     down = false;
     expect(await browser.games.findById(1)).toEqual({ id: 1 });
   });
@@ -621,8 +625,8 @@ describe("igdbProxy requests", () => {
     const refused = (status: number, title: string) => () => apicalypseError(status, title, "Why");
     const unreached = { message: "The proxy could not reach IGDB", error: "proxy_gave_up" };
     const undecided =
-      "Internal Server Error: Unexpected Server Error. IGDB is down, or the query holds a value it cannot " +
-      "read: a text in a list of numbers, or a list on a decimal field";
+      "IGDB is down, or the query holds a value it cannot read: a text in a list of numbers, or a list on a " +
+      "decimal field";
     for (const [igdb, status, body] of [
       [down(503), 503, unreached],
       [down(504), 503, unreached],
@@ -657,11 +661,23 @@ describe("igdbProxy requests", () => {
       return [res.status, await res.json()];
     };
     const page = (status: number) => ({ fetch: mockFetch(() => new Response(inside, { status })).fetch });
+    const json = (status: number, body: unknown) => ({
+      fetch: mockFetch(() => Response.json(body, { status })).fetch,
+    });
     const not = (status: number) => `The proxy got a ${status} that is not an answer of IGDB's`;
     expect(await answer(page(200))).toEqual([503, { message: not(200), error: "proxy_gave_up" }]);
     expect(await answer(page(404))).toEqual([404, { message: not(404) }]);
     const unreached = [503, { message: "The proxy could not reach IGDB", error: "proxy_gave_up" }];
     expect(await answer(page(502))).toEqual(unreached);
+    // The error of another server can look like one of IGDB's, which writes its refusals as a list.
+    const cause = "connect ECONNREFUSED 10.0.0.5:443";
+    const problem = { title: "Bad Gateway", status: 502, cause, detail: cause, instance: "/v4/games" };
+    const gaveUp = (message: string) => [503, { message, error: "proxy_gave_up" }];
+    expect(await answer(json(200, { message: cause }))).toEqual(gaveUp(not(200)));
+    expect(await answer(json(200, cause))).toEqual(gaveUp(not(200)));
+    expect(await answer(json(302, problem))).toEqual(gaveUp(not(302)));
+    expect(await answer(json(404, problem))).toEqual([404, [{ title: "Bad Gateway", status: 502 }]]);
+    expect(await answer(json(502, problem))).toEqual(gaveUp("IGDB is down"));
     const broken = async () => {
       throw new TypeError("connect ECONNREFUSED 10.0.0.5:443");
     };

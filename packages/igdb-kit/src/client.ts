@@ -3,7 +3,14 @@ import { type CacheStore, cacheKey, memoryCache, parseResponse, readCache, seria
 import { TokenProvider, type TokenStore } from "./core/auth";
 import { AuthError, IGDBError, QueryError } from "./core/errors";
 import { type Limiter, LocalLimiter, type LocalLimiterOptions, sharedLimiter } from "./core/limiter";
-import { blocksOf, ONE_ROW, reportRequest, Transport, type TransportHooks } from "./core/transport";
+import {
+  blocksOf,
+  ONE_FOUND,
+  ONE_ROW,
+  reportRequest,
+  Transport,
+  type TransportHooks,
+} from "./core/transport";
 import { isAnswer } from "./core/util";
 import { type EndpointName, endpoints, type Game, PopularityType } from "./generated/schema";
 import type { LabelDictionary } from "./i18n/types";
@@ -455,7 +462,7 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
       new Task((execute) => expand(rows, key, target, execute)),
     [forwardKey]: ((path, body, { cacheTtlMs = 0, signal }) =>
       // One row is how the client of a browser asks whether IGDB is up: a cache would say it is.
-      cached(path, body, body === ONE_ROW ? 0 : cacheTtlMs, signal, () =>
+      cached(path, body, body === ONE_ROW || body === ONE_FOUND ? 0 : cacheTtlMs, signal, () =>
         // The client of the browser sends a refused batch again in halves.
         transport.send(path, body, { signal, refusedAfter: cutAfter(path, body) }),
       )) satisfies Forward,

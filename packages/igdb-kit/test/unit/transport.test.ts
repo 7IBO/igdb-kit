@@ -319,11 +319,49 @@ describe("transport", () => {
       delete global.location;
       expect(asked).toBeGreaterThan(1);
       // The same for the address of IGDB, as given to a client of a server.
-      const server = createIGDB({ clientId: "id", accessToken: "token", baseUrl: "igdb.example/v4" });
-      expect(((await server.games.limit(1).catch((e) => e)) as Error).message).toBe(
-        'baseUrl is "igdb.example/v4", which is not a whole address: it starts with https://',
-      );
+      for (const baseUrl of ["igdb.example/v4", "igdb.example:443/v4"]) {
+        const server = createIGDB({ clientId: "id", accessToken: "token", baseUrl });
+        expect(((await server.games.limit(1).catch((e) => e)) as Error).message).toBe(
+          `baseUrl is "${baseUrl}": a whole address starts with https://, or http://`,
+        );
+      }
     } finally {
+      globalThis.fetch = real;
+      random.mockRestore();
+    }
+  });
+
+  test("an address with a port and no https:// fails at once, in a page too", async () => {
+    const real = globalThis.fetch;
+    const global = globalThis as { location?: unknown };
+    const random = spyOn(Math, "random").mockReturnValue(0); // a first pause of 100 ms
+    let asked = 0;
+    try {
+      // `localhost:` reads as a scheme that nothing can fetch.
+      globalThis.fetch = (async () => {
+        asked++;
+        throw new TypeError("fetch failed");
+      }) as unknown as typeof globalThis.fetch;
+      global.location = { href: "http://localhost:3000/" };
+      const failure = async (proxyUrl: string) =>
+        await createIGDB({ proxyUrl, retryTimeoutMs: 200 })
+          .games.limit(1)
+          .catch((e) => e);
+      const error = await failure("localhost:3000/api/igdb");
+      expect(error).toBeInstanceOf(IGDBError);
+      expect(error).not.toBeInstanceOf(NetworkError);
+      expect((error as Error).message).toBe(
+        'proxyUrl is "localhost:3000/api/igdb": a whole address starts with https://, or http://',
+      );
+      expect(asked).toBe(1);
+      for (const proxyUrl of [
+        "http://localhost:3000/api/igdb",
+        "capacitor://localhost/api/igdb",
+        "/api:igdb",
+      ])
+        expect(await failure(proxyUrl)).toBeInstanceOf(NetworkError);
+    } finally {
+      delete global.location;
       globalThis.fetch = real;
       random.mockRestore();
     }

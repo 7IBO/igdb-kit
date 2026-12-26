@@ -151,13 +151,18 @@ export class QueueFullError extends IGDBError {
  */
 const REQUEST_TOO_LARGE = /request too large|content too large|entity too large|request body/i;
 
-/** An error entry with a `title`. The server's own errors (Javalin) have an object as `details`: dropped. */
+/** An error entry with a `title`: the fields IGDB gives it, and no other. */
 function toDetail(entry: unknown): ApicalypseErrorDetail[] {
-  if (typeof entry !== "object" || entry === null) return [];
-  const detail: Record<string, unknown> = { ...entry };
-  if (typeof detail.title !== "string") return [];
-  for (const key of ["cause", "details"]) if (typeof detail[key] !== "string") delete detail[key];
-  return [detail as unknown as ApicalypseErrorDetail];
+  const { title, status, cause, details } = (entry ?? {}) as Record<string, unknown>;
+  if (typeof title !== "string") return [];
+  return [
+    {
+      title,
+      ...(typeof status === "number" ? { status } : {}),
+      ...(typeof cause === "string" ? { cause } : {}),
+      ...(typeof details === "string" ? { details } : {}),
+    } as ApicalypseErrorDetail,
+  ];
 }
 
 /**
@@ -187,9 +192,10 @@ export function errorFromResponse(
     parsed = undefined;
   }
   // Apicalypse errors come as an array; the server's own (a body over the limit, an unknown endpoint)
-  // as one object, which only names the error.
+  // as one object. Another server in between can write one too: only its name is kept apart.
   const apicalypse = Array.isArray(parsed);
-  const details = (Array.isArray(parsed) ? (parsed as unknown[]) : [parsed]).flatMap(toDetail);
+  const said = (Array.isArray(parsed) ? (parsed as unknown[]) : [parsed]).flatMap(toDetail);
+  const details = apicalypse ? said : said.map(({ title, status }) => ({ title, status }));
   const gatewayMessage =
     parsed && typeof parsed === "object" && !Array.isArray(parsed) && "message" in parsed
       ? String((parsed as { message: unknown }).message)
@@ -197,7 +203,7 @@ export function errorFromResponse(
   // What igdbProxy says of a failure of its own, which the app's user can do nothing about.
   const proxyError = (parsed as { error?: unknown } | null | undefined)?.error;
 
-  const detailText = details.map((d) => [d.title, d.cause, d.details].filter(Boolean).join(": ")).join("; ");
+  const detailText = said.map((d) => [d.title, d.cause, d.details].filter(Boolean).join(": ")).join("; ");
   // "Authorization Failure. Have you tried:" goes on in fields of its own.
   const text =
     detailText ||

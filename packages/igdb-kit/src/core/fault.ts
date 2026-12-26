@@ -31,8 +31,8 @@ export interface FaultOptions {
   /** The request is a page, read again in smaller ones. */
   page?: HalvablePage | undefined;
   /**
-   * How many failures in a row put the query at fault. Default 6. Fewer for a multiquery that is then
-   * sent again in halves: 3, and 1 for each half.
+   * How many failures in a row put the query at fault. Default 6. Given for a multiquery alone, which
+   * is then sent again in halves: 3, and 1 for each half.
    */
   refusedAfter?: number | undefined;
   /** IGDB has answered this query for other rows: no failure is its fault. */
@@ -46,22 +46,21 @@ export interface FaultOptions {
  * as any query while a part of IGDB is down, and a page too long to build times out like all of them
  * do. So the next try asks for one row instead. If IGDB answers, the page is left to its caller, and
  * the query is sent again, then refused after a few more failures. If it does not, IGDB is down: from
- * then on, a 500 is no longer held against the query.
+ * then on, a 500 is no longer held against the query. A multiquery only starts its count again: one of
+ * its queries can be at fault all the same, and to cut it refuses none.
  */
 export class Fault {
   /** The failure that can be the request's own, while the next try asks for one row. */
   doubt: NetworkError | undefined;
   /** How many times in a row IGDB has failed on the query with a 500 of its own. */
   private failures = 0;
-  /** No 500 is held against the query: IGDB has answered it before, or has failed on one row too. */
-  private cleared: boolean;
+  /** IGDB failed on the last row asked too. */
+  private down = false;
 
   constructor(
     private readonly path: string,
     private readonly options: FaultOptions,
-  ) {
-    this.cleared = options.proven === true;
-  }
+  ) {}
 
   /**
    * IGDB failed on the request, or on the row asked in its place. True when it was too long to build
@@ -73,20 +72,22 @@ export class Fault {
       // Once IGDB is back, the page will be as long to build: one row is asked for until then.
       if (this.tooLong(this.doubt)) return false;
       this.doubt = undefined;
-      this.cleared = true;
+      this.down = true;
+      this.failures = 0;
       return false;
     }
     if (this.tooLong(failure)) {
       this.doubt = failure;
       return true;
     }
-    if (this.cleared) return false;
+    const { proven, refusedAfter } = this.options;
+    if (proven || (this.down && refusedAfter === undefined)) return false;
     if (!isOwn(failure)) {
       this.failures = 0;
       return false;
     }
     this.failures++;
-    if (inTime && this.failures >= (this.options.refusedAfter ?? REFUSED_AFTER))
+    if (inTime && this.failures >= (refusedAfter ?? REFUSED_AFTER))
       throw new QueryError(`Invalid query on ${this.path}: ${failsAlone(failure.details)}`, failure);
     // The first failure is most often a passing one.
     if (this.failures > 1) this.doubt = failure;
@@ -97,12 +98,13 @@ export class Fault {
   answered(): void {
     const { doubt } = this;
     this.doubt = undefined;
+    this.down = false;
     if (doubt && this.tooLong(doubt)) throw new PageTimeoutError(doubt);
   }
 
   /** What to throw when no time is left: the failure, with both causes when nobody can tell yet. */
   undecided(failure: IGDBError): IGDBError {
-    if (this.cleared || !isOwn(failure)) return failure;
+    if (this.options.proven || this.down || !isOwn(failure)) return failure;
     return new NetworkError(`${failure.message}. ${DOWN_OR_WRONG}`, failure);
   }
 

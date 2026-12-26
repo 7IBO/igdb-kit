@@ -1,6 +1,8 @@
 import { type Forward, forwardKey, type IGDBClient } from "../client";
 import { AuthError, IGDBError, NetworkError, QueueFullError, RateLimitError } from "../core/errors";
 import {
+  DOWN_OR_WRONG,
+  isAnswer,
   MULTIQUERY_REFUSED,
   PROXY_AUTH_ERROR,
   PROXY_GAVE_UP,
@@ -114,6 +116,8 @@ export function igdbProxy(options: ProxyOptions): (request: Request) => Promise<
       checkLimits(body, maxLimit);
 
       const response = await forward(path, body, { cacheTtlMs: options.cacheTtlMs, signal: request.signal });
+      if (!isAnswer(path, response.data))
+        throw new IGDBError(`Response of ${path} is not an answer of IGDB's`, { status: 200 });
       return Response.json(response.data, {
         headers: {
           ...cors,
@@ -224,7 +228,8 @@ function corsHeaders(
  * Answers in IGDB's error format, so the browser client throws the same error classes. A failure that
  * is not the browser's has a 503: in front of the site, Cloudflare puts its own page in place of a 502
  * or a 504. `error` says that the server's client has done all it could, so that the browser's does
- * not start again. Only what IGDB says reaches the browser: another page can hold an inside address.
+ * not start again. Only what IGDB says of a refused query reaches the browser, and sentences of our
+ * own: the page of a server in between can hold an inside address.
  */
 function errorResponse(error: unknown, cors: Record<string, string> | undefined): Response {
   const answer = (status: number, body: unknown) => Response.json(body, { status, headers: { ...cors } });
@@ -241,13 +246,13 @@ function errorResponse(error: unknown, cors: Record<string, string> | undefined)
   if (error instanceof NetworkError && error.timedOut)
     return unavailable("IGDB did not answer the proxy in time", PROXY_TIMED_OUT);
   if (error instanceof NetworkError || status === undefined) {
-    const unreached = message.endsWith(TOO_LONG) ? TOO_LONG : "The proxy could not reach IGDB";
-    // The browser's client says "IGDB server error" again, with the status it gets.
-    const words = message.replace(/^IGDB server error \d+ on \S+: /, "");
-    return unavailable(details.length > 0 ? words : unreached, PROXY_GAVE_UP);
+    const known = [TOO_LONG, DOWN_OR_WRONG].find((said) => message.endsWith(said));
+    const failing = details.length > 0 ? "IGDB is down" : "The proxy could not reach IGDB";
+    return unavailable(known ?? failing, PROXY_GAVE_UP);
   }
+  const said = `The proxy got a ${status} that is not an answer of IGDB's`;
+  if (status < 400) return unavailable(said, PROXY_GAVE_UP);
   // IGDB fails with a 500 on a query it cannot read: refused like any other.
   if (details.length > 0) return answer(status === 500 ? 400 : status, details);
-  const said = `The proxy got a ${status} that is not an answer of IGDB's`;
-  return status < 400 ? unavailable(said, PROXY_GAVE_UP) : answer(status, { message: said });
+  return answer(status, { message: said });
 }

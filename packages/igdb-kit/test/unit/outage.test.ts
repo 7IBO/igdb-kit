@@ -382,12 +382,28 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
     expect(paths(mock.calls).slice(0, 3)).toEqual(["games/count", "games/count", "games"]);
   });
 
-  test("a batch is cut in halves at its third failure, then the query alone is given its six", async () => {
+  test("a search is compared with another search, which can be down alone", async () => {
+    const mock = mockFetch((call) => (call.body.includes("search") ? failed() : oneRow()));
+    const zelda = testClient(mock.fetch, { retryTimeoutMs: 350 }).games.search("zelda").limit(3);
+    const error = await zelda.catch((e) => e);
+    expect(error).toBeInstanceOf(NetworkError);
+    expect(said(error)).toBe(FAILED);
+    expect(mock.calls.filter(isProbe)).toHaveLength(0);
+    expect(mock.calls.map((call) => call.body).slice(0, 4)).toEqual([
+      'search "zelda"; limit 3;',
+      'search "zelda"; limit 3;',
+      'search "mario"; limit 1;',
+      'search "zelda"; limit 3;',
+    ]);
+  });
+
+  /** A wrong query and seven good ones, sent together to an IGDB that gives these answers for one row. */
+  const together = async (...rowAnswers: (() => Response)[]) => {
     const mock = mockFetch((call) => {
-      if (isProbe(call)) return oneRow();
+      if (isProbe(call)) return (rowAnswers.shift() ?? oneRow)();
       return call.body.includes('("167")') ? failed() : Response.json(idsIn(call).map((id) => ({ id })));
     });
-    const igdb = testClient(mock.fetch, { batchWindowMs: 400 });
+    const igdb = testClient(mock.fetch, { batchWindowMs: 400, retryTimeoutMs: undefined });
     let left = 0;
     const [error, ...rows] = await Promise.all([
       wrong(igdb).catch((e) => e),
@@ -402,9 +418,22 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
     const blocks = mock.calls
       .filter((call) => call.body.includes('("167")'))
       .map((call) => call.body.split("\n").length);
+    return { blocks, left };
+  };
+
+  test("a batch is cut in halves at its third failure, then the query alone is given its six", async () => {
+    const { blocks, left } = await together();
     expect(blocks).toEqual([8, 8, 8, 4, 2, 1, 1, 1, 1, 1, 1]);
     // The others are answered as soon as they leave without it.
     expect(left).toBeLessThanOrEqual(11);
+  });
+
+  test("one row that fails delays the cut of a batch, and loses none of its good queries", async () => {
+    const down = () => Response.json({ message: "Service Unavailable" }, { status: 503 });
+    for (const fails of [failed, down]) {
+      const { blocks } = await together(fails);
+      expect(blocks).toEqual([8, 8, 8, 8, 8, 4, 2, 1, 1, 1, 1, 1, 1]);
+    }
   });
 
   test("a page that goes on, in a batch with a query that IGDB cannot read, does not clear it", async () => {

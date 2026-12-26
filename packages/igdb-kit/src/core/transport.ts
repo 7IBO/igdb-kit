@@ -135,6 +135,9 @@ export interface SendOptions extends ExecuteOptions, FaultOptions {}
 /** @internal What IGDB answers at once whenever it is up. */
 export const ONE_ROW = "limit 1;";
 
+/** @internal The same of its search, asked for a query that searches: it can be down alone. */
+export const ONE_FOUND = 'search "mario"; limit 1;';
+
 /** How long one row is waited for once the retry budget is spent. */
 const ONE_ROW_MS = 5_000;
 
@@ -180,10 +183,12 @@ export class Transport {
 
   private addressRefused(): string {
     const { tokens, baseUrl = "" } = this.options;
-    return tokens
-      ? `baseUrl is ${quoted(baseUrl)}, which is not a whole address: it starts with https://`
-      : `proxyUrl is ${quoted(baseUrl)}, which only a page can complete. On a server, give the whole ` +
-          "address, or use a client made with clientId and clientSecret";
+    if (tokens || SCHEME.test(baseUrl))
+      return `${tokens ? "baseUrl" : "proxyUrl"} is ${quoted(baseUrl)}: a whole address starts with https://, or http://`;
+    return (
+      `proxyUrl is ${quoted(baseUrl)}, which only a page can complete. On a server, give the whole ` +
+      "address, or use a client made with clientId and clientSecret"
+    );
   }
 
   /** Sends an Apicalypse query. */
@@ -204,6 +209,7 @@ export class Transport {
     const budget = this.options.retryTimeoutMs ?? 30_000;
     const timeoutMs = this.options.attemptTimeoutMs ?? 45_000;
     const endpoint = page?.endpoint ?? (contentType === "text/plain" ? endpointOf(path, body) : undefined);
+    const oneRow = /\bsearch\s+"/.test(body ?? "") ? ONE_FOUND : ONE_ROW;
     const fault = new Fault(path, endpoint ? options : { proven: true });
     // Set at the first failure, and pushed back by the time retries wait for a token and a slot.
     let deadline: number | undefined;
@@ -243,7 +249,7 @@ export class Transport {
 
     for (let attempt = 0; ; attempt++) {
       signal?.throwIfAborted();
-      const sent = fault.doubt && endpoint ? { path: endpoint, body: ONE_ROW } : { path, body };
+      const sent = fault.doubt && endpoint ? { path: endpoint, body: oneRow } : { path, body };
       const queued = Date.now();
       let started = queued;
       let release = () => {};
@@ -428,9 +434,13 @@ function endpointOf(path: string, body = ""): string | undefined {
   return path === "multiquery" ? body.match(/query\s+(\w+)/)?.[1] : path.replace(/\/count$/, "");
 }
 
+/** A scheme and its slashes. Without them, it is the host that has a port: `localhost:3000/api`. */
+const SCHEME = /^[a-z][a-z\d+.-]*:(\/\/)?/i;
+
 /** Whether a request can be sent there. A page completes a relative address, as a test's own `fetch` can. */
 function isAddress(url: string): boolean {
-  if (/^[a-z][a-z\d+.-]*:/i.test(url)) return true;
+  const scheme = url.match(SCHEME);
+  if (scheme) return scheme[1] !== undefined;
   try {
     return typeof location !== "undefined" || new Request(url) !== undefined;
   } catch {

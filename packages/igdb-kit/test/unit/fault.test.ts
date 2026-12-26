@@ -76,6 +76,21 @@ describe("whose fault a 500 of IGDB's is", () => {
     }
   });
 
+  test("a multiquery starts its count again: one of its queries can be at fault all the same", () => {
+    for (const row of ["own", "down", "gateway", "slow"] as const) {
+      const { tries, end, fault } = play((isRow, i) => (i === 2 ? row : wrong(isRow, i)), {
+        refusedAfter: 3,
+      });
+      expect(tries.join(" ")).toBe("query query row query query row query");
+      expect(end).toBeInstanceOf(QueryError);
+      expect(fault.undecided(own).message).toContain("IGDB is down, or the query holds a value");
+    }
+    // As long as one row fails, the outage is IGDB's.
+    const { end, fault } = play((isRow) => (isRow ? "down" : "own"), { refusedAfter: 3 });
+    expect(end).toBeUndefined();
+    expect(fault.undecided(own)).toBe(own);
+  });
+
   test("another failure in between starts the count again", () => {
     for (const other of ["down", "gateway", "slow"] as const) {
       // In place of the sixth.
@@ -121,7 +136,7 @@ describe("whose fault a 500 of IGDB's is", () => {
     expect(new Fault("games", {}).failed(failures.slow, true)).toBe(false);
   });
 
-  test("in any order, a query is refused after so many in a row, unless one row has failed", () => {
+  test("in any order, a query is refused after so many in a row, never once one row has failed", () => {
     let seed = 1;
     const random = () => {
       seed = (seed * 48_271) % 2_147_483_647;
@@ -130,16 +145,20 @@ describe("whose fault a 500 of IGDB's is", () => {
     const others = ["own", "answered", "down", "gateway"] as const;
     const refusals = { 1: 0, 3: 0, 6: 0 };
     for (let run = 0; run < 3_000; run++) {
-      const refusedAfter = ([1, 3, 6] as const)[run % 3] as 1 | 3 | 6;
+      const after = ([1, 3, 6] as const)[run % 3] as 1 | 3 | 6;
+      const refusedAfter = after === 6 ? undefined : after;
       const { tries, outcomes, end } = play(
         (row, i) => (random() < 0.85 ? wrong(row, i) : (others[Math.floor(random() * 4)] as Outcome)),
         { refusedAfter },
       );
-      const last = outcomes.filter((_, i) => tries[i] === "query").slice(-refusedAfter);
-      const inARow = last.length === refusedAfter && last.every((outcome) => outcome === "own");
-      const rowsAnswered = outcomes.every((outcome, i) => tries[i] === "query" || outcome === "answered");
-      expect(end instanceof QueryError).toBe(inARow && rowsAnswered);
-      if (end) refusals[refusedAfter]++;
+      const rowFailed = outcomes
+        .map((outcome, i) => tries[i] === "row" && outcome !== "answered")
+        .lastIndexOf(true);
+      const last = outcomes.filter((_, i) => tries[i] === "query" && i > rowFailed).slice(-after);
+      const inARow = last.length === after && last.every((outcome) => outcome === "own");
+      // A multiquery is only cut: a row that failed starts its count again.
+      expect(end instanceof QueryError).toBe(inARow && (rowFailed === -1 || refusedAfter !== undefined));
+      if (end) refusals[after]++;
     }
     for (const count of Object.values(refusals)) expect(count).toBeGreaterThan(100);
   });

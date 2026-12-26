@@ -74,6 +74,21 @@ describe("webhooks API", () => {
     }
   });
 
+  test("a call that IGDB answers after two failures has registered the webhook once", async () => {
+    const random = spyOn(Math, "random").mockReturnValue(0); // pauses of 100 ms
+    try {
+      const failed = () => apicalypseError(500, "Internal Server Error", "Unexpected Server Error");
+      const mock = mockFetch(() =>
+        mock.calls.length > 2 ? Response.json([raw(mock.calls.length, "https://x.test/h", 0)]) : failed(),
+      );
+      const hook = { url: "https://x.test/h", secret: "s", operation: "create" } as const;
+      expect(await testClient(mock.fetch).webhooks.register("games", hook)).toMatchObject({ id: 3 });
+      expect(mock.calls).toHaveLength(3);
+    } finally {
+      random.mockRestore();
+    }
+  });
+
   test("list, get, delete and test", async () => {
     const mock = mockFetch((call) => {
       if (call.url.includes("/test/"))
