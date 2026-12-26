@@ -40,8 +40,8 @@ const afterWords = (label: string): Cut => {
  */
 const LABELS: readonly Cut[] = [
   ...[
-    `for\\s+${MACHINES}|${MACHINES}\\s+(?:edition|version|bundle)`, // before "PS5" alone
-    `(?:(?:PC|Windows)${AND})*(?:${MACHINE})(?:${AND}${ANY})*`,
+    `(?:for\\s+)?${MACHINES}\\s+(?:edition|version|bundle)|for\\s+${MACHINES}`, // before "PS5" alone
+    `(?:Windows${AND})?(?:${MACHINE}|PC)(?:${AND}${ANY})*`,
     "for\\s+(?:Mac|OS ?X|Linux|Steam)|(?:Console|Mac|Steam|Free|Legacy)\\s+(?:edition|version)",
     "cross-gen(?:\\s+[\\w-]+)?\\s+(?:bundle|edition|version)",
     "(?:digital\\s+)?pre-? ?orders?(?:\\s+(?:edition|bundle|bonus|exclusive))?",
@@ -52,12 +52,11 @@ const LABELS: readonly Cut[] = [
   ].map(atTheEnd),
   // These also end names: "Street Fighter Alpha", "Time Trial", "Big Mac".
   ...[
-    MACHINES,
-    "beta|alpha|trial|demo|digital|premium|DLC|expansion(?:\\s+pack)?",
+    "Windows|beta|alpha|trial|demo|digital|premium|DLC|expansion(?:\\s+pack)?",
     "mac|os ?x|linux|steam|multiplayer|single ?player",
   ].map(afterASign),
   // And these short names: "Broken Windows", "Tech Demo".
-  afterWords("PC|Windows|beta|demo|premium|DLC|expansion(?:\\s+pack)?"),
+  afterWords("Windows|beta|demo|premium|DLC|expansion(?:\\s+pack)?"),
   cut(/\s*\+\s*(?:(?:original|digital)\s+)*(?:soundtrack|OST|art ?book)\s*$/i),
 ];
 

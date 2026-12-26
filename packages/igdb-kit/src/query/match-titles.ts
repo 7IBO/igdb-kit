@@ -101,7 +101,7 @@ function spellings(words: readonly string[]): string[][] {
 
 /** Words of the longest start or end of a title that is looked for. */
 const LONGEST_PIECE = 10;
-/** Letters of all the addresses asked for. The longest real titles make 3,000; a proxy takes 16,384 in all. */
+/** Letters of all the addresses asked for: a proxy takes 16,384 in all. One title in 400 has more, and loses its last pieces. */
 const SLUG_LETTERS = 4000;
 
 /**
@@ -117,22 +117,23 @@ function slugsOf(title: string): string[] {
     slugs.add(slug);
     letters += slug.length;
   };
-  for (const text of [title, title.replace(JOINTS, " ")])
-    for (const apostrophe of ["", " "])
-      for (const and of [" and ", " "]) {
+  const wholes = [title, title.replace(JOINTS, " ")].flatMap((text) =>
+    ["", " "].flatMap((apostrophe) =>
+      [" and ", " "].flatMap((and) => {
         const words = plain(text)
           .replace(/['’`´]/g, apostrophe)
           .replace(/&/g, and)
-          .split(/[^a-z0-9]+/)
-          .filter((word) => word !== "");
-        for (const spelled of spellings(words)) {
-          add(spelled);
-          for (let n = Math.min(spelled.length, LONGEST_PIECE); n > 0; n--) {
-            add(spelled.slice(0, n));
-            add(spelled.slice(-n));
-          }
-        }
-      }
+          .split(/[^a-z0-9]+/);
+        return spellings(words.filter((word) => word !== ""));
+      }),
+    ),
+  );
+  for (const whole of wholes) add(whole);
+  for (const whole of wholes)
+    for (let n = Math.min(whole.length, LONGEST_PIECE); n > 0; n--) {
+      add(whole.slice(0, n));
+      add(whole.slice(-n));
+    }
   return [...slugs];
 }
 
@@ -197,9 +198,9 @@ function partsThatSay(text: string, parts: readonly string[]): { from: number; t
 const TAGLINE =
   /\b(?:games?|videogame|(?:mini)?series|\w*rpg|\w*sim|simulat(?:or|ion)|puzzles?|adventures?|platformer|shooter|rogueli[kt]e|tycoon|builder|clicker|survival|horror|novel|hidden object|match 3|(?:episode|part|chapter) 1|complete|single player)\b/;
 
-/** What is sold for a game: "Dying Light: Survival Pack". */
+/** What is sold for a game: "Dying Light: Survival Pack", "Elden Ring - Adventure Guide". */
 const CONTENT =
-  /\b(?:packs?|pass|bundle|set|kit|dlc|add ?ons?|expansion|skins?|costumes?|outfits?|soundtrack|ost)\b/;
+  /\b(?:packs?|pass|bundle|set|kit|dlc|add ?ons?|expansion|upgrade|modes?|skins?|costumes?|outfits?|soundtrack|ost|guides?|art ?books?)\b/;
 
 /** What makes another product of the same name: "Doom 3", "Metro: Last Light Redux", "Galaga Legions DX". */
 const MARKERS =

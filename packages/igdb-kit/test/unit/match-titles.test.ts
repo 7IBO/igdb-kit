@@ -43,6 +43,8 @@ describe("a store's title against IGDB's names", () => {
       ["Civilization VI", "Sid Meier's Civilization VI"],
       ["DreamWorks Shrek 2", "Shrek 2"],
       ["Vector 2 Premium", "Vector 2"],
+      ["The Legend of Zelda: The Ocarina of Time", "The Legend of Zelda: Ocarina of Time"],
+      ["Hades PC", "Hades"],
     ] as const)
       expect([title, name, worth(title, name)]).toEqual([title, name, 0.98]);
   });
@@ -63,6 +65,7 @@ describe("a store's title against IGDB's names", () => {
     for (const [title, name, expected] of [
       // One says a part of the other.
       ["LISA", "Lisa: The Painful", 0.8],
+      ["Disney Hercules", "Disney's Hercules: Action Game", 0.8],
       ["Episode 1 - Culture Shock", "Sam & Max: Save the World - Episode 1: Culture Shock", 0.8],
       ["TERA - Action MMORPG", "Tera", 0.75],
       ["The Walking Dead: Michonne - A Telltale Miniseries", "The Walking Dead: Michonne", 0.75],
@@ -91,6 +94,9 @@ describe("a store's title against IGDB's names", () => {
       ["Final Fantasy II", "Final Fantasy Fables: Chocobo Tales 2"],
       ["Dying Light: Survival Pack", "Dying Light"],
       ["Two Point Hospital: Adventure Pack", "Two Point Hospital"],
+      ...["Pass", "Bundle", "Set", "Kit", "Skin", "Guide", "Mode", "Upgrade", "Art Book"].map(
+        (sold) => [`Dying Light: Survival ${sold}`, "Dying Light"] as const,
+      ),
       ["Superhot", "Superhot VR"],
       ["Okami", "Okami HD"],
       ["Galaga Legions", "Galaga Legions DX"],
@@ -170,7 +176,14 @@ describe("what match() asks", () => {
     const words = Array.from({ length: 12 }, (_, i) => `extraordinarily${i}`);
     const filter = gamesNamed(readingsOf(`${words.join(" & ")} O'Neil`));
     const slugs = [...(/slug = \(([^)]*)\)/.exec(filter)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((s) => s[1]);
-    expect(slugs[0]).toBe(`${words.join("-and-")}-oneil`);
+    // Every way to write the whole title comes before its pieces.
+    expect(slugs.slice(0, 5)).toEqual([
+      `${words.join("-and-")}-oneil`,
+      `${words.join("-")}-oneil`,
+      `${words.join("-and-")}-o-neil`,
+      `${words.join("-")}-o-neil`,
+      `${words.join("-and-").replace(/(\d+)/g, "-$1")}-oneil`,
+    ]);
     expect(slugs.join("").length).toBeWithin(3000, 4001);
   });
 

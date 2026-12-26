@@ -159,11 +159,11 @@
     "apart": true
   },
   "match": {
-    "key": "4b8c469a064a",
+    "key": "b972c31e2eb4",
     "sent": [
       {
         "path": "games",
-        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nwhere slug = (\"dark-souls-iii\",\"dark-souls\",\"souls-iii\",\"dark\",\"iii\",\"dark-souls-3\",\"souls-3\",\"3\") | name ~ \"dark%souls%iii\" | name ~ \"dark%souls%3\";\nsort total_rating_count desc;\nlimit 50;"
+        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nwhere slug = (\"dark-souls-iii\",\"dark-souls-3\",\"dark-souls\",\"souls-iii\",\"dark\",\"iii\",\"souls-3\",\"3\") | name ~ \"dark%souls%iii\" | name ~ \"dark%souls%3\";\nsort total_rating_count desc;\nlimit 50;"
       },
       {
         "path": "alternative_names",
@@ -181,11 +181,11 @@
     "own": "in one request"
   },
   "match-psn": {
-    "key": "3bca8c36559b",
+    "key": "4594859dfb66",
     "sent": [
       {
         "path": "games",
-        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nwhere slug = (\"elden-ring-ps4-and-ps5\",\"elden-ring-ps4-and\",\"ring-ps4-and-ps5\",\"elden-ring-ps4\",\"ps4-and-ps5\",\"elden-ring\",\"and-ps5\",\"elden\",\"ps5\",\"elden-ring-ps4-ps5\",\"ring-ps4-ps5\",\"ps4-ps5\",\"elden-ring-ps-4-and-ps-5\",\"elden-ring-ps-4-and-ps\",\"ring-ps-4-and-ps-5\",\"elden-ring-ps-4-and\",\"ps-4-and-ps-5\",\"elden-ring-ps-4\",\"4-and-ps-5\",\"elden-ring-ps\",\"and-ps-5\",\"ps-5\",\"5\",\"elden-ring-ps-iv-and-ps-v\",\"elden-ring-ps-iv-and-ps\",\"ring-ps-iv-and-ps-v\",\"elden-ring-ps-iv-and\",\"ps-iv-and-ps-v\",\"elden-ring-ps-iv\",\"iv-and-ps-v\",\"and-ps-v\",\"ps-v\",\"v\",\"elden-ring-ps-4-ps-5\",\"elden-ring-ps-4-ps\",\"ring-ps-4-ps-5\",\"ps-4-ps-5\",\"4-ps-5\",\"elden-ring-ps-iv-ps-v\",\"elden-ring-ps-iv-ps\",\"ring-ps-iv-ps-v\",\"ps-iv-ps-v\",\"iv-ps-v\") | name ~ \"elden%ring%ps%4%ps%5\" | name ~ \"elden%ring%ps%iv%ps%v\" | name ~ \"elden%ring\";\nsort total_rating_count desc;\nlimit 50;"
+        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nwhere slug = (\"elden-ring-ps4-and-ps5\",\"elden-ring-ps4-ps5\",\"elden-ring-ps-4-and-ps-5\",\"elden-ring-ps-iv-and-ps-v\",\"elden-ring-ps-4-ps-5\",\"elden-ring-ps-iv-ps-v\",\"elden-ring-ps4-and\",\"ring-ps4-and-ps5\",\"elden-ring-ps4\",\"ps4-and-ps5\",\"elden-ring\",\"and-ps5\",\"elden\",\"ps5\",\"ring-ps4-ps5\",\"ps4-ps5\",\"elden-ring-ps-4-and-ps\",\"ring-ps-4-and-ps-5\",\"elden-ring-ps-4-and\",\"ps-4-and-ps-5\",\"elden-ring-ps-4\",\"4-and-ps-5\",\"elden-ring-ps\",\"and-ps-5\",\"ps-5\",\"5\",\"elden-ring-ps-iv-and-ps\",\"ring-ps-iv-and-ps-v\",\"elden-ring-ps-iv-and\",\"ps-iv-and-ps-v\",\"elden-ring-ps-iv\",\"iv-and-ps-v\",\"and-ps-v\",\"ps-v\",\"v\",\"elden-ring-ps-4-ps\",\"ring-ps-4-ps-5\",\"ps-4-ps-5\",\"4-ps-5\",\"elden-ring-ps-iv-ps\",\"ring-ps-iv-ps-v\",\"ps-iv-ps-v\",\"iv-ps-v\") | name ~ \"elden%ring%ps%4%ps%5\" | name ~ \"elden%ring%ps%iv%ps%v\" | name ~ \"elden%ring\";\nsort total_rating_count desc;\nlimit 50;"
       },
       {
         "path": "alternative_names",
@@ -1016,11 +1016,11 @@
     "apart": true
   },
   "fn-GamesQuery.match": {
-    "key": "1773499cbb41",
+    "key": "278a8cd3cb8b",
     "sent": [
       {
         "path": "games",
-        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nwhere slug = (\"dark-souls-iii\",\"dark-souls\",\"souls-iii\",\"dark\",\"iii\",\"dark-souls-3\",\"souls-3\",\"3\") | name ~ \"dark%souls%iii\" | name ~ \"dark%souls%3\";\nsort total_rating_count desc;\nlimit 50;"
+        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nwhere slug = (\"dark-souls-iii\",\"dark-souls-3\",\"dark-souls\",\"souls-iii\",\"dark\",\"iii\",\"souls-3\",\"3\") | name ~ \"dark%souls%iii\" | name ~ \"dark%souls%3\";\nsort total_rating_count desc;\nlimit 50;"
       },
       {
         "path": "alternative_names",

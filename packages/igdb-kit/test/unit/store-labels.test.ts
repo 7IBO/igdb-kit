@@ -13,6 +13,7 @@ describe("what a store adds to a title", () => {
   test("a brand is compared in one form", () => {
     expect(withPlainBrands("disneys hercules")).toBe("disney hercules");
     expect(withPlainBrands("tom clancys the division")).toBe("tom clancy the division");
+    expect(withPlainBrands("sid meiers pirates")).toBe("sid meier pirates");
     expect(withPlainBrands("assassins creed")).toBe("assassins creed");
   });
 
@@ -46,6 +47,13 @@ describe("what a store adds to a title", () => {
       ["Tony Hawk's Pro Skater 1 + 2 - Cross-Gen Deluxe Bundle", "Tony Hawk's Pro Skater 1 + 2"],
       ["Persona 5 Royal PS4 & PS5 Digital Deluxe Edition", "Persona 5 Royal"],
       ["Hades - Windows Edition", "Hades"],
+      ["Stray PS5 Bundle", "Stray"],
+      ["Dead Cells for PS5 Version", "Dead Cells"],
+      ["Hades PS4 & PC", "Hades"],
+      ["Hades Windows & Xbox One", "Hades"],
+      ["Hades PC", "Hades"],
+      ["Celeste—PC", "Celeste"],
+      ["Stray PS5 - Demo", "Stray"],
     ] as const) {
       expect(ofStore(title)).toBe(game);
     }
@@ -79,6 +87,19 @@ describe("what a store adds to a title", () => {
       ["Overwatch: Console Edition", "Overwatch"],
       ["Life is Strange: Free Edition", "Life is Strange"],
       ["Killer Instinct Legacy Edition", "Killer Instinct"],
+      ["Stray Full Game", "Stray"],
+      ["Stray Digital Download", "Stray"],
+      ["Batman - Season 1", "Batman"],
+      ["Hades [Pre-Order]", "Hades"],
+      ["Halo Wars Pre-Order Bonus", "Halo Wars"],
+      ["Halo Wars Pre-Order Exclusive", "Halo Wars"],
+      ["Halo Wars Public Beta", "Halo Wars"],
+      ["Halo Wars Expansion Pack", "Halo Wars"],
+      ["Hades + Digital Soundtrack", "Hades"],
+      ["Hades + Artbook", "Hades"],
+      ["Hades + OST", "Hades"],
+      ["Hades: Singleplayer", "Hades"],
+      ["Hades - osx", "Hades"],
       // An edition is not one of these, and a name keeps the word it ends with.
       ...[
         "HITMAN 3 - Deluxe Edition",
@@ -111,6 +132,7 @@ describe("what a store adds to a title", () => {
   test("after a sign, a label goes whatever is left; without one, two words stay", () => {
     for (const label of [
       "PC",
+      "Windows",
       "Beta",
       "Alpha",
       "Trial",
@@ -128,11 +150,14 @@ describe("what a store adds to a title", () => {
     ])
       for (const title of [`Celeste - ${label}`, `Celeste: ${label}`, `Celeste (${label})`])
         expect([title, withoutStoreLabels(title)]).toEqual([title, "Celeste"]);
-    for (const label of ["PC", "Windows", "Beta", "Demo", "Premium", "DLC", "Expansion"]) {
+    for (const title of ["Prey | Beta", "Prey, Beta", "Prey -Beta", "Prey- Beta"])
+      expect([title, withoutStoreLabels(title)]).toEqual([title, "Prey"]);
+    expect(withoutStoreLabels("Prey-Beta")).toBe("Prey-Beta"); // a hyphen inside a word is no sign
+    for (const label of ["Windows", "Beta", "Demo", "Premium", "DLC", "Expansion"]) {
       expect(withoutStoreLabels(`Dead Cells ${label}`)).toBe("Dead Cells");
       expect(withoutStoreLabels(`Celeste ${label}`)).toBe(`Celeste ${label}`);
     }
-    for (const label of ["for Mac", "Steam Edition", "Mac Version", "PC/PS4", "PC & Xbox One"])
+    for (const label of ["PC", "for Mac", "Steam Edition", "Mac Version", "PC/PS4", "PC & Xbox One"])
       expect(withoutStoreLabels(`Celeste ${label}`)).toBe("Celeste");
     expect(withoutStoreLabels("The Last NPC")).toBe("The Last NPC");
   });
