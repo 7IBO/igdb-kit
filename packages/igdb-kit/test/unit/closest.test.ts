@@ -57,6 +57,8 @@ describe("how far a name is from what was typed", () => {
     // "id" stands in "id software": two letters say nothing.
     expect(distance("id software", "id")).toBe(Number.POSITIVE_INFINITY);
     expect(distance("...", "nintendo")).toBe(Number.POSITIVE_INFINITY);
+    // Signs alone hold no letter to compare.
+    expect(distance("...", "?!")).toBe(Number.POSITIVE_INFINITY);
     // Longer than any name: not even its own.
     const long = "a".repeat(101);
     expect(distance(long, long)).toBe(Number.POSITIVE_INFINITY);

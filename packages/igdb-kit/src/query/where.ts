@@ -366,8 +366,10 @@ function instead(path: string, { target }: Field, op: string, value: unknown): s
   if (typeof (value as { id?: unknown } | undefined)?.id === "number") return ": pass its id";
   if (typeof value !== "string") return "";
   if (/^\d+$/.test(value)) return ": pass a number";
-  const at = "name" in (entities[target] ?? {}) ? path : `${path}.${namedIn(target)}`;
-  return at.endsWith(".undefined") ? "" : `: use ${at}.named(${JSON.stringify(value)})`;
+  const named = `named(${JSON.stringify(value)})`;
+  if ("name" in (entities[target] ?? {})) return `: use ${path}.${named}`;
+  const about = namedIn(target);
+  return about === undefined ? "" : `: use ${path}.${about}.${named}`;
 }
 
 /**

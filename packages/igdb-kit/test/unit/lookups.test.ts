@@ -205,6 +205,20 @@ describe("company names in developedBy() and publishedBy()", () => {
     expect(mock.calls[1]?.body).toBe("where involved_companies.company = (1,2);");
   });
 
+  test("a letter of its own counts as the one it looks like", async () => {
+    // None of these is a letter and an accent: "ł" stays "ł" once its accents are taken off.
+    const companies = [
+      { id: 1, name: "Łódź", slug: "lodz" },
+      { id: 2, name: "Ørsted", slug: "orsted" },
+      { id: 3, name: "Kırmızı", slug: "kirmizi" },
+      { id: 4, name: "Đông Hồ", slug: "dong-ho" },
+    ];
+    const mock = relationalFake({ companies, games: GAMES });
+    const names = ["lodz", "orsted", "kirmizi", "dong ho"];
+    await testClient(mock.fetch).games.where((g) => g.involved_companies.company.named(...names));
+    expect(mock.calls.at(-1)?.body).toBe("where involved_companies.company = (1,2,3,4);");
+  });
+
   test("spaces around a name are not part of it", async () => {
     const mock = api();
     await testClient(mock.fetch).games.where((g) => g.developedBy(" CD Projekt RED\n"));
@@ -214,6 +228,19 @@ describe("company names in developedBy() and publishedBy()", () => {
     await testClient(other.fetch).games.where((g) => g.involved_companies.company.named("\tCD Projekt RED "));
     expect(other.calls[0]?.body).toContain('name ~ "CD Projekt RED" |');
     expect(other.calls[1]?.body).toContain("involved_companies.company = (908)");
+  });
+
+  test("a name of signs alone has no slug to ask for", async () => {
+    const mock = api();
+    await refused("???", mock);
+    expect(mock.calls[0]?.body).toBe('fields name; where name ~ "???"; limit 500;');
+  });
+
+  test("a mistake is looked for in the first letters of a long name", async () => {
+    const mock = api();
+    await refused("The Studio Of The Seven Seas And Of The Seven Winds", mock);
+    // A pattern for each two letters in a row of the first 24.
+    expect(mock.calls.at(-1)?.body.match(/name ~ "[^"]*%/g)).toHaveLength(23);
   });
 
   test("the signs of a pattern are letters in a name", async () => {
@@ -484,6 +511,17 @@ describe("named() on relations", () => {
     ]);
     expect(await suggestions(games.where((g) => g.franchises.named("The Witchr")))).toEqual(["The Witcher"]);
     expect(await suggestions(games.where((g) => g.franchises.named("Pokemn")))).toEqual(["Pokémon"]);
+  });
+
+  test("a table read whole suggests names for ten wrong ones at most too", async () => {
+    const names = Array.from({ length: 12 }, (_, i) => `Nintendo Swtch${i}`);
+    const error = await testClient(namesApi().fetch)
+      .games.where((g) => g.platforms.named(...names))
+      .execute()
+      .catch((e: unknown) => e);
+    const { message } = error as NotFoundError;
+    expect(message.match(/Did you mean "Nintendo Switch"\?/g)).toHaveLength(10);
+    for (const name of names) expect(message).toContain(`"${name}"`);
   });
 
   test("close games are the best rated ones first", async () => {

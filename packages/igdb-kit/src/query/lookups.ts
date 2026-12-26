@@ -291,8 +291,7 @@ async function byName(
         : [...exact, `name ~ ${literal(pattern)}`];
     let rows = await query.where(all.join(" | ")).execute(send);
     // Rows are missing: too many names fit the pattern, then too many have this very name.
-    if (rows.length >= MAX_LIMIT && all.length > exact.length)
-      rows = await query.where(exact.join(" | ")).execute(send);
+    if (rows.length >= MAX_LIMIT) rows = await query.where(exact.join(" | ")).execute(send);
     if (rows.length < MAX_LIMIT) return rows;
     throw new QueryError(
       `Too many rows of ${endpoint} are named "${name}" to filter on their ids: compare the text instead, name.eq(${JSON.stringify(name)}, { caseSensitive: false })`,
