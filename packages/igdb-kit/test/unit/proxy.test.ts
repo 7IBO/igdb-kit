@@ -624,6 +624,8 @@ describe("igdbProxy requests", () => {
     const down = (status: number) => () => Response.json({ message: "down" }, { status });
     const refused = (status: number, title: string) => () => apicalypseError(status, title, "Why");
     const unreached = { message: "The proxy could not reach IGDB", error: "proxy_gave_up" };
+    const limit = "Your request body exceeds the maximum allowed size of 32KB.";
+    const tooLarge = { title: "Request Too Large", status: 413, cause: limit };
     const undecided =
       "IGDB is down, or the query holds a value it cannot read: a text in a list of numbers, or a list on a " +
       "decimal field";
@@ -641,6 +643,8 @@ describe("igdbProxy requests", () => {
       // What IGDB says of the query keeps its status.
       [refused(400, "Syntax Error"), 400, [{ title: "Syntax Error", status: 400, cause: "Why" }]],
       [refused(413, "Too Large"), 413, [{ title: "Too Large", status: 413, cause: "Why" }]],
+      // From 40,000 bytes on, IGDB writes it as one object.
+      [() => Response.json(tooLarge, { status: 413 }), 413, [tooLarge]],
       [refused(408, "Timeout"), 408, [{ title: "Timeout", status: 408, cause: "Why" }]],
     ] as const) {
       const client = testClient(mockFetch(igdb).fetch, { retryTimeoutMs: 1 });

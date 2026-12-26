@@ -108,6 +108,7 @@ describe("errorFromResponse", () => {
       "Request body too large on games: Request Too Large: Your request body exceeds the maximum allowed size of 32KB.",
     );
     expect(request.details[0]?.title).toBe("Request Too Large");
+    expect(request.details[0]?.cause).toBe("Your request body exceeds the maximum allowed size of 32KB.");
     // The response cap's details are cut in our logs after "select f".
     const response = errorFromResponse(
       413,
@@ -116,7 +117,8 @@ describe("errorFromResponse", () => {
     );
     expect(response).toBeInstanceOf(PayloadTooLargeError);
     expect(response.message).toStartWith(
-      "Response too large on games: Payload Too Large: Response size exceeds maximum allowed",
+      "Response too large on games: Payload Too Large: Response size exceeds maximum allowed: Response exceeds 10MB limit",
     );
+    expect(response.details[0]?.details).toStartWith("Response exceeds 10MB limit");
   });
 });

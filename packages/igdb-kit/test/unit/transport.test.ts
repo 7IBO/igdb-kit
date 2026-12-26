@@ -356,6 +356,7 @@ describe("transport", () => {
       expect(asked).toBe(1);
       for (const proxyUrl of [
         "http://localhost:3000/api/igdb",
+        "http:/localhost:3000/api/igdb", // fetch adds the slash
         "capacitor://localhost/api/igdb",
         "/api:igdb",
       ])

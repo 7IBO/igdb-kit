@@ -434,13 +434,13 @@ function endpointOf(path: string, body = ""): string | undefined {
   return path === "multiquery" ? body.match(/query\s+(\w+)/)?.[1] : path.replace(/\/count$/, "");
 }
 
-/** A scheme and its slashes. Without them, it is the host that has a port: `localhost:3000/api`. */
-const SCHEME = /^[a-z][a-z\d+.-]*:(\/\/)?/i;
+/** A scheme. Without its slashes, it is the host that has a port: `localhost:3000/api`. */
+const SCHEME = /^[a-z][a-z\d+.-]*:/i;
 
 /** Whether a request can be sent there. A page completes a relative address, as a test's own `fetch` can. */
 function isAddress(url: string): boolean {
-  const scheme = url.match(SCHEME);
-  if (scheme) return scheme[1] !== undefined;
+  // fetch takes `http:` with or without its slashes.
+  if (SCHEME.test(url)) return /^(https?:|[^:]+:\/\/)/i.test(url);
   try {
     return typeof location !== "undefined" || new Request(url) !== undefined;
   } catch {

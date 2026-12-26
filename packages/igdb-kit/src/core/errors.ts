@@ -192,10 +192,11 @@ export function errorFromResponse(
     parsed = undefined;
   }
   // Apicalypse errors come as an array; the server's own (a body over the limit, an unknown endpoint)
-  // as one object. Another server in between can write one too: only its name is kept apart.
+  // as one object. Another server in between can write one too: only its name is kept apart, except
+  // for a 413, where IGDB says its limit.
   const apicalypse = Array.isArray(parsed);
   const said = (Array.isArray(parsed) ? (parsed as unknown[]) : [parsed]).flatMap(toDetail);
-  const details = apicalypse ? said : said.map(({ title, status }) => ({ title, status }));
+  const details = apicalypse || status === 413 ? said : said.map(({ title, status }) => ({ title, status }));
   const gatewayMessage =
     parsed && typeof parsed === "object" && !Array.isArray(parsed) && "message" in parsed
       ? String((parsed as { message: unknown }).message)
