@@ -30,7 +30,13 @@ export {
   imageSrcSet,
   imageUrl,
 } from "./images";
-export { type GameLinkedEndpoint, type GameLinkField, gameLink, type LinkField } from "./links/by-game";
+export {
+  type GameLinkedEndpoint,
+  type GameLinkField,
+  gameLink,
+  type LinkedRow,
+  type LinkField,
+} from "./links/by-game";
 export { type Expanded, type IdKeys, REFERENCE_ENDPOINTS, REFERENCE_TTL_MS } from "./links/expand";
 export { defineSelection, type ResultOf, type Selection } from "./links/selection";
 export { type NoGameFields, View, type ViewLinks, type ViewRow } from "./links/view";

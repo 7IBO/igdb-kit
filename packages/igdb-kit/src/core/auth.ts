@@ -252,19 +252,24 @@ export class TokenProvider {
         this.lifetime = Number(said.expires_in) * 1000;
         return { token: said.access_token, expiresAt: Date.now() + this.lifetime };
       }
-      if (res.status < 500 && res.status !== 429) {
-        // Retrying will not help. Twitch's own refusals repeat the status beside the reason.
-        const reason = said.status === res.status && typeof said.message === "string" && said.message;
-        throw new AuthError(
-          reason
-            ? `Twitch refused the key (${res.status}, ${reason.slice(0, 200)}). Compare it with your application's, ` +
-                "where a new secret cancels the one before: https://dev.twitch.tv/console/apps"
-            : `The token request got a ${res.status} that does not look like Twitch's, perhaps from a proxy or a ` +
-                `firewall in between${text.trim() && `: ${text.trim().slice(0, 200)}`}`,
-          { status: res.status },
-        );
+      if (res.status >= 500 || res.status === 429) {
+        lastError = new NetworkError(`Twitch token endpoint returned ${res.status}`, { status: res.status });
+        continue;
       }
-      lastError = new NetworkError(`Twitch token endpoint returned ${res.status}`, { status: res.status });
+      // Twitch's own refusals repeat the status beside the reason.
+      const reason =
+        !res.ok && said.status === res.status && typeof said.message === "string" && said.message;
+      // Never a token in an error, such as one that a proxy wraps.
+      const page = res.ok && text.includes("token") ? "" : text.trim().slice(0, 200);
+      lastError = new AuthError(
+        reason
+          ? `Twitch refused the key (${res.status}, ${reason.slice(0, 200)}). Compare it with your application's, ` +
+              "where a new secret cancels the one before: https://dev.twitch.tv/console/apps"
+          : `The token request got a ${res.status} that does not look like Twitch's, perhaps from a proxy or a ` +
+              `firewall in between${page && `: ${page}`}`,
+        { status: res.status },
+      );
+      if (!res.ok) throw lastError; // asking again does not help
     }
     throw lastError instanceof IGDBError
       ? lastError

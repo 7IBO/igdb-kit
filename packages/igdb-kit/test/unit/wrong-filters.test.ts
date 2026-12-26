@@ -588,9 +588,16 @@ describe("the other methods", () => {
     expect(said(() => igdb.games.sort("cover.width desc"))).toBe(
       'IGDB ignores sort on "cover.width": sort on a field of Game itself, such as "name"',
     );
-    expect(said(() => igdb.games.sort("-ratin"))).toBe(
-      'Unknown field "ratin" on Game. Did you mean "rating"?',
-    );
+    for (const text of ["-ratin", "ratin, name", "ratin;"])
+      expect(said(() => igdb.games.sort(text))).toBe('Unknown field "ratin" on Game. Did you mean "rating"?');
+    for (const [text, refused] of [
+      ["cover.width, name", "cover.width"],
+      ["cover.width;", "cover.width"],
+      ["cover, name", "cover"],
+      ["cover; limit 5", "cover"],
+      ["category, name", "category"],
+    ] as const)
+      expect(said(() => igdb.games.sort(text))).toBe(said(() => igdb.games.sort(refused)));
     expect(said(() => igdb.games.sort("first release date"))).toBe(
       'Unknown field "first release date" on Game. Did you mean "first_release_date"?',
     );

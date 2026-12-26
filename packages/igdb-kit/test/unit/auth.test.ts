@@ -11,7 +11,7 @@ function twitch(status: () => number) {
     if (!String(input).startsWith("https://id.twitch.tv")) return Response.json([{ id: 1 }]);
     calls.tokens++;
     return status() === 200
-      ? Response.json({ access_token: `token-${calls.tokens}`, expires_in: 5_184_000 })
+      ? Response.json({ access_token: `token-${calls.tokens}`, expires_in: 5_000_000 })
       : Response.json({ status: status(), message: "invalid client secret" }, { status: status() });
   }) as typeof globalThis.fetch;
   return { fetch, calls };
@@ -179,23 +179,49 @@ describe("the key", () => {
     expect(await of(page, 403)).toBe(`${between(403)}: ${page.slice(0, 200)}`);
     expect(await of("404 page not found\n", 404)).toBe(`${between(404)}: 404 page not found`);
     expect(await of("", 403)).toBe(between(403));
-    // JSON too, unless it repeats the status as Twitch does. The page of a public network is a 200.
-    for (const [body, status] of [
-      ['{"message":"Forbidden"}', 403],
-      ['{"status":401,"message":"Forbidden"}', 403],
-      ['{"status":400,"message":{"text":"no"}}', 400],
-      ["null", 400],
-      ["<html>Sign in to the Wi-Fi</html>", 200],
-      ['{"status":"ok"}', 200],
-    ] as const)
-      expect(await of(body, status)).toBe(`${between(status)}: ${body}`);
+    const random = spyOn(Math, "random").mockReturnValue(0); // no wait between tries
+    try {
+      // JSON too, unless it repeats the status as Twitch does. The page of a public network is a 200.
+      for (const [body, status] of [
+        ['{"message":"Forbidden"}', 403],
+        ['{"message":"Missing Authentication token"}', 403],
+        ['{"status":401,"message":"Forbidden"}', 403],
+        ['{"status":400,"message":{"text":"no"}}', 400],
+        ["null", 400],
+        ["<html>Sign in to the Wi-Fi</html>", 200],
+        ['{"status":"ok"}', 200],
+        ['{"status":200,"message":"OK"}', 200],
+      ] as const)
+        expect(await of(body, status)).toBe(`${between(status)}: ${body}`);
+      // A token that something wrapped or cut is not shown.
+      for (const body of ['{"data":{"access_token":"s3cret"}}', '{"access_token":"s3cret","expi'])
+        expect(await of(body, 200)).toBe(between(200));
+    } finally {
+      random.mockRestore();
+    }
   });
 
-  test("a page in place of the token is not asked again and again", async () => {
-    let asked = 0;
-    const fetch = (async () => new Response(`<html>Sign in to the Wi-Fi ${++asked}</html>`)) as never;
-    await expect(testClient(fetch).games.limit(1).execute()).rejects.toThrow("Sign in to the Wi-Fi 1");
-    expect(asked).toBe(1);
+  test("a page in place of the token is asked for again, 3 times at most", async () => {
+    const random = spyOn(Math, "random").mockReturnValue(0); // no wait between tries
+    try {
+      const page = "<html>Sign in to the Wi-Fi</html>";
+      const answers = ["", '{"access_token":"tok', page, '{"access_token":"token","expires_in":5000000}'];
+      let asked = 0;
+      const fetch = (async (input: string | URL | Request) =>
+        String(input).startsWith("https://id.twitch.tv")
+          ? new Response(answers[asked++] ?? page)
+          : Response.json([{ id: 1 }])) as typeof globalThis.fetch;
+      const refused: unknown[] = [];
+      const options = { hooks: { onAuthError: ({ error }: { error: unknown }) => refused.push(error) } };
+      expect(await testClient(fetch, options).games.limit(1)).toEqual([{ id: 1 }]);
+      expect(asked).toBe(4);
+      expect(refused).toEqual([]);
+      await expect(testClient(fetch, options).games.limit(1).execute()).rejects.toBeInstanceOf(AuthError);
+      expect(asked).toBe(8);
+      expect(refused).toHaveLength(1);
+    } finally {
+      random.mockRestore();
+    }
   });
 
   test("a Twitch that asks to wait has not refused the key", async () => {
@@ -297,7 +323,7 @@ describe("tokens", () => {
       status = 200;
       await igdb.games.where("id = 33");
       expect(calls.tokens).toBe(5);
-      expect(refreshed).toEqual([start + 86_400_000 + 5_184_000_000]); // IGDB counts in seconds
+      expect(refreshed).toEqual([start + 86_400_000 + 5_000_000_000]); // Twitch counts in seconds
       expect(retries).toHaveLength(2);
     } finally {
       setSystemTime();

@@ -354,10 +354,10 @@ function severalFields(entity: string, text: string, sorts: boolean): string | u
   const [first, second] = names;
   if (first === undefined) return undefined;
   const others = rest.some(isClause) ? ", and the rest with where(), sort() or limit()" : "";
-  if (second === undefined) {
-    if (list === head && rest.length === 0) return undefined;
+  if (second === undefined && list === head && rest.length === 0) return undefined;
+  if (sorts) checkPath(entity, first, true); // sort() never advises a field that it refuses
+  if (second === undefined)
     return wrong(first) ?? `${quoted(text)} is Apicalypse, not a field: write ${quoted(first)}${others}`;
-  }
   if (sorts) return `IGDB sorts on a single field: write ${quoted(first)} instead of ${quoted(text)}`;
   const fields = names.slice(0, 3).map(quoted).join(", ") + (names.length > 3 ? ", …" : "");
   return `${quoted(text)} holds several fields: write each in its own quotes, ${fields}${others}`;

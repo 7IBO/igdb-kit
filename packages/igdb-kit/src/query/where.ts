@@ -183,9 +183,9 @@ export interface IdFilter<T extends number> extends NumberFilter<PlainNumber> {
   ne(value: PlainNumber): Condition;
   ne<V extends T>(value: V): Condition;
   in(...values: PlainNumber[]): Condition;
-  in<V extends readonly T[]>(...values: V): Condition;
+  in<V extends T[]>(...values: V): Condition;
   notIn(...values: PlainNumber[]): Condition;
-  notIn<V extends readonly T[]>(...values: V): Condition;
+  notIn<V extends T[]>(...values: V): Condition;
 }
 
 /**

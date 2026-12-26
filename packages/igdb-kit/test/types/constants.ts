@@ -8,12 +8,15 @@ import {
   type Endpoints,
   ExternalGameSource,
   type ExternalGameSourceId,
+  type Game,
   GameStatus,
   GameType,
   Genre,
   type Genre as GenreRow,
   type IdOf,
   Language,
+  type LinkedRow,
+  type LinkField,
   MAIN_GAME_TYPES,
   type NumberFilter,
   or,
@@ -240,6 +243,9 @@ igdb.games.findById(Mine.Witcher);
 igdb.games.findBy("platforms", [Platform.PlayStation5, n]);
 igdb.games.findBy("version_parent", [1942]);
 igdb.popularity_primitives.findBy("game_id", list);
+const gamesBy = <F extends LinkField<Game>>(field: F) => igdb.games.findBy(field, list);
+expectType<Equal<LinkedRow<Game, "platforms">, Platform>>();
+expectType<Equal<LinkedRow<Game, "parent_game">, Game>>();
 // @ts-expect-error a genre
 igdb.platforms.findById(Genre.Shooter);
 // @ts-expect-error a genre
@@ -294,6 +300,12 @@ igdb.platforms.where(numbered);
 igdb.platforms.where((p) => p.id.in(Platform.PlayStation5, Genre.Shooter));
 // @ts-expect-error a genre, in a list kept apart
 igdb.platforms.where((p) => p.id.notIn(...[Genre.Shooter]));
+igdb.platforms.where((p) => p.id.notIn(6, Platform.Wii));
+// The values that a filter takes, for a function around it.
+type Among = Parameters<WhereFields<Platform>["id"]["in"]>;
+expectType<Equal<Among, IdOf<Platform>[]>>();
+expectType<Equal<Parameters<WhereFields<Game>["platforms"]["id"]["notIn"]>, IdOf<Platform>[]>>();
+const among = (...ids: Among) => igdb.platforms.where((p) => p.id.in(...ids));
 // @ts-expect-error a genre
 igdb.games.where((g) => g.platforms.id.ne(Genre.Shooter));
 // @ts-expect-error a text
@@ -407,3 +419,4 @@ const unsureText = descriptionOf<"release_date_statuses">("release_date_statuses
 expectType<Equal<typeof unsureText, string | null>>();
 
 void [five, twelve, main, label, every, told, region, known, asNumber, anyLabel, said, wrong, hidden];
+void [among, gamesBy];

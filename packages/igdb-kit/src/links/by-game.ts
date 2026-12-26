@@ -42,7 +42,8 @@ export type LinkField<E> = {
   string;
 
 /** The row that the field `F` of `E` points to. */
-export type LinkedRow<E, F extends keyof E> = Unarray<NonNullable<E[F]>>;
+export type LinkedRow<E, F extends keyof E> =
+  NonNullable<E[F]> extends readonly (infer Row)[] ? Row : NonNullable<E[F]>;
 
 /**
  * Fields of `E` that point to games, which `linkedBy()` can link a view by: any relation to games
