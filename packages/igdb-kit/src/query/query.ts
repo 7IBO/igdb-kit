@@ -1316,8 +1316,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     return popularGames(rows, this.rankedGames(), page, options, execute);
   }
 
-  /** This query's filter with its names replaced by ids, which rows of another table can say too. */
-  private async idsOfNames(execute: ExecuteOptions): Promise<Pick<QueryState, "where" | "lookups">> {
+  /** @internal This query's filter with its names replaced by ids, which rows of another table can say too. */
+  async idsOfNames(execute: ExecuteOptions): Promise<Pick<QueryState, "where" | "lookups">> {
     const { where, lookups } = this.state;
     if (where === undefined || !lookups?.length) return { where };
     return { where: await namesToIds(where, lookups, this.runner, execute), lookups: undefined };
@@ -1541,19 +1541,23 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * ```
    *
    * It is for the games IGDB does not link to a store id, such as many PlayStation and Xbox titles:
-   * with an id, use `findByExternalIds()`. A score of 1 is a sure match, unless the next candidate
-   * also has it: remakes and ports often share a name, which `platforms` and `year` tell apart.
+   * with an id, use `findByExternalIds()`. From a score of 0.9 on, the title is the game's; below, it
+   * only looks like it. Several games can have a high score: remakes and ports often share a name,
+   * which `platforms` and `year` tell apart.
    *
    * It looks in names, alternative names and localized titles. Trademark signs, punctuation,
-   * accents and case do not count (kana keep their voicing marks: ガ is not カ), "VII" reads as "7",
-   * and the title is also tried without its edition or platform label (`" - GOTY Edition"`,
-   * `"PS5 Version"`). Equal scores go to full games before DLCs and packs, to games before their
-   * editions, then to the most rated.
+   * spaces, accents and case do not count (kana keep their voicing marks: ガ is not カ), and "VII"
+   * reads as "7". The title is also read without what a store adds to it (`"PS5 Version"`,
+   * `"for Windows 10"`, `" - GOTY Edition"`), and a year in brackets counts as `year`: "DOOM (2016)".
+   * Equal scores go to full games before DLCs and packs, to games before their editions, then to the
+   * most rated.
    *
    * The query's fields and `where` apply to the candidates and its `limit` (5 by default) caps
-   * them; `sort`, `search` and `offset` throw. Two to four requests, one fewer when the query has
-   * no `where` and selects only `name`, `game_type`, `version_parent`, `first_release_date`,
-   * `platforms` or `total_rating_count`.
+   * them; `sort`, `search` and `offset` throw. One request, which other titles asked for at the same
+   * time can share, and a second when no game scores 0.9. One more when the query selects other fields
+   * than `name`, `game_type`, `version_parent`, `first_release_date`, `platforms` and
+   * `total_rating_count`. A `where` that lists hundreds of ids, or reaches two relations away
+   * (`g.involved_companies.company.country`), is checked by a request of its own after each.
    */
   match(input: MatchInput): Task<GameMatch<R>[]> {
     return new Task(async (execute) => {

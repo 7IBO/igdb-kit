@@ -51,7 +51,7 @@ The methods that return a task: `findByIds()`, `findByGames()`, `findBy()`, `fin
 | `offset` | The results to skip. |
 | `pageSize` | The rows of one page read by `iterate()`. |
 | `concurrency` | The pages `sync()` requests at once. |
-| `maxRows` | A cap on the rows read. A method that ranks (`popular()`, `weightedPopular()`, `searchAll()`) returns the best it found within it; `releases()`, which lists everything, throws rather than return part of the list. |
+| `maxRows` | A cap on the rows read. A method that ranks (`popular()`, `weightedPopular()`) returns the best it found within it; `releases()`, which lists everything, throws rather than return part of the list. |
 | `incomplete: "throw"` | Makes `popular()` and `weightedPopular()` throw instead of ranking within `maxRows`. |
 
 - Options that filter on ids have plural names and take one id or several: `platforms`, `regions`, `statuses`, `gameTypes`, `types`.

@@ -28,7 +28,7 @@ const BY: Record<string, Add[]> = {
   games: [
     {
       code: "searchAll()",
-      text: "Search in every language, exact names first, no mods.",
+      text: "Search as it is typed, in every language, no mods.",
       guide: G.search,
     },
     { code: "match()", text: "A game from a store title, with a score.", guide: G.match },

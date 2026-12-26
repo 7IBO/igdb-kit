@@ -91,7 +91,7 @@ export const TOOLS: Tool[] = [
     name: "search_games",
     title: "Search games",
     description:
-      "Find games by title, in any language (alternative and localized titles included: `matched` says which). Mods, DLCs, bundles and editions are left out unless `include_all` is true. Returns ids and slugs for get_game, and platforms as { id, name }.",
+      "Find games by title or part of it, the best known first, in any language (alternative and localized titles included: `matched` says which). Accents can be left out; a misspelled word finds nothing. Mods, DLCs, bundles and editions are left out unless `include_all` is true. Returns ids and slugs for get_game, and platforms as { id, name }.",
     inputSchema: {
       type: "object",
       properties: {

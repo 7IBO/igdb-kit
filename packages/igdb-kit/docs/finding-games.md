@@ -14,7 +14,7 @@ How to go from what you have, a text, a store's id or a title, to the games of I
 `searchAll()` gives the games that match a text, best match first, with the fields you select:
 
 ```ts
-const hits = await igdb.searchAll("witcher", {
+const hits = await igdb.searchAll("witche", {
   kinds: ["game"],
   limit: 5,
   select: { game: ["slug", "cover.image_id"] },
@@ -24,12 +24,13 @@ hits[0]?.name; // "The Witcher 3: Wild Hunt"
 hits[0]?.game.cover?.image_id; // "coaarl"
 ```
 
-Without `kinds`, it also gives characters, series, platforms and themes: `kind` says what each hit is. IGDB does not search companies.
+Without `kinds`, it also gives characters, series, platforms and themes: `kind` says what each hit is. For a company, filter `companies` by name.
 
-IGDB's own `search` mixes mods and DLCs with the games, and gives them in an order of its own. `searchAll()` changes three things:
+IGDB's own `search` waits for whole words, mixes mods and DLCs with the games, and gives them in an order of its own. `searchAll()` changes four things:
 
+- **A word can be unfinished**: “cyberpu” finds Cyberpunk 2077. A number reads both ways, as in “gta 5” and “witcher3”, and an accent can be left out. A typo finds nothing.
+- **The games people look for come first**: how well a name answers the text and how known the game is count together. “souls” gives Dark Souls III before the games called Souls.
 - **Mods, DLCs and editions are left out.** Expansions stay, such as Blood and Wine. `gameTypes` and `includeEditions` change that.
-- **The closest names come first**: the exact name, then the names that start with the text. Among equals, the game with the most votes.
 - **Titles in other languages count.** “Pokémon Épée” finds Pokémon Sword: the hit has `matched: "alternative_name"`, and the title it was found by in `alternative_name`.
 
 To search one platform only, filter the games as in a query:
@@ -56,33 +57,13 @@ export async function GET(request: Request) {
   const hits = await igdb.searchAll(text, {
     kinds: ["game"],
     limit: 8,
-    maxRows: 500, // two requests at most
     select: { game: ["slug", "cover.image_id"] },
   });
   return Response.json(hits);
 }
 ```
 
-Without `maxRows`, a common word such as “super” takes four or five requests, and your whole app has 4 a second. With it, a very common word alone can miss a known game: “world” does not give World of Warcraft, and “world warcraft” does.
-
-Call the route when the typing stops, not at each letter. An empty text gives `[]` without a request.
-
-### The best known first
-
-A game that nobody rated comes first when the text is its exact name: for “souls”, three games called Souls come before Dark Souls. To start with the best known, sort the hits by their number of votes:
-
-```ts
-const known = await igdb.searchAll("souls", {
-  kinds: ["game"],
-  limit: 100,
-  select: { game: ["total_rating_count"] },
-});
-
-known.sort(
-  (a, b) => (b.game.total_rating_count ?? 0) - (a.game.total_rating_count ?? 0),
-);
-// Dark Souls III, Dark Souls, Dark Souls II…
-```
+This search takes one request, and a second one when no name holds every word, as for “zelda botw”. A selection with a `*` adds one, and so do fields that cross more than five relations in all: `cover.image_id` crosses one, `involved_companies.company.name` two. Your whole app has 4 a second: call the route when the typing stops, not at each letter. An empty text gives `[]` without a request.
 
 ## Ids from a store
 
@@ -139,16 +120,19 @@ best; // { game: { id: 11133, name: "Dark Souls III" }, score: 1, title: "Dark S
 
 | Score | The title is |
 |---|---|
-| 1 | the name of the game |
+| 1 | the name of the game: capitals, accents and signs such as ™ do not count |
+| 0.98 | its name and what a store adds, such as “PS5 Version” |
 | 0.97 | another of its titles, such as the French one |
-| 0.95 | its name, without “GOTY Edition” or “PS5 Version” |
+| 0.95 | its name and an edition, such as “GOTY Edition” |
 | below 0.9 | only close to it |
 
-Several games can have the same name: IGDB has 16 called Doom. `platforms` and `year` lower the ones that do not agree. Keep the first game when its score is high and the next one has less; let a person choose for the others:
+Several games can have the same name: IGDB has 16 called Doom. `platforms` and `year` lower the ones that do not agree, and a year in brackets in the title counts too: “DOOM (2016)”. Keep the first game when its score is 0.9 or more and the next one has less; let a person choose for the others:
 
 ```ts
-if (best && best.score >= 0.95 && (next?.score ?? 0) < best.score) save(best.game.id);
+if (best && best.score >= 0.9 && (next?.score ?? 0) < best.score) save(best.game.id);
 ```
+
+A title that IGDB does not have gives `[]`, or games below 0.9. For a list of titles, send them at the same time with `Promise.all`: about three share a request.
 
 ## Next
 

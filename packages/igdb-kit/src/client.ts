@@ -171,12 +171,18 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    * // { kind: "character", id: 14390, name: "Zelda", matched: "name", character: { … } }
    * ```
    *
-   * Hits are ranked by how well their name matches, where IGDB returns the rows added last first.
-   * Mods, DLCs and editions are left out of the games by default, expansions stay. Case, accents and
-   * punctuation do not count; the voicing marks of kana do.
+   * Made for a search box: it finds a word being typed ("cyberpu"), one without its accents
+   * ("pokemon"), a number either way ("gta 5", "witcher3"), a title in another language and a short
+   * name ("tlou 2"). What answers best and is best known comes first, where IGDB returns the rows
+   * added last. A typo finds nothing, nor does a French "d'" or "l'" without its apostrophe ("jeanne
+   * darc"). Mods, DLCs and editions are left out of the games by default, expansions stay.
    *
-   * One request on `search` per 500 matches, and one more for the titles in other languages; never
-   * batched. An empty term gives `[]` without a request.
+   * One request, a multiquery that other queries sent at once share. One more asks IGDB's own index
+   * when no single name holds every word ("zelda botw"). One more reads the hits alone when the
+   * selection is heavy (a `*`, the games of a series, or fields that cross more than five relations in
+   * all, two for `involved_companies.company.name`) or when `where.game` reaches two relations away.
+   * Without multiqueries, the games take four or five requests and each other kind one. An empty term
+   * gives `[]` without a request.
    */
   searchAll: SearchAll;
   /** Registers, lists and removes your app's webhooks. */
@@ -399,18 +405,7 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
       return Object.fromEntries(keys.map((key, i) => [key, results[i]]));
     },
     searchAll: (term: string, searchOptions?: SearchAllOptions) =>
-      new Task((execute) =>
-        searchAll(
-          {
-            search: client.search as Query<"search">,
-            alternative_names: client.alternative_names as Query<"alternative_names">,
-            game_localizations: client.game_localizations as Query<"game_localizations">,
-          },
-          term,
-          searchOptions,
-          execute,
-        ),
-      ),
+      new Task((execute) => searchAll(client as unknown as IGDBClient, term, searchOptions, execute)),
     webhooks: new Webhooks(async (method, path, body, requestOptions) => {
       await transport.answered();
       return transport.request(

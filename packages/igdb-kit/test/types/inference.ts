@@ -390,8 +390,8 @@ igdb.games.where((g) => g.game_type.in(...MAIN_GAME_TYPES));
 igdb.searchAll("zelda", {
   where: { game: (g) => g.platforms.named("Switch").and(g.first_release_date.gte(new Date(2017, 0))) },
 });
-// @ts-expect-error the named filters of games.where() are not available
-igdb.searchAll("zelda", { where: { game: (g) => g.mainGames() } });
+// So are the filters of `games.where()` that name what they do.
+igdb.searchAll("zelda", { where: { game: (g) => g.developedBy("Nintendo").and(g.mainGames()) } });
 // @ts-expect-error unknown field of a game
 igdb.searchAll("zelda", { where: { game: (g) => g.nope.eq(1) } });
 // @ts-expect-error a filter, not a string

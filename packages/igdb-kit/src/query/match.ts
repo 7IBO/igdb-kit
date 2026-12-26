@@ -1,9 +1,10 @@
 import { QueryError } from "../core/errors";
-import { clean, titleKey, withoutEdition } from "../core/titles";
 import { type EndpointName, GameType } from "../generated/schema";
-import type { ExecuteOptions, Query } from "./query";
+import { gamesNamed, localizedNamed, readingsOf, titlesNamed, titleWords, worthOf } from "./match-titles";
+import { onGame } from "./on-game";
+import type { ExecuteOptions, GamesQuery, QueryState } from "./query";
 import type { MakeQuery } from "./related";
-import { literal } from "./where";
+import { ranked as searched, type Tables } from "./search-ranked";
 
 /** What `games.match()` looks for. */
 export interface MatchInput {
@@ -25,11 +26,11 @@ export interface GameMatch<R> {
   /** The game as selected. */
   game: R;
   /**
-   * 0 to 1. 1: the title is the game's name and the platforms and year, when given, agree. 0.97: it
-   * is one of its alternative or localized titles. 0.95: the name without an edition or platform
-   * ("GOTY Edition", "PS5 Version"). Below 0.9, the title only resembles it. Times 0.7 when the game is on
-   * none of the platforms, 0.9 or 0.6 when it came out a year or more apart, 0.9 when IGDB lacks the
-   * platforms or dates, 0.9 for mods, forks and updates.
+   * 0 to 1. From 0.9 on, the title is the game's: 1 for its name, 0.98 for its name but for a word
+   * that changes nothing ("The", "PS5 Version"), 0.97 for one of its alternative or localized titles,
+   * 0.95 for its name without an edition ("GOTY Edition"). Below, the title only looks like it. Times
+   * 0.7 when the game is on none of the platforms, 0.9 or 0.6 when it came out a year or more apart,
+   * 0.9 when IGDB lacks the platforms or dates, 0.9 for mods, forks and updates.
    */
   score: number;
   /** The title that matched: the game's name, or one of its alternative or localized titles. */
@@ -61,8 +62,17 @@ const READ = new Set([
   "platforms",
 ]);
 
-/** Rows read per block. */
+/** Rows of each read: a proxy that caps `limit` often does at 50. */
 const CANDIDATES = 50;
+
+/** Longest `where` that every read repeats. Past it, as for a list of owned games, only the best candidates are filtered. */
+const LONGEST_WHERE = 2_000;
+
+/** From this score on, the game is the one: nothing more is asked. */
+const SURE = 0.9;
+
+/** What is asked when no game is surely the one. */
+const SEARCHED = ["games", "alternative_names", "game_localizations"] as const;
 
 /** Game types that are not products a store sells. */
 const NOT_SOLD = new Set<number>([GameType.Mod, GameType.Fork, GameType.Update]);
@@ -98,13 +108,13 @@ interface Candidate {
 }
 
 /**
- * @internal Runs `games.match()`: searches the cleaned title and the title without its edition (each
- * alone: IGDB answers a search block of a multiquery with nothing), and reads the games,
- * alternative names and localized titles equal to them in one multiquery; then the best candidates
- * are read with `query`'s fields and `where`, unless the scored rows already hold the selection.
+ * @internal Runs `games.match()`: reads the games, alternative names and localized titles that are
+ * named as the title and pass `query`'s `where`, in one multiquery that other titles asked for at the
+ * same time can share; when none is surely the one, those that hold its words, as `searchAll()` does;
+ * then the best candidates with `query`'s fields, unless the scored rows already hold them.
  */
 export async function matchGames<R>(
-  query: Query<"games", R>,
+  query: GamesQuery<R>,
   make: MakeQuery,
   input: MatchInput,
   limit: number,
@@ -124,29 +134,16 @@ export async function matchGames<R>(
   const names = wanted.filter((p): p is string => typeof p === "string").map((p) => p.trim());
   if (limit === 0) return [];
 
-  const raw = name.trim().replace(/\s+/g, " ");
-  const cleaned = clean(raw);
-  const base = withoutEdition(cleaned, { store: true });
-  // IGDB's search needs every word, punctuation included: "NieR:Automata" finds nothing.
-  const loose = base.replace(/[^\p{L}\p{N}'&]+/gu, " ").trim();
-  const batch = { ...execute, batch: true };
-  const scored = query.with({ fields: SCORED, exclude: undefined, limit: CANDIDATES });
-  const equal = [...new Set([raw, cleaned, base])].map((title) => `name ~ ${literal(title)}`).join(" | ");
-  const titleRows = (endpoint: EndpointName) =>
-    make<TitleRow>(endpoint, {
-      fields: ["name", ...SCORED.map((field) => `game.${field}`)],
-      where: equal,
-      limit: CANDIDATES,
-    }).execute(batch);
-  const [searched, searchedLoose, named, alternatives, localized, platforms] = await Promise.all([
-    cleaned === "" ? [] : (scored.search(cleaned).execute(batch) as Promise<unknown[]>),
-    loose === "" || loose === cleaned ? [] : (scored.search(loose).execute(batch) as Promise<unknown[]>),
-    scored.where(equal).execute(batch) as Promise<unknown[]>,
-    titleRows("alternative_names"),
-    titleRows("game_localizations"),
-    names.length > 0 ? platformIds(names, execute) : [],
-  ]);
-
+  const readings = readingsOf(name);
+  if (readings.length === 0) return []; // "™"
+  const { fields, exclude, cacheTtlMs } = query.state;
+  const batch = { ...execute, batch: execute.batch ?? true };
+  const { where } = await query.idsOfNames(execute);
+  // In brackets: it may be an "or".
+  const filter = where && where.length <= LONGEST_WHERE ? `(${where})` : undefined;
+  const filterOfTitles = filter && onGame(filter);
+  /** Whether every game read here passes the `where`: it is short, and a title can say it of its game. */
+  const allPass = !where || filterOfTitles !== undefined;
   const candidates = new Map<number, Candidate>();
   const add = (
     game: ScoredGame | undefined,
@@ -162,92 +159,123 @@ export async function matchGames<R>(
     }
     if (title && kind) candidate.titles.push({ title, kind });
   };
-  for (const game of [...searched, ...searchedLoose, ...named] as ScoredGame[]) add(game);
-  for (const row of alternatives) add(row.game, row.name, "alternative_name");
+  const read = <T>(endpoint: EndpointName, names: string, filter: string | undefined, state: QueryState) => {
+    const where = filter === undefined ? names : `(${names}) & ${filter}`;
+    return make<T>(endpoint, { ...state, where, limit: CANDIDATES, cacheTtlMs }).execute(batch);
+  };
+  const titled = (endpoint: EndpointName, names: string) =>
+    read<TitleRow>(endpoint, names, filterOfTitles, {
+      fields: ["name", ...SCORED.map((field) => `game.${field}`)],
+    });
+  const [platforms, named, alternative, localized] = await Promise.all([
+    names.length > 0 ? platformIds(names, execute) : [],
+    read<ScoredGame>("games", gamesNamed(readings), filter, {
+      fields: SCORED,
+      sort: { field: "total_rating_count", direction: "desc" },
+    }),
+    titled("alternative_names", titlesNamed(readings)),
+    titled("game_localizations", localizedNamed(readings)),
+  ]);
+  for (const game of named) add(game);
+  for (const row of alternative) add(row.game, row.name, "alternative_name");
   for (const row of localized) add(row.game, row.name, "localized_name");
 
-  const variants = [{ key: titleKey(cleaned), weight: 1 }];
-  if (titleKey(base) !== variants[0]?.key) variants.push({ key: titleKey(base), weight: 0.95 });
+  const asked = year ?? yearIn(name);
   const onPlatforms = new Set([...wanted.filter((p): p is number => typeof p === "number"), ...platforms]);
-  const ranked = [...candidates.values()]
-    .map(({ game, titles }) => {
-      let best = { title: game.name as string, kind: "name" as GameMatch<R>["matched"], score: 0 };
-      for (const { title, kind } of titles) {
-        const score = similarity(variants, titleKey(title)) * (kind === "name" ? 1 : 0.97);
-        if (score > best.score) best = { title, kind, score };
-      }
-      const factor =
-        platformFactor(game, onPlatforms) *
-        yearFactor(game, onPlatforms, year) *
-        (NOT_SOLD.has(game.game_type ?? -1) ? 0.9 : 1);
-      return { game, ...best, score: Math.round(best.score * factor * 1000) / 1000 };
-    })
-    .filter((match) => match.score >= minScore)
-    .sort(
-      (a, b) =>
-        b.score - a.score ||
-        Number(MINOR.has(a.game.game_type ?? -1)) - Number(MINOR.has(b.game.game_type ?? -1)) ||
-        Number(a.game.version_parent !== undefined) - Number(b.game.version_parent !== undefined) ||
-        (b.game.total_rating_count ?? 0) - (a.game.total_rating_count ?? 0) ||
-        a.game.id - b.game.id,
-    );
-
-  const { fields, exclude, where } = query.state;
-  if (!where && !exclude?.length && fields.every((field) => READ.has(field))) {
-    return ranked.slice(0, limit).map(({ game, title, kind, score }) => {
-      const picked = fields.flatMap((field) =>
-        field in game ? [[field, game[field as keyof ScoredGame]]] : [],
+  const rank = () =>
+    [...candidates.values()]
+      .map(({ game, titles }) => {
+        let best = { title: game.name as string, kind: "name" as GameMatch<R>["matched"], score: 0 };
+        for (const { title, kind } of titles) {
+          const score = worthOf(readings, title) * (kind === "name" ? 1 : 0.97);
+          if (score > best.score) best = { title, kind, score };
+        }
+        // "The Settlers (1993) - History Edition" is the title of a game of 2018.
+        const released = year === undefined && yearIn(best.title) === asked ? undefined : asked;
+        const factor =
+          platformFactor(game, onPlatforms) *
+          yearFactor(game, year === undefined ? new Set() : onPlatforms, released) *
+          (NOT_SOLD.has(game.game_type ?? -1) ? 0.9 : 1);
+        return { game, ...best, score: Math.round(best.score * factor * 1000) / 1000 };
+      })
+      .filter((match) => match.score >= minScore)
+      .sort(
+        (a, b) =>
+          b.score - a.score ||
+          Number(MINOR.has(a.game.game_type ?? -1)) - Number(MINOR.has(b.game.game_type ?? -1)) ||
+          Number(a.game.version_parent !== undefined) - Number(b.game.version_parent !== undefined) ||
+          (b.game.total_rating_count ?? 0) - (a.game.total_rating_count ?? 0) ||
+          a.game.id - b.game.id,
       );
-      return { game: Object.fromEntries([["id", game.id], ...picked]) as R, score, title, matched: kind };
-    });
-  }
-  // The query's `where` applies here too, to games found by their other titles: read spares.
-  const wantedIds = ranked.slice(0, where ? CANDIDATES : limit).map((match) => match.game.id);
-  const games = await query.with({ limit: undefined }).findByIds(wantedIds).execute(execute);
-  const byId = new Map(games.map((game) => [(game as { id: number }).id, game]));
-  return ranked
-    .flatMap(({ game, title, kind, score }) => {
-      const read = byId.get(game.id);
-      return read === undefined ? [] : [{ game: read, score, title, matched: kind }];
-    })
-    .slice(0, limit);
-}
-
-/** The best score of a title against the variants of the input: 1 equal, below 0.9 resembling. */
-function similarity(variants: readonly { key: string; weight: number }[], key: string): number {
-  let best = 0;
-  for (const variant of variants) {
-    if (variant.key === key) return Math.max(best, variant.weight);
-    // A sequel number that differs makes another game: "Doom" and "Doom 3".
-    const numbers = sameNumbers(variant.key, key) ? 1 : 0.6;
-    best = Math.max(best, variant.weight * 0.9 * dice(variant.key, key) * numbers);
-  }
-  return best;
-}
-
-/** Sørensen–Dice coefficient of the letter pairs, spaces left out. */
-function dice(a: string, b: string): number {
-  const pairs = (text: string) => {
-    const compact = text.replace(/ /g, "");
-    const counts = new Map<string, number>();
-    for (let i = 0; i < compact.length - 1; i++) {
-      const pair = compact.slice(i, i + 2);
-      counts.set(pair, (counts.get(pair) ?? 0) + 1);
-    }
-    return { counts, size: Math.max(compact.length - 1, 0) };
+  /** The best of them that pass the `where`, `limit` at most, as the query selects them. */
+  const selected = async (ranked: ReturnType<typeof rank>): Promise<GameMatch<R>[]> => {
+    if (allPass && !exclude?.length && fields.every((field) => READ.has(field)))
+      return ranked.slice(0, limit).map(({ game, title, kind, score }) => {
+        const picked = fields.flatMap((field) =>
+          field in game ? [[field, game[field as keyof ScoredGame]]] : [],
+        );
+        return {
+          game: Object.fromEntries([["id", game.id], ...picked]) as R,
+          score,
+          title,
+          matched: kind,
+        };
+      });
+    // With spares for those the `where` refuses here.
+    const best = ranked.slice(0, allPass ? limit : CANDIDATES);
+    const games = await query
+      .with({ where, lookups: undefined, limit: undefined })
+      .findByIds(best.map(({ game }) => game.id))
+      .execute(execute);
+    const byId = new Map(games.map((game) => [(game as { id: number }).id, game]));
+    return best
+      .flatMap(({ game, title, kind, score }) => {
+        const read = byId.get(game.id);
+        return read === undefined ? [] : [{ game: read, score, title, matched: kind }];
+      })
+      .slice(0, limit);
   };
-  const x = pairs(a);
-  const y = pairs(b);
-  if (x.size + y.size === 0) return 0;
-  let shared = 0;
-  for (const [pair, count] of x.counts) shared += Math.min(count, y.counts.get(pair) ?? 0);
-  return (2 * shared) / (x.size + y.size);
+
+  const ranked = rank();
+  // Where the `where` may refuse some, they are read first: only one that passes is surely the game.
+  const passing = allPass ? undefined : await selected(ranked);
+  const sure = (passing ?? ranked).some(({ score }) => score >= SURE);
+  const words = titleWords(readings.at(-1)?.title ?? "");
+  if (sure || words.length === 0) return passing ?? selected(ranked);
+
+  const endpoints = Object.fromEntries(
+    SEARCHED.map((endpoint) => [endpoint, make(endpoint, { fields: ["name"], cacheTtlMs })]),
+  ) as unknown as Tables;
+  const hits = await searched(
+    endpoints,
+    {
+      term: words.join(" "),
+      words,
+      kinds: ["game"],
+      select: { game: SCORED },
+      limit: CANDIDATES,
+      whole: true,
+      rows: CANDIDATES,
+      where: filter,
+      whereOfRows: filterOfTitles,
+      whereLeftOut: false, // the last read applies it
+      alternativeTitles: true,
+    },
+    execute,
+  );
+  for (const hit of hits)
+    if (hit.kind === "game")
+      add(
+        hit.game as ScoredGame,
+        hit.alternative_name,
+        hit.alternative_name ? "alternative_name" : undefined,
+      );
+  return selected(rank());
 }
 
-function sameNumbers(a: string, b: string): boolean {
-  const numbers = (text: string) => (text.match(/\d+/g) ?? []).sort().join(" ");
-  return numbers(a) === numbers(b);
-}
+/** The year in brackets in a title, which tells games of one name apart: "DOOM (2016)", "天命2（2023）". */
+const yearIn = (title: string) =>
+  Number(/[([]((?:19|20)\d\d)[)\]]/.exec(title.normalize("NFKC"))?.[1]) || undefined;
 
 /** 1 on one of the platforms, 0.7 on none of them, 0.9 when IGDB lists no platform. */
 function platformFactor(game: ScoredGame, platforms: ReadonlySet<number>): number {

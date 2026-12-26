@@ -165,6 +165,24 @@ describe("browser client through igdbProxy", () => {
     expect(api.calls).toHaveLength(1);
   });
 
+  test("match() keeps to 50 rows, and a search takes the four endpoints of the games' names", async () => {
+    const game = { id: 1, name: "The Witcher 3: Wild Hunt", game_type: 0 };
+    const names = ["games", "alternative_names", "game_localizations"] as const;
+    const through = (options: Omit<ProxyOptions, "igdb">) =>
+      setup(options, { api: relationalFake({ games: [game] }) }).browser;
+    // No game has the title: those that hold its words are asked for too.
+    const matches = await through({ endpoints: names, maxLimit: 50 }).games.match({ name: "Wild Hunt" });
+    expect(matches.map((match) => match.game.id)).toEqual([1]);
+    const search = (term: string, options: Omit<ProxyOptions, "igdb">) =>
+      through(options)
+        .searchAll(term, { kinds: ["game"] })
+        .execute();
+    expect(await search("witcher", { endpoints: names })).toHaveLength(1);
+    // Without IGDB's own search, two names of one game are not read together, and nothing fails.
+    expect(await search("zelda botw", { endpoints: names })).toEqual([]);
+    await expect(search("witcher", { maxLimit: 50 })).rejects.toThrow("maximum");
+  });
+
   test("rows asked for by id together keep to maxLimit, once the proxy has said it", async () => {
     const { api, browser } = setup({ maxLimit: 50 });
     const ids = Array.from({ length: 60 }, (_, i) => i + 1);

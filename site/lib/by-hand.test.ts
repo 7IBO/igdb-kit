@@ -141,9 +141,10 @@ test("else it shows igdb-kit's own, and says how they leave", async () => {
     await run(await codeOf(name), kitScope(clientOn(grouped.fetch, undefined, { grouped: true })));
     const leave = grouped.asked.length;
     const how = leave === sent.length ? "one by one" : leave > 1 ? "in fewer requests" : "in one request";
-    // A search that finds little, as here, asks other tables too.
-    if (more.length) expect(await codeOf(name)).toContain("searchAll(");
-    else expect([name, KEPT[name]?.own]).toEqual([name, how]);
+    // A search or a title that finds little, as here, asks for more. On IGDB each of them was one request.
+    const asksMore = /\b(?:searchAll|match)\(/.test(await codeOf(name));
+    if (!asksMore) expect([name, ...more]).toEqual([name]);
+    expect([name, KEPT[name]?.own]).toEqual([name, asksMore ? "in one request" : how]);
     const all = KEPT[name]?.sent?.length ?? 0;
     expect([name, wayOf(name, "apicalypse")?.note]).toEqual([
       name,

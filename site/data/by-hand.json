@@ -86,51 +86,57 @@
     ],
     "own": "in one request"
   },
-  "search-witcher": {
-    "key": "c1f1282888d5",
+  "search-typed": {
+    "key": "050789f0cee7",
     "sent": [
       {
-        "path": "search",
-        "body": "fields name, alternative_name, game.name, game.slug, game.cover.image_id, game.total_rating_count;\nsearch \"witcher\";\nwhere (game != null & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null);\nlimit 500;"
-      }
-    ],
-    "own": "one by one"
-  },
-  "search-known": {
-    "key": "7dc3bc731fdf",
-    "sent": [
-      {
-        "path": "search",
-        "body": "fields name, alternative_name, game.name, game.total_rating_count;\nsearch \"souls\";\nwhere (game != null & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null);\nlimit 500;"
+        "path": "games",
+        "body": "fields name, slug, cover.image_id, total_rating_count, hypes;\nwhere (name ~ *\"witche\"* | name ~ *\"w_tche\"* | name ~ *\"wit_he\"* | name ~ *\"witch_\"*) & game_type = (0,2,4,8,9,10,11) & version_parent = null;\nsort total_rating_count desc;\nlimit 500;"
       },
       {
-        "path": "search",
-        "body": "fields name, alternative_name, game.name, game.total_rating_count;\nsearch \"souls\";\nwhere (game != null & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null);\nlimit 500;\noffset 500;"
-      },
-      {
-        "path": "search",
-        "body": "fields name, alternative_name, game.name, game.total_rating_count;\nsearch \"souls\";\nwhere (game != null & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null);\nlimit 500;\noffset 1000;"
-      }
-    ],
-    "own": "one by one"
-  },
-  "search-zelda": {
-    "key": "04bd3404835e",
-    "sent": [
-      {
-        "path": "search",
-        "body": "fields name, alternative_name, game.name, game.total_rating_count;\nsearch \"zelda\";\nwhere (game != null & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null & game.platforms = (130));\nlimit 500;"
+        "path": "games",
+        "body": "fields name, slug, cover.image_id, total_rating_count, hypes;\nwhere (name ~ \"witche\" | name ~ \"w_tche\" | name ~ \"wit_he\" | name ~ \"witch_\") & game_type = (0,2,4,8,9,10,11) & version_parent = null;\nsort total_rating_count desc;\nlimit 500;"
       },
       {
         "path": "alternative_names",
-        "body": "fields name, game.name, game.total_rating_count;\nwhere (name ~ *\"zelda\"*) & game != null & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null & game.platforms = (130);\nlimit 100;"
+        "body": "fields name, game.name, game.slug, game.cover.image_id, game.total_rating_count, game.hypes;\nwhere name ~ *\"witche\"* & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null;\nlimit 100;"
+      },
+      {
+        "path": "alternative_names",
+        "body": "fields name, game.name, game.slug, game.cover.image_id, game.total_rating_count, game.hypes;\nwhere name ~ *\"w_tch_\"* & game.total_rating_count >= 20 & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null;\nlimit 100;"
       },
       {
         "path": "game_localizations",
-        "body": "fields name, game.name, game.total_rating_count;\nwhere (name ~ *\"zelda\"*) & game != null & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null & game.platforms = (130);\nlimit 100;"
+        "body": "fields name, game.name, game.slug, game.cover.image_id, game.total_rating_count, game.hypes;\nwhere name ~ *\"w_tch_\"* & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null;\nlimit 100;"
       }
     ],
-    "own": "in fewer requests"
+    "own": "in one request"
+  },
+  "search-zelda": {
+    "key": "611abca17b26",
+    "sent": [
+      {
+        "path": "games",
+        "body": "fields name, total_rating_count, hypes;\nwhere (name ~ *\"zelda\"* | name ~ *\"z_lda\"* | name ~ *\"zeld_\"*) & game_type = (0,2,4,8,9,10,11) & version_parent = null & (platforms = (130));\nsort total_rating_count desc;\nlimit 500;"
+      },
+      {
+        "path": "games",
+        "body": "fields name, total_rating_count, hypes;\nwhere (name ~ \"zelda\" | name ~ \"z_lda\" | name ~ \"zeld_\") & game_type = (0,2,4,8,9,10,11) & version_parent = null & (platforms = (130));\nsort total_rating_count desc;\nlimit 500;"
+      },
+      {
+        "path": "alternative_names",
+        "body": "fields name, game.name, game.total_rating_count, game.hypes;\nwhere name ~ *\"zelda\"* & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null & (game.platforms = (130));\nlimit 100;"
+      },
+      {
+        "path": "alternative_names",
+        "body": "fields name, game.name, game.total_rating_count, game.hypes;\nwhere name ~ *\"zelda\"* & game.total_rating_count >= 20 & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null & (game.platforms = (130));\nlimit 100;"
+      },
+      {
+        "path": "game_localizations",
+        "body": "fields name, game.name, game.total_rating_count, game.hypes;\nwhere name ~ *\"zelda\"* & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null & (game.platforms = (130));\nlimit 100;"
+      }
+    ],
+    "own": "in one request"
   },
   "steam": {
     "key": "a8d2e74830ab",
@@ -153,60 +159,48 @@
     "apart": true
   },
   "match": {
-    "key": "370154f1911d",
+    "key": "b972c31e2eb4",
     "sent": [
       {
         "path": "games",
-        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nsearch \"DARK SOULS III\";\nlimit 50;"
-      },
-      {
-        "path": "games",
-        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nwhere name ~ \"DARK SOULS™ III\" | name ~ \"DARK SOULS III\";\nlimit 50;"
+        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nwhere slug = (\"dark-souls-iii\",\"dark-souls-3\",\"dark-souls\",\"souls-iii\",\"dark\",\"iii\",\"souls-3\",\"3\") | name ~ \"dark%souls%iii\" | name ~ \"dark%souls%3\";\nsort total_rating_count desc;\nlimit 50;"
       },
       {
         "path": "alternative_names",
-        "body": "fields name, game.name, game.game_type, game.version_parent, game.total_rating_count, game.first_release_date, game.platforms, game.release_dates.date, game.release_dates.platform;\nwhere name ~ \"DARK SOULS™ III\" | name ~ \"DARK SOULS III\";\nlimit 50;"
+        "body": "fields name, game.name, game.game_type, game.version_parent, game.total_rating_count, game.first_release_date, game.platforms, game.release_dates.date, game.release_dates.platform;\nwhere name ~ \"dark%souls%iii\" | name ~ \"dark%souls%3\";\nlimit 50;"
       },
       {
         "path": "game_localizations",
-        "body": "fields name, game.name, game.game_type, game.version_parent, game.total_rating_count, game.first_release_date, game.platforms, game.release_dates.date, game.release_dates.platform;\nwhere name ~ \"DARK SOULS™ III\" | name ~ \"DARK SOULS III\";\nlimit 50;"
+        "body": "fields name, game.name, game.game_type, game.version_parent, game.total_rating_count, game.first_release_date, game.platforms, game.release_dates.date, game.release_dates.platform;\nwhere name ~ \"d_rk%s__ls%___\" | name ~ \"d_rk%_____%3\";\nlimit 50;"
       },
       {
         "path": "platforms",
         "body": "fields id, name, abbreviation, alternative_name;\nsort id asc;\nlimit 500;"
       }
     ],
-    "own": "in fewer requests"
+    "own": "in one request"
   },
   "match-psn": {
-    "key": "0dad78a99a89",
+    "key": "4594859dfb66",
     "sent": [
       {
         "path": "games",
-        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nsearch \"ELDEN RING PS4 & PS5\";\nlimit 50;"
-      },
-      {
-        "path": "games",
-        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nsearch \"ELDEN RING\";\nlimit 50;"
-      },
-      {
-        "path": "games",
-        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nwhere name ~ \"ELDEN RING PS4 & PS5\" | name ~ \"ELDEN RING\";\nlimit 50;"
+        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nwhere slug = (\"elden-ring-ps4-and-ps5\",\"elden-ring-ps4-ps5\",\"elden-ring-ps-4-and-ps-5\",\"elden-ring-ps-iv-and-ps-v\",\"elden-ring-ps-4-ps-5\",\"elden-ring-ps-iv-ps-v\",\"elden-ring-ps4-and\",\"ring-ps4-and-ps5\",\"elden-ring-ps4\",\"ps4-and-ps5\",\"elden-ring\",\"and-ps5\",\"elden\",\"ps5\",\"ring-ps4-ps5\",\"ps4-ps5\",\"elden-ring-ps-4-and-ps\",\"ring-ps-4-and-ps-5\",\"elden-ring-ps-4-and\",\"ps-4-and-ps-5\",\"elden-ring-ps-4\",\"4-and-ps-5\",\"elden-ring-ps\",\"and-ps-5\",\"ps-5\",\"5\",\"elden-ring-ps-iv-and-ps\",\"ring-ps-iv-and-ps-v\",\"elden-ring-ps-iv-and\",\"ps-iv-and-ps-v\",\"elden-ring-ps-iv\",\"iv-and-ps-v\",\"and-ps-v\",\"ps-v\",\"v\",\"elden-ring-ps-4-ps\",\"ring-ps-4-ps-5\",\"ps-4-ps-5\",\"4-ps-5\",\"elden-ring-ps-iv-ps\",\"ring-ps-iv-ps-v\",\"ps-iv-ps-v\",\"iv-ps-v\") | name ~ \"elden%ring%ps%4%ps%5\" | name ~ \"elden%ring%ps%iv%ps%v\" | name ~ \"elden%ring\";\nsort total_rating_count desc;\nlimit 50;"
       },
       {
         "path": "alternative_names",
-        "body": "fields name, game.name, game.game_type, game.version_parent, game.total_rating_count, game.first_release_date, game.platforms, game.release_dates.date, game.release_dates.platform;\nwhere name ~ \"ELDEN RING PS4 & PS5\" | name ~ \"ELDEN RING\";\nlimit 50;"
+        "body": "fields name, game.name, game.game_type, game.version_parent, game.total_rating_count, game.first_release_date, game.platforms, game.release_dates.date, game.release_dates.platform;\nwhere name ~ \"elden%ring%ps%4%ps%5\" | name ~ \"elden%ring%ps%iv%ps%v\" | name ~ \"elden%ring\";\nlimit 50;"
       },
       {
         "path": "game_localizations",
-        "body": "fields name, game.name, game.game_type, game.version_parent, game.total_rating_count, game.first_release_date, game.platforms, game.release_dates.date, game.release_dates.platform;\nwhere name ~ \"ELDEN RING PS4 & PS5\" | name ~ \"ELDEN RING\";\nlimit 50;"
+        "body": "fields name, game.name, game.game_type, game.version_parent, game.total_rating_count, game.first_release_date, game.platforms, game.release_dates.date, game.release_dates.platform;\nwhere name ~ \"__d__%r__g%p_%4%p_%5\" | name ~ \"__d__%r__g%p_%_v%p_%v\" | name ~ \"_ld_n%r_ng\";\nlimit 50;"
       },
       {
         "path": "platforms",
         "body": "fields id, name, abbreviation, alternative_name;\nsort id asc;\nlimit 500;"
       }
     ],
-    "own": "in fewer requests"
+    "own": "in one request"
   },
   "popular": {
     "key": "6b37d55a4b4a",
@@ -1022,30 +1016,26 @@
     "apart": true
   },
   "fn-GamesQuery.match": {
-    "key": "562358af424c",
+    "key": "278a8cd3cb8b",
     "sent": [
       {
         "path": "games",
-        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nsearch \"DARK SOULS III\";\nlimit 50;"
-      },
-      {
-        "path": "games",
-        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nwhere name ~ \"DARK SOULS™ III\" | name ~ \"DARK SOULS III\";\nlimit 50;"
+        "body": "fields name, game_type, version_parent, total_rating_count, first_release_date, platforms, release_dates.date, release_dates.platform;\nwhere slug = (\"dark-souls-iii\",\"dark-souls-3\",\"dark-souls\",\"souls-iii\",\"dark\",\"iii\",\"souls-3\",\"3\") | name ~ \"dark%souls%iii\" | name ~ \"dark%souls%3\";\nsort total_rating_count desc;\nlimit 50;"
       },
       {
         "path": "alternative_names",
-        "body": "fields name, game.name, game.game_type, game.version_parent, game.total_rating_count, game.first_release_date, game.platforms, game.release_dates.date, game.release_dates.platform;\nwhere name ~ \"DARK SOULS™ III\" | name ~ \"DARK SOULS III\";\nlimit 50;"
+        "body": "fields name, game.name, game.game_type, game.version_parent, game.total_rating_count, game.first_release_date, game.platforms, game.release_dates.date, game.release_dates.platform;\nwhere name ~ \"dark%souls%iii\" | name ~ \"dark%souls%3\";\nlimit 50;"
       },
       {
         "path": "game_localizations",
-        "body": "fields name, game.name, game.game_type, game.version_parent, game.total_rating_count, game.first_release_date, game.platforms, game.release_dates.date, game.release_dates.platform;\nwhere name ~ \"DARK SOULS™ III\" | name ~ \"DARK SOULS III\";\nlimit 50;"
+        "body": "fields name, game.name, game.game_type, game.version_parent, game.total_rating_count, game.first_release_date, game.platforms, game.release_dates.date, game.release_dates.platform;\nwhere name ~ \"d_rk%s__ls%___\" | name ~ \"d_rk%_____%3\";\nlimit 50;"
       },
       {
         "path": "platforms",
         "body": "fields id, name, abbreviation, alternative_name;\nsort id asc;\nlimit 500;"
       }
     ],
-    "own": "in fewer requests"
+    "own": "in one request"
   },
   "fn-GameLinkedQuery.findByGames": {
     "key": "0e08830987cc",
@@ -1068,14 +1058,46 @@
     "apart": true
   },
   "fn-IGDBClient.searchAll": {
-    "key": "e2951228c0d4",
+    "key": "ae3c8e6f3e2b",
     "sent": [
       {
-        "path": "search",
-        "body": "fields name, alternative_name, game.name, game.cover.image_id, character.name, collection.name, platform.name, theme.name, game.total_rating_count;\nsearch \"zelda\";\nwhere (game != null & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null) | character != null | collection != null | platform != null | theme != null;\nlimit 500;"
+        "path": "games",
+        "body": "fields name, cover.image_id, total_rating_count, hypes;\nwhere (name ~ *\"zelda\"* | name ~ *\"z_lda\"* | name ~ *\"zeld_\"*) & game_type = (0,2,4,8,9,10,11) & version_parent = null;\nsort total_rating_count desc;\nlimit 500;"
+      },
+      {
+        "path": "games",
+        "body": "fields name, cover.image_id, total_rating_count, hypes;\nwhere (name ~ \"zelda\" | name ~ \"z_lda\" | name ~ \"zeld_\") & game_type = (0,2,4,8,9,10,11) & version_parent = null;\nsort total_rating_count desc;\nlimit 500;"
+      },
+      {
+        "path": "alternative_names",
+        "body": "fields name, game.name, game.cover.image_id, game.total_rating_count, game.hypes;\nwhere name ~ *\"zelda\"* & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null;\nlimit 100;"
+      },
+      {
+        "path": "alternative_names",
+        "body": "fields name, game.name, game.cover.image_id, game.total_rating_count, game.hypes;\nwhere name ~ *\"zelda\"* & game.total_rating_count >= 20 & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null;\nlimit 100;"
+      },
+      {
+        "path": "game_localizations",
+        "body": "fields name, game.name, game.cover.image_id, game.total_rating_count, game.hypes;\nwhere name ~ *\"zelda\"* & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null;\nlimit 100;"
+      },
+      {
+        "path": "characters",
+        "body": "fields name, akas, mug_shot, games.total_rating_count;\nwhere ((name ~ *\"zelda\"* | name ~ *\"z_lda\"* | name ~ *\"zeld_\"*)) | akas != null;\nsort mug_shot desc;\nlimit 500;"
+      },
+      {
+        "path": "collections",
+        "body": "fields name, games.total_rating_count;\nwhere (name ~ *\"zelda\"* | name ~ *\"z_lda\"* | name ~ *\"zeld_\"*);\nlimit 500;"
+      },
+      {
+        "path": "platforms",
+        "body": "fields name, abbreviation, alternative_name;\nlimit 500;"
+      },
+      {
+        "path": "themes",
+        "body": "fields name;\nlimit 500;"
       }
     ],
-    "own": "one by one"
+    "own": "in one request"
   },
   "fn-IGDBClient.raw": {
     "key": "6fe5acfd8e90",
