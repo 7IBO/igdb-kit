@@ -28,12 +28,13 @@ export class PartFile<T> {
     });
     const limit = AbortSignal.timeout(timeoutMs);
     try {
-      return await orAborted(hold(this.coming), signal ? AbortSignal.any([signal, limit]) : limit);
+      // Held no longer than this call: a file that never comes would slow every later query down.
+      return await hold(orAborted(this.coming, signal ? AbortSignal.any([signal, limit]) : limit));
     } catch (cause) {
       signal?.throwIfAborted();
       throw new NetworkError(
-        "igdb-kit/browser could not download the code of this method: the network failed, or the site " +
-          "changed since the page was opened. Reload the page",
+        "igdb-kit/browser could not download the code of this method. The network failed, or the site changed " +
+          "since the page was opened: reload the page. In a service worker, import createIGDB() from igdb-kit",
         { cause },
       );
     }

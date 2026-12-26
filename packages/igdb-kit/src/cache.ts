@@ -68,9 +68,14 @@ export function memoryCache(options: MemoryCacheOptions = {}): CacheStore {
   };
 }
 
-/** Cache key of a request: a SHA-256 of its path and body, so keys stay short whatever the query. */
+/**
+ * Cache key of a request: a SHA-256 of its path and body, so keys stay short whatever the query. A page
+ * opened over http, localhost aside, has no `crypto.subtle`: its key is the text itself.
+ */
 export async function cacheKey(path: string, body: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${path}\n${body}`));
+  const text = `${path}\n${body}`;
+  if (!crypto.subtle) return text;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 

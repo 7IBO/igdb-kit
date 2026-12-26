@@ -17,9 +17,13 @@ export const ENTRIES: Record<string, string> = {
   "igdb-kit/schema": "schema/index.ts",
   "igdb-kit/mcp": "mcp/index.ts",
 };
+/** The labels of a language, a module each: an example takes one, no list names them. */
+export const LANGUAGES: Record<string, string> = Object.fromEntries(
+  ["fr", "de", "es", "pt-BR", "pl", "ru", "ja", "zh-CN"].map((l) => [`igdb-kit/i18n/${l}`, `i18n/${l}.ts`]),
+);
 
 export const program = ts.createProgram(
-  Object.values(ENTRIES).map((f) => SRC + f),
+  Object.values({ ...ENTRIES, ...LANGUAGES }).map((f) => SRC + f),
   {
     target: ts.ScriptTarget.ES2022,
     lib: ["lib.es2022.d.ts", "lib.dom.d.ts"],

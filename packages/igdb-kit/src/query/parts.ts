@@ -43,8 +43,8 @@ export interface Parts {
 }
 
 /**
- * @internal A task run by a function of `Parts`. It gets the arguments through `args`, so that a list
- * changed after the call, while the code is on its way, changes nothing.
+ * @internal A task run by a function of `Parts`. It gets the arguments through `args`, so that a list or
+ * an option changed after the call, while the code is on its way, changes nothing.
  */
 export function later<K extends keyof Parts, A extends unknown[], T>(
   runner: QueryRunner,
@@ -55,8 +55,9 @@ export function later<K extends keyof Parts, A extends unknown[], T>(
   return new Task((execute) => {
     const part = runner.part(name);
     if (part) return start(part, execute, ...args);
-    const given = args.map(copyOf) as A;
-    return runner.load(name, execute.signal).then((part) => start(part, execute, ...given));
+    const given = args.map((arg) => copyOf(arg)) as A;
+    const options = { ...execute };
+    return runner.load(name, options.signal).then((part) => start(part, options, ...given));
   });
 }
 
@@ -70,13 +71,17 @@ export async function* laterPages<K extends keyof Parts, A extends unknown[], T>
 ): AsyncGenerator<T, void, undefined> {
   const part = runner.part(name);
   if (part) return yield* start(part, ...args);
-  const given = args.map(copyOf) as A;
+  const given = args.map((arg) => copyOf(arg)) as A;
   yield* start(await runner.load(name, signal), ...given);
 }
 
-/** A copy of a list, or of an object of options and the lists in it. What a list holds is not copied. */
-function copyOf(value: unknown): unknown {
+/**
+ * A copy of a list, or of an object of options with the lists and the objects it holds, no deeper: the
+ * items of a list are not copied, and an object can hold itself.
+ */
+function copyOf(value: unknown, deeper = true): unknown {
   if (Array.isArray(value)) return [...value];
   if (!value || Object.getPrototypeOf(value) !== Object.prototype) return value;
-  return Object.fromEntries(Object.entries(value).map(([key, held]) => [key, copyOf(held)]));
+  if (!deeper) return { ...value };
+  return Object.fromEntries(Object.entries(value).map(([key, held]) => [key, copyOf(held, false)]));
 }

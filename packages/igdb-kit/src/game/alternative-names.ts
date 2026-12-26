@@ -171,7 +171,7 @@ const markets: [RegExp, string | null][] = [
 ];
 
 // Platforms and stores, as named in comments.
-const platforms = words(
+const platforms = /* @__PURE__ */ words(
   "steam|gog|egs|epic|ubi store|ios|android|app store|play store|google play|microsoft store|store|mobile",
   "smartphone|iphone|ipad|browser|arcade|consoles?|pc|windows|dos|mac|xbox|playstation|ps[1-5p]?|psn|psx",
   "nintendo|switch|wii(?: u)?|3ds|ds|dsiware|snes|nes|famicom|n64|game ?boy|gbc|gba|sega|genesis",
@@ -184,7 +184,7 @@ const platforms = words(
 const variants: [RegExp, AlternativeNameVariant][] = [
   [/\broman(?:i[sz]ation|i[sz]ed)\b|\bromaji\b|\bhepburn\b|\bpinyin\b|\btransliteration\b/, "romanized"],
   [
-    words(
+    /* @__PURE__ */ words(
       "working|project|development|tentative|teaser|prototype|placeholder|cancell?ed|initial|rumou?red",
       "announcement|incorrectly",
     ),

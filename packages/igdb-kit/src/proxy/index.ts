@@ -78,7 +78,7 @@ class Refused extends Error {
  * ```ts
  * // app/api/igdb/[...path]/route.ts in Next.js
  * export const POST = igdbProxy({ igdb, endpoints: ["games", "platforms"] });
- * // In the browser
+ * // In the browser, with the createIGDB() of igdb-kit/browser
  * const client = createIGDB({ proxyUrl: "/api/igdb" });
  * ```
  */

@@ -530,9 +530,10 @@ interface Scored {
  */
 export async function* popularitySnapshot(
   runner: QueryRunner,
+  given: PopularitySnapshotOptions["types"],
   options: PopularitySnapshotOptions,
 ): AsyncGenerator<PopularitySnapshotRow[], void, undefined> {
-  const { types: given, limit, ...rest } = options;
+  const { types: _, limit, ...rest } = options;
   const types: readonly number[] =
     typeof given === "number" ? [given] : (given ?? Object.values(PopularityType));
   const execute: ExecuteOptions = { ...rest, priority: rest.priority ?? "background" };

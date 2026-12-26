@@ -32,7 +32,10 @@ export type Entry = {
   kind: "function" | "method" | "class" | "const";
   /** The module it is imported from. */
   from: string;
-  /** The class or the type that holds a method: Query, IGDBClient. */
+  /**
+   * The class or the type that holds a method: Query, IGDBClient. The module, for a function that takes
+   * the name of another one: igdb-kit/browser.
+   */
   of?: string | undefined;
   file: string;
   doc: string;

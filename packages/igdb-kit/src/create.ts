@@ -39,7 +39,8 @@ const parts: Parts = {
 /**
  * Creates the client. It has a query for each of IGDB's endpoints (`igdb.games`, `igdb.platforms`…),
  * `batch()`, `searchAll()`, `defineView()` and `webhooks`. It asks Twitch for the token and renews
- * it, stays under IGDB's rate limit, retries what can be, and groups the queries sent together.
+ * it, stays under IGDB's rate limit, retries what can be, and groups the queries sent together. A page
+ * takes it from `igdb-kit/browser`, where it needs only `proxyUrl` and starts with less code.
  *
  * ```ts
  * const igdb = createIGDB({

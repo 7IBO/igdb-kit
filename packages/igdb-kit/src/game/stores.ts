@@ -357,9 +357,9 @@ export function storeLinks<G extends object>(
 }
 
 // Languages of Epic's store, as its addresses write them.
-const epicLanguages = new Set("ar de fr it ja ko pl ru th tr".split(" "));
+const epicLanguages = /* @__PURE__ */ new Set("ar de fr it ja ko pl ru th tr".split(" "));
 // Languages of GOG's site.
-const gogLanguages = new Set("en de fr pl ru zh".split(" "));
+const gogLanguages = /* @__PURE__ */ new Set("en de fr pl ru zh".split(" "));
 // Countries whose stores also come in another language than their main one.
 const otherLanguages: Record<string, readonly string[]> = {
   CA: ["fr"],

@@ -434,8 +434,8 @@ export function makeClient(
         runner,
         "popularity",
         snapshotOptions.signal,
-        [snapshotOptions],
-        ({ popularitySnapshot }, options) => popularitySnapshot(runner, options),
+        [snapshotOptions.types, snapshotOptions],
+        ({ popularitySnapshot }, types, options) => popularitySnapshot(runner, types, options),
       ),
     raw: async (
       path: string,

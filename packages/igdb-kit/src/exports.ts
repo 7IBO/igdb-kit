@@ -1,4 +1,4 @@
-// What `igdb-kit` and `igdb-kit/browser` both export: all but `createIGDB()`, which each has its own of.
+// What `igdb-kit` exports beside `createIGDB()`. `igdb-kit/browser` takes its types from here.
 export { type BatcherOptions, MAX_BLOCKS } from "./batch/batcher";
 export { type CacheStore, type MemoryCacheOptions, memoryCache } from "./cache";
 export type {

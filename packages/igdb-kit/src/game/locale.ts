@@ -14,7 +14,7 @@ type LanguageCode<L extends string> = L extends `${infer Code}-${string}` ? Code
  * Countries whose games IGDB files under Europe: the European release region, and the European
  * localization (PAL titles).
  */
-export const europeanCountries = new Set(
+export const europeanCountries = /* @__PURE__ */ new Set(
   "AD AL AT BA BE BG BY CH CY CZ DE DK EE ES FI FO FR GB GI GR HR HU IE IS IT LI LT LU LV MC MD ME MK MT NL NO PL PT RO RS RU SE SI SK SM UA VA XK".split(
     " ",
   ),
@@ -91,7 +91,7 @@ const ageRatingsByCountry: Record<string, number[]> = {
 };
 
 // The Americas, where ESRB comes before PEGI.
-const americas = new Set(
+const americas = /* @__PURE__ */ new Set(
   "US CA MX GT BZ SV HN NI CR PA CU DO HT JM PR TT BS BB CO VE EC PE BO CL AR UY PY GY SR 419 003 019 021".split(
     " ",
   ),

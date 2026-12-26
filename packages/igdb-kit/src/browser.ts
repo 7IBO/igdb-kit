@@ -3,7 +3,7 @@ import { IGDBError } from "./core/errors";
 import { PartFile } from "./query/part-file";
 import type { Parts } from "./query/parts";
 
-export * from "./exports";
+export type * from "./exports";
 
 const files: { [K in keyof Parts]: PartFile<Parts[K]> } = {
   byGame: new PartFile(() => import("./links/by-game")),
@@ -21,8 +21,9 @@ const files: { [K in keyof Parts]: PartFile<Parts[K]> } = {
 
 /**
  * Creates the client of a page: the one of `igdb-kit` with `proxyUrl`, which starts with less code.
- * The code of the methods that send several requests (`match()`, `searchAll()`, `popular()`…) comes at
- * their first call. When it cannot be downloaded, that call throws a `NetworkError`.
+ * The code of most methods that send several requests (`match()`, `searchAll()`, `popular()`…), and of
+ * the names in a filter (`developedBy("Nintendo")`), comes at the first call. When it cannot be
+ * downloaded, that call throws a `NetworkError`.
  *
  * ```ts
  * import { createIGDB } from "igdb-kit/browser";
@@ -34,7 +35,7 @@ const files: { [K in keyof Parts]: PartFile<Parts[K]> } = {
  */
 export function createIGDB(options: IGDBProxyClientOptions): IGDBClient {
   // A file that is not type-checked can pass a key, or nothing.
-  if (options?.proxyUrl === undefined)
+  if (options?.proxyUrl == null)
     throw new IGDBError(
       "createIGDB() of igdb-kit/browser takes the address of your proxy: createIGDB({ proxyUrl }) (see igdb-kit/proxy). " +
         "With a key, on a server, import it from igdb-kit",

@@ -16,6 +16,22 @@ describe("cache", () => {
     expect(mock.calls).toHaveLength(1); // first() sends the same body as limit(1): same cache entry
   });
 
+  test("a page opened over http, which has no crypto.subtle, keeps its answers too", async () => {
+    Object.defineProperty(crypto, "subtle", { value: undefined, configurable: true });
+    try {
+      const mock = games();
+      const query = testClient(mock.fetch).games.select("name").cache(60_000);
+      expect(await query).toEqual([{ id: 1, name: "a" }]);
+      await query;
+      expect(mock.calls).toHaveLength(1);
+      await query.limit(3);
+      expect(mock.calls).toHaveLength(2);
+    } finally {
+      Reflect.deleteProperty(crypto, "subtle");
+    }
+    expect(crypto.subtle).toBeDefined();
+  });
+
   test("queries without cache() are not cached", async () => {
     const mock = games();
     const igdb = testClient(mock.fetch);

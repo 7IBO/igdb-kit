@@ -9,9 +9,9 @@ export interface ParsedLocale {
 }
 
 // Where English is closer to IGDB's "English" (American) than to "English (UK)".
-const americanEnglish = new Set("US CA PR PH GU VI AS MP UM 419 003 019 021".split(" "));
+const americanEnglish = /* @__PURE__ */ new Set("US CA PR PH GU VI AS MP UM 419 003 019 021".split(" "));
 // Where Spanish is closer to IGDB's "Spanish (Mexico)" than to "Spanish (Spain)".
-const latinAmericanSpanish = new Set(
+const latinAmericanSpanish = /* @__PURE__ */ new Set(
   "MX GT SV HN NI CR PA CU DO PR CO VE EC PE BO CL AR UY PY US 419 003 005 013 019 029".split(" "),
 );
 

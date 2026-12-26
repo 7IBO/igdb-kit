@@ -2,7 +2,7 @@
 // library as a reader's own code would be.
 import ts from "typescript-5.9";
 import { functions } from "./read";
-import { checker, ENTRIES, flat, program, SRC } from "./source";
+import { checker, ENTRIES, flat, LANGUAGES, program, SRC } from "./source";
 
 /** One example, as a module: what it takes from igdb-kit imported, `igdb` declared. */
 type Example = {
@@ -13,13 +13,26 @@ type Example = {
   from: Map<string, string>;
   given: string;
 };
+/** Each module that an example can import from, with its file. */
+const MODULES = { ...ENTRIES, ...LANGUAGES };
+/** The names of a code that it imports from igdb-kit, each with its module. */
+const importsOf = (code: string) =>
+  [...code.matchAll(/^import (?:type )?\{([^}]+)\} from "(igdb-kit[^"]*)"/gm)].flatMap(
+    ([, names = "", entry = ""]) =>
+      names
+        .split(",")
+        .map((n) => n.replace(/\btype\b| as .*/g, "").trim())
+        .filter(Boolean)
+        .map((name) => ({ name, entry })),
+  );
+
 /** A text that holds examples: a comment of the library, a guide. `given` declares what it takes from the page. */
 type Told = { key: string; doc: string; given?: string };
 export const comments = (): Told[] =>
   functions().map((e) => ({ key: `${e.of ? `${e.of}.` : ""}${e.name}`, doc: e.doc }));
 export function examples(told: Told[]): Example[] {
   const from = new Map<string, string>();
-  for (const file of [...Object.values(ENTRIES), "i18n/fr.ts"]) {
+  for (const file of Object.values(MODULES)) {
     const module = checker.getSymbolAtLocation(program.getSourceFile(SRC + file) as ts.SourceFile);
     for (const e of module ? checker.getExportsOfModule(module) : [])
       if (
@@ -35,7 +48,12 @@ export function examples(told: Told[]): Example[] {
       const used = [...new Set(own.match(/\b[A-Za-z_]\w*\b/g))].filter(
         (n) => from.has(n) && !new RegExp(`(const|let) (${n}\\b|\\{[^}]*\\b${n}\\b)`).test(own),
       );
-      return { key, code, own, used, from, given };
+      // Two modules have a createIGDB(): the example says which one it takes.
+      const said = importsOf(code).flatMap(({ name, entry }) => {
+        const file = MODULES[entry];
+        return file ? [[name, file] as const] : [];
+      });
+      return { key, code, own, used, from: new Map([...from, ...said]), given };
     }),
   );
 }
@@ -72,24 +90,18 @@ export function compiled(told: Told[]) {
   });
 }
 
-/** What each module of igdb-kit exports, types included. */
+/** What a module of igdb-kit exports, types included. Nothing when there is no such module. */
 const exported = (entry: string) => {
-  const module = checker.getSymbolAtLocation(program.getSourceFile(SRC + ENTRIES[entry]) as ts.SourceFile);
+  const file = program.getSourceFile(SRC + MODULES[entry]);
+  const module = file && checker.getSymbolAtLocation(file);
   return new Set(module ? checker.getExportsOfModule(module).map((e) => e.name) : []);
 };
 /** An example that imports a name from a module that does not hold it. */
 const importErrors = (told: Told[]) =>
   told.flatMap(({ key, doc }) =>
-    [...doc.matchAll(/^import (?:type )?\{([^}]+)\} from "(igdb-kit[^"]*)"/gm)].flatMap(
-      ([, names = "", entry = ""]) =>
-        entry in ENTRIES
-          ? names
-              .split(",")
-              .map((n) => n.replace(/\btype\b| as .*/g, "").trim())
-              .filter((n) => n && !exported(entry).has(n))
-              .map((n) => `${key}: ${n} is not in ${entry}`)
-          : [],
-    ),
+    importsOf(doc)
+      .filter(({ name, entry }) => !exported(entry).has(name))
+      .map(({ name, entry }) => `${key}: ${name} is not in ${entry}`),
   );
 
 /** An example that imports from igdb-kit and uses another name of it: copied as it is, it does not run. */
