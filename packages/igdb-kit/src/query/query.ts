@@ -756,7 +756,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     return new Task(async (execute) => {
       if (!isLinkField(this.endpoint, field)) {
         throw new QueryError(
-          `findBy() needs a relation or an ..._id field of ${this.endpoint}, not ${field}`,
+          `findBy() needs a relation or an ..._id field of ${this.endpoint}, got ${shown(field)}`,
         );
       }
       return findByLink<R>(this as never, field, ids, execute);
@@ -785,7 +785,9 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    */
   linkedBy(field: GameLinkField<Endpoints[N]>): this {
     if (!isGameLinkField(this.endpoint, field)) {
-      throw new QueryError(`linkedBy() needs a field of ${this.endpoint} that points to games, not ${field}`);
+      throw new QueryError(
+        `linkedBy() needs a field of ${this.endpoint} that points to games, got ${shown(field)}`,
+      );
     }
     return this.with({ link: field });
   }

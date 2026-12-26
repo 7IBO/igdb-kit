@@ -77,18 +77,20 @@ describe("company names in developedBy() and publishedBy()", () => {
   });
 
   test("a name whose signs fit too many others is asked for as it is written", async () => {
-    // "~" reads "S%" as any name that starts with an S, and "=" as this one.
-    const mock = mockFetch((call) => {
-      if (call.body.includes('name ~ "S%"'))
-        return Response.json(Array.from({ length: 500 }, (_, i) => ({ id: i + 1, name: `Studio ${i}` })));
-      return Response.json(call.body.includes('name = "S%"') ? [{ id: 900, name: "S%", slug: "s" }] : []);
-    });
-    await testClient(mock.fetch).games.where((g) => g.publishedBy("S%"));
-    expect(mock.calls.map((c) => c.body)).toEqual([
-      'fields name; where name ~ "S%" | slug = ("s","s--1","s--2"); limit 500;',
-      'fields name; where name = "S%" | slug = ("s","s--1","s--2"); limit 500;',
-      "where involved_companies.company = (900) & involved_companies.publisher = true;",
-    ]);
+    // "~" reads "S%" as any name that starts with an S, "S_" as any of two letters, and "=" as this one.
+    for (const name of ["S%", "S_"]) {
+      const mock = mockFetch((call) => {
+        if (call.body.includes(`name ~ "${name}"`))
+          return Response.json(Array.from({ length: 500 }, (_, i) => ({ id: i + 1, name: `Studio ${i}` })));
+        return Response.json(call.body.includes(`name = "${name}"`) ? [{ id: 900, name, slug: "s" }] : []);
+      });
+      await testClient(mock.fetch).games.where((g) => g.publishedBy(name));
+      expect(mock.calls.map((c) => c.body)).toEqual([
+        `fields name; where name ~ "${name}" | slug = ("s","s--1","s--2"); limit 500;`,
+        `fields name; where name = "${name}" | slug = ("s","s--1","s--2"); limit 500;`,
+        "where involved_companies.company = (900) & involved_companies.publisher = true;",
+      ]);
+    }
   });
 
   test("are looked up first, then the query filters on their ids", async () => {

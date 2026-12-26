@@ -298,6 +298,9 @@ describe("game filters", () => {
     expect(w((g) => g.releasedIn({ statuses: [null] }))).toBe(
       "where release_dates != null & release_dates.status = null;",
     );
+    expect(w((g) => g.releasedIn({ statuses: [ReleaseDateStatus.FullRelease, null] }))).toBe(
+      "where release_dates != null & (release_dates.status = (6) | release_dates.status = null);",
+    );
     // @ts-expect-error JavaScript may leave the options out
     expect(w((g) => g.releasedIn())).toBe(`where release_dates != null & ${none};`);
     expect(w((g) => g.releasedIn({ to: "2027-01-01" }))).toBe(

@@ -365,11 +365,17 @@ function namedIn({ target = "", owner }: Field): string | undefined {
   );
 }
 
+/** A checksum is a text to TypeScript, and an id of its own form to IGDB. */
+const holdsText = ({ kind }: Field) => kind === "text" || kind === "texts";
+
 /** What to write instead of a value that the field does not take. */
 function instead(path: string, field: Field, op: string, value: unknown): string {
   const { target } = field;
   if (Array.isArray(value)) return op === "eq" ? ": use in()" : op === "ne" ? ": use notIn()" : "";
   if (value === null) return `: use ${op.startsWith("n") ? "notNull" : "isNull"}()`;
+  // The shorter ones are read as texts.
+  if (holdsText(field) && Number.isInteger(value))
+    return ": JavaScript rounds a number this long, pass it as a text";
   if (target === undefined) return "";
   if (typeof (value as { id?: unknown } | undefined)?.id === "number") return ": pass its id";
   if (typeof value !== "string") return "";
@@ -392,9 +398,9 @@ function checked(path: string, field: Field) {
     // texts, `akas = [null]`, and refuses null where a row must have every value.
     if (value === null && takes === plural && field.kind !== "texts" && !WHOLE.includes(op)) return value;
     if (field.kind === "timestamp") return dateSeconds(value as DateInput, path);
-    const number = typeof value === "bigint" || (typeof value === "number" && Number.isFinite(value));
     // A store's id is a text that programs hold as a number: `uid.in(730, 570)`.
-    if (type === "string" && number) return String(value);
+    if (holdsText(field) && (typeof value === "bigint" || Number.isSafeInteger(value))) return String(value);
+    const number = typeof value === "bigint" || Number.isFinite(value);
     if (type === "number" ? !number : typeof value !== type)
       throw new QueryError(
         `${path}.${op}() takes ${takes}${of}, got ${shown(value)}${instead(path, field, op, value)}`,
@@ -808,12 +814,8 @@ const gameFilters: Record<keyof GameFilters, (...args: never[]) => Condition> = 
     return new Condition(parts.join(" & "), parts.length > 1);
   },
   supportsLanguage: (language: number | readonly number[] | Locale, kind?: LanguageSupportKind) => {
-    const languages =
-      typeof language === "string"
-        ? resolveLocale(language).languages
-        : typeof language === "number"
-          ? [language]
-          : [...(language ?? [])]; // a Set too
+    const given = typeof language === "string" ? resolveLocale(language).languages : (language ?? []);
+    const languages = typeof given === "object" ? Array.from(given) : [given]; // a Set too
     if (languages.length === 0)
       throw new QueryError(
         typeof language === "string"
@@ -822,7 +824,7 @@ const gameFilters: Record<keyof GameFilters, (...args: never[]) => Condition> = 
       );
     const parts = [`language_supports.language = ${ids(languages, "language")}`];
     if (kind !== undefined) {
-      const type = supportTypes[kind];
+      const type = Object.hasOwn(supportTypes, kind) ? supportTypes[kind] : undefined;
       if (type === undefined)
         throw new QueryError(
           `supportsLanguage(): kind must be audio, subtitles or interface, got ${shown(kind)}`,

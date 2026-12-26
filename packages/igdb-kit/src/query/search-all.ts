@@ -142,7 +142,7 @@ export async function searchAll(
   if (wrong !== undefined)
     throw new QueryError(`kinds must be a list of ${SEARCH_KINDS.join(", ")}, got ${wrong}`);
   const types = typeof gameTypes === "number" ? [gameTypes] : gameTypes;
-  if (types !== "all" && (types.length === 0 || !types.every(Number.isSafeInteger)))
+  if (types !== "all" && !(Array.isArray(types) && types.length > 0 && types.every(Number.isSafeInteger)))
     throw new QueryError(`gameTypes must be "all", a game type id or a non-empty list of them`);
   if (!Number.isInteger(maxRows) || maxRows < 1) throw new QueryError(`maxRows must be a positive integer`);
   if (![true, false, "auto"].includes(alternativeTitles))

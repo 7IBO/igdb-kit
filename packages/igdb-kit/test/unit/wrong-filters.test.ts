@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { and, or, QueryError } from "../../src";
+import { duplicateCandidates } from "../../src/game";
 import { listFields } from "../../src/generated/lists";
 import { endpoints, entities, timestampFields } from "../../src/generated/schema";
 import { mockFetch, testClient } from "./helpers";
@@ -69,6 +70,7 @@ describe("a field that holds several values", () => {
     expect(where((g: Any) => g.genres.eq(null))).toBe("where genres = null;");
     expect(where((g: Any) => g.genres.ne(null))).toBe("where genres != null;");
     expect(where((g: Any) => g.genres.id.ne(null))).toBe("where genres != null;");
+    expect(where((g: Any) => g.genres.ne(undefined))).toStartWith("genres holds several values");
     expect(where((g: Any) => g.genres.gt(null))).toMatch(/^genres holds several values/);
     expect(where((c: Any) => c.akas.in("Link", "Zelda"), "characters")).toBe(
       'where akas = ["Link"] | akas = ["Zelda"];',
@@ -180,6 +182,10 @@ describe("a wrong value", () => {
       [(g) => g.supportsLanguage(undefined), "supportsLanguage(): pass at least one language"],
       [(g) => g.supportsLanguage(null), "supportsLanguage(): pass at least one language"],
       [(g) => g.supportsLanguage(["fr"]), 'Invalid language id: the text "fr"'],
+      [(g) => g.supportsLanguage({}), "supportsLanguage(): pass at least one language"],
+      [(g) => g.supportsLanguage(true), "Invalid language id: true"],
+      [(g) => g.supportsLanguage(() => 12), "Invalid language id: a function"],
+      [(g) => g.checksum.in(1), "checksum.in() takes texts, got 1"],
       [(g) => g.playableTogether({ platforms: [] }), "Pass at least one value for the platform"],
     ];
     for (const [filter, message] of cases) expect(where(filter)).toBe(message);
@@ -237,7 +243,7 @@ describe("a wrong value", () => {
             wrong,
             expect.stringMatching(
               // A number is a text too, "1", and no other kind is another.
-              right === "text" && wrong === 1
+              right === "text" && wrong === 1 && field !== "checksum"
                 ? /^where \w+ = \W*"1"\W*;$/
                 : date
                   ? /^Invalid /
@@ -304,6 +310,14 @@ describe("a wrong value", () => {
     expect(uid((u) => u.notIn([730]))).toBe('where uid != ("730");');
     expect(where((g: Any) => g.name.startsWith(2048))).toBe('where name ~ "2048"*;');
     expect(where((c: Any) => c.akas.any(47), "characters")).toBe('where akas = ["47"];');
+    // JavaScript has no such number, and reads …960 instead: another id.
+    const long = "JavaScript rounds a number this long, pass it as a text";
+    expect(uid((u) => u.eq(Number("10072474669462961")))).toBe(
+      `uid.eq() takes a text, got 10072474669462960: ${long}`,
+    );
+    expect(uid((u) => u.in(730, 1e21))).toBe(`uid.in() takes texts, got 1e+21: ${long}`);
+    expect(uid((u) => u.eq(10072474669462961n))).toBe('where uid = "10072474669462961";');
+    expect(uid((u) => u.eq(1.5))).toBe("uid.eq() takes a text, got 1.5");
   });
 
   test("an option that the operator does not have changes nothing", () => {
@@ -481,6 +495,10 @@ describe("the other methods", () => {
         () => igdb.searchAll("doom", { alternativeTitles: {} }),
         'alternativeTitles must be true, false or "auto", got an object',
       ],
+      [
+        () => igdb.searchAll("doom", { gameTypes: "dlc" }),
+        'gameTypes must be "all", a game type id or a non-empty list of them',
+      ],
       [() => igdb.games.releases({ ...window, precision: "day" }), `${precision} the text "day"`],
       [
         () => igdb.games.releases({ ...window, precision: ["constructor"] }),
@@ -505,6 +523,22 @@ describe("the other methods", () => {
         () => igdb.popularitySnapshot({ types: [1], limit: "5" }).next(),
         'limit must be a positive integer, got the text "5"',
       ],
+      [
+        () => igdb.games.findBy({}, [1942]),
+        "findBy() needs a relation or an ..._id field of games, got an object",
+      ],
+      [
+        () => igdb.games.linkedBy("naem"),
+        'linkedBy() needs a field of games that points to games, got the text "naem"',
+      ],
+      [
+        async () => duplicateCandidates([], { minScore: {} } as Any),
+        "duplicateCandidates(): minScore must be between 0 and 1, got an object",
+      ],
+      [
+        async () => duplicateCandidates([], { maxGroup: "50" } as Any),
+        'duplicateCandidates(): maxGroup must be an integer of 2 or more, got the text "50"',
+      ],
     ];
     for (const [call, message] of cases) await expect((async () => await call())()).rejects.toThrow(message);
     expect(where((g: Any) => g.playableTogether({ players: "4" }))).toBe(
@@ -513,9 +547,10 @@ describe("the other methods", () => {
     expect(where((g: Any) => g.playableTogether({ mode: {} }))).toBe(
       "playableTogether(): mode must be local or online, got an object",
     );
-    expect(where((g: Any) => g.supportsLanguage("fr", "voice"))).toBe(
-      'supportsLanguage(): kind must be audio, subtitles or interface, got the text "voice"',
-    );
+    for (const kind of ["voice", "constructor"])
+      expect(where((g: Any) => g.supportsLanguage("fr", kind))).toBe(
+        `supportsLanguage(): kind must be audio, subtitles or interface, got the text "${kind}"`,
+      );
   });
 
   test("nothing was sent", () => expect(mock.calls).toEqual([]));
