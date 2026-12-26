@@ -41,7 +41,7 @@ describe("the id of a relation", () => {
     // "Is not" would be "has another genre" for some and "has not this one" for others.
     for (const op of ["ne", "notIn"])
       expect(where((g: Any) => g.genres.id[op](5))).toBe(
-        "genres holds several values: use genres.any(), all(), none() or exactly() rather than ne()",
+        `genres holds several values: use genres.any(), all(), none() or exactly() rather than ${op}()`,
       );
   });
 });

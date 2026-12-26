@@ -412,6 +412,12 @@ function whole(path: string, value: Value): Value {
 /** The operators of one value, which mislead on a field that holds several: `genres = 5` is "this genre alone". */
 const OF_ONE = ["eq", "ne", "gt", "gte", "lt", "lte", "between"];
 
+const notOfSeveral = (path: string, op: string) => (): Condition => {
+  throw new QueryError(
+    `${path} holds several values: use ${path}.any(), all(), none() or exactly() rather than ${op}()`,
+  );
+};
+
 /** The filters of the field at `path`; on a timestamp field, values are dates (see TimestampFilter). */
 function filterOps(path: string, field: Field = {}): Record<string, (...args: never[]) => Condition> {
   const c = (rest: string) => new Condition(`${path} ${rest}`);
@@ -424,11 +430,6 @@ function filterOps(path: string, field: Field = {}): Record<string, (...args: ne
     if (field.kind !== "timestamp" && typeof value === "string")
       throw new QueryError(`${path}.${op}() takes a number, got ${shown(value)}`);
     return literal(one(value));
-  };
-  const ofSeveral = (op: string) => (): Condition => {
-    throw new QueryError(
-      `${path} holds several values: use ${path}.any(), all(), none() or exactly() rather than ${op}()`,
-    );
   };
   return {
     isNull: () => c("= null"),
@@ -457,7 +458,7 @@ function filterOps(path: string, field: Field = {}): Record<string, (...args: ne
     endsWith: text("endsWith", "*", ""),
     contains: text("contains", "*", "*"),
     ...kindOps(path, field),
-    ...(field.several ? Object.fromEntries(OF_ONE.map((op) => [op, ofSeveral(op)])) : {}),
+    ...(field.several ? Object.fromEntries(OF_ONE.map((op) => [op, notOfSeveral(path, op)])) : {}),
   };
 }
 
@@ -469,8 +470,8 @@ function filterOps(path: string, field: Field = {}): Record<string, (...args: ne
 function relationId(path: string, field: Field): Record<string, (...args: never[]) => Condition> {
   const ops = filterOps(path, field);
   if (!field.several) return ops;
-  const { any, ne } = ops as Record<"any" | "ne", (...args: never[]) => Condition>;
-  return { ...ops, eq: any, in: any, notIn: ne };
+  const { any } = ops as Record<"any", (...args: never[]) => Condition>;
+  return { ...ops, eq: any, in: any, notIn: notOfSeveral(path, "notIn") };
 }
 
 const OPS = new Set(Object.keys(filterOps("")));
