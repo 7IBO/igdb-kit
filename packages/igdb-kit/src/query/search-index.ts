@@ -39,6 +39,15 @@ export async function readIndex(
   });
 }
 
+/** @internal The other names of a row that answer the term, when its name does not. */
+export const byOtherNames = (
+  answers: (name: string) => number | undefined,
+  { row, name, otherNames }: Indexed,
+): string | undefined =>
+  answers(row.name ?? name) === undefined && otherNames !== undefined && answers(otherNames) !== undefined
+    ? otherNames
+    : undefined;
+
 /** @internal `searchAll()` with `order: "igdb"`. */
 export async function inIGDBsOrder(
   endpoint: Query<"search">,
@@ -53,15 +62,14 @@ export async function inIGDBsOrder(
   const fieldsOf = (kind: SearchKind) => ["name", ...(select[kind] ?? [])];
   const rows = await readIndex(endpoint, search, fieldsOf, limit, execute);
   const answers = matcher(words);
-  return rows.map(({ kind, row, name, otherNames }) => {
-    const byName = answers(row.name ?? name) !== undefined;
-    const byOther = !byName && otherNames !== undefined && answers(otherNames) !== undefined;
+  return rows.map((indexed) => {
+    const { kind, row, name, otherNames } = indexed;
     return {
       kind,
       id: row.id,
       name: row.name ?? name,
       ...(otherNames === undefined ? {} : { alternative_name: otherNames }),
-      matched: byOther ? "alternative_name" : "name",
+      matched: byOtherNames(answers, indexed) === undefined ? "name" : "alternative_name",
       [kind]: row,
     } as SearchHit;
   });

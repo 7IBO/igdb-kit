@@ -2,7 +2,7 @@
 import { QueryError } from "../core/errors";
 import { type ExecuteOptions, MAX_LIMIT, type Query, type QueryOf, type QueryState } from "./query";
 import type { SearchHit, SearchKind } from "./search-all";
-import { readIndex } from "./search-index";
+import { byOtherNames, readIndex } from "./search-index";
 import {
   EXACT,
   holdsInOrder,
@@ -132,7 +132,10 @@ const TITLES = 100;
 const OTHER_NAME = -1;
 /** From this `limit` on, one hit is a row whose name is the term, however little known. */
 const ROOM_FOR_EXACT = 5;
-/** Relations a selection can cross and still be read for every row ranked: beyond, the hits alone are read again. */
+/**
+ * Fields a selection can read through relations for every row ranked, one two relations away counting
+ * for two. Beyond, the hits alone are read again.
+ */
 const LIGHT = 5;
 /** Hits read again beyond `limit`, when some may not pass `where.game`. */
 const SPARES = 50;
@@ -242,7 +245,11 @@ export async function ranked(
     // No name holds every word, but those of one game may together: "zelda botw".
     const typed = { ...search, term: sent(words).join(" ") };
     const rows = await readIndex(index, typed, fieldsOf, rowsRead, execute).catch(noIndex);
-    for (const { kind, row, name, otherNames = "" } of rows) keep(kind, row, `${name} ${otherNames}`);
+    for (const indexed of rows) {
+      const { kind, row, name, otherNames = "" } = indexed;
+      const others = byOtherNames(answers, indexed);
+      keep(kind, row, `${name} ${otherNames}`, others === undefined ? 0 : OTHER_NAME, others);
+    }
   }
 
   const order = [...found.values()].sort(

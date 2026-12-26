@@ -36,6 +36,13 @@ describe("what IGDB is asked for", () => {
       ["f.e.a.r.", ['*"fear"*', '*"f_e_a_r"*']],
       ["dark 3", ['*"dark"*', '*"3"*', '*"iii"*']],
       ["dont", ['*"dont"*', '*"don_t"*']],
+      ["its", ['"its"*', '*" its"*', '*"-its"*']],
+      ["idle this", ['*"idle"*', '*"_dle"*', '*"idl_"*', '*"this"*', '*"thi_s"*']],
+      ["is it", ['"is"*', '*" is"*', '*"-is"*', '"it"*', '*" it"*', '*"-it"*']],
+      ["its time", ['*"its"*', '*"it_s"*', '*"time"*', '*"tim_"*']],
+      ["im here", ['*"im"*', '*"i_m"*', '*"here"*', '*"her_"*']],
+      ["youll", ['*"youll"*', '*"_oull"*', '*"y_ull"*', '*"you_ll"*']],
+      ["the doom the", ['*"the"*', '*"doom"*']],
       ["dark3", ['*"dark3"*', '*"d_rk3"*', '*"dark%3"*', '*"dark%iii"*']],
     ] as const)
       expect([text, patterns(text)]).toEqual([text, [...expected]]);
@@ -87,6 +94,8 @@ describe("the names that answer a typed text", () => {
       ["a hat time", ["A Hat Time", "A Hat in Time"]],
       ["vitamin c", ["Vitamin C", "Multi Vitamin C", "Vitamin Connection", "Crazy Vitamins"]],
       ["witcher wild hu", ["Wild Hunt: The Witcher"]],
+      ["the witcher 3 the wild hunt", ["The Witcher 3: The Wild Hunt", "The Witcher 3: Wild Hunt"]],
+      ["its about time", ["It's About Time", "Plants vs. Zombies 2: It’s About Time"]],
       ["ゼルダ 伝説", ["ゼルダ 伝説", "ゼルダの伝説 神々のトライフォース"]],
     ] as const) {
       const worth = matcher(wordsOf(text));
@@ -115,6 +124,8 @@ describe("the names that answer a typed text", () => {
     expect(worth("ゼルダ", "リンクとゼルダの伝説")).toBe(1);
     expect(worth("wild witcher", "The Witcher 3: Wild Hunt")).toBe(-3);
     expect(worth("witcher wild h", "The Witcher 3: Wild Hunt")).toBe(-5);
+    expect(worth("hunt witcher 3", "The Witcher 3: Wild Hunt")).toBe(-3); // a digit is a whole number
+    expect(worth("wild h wild", "The Witcher 3: Wild Hunt")).toBeUndefined(); // "h" is not the last word
     // Each word takes one of the name, the longest first.
     expect(worth("star stars", "Stars of the Star")).toBe(-3);
     // A title that nobody is typing has no unfinished letter, whichever way its number is written.

@@ -44,12 +44,13 @@ export type SearchHit<
         /**
          * The other name that answers the term, when `name` does not: an alternative or localized
          * title of a game ("Wiedźmin 3: Dziki Gon"), another name of a character ("White Wolf") or of a
-         * platform ("PS5"). With `order: "igdb"`, every other name IGDB indexed, in one string.
+         * platform ("PS5"). When the term takes words of several ("re8 biohazard"), and always with
+         * `order: "igdb"`, every other name IGDB indexed, in one string.
          */
         alternative_name?: string;
         /**
-         * `alternative_name` when only another name answers the term. `name` when its name does, alone or
-         * with its other names: "zelda botw" takes a word of each.
+         * `alternative_name` when only its other names answer the term. `name` when its name does, alone
+         * or with them: "zelda botw" takes a word of each.
          */
         matched: "name" | "alternative_name";
       } & { [Q in K]: SelectResult<KindEntities[K], P[K] | "name"> }

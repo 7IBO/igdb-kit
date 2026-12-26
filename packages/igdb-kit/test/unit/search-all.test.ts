@@ -138,6 +138,7 @@ describe("searchAll: what it finds", () => {
     ["ポケモン", [3003]], // kana keep their voicing marks
     ["ratchet and clank", [3006]],
     ["dont starve", [3007]],
+    ["the witcher 3 the wild hunt", [1942, 12503]], // a word typed twice
     ["zelda botw", [7346]], // two names of one game
     ["botw zelda", [7346]],
     ["bridge constructor", [3005]], // a word that JavaScript's objects hold
@@ -332,6 +333,27 @@ describe("searchAll: what it returns", () => {
     const [zelda] = await igdb.searchAll("zelda botw");
     expect(zelda).toMatchObject({ id: 7346, matched: "name" });
     expect(zelda).not.toHaveProperty("alternative_name");
+    // Two of its other names do, and its own has none of the words.
+    const village = relationalFake({
+      games: [game(1, "Resident Evil Village", 900)],
+      alternative_names: [
+        { id: 1, name: "RE8", game: 1 },
+        { id: 2, name: "Biohazard Village", game: 1 },
+      ],
+      search: [{ id: 1, name: "Resident Evil Village", alternative_name: "RE8 Biohazard Village", game: 1 }],
+    });
+    const [hit8] = await testClient(village.fetch).searchAll("re8 biohazard", { kinds: ["game"] });
+    expect(hit8).toMatchObject({ matched: "alternative_name", alternative_name: "RE8 Biohazard Village" });
+    // Which counts for less than a word of its own name.
+    const nadir = relationalFake({
+      games: [game(1, "Other", 50), game(2, "One Nadir", 50)],
+      alternative_names: [],
+      search: [
+        { id: 1, name: "Other", alternative_name: "Nadir Zenith", game: 1 },
+        { id: 2, name: "One Nadir", alternative_name: "Zenith", game: 2 },
+      ],
+    });
+    expect(ids(await testClient(nadir.fetch).searchAll("nadir zenith", { kinds: ["game"] }))).toEqual([2, 1]);
   });
 
   test("mods, DLCs and editions are left out, unless asked for", async () => {
@@ -376,6 +398,10 @@ describe("searchAll: what it asks", () => {
     expect(asked(calls)).toEqual(["alternative_names alternative_names game_localizations games", "search"]);
     await igdb.searchAll("wicther");
     expect(asked(calls)).toHaveLength(1);
+    // A client that sends its queries one by one still sends those of a search together.
+    const alone = relationalFake(tables);
+    await testClient(alone.fetch, { autoBatch: false }).searchAll("witcher 3", { kinds: ["game"] });
+    expect(alone.calls).toHaveLength(1);
   });
 
   test("searches at once share one multiquery", async () => {
@@ -591,6 +617,13 @@ describe('searchAll with order: "igdb"', () => {
     });
     const [hit] = await testClient(fetch).searchAll("Final Fantasy 7", { order: "igdb" });
     expect(hit).toMatchObject({ id: 11, matched: "name" });
+    // Its own name answers, whatever the others do.
+    const both = relationalFake({
+      games: [game(1, "Zelda")],
+      search: [{ id: 1, name: "Zelda", alternative_name: "Zelda One", game: 1 }],
+    });
+    const [zelda] = await testClient(both.fetch).searchAll("zelda", { order: "igdb" });
+    expect(zelda).toMatchObject({ matched: "name", alternative_name: "Zelda One" });
     // IGDB also finds a text inside a word, which answers none of the names.
     const [inside] = await client().igdb.searchAll("azzle", { order: "igdb" });
     expect(inside).toMatchObject({ id: 99, alternative_name: "Botwin", matched: "name" });

@@ -40,11 +40,12 @@ export function wordsOf(term: string): string[] {
  * lets a few others through: "maria" for "mario". In a pattern, `_` is any one character.
  */
 export function holdsWords(words: readonly string[]): string {
+  const different = [...new Set(words)];
   // Words this short stand inside others: "it" in "city". A longer word beside them narrows enough.
-  const short = words.every((word) => word.length <= LOOKED_UP && !otherScript(word));
-  return sent(words)
+  const short = different.every((word) => word.length <= LOOKED_UP && !otherScript(word));
+  return sent(different)
     .map((word) => {
-      const patterns = spellings(word, words.length > 1).flatMap((spelling) =>
+      const patterns = spellings(word, different.length > 1).flatMap((spelling) =>
         short
           ? [`${literal(spelling)}*`, `*${literal(` ${spelling}`)}*`, `*${literal(`-${spelling}`)}*`]
           : [`*${literal(spelling)}*`],
@@ -82,8 +83,12 @@ function spellings(word: string, among: boolean): string[] {
         found.add(`${word.slice(0, i)}_${word.slice(i + 1)}`);
     }
   }
-  // "assassin's" for "assassins", "don't" for "dont".
-  if (word.length > LOOKED_UP && /(?:s|nt)$/.test(word)) found.add(word.replace(/.$/, "_$&"));
+  if (among || word.length > LOOKED_UP) {
+    // "assassin's" for "assassins", "don't" for "dont", "it's" for "its".
+    if (/(?:..s|nt)$/.test(word)) found.add(word.replace(/.$/, "_$&"));
+    // "you're" for "youre".
+    found.add(word.replace(/^(?:i|you|we|they)(?=(?:m|re|ve|ll|d)$)/, "$&_"));
+  }
   found.add(unglued(word));
   found.add(
     unglued(word).replace(/%(\d+)$/, (end, number) => (numeralOf(number) ? `%${numeralOf(number)}` : end)),
@@ -185,10 +190,12 @@ export function matcher(words: readonly string[], whole = false): (name: string)
   const asked = new Map<string, Asked>();
   const add = (text: string, whole: boolean) => {
     if (asked.has(text)) return;
-    const each = text.split(" ").map((word, i, all) => ({
+    const all = text.split(" ");
+    // A word typed twice is looked for once: "The Legend of Zelda: The Ocarina of Time".
+    const each = [...new Set(all)].map((word) => ({
       word,
       // A number is whole, and so is a letter alone, but for one being typed: "witcher wild h".
-      whole: isNumber(word) || (/^\D$/.test(word) && (whole || i < all.length - 1)),
+      whole: isNumber(word) || (/^\D$/.test(word) && (whole || all.indexOf(word) < all.length - 1)),
     }));
     // The longest first: "star" leaves "stars" to "stars".
     each.sort((a, b) => b.word.length - a.word.length);
@@ -263,7 +270,7 @@ function worthOf(name: string, { text, whole, unspaced, words }: Asked): number 
   const left = name.split(" ");
   const holdsEach = words.every(({ word, whole }) => {
     if (otherScript(word)) return name.includes(word);
-    const at = left.findIndex((one) => (whole ? one === word : one.startsWith(word)));
+    const at = whole ? left.indexOf(word) : left.findIndex((one) => one.startsWith(word));
     if (at >= 0) left.splice(at, 1);
     return at >= 0;
   });
