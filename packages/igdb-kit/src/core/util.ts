@@ -64,10 +64,30 @@ export async function readBodyCapped(request: Request, maxBytes: number): Promis
 }
 
 /**
- * `error` of igdbProxy's 502 when IGDB or Twitch refuses its own credentials: the browser client
+ * `error` of igdbProxy's 503 when IGDB or Twitch refuses its own credentials: the browser client
  * throws an `AuthError` instead of retrying it.
  */
 export const PROXY_AUTH_ERROR = "proxy_credentials";
+
+/** `error` of igdbProxy once its own client has given up retrying: the browser client does not start again. */
+export const PROXY_GAVE_UP = "proxy_gave_up";
+
+/** The same when no answer came in time: the browser client reads a page of igdb-kit's own in halves. */
+export const PROXY_TIMED_OUT = "proxy_timed_out";
+
+/** IGDB's words, with a 504 after 29 s, for an answer that takes too long to build. */
+export const TOO_LONG = "Endpoint request timed out";
+
+/** The values that IGDB fails on with a 500, which gives no reason. */
+const UNREADABLE = "a text in a list of numbers, or a list on a decimal field";
+
+/** What a query is refused for when IGDB fails on it each time and not on others. */
+export const failsAlone = (details: readonly { title: string; cause?: string }[]): string =>
+  `IGDB answers others and fails on this one each time (500 ${details.map((d) => d.cause ?? d.title).join("; ")}). ` +
+  `Look for ${UNREADABLE}`;
+
+/** What is added to such a 500 when the time to try again ends before anyone can tell. */
+export const DOWN_OR_WRONG = `IGDB is down, or the query holds a value it cannot read: ${UNREADABLE}`;
 
 /** A text as an error quotes it: its first 100 letters. */
 export const quoted = (text: string): string =>

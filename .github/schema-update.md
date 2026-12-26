@@ -61,7 +61,7 @@ the session has no working credentials, rely on the report in the pull request's
 
 - Work on `chore/schema-update`, as `Thibault <71017357+7IBO@users.noreply.github.com>`, with no credit to an
   assistant anywhere (commits, branch, pull request body). From a cloud session, write the body with
-  the Linear connector's `update_diff`, never `gh api`, which appends a footer to every body it
+  the Linear connector's `UpdatePullRequest`, never `gh api`, which appends a footer to every body it
   writes; read it back after each edit.
 - Add a changeset by hand (`bunx changeset` waits for answers): a file `.changeset/<name>.md` with
   `"igdb-kit": patch` between two `---` lines, then the user-facing change, as in the other files of

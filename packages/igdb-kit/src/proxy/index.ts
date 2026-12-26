@@ -1,6 +1,15 @@
 import { type Forward, forwardKey, type IGDBClient } from "../client";
-import { AuthError, IGDBError, NetworkError, RateLimitError } from "../core/errors";
-import { MULTIQUERY_REFUSED, PROXY_AUTH_ERROR, readBodyCapped } from "../core/util";
+import { AuthError, IGDBError, NetworkError, QueueFullError, RateLimitError } from "../core/errors";
+import {
+  DOWN_OR_WRONG,
+  isAnswer,
+  MULTIQUERY_REFUSED,
+  PROXY_AUTH_ERROR,
+  PROXY_GAVE_UP,
+  PROXY_TIMED_OUT,
+  readBodyCapped,
+  TOO_LONG,
+} from "../core/util";
 import { type EndpointName, endpoints } from "../generated/schema";
 
 export interface ProxyOptions {
@@ -61,8 +70,10 @@ class Refused extends Error {
  * Only Apicalypse reads are forwarded, never the webhooks API.
  *
  * A query it refuses throws a `QueryError` in the browser. When IGDB or Twitch refuses the proxy's own
- * credentials, it answers 502 with the error `proxy_credentials`, which the browser client throws as
- * an `AuthError` without retrying: a visitor can do nothing about it.
+ * credentials, it answers 503 with the error `proxy_credentials`, which the browser client throws as
+ * an `AuthError`. When the client of the server has given up on IGDB, it answers 503 too, or 429 when
+ * the key still sends too many requests, and the browser client throws a `NetworkError` or a
+ * `RateLimitError`. The browser sends none of these again: your server has already.
  *
  * ```ts
  * // app/api/igdb/[...path]/route.ts in Next.js
@@ -105,6 +116,8 @@ export function igdbProxy(options: ProxyOptions): (request: Request) => Promise<
       checkLimits(body, maxLimit);
 
       const response = await forward(path, body, { cacheTtlMs: options.cacheTtlMs, signal: request.signal });
+      if (!isAnswer(path, response.data))
+        throw new IGDBError(`Response of ${path} is not an answer of IGDB's`, { status: 200 });
       return Response.json(response.data, {
         headers: {
           ...cors,
@@ -211,27 +224,35 @@ function corsHeaders(
   };
 }
 
-/** Answers in IGDB's error format, so the browser client throws the same error classes. */
+/**
+ * Answers in IGDB's error format, so the browser client throws the same error classes. A failure that
+ * is not the browser's has a 503: in front of the site, Cloudflare puts its own page in place of a 502
+ * or a 504. `error` says that the server's client has done all it could, so that the browser's does
+ * not start again. Only what IGDB says of a refused query reaches the browser, and sentences of our
+ * own: the page of a server in between can hold an inside address.
+ */
 function errorResponse(error: unknown, cors: Record<string, string> | undefined): Response {
-  const headers = { ...cors };
-  if (error instanceof Refused) {
-    return Response.json([{ title: "Refused by proxy", status: error.status, cause: error.message }], {
-      status: error.status,
-      headers,
-    });
+  const answer = (status: number, body: unknown) => Response.json(body, { status, headers: { ...cors } });
+  const unavailable = (message: string, error?: string) => answer(503, { message, error });
+  if (error instanceof Refused)
+    return answer(error.status, [{ title: "Refused by proxy", status: error.status, cause: error.message }]);
+  if (error instanceof AuthError)
+    return unavailable("The proxy's Twitch credentials were refused", PROXY_AUTH_ERROR);
+  if (error instanceof RateLimitError) return answer(429, { message: error.message, error: PROXY_GAVE_UP });
+  // The queue may have room at the next try.
+  if (error instanceof QueueFullError) return unavailable(error.message);
+  if (!(error instanceof IGDBError)) return unavailable("The proxy's own code failed, such as authorize()");
+  const { status, message, details } = error;
+  if (error instanceof NetworkError && error.timedOut)
+    return unavailable("IGDB did not answer the proxy in time", PROXY_TIMED_OUT);
+  if (error instanceof NetworkError || status === undefined) {
+    const known = [TOO_LONG, DOWN_OR_WRONG].find((said) => message.endsWith(said));
+    const failing = details.length > 0 ? "IGDB is down" : "The proxy could not reach IGDB";
+    return unavailable(known ?? failing, PROXY_GAVE_UP);
   }
-  // The proxy's own credentials or connection failed: not the browser's fault, and not a 401 it could
-  // fix. Refused credentials are marked, so that the browser client throws an AuthError without retrying.
-  if (error instanceof AuthError) {
-    return Response.json(
-      { message: "The proxy's Twitch credentials were refused", error: PROXY_AUTH_ERROR },
-      { status: 502, headers },
-    );
-  }
-  if (error instanceof NetworkError || !(error instanceof IGDBError)) {
-    return Response.json({ message: "The proxy could not reach IGDB" }, { status: 502, headers });
-  }
-  const status = error instanceof RateLimitError ? 429 : (error.status ?? 502);
-  if (error.details.length > 0) return Response.json(error.details, { status, headers });
-  return Response.json({ message: error.message }, { status, headers });
+  const said = `The proxy got a ${status} that is not an answer of IGDB's`;
+  if (status < 400) return unavailable(said, PROXY_GAVE_UP);
+  // IGDB fails with a 500 on a query it cannot read: refused like any other.
+  if (details.length > 0) return answer(status === 500 ? 400 : status, details);
+  return answer(status, { message: said });
 }

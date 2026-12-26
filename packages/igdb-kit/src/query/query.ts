@@ -1,7 +1,7 @@
 import { unknownField } from "../core/closest";
 import { NotFoundError, PayloadTooLargeError, QueryError } from "../core/errors";
+import { PageTimeoutError } from "../core/fault";
 import type { Priority } from "../core/limiter";
-import { PageTimeoutError } from "../core/transport";
 import { chunk, DAY_MS, quoted, shown } from "../core/util";
 import {
   type EndpointName,
@@ -151,6 +151,8 @@ export interface QueryRequest {
    * ids its caller halves, more than 1.
    */
   halvable?: number | undefined;
+  /** A page after others of the same query: an error of IGDB's that lasts is not the query's fault. */
+  proven?: boolean | undefined;
   /** Rows asked for by their ids: the queries that differ by these ids alone can be sent as one. */
   byIds?: RowsByIds | undefined;
   /**
@@ -228,6 +230,8 @@ export interface QueryState {
    * ids its caller halves.
    */
   halvable?: number | undefined;
+  /** A page after others of the same query, which IGDB can read (see `QueryRequest`). */
+  proven?: boolean | undefined;
   /** Its `limit` is igdb-kit's own, as that of a `halvable` page is (see `QueryRequest`). */
   inPages?: boolean | undefined;
 }
@@ -1086,7 +1090,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
           const page = query
             .where(`id > ${segment.anchor.id}`)
             .limit(segment.size)
-            .with({ halvable: segment.size });
+            .with({ halvable: segment.size, proven: ends.length > 0 });
           const rows = await (skip > 0 ? page.offset(skip) : page).execute(
             segment.split ? { ...executeOptions, batch: false } : executeOptions,
           );
@@ -1226,15 +1230,15 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     const sorted = toIds(ids, "sync({ ids })").sort((a, b) => a - b);
     const pages: Promise<R[]>[] = [];
     let next = 0;
+    let window: number | undefined;
     const read = () => {
       const some = sorted.slice(next, next + this.pageRows());
       next += some.length;
-      const page = this.readIds(some, options);
+      const page = this.with({ proven: window !== undefined }).readIds(some, options);
       page.catch(() => {}); // awaited in order below
       pages.push(page);
     };
     if (sorted.length > 0) read();
-    let window: number | undefined;
     while (pages.length > 0) {
       const rows = await (pages.shift() as Promise<R[]>);
       if (window === undefined) {
@@ -1286,7 +1290,11 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     for (;;) {
       let page: R[];
       try {
-        page = await base.where(`id > ${last}`).limit(size).with({ halvable: size }).execute(execute);
+        page = await base
+          .where(`id > ${last}`)
+          .limit(size)
+          .with({ halvable: size, proven: last >= 0 })
+          .execute(execute);
       } catch (error) {
         if (size === 1 || !tooHeavy(error)) throw error;
         execute = { ...given, batch: false };
@@ -1315,6 +1323,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
       expectedRows,
       lookups,
       halvable,
+      proven,
       inPages,
     } = this.state;
     const lines: string[] = [];
@@ -1348,6 +1357,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
       cacheTtlMs,
       ...(lookups?.length ? { lookups } : {}),
       ...(halvable !== undefined && halvable > 1 && kind === "list" ? { halvable } : {}),
+      ...(proven ? { proven } : {}),
       ...(inPages || halvable !== undefined ? { inPages: true } : {}),
     };
   }

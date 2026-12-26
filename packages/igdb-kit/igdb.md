@@ -219,6 +219,7 @@ Add `_2x` to any size for twice the pixels: `t_cover_big_2x`. `.webp` and `.png`
 | 406 | `search` and `sort` together | Keep one |
 | 413 | The answer is larger than 10 MB | Ask for fewer rows, or fewer fields |
 | 429 | Too many requests | Wait a second, then send it again |
+| 500 | A text in a list of numbers, `platforms = ("167")`, a list on a decimal field, or IGDB is down | Send `limit 1;` alone: if a row comes, the query is wrong |
 | 408, 504 | IGDB worked on it for more than 27 seconds | Filter on an id rather than on a name two dots away |
 | `[]` | Nothing matches, often because of a replaced field | See below |
 | A CORS error | IGDB does not answer browsers | Call it from your server |
