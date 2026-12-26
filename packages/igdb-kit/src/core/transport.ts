@@ -250,7 +250,7 @@ export class Transport {
       deadline ??= Date.now() + budget;
       let end = deadline;
       let pauses = attempt;
-      if (failure instanceof NetworkError && endpoint && !how.twitch) {
+      if (failure instanceof NetworkError && endpoint) {
         const slow = page?.timedOut(failure) === true;
         // Not even one row: IGDB is down.
         if (doubt) refusals = 0;

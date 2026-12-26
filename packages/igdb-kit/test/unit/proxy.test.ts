@@ -385,6 +385,10 @@ describe("browser client through igdbProxy", () => {
       "multiquery",
       ...(browserCalls.length === 5 ? ["multiquery", "platforms"] : ["multiquery"]),
     ]);
+    // The server sends a batch to IGDB once, since its halves come next, and the query alone three times.
+    const sent = (path: string) => api.calls.filter((c) => c.url.endsWith(`/${path}`) && !isProbe(c)).length;
+    expect(sent("multiquery")).toBe(browserCalls.filter((call) => pathOf(call) === "multiquery").length);
+    expect(sent("games")).toBe(3);
   });
 
   test("a page of HTML in place of IGDB is not asked for again", async () => {
@@ -572,10 +576,13 @@ describe("igdbProxy requests", () => {
       [refused(413, "Too Large"), 413, [{ title: "Too Large", status: 413, cause: "Why" }]],
       [refused(408, "Timeout"), 408, [{ title: "Timeout", status: 408, cause: "Why" }]],
     ] as const) {
-      const handler = igdbProxy({ igdb: testClient(mockFetch(igdb).fetch, { retryTimeoutMs: 1 }) });
-      const res = await handler(post("games", "fields name;"));
+      const client = testClient(mockFetch(igdb).fetch, { retryTimeoutMs: 1 });
+      const handler = igdbProxy({ igdb: client, allowOrigin: "https://other.example" });
+      const res = await handler(post("games", "fields name;", { origin: "https://other.example" }));
       expect(res.status).toBe(status);
       expect(await res.json()).toEqual(body);
+      // Without it, a page of another address could not read why.
+      expect(res.headers.get("access-control-allow-origin")).toBe("https://other.example");
     }
   });
 

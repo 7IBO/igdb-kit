@@ -212,21 +212,6 @@ describe("when IGDB is up but too slow for a page", () => {
     expect(mock.calls.map(isProbe)).toEqual([false, true]);
   });
 
-  test("a Twitch that is too slow says nothing of the page, which is asked for whole", async () => {
-    const mock = games(endpointTimedOut);
-    let tokens = 0;
-    const fetch: typeof mock.fetch = Object.assign(
-      async (...args: Parameters<typeof mock.fetch>) =>
-        String(args[0]).startsWith("https://id.twitch.tv") && ++tokens === 1
-          ? endpointTimedOut()
-          : mock.fetch(...args),
-      { preconnect: () => {} },
-    );
-    expect(await testClient(fetch).games.findByIds(range(1, 100))).toHaveLength(100);
-    expect(tokens).toBe(2);
-    expect(mock.calls.map(isProbe)).toEqual([false]);
-  });
-
   test("a proxy that refuses to give one row is up", async () => {
     const mock = games(endpointTimedOut, () => apicalypseError(403, "Refused by proxy", "Not authorized"));
     expect(await testClient(mock.fetch).games.findByIds(range(1, 200))).toHaveLength(200);

@@ -361,6 +361,46 @@ describe("tokens", () => {
     }
   });
 
+  test("the pause starts short again once Twitch has answered", async () => {
+    const random = spyOn(Math, "random").mockReturnValue(0.02); // pauses of 10 ms, then 20 and 40
+    try {
+      const answers = [503, 503, 200, 503, 200];
+      const pauses: number[] = [];
+      const fetch = (async (input: string | URL | Request) => {
+        // The first token works once.
+        if (!String(input).startsWith("https://id.twitch.tv"))
+          return answers.length === 2
+            ? Response.json({ message: "Authorization Failure" }, { status: 401 })
+            : Response.json([{ id: 1 }]);
+        return answers.shift() === 200
+          ? Response.json({ access_token: `t${answers.length}`, expires_in: 5_000_000 })
+          : new Response("", { status: 503 });
+      }) as typeof globalThis.fetch;
+      const hooks = { onRetry: ({ delayMs }: { delayMs: number }) => pauses.push(delayMs) };
+      await testClient(fetch, { hooks }).games.limit(1);
+      expect(pauses).toHaveLength(3);
+      expect(pauses[1]).toBeGreaterThan(10);
+      expect(pauses[2]).toBeLessThanOrEqual(10);
+    } finally {
+      random.mockRestore();
+    }
+  });
+
+  test("a refused key makes no request wait: each hears it at once", async () => {
+    const random = spyOn(Math, "random").mockReturnValue(0.99);
+    try {
+      const { fetch, calls } = twitch(() => 403);
+      const igdb = testClient(fetch);
+      const start = Date.now();
+      for (let i = 1; i <= 3; i++)
+        await expect(igdb.games.limit(i).execute()).rejects.toBeInstanceOf(AuthError);
+      expect(Date.now() - start).toBeLessThan(400);
+      expect(calls.tokens).toBe(3);
+    } finally {
+      random.mockRestore();
+    }
+  });
+
   test("a process that holds the lock of the token is waited for no longer than Twitch", async () => {
     const { fetch, calls } = twitch(() => 200);
     let asked = 0;
