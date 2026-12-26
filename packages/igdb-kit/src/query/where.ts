@@ -756,16 +756,19 @@ const gameFilters: Record<keyof GameFilters, (...args: never[]) => Condition> = 
       parts.push(`release_dates.date >= ${dateSeconds(options.from, "releasedIn() from")}`);
     if (options.to !== undefined)
       parts.push(`release_dates.date < ${dateSeconds(options.to, "releasedIn() to")}`);
+    // A game with no release date has an empty status too: IGDB counts it with the dates that have none.
+    const { statuses } = options;
+    if (parts.length === 0 && (statuses === undefined || [statuses].flat().includes(null)))
+      parts.push("release_dates != null");
     // `status != (4,5)` alone would drop release dates without a status, which IGDB treats as no match.
     const skipped = NOT_RELEASED_STATUSES.join(",");
     parts.push(
       ...releaseFilterParts(
-        { statuses: options.statuses },
+        { statuses },
         "release_dates.",
         `(release_dates.status = null | release_dates.status != (${skipped}))`,
       ),
     );
-    if (parts.length === 0) parts.push("release_dates != null");
     return new Condition(parts.join(" & "), parts.length > 1);
   },
   mainGames: (options: MainGamesOptions = {}) => {

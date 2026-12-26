@@ -277,8 +277,8 @@ describe("company names in developedBy() and publishedBy()", () => {
       return /where (name ~ "[^"]*"\* \| name ~ \*"[^"]*");/.exec(mock.calls.at(-1)?.body ?? "")?.[1];
     };
     expect(await halves("Sega Toys")).toBe('name ~ "Sega"* | name ~ *"Toys"');
-    // Each of these signs takes two places in a JavaScript text.
-    expect(await halves("🎮🎲🎯🎰")).toBe('name ~ "🎮🎲"* | name ~ *"🎯🎰"');
+    // Each of these signs takes two places in a JavaScript text: the middle one would be cut in two.
+    expect(await halves("🎮🎲🎯")).toBe('name ~ "🎮🎲"* | name ~ *"🎯"');
   });
 
   test("a mistake is looked for from four letters, in the first ones of a long name", async () => {

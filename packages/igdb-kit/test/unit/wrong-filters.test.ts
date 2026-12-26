@@ -291,6 +291,9 @@ describe("a wrong value", () => {
     expect(where((g: Any) => g.supportsLanguage(new Set([12, 7])))).toBe(
       "where language_supports.language = (12,7);",
     );
+    expect(where((g: Any) => g.supportsLanguage(new Set()))).toBe(
+      "supportsLanguage(): pass at least one language",
+    );
   });
 
   test("a number is a text where the field holds one: the id of a store", () => {

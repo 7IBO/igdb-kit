@@ -293,7 +293,16 @@ describe("game filters", () => {
     expect(w((g) => g.releasedIn({ statuses: ReleaseDateStatus.FullRelease }))).toBe(
       "where release_dates.status = (6);",
     );
-    expect(w((g) => g.releasedIn({ statuses: [null] }))).toBe("where release_dates.status = null;");
+    // A game without a release date has no status either: IGDB counts it among those of `status = null`.
+    const none = "(release_dates.status = null | release_dates.status != (4,5))";
+    expect(w((g) => g.releasedIn({ statuses: [null] }))).toBe(
+      "where release_dates != null & release_dates.status = null;",
+    );
+    // @ts-expect-error JavaScript may leave the options out
+    expect(w((g) => g.releasedIn())).toBe(`where release_dates != null & ${none};`);
+    expect(w((g) => g.releasedIn({ to: "2027-01-01" }))).toBe(
+      `where release_dates.date < 1798761600 & ${none};`,
+    );
     expect(() => w((g) => g.releasedIn({ platforms: [] }))).toThrow(/platforms must not be empty/);
     expect(() => w((g) => g.releasedIn({ statuses: [-1] }))).toThrow(/Invalid id in statuses/);
   });
@@ -317,7 +326,7 @@ describe("game filters", () => {
       "where release_dates.release_region = (1) & (release_dates.status = null | release_dates.status != (4,5));",
     );
     expect(w((g) => g.releasedIn({}))).toBe(
-      "where (release_dates.status = null | release_dates.status != (4,5));",
+      "where release_dates != null & (release_dates.status = null | release_dates.status != (4,5));",
     );
     expect(w((g) => and(g.releasedIn({ platforms: 6 }), g.developedBy(908)))).toBe(
       "where (release_dates.platform = (6) & (release_dates.status = null | release_dates.status != (4,5))) & " +
