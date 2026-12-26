@@ -1,7 +1,8 @@
 import { unknownField } from "../core/closest";
 import { QueryError } from "../core/errors";
 import { quoted, shown } from "../core/util";
-import { type Locale, resolveLocale } from "../game/locale";
+import type { Locale } from "../game/locale";
+import { languagesOf, parseLocale } from "../game/locale-languages";
 import { booleanFields, listFields, numberFields, textFields } from "../generated/lists";
 import {
   type EndpointName,
@@ -20,8 +21,8 @@ import {
 } from "../generated/schema";
 import { type DateInput, dateSeconds } from "./dates";
 import type { constantsKey, IdOf, IdsOf, PlainNumber } from "./ids";
+import { type ReleaseFilter, releaseFilterParts } from "./release-filter";
 import { NOT_RELEASED_STATUSES } from "./release-period";
-import { type ReleaseFilter, releaseFilterParts } from "./releases";
 import type { TimestampKeys } from "./types";
 
 type Scalar = string | number | boolean;
@@ -841,7 +842,7 @@ const gameFilters: Record<keyof GameFilters, (...args: never[]) => Condition> = 
     return new Condition(parts.join(" & "), parts.length > 1);
   },
   supportsLanguage: (language: number | readonly number[] | Locale, kind?: LanguageSupportKind) => {
-    const given = typeof language === "string" ? resolveLocale(language).languages : (language ?? []);
+    const given = typeof language === "string" ? languagesOf(parseLocale(language)) : (language ?? []);
     const languages = typeof given === "object" ? Array.from(given) : [given]; // a Set too
     if (languages.length === 0)
       throw new QueryError(

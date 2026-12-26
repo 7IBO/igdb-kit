@@ -18,7 +18,8 @@ export class Task<T> implements Promise<T> {
 
   /** Sends the requests and resolves with the result. Each call sends them again. */
   async execute(options: ExecuteOptions = {}): Promise<T> {
-    return this.start(options);
+    // null, from a file that is not type-checked, is no option.
+    return this.start(options ?? {});
   }
 
   // biome-ignore lint/suspicious/noThenProperty: tasks are awaitable like queries.

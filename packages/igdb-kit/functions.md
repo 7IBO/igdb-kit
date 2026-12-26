@@ -8,7 +8,7 @@ Every function of igdb-kit in a line, by what it is for. The options, what a cal
 
 `createIGDB()` gives the client: a query for each endpoint (`igdb.games`, `igdb.platforms`) and the methods below. From `igdb-kit`.
 
-- `createIGDB()`: Creates the client.
+- `createIGDB()`: Creates the client (a page can take a lighter one from `igdb-kit/browser`).
 - `batch()`: Runs several queries, views and tasks together, and returns each result under its key with its own type.
 - `searchAll()`: Searches games, characters, collections, platforms and themes at once, and returns typed hits, told apart by `kind`.
 - `expand()`: Replaces the ids under `key` in each row by the rows `target` returns, in one batched call.

@@ -148,6 +148,7 @@ On the web at [igdb-kit.7ibo.dev](https://igdb-kit.7ibo.dev), for the version on
 | `igdb-kit/i18n` | `createLabels()`; the languages are in `igdb-kit/i18n/fr`, `/de`, `/es`, `/pt-BR`, `/pl`, `/ru`, `/ja` and `/zh-CN` |
 | `igdb-kit/schema` | Every endpoint's fields as data, and the JSON Schema of a row |
 | `igdb-kit/proxy` | `igdbProxy()`, to query IGDB from the browser through your server |
+| `igdb-kit/browser` | `createIGDB()` for a page that goes through this proxy: it starts with less code |
 | `igdb-kit/redis` | A token store, a rate limiter and a cache shared through Redis |
 | `igdb-kit/webhooks` | `webhookHandler()`, `webhookRouter()` and `parseWebhook()` |
 | `igdb-kit/mcp` | `createMcpServer()` and `serveLines()`, the server `npx igdb-kit mcp` runs |

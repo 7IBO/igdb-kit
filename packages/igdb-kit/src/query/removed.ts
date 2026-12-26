@@ -1,7 +1,7 @@
 import { type EndpointName, endpoints } from "../generated/schema";
 import { findByLink } from "../links/by-game";
-import { REFERENCE_TTL_MS } from "../links/expand";
-import { type ExecuteOptions, type Query, type QueryState, toIds } from "./query";
+import { REFERENCE_TTL_MS } from "../links/reference";
+import { type ExecuteOptions, Query, type QueryRunner, toIds } from "./query";
 
 /** A row IGDB no longer has, from `removed()`. */
 export interface RemovedRow {
@@ -20,8 +20,6 @@ export interface RemovedRow {
   replacement: number | null;
 }
 
-type Make = <R>(endpoint: EndpointName, state: QueryState) => Query<EndpointName, R>;
-
 interface Report {
   id: number;
   source_item_id?: number;
@@ -35,16 +33,14 @@ const MAX_CHAIN = 5;
 
 /** @internal `query.removed()`. */
 export async function removedRows(
-  make: Make,
+  runner: QueryRunner,
   endpoint: EndpointName,
   ids: readonly number[],
   options: ExecuteOptions,
 ): Promise<RemovedRow[]> {
   const batched = { ...options, batch: true };
   const missingOf = async (wanted: readonly number[]) => {
-    const found = await make<{ id: number }>(endpoint, { fields: ["id"] })
-      .findByIds(wanted)
-      .execute(batched);
+    const found = await new Query(runner, endpoint, { fields: ["id"] }).findByIds(wanted).execute(batched);
     const existing = new Set(found.map((row) => row.id));
     return [...new Set(wanted)].filter((id) => !existing.has(id));
   };
@@ -52,7 +48,7 @@ export async function removedRows(
   if (missing.length === 0) return [];
 
   const reference = (table: EndpointName) =>
-    make<{ id: number; name?: string }>(table, {
+    new Query<EndpointName, { id: number; name?: string }>(runner, table, {
       fields: ["id", "name"],
       sort: { field: "id", direction: "asc" },
       limit: 500,
@@ -61,7 +57,9 @@ export async function removedRows(
     }).execute(batched);
   const reportsOf = (sources: readonly number[]) =>
     findByLink(
-      make<Report>("reports", { fields: ["source_item_id", "target_item_id", "report_type", "entity_type"] }),
+      new Query<EndpointName, Report>(runner, "reports", {
+        fields: ["source_item_id", "target_item_id", "report_type", "entity_type"],
+      }),
       "source_item_id",
       sources,
       batched,

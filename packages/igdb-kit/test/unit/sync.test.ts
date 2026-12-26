@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { ArtworkType, artworkType, ImageType, imageUrl, LocalLimiter, QueryError } from "../../src";
+import {
+  ArtworkType,
+  artworkType,
+  ImageType,
+  imageUrl,
+  type Limiter,
+  LocalLimiter,
+  type Priority,
+  QueryError,
+} from "../../src";
 import { apicalypseError, type Call, endpointTimedOut, mockFetch, noAnswer, testClient } from "./helpers";
 
 /** A fake endpoint holding `ids` (in increasing order, read at each call), answering the queries sync() sends. */
@@ -391,6 +400,25 @@ describe("sync", () => {
     expect(read).toBe(10);
     // 3 pages requested or waiting, and the page being read.
     expect(most).toBeLessThanOrEqual(4);
+  });
+
+  test("it waits behind the interactive queries unless told otherwise, as popularitySnapshot() does", async () => {
+    const asked: (Priority | undefined)[] = [];
+    const limiter: Limiter = {
+      acquire: async (options) => {
+        asked.push(options?.priority);
+        return () => {};
+      },
+      reportRateLimited: () => {},
+    };
+    const igdb = testClient(mockFetch(dataset([1, 2])).fetch, { limiter });
+    await collect(igdb.games.sync());
+    await collect(igdb.games.sync({ ids: 1 }));
+    await collect(igdb.popularitySnapshot({ types: [1] }));
+    expect(asked.length).toBeGreaterThan(3);
+    expect(asked.filter((priority) => priority !== "background")).toEqual([]);
+    await collect(igdb.games.sync({ ids: 1, priority: "interactive" }));
+    expect(asked.at(-1)).toBe("interactive");
   });
 
   test("stopping early sends no more requests", async () => {

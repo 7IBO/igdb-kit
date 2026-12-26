@@ -4,7 +4,8 @@ import { type DateInput, dateMillis } from "../query/dates";
 import type { IdOf } from "../query/ids";
 import type { ReleasePrecision } from "../query/release-period";
 import { alpha2 } from "./countries";
-import { type Locale, parseLocale, resolveLocale } from "./locale";
+import { type Locale, resolveLocale } from "./locale";
+import { parseLocale } from "./locale-languages";
 import type { Requires } from "./select";
 
 export interface FormatReleaseDateOptions {

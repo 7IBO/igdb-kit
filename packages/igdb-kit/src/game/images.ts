@@ -44,9 +44,6 @@ export type BestImageFields = Selection<
   `cover.${ImageFields}` | `artworks.${ImageFields | ArtworkTypeFields}` | `screenshots.${ImageFields}`
 >;
 
-// IGDB announced the end of `artwork_type`: the list drops it once the schema no longer has it.
-const hasArtworkType = "artwork_type" in (entities.Artwork ?? {});
-
 /**
  * The fields {@link bestImage} reads, to spread into `select()`: the cover, the artworks with their
  * type and the screenshots, each with its size.
@@ -58,7 +55,8 @@ export function bestImageFields(): BestImageFields {
     "cover.height",
     "artworks.image_id",
     "artworks.image_type",
-    ...(hasArtworkType ? ["artworks.artwork_type"] : []),
+    // IGDB announced its end: the list drops it once the schema no longer has it.
+    ...("artwork_type" in (entities.Artwork ?? {}) ? ["artworks.artwork_type"] : []),
     "artworks.width",
     "artworks.height",
     "screenshots.image_id",

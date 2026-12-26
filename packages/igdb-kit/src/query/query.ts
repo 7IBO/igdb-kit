@@ -14,50 +14,20 @@ import {
 } from "../generated/schema";
 import type { LabelDictionary } from "../i18n/types";
 import {
-  findByGames,
-  findByLink,
   type GameLinkedEndpoint,
   type GameLinkField,
   isGameLinkField,
-  isLinkField,
   type LinkedRow,
   type LinkField,
-} from "../links/by-game";
+} from "../links/link-fields";
 import { type DateInput, dateSeconds } from "./dates";
-import { type ExternalRow, gamesByUid } from "./external";
 import type { IdOf } from "./ids";
-import { idsNamed, namesToIds } from "./lookups";
-import { type GameMatch, type MatchInput, matchGames } from "./match";
-import { rowsOfGames } from "./on-game";
-import {
-  gameIds,
-  type PopularityRow,
-  type PopularityWeights,
-  popularGames,
-  type RankedGames,
-  type WeightedPopular,
-  type WeightedPopularOptions,
-  weightedPopular,
-} from "./popularity";
-import {
-  type CatalogGame,
-  type CatalogOptions,
-  companyCatalog,
-  type GameFamily,
-  gameFamily,
-  type MakeQuery,
-  type SeriesGame,
-  type SeriesOptions,
-  seriesGames,
-} from "./related";
-import {
-  RELEASE_FIELDS,
-  type ReleaseCalendarEntry,
-  type ReleaseRow,
-  type ReleasesOptions,
-  releaseCalendar,
-} from "./releases";
-import { type RemovedRow, removedRows } from "./removed";
+import type { GameMatch, MatchInput } from "./match";
+import { later, laterPages, type Parts } from "./parts";
+import type { PopularityWeights, WeightedPopular, WeightedPopularOptions } from "./popularity";
+import type { CatalogGame, CatalogOptions, GameFamily, SeriesGame, SeriesOptions } from "./related";
+import type { ReleaseCalendarEntry, ReleasesOptions } from "./releases";
+import type { RemovedRow } from "./removed";
 import { Task } from "./task";
 import type { ExcludePath, ExcludeResult, FieldPath, ScalarKeys, SelectResult } from "./types";
 import {
@@ -75,10 +45,6 @@ export const MAX_LIMIT = 500;
 export const MAX_BODY_BYTES = 32_000;
 /** The largest number IGDB compares an `id` with. In a list, it accepts any. */
 const LARGEST_NUMBER = 2_147_483_647;
-/** Bytes of pages `sync()` requests or holds at once, at most, about. */
-const SYNC_BYTES_IN_FLIGHT = 64_000_000;
-/** Requests `sync()` sends together, at most: as many as one multiquery holds. */
-const SYNC_WAVE = 10;
 
 /**
  * @internal A page failed for its size: IGDB refuses its response, above 10 MB (413), or takes too
@@ -190,6 +156,10 @@ export interface QueryRunner {
     endpoint: EndpointName,
     fields: readonly string[],
   ): { rows: number; bytes: number; maxBytes: number };
+  /** The code of a method that has a file of its own, when it is there: always in `igdb-kit`. */
+  part<K extends keyof Parts>(name: K): Parts[K] | undefined;
+  /** Downloads it, in `igdb-kit/browser`. */
+  load<K extends keyof Parts>(name: K, signal: AbortSignal | undefined): Promise<Parts[K]>;
   /** Dictionaries whose labels `named()` also matches on reference endpoints. */
   labels?: readonly LabelDictionary[] | undefined;
 }
@@ -280,7 +250,7 @@ export abstract class Executable<T> implements Promise<T> {
    * ```
    */
   async execute(options?: ExecuteOptions): Promise<T> {
-    return this.parse(await this.runner.run(this.toRequest(), options));
+    return this.parse(await this.runner.run(this.toRequest(), options ?? {}));
   }
 
   // biome-ignore lint/suspicious/noThenProperty: queries are awaitable on purpose.
@@ -837,14 +807,9 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     field: (F & LinkField<Endpoints[N]>) | (F extends LinkField<Endpoints[N]> ? F : LinkField<Endpoints[N]>),
     ids: readonly IdOf<LinkedRow<Endpoints[N], F & keyof Endpoints[N]>>[],
   ): Task<Map<number, R[]>> {
-    return new Task(async (execute) => {
-      if (!isLinkField(this.endpoint, field)) {
-        throw new QueryError(
-          `findBy() needs a relation or an ..._id field of ${this.endpoint}, got ${shown(field)}`,
-        );
-      }
-      return findByLink<R>(this as never, field, ids, execute);
-    });
+    return later(this.runner, "byGame", [field, ids], ({ findBy }, execute, field, ids) =>
+      findBy<R>(this as never, field, ids, execute),
+    );
   }
 
   /**
@@ -891,8 +856,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * Ids are checked 500 per query, batched; the query's fields and `where` are not used.
    */
   removed(ids: readonly IdOf<Endpoints[N]>[]): Task<RemovedRow[]> {
-    return new Task((execute) =>
-      removedRows((endpoint, state) => new Query(this.runner, endpoint, state), this.endpoint, ids, execute),
+    return later(this.runner, "removed", [ids], ({ removedRows }, execute, ids) =>
+      removedRows(this.runner, this.endpoint, ids, execute),
     );
   }
 
@@ -1027,8 +992,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   ): AsyncGenerator<R[], void, undefined> {
     if (this.state.search) throw new QueryError("sync() cannot be combined with search");
     this.idOrder("sync()");
-    const { concurrency = 40, cursorThreshold = 0, since: _, ids, ...execute } = options;
-    const executeOptions: ExecuteOptions = { ...execute, priority: execute.priority ?? "background" };
+    const { concurrency = 40, cursorThreshold = 0, since: _, ids, ...given } = options;
+    const execute: ExecuteOptions = { ...given, priority: given.priority ?? "background" };
     let query: Query<N, R> = this.with({
       fields: this.fieldsWithId(),
       sort: { field: "id", direction: "asc" },
@@ -1041,216 +1006,12 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
       }
       query = query.where(`updated_at >= ${dateSeconds(options.since, "since")}`);
     }
-    if (ids !== undefined) {
-      yield* query.idPages(typeof ids === "number" ? [ids] : ids, concurrency, executeOptions);
-      return;
-    }
-
-    // Pages are segments of the matches in id order. Each starts on the last row of the previous one
-    // and asks for the rows after its anchor, the furthest row read when it is planned, skipping
-    // those up to its start: offsets stay within the pages in flight.
-    const segments: SyncSegment<R>[] = [];
-    /** The last row of each page read. */
-    const ends: SyncAnchor[] = [];
-    let anchor: SyncAnchor = { id: -1, position: -1 };
-    /** Matches to read: the count, or less once a page comes back short. */
-    let total = Number.POSITIVE_INFINITY;
-    /** Position the next segment starts at: the last row of the last one planned. */
-    let next = 0;
-    /** Up to `cursorThreshold` matches, the rows after the first page are read with an id cursor. */
-    let planning = true;
-    let cap = MAX_LIMIT;
-    let used = 0;
-    let window = 1;
-    let wave = 1;
-    let stopped = false;
-
-    const plan = (start: number, size: number): SyncSegment<R> => {
-      const segment = { anchor, start: Math.max(start, anchor.position + 1), size };
-      segments.push(segment);
-      // Pages of one row cannot share one.
-      next = segment.start + size - (size > 1 ? 1 : 0);
-      return segment;
-    };
-    /** Reads `segment`, in two halves when IGDB finds it too heavy. */
-    const read = (segment: SyncSegment<R>) => {
-      used++;
-      // A half skips from the closest row read since, in case the skip made IGDB time out, and goes
-      // alone, so that it fails alone.
-      if (segment.split) {
-        segment.anchor = ends.reduce(
-          (best, end) => (end.position < segment.start && end.position > best.position ? end : best),
-          segment.anchor,
-        );
-      }
-      // Starts on the next microtask, once `segment.reading` is set; still in the same batch.
-      const reading = Promise.resolve().then(async () => {
-        try {
-          const skip = segment.start - segment.anchor.position - 1;
-          const page = query
-            .where(`id > ${segment.anchor.id}`)
-            .limit(segment.size)
-            .with({ halvable: segment.size, proven: ends.length > 0 });
-          const rows = await (skip > 0 ? page.offset(skip) : page).execute(
-            segment.split ? { ...executeOptions, batch: false } : executeOptions,
-          );
-          segment.rows = rows;
-          if (rows.length === 0) used--;
-          if (rows.length > 0) {
-            const end = {
-              id: (rows[rows.length - 1] as { id: number }).id,
-              position: segment.start + rows.length - 1,
-            };
-            ends.push(end);
-            if (end.position > anchor.position) anchor = end;
-          }
-          // A short page holds the last matches.
-          if (rows.length < segment.size) total = Math.min(total, segment.start + rows.length);
-        } catch (error) {
-          used--;
-          if (segment.size > 1 && tooHeavy(error)) {
-            // Halves of the same size, the second starting on the last row of the first as segments
-            // do (two rows make two pages of one), unless it starts past the matches: the first one
-            // then shows whether rows were added.
-            const half = segment.size > 2 ? Math.ceil((segment.size + 1) / 2) : 1;
-            cap = Math.min(cap, half);
-            const start = segment.start + Math.max(1, half - 1);
-            const size = segment.start + segment.size - start;
-            if (start < total) {
-              segments.splice(segments.indexOf(segment) + 1, 0, {
-                anchor: segment.anchor,
-                start,
-                size,
-                split: true,
-              });
-            }
-            segment.size = half;
-            segment.split = true;
-          } else segment.failed = { error };
-        } finally {
-          segment.reading = undefined;
-        }
-        pump();
-      });
-      reading.catch(() => {}); // awaited when the segment comes first
-      segment.reading = reading;
-    };
-    /**
-     * Reads the halves of split segments, in order, then plans new segments, up to the window. Waits
-     * until a wave of requests fits, so that they leave together, unless the reader waits on the
-     * first segment (`now`): it then leaves with the next ones, a wave past the window at most.
-     */
-    const pump = (now = false) => {
-      if (stopped || segments.some((segment) => segment.failed)) return;
-      if (!now && window - used < wave) return;
-      for (const segment of segments) {
-        if (used >= (now ? window + wave : window)) break;
-        if (!segment.rows && !segment.reading && segment.start < total) read(segment);
-      }
-      // Up to the position after the last match, so that a full last page means rows were added.
-      while (planning && next < total && used < window) read(plan(next, query.pageRows(cap)));
-    };
-
-    try {
-      // The count goes out with the first page, in one multiquery. That page also tells what a row
-      // of this selection weighs, before the next pages are sized and packed.
-      const first = plan(0, query.pageRows());
-      read(first);
-      const [count] = await Promise.all([query.count().execute(executeOptions), first.reading]);
-      total = Math.min(total, count);
-      planning = count > cursorThreshold;
-      const pageBytes = this.runner.pageSize?.(query.endpoint, query.state.fields).bytes ?? 0;
-      // Pages being read, or read and not yet yielded. A wave more is read on while the reader waits
-      // (see pump), so the window takes 80% of the bytes allowed.
-      window = Math.max(
-        1,
-        Math.min(concurrency, Math.floor((SYNC_BYTES_IN_FLIGHT * 0.8) / Math.max(pageBytes, 1))),
-      );
-      // Requests leave in groups, which automatic batching packs into multiqueries.
-      wave = Math.min(SYNC_WAVE, Math.ceil(window / 4));
-
-      let last = -1;
-      let more = false;
-      while (segments.length > 0) {
-        const head = segments[0] as SyncSegment<R>;
-        const rows = head.rows;
-        if (rows) {
-          segments.shift();
-          if (rows.length > 0) used--;
-          pump();
-          const skipped = head.start > head.anchor.position + 1;
-          // A full page may have more rows after it; so may an empty one that skipped rows, if
-          // matches were deleted since its offset was planned.
-          more = rows.length === head.size || (rows.length === 0 && skipped);
-          const start = (rows[0] as { id: number } | undefined)?.id;
-          // A page that skipped rows and starts past the last one yielded: matches changed since its
-          // offset was planned, so the rows in between are read again.
-          if (start !== undefined && start > last && skipped) {
-            const gap = query
-              .where(`id < ${start}`)
-              .cursorPages({ ...executeOptions, pageSize: cap, after: last });
-            for await (const page of gap) {
-              last = (page[page.length - 1] as { id: number }).id;
-              yield page;
-            }
-          }
-          const from = rows.findIndex((row) => (row as { id: number }).id > last);
-          if (from >= 0) {
-            last = (rows[rows.length - 1] as { id: number }).id;
-            yield from === 0 ? rows : rows.slice(from);
-          }
-        } else if (head.failed) {
-          throw head.failed.error;
-        } else if (head.reading) {
-          await head.reading;
-        } else if (head.start >= total) {
-          segments.shift(); // a half planned past the matches, before a short page showed where they end
-        } else {
-          pump(true);
-          if (!head.reading) read(head); // the next segment in order is read even past the window
-        }
-      }
-      // The last page was full, or empty while rows matched: read on after the last row yielded.
-      if (more) yield* query.cursorPages({ ...executeOptions, pageSize: cap, after: last });
-    } finally {
-      stopped = true;
-    }
-  }
-
-  /**
-   * `sync({ ids })`: the rows with these ids, in id order, a page of ids at a time. The first page
-   * goes alone and tells what a row of this selection weighs; up to `concurrency` pages, about 64 MB,
-   * are then requested or waiting at once.
-   */
-  private async *idPages(
-    ids: readonly number[],
-    concurrency: number,
-    options: ExecuteOptions,
-  ): AsyncGenerator<R[], void, undefined> {
-    const sorted = toIds(ids, "sync({ ids })").sort((a, b) => a - b);
-    const pages: Promise<R[]>[] = [];
-    let next = 0;
-    let window: number | undefined;
-    const read = () => {
-      const some = sorted.slice(next, next + this.pageRows());
-      next += some.length;
-      const page = this.with({ proven: window !== undefined }).readIds(some, options);
-      page.catch(() => {}); // awaited in order below
-      pages.push(page);
-    };
-    if (sorted.length > 0) read();
-    while (pages.length > 0) {
-      const rows = await (pages.shift() as Promise<R[]>);
-      if (window === undefined) {
-        const pageBytes = this.runner.pageSize?.(this.endpoint, this.state.fields).bytes ?? 0;
-        window = Math.max(
-          1,
-          Math.min(concurrency, Math.floor(SYNC_BYTES_IN_FLIGHT / Math.max(pageBytes, 1))),
-        );
-      }
-      while (next < sorted.length && pages.length < window) read();
-      if (rows.length > 0) yield rows;
-    }
+    const read = (some: readonly number[], proven: boolean) => query.with({ proven }).readIds(some, execute);
+    yield* laterPages(this.runner, "sync", execute.signal, [ids], ({ pagesByIds, pagesOfMatches }, ids) =>
+      ids === undefined
+        ? pagesOfMatches<R>(query as never, this.runner, concurrency, cursorThreshold, execute)
+        : pagesByIds<R>(query as never, this.runner, ids, concurrency, read),
+    );
   }
 
   /** Throws when the query sorts on anything but the id: the method reads in id order. */
@@ -1394,28 +1155,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     source: IdOf<ExternalGameSource>,
     uids: readonly (string | number)[],
   ): Task<Map<string, R>> {
-    return new Task((execute) => this.runFindByExternalIds(source, uids, execute));
-  }
-
-  /** `findByExternalIds()`, run. */
-  private async runFindByExternalIds(
-    source: number,
-    uids: readonly (string | number)[],
-    options: ExecuteOptions,
-  ): Promise<Map<string, R>> {
-    const products = new Query<EndpointName, ExternalRow<R>>(this.runner, "external_games", {
-      fields: ["uid", "game"],
-      where: `external_game_source = ${toId(source)}`,
-    });
-    if (!Array.isArray(uids))
-      throw new QueryError(`findByExternalIds() takes a list of ids, got ${shown(uids)}`);
-    if (uids.length === 0) return new Map();
-    const games = this.with(await this.idsOfNames(options));
-    return gamesByUid<R>(
-      rowsOfGames(products, games),
-      (ids) => games.findByIds(ids).execute(options),
-      [...new Set(uids.map(String))],
-      options,
+    return later(this.runner, "external", [source, uids], ({ findByExternalIds }, execute, source, uids) =>
+      findByExternalIds(this, this.runner, source, uids, execute),
     );
   }
 
@@ -1451,57 +1192,9 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
       value: number;
     }[]
   > {
-    return new Task((execute) => this.runPopular(type, options, execute));
-  }
-
-  /** `popular()`, run. */
-  private async runPopular(
-    type: number,
-    options: PopularOptions,
-    execute: ExecuteOptions,
-  ): Promise<{ game: R; value: number }[]> {
-    if (this.state.search) throw new QueryError("popular() cannot be combined with search");
-    const page = this.rankingPage("popular()");
-    const rows = new Query<EndpointName, PopularityRow>(this.runner, "popularity_primitives", {
-      inPages: true,
-      fields: ["game_id", "value"],
-      where: `popularity_type = ${toId(type)}`,
-      sort: { field: "value", direction: "desc" },
-      cacheTtlMs: this.state.cacheTtlMs,
-    });
-    return popularGames(rows, this.rankedGames(), page, options, execute);
-  }
-
-  /** @internal This query's filter with its names replaced by ids, which rows of another table can say too. */
-  async idsOfNames(execute: ExecuteOptions): Promise<Pick<QueryState, "where" | "lookups">> {
-    const { where, lookups } = this.state;
-    if (where === undefined || !lookups?.length) return { where };
-    return { where: await namesToIds(where, lookups, this.runner, execute), lookups: undefined };
-  }
-
-  /** The games this query selects and filters, for a ranking. */
-  private rankedGames(): RankedGames<R> {
-    const size = this.runner.pageSize?.(this.endpoint, this.state.fields);
-    return {
-      find: (ids, execute, expectedRows) => this.with({ expectedRows }).findByIds(ids).execute(execute),
-      ids: gameIds(this as never),
-      filtered: Boolean(this.state.where),
-      light: this.pageRows() === MAX_LIMIT,
-      rowBytes: size === undefined ? 0 : size.bytes / size.rows,
-    };
-  }
-
-  /**
-   * The page of games a ranking returns (`popular()`, `weightedPopular()`): the query's `limit`
-   * (default 10) and `offset`. The ranking sets the order, so a `sort` throws.
-   */
-  private rankingPage(method: string): { limit: number; offset: number } {
-    if (this.state.sort) throw new QueryError(`${method} returns games in popularity order: remove sort()`);
-    const limit = this.state.limit ?? 10;
-    if (!Number.isInteger(limit) || limit < 0 || limit > MAX_LIMIT) {
-      throw new QueryError(`limit must be an integer between 0 and ${MAX_LIMIT}, got ${shown(limit)}`);
-    }
-    return { limit, offset: this.state.offset ?? 0 };
+    return later(this.runner, "popularity", [type, options], ({ popular }, execute, type, options) =>
+      popular(this, this.runner, type, options, execute),
+    );
   }
 
   /**
@@ -1533,24 +1226,13 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     weights: PopularityWeights,
     options: WeightedPopularOptions = {},
   ): Task<WeightedPopular<R>[]> {
-    return new Task((execute) => this.runWeightedPopular(weights, options, execute));
-  }
-
-  /** `weightedPopular()`, run. */
-  private async runWeightedPopular(
-    weights: PopularityWeights,
-    options: WeightedPopularOptions,
-    execute: ExecuteOptions,
-  ): Promise<WeightedPopular<R>[]> {
-    if (this.state.search) throw new QueryError("weightedPopular() cannot be combined with search");
-    const page = this.rankingPage("weightedPopular()");
-    const rows = new Query<EndpointName, PopularityRow>(this.runner, "popularity_primitives", {
-      inPages: true,
-      fields: ["game_id", "popularity_type", "value"],
-      sort: { field: "value", direction: "desc" },
-      cacheTtlMs: this.state.cacheTtlMs,
-    });
-    return weightedPopular(rows, this.rankedGames(), weights, page, options, execute);
+    return later(
+      this.runner,
+      "popularity",
+      [weights, options],
+      ({ weightedPopular }, execute, weights, options) =>
+        weightedPopular(this, this.runner, weights, options, execute),
+    );
   }
 
   /**
@@ -1582,30 +1264,9 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * longer than 2,000 characters: every date of the window is then read.
    */
   releases(options: ReleasesOptions): Task<ReleaseCalendarEntry<R>[]> {
-    return new Task((execute) => this.runReleases(options, execute));
-  }
-
-  /** `releases()`, run. */
-  private async runReleases(
-    options: ReleasesOptions,
-    execute: ExecuteOptions,
-  ): Promise<ReleaseCalendarEntry<R>[]> {
-    if (this.state.search) throw new QueryError("releases() cannot be combined with search");
-    if (this.state.sort) throw new QueryError("releases() returns games by release date: remove sort()");
-    const dates = new Query<EndpointName, ReleaseRow>(this.runner, "release_dates", {
-      fields: RELEASE_FIELDS,
-      sort: { field: "id", direction: "asc" },
-      inPages: true,
-    });
-    const games = this.with(await this.idsOfNames(execute));
-    const entries = await releaseCalendar<R>(
-      rowsOfGames(dates, games),
-      (ids) => games.findByIds(ids).execute(execute),
-      options,
-      execute,
+    return later(this.runner, "releases", [options], ({ releases }, execute, options) =>
+      releases(this, this.runner, options, execute),
     );
-    const { limit, offset = 0 } = this.state;
-    return limit === undefined ? entries.slice(offset) : entries.slice(offset, offset + limit);
   }
 
   /**
@@ -1628,10 +1289,9 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * takes more pages.
    */
   family(id: number): Task<GameFamily<R> | null> {
-    return new Task(async (execute) => {
-      this.readsWhole("family()");
-      return gameFamily(this, this.maker(), toId(id), execute);
-    });
+    return later(this.runner, "related", [id], ({ gameFamily }, execute, id) =>
+      gameFamily(this, this.runner, id, execute),
+    );
   }
 
   /**
@@ -1653,10 +1313,9 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * `sort`, `limit` and `offset` throw.
    */
   series(collectionId: number, options: SeriesOptions = {}): Task<SeriesGame<R>[]> {
-    return new Task(async (execute) => {
-      this.readsWhole("series()");
-      return seriesGames(this, this.maker(), toId(collectionId), { ...options, ...execute });
-    });
+    return later(this.runner, "related", [collectionId, options], ({ seriesGames }, execute, id, options) =>
+      seriesGames(this, this.runner, id, { ...options, ...execute }),
+    );
   }
 
   /**
@@ -1681,10 +1340,9 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * (`changed_company_id`) keeps its own games.
    */
   catalog(companyId: number, options: CatalogOptions = {}): Task<CatalogGame<R>[]> {
-    return new Task(async (execute) => {
-      this.readsWhole("catalog()");
-      return companyCatalog(this, this.maker(), toId(companyId), { ...options, ...execute });
-    });
+    return later(this.runner, "related", [companyId, options], ({ companyCatalog }, execute, id, options) =>
+      companyCatalog(this, this.runner, id, { ...options, ...execute }),
+    );
   }
 
   /**
@@ -1718,33 +1376,9 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * (`g.involved_companies.company.country`), is checked by a request of its own after each.
    */
   match(input: string | MatchInput): Task<GameMatch<R>[]> {
-    return new Task(async (execute) => {
-      const { sort, search, offset } = this.state;
-      if (sort || search !== undefined || offset !== undefined) {
-        throw new QueryError(
-          "match() ranks games by how well they match: remove sort(), search() and offset()",
-        );
-      }
-      const platformIds = (names: string[], options: ExecuteOptions) =>
-        idsNamed(this.runner, "platforms", names, options);
-      const asked = typeof input === "string" ? { name: input } : input;
-      return matchGames(this, this.maker(), asked, this.state.limit ?? 5, platformIds, execute);
-    });
-  }
-
-  /** Builds the queries on other endpoints that `family()`, `series()`, `catalog()` and `match()` send. */
-  private maker(): MakeQuery {
-    return (endpoint, state) => new Query(this.runner, endpoint, state);
-  }
-
-  /** Throws when the query filters, sorts or pages: these methods read whole lists. */
-  private readsWhole(method: string): void {
-    const { where, search, sort, limit, offset } = this.state;
-    if (where || search !== undefined || sort || limit !== undefined || offset !== undefined) {
-      throw new QueryError(
-        `${method} uses the query's fields only: remove where(), search(), sort(), limit() and offset()`,
-      );
-    }
+    return later(this.runner, "match", [input], ({ matchGames }, execute, input) =>
+      matchGames(this, this.runner, input, execute),
+    );
   }
 }
 
@@ -1779,7 +1413,9 @@ export class GameLinkedQuery<N extends GameLinkedEndpoint, R = { id: number }> e
    * game: read them with `localizedCover()`.
    */
   findByGames(gameIds: readonly number[]): Task<Map<number, R[]>> {
-    return new Task((execute) => findByGames<R>(this as never, gameIds, execute));
+    return later(this.runner, "byGame", [gameIds], ({ findByGames }, execute, ids) =>
+      findByGames<R>(this as never, ids, execute),
+    );
   }
 }
 
@@ -1893,26 +1529,6 @@ export class WithCount<R> extends Executable<CountedPage<R>> {
     const { offset, limit } = this;
     return { data, total, offset, limit, hasMore: offset + limit < total };
   }
-}
-
-/** A row `sync()` read, and its position among the matches in id order. */
-interface SyncAnchor {
-  id: number;
-  position: number;
-}
-
-/** A page of `sync()`: `size` matches from position `start`, asked for as the rows after `anchor`. */
-interface SyncSegment<R> {
-  anchor: SyncAnchor;
-  start: number;
-  size: number;
-  /** A half of a page IGDB found too heavy. */
-  split?: boolean | undefined;
-  /** The rows, once read. */
-  rows?: R[] | undefined;
-  /** The read in progress. */
-  reading?: Promise<void> | undefined;
-  failed?: { error: unknown } | undefined;
 }
 
 /** @internal */

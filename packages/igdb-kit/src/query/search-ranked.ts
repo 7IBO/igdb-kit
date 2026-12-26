@@ -1,8 +1,9 @@
 // `searchAll()` by relevance.
 import { QueryError } from "../core/errors";
 import { type ExecuteOptions, MAX_LIMIT, type Query, type QueryOf, type QueryState } from "./query";
-import type { SearchHit, SearchKind } from "./search-all";
+import type { SearchHit } from "./search-all";
 import { byOtherNames, readIndex } from "./search-index";
+import type { SearchKind } from "./search-kinds";
 import {
   EXACT,
   holdsInOrder,

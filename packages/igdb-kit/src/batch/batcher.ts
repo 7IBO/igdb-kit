@@ -21,7 +21,7 @@ export const MAX_BLOCKS = 10;
 /** IGDB refuses responses above 10 MB (413). */
 const RESPONSE_CAP_BYTES = 10_000_000;
 
-/** How many windows more a batch waits, at most, for the queries whose cache key is being made. */
+/** How many windows more a batch waits, at most, for the queries whose cache key or code is on its way. */
 const LONGEST_WAIT = 5;
 
 /**

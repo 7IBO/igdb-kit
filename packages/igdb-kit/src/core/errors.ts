@@ -127,7 +127,8 @@ export class QueryTimeoutError extends IGDBError {
 
 /**
  * A 5xx or network failure, from IGDB or from Twitch's token endpoint, that persisted until the
- * retry budget ran out.
+ * retry budget ran out. With `igdb-kit/browser`, also when the code that a method downloads at its
+ * first call could not come.
  */
 export class NetworkError extends IGDBError {
   override name = "NetworkError";

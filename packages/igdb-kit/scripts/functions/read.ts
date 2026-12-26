@@ -116,7 +116,7 @@ function entry(symbol: ts.Symbol, name: string, from: string, of?: string): Entr
 /** Every function, method, class and constant a reader of igdb-kit can call. */
 export function functions(): Entry[] {
   const out: Entry[] = [];
-  const seen = new Set<string>();
+  const seen = new Map<string, ts.Symbol>();
   for (const [from, file] of Object.entries(ENTRIES)) {
     const source = program.getSourceFile(SRC + file);
     const module = source && checker.getSymbolAtLocation(source);
@@ -124,12 +124,13 @@ export function functions(): Entry[] {
     for (const exported of checker.getExportsOfModule(module)) {
       const symbol = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
       const name = exported.name;
-      if (seen.has(name)) continue;
-      seen.add(name);
+      const known = seen.get(name);
+      if (known === symbol) continue;
+      if (!known) seen.set(name, symbol);
       if (symbol.declarations?.[0]?.getSourceFile().fileName.includes("/generated/")) continue;
       if (symbol.flags & (ts.SymbolFlags.Function | ts.SymbolFlags.Class | ts.SymbolFlags.Variable)) {
         const e = entry(symbol, name, from);
-        if (e) out.push(e);
+        if (e) out.push(known ? { ...e, of: from } : e);
       }
     }
   }

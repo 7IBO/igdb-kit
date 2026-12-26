@@ -1,9 +1,10 @@
 import { Batcher, type BatcherOptions, cutAfter } from "./batch/batcher";
 import { type CacheStore, cacheKey, memoryCache, parseResponse, readCache, serializeResponse } from "./cache";
-import { TokenProvider, type TokenStore } from "./core/auth";
-import { AuthError, IGDBError, QueryError } from "./core/errors";
+import type { TokenStore } from "./core/auth";
+import { QueryError } from "./core/errors";
 import { type Limiter, LocalLimiter, type LocalLimiterOptions, sharedLimiter } from "./core/limiter";
 import {
+  ATTEMPT_TIMEOUT_MS,
   blocksOf,
   ONE_FOUND,
   ONE_ROW,
@@ -12,18 +13,14 @@ import {
   type TransportHooks,
 } from "./core/transport";
 import { isAnswer } from "./core/util";
-import { type EndpointName, endpoints, type Game, PopularityType } from "./generated/schema";
+import { type EndpointName, endpoints, type Game } from "./generated/schema";
 import type { LabelDictionary } from "./i18n/types";
-import { gameLink } from "./links/by-game";
-import { type Expanded, expand, type IdKeys } from "./links/expand";
+import type { Expanded, IdKeys } from "./links/expand";
+import { gameLink } from "./links/link-fields";
 import { type NoGameFields, View, type ViewLinks } from "./links/view";
-import { resolveLookups } from "./query/lookups";
-import {
-  type PopularityRow,
-  type PopularitySnapshotOptions,
-  type PopularitySnapshotRow,
-  popularitySnapshot,
-} from "./query/popularity";
+import type { Wait } from "./query/part-file";
+import { later, laterPages, type Parts } from "./query/parts";
+import type { PopularitySnapshotOptions, PopularitySnapshotRow } from "./query/popularity";
 import {
   type ExecuteOptions,
   GameLinkedQuery,
@@ -36,8 +33,8 @@ import {
   type QueryRunner,
   type RawResponse,
 } from "./query/query";
-import { type SearchAll, type SearchAllOptions, searchAll } from "./query/search-all";
-import { Task } from "./query/task";
+import type { SearchAll, SearchAllOptions } from "./query/search-all";
+import type { Task } from "./query/task";
 import type { FieldPath, SelectResult } from "./query/types";
 import { Webhooks } from "./webhooks/api";
 
@@ -122,13 +119,14 @@ export interface IGDBServerClientOptions extends CommonClientOptions {
 
 /**
  * A client that sends its queries to your own proxy (see `igdb-kit/proxy`), which holds the
- * credentials. Works in the browser.
+ * credentials. Works in the browser, where `igdb-kit/browser` makes it with less code to start.
  */
 export interface IGDBProxyClientOptions extends CommonClientOptions {
   /**
    * In a browser, instead of `clientId` and `clientSecret`: the URL of your proxy, made with
-   * `igdbProxy()`, absolute or relative to the page (`/api/igdb`). On a server, which has no page,
-   * a relative one throws at the first query.
+   * `igdbProxy()`, absolute or relative to the page (`/api/igdb`). A page starts with less code when
+   * it imports `createIGDB()` from `igdb-kit/browser`. On a server, which has no page, a relative one
+   * throws at the first query.
    */
   proxyUrl: string;
   clientId?: undefined;
@@ -327,28 +325,14 @@ export type Forward = (
 /** In the global symbol registry so the proxy finds it whichever build (ESM or CJS) made the client. */
 export const forwardKey: unique symbol = Symbol.for("igdb-kit.forward");
 
-/**
- * Creates the client. It has a query for each of IGDB's endpoints (`igdb.games`, `igdb.platforms`…),
- * `batch()`, `searchAll()`, `defineView()` and `webhooks`. It asks Twitch for the token and renews
- * it, stays under IGDB's rate limit, retries what can be, and groups the queries sent together.
- *
- * ```ts
- * const igdb = createIGDB({
- *   clientId: process.env.TWITCH_CLIENT_ID!,
- *   clientSecret: process.env.TWITCH_CLIENT_SECRET!,
- * });
- * await igdb.games.select("name").findById(1942);
- * // { id: 1942, name: "The Witcher 3: Wild Hunt" }
- * ```
- */
-export function createIGDB(options: IGDBClientOptions): IGDBClient {
-  // A file that is not type-checked can pass nothing, or the two texts that igdb-api-node takes.
-  if (!options) return createIGDB({} as IGDBClientOptions);
-  if (typeof options !== "object")
-    throw new AuthError(
-      "createIGDB() takes an object: createIGDB({ clientId, clientSecret }), or createIGDB({ clientId, accessToken })",
-    );
-  const transport = options.proxyUrl === undefined ? directTransport(options) : proxyTransport(options);
+/** @internal The client, whose methods of `Parts` are here (`part`) or have to be downloaded (`load`). */
+export function makeClient(
+  options: IGDBClientOptions,
+  transport: Transport,
+  code: Pick<QueryRunner, "part"> & {
+    load<K extends keyof Parts>(name: K, wait: Wait): Promise<Parts[K]>;
+  },
+): IGDBClient {
   const batcher = new Batcher((path, body, sendOptions) => transport.send(path, body, sendOptions), {
     ...options,
     // igdbProxy refuses bodies above its maxBodyBytes, 16,384 by default.
@@ -395,8 +379,13 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
     labels: options.labels,
     run: async (request: QueryRequest, runOptions?: ExecuteOptions): Promise<RawResponse> => {
       await transport.answered();
+      let sent = request;
       // Company names (`developedBy("Nintendo")`) become ids first: their cache and batch keys are the ids.
-      const sent = request.lookups?.length ? await resolveLookups(request, runner, runOptions) : request;
+      if (request.lookups?.length) {
+        const { resolveLookups } =
+          runner.part("lookups") ?? (await runner.load("lookups", runOptions?.signal));
+        sent = await resolveLookups(request, runner, runOptions);
+      }
       return cached(
         sent.path,
         sent.body,
@@ -410,6 +399,13 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
       const rows = Math.max(1, Math.min(MAX_LIMIT, Math.floor(pageBytes / rowBytes)));
       return { rows, bytes: rows * rowBytes, maxBytes: pageBytes };
     },
+    part: code.part,
+    load: (name, signal) =>
+      code.load(name, {
+        signal,
+        timeoutMs: options.attemptTimeoutMs ?? ATTEMPT_TIMEOUT_MS,
+        hold: (work) => batcher.hold(work),
+      }),
   };
 
   const client: Record<string, unknown> = {
@@ -421,7 +417,9 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
       return Object.fromEntries(keys.map((key, i) => [key, results[i]]));
     },
     searchAll: (term: string, searchOptions?: SearchAllOptions) =>
-      new Task((execute) => searchAll(client as unknown as IGDBClient, term, searchOptions, execute)),
+      later(runner, "searchAll", [term, searchOptions], ({ searchAll }, execute, term, options) =>
+        searchAll(client as unknown as IGDBClient, runner, term, options, execute),
+      ),
     webhooks: new Webhooks(async (method, path, body, requestOptions) => {
       await transport.answered();
       return transport.request(
@@ -432,16 +430,12 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
       );
     }),
     popularitySnapshot: (snapshotOptions: PopularitySnapshotOptions = {}) =>
-      popularitySnapshot(
-        new Query<EndpointName, PopularityRow>(runner, "popularity_primitives", {
-          inPages: true,
-          fields: ["game_id", "popularity_type", "value", "calculated_at", "external_popularity_source"],
-          sort: { field: "value", direction: "desc" },
-        }),
-        typeof snapshotOptions.types === "number"
-          ? [snapshotOptions.types]
-          : (snapshotOptions.types ?? Object.values(PopularityType)),
-        snapshotOptions,
+      laterPages(
+        runner,
+        "popularity",
+        snapshotOptions.signal,
+        [snapshotOptions.types, snapshotOptions],
+        ({ popularitySnapshot }, types, options) => popularitySnapshot(runner, types, options),
       ),
     raw: async (
       path: string,
@@ -459,7 +453,9 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
       return new View(games, definition.with ?? {});
     },
     expand: (rows: readonly object[], key: never, target: never) =>
-      new Task((execute) => expand(rows, key, target, execute)),
+      later(runner, "expand", [rows, key, target], ({ expand }, execute, rows, key, target) =>
+        expand(rows, key, target, execute),
+      ),
     [forwardKey]: ((path, body, { cacheTtlMs = 0, signal }) =>
       // One row is how the client of a browser asks whether IGDB is up: a cache would say it is.
       cached(path, body, body === ONE_ROW || body === ONE_FOUND ? 0 : cacheTtlMs, signal, () =>
@@ -478,75 +474,8 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
   return client as IGDBClient;
 }
 
-function directTransport(options: IGDBServerClientOptions): Transport {
-  if (
-    !options.dangerouslyAllowBrowser &&
-    typeof (globalThis as { document?: unknown }).document !== "undefined"
-  ) {
-    throw new IGDBError(
-      "igdb-kit calls IGDB from the server: in a browser your client secret would leak and IGDB does not allow CORS. " +
-        "Pass proxyUrl to go through your own proxy (see igdb-kit/proxy).",
-    );
-  }
-  const key = keyOf(options);
-  const { clientId } = key;
-  const tokens = new TokenProvider({
-    ...key,
-    store: options.tokenStore,
-    fetch: options.fetch,
-    onTokenRefresh: options.hooks?.onTokenRefresh,
-    onRetry: options.hooks?.onRetry,
-    onAuthError: options.hooks?.onAuthError,
-    timeoutMs: options.attemptTimeoutMs,
-  });
-  return new Transport({
-    clientId,
-    tokens,
-    limiter: limiterFor(clientId, options.limiter),
-    fetch: options.fetch,
-    baseUrl: options.baseUrl,
-    retryTimeoutMs: options.retryTimeoutMs,
-    attemptTimeoutMs: options.attemptTimeoutMs,
-    hooks: options.hooks,
-  });
-}
-
-/**
- * The key, checked when the client is created rather than by Twitch at the first query. A message
- * never holds its value: the error of a header with a line break would, in Node.js.
- */
-function keyOf(options: IGDBServerClientOptions) {
-  const text = (name: "clientId" | "clientSecret" | "accessToken"): string => {
-    const value: unknown = options[name] ?? "";
-    if (typeof value !== "string")
-      throw new AuthError(`createIGDB() takes a text as ${name}, got ${kindOf(value)}`);
-    // Read from a file or a command, it often ends with a line break, which Twitch refuses.
-    const trimmed = value.trim();
-    if (/[^ -ÿ]/.test(trimmed))
-      throw new AuthError(`createIGDB(): ${name} holds a line break or a letter that no key has`);
-    return trimmed;
-  };
-  const clientId = text("clientId");
-  const clientSecret = text("clientSecret");
-  const accessToken = text("accessToken");
-  if (clientId && (clientSecret || accessToken)) return { clientId, clientSecret, accessToken };
-  const secret = "accessToken" in options && !("clientSecret" in options) ? "accessToken" : "clientSecret";
-  const missing = [clientId ? [] : "clientId", clientSecret || accessToken ? [] : secret].flat();
-  throw new AuthError(
-    `createIGDB() got no ${missing.join(" and no ")}. Are the environment variables set where this code runs? ` +
-      "Node.js reads a .env file only with --env-file=.env. " +
-      "How to get a key: https://igdb-kit.7ibo.dev/guides/raw-api#get-a-key",
-  );
-}
-
-/** What a value is, without the value. */
-function kindOf(value: unknown): string {
-  if (Array.isArray(value)) return "a list";
-  if ("then" in Object(value)) return "a promise: await it first";
-  return typeof value === "object" ? "an object" : `a ${typeof value}`;
-}
-
-function proxyTransport(options: IGDBProxyClientOptions): Transport {
+/** @internal */
+export function proxyTransport(options: IGDBProxyClientOptions): Transport {
   return new Transport({
     limiter: limiterFor(`proxy:${options.proxyUrl}`, options.limiter),
     fetch: options.fetch,
@@ -557,7 +486,8 @@ function proxyTransport(options: IGDBProxyClientOptions): Transport {
   });
 }
 
-function limiterFor(key: string, limiter: Limiter | LocalLimiterOptions | undefined): Limiter {
+/** @internal */
+export function limiterFor(key: string, limiter: Limiter | LocalLimiterOptions | undefined): Limiter {
   if (limiter && "acquire" in limiter) return limiter;
   // Cloudflare Workers end a visitor's request that waits for a timer of another one's. They all have
   // `WebSocketPair`, but no `navigator` with an old compatibility date.

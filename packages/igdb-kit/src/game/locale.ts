@@ -1,10 +1,5 @@
-import {
-  AgeRatingOrganization,
-  Language,
-  type LanguageLocale,
-  Region,
-  ReleaseDateRegion,
-} from "../generated/schema";
+import { AgeRatingOrganization, type LanguageLocale, Region, ReleaseDateRegion } from "../generated/schema";
+import { languagesOf, parseLocale } from "./locale-languages";
 
 /**
  * A BCP 47 locale: `"fr-FR"`, `"ja"`, `"pt_BR"`. Editors suggest the locales of IGDB's languages
@@ -19,7 +14,7 @@ type LanguageCode<L extends string> = L extends `${infer Code}-${string}` ? Code
  * Countries whose games IGDB files under Europe: the European release region, and the European
  * localization (PAL titles).
  */
-export const europeanCountries = new Set(
+export const europeanCountries = /* @__PURE__ */ new Set(
   "AD AL AT BA BE BG BY CH CY CZ DE DK EE ES FI FO FR GB GI GR HR HU IE IS IT LI LT LU LV MC MD ME MK MT NL NO PL PT RO RS RU SE SI SK SM UA VA XK".split(
     " ",
   ),
@@ -96,44 +91,11 @@ const ageRatingsByCountry: Record<string, number[]> = {
 };
 
 // The Americas, where ESRB comes before PEGI.
-const americas = new Set(
+const americas = /* @__PURE__ */ new Set(
   "US CA MX GT BZ SV HN NI CR PA CU DO HT JM PR TT BS BB CO VE EC PE BO CL AR UY PY GY SR 419 003 019 021".split(
     " ",
   ),
 );
-
-// Where English is closer to IGDB's "English" (American) than to "English (UK)".
-const americanEnglish = new Set("US CA PR PH GU VI AS MP UM 419 003 019 021".split(" "));
-// Where Spanish is closer to IGDB's "Spanish (Mexico)" than to "Spanish (Spain)".
-const latinAmericanSpanish = new Set(
-  "MX GT SV HN NI CR PA CU DO PR CO VE EC PE BO CL AR UY PY US 419 003 005 013 019 029".split(" "),
-);
-
-const languageIds: Record<string, number> = {
-  ar: Language.Arabic,
-  cs: Language.Czech,
-  da: Language.Danish,
-  nl: Language.Dutch,
-  fi: Language.Finnish,
-  fr: Language.French,
-  he: Language.Hebrew,
-  iw: Language.Hebrew,
-  hu: Language.Hungarian,
-  it: Language.Italian,
-  ja: Language.Japanese,
-  ko: Language.Korean,
-  nb: Language.Norwegian,
-  nn: Language.Norwegian,
-  no: Language.Norwegian,
-  pl: Language.Polish,
-  ru: Language.Russian,
-  sv: Language.Swedish,
-  tr: Language.Turkish,
-  th: Language.Thai,
-  vi: Language.Vietnamese,
-  de: Language.German,
-  uk: Language.Ukrainian,
-};
 
 /**
  * What IGDB data a locale (`"fr-FR"`, `"ja"`, `"zh-Hant"`, `"pt_BR"`) picks: release region, game
@@ -148,7 +110,8 @@ const languageIds: Record<string, number> = {
  * ```
  */
 export function resolveLocale(locale: Locale): ResolvedLocale {
-  const { canonical, language, script, country } = parseLocale(locale);
+  const parsed = parseLocale(locale);
+  const { canonical, language, script, country } = parsed;
   let releaseRegion: number | null = null;
   if (country)
     releaseRegion = europeanCountries.has(country)
@@ -167,7 +130,7 @@ export function resolveLocale(locale: Locale): ResolvedLocale {
     releaseRegion,
     localizationRegions,
     ageRatingOrganizations: country ? ageRatingOrganizations(country) : [],
-    languages: igdbLanguages(language, script, country),
+    languages: languagesOf(parsed),
   };
 }
 
@@ -176,63 +139,4 @@ function ageRatingOrganizations(country: string): number[] {
   if (own) return [...own];
   if (europeanCountries.has(country) || country === "150") return [PEGI, ESRB];
   return americas.has(country) ? [ESRB, PEGI] : [PEGI, ESRB];
-}
-
-function igdbLanguages(language: string, script: string | null, country: string | null): number[] {
-  const { English, EnglishUK, SpanishSpain, SpanishMexico, ChineseSimplified, ChineseTraditional } = Language;
-  switch (language) {
-    case "en":
-      return country === null || americanEnglish.has(country) ? [English, EnglishUK] : [EnglishUK, English];
-    case "es":
-      return country !== null && latinAmericanSpanish.has(country)
-        ? [SpanishMexico, SpanishSpain]
-        : [SpanishSpain, SpanishMexico];
-    case "pt":
-      return country === "PT" || (country !== null && country !== "BR" && /^[A-Z]{2}$/.test(country))
-        ? [Language.PortuguesePortugal, Language.PortugueseBrazil]
-        : [Language.PortugueseBrazil, Language.PortuguesePortugal];
-    case "zh":
-      return script === "Hant"
-        ? [ChineseTraditional, ChineseSimplified]
-        : [ChineseSimplified, ChineseTraditional];
-    default: {
-      const id = languageIds[language];
-      return id === undefined ? [] : [id];
-    }
-  }
-}
-
-/**
- * The language, script and country of a locale, the script and country completed with their likely
- * values when the runtime knows them (`Intl.Locale.prototype.maximize`).
- */
-export function parseLocale(locale: string): {
-  canonical: string;
-  language: string;
-  script: string | null;
-  country: string | null;
-} {
-  const tag = locale.trim().replace(/_/g, "-");
-  try {
-    const given = new Intl.Locale(tag);
-    const likely = given.maximize();
-    return {
-      canonical: given.toString(),
-      language: given.language,
-      script: likely.script ?? null,
-      country: likely.region ?? null,
-    };
-  } catch {
-    // Not a valid BCP 47 tag: read what can be read.
-    const parts = tag.split("-");
-    const language = (parts[0] ?? "").toLowerCase();
-    const script = parts.find((p, i) => i > 0 && /^[a-z]{4}$/i.test(p));
-    const country = parts.find((p, i) => i > 0 && /^(?:[a-z]{2}|\d{3})$/i.test(p))?.toUpperCase();
-    return {
-      canonical: tag,
-      language,
-      script: script ? script[0]?.toUpperCase() + script.slice(1).toLowerCase() : null,
-      country: country ?? null,
-    };
-  }
 }

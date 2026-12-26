@@ -3,9 +3,8 @@ import { shown } from "../core/util";
 import { type EndpointName, GameType, type Platform } from "../generated/schema";
 import type { IdOf } from "./ids";
 import { gamesNamed, localizedNamed, readingsOf, titlesNamed, titleWords, worthOf } from "./match-titles";
-import { onGame } from "./on-game";
-import type { ExecuteOptions, GamesQuery, QueryState } from "./query";
-import type { MakeQuery } from "./related";
+import { idsOfNames, onGame } from "./on-game";
+import { type ExecuteOptions, type GamesQuery, Query, type QueryRunner, type QueryState } from "./query";
 import { ranked as searched, type Tables } from "./search-ranked";
 
 /** What `games.match()` looks for. */
@@ -117,12 +116,14 @@ interface Candidate {
  */
 export async function matchGames<R>(
   query: GamesQuery<R>,
-  make: MakeQuery,
-  input: MatchInput,
-  limit: number,
-  platformIds: (names: string[], execute: ExecuteOptions) => Promise<number[]>,
+  runner: QueryRunner,
+  given: string | MatchInput,
   execute: ExecuteOptions,
 ): Promise<GameMatch<R>[]> {
+  const { sort, search, offset, limit = 5 } = query.state;
+  if (sort || search !== undefined || offset !== undefined)
+    throw new QueryError("match() ranks games by how well they match: remove sort(), search() and offset()");
+  const input = typeof given === "string" ? { name: given } : given;
   const { name, year, minScore = 0.5 } = input ?? {};
   if (typeof name !== "string" || name.trim() === "")
     throw new QueryError(
@@ -142,7 +143,7 @@ export async function matchGames<R>(
   if (readings.length === 0) return []; // "™"
   const { fields, exclude, cacheTtlMs } = query.state;
   const batch = { ...execute, batch: execute.batch ?? true };
-  const { where } = await query.idsOfNames(execute);
+  const { where } = await idsOfNames(query, runner, execute);
   // In brackets: it may be an "or".
   const filter = where && where.length <= LONGEST_WHERE ? `(${where})` : undefined;
   const filterOfTitles = filter && onGame(filter);
@@ -165,16 +166,20 @@ export async function matchGames<R>(
   };
   const read = <T>(endpoint: EndpointName, names: string, filter: string | undefined, state: QueryState) => {
     const where = filter === undefined ? names : `(${names}) & ${filter}`;
-    return make<T>(endpoint, { ...state, where, limit: CANDIDATES, inPages: true, cacheTtlMs }).execute(
-      batch,
-    );
+    return new Query<EndpointName, T>(runner, endpoint, {
+      ...state,
+      where,
+      limit: CANDIDATES,
+      inPages: true,
+      cacheTtlMs,
+    }).execute(batch);
   };
   const titled = (endpoint: EndpointName, names: string) =>
     read<TitleRow>(endpoint, names, filterOfTitles, {
       fields: ["name", ...SCORED.map((field) => `game.${field}`)],
     });
   const [platforms, named, alternative, localized] = await Promise.all([
-    names.length > 0 ? platformIds(names, execute) : [],
+    names.length > 0 ? platformsNamed(names, runner, execute) : [],
     read<ScoredGame>("games", gamesNamed(readings), filter, {
       fields: SCORED,
       sort: { field: "total_rating_count", direction: "desc" },
@@ -250,7 +255,7 @@ export async function matchGames<R>(
   if (sure || words.length === 0) return passing ?? selected(ranked);
 
   const endpoints = Object.fromEntries(
-    SEARCHED.map((endpoint) => [endpoint, make(endpoint, { fields: ["name"], cacheTtlMs })]),
+    SEARCHED.map((endpoint) => [endpoint, new Query(runner, endpoint, { fields: ["name"], cacheTtlMs })]),
   ) as unknown as Tables;
   const hits = await searched(
     endpoints,
@@ -304,4 +309,13 @@ function yearFactor(game: ScoredGame, platforms: ReadonlySet<number>, year: numb
   if (dates.length === 0) return 0.9;
   const apart = Math.min(...dates.map((date) => Math.abs(new Date(date * 1000).getUTCFullYear() - year)));
   return apart === 0 ? 1 : apart === 1 ? 0.9 : 0.6;
+}
+
+async function platformsNamed(
+  names: string[],
+  runner: QueryRunner,
+  execute: ExecuteOptions,
+): Promise<number[]> {
+  const { idsNamed } = runner.part("lookups") ?? (await runner.load("lookups", execute.signal));
+  return idsNamed(runner, "platforms", names, execute);
 }

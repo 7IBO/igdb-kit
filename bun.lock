@@ -17,9 +17,9 @@
     },
     "packages/igdb-kit": {
       "name": "igdb-kit",
-      "version": "0.12.4",
+      "version": "0.13.1",
       "bin": {
-        "igdb-kit": "./dist/cli.mjs",
+        "igdb-kit": "./dist/cli.js",
       },
       "devDependencies": {
         "ioredis": "6.1.1",

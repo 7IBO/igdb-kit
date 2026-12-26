@@ -124,3 +124,25 @@ test(
   },
   COMPILED_MS,
 );
+
+test(
+  "an example with a wrong import is refused",
+  () => {
+    const page = 'import { createIGDB } from "igdb-kit/browser";';
+    const texts = [
+      page.replace("browser", "browsr"),
+      page.replace("createIGDB", "imageUrls"),
+      `${page}\ncreateIGDB({ clientId: "id", clientSecret: "secret" });`,
+      `${page}\ncreateIGDB({ proxyUrl: "/api/igdb" });`,
+      'import { ja } from "igdb-kit/i18n/ja";',
+    ].map((code, at) => ({ key: `example ${at}`, doc: `\`\`\`ts\n${code}\n\`\`\`` }));
+    expect(exampleErrors(texts)).toEqual([
+      "example 0: createIGDB is not in igdb-kit/browsr",
+      "example 1: imageUrls is not in igdb-kit/browser",
+      // The createIGDB() of igdb-kit takes these two, the one of a page neither.
+      expect.stringMatching(/^example 2: .*clientId/),
+      expect.stringMatching(/^example 2: .*clientSecret/),
+    ]);
+  },
+  COMPILED_MS,
+);

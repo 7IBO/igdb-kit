@@ -334,6 +334,7 @@ export const TOPICS: { label: string; topics: Topic[] }[] = [
 
 /** Exported or public, and on no page: what a reader meets under another name. */
 export const LEFT_OUT: Record<string, string> = {
+  "igdb-kit/browser.createIGDB": "createIGDB(), which says when to take this one",
   "Executable.then": "await",
   "Executable.catch": "as on any promise",
   "Executable.finally": "as on any promise",

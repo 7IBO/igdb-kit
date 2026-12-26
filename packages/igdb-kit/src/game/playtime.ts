@@ -1,5 +1,6 @@
 import type { Selection } from "../links/selection";
-import { type Locale, parseLocale } from "./locale";
+import type { Locale } from "./locale";
+import { parseLocale } from "./locale-languages";
 import { positive, type Requires } from "./select";
 
 /** Fields of `game_time_to_beats` that {@link timeToBeat} and {@link playtimes} read. */

@@ -138,6 +138,9 @@ export const ONE_ROW = "limit 1;";
 /** @internal The same of its search, asked for a query that searches: it can be down alone. */
 export const ONE_FOUND = 'search "mario"; limit 1;';
 
+/** @internal The default of `attemptTimeoutMs`. */
+export const ATTEMPT_TIMEOUT_MS = 45_000;
+
 /** How long one row is waited for once the retry budget is spent. */
 const ONE_ROW_MS = 5_000;
 
@@ -207,7 +210,7 @@ export class Transport {
     // Called on its own: a browser and Cloudflare Workers refuse a `fetch` called as another object's method.
     const { fetchFn } = this;
     const budget = this.options.retryTimeoutMs ?? 30_000;
-    const timeoutMs = this.options.attemptTimeoutMs ?? 45_000;
+    const timeoutMs = this.options.attemptTimeoutMs ?? ATTEMPT_TIMEOUT_MS;
     const endpoint = page?.endpoint ?? (contentType === "text/plain" ? endpointOf(path, body) : undefined);
     const oneRow = /\bsearch\s+"/.test(body ?? "") ? ONE_FOUND : ONE_ROW;
     const fault = new Fault(path, endpoint ? options : { proven: true });

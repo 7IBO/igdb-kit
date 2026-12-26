@@ -4,7 +4,7 @@ import { LONGEST, plain } from "../core/titles";
 import { DAY_MS } from "../core/util";
 import { type EndpointName, endpoints, entities } from "../generated/schema";
 import type { LabelDictionary } from "../i18n/types";
-import { REFERENCE_ENDPOINTS } from "../links/expand";
+import { REFERENCE_ENDPOINTS } from "../links/reference";
 import {
   type ExecuteOptions,
   MAX_BODY_BYTES,

@@ -55,10 +55,12 @@ const storeIdForms: Record<number, [RegExp, Store, StoreIdKind][]> = {
   [ExternalGameSource.GOG]: [[/^(\d+)$/, "gog", "product"]],
   [ExternalGameSource.Microsoft]: [
     [/^([0-9a-z]{12})$/i, "xbox", "product"],
-    [new RegExp(`^xbox360(${uuid})$`, "i"), "xbox", "xbox360_product"],
+    [/* @__PURE__ */ new RegExp(`^xbox360(${uuid})$`, "i"), "xbox", "xbox360_product"],
   ],
   [ExternalGameSource.XboxGamePassUltimateCloud]: [[/^([0-9a-z]{12})$/i, "xbox", "product"]],
-  [ExternalGameSource.XboxMarketplace]: [[new RegExp(`^(${uuid})$`, "i"), "xbox", "xbox360_product"]],
+  [ExternalGameSource.XboxMarketplace]: [
+    [/* @__PURE__ */ new RegExp(`^(${uuid})$`, "i"), "xbox", "xbox360_product"],
+  ],
   [ExternalGameSource.EpicGamesStore]: [[/^([0-9a-f]{32})$/i, "epic", "id"]],
   [ExternalGameSource.PlaystationStoreUS]: [[/^(\d+)$/, "playstation", "concept"]],
 };
