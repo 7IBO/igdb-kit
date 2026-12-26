@@ -148,17 +148,11 @@ export function valuesOf(node: ts.TypeNode | undefined): string[] | undefined {
 
 /** An id of a table, checked by the types: for a reader a number, or several where a list goes too. */
 function idOf(node: ts.TypeReferenceNode): string | undefined {
-  const [, value, , beside] = node.typeArguments ?? [];
+  const [, beside] = node.typeArguments ?? [];
   const name = node.typeName.getText();
-  if (name === "Known") return "number";
-  if (name !== "IdOf" && name !== "IdsOf") return undefined;
-  // V extends number: what it takes, not the letter.
-  const limit =
-    value &&
-    checker.getTypeFromTypeNode(value).symbol?.declarations?.find(ts.isTypeParameterDeclaration)?.constraint;
-  const one = limit?.getText() ?? "number";
-  if (name === "IdOf") return one;
-  return beside ? `${one} | (${one} | ${written(beside)})[]` : `${one} | ${one}[]`;
+  if (name === "IdOf" || name === "Known") return "number";
+  if (name !== "IdsOf") return undefined;
+  return beside ? `number | (number | ${written(beside)})[]` : "number | number[]";
 }
 
 /** A type as a reader wants it: its values when they are a few words, its keys when it is a small object. */
@@ -192,11 +186,13 @@ export function written(node: ts.TypeNode | undefined, deep = 0): string {
   if (ts.isTypeReferenceNode(node)) {
     const name = node.typeName.getText();
     const type = checker.getTypeFromTypeNode(node);
-    // N extends EndpointName: the names it takes, not the letter.
+    // N extends EndpointName: the names it takes, not the letter. F extends LinkField<Endpoints[N]>: the
+    // fields of its table.
     const limit = type.symbol?.declarations?.find(ts.isTypeParameterDeclaration)?.constraint;
     if (type.flags & ts.TypeFlags.TypeParameter && limit) {
       const of = checker.getTypeFromTypeNode(limit);
-      if (literals(of)) return written(limit, deep);
+      const table = ts.isTypeReferenceNode(limit) && limit.typeArguments?.some(ts.isIndexedAccessTypeNode);
+      if (literals(of) || table) return written(limit, deep);
     }
     const id = idOf(node);
     if (id) return id;

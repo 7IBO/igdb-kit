@@ -41,10 +41,17 @@ describe("cache", () => {
       set: async (_, __, ttlMs) => void kept.push(ttlMs),
     };
     const igdb = testClient(games().fetch, { cache, cacheTtlMs: 60_000 });
-    await igdb.genres.select("name").cache();
-    await igdb.defineView("games", { select: ["name"], with: {} }).cache();
-    await igdb.genres.select("name").cache(1000);
-    expect(kept).toEqual([86_400_000, 86_400_000, 1000]);
+    const genres = igdb.genres.select("name");
+    const view = igdb.defineView("games", { select: ["name"], with: {} });
+    const rows = [{ id: 10, genres: [1] }];
+    await genres.cache();
+    await view.cache();
+    await igdb.expand(rows, "genres", genres);
+    expect(kept.splice(0)).toEqual([86_400_000, 86_400_000, 86_400_000]);
+    await genres.cache(1000);
+    await view.cache(1000);
+    await igdb.expand(rows, "genres", genres.cache(1000));
+    expect(kept).toEqual([1000, 1000, 1000]);
   });
 
   test("withCount keeps its total from the cache", async () => {

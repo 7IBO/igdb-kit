@@ -565,7 +565,7 @@ for (const t of REFERENCE_TABLES) {
     types.push(`  /** ${row.id}: ${text.replace(/\*\//g, "*\\/")} */\n  ${key} = ${row.id},`);
     values.push(`  ${key}: ${row.id},`);
   }
-  out += `/** An id of \`${t.endpoint}\`: the type of the constants of {@link ${t.name}}, which any number fits. */\n`;
+  out += `/** The ids of \`${t.endpoint}\` that {@link ${t.name}} names. A value typed \`number\` fits too. */\n`;
   out += `declare enum ${t.name}Id {\n${types.join("\n")}\n}\n`;
   const fields = usedBy(t.name);
   out += jsdoc(
@@ -580,7 +580,6 @@ for (const t of REFERENCE_TABLES) {
 const idTypes = REFERENCE_TABLES.map((t) => `${t.name}Id`);
 // Exported as types alone: they are the enums of a declaration, with nothing behind them at run time.
 out += `export type {\n${idTypes.map((name) => `  ${name},`).join("\n")}\n};\n\n`;
-out += `/** @internal Every constant, whatever its table. */\nexport type Constant =\n${idTypes.map((name) => `  | ${name}`).join("\n")};\n\n`;
 
 // The locales of IGDB's languages, which editors suggest for a locale option (see `Locale`).
 const languageLocales = [...new Set((referenceTables.languages ?? []).map((r) => r.locale))]

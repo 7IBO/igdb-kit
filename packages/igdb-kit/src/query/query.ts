@@ -6,10 +6,10 @@ import { chunk, DAY_MS, shown } from "../core/util";
 import {
   type EndpointName,
   type Endpoints,
-  type ExternalGameSourceId,
+  type ExternalGameSource,
   endpoints,
   entities,
-  type PopularityTypeId,
+  type PopularityType,
   type SearchableEndpoint,
 } from "../generated/schema";
 import type { LabelDictionary } from "../i18n/types";
@@ -20,6 +20,7 @@ import {
   type GameLinkField,
   isGameLinkField,
   isLinkField,
+  type LinkedRow,
   type LinkField,
 } from "../links/by-game";
 import { type DateInput, dateSeconds } from "./dates";
@@ -322,19 +323,53 @@ function notACondition(got: unknown): string {
   return `The function given to where() returned ${shown(got)}, not a condition: ${Array.isArray(got) ? "join its conditions with and() or or()" : "end with a filter, such as g.rating.gte(80)"}`;
 }
 
-/** The path of one field, for a method that takes them apart: `select("name, rating")` holds two, as Apicalypse says it. */
-function oneField(method: string, path: string): string {
-  if (typeof path !== "string" || !/[\w*][\s,;]+[\w*]/.test(path)) return path;
-  const names = path.match(/[\w.*]+/g)?.filter((name) => name !== "fields") ?? [];
-  const shownNames = names.slice(0, 3).map((name) => `"${name}"`);
-  throw new QueryError(
-    `${method}() takes each field apart: ${method}(${shownNames.join(", ")}${names.length > 3 ? ", …" : ""})`,
-  );
+/** A text as a message quotes it: its first 60 letters. */
+const quoted = (text: string) => JSON.stringify(text.length > 60 ? `${text.slice(0, 60)}…` : text);
+
+/**
+ * What to write instead of a text that holds several fields or a query, as Apicalypse says them:
+ * "name, rating", "fields name; limit 5;". Nothing for the name of a single field, badly written as it
+ * may be: "first release date" is one.
+ */
+function severalFields(entity: string, text: string, sorts: boolean): string | undefined {
+  const wrong = (name: string) => {
+    try {
+      validatePath(entity, name, false);
+      return undefined;
+    } catch (error) {
+      return (error as Error).message;
+    }
+  };
+  const [head = "", ...rest] = text.split(";");
+  const list = head.replace(/^\s*f(ields)?\s+/i, "");
+  const names = list
+    .split(",")
+    .map((name) => name.trim())
+    .filter((name) => name !== "")
+    .slice(0, 4) // three are shown
+    .flatMap((name) => {
+      const words = name.split(/\s+/);
+      return words.every((word) => wrong(word) === undefined) ? words : name;
+    });
+  const [first, second] = names;
+  if (first === undefined) return undefined;
+  const others = rest.some((part) => part.trim() !== "")
+    ? ", and the rest with where(), sort() or limit()"
+    : "";
+  if (second === undefined) {
+    if (list === head && rest.length === 0) return undefined;
+    return wrong(first) ?? `${quoted(text)} is Apicalypse, not a field: write ${quoted(first)}${others}`;
+  }
+  if (sorts) return `IGDB sorts on a single field: write ${quoted(first)} instead of ${quoted(text)}`;
+  const fields = names.slice(0, 3).map(quoted).join(", ") + (names.length > 3 ? ", …" : "");
+  return `${quoted(text)} holds several fields: write each in its own quotes, ${fields}${others}`;
 }
 
 /** @internal Checks a field path against the schema; `scalarOnly` for `sort`. */
 export function validatePath(entity: string, path: string, scalarOnly: boolean): void {
   if (typeof path !== "string") throw new QueryError(`Expected a field of ${entity}, got ${shown(path)}`);
+  const several = /[\s,;]/.test(path) ? severalFields(entity, path, scalarOnly) : undefined;
+  if (several !== undefined) throw new QueryError(several);
   const segments = path.split(".");
   const instead = () =>
     `sort on a field of ${entity} itself, such as "${entities[entity]?.name === 0 ? "name" : "id"}"`;
@@ -454,7 +489,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     ...fields: FieldPath<Endpoints[N], P>[]
   ): QueryOf<N, SelectResult<Endpoints[N], P>> {
     const paths = (fields as unknown[]).flat() as string[]; // select(["name", "cover"])
-    for (const path of paths) validatePath(this.entity, oneField("select", path), false);
+    for (const path of paths) validatePath(this.entity, path, false);
     return this.with({ fields: [...new Set(paths)], exclude: undefined }) as never;
   }
 
@@ -473,7 +508,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    */
   exclude<P extends string>(...fields: ExcludePath<R, P>[]): QueryOf<N, ExcludeResult<R, P>> {
     const paths = (fields as unknown[]).flat() as string[];
-    for (const path of paths) this.validateExclude(oneField("exclude", path));
+    for (const path of paths) this.validateExclude(path);
     return this.with({ exclude: [...new Set([...(this.state.exclude ?? []), ...paths])] }) as never;
   }
 
@@ -558,10 +593,11 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    */
   sort(field: ScalarKeys<Endpoints[N]>, direction: "asc" | "desc" = "asc"): this {
     // As Apicalypse says it, "rating desc", or "-rating".
-    const [, minus, name, way] = /^\s*(-?)([\w.]+)(?:[\s:,]+(asc|desc))?[\s;]*$/i.exec(field) ?? [];
+    const [, minus, name, way] =
+      /^\s*(?:sort\s+)?(-?)([\w.]+)(?:[\s:,]+(asc|desc)(?:ending)?\b)?\s*(?:[,;].*)?$/is.exec(field) ?? [];
     if (minus || way)
       throw new QueryError(
-        `sort() takes the direction apart: sort("${name}", "${minus ? "desc" : way?.toLowerCase()}")`,
+        `sort() takes one field, then its direction: sort("${name}", "${minus ? "desc" : way?.toLowerCase()}")`,
       );
     validatePath(this.entity, field, true);
     if (direction !== "asc" && direction !== "desc")
@@ -678,7 +714,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * Several started together with the same fields, one per card of a page for example, are sent as
    * one query.
    */
-  findById(id: number): Single<R> {
+  findById(id: IdOf<Endpoints[N]>): Single<R> {
     return new Single(this.runner, this.oneById(id));
   }
 
@@ -704,7 +740,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * name; // "The Witcher 3: Wild Hunt"
    * ```
    */
-  findByIdOrThrow(id: number): SingleOrThrow<R> {
+  findByIdOrThrow(id: IdOf<Endpoints[N]>): SingleOrThrow<R> {
     return new SingleOrThrow(this.runner, this.oneById(id), `No ${this.endpoint} with id ${id}`);
   }
 
@@ -724,13 +760,13 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * multiqueries. A part IGDB finds too heavy, or of 100 rows or more that gets no answer in time,
    * is asked again in two halves. Nothing is sent before the query is awaited.
    */
-  findByIds(ids: readonly number[]): Task<R[]> {
+  findByIds(ids: readonly IdOf<Endpoints[N]>[]): Task<R[]> {
     return new Task((execute) => this.runFindByIds(ids, execute));
   }
 
   /** `findByIds()`, run. */
   private async runFindByIds(ids: readonly number[], options: ExecuteOptions): Promise<R[]> {
-    const unique = toIds(ids);
+    const unique = toIds(ids, "findByIds()");
     const query = this.byIds();
     const size = query.pageRows();
     const pages = await Promise.all(chunk(unique, size).map((some) => query.readIds(some, options)));
@@ -779,7 +815,10 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * subsidiaries. A row that points to several of the ids is under each, and the sort field need
    * not be selected.
    */
-  findBy(field: LinkField<Endpoints[N]>, ids: readonly number[]): Task<Map<number, R[]>> {
+  findBy<F extends LinkField<Endpoints[N]>>(
+    field: F,
+    ids: readonly IdOf<LinkedRow<Endpoints[N], F>>[],
+  ): Task<Map<number, R[]>> {
     return new Task(async (execute) => {
       if (!isLinkField(this.endpoint, field)) {
         throw new QueryError(
@@ -833,7 +872,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * `reports`, which cover games, companies and game localizations; most deletions have no report.
    * Ids are checked 500 per query, batched; the query's fields and `where` are not used.
    */
-  removed(ids: readonly number[]): Task<RemovedRow[]> {
+  removed(ids: readonly IdOf<Endpoints[N]>[]): Task<RemovedRow[]> {
     return new Task((execute) =>
       removedRows((endpoint, state) => new Query(this.runner, endpoint, state), this.endpoint, ids, execute),
     );
@@ -1170,7 +1209,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     concurrency: number,
     options: ExecuteOptions,
   ): AsyncGenerator<R[], void, undefined> {
-    const sorted = toIds(ids).sort((a, b) => a - b);
+    const sorted = toIds(ids, "sync({ ids })").sort((a, b) => a - b);
     const pages: Promise<R[]>[] = [];
     let next = 0;
     const read = () => {
@@ -1327,8 +1366,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * is under `XboxMarketplace` as it is, and under `Microsoft` after `"xbox360"`. PlayStation ids
    * are the store's concepts, under `PlaystationStoreUS`.
    */
-  findByExternalIds<V extends number>(
-    source: IdOf<ExternalGameSourceId, V>,
+  findByExternalIds(
+    source: IdOf<ExternalGameSource>,
     uids: readonly (string | number)[],
   ): Task<Map<string, R>> {
     return new Task((execute) => this.runFindByExternalIds(source, uids, execute));
@@ -1377,8 +1416,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * ranking holds too few of them, so the page is exact. With more than 10,000, the list can be
    * shorter than the page: `incomplete: "throw"` makes it throw instead.
    */
-  popular<V extends number>(
-    type: IdOf<PopularityTypeId, V>,
+  popular(
+    type: IdOf<PopularityType>,
     options: PopularOptions = {},
   ): Task<
     {
@@ -1518,9 +1557,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * and when the `where` goes two relations away (`g.involved_companies.company.country`) or is
    * longer than 2,000 characters: every date of the window is then read.
    */
-  releases<V extends number, W extends number>(
-    options: ReleasesOptions<V, W>,
-  ): Task<ReleaseCalendarEntry<R>[]> {
+  releases(options: ReleasesOptions): Task<ReleaseCalendarEntry<R>[]> {
     return new Task((execute) => this.runReleases(options, execute));
   }
 
@@ -1656,7 +1693,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * `total_rating_count`. A `where` that lists hundreds of ids, or reaches two relations away
    * (`g.involved_companies.company.country`), is checked by a request of its own after each.
    */
-  match<V extends number, W extends number>(input: string | MatchInput<V, W>): Task<GameMatch<R>[]> {
+  match(input: string | MatchInput): Task<GameMatch<R>[]> {
     return new Task(async (execute) => {
       const { sort, search, offset } = this.state;
       if (sort || search !== undefined || offset !== undefined) {
@@ -1860,9 +1897,9 @@ export function toId(id: number): number {
   return id;
 }
 
-/** @internal Checks a list of ids, and keeps each one once. */
-export function toIds(ids: readonly number[]): number[] {
-  if (!Array.isArray(ids)) throw new QueryError(`Expected a list of ids, got ${shown(ids)}`);
+/** @internal Checks the list of ids that `method` takes, and keeps each one once. */
+export function toIds(ids: readonly number[], method: string): number[] {
+  if (!Array.isArray(ids)) throw new QueryError(`${method} takes a list of ids, got ${shown(ids)}`);
   return [...new Set(ids.map(toId))];
 }
 

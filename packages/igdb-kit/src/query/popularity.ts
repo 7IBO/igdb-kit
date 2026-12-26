@@ -1,6 +1,6 @@
 import { QueryError } from "../core/errors";
 import { chunk, shown } from "../core/util";
-import type { EndpointName, PopularityTypeId } from "../generated/schema";
+import type { EndpointName, PopularityType } from "../generated/schema";
 import type { IdsOf } from "./ids";
 import type { ExecuteOptions, PopularOptions, Query } from "./query";
 
@@ -69,10 +69,9 @@ export interface PopularitySnapshotRow {
   external_popularity_source: number | null;
 }
 
-export interface PopularitySnapshotOptions<V extends number = number, W extends number = number>
-  extends ExecuteOptions {
+export interface PopularitySnapshotOptions extends ExecuteOptions {
   /** PopScore types to read: `PopularityType` ids, one or several. Default: every type. */
-  types?: IdsOf<PopularityTypeId, V, W> | undefined;
+  types?: IdsOf<PopularityType> | undefined;
   /**
    * Rows per type: only the `limit` most popular rows of each type, read in value order. Default:
    * every row.

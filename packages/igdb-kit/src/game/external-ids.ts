@@ -1,4 +1,4 @@
-import { ExternalGameSource, type ExternalGameSourceId } from "../generated/schema";
+import { ExternalGameSource } from "../generated/schema";
 import type { Selection } from "../links/selection";
 import type { IdOf } from "../query/ids";
 import { idOf, type Ref, type Requires } from "./select";
@@ -92,9 +92,9 @@ function storeIdOf(source: number, uid: string): StoreId | null {
  * externalIds(game, ExternalGameSource.Microsoft)[0]?.storeId; // { store: "xbox", kind: "product", id: "BR765873CQJD" }
  * ```
  */
-export function externalIds<G extends object, V extends number = number>(
+export function externalIds<G extends object>(
   game: G & Requires<G, ExternalIdFields>,
-  source?: IdOf<ExternalGameSourceId, V>,
+  source?: IdOf<ExternalGameSource>,
 ): ExternalId[] {
   const ids = new Map<string, ExternalId>();
   for (const row of (game as ExternalIdsInput).external_games ?? []) {
@@ -128,9 +128,9 @@ export function externalIds<G extends object, V extends number = number>(
  * externalId(game, ExternalGameSource.Steam); // "292030"
  * ```
  */
-export function externalId<G extends object, V extends number = number>(
+export function externalId<G extends object>(
   game: G & Requires<G, ExternalIdFields>,
-  source: IdOf<ExternalGameSourceId, V>,
+  source: IdOf<ExternalGameSource>,
 ): string | null {
   return externalIds(game as never, source)[0]?.uid ?? null;
 }

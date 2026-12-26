@@ -41,6 +41,9 @@ export type LinkField<E> = {
 }[keyof E] &
   string;
 
+/** The row that the field `F` of `E` points to. */
+export type LinkedRow<E, F extends keyof E> = Unarray<NonNullable<E[F]>>;
+
 /**
  * Fields of `E` that point to games, which `linkedBy()` can link a view by: any relation to games
  * (`game`, `games`, and on `games` itself `version_parent`, `parent_game`, `bundles`...) or `game_id`.
@@ -133,7 +136,7 @@ export async function findByLink<R>(
   if (offset !== undefined)
     throw new QueryError(`${method} cannot be combined with offset: use limit, per id`);
 
-  const ids = toIds(targetIds);
+  const ids = toIds(targetIds, method);
   const result = new Map<number, R[]>(ids.map((id) => [id, []]));
   if (ids.length === 0) return result;
   const single = ids.length === 1;

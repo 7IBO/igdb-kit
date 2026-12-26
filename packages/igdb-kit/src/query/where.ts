@@ -10,16 +10,16 @@ import {
   entities,
   GameStatus,
   GameType,
-  type LanguageId,
+  type Language,
   LanguageSupportType,
   listKinds,
-  type PlatformId,
+  type Platform,
   removedFields,
   Theme,
   timestampFields,
 } from "../generated/schema";
 import { type DateInput, dateSeconds } from "./dates";
-import type { ConstantsOf, IdOf, IdsOf } from "./ids";
+import type { IdOf, IdsOf } from "./ids";
 import { NOT_RELEASED_STATUSES } from "./release-period";
 import { type ReleaseFilter, releaseFilterParts } from "./releases";
 import type { TimestampKeys } from "./types";
@@ -145,9 +145,9 @@ interface NullFilter {
 }
 
 /** Filters on a number. IGDB takes whole numbers only: a decimal throws, on the ratings too. */
-export interface NumberFilter<T extends number = number, C extends number = never> extends NullFilter {
+export interface NumberFilter<T extends number = number> extends NullFilter {
   /** `field = value`: equals it. */
-  eq<V extends T>(value: IdOf<C, V>): Condition;
+  eq(value: T): Condition;
   /**
    * `field != value`: is another number, or none: rows where the field is empty match, except under
    * `search()`.
@@ -156,7 +156,7 @@ export interface NumberFilter<T extends number = number, C extends number = neve
    * without a cover, and `g.involved_companies.company.ne(70)` keeps a game of Nintendo's as soon as
    * another company worked on it.
    */
-  ne<V extends T>(value: IdOf<C, V>): Condition;
+  ne(value: T): Condition;
   /** `field > value`: above it. */
   gt(value: number): Condition;
   /** `field >= value`: at least it. */
@@ -166,9 +166,9 @@ export interface NumberFilter<T extends number = number, C extends number = neve
   /** `field <= value`: at most it. */
   lte(value: number): Condition;
   /** `field = (a, b)`, or `field = a | field = b` on a rating: equals any of the values. */
-  in<V extends T>(...values: IdOf<C, V>[]): Condition;
+  in(...values: T[]): Condition;
   /** `field != (a, b)`, or `field != a & field != b` on a rating: equals none of the values. */
-  notIn<V extends T>(...values: IdOf<C, V>[]): Condition;
+  notIn(...values: T[]): Condition;
 }
 
 /**
@@ -237,20 +237,20 @@ export interface BooleanFilter extends NullFilter {
  * Filters on a field that holds several values: `genres`, `platforms`. On a relation they are ids.
  * There is no `eq()`: IGDB reads `genres = 5` as "this genre and no other", which `exactly()` says.
  */
-export interface ArrayFilter<T extends Scalar, C extends number = never> extends NullFilter {
+export interface ArrayFilter<T extends Scalar> extends NullFilter {
   /** `field = (a, b)`, or `field = ["a"] | field = ["b"]` on texts: contains at least one of the values. */
-  any<V extends T>(...values: IdOf<C, V>[]): Condition;
+  any(...values: T[]): Condition;
   /** `field = [a, b]`: contains all of the values. */
-  all<V extends T>(...values: IdOf<C, V>[]): Condition;
+  all(...values: T[]): Condition;
   /** `field != (a, b)`, or `field != ["a"] & field != ["b"]` on texts: contains none of the values. */
-  none<V extends T>(...values: IdOf<C, V>[]): Condition;
+  none(...values: T[]): Condition;
   /**
    * @deprecated IGDB has no "does not contain all" operator: its documented `= ![a, b]` is a syntax
    * error. Throws a `QueryError`. Use `none()` for "contains none of the values".
    */
-  notAll<V extends T>(...values: IdOf<C, V>[]): Condition;
+  notAll(...values: T[]): Condition;
   /** `field = {a, b}`: contains exactly these values, ids included. */
-  exactly<V extends T>(...values: IdOf<C, V>[]): Condition;
+  exactly(...values: T[]): Condition;
 }
 
 /** On a relation to rows with a name: platforms, genres, themes, franchises, companies... */
@@ -282,17 +282,17 @@ export interface NamedFilter {
 
 type NamedOf<U> = "name" extends keyof U ? NamedFilter : unknown;
 
-type FieldFilter<T, C extends number = never> = [T] extends [readonly (infer U)[]]
+type FieldFilter<T> = [T] extends [readonly (infer U)[]]
   ? U extends Scalar
     ? ArrayFilter<U>
-    : ArrayFilter<number, ConstantsOf<U>> & WhereFields<U> & NamedOf<U>
+    : ArrayFilter<IdOf<U>> & WhereFields<U> & NamedOf<U>
   : [T] extends [string]
     ? StringFilter
     : [T] extends [number]
-      ? NumberFilter<T, C>
+      ? NumberFilter<T>
       : [T] extends [boolean]
         ? BooleanFilter
-        : NumberFilter<number, ConstantsOf<T>> & WhereFields<T> & NamedOf<T>;
+        : NumberFilter<IdOf<T>> & WhereFields<T> & NamedOf<T>;
 
 /**
  * The argument of `where(e => ...)`. Each field exposes the filters valid for its type; a relation can
@@ -302,7 +302,9 @@ type FieldFilter<T, C extends number = never> = [T] extends [readonly (infer U)[
 export type WhereFields<E> = {
   readonly [K in keyof E & string]-?: K extends TimestampKeys<E>
     ? TimestampFilter
-    : FieldFilter<E[K], K extends "id" ? ConstantsOf<E> : never>;
+    : K extends "id"
+      ? NumberFilter<IdOf<E>>
+      : FieldFilter<E[K]>;
 };
 
 /** @internal An Apicalypse literal: a quoted string, a number, `null`, or a `Date` in Unix seconds. */
@@ -562,8 +564,7 @@ const OPS = new Set(Object.keys(filterOps("", { kind: "number" })));
  * Options of {@link GameFilters.releasedIn}: a {@link ReleaseFilter}, whose options all apply to the
  * same release date.
  */
-export interface ReleasedInOptions<V extends number = number, W extends number = number>
-  extends ReleaseFilter<V, W> {
+export interface ReleasedInOptions extends ReleaseFilter {
   /**
    * Released on or after this date: a `Date`, a `"YYYY-MM-DD"` string or Unix seconds. IGDB stores
    * a month on its first day, a quarter on its last and a year on December 31. TBD releases have no
@@ -631,7 +632,7 @@ export interface GameFilters {
    *   .where((g) => and(g.mainGames(), g.releasedIn(january)));
    * ```
    */
-  releasedIn<V extends number, W extends number>(options: ReleasedInOptions<V, W>): Condition;
+  releasedIn(options: ReleasedInOptions): Condition;
   /**
    * Games in a language: a `Language` id or several, or a locale (`"fr-CA"`: French; `"en-GB"`:
    * English (UK) or English).
@@ -648,10 +649,7 @@ export interface GameFilters {
    * row: `and(g.supportsLanguage("fr", "audio"), g.supportsLanguage("fr", "subtitles"))` matches no
    * game.
    */
-  supportsLanguage<V extends number, W extends number>(
-    language: IdsOf<LanguageId, V, W> | Locale,
-    kind?: LanguageSupportKind,
-  ): Condition;
+  supportsLanguage(language: IdsOf<Language> | Locale, kind?: LanguageSupportKind): Condition;
   /**
    * Full games, as a catalog lists them: no DLC, mod, bundle or edition, nothing erotic, offline,
    * cancelled or rumored.
@@ -685,7 +683,7 @@ export interface GameFilters {
    *   );
    * ```
    */
-  playableTogether<V extends number, W extends number>(options?: PlayableTogetherOptions<V, W>): Condition;
+  playableTogether(options?: PlayableTogetherOptions): Condition;
 }
 
 export interface MainGamesOptions {
@@ -699,9 +697,9 @@ export interface MainGamesOptions {
   requireCover?: boolean | undefined;
 }
 
-export interface PlayableTogetherOptions<V extends number = number, W extends number = number> {
+export interface PlayableTogetherOptions {
   /** `Platform` id, or several: rows of these platforms, and rows that apply to every platform. */
-  platforms?: IdsOf<PlatformId, V, W> | undefined;
+  platforms?: IdsOf<Platform> | undefined;
   /** At least this many players. Default 2. */
   players?: number | undefined;
   /** `"local"`: on one machine (split screen, shared screen). `"online"`. Default either. */

@@ -2838,7 +2838,7 @@ export interface WebsiteType {
   checksum: string;
 }
 
-/** An id of `game_types`: the type of the constants of {@link GameType}, which any number fits. */
+/** The ids of `game_types` that {@link GameType} names. A value typed `number` fits too. */
 declare enum GameTypeId {
   /** 0: Main Game */
   MainGame = 0,
@@ -2893,7 +2893,7 @@ export const GameType: Constants<typeof GameTypeId> = {
   Update: 14,
 };
 
-/** An id of `game_statuses`: the type of the constants of {@link GameStatus}, which any number fits. */
+/** The ids of `game_statuses` that {@link GameStatus} names. A value typed `number` fits too. */
 declare enum GameStatusId {
   /** 0: Released */
   Released = 0,
@@ -2927,7 +2927,7 @@ export const GameStatus: Constants<typeof GameStatusId> = {
   Delisted: 8,
 };
 
-/** An id of `game_release_formats`: the type of the constants of {@link GameReleaseFormat}, which any number fits. */
+/** The ids of `game_release_formats` that {@link GameReleaseFormat} names. A value typed `number` fits too. */
 declare enum GameReleaseFormatId {
   /** 1: Digital */
   Digital = 1,
@@ -2943,7 +2943,7 @@ export const GameReleaseFormat: Constants<typeof GameReleaseFormatId> = {
   Physical: 2,
 };
 
-/** An id of `genres`: the type of the constants of {@link Genre}, which any number fits. */
+/** The ids of `genres` that {@link Genre} names. A value typed `number` fits too. */
 declare enum GenreId {
   /** 2: Point-and-click */
   PointAndClick = 2,
@@ -3022,7 +3022,7 @@ export const Genre: Constants<typeof GenreId> = {
   MOBA: 36,
 };
 
-/** An id of `themes`: the type of the constants of {@link Theme}, which any number fits. */
+/** The ids of `themes` that {@link Theme} names. A value typed `number` fits too. */
 declare enum ThemeId {
   /** 1: Action */
   Action = 1,
@@ -3098,7 +3098,7 @@ export const Theme: Constants<typeof ThemeId> = {
   Romance: 44,
 };
 
-/** An id of `game_modes`: the type of the constants of {@link GameMode}, which any number fits. */
+/** The ids of `game_modes` that {@link GameMode} names. A value typed `number` fits too. */
 declare enum GameModeId {
   /** 1: Single player */
   SinglePlayer = 1,
@@ -3126,7 +3126,7 @@ export const GameMode: Constants<typeof GameModeId> = {
   BattleRoyale: 6,
 };
 
-/** An id of `player_perspectives`: the type of the constants of {@link PlayerPerspective}, which any number fits. */
+/** The ids of `player_perspectives` that {@link PlayerPerspective} names. A value typed `number` fits too. */
 declare enum PlayerPerspectiveId {
   /** 1: First person */
   FirstPerson = 1,
@@ -3157,7 +3157,7 @@ export const PlayerPerspective: Constants<typeof PlayerPerspectiveId> = {
   VirtualReality: 7,
 };
 
-/** An id of `platforms`: the type of the constants of {@link Platform}, which any number fits. */
+/** The ids of `platforms` that {@link Platform} names. A value typed `number` fits too. */
 declare enum PlatformId {
   /** 3: Linux (Linux) */
   Linux = 3,
@@ -3824,7 +3824,7 @@ export const Platform: Constants<typeof PlatformId> = {
   EReaderCardEReader: 510,
 };
 
-/** An id of `platform_types`: the type of the constants of {@link PlatformType}, which any number fits. */
+/** The ids of `platform_types` that {@link PlatformType} names. A value typed `number` fits too. */
 declare enum PlatformTypeId {
   /** 1: Console */
   Console = 1,
@@ -3852,7 +3852,7 @@ export const PlatformType: Constants<typeof PlatformTypeId> = {
   Computer: 6,
 };
 
-/** An id of `external_game_sources`: the type of the constants of {@link ExternalGameSource}, which any number fits. */
+/** The ids of `external_game_sources` that {@link ExternalGameSource} names. A value typed `number` fits too. */
 declare enum ExternalGameSourceId {
   /** 1: Steam */
   Steam = 1,
@@ -3928,7 +3928,7 @@ export const ExternalGameSource: Constants<typeof ExternalGameSourceId> = {
   IGDB: 121,
 };
 
-/** An id of `popularity_types`: the type of the constants of {@link PopularityType}, which any number fits. */
+/** The ids of `popularity_types` that {@link PopularityType} names. A value typed `number` fits too. */
 declare enum PopularityTypeId {
   /** 1: Visits */
   IGDBVisits = 1,
@@ -3971,7 +3971,7 @@ export const PopularityType: Constants<typeof PopularityTypeId> = {
   Twitch24hrHoursWatched: 34,
 };
 
-/** An id of `release_date_regions`: the type of the constants of {@link ReleaseDateRegion}, which any number fits. */
+/** The ids of `release_date_regions` that {@link ReleaseDateRegion} names. A value typed `number` fits too. */
 declare enum ReleaseDateRegionId {
   /** 1: europe */
   Europe = 1,
@@ -4011,7 +4011,7 @@ export const ReleaseDateRegion: Constants<typeof ReleaseDateRegionId> = {
   Brazil: 10,
 };
 
-/** An id of `date_formats`: the type of the constants of {@link DateFormat}, which any number fits. */
+/** The ids of `date_formats` that {@link DateFormat} names. A value typed `number` fits too. */
 declare enum DateFormatId {
   /** 0: YYYYMMDD */
   YYYYMMDD = 0,
@@ -4045,7 +4045,7 @@ export const DateFormat: Constants<typeof DateFormatId> = {
   TBD: 7,
 };
 
-/** An id of `website_types`: the type of the constants of {@link WebsiteType}, which any number fits. */
+/** The ids of `website_types` that {@link WebsiteType} names. A value typed `number` fits too. */
 declare enum WebsiteTypeId {
   /** 1: Official Website */
   OfficialWebsite = 1,
@@ -4124,7 +4124,7 @@ export const WebsiteType: Constants<typeof WebsiteTypeId> = {
   GameJolt: 26,
 };
 
-/** An id of `age_rating_organizations`: the type of the constants of {@link AgeRatingOrganization}, which any number fits. */
+/** The ids of `age_rating_organizations` that {@link AgeRatingOrganization} names. A value typed `number` fits too. */
 declare enum AgeRatingOrganizationId {
   /** 1: ESRB */
   ESRB = 1,
@@ -4155,7 +4155,7 @@ export const AgeRatingOrganization: Constants<typeof AgeRatingOrganizationId> = 
   ACB: 7,
 };
 
-/** An id of `language_support_types`: the type of the constants of {@link LanguageSupportType}, which any number fits. */
+/** The ids of `language_support_types` that {@link LanguageSupportType} names. A value typed `number` fits too. */
 declare enum LanguageSupportTypeId {
   /** 1: Audio */
   Audio = 1,
@@ -4174,7 +4174,7 @@ export const LanguageSupportType: Constants<typeof LanguageSupportTypeId> = {
   Interface: 3,
 };
 
-/** An id of `character_genders`: the type of the constants of {@link CharacterGender}, which any number fits. */
+/** The ids of `character_genders` that {@link CharacterGender} names. A value typed `number` fits too. */
 declare enum CharacterGenderId {
   /** 0: Male */
   Male = 0,
@@ -4193,7 +4193,7 @@ export const CharacterGender: Constants<typeof CharacterGenderId> = {
   Other: 2,
 };
 
-/** An id of `character_species`: the type of the constants of {@link CharacterSpecie}, which any number fits. */
+/** The ids of `character_species` that {@link CharacterSpecie} names. A value typed `number` fits too. */
 declare enum CharacterSpecieId {
   /** 1: Human */
   Human = 1,
@@ -4218,7 +4218,7 @@ export const CharacterSpecie: Constants<typeof CharacterSpecieId> = {
   Unknown: 5,
 };
 
-/** An id of `release_date_statuses`: the type of the constants of {@link ReleaseDateStatus}, which any number fits. */
+/** The ids of `release_date_statuses` that {@link ReleaseDateStatus} names. A value typed `number` fits too. */
 declare enum ReleaseDateStatusId {
   /** 1: Alpha */
   Alpha = 1,
@@ -4255,7 +4255,7 @@ export const ReleaseDateStatus: Constants<typeof ReleaseDateStatusId> = {
   NextGenOptimizationPatchRelease: 36,
 };
 
-/** An id of `regions`: the type of the constants of {@link Region}, which any number fits. */
+/** The ids of `regions` that {@link Region} names. A value typed `number` fits too. */
 declare enum RegionId {
   /** 2: Korea (ko-KR) */
   Korea = 2,
@@ -4274,7 +4274,7 @@ export const Region: Constants<typeof RegionId> = {
   Europe: 4,
 };
 
-/** An id of `languages`: the type of the constants of {@link Language}, which any number fits. */
+/** The ids of `languages` that {@link Language} names. A value typed `number` fits too. */
 declare enum LanguageId {
   /** 1: Arabic (ar) */
   Arabic = 1,
@@ -4368,7 +4368,7 @@ export const Language: Constants<typeof LanguageId> = {
   Ukrainian: 28,
 };
 
-/** An id of `age_rating_categories`: the type of the constants of {@link AgeRatingCategory}, which any number fits. */
+/** The ids of `age_rating_categories` that {@link AgeRatingCategory} names. A value typed `number` fits too. */
 declare enum AgeRatingCategoryId {
   /** 1: ESRB RP */
   ESRB_RP = 1,
@@ -4498,7 +4498,7 @@ export const AgeRatingCategory: Constants<typeof AgeRatingCategoryId> = {
   GRAC_18: 40,
 };
 
-/** An id of `company_statuses`: the type of the constants of {@link CompanyStatus}, which any number fits. */
+/** The ids of `company_statuses` that {@link CompanyStatus} names. A value typed `number` fits too. */
 declare enum CompanyStatusId {
   /** 0: active */
   Active = 0,
@@ -4520,7 +4520,7 @@ export const CompanyStatus: Constants<typeof CompanyStatusId> = {
   Renamed: 3,
 };
 
-/** An id of `company_sizes`: the type of the constants of {@link CompanySize}, which any number fits. */
+/** The ids of `company_sizes` that {@link CompanySize} names. A value typed `number` fits too. */
 declare enum CompanySizeId {
   /** 1: 0-1 employees */
   Employees0To1 = 1,
@@ -4554,7 +4554,7 @@ export const CompanySize: Constants<typeof CompanySizeId> = {
   Employees5000Plus: 8,
 };
 
-/** An id of `company_types`: the type of the constants of {@link CompanyType}, which any number fits. */
+/** The ids of `company_types` that {@link CompanyType} names. A value typed `number` fits too. */
 declare enum CompanyTypeId {
   /** 1: Main Company */
   MainCompany = 1,
@@ -4579,7 +4579,7 @@ export const CompanyType: Constants<typeof CompanyTypeId> = {
   SoloDev: 5,
 };
 
-/** An id of `network_types`: the type of the constants of {@link NetworkType}, which any number fits. */
+/** The ids of `network_types` that {@link NetworkType} names. A value typed `number` fits too. */
 declare enum NetworkTypeId {
   /** 1: Twitch */
   Twitch = 1,
@@ -4601,7 +4601,7 @@ export const NetworkType: Constants<typeof NetworkTypeId> = {
   Twitter: 4,
 };
 
-/** An id of `collection_types`: the type of the constants of {@link CollectionType}, which any number fits. */
+/** The ids of `collection_types` that {@link CollectionType} names. A value typed `number` fits too. */
 declare enum CollectionTypeId {
   /** 1: Series */
   Series = 1,
@@ -4614,7 +4614,7 @@ export const CollectionType: Constants<typeof CollectionTypeId> = {
   Series: 1,
 };
 
-/** An id of `collection_membership_types`: the type of the constants of {@link CollectionMembershipType}, which any number fits. */
+/** The ids of `collection_membership_types` that {@link CollectionMembershipType} names. A value typed `number` fits too. */
 declare enum CollectionMembershipTypeId {
   /** 1: Member */
   Member = 1,
@@ -4630,7 +4630,7 @@ export const CollectionMembershipType: Constants<typeof CollectionMembershipType
   SpinOff: 2,
 };
 
-/** An id of `collection_relation_types`: the type of the constants of {@link CollectionRelationType}, which any number fits. */
+/** The ids of `collection_relation_types` that {@link CollectionRelationType} names. A value typed `number` fits too. */
 declare enum CollectionRelationTypeId {
   /** 1: Subseries */
   Subseries = 1,
@@ -4649,7 +4649,7 @@ export const CollectionRelationType: Constants<typeof CollectionRelationTypeId> 
   StoryArc: 34,
 };
 
-/** An id of `platform_families`: the type of the constants of {@link PlatformFamily}, which any number fits. */
+/** The ids of `platform_families` that {@link PlatformFamily} names. A value typed `number` fits too. */
 declare enum PlatformFamilyId {
   /** 1: PlayStation */
   PlayStation = 1,
@@ -4686,7 +4686,7 @@ export const PlatformFamily: Constants<typeof PlatformFamilyId> = {
   Commodore: 9,
 };
 
-/** An id of `image_types`: the type of the constants of {@link ImageType}, which any number fits. */
+/** The ids of `image_types` that {@link ImageType} names. A value typed `number` fits too. */
 declare enum ImageTypeId {
   /** 1: Artwork */
   Artwork = 1,
@@ -4744,7 +4744,7 @@ export const ImageType: Constants<typeof ImageTypeId> = {
   HistoricalArtwork: 16,
 };
 
-/** An id of `artwork_types`: the type of the constants of {@link ArtworkType}, which any number fits. */
+/** The ids of `artwork_types` that {@link ArtworkType} names. A value typed `number` fits too. */
 declare enum ArtworkTypeId {
   /** 1: Artwork */
   Artwork = 1,
@@ -4799,7 +4799,7 @@ export const ArtworkType: Constants<typeof ArtworkTypeId> = {
   HistoricalArtwork: 15,
 };
 
-/** An id of `age_rating_content_description_types`: the type of the constants of {@link AgeRatingContentDescriptionType}, which any number fits. */
+/** The ids of `age_rating_content_description_types` that {@link AgeRatingContentDescriptionType} names. A value typed `number` fits too. */
 declare enum AgeRatingContentDescriptionTypeId {
   /** 1: Content */
   Content = 1,
@@ -4815,7 +4815,7 @@ export const AgeRatingContentDescriptionType: Constants<typeof AgeRatingContentD
   InteractiveElement: 2,
 };
 
-/** An id of `age_rating_content_descriptions_v2`: the type of the constants of {@link AgeRatingContentDescriptionV2}, which any number fits. */
+/** The ids of `age_rating_content_descriptions_v2` that {@link AgeRatingContentDescriptionV2} names. A value typed `number` fits too. */
 declare enum AgeRatingContentDescriptionV2Id {
   /** 1: ESRB Alcohol Reference */
   ESRB_AlcoholReference = 1,
@@ -5152,43 +5152,6 @@ export type {
   AgeRatingContentDescriptionTypeId,
   AgeRatingContentDescriptionV2Id,
 };
-
-/** @internal Every constant, whatever its table. */
-export type Constant =
-  | GameTypeId
-  | GameStatusId
-  | GameReleaseFormatId
-  | GenreId
-  | ThemeId
-  | GameModeId
-  | PlayerPerspectiveId
-  | PlatformId
-  | PlatformTypeId
-  | ExternalGameSourceId
-  | PopularityTypeId
-  | ReleaseDateRegionId
-  | DateFormatId
-  | WebsiteTypeId
-  | AgeRatingOrganizationId
-  | LanguageSupportTypeId
-  | CharacterGenderId
-  | CharacterSpecieId
-  | ReleaseDateStatusId
-  | RegionId
-  | LanguageId
-  | AgeRatingCategoryId
-  | CompanyStatusId
-  | CompanySizeId
-  | CompanyTypeId
-  | NetworkTypeId
-  | CollectionTypeId
-  | CollectionMembershipTypeId
-  | CollectionRelationTypeId
-  | PlatformFamilyId
-  | ImageTypeId
-  | ArtworkTypeId
-  | AgeRatingContentDescriptionTypeId
-  | AgeRatingContentDescriptionV2Id;
 
 /** Locales of IGDB's languages (`languages.locale`), such as `"fr-FR"` and `"pt-BR"`. */
 export type LanguageLocale = "ar" | "cs-CZ" | "da-DK" | "de-DE" | "en-GB" | "en-US" | "es-ES" | "es-MX" | "fi-FI" | "fr-FR" | "he-IL" | "hu-HU" | "it-IT" | "ja-JP" | "ko-KR" | "nb-NO" | "nl-NL" | "pl-PL" | "pt-BR" | "pt-PT" | "ru-RU" | "sv-SE" | "th-TH" | "tr-TR" | "uk-UA" | "vi-VN" | "zh-CN" | "zh-TW";

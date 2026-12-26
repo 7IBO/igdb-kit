@@ -1,6 +1,6 @@
 import { PayloadTooLargeError, QueryError } from "../core/errors";
 import { notAmong, shown } from "../core/util";
-import type { Character, Collection, Game, GameTypeId, Platform, Theme } from "../generated/schema";
+import type { Character, Collection, Game, GameType, Platform, Theme } from "../generated/schema";
 import type { IdsOf } from "./ids";
 import { onGame } from "./on-game";
 import { type ExecuteOptions, endpointEntity, MAX_LIMIT, type QueryOf, validatePath } from "./query";
@@ -59,7 +59,7 @@ export type SearchHit<
     >
   : never;
 
-export interface SearchAllOptions<V extends number = number, W extends number = number> {
+export interface SearchAllOptions {
   /** Kinds to return. Default: all of them. */
   kinds?: readonly SearchKind[] | undefined;
   /** Number of hits, 1 to 500. Default 10. */
@@ -69,7 +69,7 @@ export interface SearchAllOptions<V extends number = number, W extends number = 
    * out mods, DLCs and the like, and keeps expansions. Fan games are main games in IGDB and cannot be
    * told apart.
    */
-  gameTypes?: IdsOf<GameTypeId, V, W> | "all" | undefined;
+  gameTypes?: IdsOf<GameType> | "all" | undefined;
   /** Also keep editions of a game (`version_parent` set, such as a "Complete Edition"). Default false. */
   includeEditions?: boolean | undefined;
   /** Filters the games, as `igdb.games.where()` does: `{ game: (g) => g.platforms.named("Switch") }`. */
@@ -103,11 +103,9 @@ export type SearchAll = <
   PS extends string = never,
   PP extends string = never,
   PT extends string = never,
-  V extends number = number,
-  W extends number = number,
 >(
   term: string,
-  options?: SearchAllOptions<V, W> & {
+  options?: SearchAllOptions & {
     kinds?: readonly K[] | undefined;
     /** Fields to return for each kind, as paths relative to it: `{ game: ["name", "cover.image_id"] }`. */
     select?: {

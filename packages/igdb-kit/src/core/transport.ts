@@ -313,7 +313,15 @@ export class Transport {
         return { data, total: count === null ? undefined : Number(count), bytes };
       }
 
-      const error = errorFromResponse(status, text, { endpoint: path, query: body });
+      // A token of the caller's own is not renewed.
+      const own = status === 401 && token && this.options.tokens?.canRefresh === false;
+      const error = own
+        ? new AuthError(
+            `IGDB refused the accessToken on ${path}: it has expired, or belongs to another clientId. ` +
+              "Give the clientSecret instead, and igdb-kit renews the token itself",
+            { status, endpoint: path, query: body },
+          )
+        : errorFromResponse(status, text, { endpoint: path, query: body });
       if (status === 401 && !renewedToken && token && this.options.tokens?.canRefresh) {
         renewedToken = true;
         try {

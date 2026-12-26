@@ -22,8 +22,8 @@ if (command !== "mcp") {
   );
   process.exit(command === undefined || command === "--help" ? 0 : 1);
 }
-const clientId = process.env.TWITCH_CLIENT_ID;
-const clientSecret = process.env.TWITCH_CLIENT_SECRET;
+const clientId = process.env.TWITCH_CLIENT_ID?.trim();
+const clientSecret = process.env.TWITCH_CLIENT_SECRET?.trim();
 if (!clientId || !clientSecret) {
   const missing = [clientId ? [] : "TWITCH_CLIENT_ID", clientSecret ? [] : "TWITCH_CLIENT_SECRET"].flat();
   process.stderr.write(

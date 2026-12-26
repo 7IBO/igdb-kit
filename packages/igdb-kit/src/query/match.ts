@@ -1,7 +1,7 @@
 import { QueryError } from "../core/errors";
 import { shown } from "../core/util";
-import { type EndpointName, GameType, type PlatformId } from "../generated/schema";
-import type { IdsOf } from "./ids";
+import { type EndpointName, GameType, type Platform } from "../generated/schema";
+import type { IdOf } from "./ids";
 import { gamesNamed, localizedNamed, readingsOf, titlesNamed, titleWords, worthOf } from "./match-titles";
 import { onGame } from "./on-game";
 import type { ExecuteOptions, GamesQuery, QueryState } from "./query";
@@ -9,14 +9,14 @@ import type { MakeQuery } from "./related";
 import { ranked as searched, type Tables } from "./search-ranked";
 
 /** What `games.match()` looks for. */
-export interface MatchInput<V extends number = number, W extends number = number> {
+export interface MatchInput {
   /** The title as a store or a list writes it: "DARK SOULS™ III", "Pokémon Épée", "NieR:Automata". */
   name: string;
   /**
    * Platforms the game is on, by id (`Platform.PlayStation5`) or by name, abbreviation or
    * alternative name ("PS5", "Nintendo Switch"). Games released on none of them score lower.
    */
-  platforms?: IdsOf<PlatformId, V, W, string> | string | undefined;
+  platforms?: IdOf<Platform> | string | readonly (IdOf<Platform> | string)[] | undefined;
   /** The year it came out, on `platforms` when given. Games released in another year score lower. */
   year?: number | undefined;
   /** Lowest score returned, 0 to 1. Default 0.5. */

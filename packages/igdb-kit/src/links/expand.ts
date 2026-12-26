@@ -1,5 +1,5 @@
 import { QueryError } from "../core/errors";
-import { DAY_MS } from "../core/util";
+import { DAY_MS, shown } from "../core/util";
 import { type EndpointName, entities } from "../generated/schema";
 import { type ExecuteOptions, MAX_LIMIT, type Query, toId } from "../query/query";
 import type { Prettify } from "../query/types";
@@ -79,6 +79,7 @@ export async function expand<T extends object, K extends IdKeys<T>, N extends En
   target: Query<N, E>,
   options?: ExecuteOptions,
 ): Promise<Expanded<T, K, E>[]> {
+  if (!Array.isArray(rows)) throw new QueryError(`expand() takes a list of rows, got ${shown(rows)}`);
   if (valueFields().has(key)) {
     throw new QueryError(`expand() replaces ids of a relation, and ${key} holds values in IGDB's rows`);
   }

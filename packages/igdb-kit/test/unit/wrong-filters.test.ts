@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { and, or, QueryError } from "../../src";
+import { and, defineSelection, or, QueryError } from "../../src";
 import { duplicateCandidates } from "../../src/game";
 import { listFields } from "../../src/generated/lists";
 import { endpoints, entities, timestampFields } from "../../src/generated/schema";
@@ -446,23 +446,73 @@ describe("the other methods", () => {
     expect(said(() => igdb.games.select(undefined))).toBe("Expected a field of Game, got undefined");
   });
 
-  test("several fields in one text, as Apicalypse writes them, are to give apart", () => {
-    const apart = 'select() takes each field apart: select("name", "cover.image_id")';
-    for (const text of ["name, cover.image_id", "name,cover.image_id;", "fields name, cover.image_id;"])
-      expect(said(() => igdb.games.select(text))).toBe(apart);
-    expect(said(() => igdb.games.select("*, cover.*"))).toBe(
-      'select() takes each field apart: select("*", "cover.*")',
-    );
-    expect(said(() => igdb.games.select("name", "id rating slug url"))).toBe(
-      'select() takes each field apart: select("id", "rating", "slug", …)',
-    );
+  test("a text that holds several fields says how to give them apart", () => {
+    const several = (text: string, fields: string) =>
+      `${JSON.stringify(text)} holds several fields: write each in its own quotes, ${fields}`;
+    for (const text of [
+      "name, cover.image_id",
+      "name,cover.image_id;",
+      "fields name, cover.image_id;",
+      "name cover.image_id",
+    ])
+      expect(said(() => igdb.games.select(text))).toBe(several(text, '"name", "cover.image_id"'));
+    expect(said(() => igdb.games.select("*, cover.*"))).toBe(several("*, cover.*", '"*", "cover.*"'));
+    for (const text of ["id rating slug url", "id,rating,slug,url"])
+      expect(said(() => igdb.games.select("name", text))).toBe(several(text, '"id", "rating", "slug", …'));
     expect(said(() => igdb.games.select("*").exclude("tags,slug,url"))).toBe(
-      'exclude() takes each field apart: exclude("tags", "slug", "url")',
+      several("tags,slug,url", '"tags", "slug", "url"'),
     );
-    // One field between blanks is a name written wrong.
-    expect(said(() => igdb.games.select("name "))).toBe(
-      'Unknown field "name " on Game. Did you mean "name"?',
+    // Wherever fields are named.
+    expect(said(() => defineSelection("games", "name, rating" as never) as never)).toBe(
+      several("name, rating", '"name", "rating"'),
     );
+    expect(said(() => igdb.defineView("games", { select: ["name, rating"], with: {} }))).toBe(
+      several("name, rating", '"name", "rating"'),
+    );
+    // A long text is not repeated whole.
+    const long = `name, ${"x".repeat(5_000)}`;
+    expect(said(() => igdb.games.select(long))).toBe(
+      several(`${long.slice(0, 60)}…`, `"name", "${"x".repeat(60)}…"`),
+    );
+  });
+
+  test("a query of Apicalypse where a field goes says what goes where", () => {
+    expect(said(() => igdb.games.select("fields name; limit 5;"))).toBe(
+      '"fields name; limit 5;" is Apicalypse, not a field: write "name", and the rest with where(), sort() or limit()',
+    );
+    expect(said(() => igdb.games.select("fields name,rating; where id = 5;"))).toBe(
+      '"fields name,rating; where id = 5;" holds several fields: write each in its own quotes, "name", "rating", ' +
+        "and the rest with where(), sort() or limit()",
+    );
+    for (const text of ["fields *", "fields *;", "*;", "f *; "])
+      expect(said(() => igdb.games.select(text))).toBe(
+        `${JSON.stringify(text)} is Apicalypse, not a field: write "*"`,
+      );
+  });
+
+  test("the name of one field written with spaces is still one field, and gets the right name", () => {
+    const names: [string, string][] = [
+      ["first release date", "first_release_date"],
+      ["first release date;", "first_release_date"],
+      ["fields first release date;", "first_release_date"],
+      ["game type", "game_type"],
+      ["involved companies", "involved_companies"],
+      ["cover.image id", "cover.image_id"],
+      ["name ", "name"],
+      [" name", "name"],
+      ["name,", "name"],
+      ["fields naem;", "name"],
+    ];
+    for (const [text, name] of names) {
+      expect(said(() => igdb.games.select(text))).toEndWith(`. Did you mean "${name}"?`);
+      expect(said(() => igdb.games.select("*").exclude(text))).toEndWith(`. Did you mean "${name}"?`);
+    }
+    // Among others, it stays in one piece.
+    expect(said(() => igdb.games.select("first release date, name"))).toEndWith(
+      ': write each in its own quotes, "first release date", "name"',
+    );
+    for (const text of ["", " ", ";", ","])
+      expect(said(() => igdb.games.select(text))).toBe(`Unknown field "${text}" on Game`);
   });
 
   test("sort() takes a field of the table itself, and a direction", () => {
@@ -478,11 +528,23 @@ describe("the other methods", () => {
     expect(said(() => igdb.games.sort("rating", "DESC"))).toBe(
       'sort() takes "asc" or "desc", got the text "DESC"',
     );
-    const apart = 'sort() takes the direction apart: sort("rating", "desc")';
-    for (const text of ["rating desc", "rating DESC;", "rating:desc", "-rating"])
-      expect(said(() => igdb.games.sort(text))).toBe(apart);
-    expect(said(() => igdb.games.sort("rating asc"))).toBe(
-      'sort() takes the direction apart: sort("rating", "asc")',
+    const direction = (way: string) => `sort() takes one field, then its direction: sort("rating", "${way}")`;
+    for (const text of [
+      "rating desc",
+      "rating DESC;",
+      "rating:desc",
+      "rating, desc",
+      "-rating",
+      "sort rating desc;",
+    ])
+      expect(said(() => igdb.games.sort(text))).toBe(direction("desc"));
+    expect(said(() => igdb.games.sort("rating descending"))).toBe(direction("desc"));
+    expect(said(() => igdb.games.sort("rating asc, name desc"))).toBe(direction("asc"));
+    expect(said(() => igdb.games.sort("name, rating"))).toBe(
+      'IGDB sorts on a single field: write "name" instead of "name, rating"',
+    );
+    expect(said(() => igdb.games.sort("first release date"))).toBe(
+      'Unknown field "first release date" on Game. Did you mean "first_release_date"?',
     );
   });
 
@@ -537,9 +599,19 @@ describe("the other methods", () => {
           'match() takes a title, alone or with more: match("Doom"), match({ name: "Doom", year: 1993 })',
         ],
       ),
-      [() => igdb.games.findByIds(5), "Expected a list of ids, got 5"],
-      [() => igdb.games.removed("5"), 'Expected a list of ids, got the text "5"'],
-      [() => igdb.release_dates.findByGames(1942), "Expected a list of ids, got 1942"],
+      [() => igdb.games.findByIds(5), "findByIds() takes a list of ids, got 5"],
+      [() => igdb.games.removed("5"), 'removed() takes a list of ids, got the text "5"'],
+      [() => igdb.games.sync({ ids: "5" }).next(), 'sync({ ids }) takes a list of ids, got the text "5"'],
+      [() => igdb.games.findBy("version_parent", 1942), "findBy() takes a list of ids, got 1942"],
+      [() => igdb.release_dates.findByGames(1942), "findByGames() takes a list of ids, got 1942"],
+      [
+        () => igdb.expand({ platforms: [6] }, "platforms", igdb.platforms),
+        "expand() takes a list of rows, got an object",
+      ],
+      [
+        () => igdb.searchAll("doom", { select: { game: ["name, rating"] } }),
+        '"name, rating" holds several fields: write each in its own quotes, "name", "rating"',
+      ],
       [
         () => igdb.games.findByExternalIds(1, "730"),
         'findByExternalIds() takes a list of ids, got the text "730"',

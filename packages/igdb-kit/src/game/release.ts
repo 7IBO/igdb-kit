@@ -1,11 +1,5 @@
 import { DAY_MS } from "../core/util";
-import {
-  type PlatformId,
-  ReleaseDateRegion,
-  type ReleaseDateRegionId,
-  ReleaseDateStatus,
-  type ReleaseDateStatusId,
-} from "../generated/schema";
+import { type Platform, ReleaseDateRegion, ReleaseDateStatus } from "../generated/schema";
 import type { Selection } from "../links/selection";
 import type { IdOf, IdsOf } from "../query/ids";
 import {
@@ -104,12 +98,12 @@ export interface GameRelease<R = ReleaseDateRow> extends ReleaseDetails {
   row: R;
 }
 
-export interface ReleaseDateOptions<V extends number = number, W extends number = number> {
+export interface ReleaseDateOptions {
   /**
    * `ReleaseDateRegion` id. Rows of that region come first, then worldwide ones, unless the
    * region's date is a later port's.
    */
-  region?: IdOf<ReleaseDateRegionId, W> | undefined;
+  region?: IdOf<ReleaseDateRegion> | undefined;
   /**
    * The visitor's locale, such as `"fr-FR"`, when `region` is not given: its country picks the
    * region, as {@link resolveLocale} does. A locale without a country takes its likely one (`"fr"`:
@@ -117,14 +111,14 @@ export interface ReleaseDateOptions<V extends number = number, W extends number 
    */
   locale?: Locale | undefined;
   /** `Platform` id. Only rows of that platform are considered. */
-  platform?: IdOf<PlatformId, W> | undefined;
+  platform?: IdOf<Platform> | undefined;
   /**
    * The `ReleaseDateStatus` ids to consider, `null` standing for "no status", or `"all"`. Default:
    * all but Offline and Cancelled, which are not releases. The best status wins: full release or
    * none first, then compatibility releases, early and advanced access, beta and alpha, and offline
    * or cancelled last.
    */
-  statuses?: IdsOf<ReleaseDateStatusId, V, W, null> | "all" | undefined;
+  statuses?: IdsOf<ReleaseDateStatus, null> | "all" | undefined;
   /** Use another region when neither the requested one nor worldwide has a row. Default true. */
   fallback?: boolean | undefined;
 }
@@ -155,9 +149,9 @@ export interface ReleaseDateOptions<V extends number = number, W extends number 
  * ("Mar 04, 1991" over "1991"), where IGDB's `first_release_date` takes the period's stored
  * timestamp.
  */
-export function releaseDate<G extends object, V extends number = number, W extends number = number>(
+export function releaseDate<G extends object>(
   game: G & Requires<G, ReleaseDateFields>,
-  options: ReleaseDateOptions<V, W> = {},
+  options: ReleaseDateOptions = {},
 ): GameRelease<ItemOf<G, "release_dates">> | null {
   const rows: readonly ReleaseDateRow[] = (game as ReleaseDatesInput).release_dates ?? [];
   return pick(rows, options) as GameRelease<ItemOf<G, "release_dates">> | null;
@@ -176,9 +170,9 @@ export function releaseDate<G extends object, V extends number = number, W exten
  * // [[48, "May 19, 2015"], [49, "May 19, 2015"], [6, "May 19, 2015"], [130, "Jan 28, 2021"], …]
  * ```
  */
-export function releasesByPlatform<G extends object, V extends number = number, W extends number = number>(
+export function releasesByPlatform<G extends object>(
   game: G & Requires<G, ReleaseDateFields>,
-  options: Omit<ReleaseDateOptions<V, W>, "platform"> = {},
+  options: Omit<ReleaseDateOptions, "platform"> = {},
 ): GameRelease<ItemOf<G, "release_dates">>[] {
   const rows: readonly ReleaseDateRow[] = (game as ReleaseDatesInput).release_dates ?? [];
   const platforms = new Set<number>();
@@ -216,9 +210,9 @@ function byDate(a: ReleaseDetails, b: ReleaseDetails): number {
  * {@link releaseDate} does within its region, worldwide rows being a region of their own. A region
  * with only cancelled or offline dates is left out unless `statuses` asks for them.
  */
-export function regionalReleases<G extends object, V extends number = number, W extends number = number>(
+export function regionalReleases<G extends object>(
   game: G & Requires<G, ReleaseDateFields>,
-  options: Pick<ReleaseDateOptions<V, W>, "platform" | "statuses"> = {},
+  options: Pick<ReleaseDateOptions, "platform" | "statuses"> = {},
 ): GameRelease<ItemOf<G, "release_dates">>[] {
   const rows = ((game as ReleaseDatesInput).release_dates ?? []).filter(
     (row) => options.platform === undefined || idOf(row.platform) === options.platform,

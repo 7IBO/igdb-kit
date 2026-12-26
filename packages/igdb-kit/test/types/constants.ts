@@ -1,13 +1,16 @@
-// A constant of another table is refused wherever an id is asked, and any number still goes: the id of
-// a row, or one that IGDB added after this version.
+// A constant of another table is refused where a table's id is asked, and any number still goes: the id
+// of a row, or one that IGDB added after this version.
 import {
   AgeRatingOrganization,
   createIGDB,
+  type EndpointName,
+  type Endpoints,
   ExternalGameSource,
   type ExternalGameSourceId,
   GameStatus,
   GameType,
   Genre,
+  type IdOf,
   Language,
   MAIN_GAME_TYPES,
   Platform,
@@ -32,7 +35,7 @@ import {
   releaseRegionName,
   releasesByPlatform,
 } from "../../src/game";
-import { createLabels } from "../../src/i18n";
+import { createLabels, type LabelTable } from "../../src/i18n";
 import { type Equal, expectType } from "./helpers";
 
 const igdb = createIGDB({ clientId: "id", clientSecret: "secret" });
@@ -46,6 +49,7 @@ const ps = [Platform.PlayStation4, Platform.PlayStation5] as const;
 const added = [Platform.PlayStation5, 6, 9999, 9998] as const;
 enum Mine {
   Switch = 130,
+  Witcher = 1942,
 }
 
 // A constant is the number of its row, and a value of its own table alone.
@@ -64,6 +68,27 @@ store(n);
 store(WebsiteType.Steam);
 // @ts-expect-error two tables never hold the same constant
 if (Region.Europe === ReleaseDateRegion.Europe) store(1);
+
+// Copied into an object, a list or a result, a constant stays itself, and does not become its whole table.
+type Console = typeof Platform.PlayStation5 | typeof Platform.XboxSeriesXS;
+const onConsole = (options: { platform: Console; region?: number }) => options;
+const picked = { platform: Platform.PlayStation5, region: ReleaseDateRegion.Europe };
+onConsole(picked);
+expectType<Equal<typeof picked.platform, PlatformId.PlayStation5>>();
+const consoles = [Platform.PlayStation5, Platform.XboxSeriesXS];
+for (const platform of consoles) onConsole({ platform });
+const labels: Record<(typeof consoles)[number], string> = {
+  [Platform.PlayStation5]: "PS5",
+  [Platform.XboxSeriesXS]: "Xbox",
+};
+const chosen = () => (n > 3 ? Platform.PlayStation5 : Platform.XboxSeriesXS);
+onConsole({ platform: chosen() });
+class Page {
+  readonly platform = Platform.PlayStation5;
+}
+onConsole(new Page());
+const consoleNames = new Map(consoles.map((platform) => [platform, labels[platform]]));
+consoleNames.get(Platform.PlayStation5);
 
 // Every usual way of keying by constants.
 const names = new Map([
@@ -95,12 +120,15 @@ igdb.games.where((g) => {
   g.platforms.all(...list);
   g.platforms.none(...fixed, 4, ...ps, ...added, ...set);
   g.platforms.exactly(...Object.values(Platform));
-  g.platforms.any(Mine.Switch, anything);
+  g.platforms.any(anything);
+  g.platforms.any(Number(Mine.Switch));
   g.platforms.id.in(Platform.PlayStation5, n);
   g.game_type.in(...MAIN_GAME_TYPES);
   g.game_type.eq(GameType.MainGame);
   g.game_type.ne(0);
   g.genres.any(n > 3 ? Genre.Shooter : Genre.Puzzle);
+  g.id.eq(Mine.Witcher);
+  g.id.in(1942, n, ...list);
   g.cover.eq(n);
   g.cover.in(1, 2, anything);
   g.involved_companies.company.eq(70);
@@ -113,6 +141,10 @@ igdb.games.where((g) => {
   g.platforms.any(Platform.PlayStation5, Genre.Shooter);
   // @ts-expect-error a genre, after a number
   g.platforms.any(9999, Genre.Shooter);
+  // @ts-expect-error a genre, beside a number that a variable holds
+  g.platforms.any(n, Genre.Shooter);
+  // @ts-expect-error an enum of one's own, which nothing tells from another table's
+  g.platforms.any(Mine.Switch);
   // @ts-expect-error every genre
   g.platforms.none(...Object.values(Genre));
   // @ts-expect-error one or the other
@@ -131,10 +163,6 @@ igdb.games.where((g) => {
   g.release_dates.platform.in(Platform.PlayStation5, Genre.Shooter);
   // @ts-expect-error a genre
   g.release_dates.platform.notIn(Genre.Shooter);
-  // @ts-expect-error covers have no constant
-  g.cover.eq(Platform.PlayStation5);
-  // @ts-expect-error nor has a rating
-  g.rating.eq(Platform.PlayStation5);
   // @ts-expect-error a text
   g.platforms.any("PS5");
   // @ts-expect-error may be missing
@@ -148,6 +176,8 @@ igdb.games.where((g) => {
   g.releasedIn({ platforms: [Platform.PlayStation5, 9999], regions: Region.Europe });
   // @ts-expect-error a region of game_localizations, in a list
   g.releasedIn({ platforms: Platform.PlayStation5, regions: [9999, Region.Europe] });
+  // @ts-expect-error a region of game_localizations, beside a number that a variable holds
+  g.releasedIn({ platforms: n, regions: Region.Europe });
   // @ts-expect-error a genre
   g.releasedIn({ platforms: Genre.Shooter });
   // @ts-expect-error a status of games
@@ -170,6 +200,57 @@ igdb.platforms.where((p) => p.id.in(Platform.PlayStation5, 6)).select("name");
 igdb.characters.where((c) => c.akas.any("a", "b"));
 // @ts-expect-error a genre
 igdb.platforms.where((p) => p.id.eq(Genre.Shooter));
+
+// Filters picked by a variable, and helpers written for any id.
+declare const field: "platforms" | "genres" | "themes";
+declare const op: "any" | "none" | "exactly";
+igdb.games.where((g) => {
+  g[field].any(n);
+  g[field].any(5);
+  g[field][op](...list);
+  // @ts-expect-error a genre, on what can be another table
+  g[field].any(Genre.Shooter);
+  return g[field].none(9999);
+});
+const byId = <T extends number>(id: T) => igdb.games.where((g) => g.id.eq(id));
+const onPlatform = <T extends number>(id: T, ...more: T[]) =>
+  igdb.games.where((g) => g.platforms.any(id, ...more).and(g.cover.ne(id), g.release_dates.platform.eq(id)));
+const alsoCalled = <T extends string>(name: T) => igdb.characters.where((c) => c.akas.any(name));
+const typed = (platform: PlatformId) => igdb.games.where((g) => g.platforms.any(platform));
+typed(Platform.PlayStation5);
+typed(n);
+// @ts-expect-error a genre
+typed(Genre.Shooter);
+void [byId(1), onPlatform(6, 48), alsoCalled("Geralt")];
+
+// Reads by id.
+igdb.platforms.findById(Platform.PlayStation5);
+igdb.platforms.findById(9999);
+igdb.platforms.findByIds([Platform.PlayStation5, 6, n]);
+igdb.platforms.findByIds(list);
+igdb.platforms.findByIdOrThrow(n);
+igdb.platforms.removed(fixed);
+igdb.games.findById(Mine.Witcher);
+igdb.games.findBy("platforms", [Platform.PlayStation5, n]);
+igdb.games.findBy("version_parent", [1942]);
+igdb.popularity_primitives.findBy("game_id", list);
+// @ts-expect-error a genre
+igdb.platforms.findById(Genre.Shooter);
+// @ts-expect-error a genre
+igdb.platforms.findByIdOrThrow(Genre.Shooter);
+// @ts-expect-error a genre
+igdb.platforms.findByIds([Platform.PlayStation5, Genre.Shooter]);
+// @ts-expect-error a genre
+igdb.platforms.removed([Genre.Shooter]);
+// @ts-expect-error a genre
+igdb.games.findBy("platforms", [Genre.Shooter]);
+// Every table at once, as in a loop over their names.
+declare const table: EndpointName;
+declare const rowId: <N extends EndpointName>(name: N) => IdOf<Endpoints[N]>;
+igdb[table].select("*").findById(n);
+igdb[table].select("*").findByIds([1, 2]);
+igdb[table].select("*").removed(list);
+igdb.platforms.findById(rowId("platforms"));
 
 igdb.games.findByExternalIds(ExternalGameSource.Steam, ["730"]);
 igdb.games.findByExternalIds(99, ["730"]);
@@ -202,6 +283,10 @@ igdb.popularitySnapshot({ types: [Genre.Shooter] });
 const kept: ReleaseFilter = { platforms: [Platform.PlayStation5, 9999], regions: ReleaseDateRegion.Europe };
 const inferred = { platforms: [Platform.PlayStation5, 9999], statuses: [null, 6] };
 igdb.games.where((g) => g.releasedIn(kept).or(g.releasedIn(inferred)));
+// @ts-expect-error a genre
+const wrong: ReleaseFilter = { platforms: Genre.Shooter };
+// Not caught: beside a value typed `number`, TypeScript reads the whole list as numbers.
+const hidden: ReleaseFilter = { platforms: [n, Genre.Shooter] };
 
 declare const game: Awaited<ReturnType<typeof read>>;
 const read = () =>
@@ -219,6 +304,8 @@ releaseDate(game, { region: ReleaseDateRegion.Europe, platform: Platform.PlaySta
 releaseDate(game, { region: n, platform: 9999, statuses: [null, ReleaseDateStatus.EarlyAccess, 77] });
 // @ts-expect-error a region of game_localizations
 releaseDate(game, { region: Region.Europe });
+// @ts-expect-error a region of game_localizations, beside a number that a variable holds
+releaseDate(game, { platform: n, region: Region.Europe });
 // @ts-expect-error a genre
 releaseDate(game, { region: ReleaseDateRegion.Europe, platform: Genre.Shooter });
 releasesByPlatform(game, { region: ReleaseDateRegion.Europe });
@@ -256,9 +343,12 @@ platformVersions({ versions: [] } as never, { region: Region.Japan });
 
 const { label: labelOf } = createLabels();
 const known: string = labelOf("release_date_regions", ReleaseDateRegion.Europe, "fr");
+const asNumber: string = labelOf("release_date_regions", 1, "fr");
+labelOf("release_date_regions", 9999, "fr");
+const anyLabel = <T extends LabelTable>(name: T, id: number) => labelOf(name, id, "fr");
 const unsure = labelOf("release_date_regions", n, "fr");
 expectType<Equal<typeof unsure, string | null>>();
 // @ts-expect-error a region of game_localizations
 labelOf("release_date_regions", Region.Europe, "fr");
 
-void [five, twelve, main, label, every, told, region, known];
+void [five, twelve, main, label, every, told, region, known, asNumber, anyLabel, wrong, hidden];

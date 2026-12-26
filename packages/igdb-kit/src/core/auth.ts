@@ -253,10 +253,14 @@ export class TokenProvider {
         return { token: json.access_token, expiresAt: Date.now() + json.expires_in * 1000 };
       }
       if (res.status < 500 && res.status !== 429) {
-        // Bad client id or secret: retrying will not help.
+        // Retrying will not help.
+        const reason = refusal(text);
         throw new AuthError(
-          `Twitch refused the key (${res.status}, ${said(text)}). Compare it with your application's, ` +
-            "where a new secret cancels the one before: https://dev.twitch.tv/console/apps",
+          reason
+            ? `Twitch refused the key (${res.status}, ${reason}). Compare it with your application's, ` +
+                "where a new secret cancels the one before: https://dev.twitch.tv/console/apps"
+            : `The token request got a ${res.status} that does not look like Twitch's, perhaps from a proxy or a ` +
+                `firewall in between${text.trim() && `: ${text.trim().slice(0, 200)}`}`,
           { status: res.status },
         );
       }
@@ -271,13 +275,12 @@ export class TokenProvider {
   }
 }
 
-/** The message of Twitch's error, or its text. */
-function said(text: string): string {
+/** Why Twitch refuses a key, in its words: nothing when the answer is not Twitch's. */
+function refusal(text: string): string | undefined {
   try {
     const { message } = JSON.parse(text) as { message?: unknown };
-    if (typeof message === "string") return message;
+    return typeof message === "string" ? message.slice(0, 200) : undefined;
   } catch {
-    // ignored: not Twitch's JSON
+    return undefined;
   }
-  return text.slice(0, 200);
 }

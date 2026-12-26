@@ -1,6 +1,6 @@
 import { QueryError } from "../core/errors";
 import { DAY_MS, notAmong, shown } from "../core/util";
-import type { PlatformId, ReleaseDateRegionId, ReleaseDateStatusId } from "../generated/schema";
+import type { Platform, ReleaseDateRegion, ReleaseDateStatus } from "../generated/schema";
 import { type DateInput, dateMillis } from "./dates";
 import type { IdsOf } from "./ids";
 import type { RowsOfGames } from "./on-game";
@@ -37,29 +37,28 @@ export interface ReleaseCalendarEntry<R> {
  * Which release dates count, in `g.releasedIn()` (games with such a release) and `games.releases()`
  * (the calendar): every option holds for the same release date.
  */
-export interface ReleaseFilter<V extends number = number, W extends number = number> {
+export interface ReleaseFilter {
   /** Only releases on these platforms: `Platform` ids, one or several. */
-  platforms?: IdsOf<PlatformId, V, W> | undefined;
+  platforms?: IdsOf<Platform> | undefined;
   /**
    * Only releases in these regions: `ReleaseDateRegion` ids, one or several. Worldwide releases (three
    * dates out of four) count as releases in every region unless `includeWorldwide` is false.
    */
-  regions?: IdsOf<ReleaseDateRegionId, V, W> | undefined;
+  regions?: IdsOf<ReleaseDateRegion> | undefined;
   /** With `regions`, also count worldwide releases. Default true. */
   includeWorldwide?: boolean | undefined;
   /**
    * Only releases with these statuses: `ReleaseDateStatus` ids, `null` standing for "no status", which
    * most dates have. Default: every status except Offline and Cancelled, and no status.
    */
-  statuses?: IdsOf<ReleaseDateStatusId, V, W, null> | undefined;
+  statuses?: IdsOf<ReleaseDateStatus, null> | undefined;
   /** Released on or after this date: a `Date`, a `"YYYY-MM-DD"` string or Unix seconds. */
   from?: DateInput | undefined;
   /** Released before this date: a `Date`, a `"YYYY-MM-DD"` string or Unix seconds. */
   to?: DateInput | undefined;
 }
 
-export interface ReleasesOptions<V extends number = number, W extends number = number>
-  extends ReleaseFilter<V, W> {
+export interface ReleasesOptions extends ReleaseFilter {
   /**
    * Start of the window, inclusive: a `Date`, a `"YYYY-MM-DD"` string or Unix seconds. Release dates
    * are calendar days stored at 00:00 UTC, so the window is in UTC days: `from` is rounded down to its
