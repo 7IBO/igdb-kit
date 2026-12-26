@@ -144,6 +144,23 @@ export function anyAccentInOrder(words: readonly string[]): string {
   return inOrder(words);
 }
 
+/**
+ * The patterns of a whole name whatever its accents, "p_k_m_n" for "pokemon": each letter that can
+ * have one is any character, or one of them at a time when that leaves too little to look up ("zoe").
+ */
+export function whateverAccents(name: string): string[] {
+  const letters = lettersOf(name.normalize("NFKC").toLowerCase());
+  const accented = (letter: string, can: RegExp) => can.test(letter) || plain(letter) !== letter;
+  for (const can of ACCENTED_ANYWHERE) {
+    const pattern = letters.map((letter) => (accented(letter, can) ? "_" : letter));
+    if (pattern.filter((letter) => /[\p{L}\p{N}]/u.test(letter)).length > LOOKED_UP)
+      return [pattern.join("")];
+  }
+  return letters.flatMap((letter, i) =>
+    accented(letter, ACCENTED) ? [[...letters.slice(0, i), "_", ...letters.slice(i + 1)].join("")] : [],
+  );
+}
+
 /** In a pattern, `%` is any characters, or none: "cs%go" finds "CS:GO" and "CSGO". */
 export function inOrder(words: readonly string[]): string {
   const some = sent(words);

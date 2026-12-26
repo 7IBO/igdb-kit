@@ -1,5 +1,7 @@
+import { didYouMean } from "../core/closest";
 import { QueryError } from "../core/errors";
 import { type Locale, resolveLocale } from "../game/locale";
+import { listFields } from "../generated/lists";
 import {
   type EndpointName,
   type Endpoints,
@@ -85,8 +87,22 @@ export class Condition {
   }
 }
 
+/**
+ * @internal A condition, of this copy of igdb-kit or of another one. Fields of the builder answer to
+ * any name, so what the value owns is asked, never `value.text`.
+ */
+export const isCondition = (value: unknown): value is Condition =>
+  typeof value === "object" && value !== null && Object.hasOwn(value, "text");
+
 function join(op: "&" | "|", conditions: Condition[]): Condition {
   if (conditions.length === 0) throw new QueryError("and()/or() need at least one condition");
+  const wrong = conditions.findIndex((condition) => !isCondition(condition));
+  if (wrong !== -1) {
+    const got = conditions[wrong] as unknown;
+    throw new QueryError(
+      `${op === "&" ? "and" : "or"}(): argument ${wrong + 1} is ${got === undefined || got === null || typeof got === "boolean" ? got : `of type ${typeof got}`}, not a condition such as g.rating.gte(80)`,
+    );
+  }
   if (conditions.length === 1) return conditions[0] as Condition;
   return new Condition(
     conditions.map((c) => c.operand).join(` ${op} `),
@@ -132,6 +148,10 @@ export interface NumberFilter<T extends number = number> extends NullFilter {
   /**
    * `field != value`: is another number, or none: rows where the field is empty match, except under
    * `search()`.
+   *
+   * Through a relation it asks for a row that differs: `g.cover.width.ne(100)` leaves out the games
+   * without a cover, and `g.involved_companies.company.ne(70)` keeps a game of Nintendo's as soon as
+   * another company worked on it.
    */
   ne(value: T): Condition;
   /** `field > value`: above it. */
@@ -174,13 +194,22 @@ export interface TimestampFilter extends NullFilter {
   notIn(...values: DateInput[]): Condition;
 }
 
+interface TextOptions {
+  caseSensitive?: boolean;
+}
+
 export interface StringFilter extends NullFilter {
   /**
    * `field = "value"`, or `field ~ "value"` (the whole value, ignoring case) with `caseSensitive:
    * false`. On a `checksum`, which IGDB compares in full only, `field = ("value")`.
    */
   eq(value: string, options?: { caseSensitive?: boolean }): Condition;
-  /** `field != "value"`: is another text, capitals counting, or none. */
+  /**
+   * `field != "value"`: is another text, capitals counting, or none.
+   *
+   * Through a relation it asks for a row that differs: `g.genres.slug.ne("shooter")` keeps a shooter
+   * that has a second genre. For the games without that genre, `g.genres.none(Genre.Shooter)`.
+   */
   ne(value: string): Condition;
   /** `field = ("a", "b")`: is one of these texts, capitals counting. */
   in(...values: string[]): Condition;
@@ -201,7 +230,10 @@ export interface BooleanFilter extends NullFilter {
   ne(value: boolean): Condition;
 }
 
-/** Filters on array fields. For relations the values are ids. */
+/**
+ * Filters on a field that holds several values: `genres`, `platforms`. On a relation they are ids.
+ * There is no `eq()`: IGDB reads `genres = 5` as "this genre and no other", which `exactly()` says.
+ */
 export interface ArrayFilter<T extends Scalar> extends NullFilter {
   /** `field = (a, b)`, or `field = ["a"] | field = ["b"]` on texts: contains at least one of the values. */
   any(...values: T[]): Condition;
@@ -278,22 +310,58 @@ export function literal(value: Value | null): string {
   return String(value);
 }
 
-const list = (values: Value[], open: string, close: string) => {
-  if (values.length === 0) throw new QueryError("Expected at least one value");
-  return `${open}${values.map(literal).join(",")}${close}`;
-};
+const list = (values: readonly Value[], open: string, close: string) =>
+  `${open}${values.map(literal).join(",")}${close}`;
 
 /** One comparison per value, for the fields where IGDB does not take the list. */
-const each = (values: Value[], op: "&" | "|", write: (value: Value) => string) => {
-  if (values.length === 0) throw new QueryError("Expected at least one value");
-  return new Condition(values.map(write).join(` ${op} `), values.length > 1);
-};
+const each = (values: readonly Value[], op: "&" | "|", write: (value: Value) => string) =>
+  new Condition(values.map(write).join(` ${op} `), values.length > 1);
 
 type FieldKind = "timestamp" | "checksum" | "decimal" | "texts";
+
+/** What is known of a field when it is filtered. */
+interface Field {
+  readonly kind?: FieldKind | undefined;
+  /** It holds several values: `genres`, `akas`. */
+  readonly several?: boolean | undefined;
+  /** The entity a relation points to: it is compared with ids. */
+  readonly target?: string | undefined;
+}
 
 function fieldKind(entity: string, field: string): FieldKind | undefined {
   if (field === "checksum") return "checksum";
   return timestampFields[entity]?.includes(field) ? "timestamp" : listKinds[entity]?.[field];
+}
+
+/**
+ * The values given to an operator, checked against the field: IGDB's own errors do not name it, a text
+ * in a list of ids is a 500, which would be sent again for 30 seconds, and `any([6, 48])` is `any(6, 48)`.
+ */
+function checked(path: string, { kind, target }: Field) {
+  const one = (value: Value): Value => {
+    if (kind === "timestamp") return dateSeconds(value as DateInput, path);
+    if (value === undefined) throw new QueryError(`${path} is compared with undefined: pass a value`);
+    const takes = target === undefined ? "takes a plain value" : "takes ids";
+    if (typeof value === "object" && value !== null && !(value instanceof Date)) {
+      const row = typeof (value as { id?: unknown }).id === "number";
+      throw new QueryError(`${path} ${takes}, got an object${row ? ": pass its id" : ""}`);
+    }
+    if (target !== undefined && typeof value === "string") {
+      const named = "name" in (entities[target] ?? {}) && !/^\d*$/.test(value);
+      throw new QueryError(
+        `${path} takes ids, got the text ${JSON.stringify(value)}${named ? `: use ${path}.named(${JSON.stringify(value)})` : ""}`,
+      );
+    }
+    if (typeof value === "number" && !Number.isFinite(value))
+      throw new QueryError(`Invalid number for ${path}: ${value}`);
+    return whole(path, value);
+  };
+  const all = (op: string, values: readonly Value[]): Value[] => {
+    const each = values.flat() as Value[];
+    if (each.length === 0) throw new QueryError(`${path}.${op}(): pass at least one value`);
+    return each.map(one);
+  };
+  return { one, all };
 }
 
 /**
@@ -303,28 +371,29 @@ function fieldKind(entity: string, field: string): FieldKind | undefined {
  * - `akas = ("a","b")` matches no character and `!= ("a")` leaves none out, `["a"]` works;
  * - a checksum is a UUID: only `= ("…")` and `!= ("…")` compare it.
  */
-function kindOps(path: string, kind: FieldKind | undefined): Record<string, (...args: never[]) => Condition> {
-  const one =
+function kindOps(path: string, field: Field): Record<string, (...args: never[]) => Condition> {
+  const { one, all } = checked(path, field);
+  const write =
     (op: string, open = "", close = "") =>
     (v: Value) =>
       `${path} ${op} ${open}${literal(v)}${close}`;
-  if (kind === "decimal")
+  if (field.kind === "decimal")
     return {
-      in: (...v: Value[]) => each(v.map(whole(path)), "|", one("=")),
-      notIn: (...v: Value[]) => each(v.map(whole(path)), "&", one("!=")),
+      in: (...v: Value[]) => each(all("in", v), "|", write("=")),
+      notIn: (...v: Value[]) => each(all("notIn", v), "&", write("!=")),
     };
-  if (kind === "texts")
+  if (field.kind === "texts")
     return {
-      any: (...v: Value[]) => each(v, "|", one("=", "[", "]")),
-      none: (...v: Value[]) => each(v, "&", one("!=", "[", "]")),
+      any: (...v: Value[]) => each(all("any", v), "|", write("=", "[", "]")),
+      none: (...v: Value[]) => each(all("none", v), "&", write("!=", "[", "]")),
     };
-  if (kind !== "checksum") return {};
+  if (field.kind !== "checksum") return {};
   const inFull = (): Condition => {
     throw new QueryError(`IGDB compares ${path} in full only: use eq(), ne(), in() or notIn()`);
   };
   return {
-    eq: (v: Value) => new Condition(one("=", "(", ")")(v)),
-    ne: (v: Value) => new Condition(one("!=", "(", ")")(v)),
+    eq: (v: Value) => new Condition(write("=", "(", ")")(one(v))),
+    ne: (v: Value) => new Condition(write("!=", "(", ")")(one(v))),
     startsWith: inFull,
     endsWith: inFull,
     contains: inFull,
@@ -332,50 +401,76 @@ function kindOps(path: string, kind: FieldKind | undefined): Record<string, (...
 }
 
 /** IGDB refuses every decimal in a filter, `89.0` included, with a message that does not say so. */
-const whole = (path: string) => (value: Value) => {
-  if (typeof value === "number" && Number.isFinite(value) && !Number.isInteger(value))
+function whole(path: string, value: Value): Value {
+  if (typeof value === "number" && !Number.isInteger(value))
     throw new QueryError(
       `IGDB takes whole numbers only in a filter, got ${value} for ${path}: filter on ${Math.floor(value)} for a minimum or ${Math.ceil(value)} for a maximum, then compare the rows you read`,
     );
   return value;
-};
+}
+
+/** The operators of one value, which mislead on a field that holds several: `genres = 5` is "this genre alone". */
+const OF_ONE = ["eq", "ne", "gt", "gte", "lt", "lte", "between"];
 
 /** The filters of the field at `path`; on a timestamp field, values are dates (see TimestampFilter). */
-function filterOps(path: string, kind?: FieldKind): Record<string, (...args: never[]) => Condition> {
+function filterOps(path: string, field: Field = {}): Record<string, (...args: never[]) => Condition> {
   const c = (rest: string) => new Condition(`${path} ${rest}`);
-  const text = (value: string, before: string, after: string, options?: { caseSensitive?: boolean }) =>
-    c(`${options?.caseSensitive ? "=" : "~"} ${before}${literal(value)}${after}`);
-  const value = (v: Value): Value =>
-    kind === "timestamp" ? dateSeconds(v as DateInput, path) : whole(path)(v);
-  const values = (v: Value[]) => v.map(value);
+  const { one, all } = checked(path, field);
+  const text = (op: string, before: string, after: string) => (value: string, options?: TextOptions) => {
+    if (typeof value !== "string") throw new QueryError(`${path}.${op}() takes a text, got ${value}`);
+    return c(`${options?.caseSensitive ? "=" : "~"} ${before}${literal(value)}${after}`);
+  };
+  const ordered = (op: string, value: Value) => {
+    if (field.kind !== "timestamp" && typeof value === "string")
+      throw new QueryError(`${path}.${op}() takes a number, got the text ${JSON.stringify(value)}`);
+    return literal(one(value));
+  };
+  const ofSeveral = (op: string) => (): Condition => {
+    throw new QueryError(
+      `${path} holds several values: use ${path}.any(), all(), none() or exactly() rather than ${op}()`,
+    );
+  };
   return {
     isNull: () => c("= null"),
     notNull: () => c("!= null"),
-    eq: (v: Value, o?: { caseSensitive?: boolean }) =>
-      c(`${o?.caseSensitive === false && typeof v === "string" ? "~" : "="} ${literal(value(v))}`),
-    ne: (v: Value) => c(`!= ${literal(value(v))}`),
-    gt: (v: number | Date) => c(`> ${literal(value(v))}`),
-    gte: (v: number | Date) => c(`>= ${literal(value(v))}`),
-    lt: (v: number | Date) => c(`< ${literal(value(v))}`),
-    lte: (v: number | Date) => c(`<= ${literal(value(v))}`),
+    eq: (v: Value, o?: TextOptions) =>
+      c(`${o?.caseSensitive === false && typeof v === "string" ? "~" : "="} ${literal(one(v))}`),
+    ne: (v: Value) => c(`!= ${literal(one(v))}`),
+    gt: (v: Value) => c(`> ${ordered("gt", v)}`),
+    gte: (v: Value) => c(`>= ${ordered("gte", v)}`),
+    lt: (v: Value) => c(`< ${ordered("lt", v)}`),
+    lte: (v: Value) => c(`<= ${ordered("lte", v)}`),
     between: (from: Value, to: Value) =>
-      new Condition(`${path} >= ${literal(value(from))} & ${path} < ${literal(value(to))}`, true),
-    in: (...v: Value[]) => c(`= ${list(values(v), "(", ")")}`),
-    notIn: (...v: Value[]) => c(`!= ${list(values(v), "(", ")")}`),
-    any: (...v: Scalar[]) => c(`= ${list(values(v), "(", ")")}`),
-    all: (...v: Scalar[]) => c(`= ${list(values(v), "[", "]")}`),
-    none: (...v: Scalar[]) => c(`!= ${list(values(v), "(", ")")}`),
+      new Condition(`${path} >= ${ordered("between", from)} & ${path} < ${ordered("between", to)}`, true),
+    in: (...v: Value[]) => c(`= ${list(all("in", v), "(", ")")}`),
+    notIn: (...v: Value[]) => c(`!= ${list(all("notIn", v), "(", ")")}`),
+    any: (...v: Value[]) => c(`= ${list(all("any", v), "(", ")")}`),
+    all: (...v: Value[]) => c(`= ${list(all("all", v), "[", "]")}`),
+    none: (...v: Value[]) => c(`!= ${list(all("none", v), "(", ")")}`),
     notAll: (): Condition => {
       throw new QueryError(
         `IGDB has no "does not contain all" operator (its "= ![...]" is a syntax error): use none() for "contains none"`,
       );
     },
-    exactly: (...v: Scalar[]) => c(`= ${list(values(v), "{", "}")}`),
-    startsWith: (v: string, o?: { caseSensitive?: boolean }) => text(v, "", "*", o),
-    endsWith: (v: string, o?: { caseSensitive?: boolean }) => text(v, "*", "", o),
-    contains: (v: string, o?: { caseSensitive?: boolean }) => text(v, "*", "*", o),
-    ...kindOps(path, kind),
+    exactly: (...v: Value[]) => c(`= ${list(all("exactly", v), "{", "}")}`),
+    startsWith: text("startsWith", "", "*"),
+    endsWith: text("endsWith", "*", ""),
+    contains: text("contains", "*", "*"),
+    ...kindOps(path, field),
+    ...(field.several ? Object.fromEntries(OF_ONE.map((op) => [op, ofSeveral(op)])) : {}),
   };
+}
+
+/**
+ * The filters of a relation's `id`, put on the relation itself, which holds it: IGDB ignores one on
+ * `genres.id`, without an error, and gives every game. On a relation to several rows, "is" is "one of
+ * them is", as it is for their other fields, and "is not" has two readings, so it is not guessed.
+ */
+function relationId(path: string, field: Field): Record<string, (...args: never[]) => Condition> {
+  const ops = filterOps(path, field);
+  if (!field.several) return ops;
+  const { any, ne } = ops as Record<"any" | "ne", (...args: never[]) => Condition>;
+  return { ...ops, eq: any, in: any, notIn: ne };
 }
 
 const OPS = new Set(Object.keys(filterOps("")));
@@ -542,6 +637,7 @@ export type WhereRoot<N extends EndpointName> = WhereFields<Endpoints[N]> &
   (N extends "games" ? GameFilters : unknown);
 
 const ids = (values: readonly number[], what: string): string => {
+  if (values.length === 0) throw new QueryError(`Pass at least one value for the ${what}`);
   for (const id of values) {
     if (!Number.isSafeInteger(id) || id < 0) throw new QueryError(`Invalid ${what} id: ${id}`);
   }
@@ -549,8 +645,13 @@ const ids = (values: readonly number[], what: string): string => {
 };
 
 function companyRole(role: "developer" | "publisher") {
-  return (...companies: number[] | string[]) => {
-    if (companies.length === 0) throw new QueryError(`${role}: pass at least one company`);
+  const by = role === "developer" ? "developedBy()" : "publishedBy()";
+  return (...given: number[] | string[]) => {
+    const companies = (given as unknown[]).flat(); // developedBy([908, 1020])
+    if (companies.length === 0) throw new QueryError(`${by}: pass at least one company`);
+    const empty = companies.find((c) => typeof c !== "number" && (typeof c !== "string" || !c.trim()));
+    if (companies.includes(empty))
+      throw new QueryError(`${by} takes company ids or names, got ${JSON.stringify(empty)}`);
     let company: string;
     let lookups: NameLookup[] = [];
     if (companies.every((c) => typeof c === "number")) {
@@ -560,18 +661,12 @@ function companyRole(role: "developer" | "publisher") {
       // (ids)` instead (see NameLookup); the name form stays in the text, which IGDB also accepts.
       // Both keep the role on one company entry, where `company = 908 | company.name ~ "..."` would
       // not: IGDB then matches the role on any entry.
-      const names = companies.map((name) => `involved_companies.company.name ~ ${literal(name)}`);
-      company = names.length === 1 ? names.join("") : `(${names.join(" | ")})`;
-      lookups = [
-        {
-          text: company,
-          field: "involved_companies.company",
-          endpoint: "companies",
-          names: companies as string[],
-        },
-      ];
+      const names = companies.map((name) => name.trim());
+      const parts = names.map((name) => `involved_companies.company.name ~ ${literal(name)}`);
+      company = parts.length === 1 ? parts.join("") : `(${parts.join(" | ")})`;
+      lookups = [{ text: company, field: "involved_companies.company", endpoint: "companies", names }];
     } else {
-      throw new QueryError(`${role}: pass company ids or company names, not both`);
+      throw new QueryError(`${by}: pass company ids or company names, not both`);
     }
     return new Condition(`${company} & involved_companies.${role} = true`, true, lookups);
   };
@@ -644,7 +739,7 @@ const gameFilters: Record<keyof GameFilters, (...args: never[]) => Condition> = 
         : typeof language === "number"
           ? [language]
           : language;
-    if (languages.length === 0)
+    if (languages === undefined || languages.length === 0)
       throw new QueryError(
         typeof language === "string"
           ? `supportsLanguage(): IGDB has no language for the locale "${language}"`
@@ -691,30 +786,39 @@ function noFilter(path: string, instead: string): Record<string, (...args: never
   return Object.fromEntries(ops.map(([op, write]) => [op, /null$/i.test(op) ? write : refuse]));
 }
 
-/** Builds the proxy passed to `where(e => ...)`, validating each field against the schema. */
-export function whereProxy(entity: string, path: string[] = []): unknown {
+/**
+ * Builds the proxy passed to `where(e => ...)`, validating each field against the schema. `several`
+ * says that the relation at `path` points to several rows.
+ */
+export function whereProxy(entity: string, path: string[] = [], several = false): unknown {
   return new Proxy(Object.create(null), {
     get(_, prop) {
       if (typeof prop !== "string") return undefined;
-      if (path.length === 0 && entity === "Game" && prop in gameFilters) {
+      if (path.length === 0 && entity === "Game" && Object.hasOwn(gameFilters, prop)) {
         return gameFilters[prop as keyof GameFilters];
       }
-      const fields = entities[entity];
-      if (path.length > 0 && OPS.has(prop)) return filterOps(path.join("."))[prop];
-      if (path.length > 0 && prop === "named" && fields && "name" in fields) return named(path, entity);
-      if (!fields || !(prop in fields)) {
-        throwIfRemoved(entity, prop, [...path, prop].join("."));
-        throw new QueryError(`Unknown field "${[...path, prop].join(".")}" on ${entity}`);
+      const fields = entities[entity] ?? {};
+      const at = [...path, prop].join(".");
+      if (path.length > 0) {
+        const relation = { target: entity, several };
+        if (OPS.has(prop)) return filterOps(path.join("."), relation)[prop];
+        if (prop === "id") return relationId(path.join("."), relation);
+        if (prop === "named" && Object.hasOwn(fields, "name")) return named(path, entity);
+      }
+      if (!Object.hasOwn(fields, prop)) {
+        throwIfRemoved(entity, prop, at);
+        throw new QueryError(`Unknown field "${at}" on ${entity}${didYouMean(prop, Object.keys(fields))}`);
       }
       const target = fields[prop];
+      const holdsSeveral = listFields[entity]?.includes(prop) ?? false;
       if (entity === "PopularityPrimitive" && prop === "value")
         return noFilter(
           "popularity_primitives.value",
           "filter on popularity_type, sort by value and page with limit() and offset(), or use popular()",
         );
       return target === 0
-        ? filterOps([...path, prop].join("."), fieldKind(entity, prop))
-        : whereProxy(target as string, [...path, prop]);
+        ? filterOps(at, { kind: fieldKind(entity, prop), several: holdsSeveral })
+        : whereProxy(target as string, [...path, prop], holdsSeveral);
     },
   });
 }
@@ -726,7 +830,7 @@ export function whereProxy(entity: string, path: string[] = []): unknown {
  */
 export function throwIfRemoved(entity: string, field: string, path: string): void {
   const removed = removedFields[entity];
-  if (!removed || !(field in removed)) return;
+  if (!removed || !Object.hasOwn(removed, field)) return;
   const replacement = removed[field];
   throw new QueryError(
     replacement

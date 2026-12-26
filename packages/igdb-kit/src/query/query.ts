@@ -1,3 +1,4 @@
+import { didYouMean } from "../core/closest";
 import { NotFoundError, PayloadTooLargeError, QueryError } from "../core/errors";
 import type { Priority } from "../core/limiter";
 import { PageTimeoutError } from "../core/transport";
@@ -55,7 +56,14 @@ import {
 import { type RemovedRow, removedRows } from "./removed";
 import { Task } from "./task";
 import type { ExcludePath, ExcludeResult, FieldPath, ScalarKeys, SelectResult } from "./types";
-import { type Condition, type NameLookup, throwIfRemoved, type WhereRoot, whereProxy } from "./where";
+import {
+  type Condition,
+  isCondition,
+  type NameLookup,
+  throwIfRemoved,
+  type WhereRoot,
+  whereProxy,
+} from "./where";
 
 /** IGDB rejects `limit` above 500 (with a 403). */
 export const MAX_LIMIT = 500;
@@ -269,6 +277,16 @@ export abstract class Executable<T> implements PromiseLike<T> {
   }
 }
 
+/** Why what a `where()` function returned is no condition, and what to write. */
+function notACondition(got: unknown): string {
+  if (got === undefined)
+    return 'The function given to where() returned nothing: write "return" before the condition, or leave the braces out';
+  if (typeof got === "boolean")
+    return `The function given to where() returned ${got}: compare with a filter, g.rating.gt(80) for g.rating > 80`;
+  const what = got === null ? "null" : typeof got === "object" ? "an object" : `a ${typeof got}`;
+  return `The function given to where() returned ${what}, not a condition: end with a filter, such as g.rating.gte(80)`;
+}
+
 /** @internal Checks a field path against the schema; `scalarOnly` for `sort`. */
 export function validatePath(entity: string, path: string, scalarOnly: boolean): void {
   const segments = path.split(".");
@@ -276,16 +294,22 @@ export function validatePath(entity: string, path: string, scalarOnly: boolean):
   segments.forEach((segment, index) => {
     const last = index === segments.length - 1;
     if (segment === "*" && last && !scalarOnly) return;
-    const target = entities[current]?.[segment];
+    const fields = entities[current] ?? {};
+    const target = Object.hasOwn(fields, segment) ? fields[segment] : undefined;
     if (target === undefined) {
       throwIfRemoved(current, segment, path);
-      throw new QueryError(`Unknown field "${path}" on ${entity}: ${current} has no field "${segment}"`);
+      throw new QueryError(
+        `Unknown field "${path}" on ${entity}: ${current} has no field "${segment}"${didYouMean(segment, Object.keys(fields))}`,
+      );
     }
     if (!last) {
       if (target === 0) throw new QueryError(`"${segments.slice(0, index + 1).join(".")}" is not a relation`);
       current = target;
     } else if (scalarOnly && target !== 0) {
-      throw new QueryError(`Cannot sort on relation "${path}", pick one of its fields`);
+      const own = Object.hasOwn(fields, "name") ? "name" : "id";
+      throw new QueryError(
+        `Cannot sort on the relation "${path}": sort on a field of ${entity} itself, such as "${own}"`,
+      );
     }
   });
 }
@@ -452,9 +476,14 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   where(condition: (fields: WhereRoot<N>) => Condition): this;
   where(condition: string | ((fields: WhereRoot<N>) => Condition)): this;
   where(condition: string | ((fields: WhereRoot<N>) => Condition)): this {
+    if (typeof condition !== "string" && typeof condition !== "function")
+      throw new QueryError(`where() takes a function or a text, got ${typeof condition}`);
+    if (typeof condition === "string" && condition.trim() === "") return this;
     const built =
       typeof condition === "string" ? undefined : condition(whereProxy(this.entity) as WhereRoot<N>);
-    const text = built === undefined ? (condition as string) : built.text;
+    if (typeof condition === "function" && !isCondition(built))
+      throw new QueryError(notACondition(built), { endpoint: this.endpoint });
+    const text = built?.text ?? (condition as string);
     const where = this.state.where ? `(${this.state.where}) & (${text})` : text;
     const lookups = built?.lookups.length
       ? [...(this.state.lookups ?? []), ...built.lookups]

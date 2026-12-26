@@ -1,3 +1,4 @@
+import { distance } from "../core/closest";
 import { NotFoundError, QueryError } from "../core/errors";
 import { type EndpointName, endpoints, entities } from "../generated/schema";
 import type { LabelDictionary } from "../i18n/types";
@@ -10,6 +11,7 @@ import {
   type QueryRequest,
   type QueryRunner,
 } from "./query";
+import { whateverAccents } from "./search-words";
 import { literal, type NameLookup } from "./where";
 
 /** How long a name lookup is cached: a day, like the reference endpoints of `expand()`. */
@@ -23,6 +25,7 @@ interface Row {
   developed?: number[];
   published?: number[];
   games?: number[];
+  total_rating_count?: number;
 }
 
 /** Most suggestions listed for a name that matches nothing. */
@@ -39,7 +42,7 @@ const otherNames: Partial<Record<EndpointName, (keyof Row)[]>> = {
  * cached `name ~ "..."` query per distinct name, all sent together so batching packs them. Each
  * name filter becomes `field = (ids)`. A name that matches nothing throws a `NotFoundError` with the rows
  * that contain it, those with the most games first ("Ubisoft" suggests "Ubisoft Entertainment" and
- * "Ubisoft Montreal" before small studios).
+ * "Ubisoft Montreal" before small studios), then those a typing mistake away.
  */
 export async function resolveLookups(
   request: QueryRequest,
@@ -158,24 +161,26 @@ async function fromTable(
   const ownLabels = (row: Row) => translated.flatMap((labels) => labels[row.id] ?? []);
   // A row's names: its own, a platform's other names ("PSX, PSOne, PS" is a list), then its labels
   // in the client's dictionaries ("Jeu de rôle (RPG)").
-  const shown = (row: Row) => [
-    ...(row.name ? [row.name] : []),
-    ...others.flatMap((field) => (typeof row[field] === "string" ? (row[field] as string).split(",") : [])),
-    ...ownLabels(row),
-  ];
+  const namesOf = (row: Row): Named[] => {
+    const own = others.flatMap((field) => (typeof row[field] === "string" ? row[field].split(",") : []));
+    return [
+      ...[row.name ?? "", ...own].map((text) => ({ text: foldName(text), shown: row.name || text })),
+      ...ownLabels(row).map((text) => ({ text: foldName(text), shown: text })),
+    ];
+  };
   const texts = new Map(
     rows.map((row) => {
-      const all = shown(row).map(foldName);
+      const all = namesOf(row);
       // "Role-playing (RPG)" also answers to "Role-playing" and "RPG", "PC (Microsoft Windows)" to "PC";
       // folded first, so that "角色扮演（RPG）" splits too.
       const parts = all.flatMap(
-        (text) =>
+        ({ text, shown }) =>
           /^(.+?)\s*\((.+)\)$/
             .exec(text)
             ?.slice(1)
-            .map((p) => p.trim()) ?? [],
+            .map((part) => ({ text: part.trim(), shown })) ?? [],
       );
-      return [row, [...all, ...parts].filter((text) => text !== "")];
+      return [row, [...all, ...parts].filter(({ text }) => text !== "")];
     }),
   );
   const ids = new Map<string, number[]>();
@@ -183,22 +188,39 @@ async function fromTable(
   const suggestions: string[] = [];
   for (const name of names) {
     const wanted = foldName(name);
-    const matching = rows.filter((row) => texts.get(row)?.includes(wanted));
+    const matching = rows.filter((row) => texts.get(row)?.some(({ text }) => text === wanted));
     ids.set(
       name,
       matching.map((row) => row.id),
     );
     if (matching.length > 0) continue;
     missing.push(name);
-    for (const row of rows) {
-      if (suggestions.length >= SUGGESTIONS * missing.length) break;
-      if (!row.name || !texts.get(row)?.some((text) => text.includes(wanted))) continue;
-      // IGDB's name when it contains the text, else the label that does: "aventur" suggests "Aventure".
-      const label = ownLabels(row).find((text) => foldName(text).includes(wanted));
-      suggestions.push(foldName(row.name).includes(wanted) || !label ? row.name : label);
-    }
+    suggestions.push(...closest(wanted, [...texts.values()]));
   }
   return { ids, missing, suggestions };
+}
+
+/** A name of a row, folded, and what to call the row when that name is the near one. */
+interface Named {
+  text: string;
+  shown: string;
+}
+
+/**
+ * The names to suggest for one that matches nothing, five at most: those that contain it, as words
+ * first, then those a typing mistake away, but not much further than the nearest. `weights` says
+ * which rows come first among equals.
+ */
+function closest(wanted: string, rows: readonly (readonly Named[])[], weights?: readonly number[]): string[] {
+  const near = rows.flatMap((names, i) => {
+    const [best] = names
+      .map(({ text, shown }) => ({ far: distance(wanted, text), shown, weight: weights?.[i] ?? 0 }))
+      .sort((a, b) => a.far - b.far);
+    return best && best.far < Number.POSITIVE_INFINITY ? [best] : [];
+  });
+  near.sort((a, b) => a.far - b.far || b.weight - a.weight);
+  const enough = near.filter(({ far }) => far <= (near[0]?.far ?? 0) + 1);
+  return [...new Set(enough.map(({ shown }) => shown))].slice(0, SUGGESTIONS);
 }
 
 /** The labels of `endpoint` in each dictionary, by id: "Jeu de rôle (RPG)" for genre 12 in French. */
@@ -225,7 +247,11 @@ export function foldName(text: string): string {
     .toLowerCase();
 }
 
-/** One cached `name ~ "..."` query per name, then the rows that contain the names it misses. */
+/**
+ * One cached query per name, whatever its accents, as IGDB may hold a row twice: "Eidos Montreal"
+ * with one game and "Eidos Montréal" with 59. Then, for the names that no row has, the rows that
+ * contain them and those that a typing mistake keeps apart from them, to suggest some.
+ */
 async function byName(
   runner: QueryRunner,
   endpoint: EndpointName,
@@ -233,32 +259,73 @@ async function byName(
   send: ExecuteOptions,
 ): Promise<Found> {
   const query = new Query<EndpointName, Row>(runner, endpoint, {
-    fields: ["id"],
+    fields: ["name"],
     limit: MAX_LIMIT,
     cacheTtlMs: LOOKUP_TTL_MS,
   });
-  const found = await Promise.all(names.map((name) => query.where(`name ~ ${literal(name)}`).execute(send)));
-  const ids = new Map(names.map((name, i) => [name, (found[i] ?? []).map((row) => row.id)]));
+  const found = await Promise.all(
+    names.map((name) => {
+      const patterns = whateverAccents(name).filter((pattern) => pattern !== name.toLowerCase());
+      return query
+        .where([name, ...patterns].map((text) => `name ~ ${literal(text)}`).join(" | "))
+        .execute(send);
+    }),
+  );
+  // "_" and "%" are any characters in what `~` compares: the names that come back are compared again.
+  const ids = new Map(
+    names.map((name, i) => {
+      const same = (found[i] ?? []).filter((row) => row.name && foldName(row.name) === foldName(name));
+      return [name, same.map((row) => row.id)];
+    }),
+  );
   const missing = names.filter((name) => ids.get(name)?.length === 0);
   if (missing.length === 0) return { ids, missing, suggestions: [] };
 
-  // The oldest 500 rows that contain the name, ranked by their number of games.
+  // 500 rows at most: the best known games, or the oldest rows, which are the best known elsewhere.
   const fields = entities[endpoints[endpoint].entity] ?? {};
-  const counted = (["developed", "published", "games"] as const).filter((field) => field in fields);
-  const close = await Promise.all(
-    missing.map((name) =>
-      query
-        .with({ fields: ["name", ...counted], sort: { field: "id", direction: "asc" } })
-        .where(`name ~ *${literal(name)}*`)
-        .execute(send),
-    ),
+  const counted = (["developed", "published", "games", "total_rating_count"] as const).filter(
+    (field) => field in fields,
   );
-  const games = (row: Row) => counted.reduce((sum, field) => sum + (row[field]?.length ?? 0), 0);
-  const ranked = close.flatMap((matches) =>
-    [...matches].sort((a, b) => games(b) - games(a)).slice(0, SUGGESTIONS),
+  const wide = query.with({
+    fields: ["name", ...counted],
+    sort: counted.includes("total_rating_count")
+      ? { field: "total_rating_count", direction: "desc" }
+      : { field: "id", direction: "asc" },
+  });
+  const weight = (row: Row) =>
+    counted.reduce((sum, field) => {
+      const value = row[field];
+      return sum + (typeof value === "number" ? value : (value?.length ?? 0));
+    }, 0);
+  const suggested = await Promise.all(
+    missing.map(async (name) => {
+      const rows = await Promise.all([
+        wide.where(`name ~ *${literal(name)}*`).execute(send),
+        wide.where(mistyped(name)).execute(send),
+      ]);
+      const near = [...new Map(rows.flat().map((row) => [row.id, row])).values()].filter((row) => row.name);
+      return closest(
+        foldName(name),
+        near.map(({ name: shown = "" }) => [{ text: foldName(shown), shown }]),
+        near.map(weight),
+      );
+    }),
   );
-  const suggestions = [...new Set(ranked.flatMap((row) => (row.name ? [row.name] : [])))];
-  return { ids, missing, suggestions };
+  return { ids, missing, suggestions: suggested.flat() };
+}
+
+/**
+ * The rows that a typing mistake keeps apart from the name: it is in the second half, in the first,
+ * or in the middle ("vavle"), and leaves the rest as it is.
+ */
+function mistyped(name: string): string {
+  const letters = [...name];
+  const middle = Math.ceil(letters.length / 2);
+  const part = (from: number, to?: number) => letters.slice(from, to).join("").trim();
+  const patterns = [`${literal(part(0, middle))}*`];
+  if (letters.length > 1) patterns.push(`*${literal(part(middle))}`);
+  if (letters.length > 4) patterns.push(literal(`${part(0, middle - 1)}%${part(middle + 1)}`));
+  return patterns.map((pattern) => `name ~ ${pattern}`).join(" | ");
 }
 
 /** "company", "game mode", "player perspective": the endpoint's entity in words. */
