@@ -427,7 +427,7 @@ function filterOps(path: string, field: Field = {}): Record<string, (...args: ne
     return c(`${options?.caseSensitive ? "=" : "~"} ${before}${literal(value)}${after}`);
   };
   const ordered = (op: string, value: Value) => {
-    if (field.kind !== "timestamp" && typeof value === "string")
+    if (field.kind !== "timestamp" && (typeof value === "string" || value === null))
       throw new QueryError(`${path}.${op}() takes a number, got ${shown(value)}`);
     return literal(one(value));
   };

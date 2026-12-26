@@ -81,6 +81,11 @@ describe("a wrong value", () => {
       [(g) => g.rating.gte(Number.NaN), "Invalid number for rating: NaN"],
       [(g) => g.rating.gte("90"), 'rating.gte() takes a number, got the text "90"'],
       [(g) => g.rating.between(80, "90"), 'rating.between() takes a number, got the text "90"'],
+      [(g) => g.rating.gte(null), "rating.gte() takes a number, got null"],
+      [
+        (g) => g.first_release_date.lt(null),
+        'Invalid first_release_date: null. Pass a Date, a "YYYY-MM-DD" string or Unix seconds',
+      ],
       [(g) => g.name.contains(5), "name.contains() takes a text, got 5"],
       [(g) => g.name.startsWith(undefined), "name.startsWith() takes a text, got undefined"],
       [(g) => g.name.eq({ text: 1 }), "name takes a plain value, got an object"],
