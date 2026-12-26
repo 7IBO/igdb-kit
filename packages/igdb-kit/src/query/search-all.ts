@@ -2,20 +2,22 @@ import { PayloadTooLargeError, QueryError } from "../core/errors";
 import { notAmong, shown } from "../core/util";
 import type { Character, Collection, Game, GameType, Platform, Theme } from "../generated/schema";
 import type { IdsOf } from "./ids";
-import { onGame } from "./on-game";
-import { type ExecuteOptions, endpointEntity, MAX_LIMIT, type QueryOf, validatePath } from "./query";
+import { idsOfNames, onGame } from "./on-game";
+import {
+  type ExecuteOptions,
+  endpointEntity,
+  MAX_LIMIT,
+  type QueryOf,
+  type QueryRunner,
+  validatePath,
+} from "./query";
 import { inIGDBsOrder } from "./search-index";
+import { SEARCH_KINDS, type SearchKind } from "./search-kinds";
 import { KINDS, ranked, type Search, type Tables } from "./search-ranked";
 import { wordsOf } from "./search-words";
 import type { Task } from "./task";
 import type { FieldPath, Prettify, SelectResult } from "./types";
 import { type Condition, MAIN_GAME_TYPES, type WhereRoot } from "./where";
-
-/** What `searchAll()` finds. For a company, filter `companies` by name. */
-export type SearchKind = "game" | "character" | "collection" | "platform" | "theme";
-
-/** The kinds `searchAll()` can return. */
-export const SEARCH_KINDS: readonly SearchKind[] = ["game", "character", "collection", "platform", "theme"];
 
 interface KindEntities {
   game: Game;
@@ -24,8 +26,6 @@ interface KindEntities {
   platform: Platform;
   theme: Theme;
 }
-
-export { MAIN_GAME_TYPES };
 
 /** Selected paths per kind; a kind without a selection gets its `name`. */
 export type SearchSelection = { [K in SearchKind]: string };
@@ -121,6 +121,7 @@ export type SearchAll = <
 /** @internal Runs `searchAll()` on the client's endpoints. */
 export async function searchAll(
   endpoints: Tables & { search: QueryOf<"search"> },
+  runner: QueryRunner,
   term: string,
   options: SearchAllOptions & { select?: Partial<Record<SearchKind, readonly string[]>> } = {},
   execute: ExecuteOptions = {},
@@ -168,7 +169,7 @@ export async function searchAll(
     ...(types === "all" ? [] : [`game_type = (${types.join(",")})`]),
     ...(includeEditions ? [] : ["version_parent = null"]),
   ];
-  const own = games && (await games.idsOfNames(execute)).where;
+  const own = games && (await idsOfNames(games, runner, execute)).where;
   const ownOfRows = own && onGame(own);
   const all = (filters: (string | undefined)[]) =>
     filters.filter((filter) => filter !== undefined).join(" & ") || undefined;

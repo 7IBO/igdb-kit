@@ -6,7 +6,8 @@ import {
   parseAlternativeName,
   titleLocale,
 } from "./alternative-names";
-import { type Locale, parseLocale, resolveLocale } from "./locale";
+import { type Locale, resolveLocale } from "./locale";
+import { parseLocale } from "./locale-languages";
 import { type ItemOf, idOf, type Requires, type RequiresIfSelected } from "./select";
 
 /** Fields of `game_localizations` that {@link localizedName} reads when they are selected. */

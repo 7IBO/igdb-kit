@@ -1,4 +1,5 @@
-import { type Locale, parseLocale } from "../game/locale";
+import type { Locale } from "../game/locale";
+import { parseLocale } from "../game/locale-languages";
 import { en } from "./en";
 import type { LabelDictionary, LabelEntry, LabelRow, Labels, LabelTable } from "./types";
 

@@ -1,10 +1,12 @@
-import { chunk } from "../core/util";
-import type { RowsOfGames } from "./on-game";
-import type { ExecuteOptions } from "./query";
+import { QueryError } from "../core/errors";
+import { chunk, shown } from "../core/util";
+import type { EndpointName } from "../generated/schema";
+import { idsOfNames, type RowsOfGames, rowsOfGames } from "./on-game";
+import { type ExecuteOptions, type GamesQuery, Query, type QueryRunner, toId } from "./query";
 import { literal } from "./where";
 
-/** @internal One row of `external_games`: a product of a store, with its game or the id of its game. */
-export interface ExternalRow<R> {
+/** One row of `external_games`: a product of a store, with its game or the id of its game. */
+interface ExternalRow<R> {
   id: number;
   uid?: string;
   game?: number | R;
@@ -13,11 +15,35 @@ export interface ExternalRow<R> {
 /** Uids asked for at a time: one can have several rows, per platform or edition, and a page holds 500. */
 const UIDS = 100;
 
+/** @internal `igdb.games.findByExternalIds()`. */
+export async function findByExternalIds<R>(
+  query: GamesQuery<R>,
+  runner: QueryRunner,
+  source: number,
+  uids: readonly (string | number)[],
+  execute: ExecuteOptions,
+): Promise<Map<string, R>> {
+  const products = new Query<EndpointName, ExternalRow<R>>(runner, "external_games", {
+    fields: ["uid", "game"],
+    where: `external_game_source = ${toId(source)}`,
+  });
+  if (!Array.isArray(uids))
+    throw new QueryError(`findByExternalIds() takes a list of ids, got ${shown(uids)}`);
+  if (uids.length === 0) return new Map();
+  const games = query.with(await idsOfNames(query, runner, execute));
+  return gamesByUid<R>(
+    rowsOfGames(products, games),
+    (ids) => games.findByIds(ids).execute(execute),
+    [...new Set(uids.map(String))],
+    execute,
+  );
+}
+
 /**
- * @internal The game of each of these uids: of its rows, the first whose game passes the caller's
- * filter. A uid without one is left out.
+ * The game of each of these uids: of its rows, the first whose game passes the caller's filter. A uid
+ * without one is left out.
  */
-export async function gamesByUid<R>(
+async function gamesByUid<R>(
   /** The rows of one store in `external_games`. */
   { rows, withGames }: RowsOfGames<ExternalRow<R>>,
   /** The games these ids name that pass the caller's filter, with its selected fields. */

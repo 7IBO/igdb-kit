@@ -61,7 +61,8 @@ describe("rows asked for by id at the same time", () => {
 
   test("sync({ ids }) keeps its id order when its rows come with another query's", async () => {
     const mock = api();
-    const names = testClient(mock.fetch).games.select("name", "id");
+    // Long enough for the code of `sync()` to come.
+    const names = testClient(mock.fetch, { batchWindowMs: 20 }).games.select("name", "id");
     const pages: { id: number }[][] = [];
     const read = async () => {
       for await (const page of names.sync({ ids: [30, 10, 20] })) pages.push(page);

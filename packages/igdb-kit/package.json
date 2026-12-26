@@ -23,7 +23,7 @@
     "NOTICE"
   ],
   "bin": {
-    "igdb-kit": "./dist/cli.mjs"
+    "igdb-kit": "./dist/cli.js"
   },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

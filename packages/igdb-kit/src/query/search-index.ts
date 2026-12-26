@@ -1,7 +1,8 @@
 // The `search` endpoint, IGDB's own index: a row per game, character..., with all its names in one text.
 import { QueryError } from "../core/errors";
 import type { ExecuteOptions, Query } from "./query";
-import type { SearchHit, SearchKind } from "./search-all";
+import type { SearchHit } from "./search-all";
+import type { SearchKind } from "./search-kinds";
 import type { Row, Search } from "./search-ranked";
 import { matcher } from "./search-words";
 

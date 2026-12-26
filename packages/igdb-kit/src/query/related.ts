@@ -3,11 +3,8 @@ import { type ParentRelation, parentGame } from "../game/relations";
 import { idOf } from "../game/select";
 import { CollectionMembershipType, CollectionRelationType, type EndpointName } from "../generated/schema";
 import { findByLink } from "../links/by-game";
-import { REFERENCE_TTL_MS } from "../links/expand";
-import type { ExecuteOptions, Query, QueryState } from "./query";
-
-/** @internal Builds a query on another endpoint with the client's runner. */
-export type MakeQuery = <R>(endpoint: EndpointName, state: QueryState) => Query<EndpointName, R>;
+import { REFERENCE_TTL_MS } from "../links/reference";
+import { type ExecuteOptions, Query, type QueryRunner, type QueryState, toId } from "./query";
 
 type Row = Record<string, unknown> & { id: number };
 
@@ -124,15 +121,27 @@ function byDate(a: unknown, b: unknown): number {
   return (a as Row).id - (b as Row).id;
 }
 
+/** Throws when the query filters, sorts or pages: these methods read whole lists. */
+function readsWhole(games: Pick<Query<"games", unknown>, "state">, method: string): void {
+  const { where, search, sort, limit, offset } = games.state;
+  if (where || search !== undefined || sort || limit !== undefined || offset !== undefined) {
+    throw new QueryError(
+      `${method} uses the query's fields only: remove where(), search(), sort(), limit() and offset()`,
+    );
+  }
+}
+
 const DATE = ["first_release_date"];
 
 /** @internal `igdb.games.family()`: six blocks sent together, which batching packs in one multiquery. */
 export async function gameFamily<R>(
   games: Query<"games", R>,
-  make: MakeQuery,
+  runner: QueryRunner,
   id: number,
   options: ExecuteOptions,
 ): Promise<GameFamily<R> | null> {
+  readsWhole(games, "family()");
+  toId(id);
   const batched = { ...options, batch: true };
   const { state } = games;
   const select = (x: { fields: string[]; exclude: string[] | undefined }) =>
@@ -146,7 +155,7 @@ export async function gameFamily<R>(
 
   const [found, bundled, editions, children, contents, members] = await Promise.all([
     select(root).where(`id = ${id}`).limit(1).execute(batched),
-    make<{ bundles?: Row[] }>("games", {
+    new Query<EndpointName, { bundles?: Row[] }>(runner, "games", {
       ...shared,
       fields: bundle.fields,
       exclude: bundle.exclude,
@@ -157,7 +166,7 @@ export async function gameFamily<R>(
     findByLink(select(child), "parent_game", [id], batched),
     findByLink(select(list), "bundles", [id], batched),
     findByLink(
-      make<Membership>("collection_memberships", {
+      new Query<EndpointName, Membership>(runner, "collection_memberships", {
         ...shared,
         fields: ["type", "collection.name", ...member.fields],
         exclude: member.exclude,
@@ -218,6 +227,12 @@ interface Membership {
   game?: Row;
 }
 
+interface SeriesRelation {
+  parent_collection?: number;
+  child_collection?: number;
+  type?: number;
+}
+
 /** Memberships in release order of their games, undated last. */
 function sortedMembers(rows: readonly Membership[]): Membership[] {
   return rows.filter((row) => row.game).sort((a, b) => byDate(a.game, b.game));
@@ -234,10 +249,12 @@ function addMember<R>(games: { game: R; spinoff: boolean }[], game: R, spinoff: 
 /** @internal `igdb.games.series()`. */
 export async function seriesGames<R>(
   games: Query<"games", R>,
-  make: MakeQuery,
+  runner: QueryRunner,
   collectionId: number,
   options: SeriesOptions & ExecuteOptions,
 ): Promise<SeriesGame<R>[]> {
+  readsWhole(games, "series()");
+  toId(collectionId);
   const { subseries = false, spinoffs = true, ...execute } = options;
   const batched = { ...execute, batch: true };
   const { state } = games;
@@ -247,11 +264,11 @@ export async function seriesGames<R>(
   const collections = [collectionId];
   const spinoffSeries = new Set<number>();
   if (subseries) {
-    const relations = make<{ parent_collection?: number; child_collection?: number; type?: number }>(
-      "collection_relations",
-      { fields: ["parent_collection", "child_collection", "type"], cacheTtlMs: REFERENCE_TTL_MS },
-    );
-    const all: { parent_collection?: number; child_collection?: number; type?: number }[] = [];
+    const relations = new Query<EndpointName, SeriesRelation>(runner, "collection_relations", {
+      fields: ["parent_collection", "child_collection", "type"],
+      cacheTtlMs: REFERENCE_TTL_MS,
+    });
+    const all: SeriesRelation[] = [];
     for await (const page of relations.cursorPages(execute)) all.push(...page);
     for (let i = 0; i < collections.length; i++) {
       const parent = collections[i] as number;
@@ -269,7 +286,7 @@ export async function seriesGames<R>(
 
   const member = extended(state, DATE, "game");
   const members = await findByLink(
-    make<Membership>("collection_memberships", {
+    new Query<EndpointName, Membership>(runner, "collection_memberships", {
       ...shared,
       fields: ["type", "collection.name", ...member.fields],
       exclude: member.exclude,
@@ -307,10 +324,12 @@ export async function seriesGames<R>(
 /** @internal `igdb.games.catalog()`. */
 export async function companyCatalog<R>(
   games: Query<"games", R>,
-  make: MakeQuery,
+  runner: QueryRunner,
   companyId: number,
   options: CatalogOptions & ExecuteOptions,
 ): Promise<CatalogGame<R>[]> {
+  readsWhole(games, "catalog()");
+  toId(companyId);
   const { roles = ROLES, includeSubsidiaries = false, ...execute } = options;
   const wanted = ROLES.filter((role) => roles.includes(role));
   if (wanted.length === 0) throw new QueryError(`catalog() needs roles among ${ROLES.join(", ")}`);
@@ -321,7 +340,7 @@ export async function companyCatalog<R>(
   // The company, then its subsidiaries level by level.
   const companies = [companyId];
   if (includeSubsidiaries) {
-    const children = make<Row>("companies", { ...shared, fields: ["id"] });
+    const children = new Query<EndpointName, Row>(runner, "companies", { ...shared, fields: ["id"] });
     for (let level = [companyId]; level.length > 0; ) {
       const found = await findByLink(children, "parent", level, batched, "catalog()");
       level = [];
@@ -337,7 +356,7 @@ export async function companyCatalog<R>(
 
   const member = extended(state, DATE, "game");
   const rows = await findByLink(
-    make<Row & { game?: Row }>("involved_companies", {
+    new Query<EndpointName, Row & { game?: Row }>(runner, "involved_companies", {
       ...shared,
       fields: [...wanted, ...member.fields],
       exclude: member.exclude,

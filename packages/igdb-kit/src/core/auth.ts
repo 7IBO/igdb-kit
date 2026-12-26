@@ -1,6 +1,6 @@
 import { AuthError, NetworkError } from "./errors";
 import { type Fetch, reportAuthError, type TransportHooks, uncachedFetch } from "./transport";
-import { backoffDelay, sleep } from "./util";
+import { backoffDelay, orAborted, sleep } from "./util";
 
 export interface StoredToken {
   token: string;
@@ -186,14 +186,7 @@ export class TokenProvider {
       .finally(() => {
         this.inflight = null;
       });
-    const { inflight } = this;
-    if (!signal) return inflight;
-    return new Promise((resolve, reject) => {
-      const onAbort = () => reject(signal.reason);
-      if (signal.aborted) onAbort();
-      signal.addEventListener("abort", onAbort, { once: true });
-      inflight.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
-    });
+    return orAborted(this.inflight, signal);
   }
 
   /** One try, once the pause after the last one is over. */

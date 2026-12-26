@@ -1,11 +1,17 @@
 import { QueryError } from "../core/errors";
 import { chunk, shown } from "../core/util";
-import type { EndpointName, PopularityType } from "../generated/schema";
+import { type EndpointName, PopularityType } from "../generated/schema";
 import type { IdsOf } from "./ids";
-import type { ExecuteOptions, PopularOptions, Query } from "./query";
+import {
+  type ExecuteOptions,
+  type GamesQuery,
+  MAX_LIMIT as PAGE,
+  type PopularOptions,
+  Query,
+  type QueryRunner,
+  toId,
+} from "./query";
 
-/** IGDB's maximum `limit`: rows are read this many at a time. */
-const PAGE = 500;
 /**
  * When a ranking holds too few of the games a `where` matches and they are at most this many,
  * `popular()` and `weightedPopular()` read the rows of those games instead of scanning on: exact, in
@@ -79,8 +85,8 @@ export interface PopularitySnapshotOptions extends ExecuteOptions {
   limit?: number | undefined;
 }
 
-/** @internal The rows popularity helpers read. */
-export interface PopularityRow {
+/** The rows popularity helpers read. */
+interface PopularityRow {
   id: number;
   game_id?: number;
   popularity_type?: number;
@@ -89,8 +95,8 @@ export interface PopularityRow {
   external_popularity_source?: number;
 }
 
-/** @internal The games a query matches, with only their id, in id order, 500 at a time. */
-export function gameIds(games: Query<EndpointName, unknown>): Query<EndpointName, { id: number }> {
+/** The games a query matches, with only their id, in id order, 500 at a time. */
+function gameIds(games: Query<EndpointName, unknown>): Query<EndpointName, { id: number }> {
   return games.with({
     fields: ["id"],
     exclude: undefined,
@@ -101,23 +107,20 @@ export function gameIds(games: Query<EndpointName, unknown>): Query<EndpointName
   }) as Query<EndpointName, unknown> as Query<EndpointName, { id: number }>;
 }
 
-/** @internal How many games match, and the first page of their ids. */
-export interface Matches {
+/** How many games match, and the first page of their ids. */
+interface Matches {
   total: number;
   first: number[];
 }
 
-/** @internal Counts the games of `gameIds()` and lists the first page, sent together. */
-export async function firstIds(
-  ids: Query<EndpointName, { id: number }>,
-  execute: ExecuteOptions,
-): Promise<Matches> {
+/** Counts the games of `gameIds()` and lists the first page, sent together. */
+async function firstIds(ids: Query<EndpointName, { id: number }>, execute: ExecuteOptions): Promise<Matches> {
   const [total, first] = await Promise.all([ids.count().execute(execute), ids.execute(execute)]);
   return { total, first: first.map((row) => row.id) };
 }
 
-/** @internal Every id of `gameIds()`: the first page, then the others, all at once. */
-export async function allIds(
+/** Every id of `gameIds()`: the first page, then the others, all at once. */
+async function allIds(
   ids: Query<EndpointName, { id: number }>,
   matches: Matches,
   execute: ExecuteOptions,
@@ -130,16 +133,16 @@ export async function allIds(
   return [...matches.first, ...rest.flat().map((row) => row.id)];
 }
 
-/** @internal Checks the options of `popular()` and `weightedPopular()`. */
-export function validateRanking(maxRows: number, incomplete: string): void {
+/** Checks the options of `popular()` and `weightedPopular()`. */
+function validateRanking(maxRows: number, incomplete: string): void {
   if (!Number.isInteger(maxRows) || maxRows < 1) throw new QueryError(`maxRows must be a positive integer`);
   if (incomplete !== "partial" && incomplete !== "throw") {
     throw new QueryError(`incomplete must be "partial" or "throw", got ${shown(incomplete)}`);
   }
 }
 
-/** @internal The games a ranking picks from, as the caller's query selects and filters them. */
-export interface RankedGames<R> {
+/** The games a ranking picks from, as the caller's query selects and filters them. */
+interface RankedGames<R> {
   /**
    * The games these ids name that pass the `where`, with the selected fields. `expected`, the games
    * found among 500 ids, sizes the requests when few should pass.
@@ -153,6 +156,50 @@ export interface RankedGames<R> {
   light: boolean;
   /** What one game of this selection weighs, about, in bytes. */
   rowBytes: number;
+}
+
+function rankedGames<R>(query: GamesQuery<R>, runner: QueryRunner): RankedGames<R> {
+  const size = runner.pageSize?.(query.endpoint, query.state.fields);
+  return {
+    find: (ids, execute, expectedRows) => query.with({ expectedRows }).findByIds(ids).execute(execute),
+    ids: gameIds(query as never),
+    filtered: Boolean(query.state.where),
+    light: query.pageRows() === PAGE,
+    rowBytes: size === undefined ? 0 : size.bytes / size.rows,
+  };
+}
+
+/** The rows of `popularity_primitives` a ranking reads, from the highest value. */
+function ranking(
+  query: Pick<GamesQuery<unknown>, "state">,
+  runner: QueryRunner,
+  fields: readonly string[],
+  where?: string,
+) {
+  return new Query<EndpointName, PopularityRow>(runner, "popularity_primitives", {
+    inPages: true,
+    fields,
+    where,
+    sort: { field: "value", direction: "desc" },
+    cacheTtlMs: query.state.cacheTtlMs,
+  });
+}
+
+/**
+ * The page of games a ranking returns: the query's `limit` (default 10) and `offset`. The ranking
+ * sets the order, so a `sort` throws.
+ */
+function rankingPage(
+  { state }: Pick<GamesQuery<unknown>, "state">,
+  method: string,
+): { limit: number; offset: number } {
+  const { search, sort, limit = 10, offset = 0 } = state;
+  if (search) throw new QueryError(`${method} cannot be combined with search`);
+  if (sort) throw new QueryError(`${method} returns games in popularity order: remove sort()`);
+  if (!Number.isInteger(limit) || limit < 0 || limit > PAGE) {
+    throw new QueryError(`limit must be an integer between 0 and ${PAGE}, got ${shown(limit)}`);
+  }
+  return { limit, offset };
 }
 
 /** What a ranking reads of its games, each of them once. */
@@ -191,22 +238,25 @@ function gameReader<R>({ find, ids: all, light }: RankedGames<R>, execute: Execu
 const idOf = (row: unknown) => (row as { id: number }).id;
 
 /**
- * @internal The games `page` asks for in the ranking `rows`. Its first 500 rows are enough for most
- * filters. Otherwise the next ones are read together, as many as the matches found so far call for;
- * when that is too many pages, or not enough, and the `where` matches few games, their own rows are.
+ * @internal `igdb.games.popular()`: the games a page asks for in the ranking of one type. The first
+ * 500 rows of the ranking are enough for most filters. Otherwise the next ones are read together, as
+ * many as the matches found so far call for; when that is too many pages, or not enough, and the
+ * `where` matches few games, their own rows are.
  */
-export async function popularGames<R>(
-  /** `popularity_primitives` of one type, sorted by value, descending. */
-  rows: Query<EndpointName, PopularityRow>,
-  ranking: RankedGames<R>,
-  page: { limit: number; offset: number },
+export async function popular<R>(
+  query: GamesQuery<R>,
+  runner: QueryRunner,
+  type: number,
   options: PopularOptions,
   execute: ExecuteOptions,
 ): Promise<{ game: R; value: number }[]> {
+  const page = rankingPage(query, "popular()");
+  const rows = ranking(query, runner, ["game_id", "value"], `popularity_type = ${toId(type)}`);
+  const games = rankedGames(query, runner);
   const { maxRows = 5000, incomplete = "partial" } = options;
   validateRanking(maxRows, incomplete);
   if (page.limit === 0) return [];
-  const { filtered, ids } = ranking;
+  const { filtered, ids } = games;
   // The games before the page are ranked too.
   const wanted = page.offset + page.limit;
   // Without a filter almost every row matches; a few spare rows cover deleted games.
@@ -222,7 +272,7 @@ export async function popularGames<R>(
   /** Every match, when the first ids are all of them. */
   const known = matches !== undefined && matches.total <= PAGE ? new Set(matches.first) : undefined;
 
-  const reader = gameReader(ranking, execute);
+  const reader = gameReader(games, execute);
   const seen = new Set<number>();
   let ranked: { id: number; value: number }[] = [];
   let scanned = 0;
@@ -240,7 +290,7 @@ export async function popularGames<R>(
     }
     const found = fresh.map((row) => row.id);
     // With no filter, these rows are the page and what comes before it: all their games are read.
-    const check = filtered || page.offset * ranking.rowBytes > HEAVY_BYTES ? reader.passing : reader.read;
+    const check = filtered || page.offset * games.rowBytes > HEAVY_BYTES ? reader.passing : reader.read;
     const kept = known ?? (await check(found, expected));
     ranked.push(...fresh.filter((row) => kept.has(row.id)));
   };
@@ -301,22 +351,24 @@ async function ownRows(
 }
 
 /**
- * @internal Ranks games by a weighted sum of several PopScore types. Each positively weighted type is
- * read in value order, 500 rows per round; the other types of every new game are then looked up, so
- * scores are exact. It stops once the last game of the page outscores any game not read yet (whose
- * score is at most the sum of each type's last value read), when the rows run out, or after `maxRows`
- * per type. The games of the caller's `where` are counted during the first round: 500 at most are
- * ranked from their own rows at once, and `FEW_GAMES` at most when that round settles nothing.
+ * @internal `igdb.games.weightedPopular()`: ranks games by a weighted sum of several PopScore types.
+ * Each positively weighted type is read in value order, 500 rows per round; the other types of every
+ * new game are then looked up, so scores are exact. It stops once the last game of the page outscores
+ * any game not read yet (whose score is at most the sum of each type's last value read), when the rows
+ * run out, or after `maxRows` per type. The games of the caller's `where` are counted during the first
+ * round: 500 at most are ranked from their own rows at once, and `FEW_GAMES` at most when that round
+ * settles nothing.
  */
 export async function weightedPopular<R>(
-  /** `popularity_primitives` with the row fields selected and sorted by value, descending. */
-  primitives: Query<EndpointName, PopularityRow>,
-  ranking: RankedGames<R>,
+  query: GamesQuery<R>,
+  runner: QueryRunner,
   weights: PopularityWeights,
-  page: { limit: number; offset: number },
   options: WeightedPopularOptions,
   execute: ExecuteOptions,
 ): Promise<WeightedPopular<R>[]> {
+  const page = rankingPage(query, "weightedPopular()");
+  const primitives = ranking(query, runner, ["game_id", "popularity_type", "value"]);
+  const games = rankedGames(query, runner);
   const { maxRows = 5000, incomplete = "partial" } = options;
   validateRanking(maxRows, incomplete);
   // The games before the page are ranked too.
@@ -347,10 +399,10 @@ export async function weightedPopular<R>(
     const pages = await Promise.all(
       chunk(ids, lookupSize).map(async (ids) => {
         const rows: PopularityRow[] = [];
-        const query = primitives
+        const ofGames = primitives
           .with({ sort: undefined })
           .where(`game_id = (${ids.join(",")}) & popularity_type = (${typeList})`);
-        for await (const row of query.iterate({ ...execute, pageSize: PAGE })) rows.push(row);
+        for await (const row of ofGames.iterate({ ...execute, pageSize: PAGE })) rows.push(row);
         return rows;
       }),
     );
@@ -378,13 +430,13 @@ export async function weightedPopular<R>(
   };
   const byScore = (a: Scored, b: Scored) => b.score - a.score || a.id - b.id;
 
-  const reader = gameReader(ranking, execute);
+  const reader = gameReader(games, execute);
   const results: Scored[] = [];
   const pageOf = () => reader.withGames(results.sort(byScore).slice(page.offset, wanted));
   /** Scores the matches not read yet from their own rows. */
   const scoreOthers = async (matches: Matches) => {
     const done = new Set(results.map(idOf));
-    const all = await allIds(ranking.ids, matches, execute);
+    const all = await allIds(games.ids, matches, execute);
     for (const [id, byType] of await lookup(all.filter((id) => !done.has(id)))) {
       // Like the scan, only games with a row in a positively weighted type can be ranked.
       if (scanned.some((type) => byType.has(type))) results.push(scored(id, byType));
@@ -407,7 +459,7 @@ export async function weightedPopular<R>(
     const [pages, firsts, matches] = await Promise.all([
       Promise.all(reads.map(([type, offset]) => read(type, offset, PAGE))),
       round === 0 ? Promise.all(unscanned.map((type) => read(type, 0, 1))) : [],
-      round === 0 && ranking.filtered ? firstIds(ranking.ids, execute) : undefined,
+      round === 0 && games.filtered ? firstIds(games.ids, execute) : undefined,
     ]);
     if (matches?.total === 0) return [];
     if (matches !== undefined) total = matches.total;
@@ -470,19 +522,18 @@ interface Scored {
 }
 
 /**
- * @internal Reads PopScore rows to store, one array per type, ranked. With `limit`, each type is read
- * in value order with offsets (`ceil(limit / 500)` requests per type), all types at once. Otherwise the
- * types are counted together, then every row is read in id order with offsets (IGDB updates values
- * in place, so ids stay put): each type's pages are requested at once, two types at a time so that
- * the next one queues behind the current one. Three types are held at most.
+ * @internal `igdb.popularitySnapshot()`: PopScore rows to store, one array per type, ranked. With
+ * `limit`, each type is read in value order with offsets (`ceil(limit / 500)` requests per type), all
+ * types at once. Otherwise the types are counted together, then every row is read in id order with
+ * offsets (IGDB updates values in place, so ids stay put): each type's pages are requested at once,
+ * two types at a time so that the next one queues behind the current one. Three types are held at most.
  */
 export async function* popularitySnapshot(
-  /** `popularity_primitives` with the row fields selected. */
-  primitives: Query<EndpointName, PopularityRow>,
-  types: readonly number[],
+  runner: QueryRunner,
   options: PopularitySnapshotOptions,
 ): AsyncGenerator<PopularitySnapshotRow[], void, undefined> {
-  const { types: _, limit, ...rest } = options;
+  const { types: given = Object.values(PopularityType), limit, ...rest } = options;
+  const types: readonly number[] = typeof given === "number" ? [given] : given;
   const execute: ExecuteOptions = { ...rest, priority: rest.priority ?? "background" };
   if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) {
     throw new QueryError(`limit must be a positive integer, got ${shown(limit)}`);
@@ -492,6 +543,11 @@ export async function* popularitySnapshot(
       throw new QueryError(`Invalid popularity type: ${shown(type)}`);
   }
   const unique = [...new Set(types)];
+  const primitives = new Query<EndpointName, PopularityRow>(runner, "popularity_primitives", {
+    inPages: true,
+    fields: ["game_id", "popularity_type", "value", "calculated_at", "external_popularity_source"],
+    sort: { field: "value", direction: "desc" },
+  });
   const ofType = (type: number) => primitives.where(`popularity_type = ${type}`);
   const counts =
     limit === undefined

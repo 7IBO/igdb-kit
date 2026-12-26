@@ -30,14 +30,15 @@ export {
   imageSrcSet,
   imageUrl,
 } from "./images";
+export type { Expanded, IdKeys } from "./links/expand";
 export {
   type GameLinkedEndpoint,
   type GameLinkField,
   gameLink,
   type LinkedRow,
   type LinkField,
-} from "./links/by-game";
-export { type Expanded, type IdKeys, REFERENCE_ENDPOINTS, REFERENCE_TTL_MS } from "./links/expand";
+} from "./links/link-fields";
+export { REFERENCE_ENDPOINTS, REFERENCE_TTL_MS } from "./links/reference";
 export { defineSelection, type ResultOf, type Selection } from "./links/selection";
 export { type NoGameFields, View, type ViewLinks, type ViewRow } from "./links/view";
 export { type DateInput, toDate, toUnix } from "./query/dates";
@@ -81,23 +82,17 @@ export type {
   SeriesGame,
   SeriesOptions,
 } from "./query/related";
+export type { ReleaseFilter } from "./query/release-filter";
 export type {
   CalendarRelease,
   ReleaseCalendarEntry,
   ReleaseDetails,
-  ReleaseFilter,
   ReleasePrecision,
   ReleasesOptions,
 } from "./query/releases";
 export type { RemovedRow } from "./query/removed";
-export {
-  MAIN_GAME_TYPES,
-  SEARCH_KINDS,
-  type SearchAll,
-  type SearchAllOptions,
-  type SearchHit,
-  type SearchKind,
-} from "./query/search-all";
+export type { SearchAll, SearchAllOptions, SearchHit } from "./query/search-all";
+export { SEARCH_KINDS, type SearchKind } from "./query/search-kinds";
 export { Task } from "./query/task";
 export type {
   ExcludePath,
@@ -115,6 +110,7 @@ export {
   type GameFilters,
   type IdFilter,
   type LanguageSupportKind,
+  MAIN_GAME_TYPES,
   type MainGamesOptions,
   type NamedFilter,
   type NumberFilter,

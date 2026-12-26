@@ -4,7 +4,7 @@ import type { Count, CountedPage, ExecuteOptions, GameLinkedQuery, GamesQuery, Q
 import { Task } from "../query/task";
 import type { Prettify, ScalarKeys } from "../query/types";
 import type { Condition, WhereRoot } from "../query/where";
-import { findByGames, gameLink } from "./by-game";
+import { gameLink } from "./link-fields";
 
 // biome-ignore lint/suspicious/noExplicitAny: the rows of each linked query are typed by ViewRow.
 type AnyQuery = Query<any, any> | GameLinkedQuery<any, any> | GamesQuery<any>;
@@ -38,7 +38,7 @@ export class View<R, W extends ViewLinks> implements Promise<ViewRow<R, W>[]> {
       if (key in (entities.Game ?? {})) {
         throw new QueryError(`View key "${key}" is a field of games: pick another name`);
       }
-      if ((link.state.link ?? gameLink(link.endpoint)) === undefined) {
+      if (linkOf(link) === undefined) {
         throw new QueryError(
           `View key "${key}": ${link.endpoint} does not point to games: name the field with linkedBy()`,
         );
@@ -178,7 +178,7 @@ export class View<R, W extends ViewLinks> implements Promise<ViewRow<R, W>[]> {
 
   private async load(ids: readonly number[], options: ExecuteOptions): Promise<Map<number, unknown[]>[]> {
     return Promise.all(
-      Object.values(this.links).map((link) => findByGames<unknown>(link as never, ids, options)),
+      Object.values(this.links).map((link) => link.findBy(linkOf(link) as never, ids).execute(options)),
     );
   }
 
@@ -194,3 +194,6 @@ export class View<R, W extends ViewLinks> implements Promise<ViewRow<R, W>[]> {
     });
   }
 }
+
+/** The field that links these rows to games: the one `linkedBy()` set, or the endpoint's own. */
+const linkOf = (link: AnyQuery): string | undefined => link.state.link ?? gameLink(link.endpoint);

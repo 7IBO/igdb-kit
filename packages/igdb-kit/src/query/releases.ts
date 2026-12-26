@@ -1,10 +1,10 @@
 import { QueryError } from "../core/errors";
-import { DAY_MS, notAmong, shown } from "../core/util";
-import type { Platform, ReleaseDateRegion, ReleaseDateStatus } from "../generated/schema";
+import { DAY_MS, notAmong } from "../core/util";
+import type { EndpointName } from "../generated/schema";
 import { type DateInput, dateMillis } from "./dates";
-import type { IdsOf } from "./ids";
-import type { RowsOfGames } from "./on-game";
-import { type ExecuteOptions, tooHeavy } from "./query";
+import { idsOfNames, type RowsOfGames, rowsOfGames } from "./on-game";
+import { type ExecuteOptions, type GamesQuery, Query, type QueryRunner, tooHeavy } from "./query";
+import { type ReleaseFilter, releaseFilterParts } from "./release-filter";
 import {
   NOT_RELEASED_STATUSES,
   type ReleaseDetails,
@@ -33,31 +33,6 @@ export interface ReleaseCalendarEntry<R> {
   releases: CalendarRelease[];
 }
 
-/**
- * Which release dates count, in `g.releasedIn()` (games with such a release) and `games.releases()`
- * (the calendar): every option holds for the same release date.
- */
-export interface ReleaseFilter {
-  /** Only releases on these platforms: `Platform` ids, one or several. */
-  platforms?: IdsOf<Platform> | undefined;
-  /**
-   * Only releases in these regions: `ReleaseDateRegion` ids, one or several. Worldwide releases (three
-   * dates out of four) count as releases in every region unless `includeWorldwide` is false.
-   */
-  regions?: IdsOf<ReleaseDateRegion> | undefined;
-  /** With `regions`, also count worldwide releases. Default true. */
-  includeWorldwide?: boolean | undefined;
-  /**
-   * Only releases with these statuses: `ReleaseDateStatus` ids, `null` standing for "no status", which
-   * most dates have. Default: every status except Offline and Cancelled, and no status.
-   */
-  statuses?: IdsOf<ReleaseDateStatus, null> | undefined;
-  /** Released on or after this date: a `Date`, a `"YYYY-MM-DD"` string or Unix seconds. */
-  from?: DateInput | undefined;
-  /** Released before this date: a `Date`, a `"YYYY-MM-DD"` string or Unix seconds. */
-  to?: DateInput | undefined;
-}
-
 export interface ReleasesOptions extends ReleaseFilter {
   /**
    * Start of the window, inclusive: a `Date`, a `"YYYY-MM-DD"` string or Unix seconds. Release dates
@@ -82,8 +57,8 @@ export interface ReleasesOptions extends ReleaseFilter {
   maxRows?: number | undefined;
 }
 
-/** @internal The fields of `release_dates` the calendar reads. */
-export const RELEASE_FIELDS = [
+/** The fields of `release_dates` the calendar reads. */
+const RELEASE_FIELDS = [
   "date",
   "date_format",
   "human",
@@ -120,14 +95,38 @@ const FORMATS: Record<ReleasePrecision, number[]> = {
 };
 const ORDER: Record<ReleasePrecision, number> = { day: 0, month: 1, quarter: 2, year: 3, tbd: 4 };
 const DEFAULT_PRECISION: readonly ReleasePrecision[] = ["day", "month", "quarter", "year"];
-const WORLDWIDE = 8;
+
+/** @internal `igdb.games.releases()`. */
+export async function releases<R>(
+  query: GamesQuery<R>,
+  runner: QueryRunner,
+  options: ReleasesOptions,
+  execute: ExecuteOptions,
+): Promise<ReleaseCalendarEntry<R>[]> {
+  const { search, sort, limit, offset = 0 } = query.state;
+  if (search) throw new QueryError("releases() cannot be combined with search");
+  if (sort) throw new QueryError("releases() returns games by release date: remove sort()");
+  const dates = new Query<EndpointName, ReleaseRow>(runner, "release_dates", {
+    fields: RELEASE_FIELDS,
+    sort: { field: "id", direction: "asc" },
+    inPages: true,
+  });
+  const games = query.with(await idsOfNames(query, runner, execute));
+  const entries = await releaseCalendar<R>(
+    rowsOfGames(dates, games),
+    (ids) => games.findByIds(ids).execute(execute),
+    options,
+    execute,
+  );
+  return limit === undefined ? entries.slice(offset) : entries.slice(offset, offset + limit);
+}
 
 /**
- * @internal The calendar of releases in a window, one entry per game. The matching `release_dates`
- * are counted and read with the first page, then the other pages together: with their games while
- * these pages fit in one request, else with their ids, and the games not seen yet are read after.
+ * The calendar of releases in a window, one entry per game. The matching `release_dates` are counted
+ * and read with the first page, then the other pages together: with their games while these pages fit
+ * in one request, else with their ids, and the games not seen yet are read after.
  */
-export async function releaseCalendar<R>(
+async function releaseCalendar<R>(
   /** `release_dates` with `RELEASE_FIELDS` selected and sorted by id. */
   releaseDates: RowsOfGames<ReleaseRow>,
   /** The games these ids name that pass the caller's filter, with its selected fields. */
@@ -249,36 +248,6 @@ export function calendarWhere(
   return parts.length === 1 ? (parts[0] as string) : parts.map((p) => `(${p})`).join(" & ");
 }
 
-/**
- * @internal The platform, region and status conditions of a {@link ReleaseFilter}, on the fields of
- * `release_dates` under `prefix`; `defaultStatuses` when it names no status.
- */
-export function releaseFilterParts(
-  filter: Pick<ReleaseFilter, "platforms" | "regions" | "includeWorldwide" | "statuses">,
-  prefix: string,
-  defaultStatuses?: string,
-): string[] {
-  const parts: string[] = [];
-  if (filter.platforms !== undefined)
-    parts.push(`${prefix}platform = (${ids(asList<number>(filter.platforms), "platforms").join(",")})`);
-  if (filter.regions !== undefined) {
-    const list = new Set(ids(asList<number>(filter.regions), "regions"));
-    if (filter.includeWorldwide !== false) list.add(WORLDWIDE);
-    parts.push(`${prefix}release_region = (${[...list].join(",")})`);
-  }
-  if (filter.statuses === undefined) {
-    if (defaultStatuses !== undefined) parts.push(defaultStatuses);
-  } else {
-    const statuses = asList<number | null>(filter.statuses);
-    if (statuses.length === 0) throw new QueryError("statuses must not be empty");
-    const known = statuses.filter((s): s is number => s !== null);
-    const none = `${prefix}status = null`;
-    const listed = known.length > 0 ? `${prefix}status = (${ids(known, "statuses").join(",")})` : "";
-    parts.push(statuses.includes(null) ? (listed ? `(${listed} | ${none})` : none) : listed);
-  }
-  return parts;
-}
-
 /** @internal A `release_dates` row with its precision and period. */
 export function toCalendarRelease(row: ReleaseRow): CalendarRelease {
   return { id: row.id, ...releaseDetails(row) };
@@ -332,17 +301,4 @@ function list(values: readonly number[]): string {
 
 function seconds(time: number): number {
   return Math.floor(time / 1000);
-}
-
-function asList<T>(value: T | readonly T[]): readonly T[] {
-  return Array.isArray(value) ? value : [value as T];
-}
-
-function ids(values: readonly number[], name: string): number[] {
-  if (values.length === 0) throw new QueryError(`${name} must not be empty`);
-  for (const value of values) {
-    if (!Number.isSafeInteger(value) || value < 0)
-      throw new QueryError(`Invalid id in ${name}: ${shown(value)}`);
-  }
-  return [...new Set(values)];
 }

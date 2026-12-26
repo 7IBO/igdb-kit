@@ -1,5 +1,5 @@
 import { type EndpointName, entities } from "../generated/schema";
-import { MAX_LIMIT, type Query } from "./query";
+import { type ExecuteOptions, MAX_LIMIT, type Query, type QueryRunner, type QueryState } from "./query";
 
 /** One piece of a `where`, after its spaces. A text that holds anything else is left to the games themselves. */
 const TOKEN = /\s*("(?:[^"\\]|\\.)*"|[A-Za-z_][\w.]*|-?\d+|!=|[<>]=?|[=~&|*,()[\]{}])/y;
@@ -83,6 +83,18 @@ function valueEnd(tokens: readonly Token[], start: number): number | undefined {
   const text = at(value);
   if (text === undefined || (!/^["\d-]/.test(text) && !LITERALS.has(text))) return undefined;
   return at(value + 1) === "*" ? value + 1 : value;
+}
+
+/** @internal The filter of `games`, its names replaced by ids: rows of another table can say it too. */
+export async function idsOfNames(
+  games: Pick<Query<"games", unknown>, "state">,
+  runner: QueryRunner,
+  execute: ExecuteOptions,
+): Promise<Pick<QueryState, "where" | "lookups">> {
+  const { where, lookups } = games.state;
+  if (where === undefined || !lookups?.length) return { where };
+  const { namesToIds } = await runner.load(() => import("./lookups"), execute.signal);
+  return { where: await namesToIds(where, lookups, runner, execute), lookups: undefined };
 }
 
 /** @internal Rows that point to a game, for the games a query selects and filters. */

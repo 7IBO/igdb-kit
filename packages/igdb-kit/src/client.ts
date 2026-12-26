@@ -1,7 +1,7 @@
 import { Batcher, type BatcherOptions, cutAfter } from "./batch/batcher";
 import { type CacheStore, cacheKey, memoryCache, parseResponse, readCache, serializeResponse } from "./cache";
 import { TokenProvider, type TokenStore } from "./core/auth";
-import { AuthError, IGDBError, QueryError } from "./core/errors";
+import { AuthError, IGDBError, NetworkError, QueryError } from "./core/errors";
 import { type Limiter, LocalLimiter, type LocalLimiterOptions, sharedLimiter } from "./core/limiter";
 import {
   blocksOf,
@@ -11,19 +11,13 @@ import {
   Transport,
   type TransportHooks,
 } from "./core/transport";
-import { isAnswer } from "./core/util";
-import { type EndpointName, endpoints, type Game, PopularityType } from "./generated/schema";
+import { isAnswer, orAborted } from "./core/util";
+import { type EndpointName, endpoints, type Game } from "./generated/schema";
 import type { LabelDictionary } from "./i18n/types";
-import { gameLink } from "./links/by-game";
-import { type Expanded, expand, type IdKeys } from "./links/expand";
+import type { Expanded, IdKeys } from "./links/expand";
+import { gameLink } from "./links/link-fields";
 import { type NoGameFields, View, type ViewLinks } from "./links/view";
-import { resolveLookups } from "./query/lookups";
-import {
-  type PopularityRow,
-  type PopularitySnapshotOptions,
-  type PopularitySnapshotRow,
-  popularitySnapshot,
-} from "./query/popularity";
+import type { PopularitySnapshotOptions, PopularitySnapshotRow } from "./query/popularity";
 import {
   type ExecuteOptions,
   GameLinkedQuery,
@@ -36,8 +30,8 @@ import {
   type QueryRunner,
   type RawResponse,
 } from "./query/query";
-import { type SearchAll, type SearchAllOptions, searchAll } from "./query/search-all";
-import { Task } from "./query/task";
+import type { SearchAll, SearchAllOptions } from "./query/search-all";
+import { later, type Task } from "./query/task";
 import type { FieldPath, SelectResult } from "./query/types";
 import { Webhooks } from "./webhooks/api";
 
@@ -395,8 +389,12 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
     labels: options.labels,
     run: async (request: QueryRequest, runOptions?: ExecuteOptions): Promise<RawResponse> => {
       await transport.answered();
+      let sent = request;
       // Company names (`developedBy("Nintendo")`) become ids first: their cache and batch keys are the ids.
-      const sent = request.lookups?.length ? await resolveLookups(request, runner, runOptions) : request;
+      if (request.lookups?.length) {
+        const { resolveLookups } = await runner.load(() => import("./query/lookups"), runOptions?.signal);
+        sent = await resolveLookups(request, runner, runOptions);
+      }
       return cached(
         sent.path,
         sent.body,
@@ -410,6 +408,18 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
       const rows = Math.max(1, Math.min(MAX_LIMIT, Math.floor(pageBytes / rowBytes)));
       return { rows, bytes: rows * rowBytes, maxBytes: pageBytes };
     },
+    load: async (part, signal) => {
+      try {
+        return await orAborted(batcher.hold(part()), signal);
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        throw new NetworkError(
+          "igdb-kit could not load the code of this method. In a browser, the network failed, or the site " +
+            "changed since the page was opened: reload it",
+          { cause: error },
+        );
+      }
+    },
   };
 
   const client: Record<string, unknown> = {
@@ -421,7 +431,12 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
       return Object.fromEntries(keys.map((key, i) => [key, results[i]]));
     },
     searchAll: (term: string, searchOptions?: SearchAllOptions) =>
-      new Task((execute) => searchAll(client as unknown as IGDBClient, term, searchOptions, execute)),
+      later(
+        runner,
+        () => import("./query/search-all"),
+        ({ searchAll }, execute) =>
+          searchAll(client as unknown as IGDBClient, runner, term, searchOptions, execute),
+      ),
     webhooks: new Webhooks(async (method, path, body, requestOptions) => {
       await transport.answered();
       return transport.request(
@@ -431,18 +446,13 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
         requestOptions,
       );
     }),
-    popularitySnapshot: (snapshotOptions: PopularitySnapshotOptions = {}) =>
-      popularitySnapshot(
-        new Query<EndpointName, PopularityRow>(runner, "popularity_primitives", {
-          inPages: true,
-          fields: ["game_id", "popularity_type", "value", "calculated_at", "external_popularity_source"],
-          sort: { field: "value", direction: "desc" },
-        }),
-        typeof snapshotOptions.types === "number"
-          ? [snapshotOptions.types]
-          : (snapshotOptions.types ?? Object.values(PopularityType)),
-        snapshotOptions,
-      ),
+    popularitySnapshot: async function* (snapshotOptions: PopularitySnapshotOptions = {}) {
+      const { popularitySnapshot } = await runner.load(
+        () => import("./query/popularity"),
+        snapshotOptions.signal,
+      );
+      yield* popularitySnapshot(runner, snapshotOptions);
+    },
     raw: async (
       path: string,
       body: string,
@@ -459,7 +469,11 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
       return new View(games, definition.with ?? {});
     },
     expand: (rows: readonly object[], key: never, target: never) =>
-      new Task((execute) => expand(rows, key, target, execute)),
+      later(
+        runner,
+        () => import("./links/expand"),
+        ({ expand }, execute) => expand(rows, key, target, execute),
+      ),
     [forwardKey]: ((path, body, { cacheTtlMs = 0, signal }) =>
       // One row is how the client of a browser asks whether IGDB is up: a cache would say it is.
       cached(path, body, body === ONE_ROW || body === ONE_FOUND ? 0 : cacheTtlMs, signal, () =>

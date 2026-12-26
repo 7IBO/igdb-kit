@@ -86,6 +86,8 @@ import { createIGDB } from "igdb-kit";
 export const igdb = createIGDB({ proxyUrl: "/api/igdb" });
 ```
 
+A page starts with about 30 KB of igdb-kit, compressed. The code of `match()`, `searchAll()`, `popular()` and most methods that send several requests comes at their first call.
+
 Anyone who finds this address can query IGDB with your key: `endpoints` and `maxLimit` bound what they ask, and `authorize` refuses a request, such as one without a session. To call `searchAll(text, { kinds: ["game"] })` in the browser, let through `games`, `alternative_names`, `game_localizations` and `search`. With a `maxLimit` under 500, a search reads its answers in several pages: leave it out for a search box.
 
 ## What to watch

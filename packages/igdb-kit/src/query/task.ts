@@ -1,4 +1,4 @@
-import type { ExecuteOptions } from "./query";
+import type { ExecuteOptions, QueryRunner } from "./query";
 
 /**
  * A result that takes several requests, such as `findByIds()` or `popular()`. Nothing is sent before
@@ -40,4 +40,16 @@ export class Task<T> implements Promise<T> {
     this.run ??= this.execute();
     return this.run.finally(onfinally);
   }
+}
+
+/**
+ * @internal A task that loads its code when it starts, so that a page only downloads the methods it
+ * calls. `part` imports the file, `start` runs its function.
+ */
+export function later<P, T>(
+  runner: QueryRunner,
+  part: () => Promise<P>,
+  start: (part: P, execute: ExecuteOptions) => Promise<T>,
+): Task<T> {
+  return new Task(async (execute) => start(await runner.load(part, execute.signal), execute));
 }
