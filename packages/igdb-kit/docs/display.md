@@ -31,7 +31,7 @@ const game = await igdb.games
     "cover.image_id",
     ...localizedNameFields(),
     ...releaseDateFields(),
-    ...companyFields("name"),
+    ...companyFields(),
     ...storeLinkFields(),
     ...ratingFields(),
     ...ageRatingFields(),

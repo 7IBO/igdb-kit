@@ -4,12 +4,18 @@
 
 The types refuse an enum of another table, such as `Genre.Shooter` in a filter on platforms.
 
-`Genre.Shooter` is 5, and so is `Platform.Wii`: `g.platforms.any(Genre.Shooter)` gave the games on Wii. `Region.Europe` is 4, New Zealand's number in `ReleaseDateRegion`: `releasedIn({ regions: Region.Europe })` read New Zealand's dates. Neither compiles now. The same goes for the functions of `igdb-kit/game` and the labels of `igdb-kit/i18n`.
+`Genre.Shooter` is 5, and so is `Platform.Wii`: `g.platforms.any(Genre.Shooter)` gave the games on Wii. `Region.Europe` is 4, New Zealand's number in `ReleaseDateRegion`: `releasedIn({ regions: Region.Europe })` read New Zealand's dates. Neither compiles now. The same goes for `findById()`, the functions of `igdb-kit/game` and the labels of `igdb-kit/i18n`.
 
-Any number still goes there: the id of a row, or one that IGDB added since. Nothing changes when the code runs.
+A number still goes everywhere, such as the id of a row, or of one that IGDB added since. Nothing changes when the code runs.
 
-`PlatformId`, `GenreId` and the like are the types of these ids, for your own functions. A list of them now takes any number too: `[GameType.DLC, GameType.Season].includes(type)` compiles, where TypeScript refused `type`.
+Two places are not checked: the ids given to `sync()`, and a list that also holds a value typed `number`, as in `platforms: [id, Genre.Shooter]`.
+
+`PlatformId`, `GenreId` and the like are the types of these ids, for your own functions. `PlatformId` takes a constant of `Platform` or a value typed `number`, and `IdOf<Platform>` any number written in the code too.
+
+A list of constants takes any number: `[GameType.DLC, GameType.Season].includes(type)` compiles, where TypeScript refused `type`.
 
 Breaking changes, in types only:
 
-- An enum of another table no longer compiles where an id goes. The message names the one to use: `PlatformId` is the type of `Platform`.
+- An enum of another table no longer compiles for an id that has its own, such as a platform's or a region's. The message names the table: `IdOf<Platform>` takes `Platform.PlayStation5`.
+- Neither does an enum of your own there. Use igdb-kit's, or `Number(Mine.PS5)`.
+- A `switch` over numbers of your own, `167 | 169`, is no longer seen as complete with `Platform.PlayStation5` and `Platform.XboxSeriesXS` as its cases. Type them `PlatformId.PlayStation5 | PlatformId.XboxSeriesXS`, or add a `default`.

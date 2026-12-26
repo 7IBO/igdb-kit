@@ -36,7 +36,7 @@ Every query has `findBy()`. `QueryOf<"release_dates">` names the type of an endp
 
 Nothing is sent before it is awaited or executed: queries, views, and the `Task` that methods taking several requests return.
 
-- All three are typed as promises, and go where one is expected, such as the `queryFn` of TanStack Query or `Promise.all()`.
+- All three are typed as promises, and go where one is expected, such as the `queryFn` of TanStack Query or `Promise.all()`. What wants a real one takes `query.execute()`: `instanceof Promise`, Bun's `expect(…).resolves`, or React's `use()`, which keeps its answer.
 - A query or a view is sent again each time it is awaited. A task sends its requests once, however many times it is awaited.
 - `execute()` always sends, and takes the request options (`signal`, `priority`, `batch`).
 - Every query, view and task goes in `batch()`.
@@ -75,7 +75,7 @@ The methods that return a task: `findByIds()`, `findByGames()`, `findBy()`, `fin
 
 ## Ids and enums
 
-IGDB's ids everywhere, in options and in computed objects, written with igdb-kit's enums: `Platform.NintendoSwitch`, `ReleaseDateStatus.FullRelease`. The types refuse an enum of another table, such as `Genre.Shooter` for a platform, and take any number, since IGDB adds rows. Strings are kept for igdb-kit's own notions: `precision`, `match`, `store`, `relation`, `kind`.
+IGDB's ids everywhere, in options and in computed objects, written with igdb-kit's enums: `Platform.NintendoSwitch`, `ReleaseDateStatus.FullRelease`. For an id that has an enum, the types refuse one of another table, such as `Genre.Shooter` for a platform, and take any number, since IGDB adds rows. Strings are kept for igdb-kit's own notions: `precision`, `match`, `store`, `relation`, `kind`.
 
 ## Read-only rows
 
