@@ -1,5 +1,5 @@
 import { QueryError } from "../core/errors";
-import { shown } from "../core/util";
+import { notAmong, shown } from "../core/util";
 import { type DateInput, dateMillis } from "./dates";
 import type { RowsOfGames } from "./on-game";
 import { type ExecuteOptions, tooHeavy } from "./query";
@@ -219,7 +219,10 @@ export function calendarWhere(
   >,
 ): string {
   const { precision = DEFAULT_PRECISION, match = "within" } = options;
-  if (precision.length === 0) throw new QueryError("precision must name at least one precision");
+  const known = Object.keys(FORMATS);
+  const wrong = notAmong(known, precision);
+  if (wrong !== undefined)
+    throw new QueryError(`precision must be a list of ${known.join(", ")}, got ${wrong}`);
   // An imprecise date lies inside its period: a period within the window has its date in it (the
   // exact test is done on the rows), and widening the window to whole periods finds every overlap.
   const inRange = `date >= ${seconds(window.from)} & date < ${seconds(window.to)}`;
@@ -228,7 +231,6 @@ export function calendarWhere(
   let tbd = false;
   for (const p of new Set(precision)) {
     const formats = FORMATS[p];
-    if (formats === undefined) throw new QueryError(`Unknown precision "${p}"`);
     if (p === "tbd") tbd = true;
     else {
       const range =

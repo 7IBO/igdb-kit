@@ -13,12 +13,11 @@ TypeScript refuses most of them as you write: this is for JavaScript, and for a 
 
 A filter on the `id` of a relation goes on the relation itself. IGDB ignores `genres.id = (5)`, with no error, and gives every game: `g.genres.id.in(5)` now sends `genres = (5)`.
 
-In JavaScript, several values can come in a list: `select(["name", "cover"])`, `and([a, b])`, `named(["RPG", "Shooter"])`.
+In JavaScript, several values can come in a list: `select(["name", "cover"])`, `and([a, b])`, `named(["RPG", "Shooter"])`. A number is a text where the field holds one: `uid.eq(730)` finds a Steam id, which IGDB refused.
 
 Breaking changes:
 
-- `g.genres.id.eq(5)`, `g.cover.id.isNull()` and the other filters on the `id` of a relation now filter, where they gave every row.
+- `g.genres.id.eq(5)`, `g.cover.id.isNull()` and the other filters on the `id` of a relation now filter. They gave every row, or an error on `g.involved_companies.company.id`.
 - On the `id` of a relation to several rows, such as `genres`, `ne()`, `notIn()`, `gt()`, `gte()`, `lt()`, `lte()` and `between()` throw, where they left nothing out. To leave a genre out, use `g.genres.none(5)`.
 - `g.genres.eq(5)`, and `ne()`, `gt()`, `gte()`, `lt()`, `lte()` and `between()` on a field that holds several values throw. The types never had them. IGDB reads `genres = 5` as this genre and no other: use `any()`, `none()` or `exactly()`.
-- `g.name.in("Doom", null)` throws, as IGDB finds no empty name in a list. Use `or(g.name.in("Doom"), g.name.isNull())`.
 - `search(undefined)` throws, where it searched for nothing and gave every row. Leave the call out.

@@ -109,9 +109,12 @@ function fieldMeant(field: string, fields: readonly string[]): string | undefine
   }
   near ??= fields.find((name) => name === ELSEWHERE.get(typed));
   if (typed.length > 2) near ??= fields.find((name) => bare(name).startsWith(typed));
-  if (typed.length > 3) near ??= fields.find((name) => bare(name).includes(typed));
+  if (typed.length > 3) near ??= fields.find((name) => endings(name).some((end) => end.startsWith(typed)));
   return near;
 }
+
+/** `first_release_date` from each of its words on: "date" is one, and is not in `updated_at`. */
+const endings = (field: string) => field.split("_").map((_, at, words) => words.slice(at).join(""));
 
 /** `. Did you mean "a", "b" or "c"?`, to end a message with, or nothing without a name to suggest. */
 export function didYouMean(names: readonly string[]): string {

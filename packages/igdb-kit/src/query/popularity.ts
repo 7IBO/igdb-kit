@@ -133,7 +133,7 @@ export async function allIds(
 export function validateRanking(maxRows: number, incomplete: string): void {
   if (!Number.isInteger(maxRows) || maxRows < 1) throw new QueryError(`maxRows must be a positive integer`);
   if (incomplete !== "partial" && incomplete !== "throw") {
-    throw new QueryError(`incomplete must be "partial" or "throw", got ${incomplete}`);
+    throw new QueryError(`incomplete must be "partial" or "throw", got ${shown(incomplete)}`);
   }
 }
 
@@ -487,7 +487,8 @@ export async function* popularitySnapshot(
     throw new QueryError(`limit must be a positive integer, got ${shown(limit)}`);
   }
   for (const type of types) {
-    if (!Number.isSafeInteger(type) || type < 0) throw new QueryError(`Invalid popularity type: ${type}`);
+    if (!Number.isSafeInteger(type) || type < 0)
+      throw new QueryError(`Invalid popularity type: ${shown(type)}`);
   }
   const unique = [...new Set(types)];
   const ofType = (type: number) => primitives.where(`popularity_type = ${type}`);

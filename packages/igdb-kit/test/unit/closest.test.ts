@@ -49,6 +49,7 @@ describe("how far a name is from what was typed", () => {
     // Inside a word, and one letter away as a whole.
     expect(distance("ega", "sega")).toBe(1);
     expect(distance("bethseda", "bethesda softworks")).toBe(1.5);
+    expect(distance("rockstr north", "rockstar north limited")).toBe(1.5);
     expect(distance("nintendo co., ltd.", "nintendo")).toBe(5);
   });
 
@@ -79,6 +80,11 @@ describe("the field meant", () => {
     expect(meant("languages")).toBe("language_supports");
     expect(meant("mode")).toBe("game_modes");
     expect(meant("GENRES")).toBe("genres");
+    expect(meant("releaseDate")).toBe("release_dates");
+    expect(meant("releaseType")).toBeUndefined();
+    // A word of its own there, and three letters of "updated" elsewhere.
+    expect(meant("date")).toBe("first_release_date");
+    expect(meant("date", "Genre")).toBeUndefined();
     expect(meant("gmaes", "Company")).toBeUndefined();
     expect(meant("hltb")).toBeUndefined();
   });

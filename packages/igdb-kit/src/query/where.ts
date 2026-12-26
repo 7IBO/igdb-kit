@@ -323,6 +323,8 @@ interface Field {
   readonly several?: boolean | undefined;
   /** The entity a relation points to: it is compared with ids. */
   readonly target?: string | undefined;
+  /** The entity that the relation is a field of. */
+  readonly owner?: string | undefined;
 }
 
 function fieldKind(entity: string, field: string): FieldKind {
@@ -330,8 +332,9 @@ function fieldKind(entity: string, field: string): FieldKind {
   if (timestampFields[entity]?.includes(field)) return "timestamp";
   const own = listKinds[entity]?.[field];
   if (own !== undefined) return own;
+  if (textFields.includes(`${entity}.${field}`)) return "text";
   if (booleanFields.includes(field)) return "boolean";
-  return numberFields.includes(field) && !textFields.includes(`${entity}.${field}`) ? "number" : "text";
+  return numberFields.includes(field) ? "number" : "text";
 }
 
 const NUMBER = ["number", "a number", "numbers"] as const;
@@ -348,18 +351,23 @@ const HELD: Record<FieldKind, readonly [type: string, one: string, several: stri
   relation: ["number", "an id", "ids"],
 };
 
-/** The rows of a table without a name are often about one that has: the company of an involved company. */
-function namedIn(entity: string): string | undefined {
-  const fields = entities[entity] ?? {};
+/**
+ * The rows of a table without a name are often about one that has: the company of an involved company.
+ * Not the row they were reached from: the networks of an event are not called as the event is.
+ */
+function namedIn({ target = "", owner }: Field): string | undefined {
+  const fields = entities[target] ?? {};
   return Object.keys(fields).find(
     (field) =>
       "name" in (entities[fields[field] || ""] ?? {}) &&
-      entity.toLowerCase().includes(field.replaceAll("_", "")),
+      fields[field] !== owner &&
+      target.toLowerCase().includes(field.replaceAll("_", "")),
   );
 }
 
 /** What to write instead of a value that the field does not take. */
-function instead(path: string, { target }: Field, op: string, value: unknown): string {
+function instead(path: string, field: Field, op: string, value: unknown): string {
+  const { target } = field;
   if (Array.isArray(value)) return op === "eq" ? ": use in()" : op === "ne" ? ": use notIn()" : "";
   if (value === null) return `: use ${op.startsWith("n") ? "notNull" : "isNull"}()`;
   if (target === undefined) return "";
@@ -368,7 +376,7 @@ function instead(path: string, { target }: Field, op: string, value: unknown): s
   if (/^\d+$/.test(value)) return ": pass a number";
   const named = `named(${JSON.stringify(value)})`;
   if ("name" in (entities[target] ?? {})) return `: use ${path}.${named}`;
-  const about = namedIn(target);
+  const about = namedIn(field);
   return about === undefined ? "" : `: use ${path}.${about}.${named}`;
 }
 
@@ -380,11 +388,14 @@ function checked(path: string, field: Field) {
   const [type, single, plural] = HELD[field.kind];
   const of = field.target === undefined ? "" : ` of ${endpointOf.get(field.target)}`;
   const check = (op: string, value: Value | null, takes: string): Value | null => {
+    // An empty field has a place among values, `rating_count = (80,null)`. IGDB finds none among several
+    // texts, `akas = [null]`, and refuses null where a row must have every value.
+    if (value === null && takes === plural && field.kind !== "texts" && !WHOLE.includes(op)) return value;
     if (field.kind === "timestamp") return dateSeconds(value as DateInput, path);
-    // An empty field has a place among numbers, `rating_count = (80,null)`, not among texts.
-    if (value === null && takes === plural && type !== "string") return value;
-    const fits = typeof value === type || (type === "number" && typeof value === "bigint");
-    if (!fits || (typeof value === "number" && !Number.isFinite(value)))
+    const number = typeof value === "bigint" || (typeof value === "number" && Number.isFinite(value));
+    // A store's id is a text that programs hold as a number: `uid.in(730, 570)`.
+    if (type === "string" && number) return String(value);
+    if (type === "number" ? !number : typeof value !== type)
       throw new QueryError(
         `${path}.${op}() takes ${takes}${of}, got ${shown(value)}${instead(path, field, op, value)}`,
       );
@@ -412,18 +423,29 @@ const ORDERED = ["gt", "gte", "lt", "lte", "between"];
 /** The operators of one value, which mislead on a field that holds several: `genres = 5` is "this genre alone". */
 const OF_ONE = ["eq", "ne", ...ORDERED];
 const IN_TEXT = ["startsWith", "endsWith", "contains"];
+/** The operators that ask for every one of their values. */
+const WHOLE = ["all", "exactly"];
 
 const refuse = (message: string) => (): Condition => {
   throw new QueryError(message);
 };
-const notOfSeveral = (path: string, op: string) =>
-  refuse(`${path} holds several values: use ${path}.any(), all(), none() or exactly() rather than ${op}()`);
+/** An operator of one value on a field that holds several: only "is empty" reads the same on both. */
+const notOfSeveral = (path: string, op: string) => (value?: unknown) => {
+  if (value === null && op === "eq") return new Condition(`${path} = null`);
+  if (value === null && op === "ne") return new Condition(`${path} != null`);
+  throw new QueryError(
+    `${path} holds several values: use ${path}.any(), all(), none() or exactly() rather than ${op}()`,
+  );
+};
 
 /** The operators that IGDB refuses on a field, or misreads: each says what to write. */
-function refused(path: string, { kind, several, target }: Field): Record<string, () => Condition> {
+function refused(
+  path: string,
+  { kind, several, target }: Field,
+): Record<string, (value?: unknown) => Condition> {
   const [type, one, many] = HELD[kind];
   const holds = `${path} holds ${several ? many : one}`;
-  const each = (ops: readonly string[], say: (op: string) => () => Condition) =>
+  const each = (ops: readonly string[], say: (op: string) => (value?: unknown) => Condition) =>
     Object.fromEntries(ops.map((op) => [op, say(op)]));
   return {
     ...(type === "string" || type === "boolean"
@@ -443,7 +465,7 @@ function refused(path: string, { kind, several, target }: Field): Record<string,
       : {}),
     ...(several
       ? each(kind === "texts" ? [...OF_ONE, ...IN_TEXT] : OF_ONE, (op) => notOfSeveral(path, op))
-      : each(["all", "exactly"], (op) => refuse(`${path} holds one value: use in() rather than ${op}()`))),
+      : each(WHOLE, (op) => refuse(`${path} holds one value: use in() rather than ${op}()`))),
   };
 }
 
@@ -763,7 +785,7 @@ const gameFilters: Record<keyof GameFilters, (...args: never[]) => Condition> = 
     if (!Number.isSafeInteger(players) || players < 1)
       throw new QueryError(`playableTogether(): players must be a positive integer, got ${shown(players)}`);
     if (options.mode !== undefined && options.mode !== "local" && options.mode !== "online")
-      throw new QueryError(`playableTogether(): mode must be local or online, got ${options.mode}`);
+      throw new QueryError(`playableTogether(): mode must be local or online, got ${shown(options.mode)}`);
     const m = "multiplayer_modes.";
     // IGDB stores 0 for an unknown count: a co-op flag alone stands for two players.
     const kinds = (where: "offline" | "online") => {
@@ -788,8 +810,8 @@ const gameFilters: Record<keyof GameFilters, (...args: never[]) => Condition> = 
         ? resolveLocale(language).languages
         : typeof language === "number"
           ? [language]
-          : language;
-    if (!languages?.length)
+          : [...(language ?? [])]; // a Set too
+    if (languages.length === 0)
       throw new QueryError(
         typeof language === "string"
           ? `supportsLanguage(): IGDB has no language for the locale "${language}"`
@@ -799,7 +821,9 @@ const gameFilters: Record<keyof GameFilters, (...args: never[]) => Condition> = 
     if (kind !== undefined) {
       const type = supportTypes[kind];
       if (type === undefined)
-        throw new QueryError(`supportsLanguage(): kind must be audio, subtitles or interface, got ${kind}`);
+        throw new QueryError(
+          `supportsLanguage(): kind must be audio, subtitles or interface, got ${shown(kind)}`,
+        );
       parts.push(`language_supports.language_support_type = ${type}`);
     }
     return new Condition(parts.join(" & "), parts.length > 1);
@@ -839,10 +863,14 @@ function noFilter(path: string, instead: string): Record<string, (...args: never
 }
 
 /**
- * Builds the proxy passed to `where(e => ...)`, validating each field against the schema. `several`
- * says that the relation at `path` points to several rows.
+ * Builds the proxy passed to `where(e => ...)`, validating each field against the schema. `from` says
+ * whose field the relation at `path` is, and if it points to several rows.
  */
-export function whereProxy(entity: string, path: string[] = [], several = false): unknown {
+export function whereProxy(
+  entity: string,
+  path: string[] = [],
+  from: Pick<Field, "owner" | "several"> = {},
+): unknown {
   return new Proxy(Object.create(null), {
     get(_, prop) {
       if (typeof prop !== "string") return undefined;
@@ -852,7 +880,7 @@ export function whereProxy(entity: string, path: string[] = [], several = false)
       const fields = entities[entity] ?? {};
       const at = [...path, prop].join(".");
       if (path.length > 0) {
-        const relation: Field = { kind: "relation", target: entity, several };
+        const relation: Field = { kind: "relation", target: entity, ...from };
         if (OPS.has(prop)) return filterOps(path.join("."), relation)[prop];
         if (prop === "id") return relationId(path.join("."), relation);
         if (prop === "named" && Object.hasOwn(fields, "name")) return named(path, entity);
@@ -870,7 +898,7 @@ export function whereProxy(entity: string, path: string[] = [], several = false)
         );
       return target === 0
         ? filterOps(at, { kind: fieldKind(entity, prop), several: holdsSeveral })
-        : whereProxy(target as string, [...path, prop], holdsSeveral);
+        : whereProxy(target as string, [...path, prop], { owner: entity, several: holdsSeveral });
     },
   });
 }

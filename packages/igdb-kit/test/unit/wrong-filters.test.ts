@@ -65,6 +65,11 @@ describe("a field that holds several values", () => {
     expect(where((g: Any) => g.genres.in(5))).toBe("where genres = (5);");
     expect(where((g: Any) => g.genres.notIn(5))).toBe("where genres != (5);");
     expect(where((g: Any) => g.genres.isNull())).toBe("where genres = null;");
+    // "Is empty" is the same question on one value and on several.
+    expect(where((g: Any) => g.genres.eq(null))).toBe("where genres = null;");
+    expect(where((g: Any) => g.genres.ne(null))).toBe("where genres != null;");
+    expect(where((g: Any) => g.genres.id.ne(null))).toBe("where genres != null;");
+    expect(where((g: Any) => g.genres.gt(null))).toMatch(/^genres holds several values/);
     expect(where((c: Any) => c.akas.in("Link", "Zelda"), "characters")).toBe(
       'where akas = ["Link"] | akas = ["Zelda"];',
     );
@@ -104,15 +109,12 @@ describe("a wrong value", () => {
         (g) => g.first_release_date.gte(() => 1),
         'Invalid first_release_date: a function. Pass a Date, a "YYYY-MM-DD" string or Unix seconds',
       ],
-      [(g) => g.name.eq(5), "name.eq() takes a text, got 5"],
-      [(g) => g.name.eq(5n), "name.eq() takes a text, got 5"],
+      [(g) => g.name.eq(true), "name.eq() takes a text, got true"],
+      [(g) => g.name.eq(Number.NaN), "name.eq() takes a text, got NaN"],
       [(g) => g.name.eq(["Halo"]), "name.eq() takes a text, got a list: use in()"],
       [(g) => g.name.eq({ text: 1 }), "name.eq() takes a text, got an object"],
-      [(g) => g.name.in("Halo", 5), "name.in() takes texts, got 5"],
-      // IGDB finds nothing for an empty name in a list, without an error.
-      [(g) => g.name.in("Halo", null), "name.in() takes texts, got null: use isNull()"],
-      [(g) => g.name.notIn("Halo", null), "name.notIn() takes texts, got null: use notNull()"],
-      [(g) => g.name.contains(5), "name.contains() takes a text, got 5"],
+      [(g) => g.name.in("Halo", undefined), "name.in() takes texts, got undefined"],
+      [(g) => g.name.contains(null), "name.contains() takes a text, got null: use isNull()"],
       [(g) => g.name.startsWith(undefined), "name.startsWith() takes a text, got undefined"],
       [
         (g) => g.involved_companies.developer.eq("true"),
@@ -129,6 +131,16 @@ describe("a wrong value", () => {
       [
         (g) => g.platforms.any(6, "167"),
         'platforms.any() takes ids of platforms, got the text "167": pass a number',
+      ],
+      [
+        (g) => g.platforms.any("3DO"),
+        'platforms.any() takes ids of platforms, got the text "3DO": use platforms.named("3DO")',
+      ],
+      // IGDB refuses an empty value where a game must have every one.
+      [(g) => g.platforms.all(6, null), "platforms.all() takes ids of platforms, got null: use isNull()"],
+      [
+        (g) => g.platforms.exactly(null),
+        "platforms.exactly() takes ids of platforms, got null: use isNull()",
       ],
       [(g) => g.platforms.any(true), "platforms.any() takes ids of platforms, got true"],
       [
@@ -171,6 +183,17 @@ describe("a wrong value", () => {
       [(g) => g.playableTogether({ platforms: [] }), "Pass at least one value for the platform"],
     ];
     for (const [filter, message] of cases) expect(where(filter)).toBe(message);
+    // The networks of an event are not called as the event is.
+    expect(where((e: Any) => e.event_networks.any("Twitch"), "events")).toBe(
+      'event_networks.any() takes ids of event_networks, got the text "Twitch"',
+    );
+    // IGDB finds no character for an empty name among others, and has 16,000 without one.
+    expect(where((c: Any) => c.akas.any("Link", null), "characters")).toBe(
+      "akas.any() takes texts, got null: use isNull()",
+    );
+    expect(where((c: Any) => c.akas.none(null), "characters")).toBe(
+      "akas.none() takes texts, got null: use notNull()",
+    );
   });
 
   test("is stopped by every operator, whatever the field", () => {
@@ -213,7 +236,12 @@ describe("a wrong value", () => {
             field,
             wrong,
             expect.stringMatching(
-              date ? /^Invalid / : / takes (a number|numbers|a text|texts|true or false), got /,
+              // A number is a text too, "1", and no other kind is another.
+              right === "text" && wrong === 1
+                ? /^where \w+ = \W*"1"\W*;$/
+                : date
+                  ? /^Invalid /
+                  : / takes (a number|numbers|a text|texts|true or false), got /,
             ),
           ]);
       }
@@ -235,6 +263,18 @@ describe("a wrong value", () => {
     }
     // 80 ratings, or none.
     expect(where((g: Any) => g.rating_count.in(80, null))).toBe("where rating_count = (80,null);");
+    expect(where((g: Any) => g.rating.in(80, null))).toBe("where rating = 80 | rating = null;");
+    expect(where((g: Any) => g.version_title.in("Gold Edition", null))).toBe(
+      'where version_title = ("Gold Edition",null);',
+    );
+    expect(where((g: Any) => g.version_title.notIn(null, "Gold Edition"))).toBe(
+      'where version_title != (null,"Gold Edition");',
+    );
+    expect(where((g: Any) => g.first_release_date.in("2021-01-01", null))).toBe(
+      "where first_release_date = (1609459200,null);",
+    );
+    expect(where((g: Any) => g.platforms.any(6, null))).toBe("where platforms = (6,null);");
+    expect(where((g: Any) => g.cover.notIn(1, null))).toBe("where cover != (1,null);");
     expect(where((g: Any) => g.id.eq(1942n))).toBe("where id = 1942;");
     expect(where((g: Any) => g.platforms.any([167, 6]))).toBe("where platforms = (167,6);");
     expect(where((g: Any) => g.rating_count.in([1, 2]))).toBe("where rating_count = (1,2);");
@@ -248,6 +288,25 @@ describe("a wrong value", () => {
     expect(where((g: Any) => or([g.rating.gt(80), g.rating.isNull()] as Any))).toBe(
       "where rating > 80 | rating = null;",
     );
+    expect(where((g: Any) => g.supportsLanguage(new Set([12, 7])))).toBe(
+      "where language_supports.language = (12,7);",
+    );
+  });
+
+  test("a number is a text where the field holds one: the id of a store", () => {
+    const uid = (filter: (uid: Any) => unknown) => where((e: Any) => filter(e.uid), "external_games");
+    expect(uid((u) => u.eq(730))).toBe('where uid = "730";');
+    expect(uid((u) => u.ne(730n))).toBe('where uid != "730";');
+    expect(uid((u) => u.in(730, "570"))).toBe('where uid = ("730","570");');
+    expect(uid((u) => u.notIn([730]))).toBe('where uid != ("730");');
+    expect(where((g: Any) => g.name.startsWith(2048))).toBe('where name ~ "2048"*;');
+    expect(where((c: Any) => c.akas.any(47), "characters")).toBe('where akas = ["47"];');
+  });
+
+  test("an option that the operator does not have changes nothing", () => {
+    // `!=` has no form that ignores capitals.
+    expect(where((g: Any) => g.name.ne("Doom", { caseSensitive: false }))).toBe('where name != "Doom";');
+    expect(where((g: Any) => g.name.eq("Doom", { caseSensitive: false }))).toBe('where name ~ "Doom";');
   });
 });
 
@@ -398,6 +457,61 @@ describe("the other methods", () => {
     expect(said(() => igdb.games.findById("1942"))).toBe('Invalid id: the text "1942"');
     await expect(igdb.games.iterate({ pageSize: "10" }).next()).rejects.toThrow(
       'pageSize must be an integer between 1 and 500, got the text "10"',
+    );
+  });
+
+  test("a function of igdb-kit names its option and what it was given", async () => {
+    const window = { from: "2026-01-01", to: "2026-02-01" };
+    const kinds = "kinds must be a list of game, character, collection, platform, theme, got";
+    const precision = "precision must be a list of day, month, quarter, year, tbd, got";
+    const cases: [() => PromiseLike<unknown>, string][] = [
+      [() => igdb.searchAll(undefined), "searchAll() takes a text, got undefined"],
+      [() => igdb.searchAll("doom", { kinds: "game" }), `${kinds} the text "game"`],
+      [() => igdb.searchAll("doom", { kinds: ["game", {}] }), `${kinds} an object`],
+      [() => igdb.searchAll("doom", { kinds: [undefined] }), `${kinds} undefined`],
+      [() => igdb.searchAll("doom", { kinds: [] }), `${kinds} an empty list`],
+      [
+        () => igdb.searchAll("doom", { limit: "5" }),
+        'limit must be an integer between 1 and 500, got the text "5"',
+      ],
+      [
+        () => igdb.searchAll("doom", { alternativeTitles: {} }),
+        'alternativeTitles must be true, false or "auto", got an object',
+      ],
+      [() => igdb.games.releases({ ...window, precision: "day" }), `${precision} the text "day"`],
+      [
+        () => igdb.games.releases({ ...window, precision: ["constructor"] }),
+        `${precision} the text "constructor"`,
+      ],
+      [() => igdb.games.releases({ ...window, precision: [] }), `${precision} an empty list`],
+      [() => igdb.games.releases({ ...window, platforms: ["6"] }), 'Invalid id in platforms: the text "6"'],
+      [
+        () => igdb.games.match({ name: "Doom", year: "1993" }),
+        'match(): year must be an integer, got the text "1993"',
+      ],
+      [
+        () => igdb.games.match({ name: "Doom", minScore: "1" }),
+        'match(): minScore must be between 0 and 1, got the text "1"',
+      ],
+      [
+        () => igdb.games.popular(1, { incomplete: {} }),
+        'incomplete must be "partial" or "throw", got an object',
+      ],
+      [() => igdb.popularitySnapshot({ types: ["1"] }).next(), 'Invalid popularity type: the text "1"'],
+      [
+        () => igdb.popularitySnapshot({ types: [1], limit: "5" }).next(),
+        'limit must be a positive integer, got the text "5"',
+      ],
+    ];
+    for (const [call, message] of cases) await expect((async () => await call())()).rejects.toThrow(message);
+    expect(where((g: Any) => g.playableTogether({ players: "4" }))).toBe(
+      'playableTogether(): players must be a positive integer, got the text "4"',
+    );
+    expect(where((g: Any) => g.playableTogether({ mode: {} }))).toBe(
+      "playableTogether(): mode must be local or online, got an object",
+    );
+    expect(where((g: Any) => g.supportsLanguage("fr", "voice"))).toBe(
+      'supportsLanguage(): kind must be audio, subtitles or interface, got the text "voice"',
     );
   });
 

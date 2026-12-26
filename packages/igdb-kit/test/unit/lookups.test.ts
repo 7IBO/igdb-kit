@@ -50,7 +50,7 @@ describe("company names in developedBy() and publishedBy()", () => {
     expect(error).toBeInstanceOf(QueryError);
     expect(error).not.toBeInstanceOf(NotFoundError);
     expect(error.message).toBe(
-      'Too many rows of game_videos are named "Trailer" to filter on their ids: compare the text instead, name.eq("Trailer", { caseSensitive: false })',
+      'Too many rows of game_videos are named "Trailer" to filter on their ids: write .name.eq("Trailer", { caseSensitive: false }) in place of .named("Trailer")',
     );
     expect(error.endpoint).toBe("game_videos");
     // Without the pattern the second time: it may be what brought them.
@@ -73,6 +73,21 @@ describe("company names in developedBy() and publishedBy()", () => {
       'fields name; where name ~ "Leap" | name ~ "___p"; limit 500;',
       'fields name; where name ~ "Leap"; limit 500;',
       "where videos = (900);",
+    ]);
+  });
+
+  test("a name whose signs fit too many others is asked for as it is written", async () => {
+    // "~" reads "S%" as any name that starts with an S, and "=" as this one.
+    const mock = mockFetch((call) => {
+      if (call.body.includes('name ~ "S%"'))
+        return Response.json(Array.from({ length: 500 }, (_, i) => ({ id: i + 1, name: `Studio ${i}` })));
+      return Response.json(call.body.includes('name = "S%"') ? [{ id: 900, name: "S%", slug: "s" }] : []);
+    });
+    await testClient(mock.fetch).games.where((g) => g.publishedBy("S%"));
+    expect(mock.calls.map((c) => c.body)).toEqual([
+      'fields name; where name ~ "S%" | slug = ("s","s--1","s--2"); limit 500;',
+      'fields name; where name = "S%" | slug = ("s","s--1","s--2"); limit 500;',
+      "where involved_companies.company = (900) & involved_companies.publisher = true;",
     ]);
   });
 
@@ -238,6 +253,7 @@ describe("company names in developedBy() and publishedBy()", () => {
     };
     expect(await slug("Dungeons & Dragons")).toBe("dungeons-and-dragons");
     expect(await slug("Assassin's Creed")).toBe("assassins-creed");
+    expect(await slug("Assassin’s Creed")).toBe("assassins-creed");
     expect(await slug("¡Olé, Señor!")).toBe("ole-senor");
   });
 
@@ -254,6 +270,17 @@ describe("company names in developedBy() and publishedBy()", () => {
     expect(mock.calls.at(-1)?.body).not.toContain('""');
   });
 
+  test("the halves of a name are cut between letters, without the space there", async () => {
+    const halves = async (name: string) => {
+      const mock = api();
+      await refused(name, mock);
+      return /where (name ~ "[^"]*"\* \| name ~ \*"[^"]*");/.exec(mock.calls.at(-1)?.body ?? "")?.[1];
+    };
+    expect(await halves("Sega Toys")).toBe('name ~ "Sega"* | name ~ *"Toys"');
+    // Each of these signs takes two places in a JavaScript text.
+    expect(await halves("🎮🎲🎯🎰")).toBe('name ~ "🎮🎲"* | name ~ *"🎯🎰"');
+  });
+
   test("a mistake is looked for from four letters, in the first ones of a long name", async () => {
     const patterns = async (name: string) => {
       const mock = api();
@@ -264,6 +291,7 @@ describe("company names in developedBy() and publishedBy()", () => {
     expect(await patterns("Sga")).toBeUndefined();
     expect(await patterns("Sgea")).toBe(3);
     expect(await patterns("The Studio Of The Seven Seas And Of The Seven Winds")).toBe(23);
+    expect(await patterns("🎮🎲🎯🎰")).toBe(3);
   });
 
   test("the signs of a pattern are letters in a name", async () => {

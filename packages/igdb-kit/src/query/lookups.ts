@@ -283,18 +283,19 @@ async function byName(
   const ask = async (name: string): Promise<Row[]> => {
     // IGDB takes 9 seconds to say that no row has a name of 16,000 letters.
     if (name.length > LONGEST) return [];
-    const exact = [`name ~ ${literal(name)}`, ...("slug" in fields ? slugs(name) : [])];
+    const slug = "slug" in fields ? slugs(name) : [];
     const pattern = whateverAccents(name);
-    const all =
-      pattern === undefined || pattern === name.toLowerCase()
-        ? exact
-        : [...exact, `name ~ ${literal(pattern)}`];
+    const all = [`name ~ ${literal(name)}`, ...slug];
+    if (pattern !== undefined && pattern !== name.toLowerCase()) all.push(`name ~ ${literal(pattern)}`);
     let rows = await query.where(all.join(" | ")).execute(send);
-    // Rows are missing: too many names fit the pattern, then too many have this very name.
-    if (rows.length >= MAX_LIMIT) rows = await query.where(exact.join(" | ")).execute(send);
     if (rows.length < MAX_LIMIT) return rows;
+    // Rows are missing: too many names fit the pattern, or fit "100%", which `~` reads as one.
+    const exact = [`name ${/[%_]/.test(name) ? "=" : "~"} ${literal(name)}`, ...slug];
+    rows = await query.where(exact.join(" | ")).execute(send);
+    if (rows.length < MAX_LIMIT) return rows;
+    const quoted = JSON.stringify(name);
     throw new QueryError(
-      `Too many rows of ${endpoint} are named "${name}" to filter on their ids: compare the text instead, name.eq(${JSON.stringify(name)}, { caseSensitive: false })`,
+      `Too many rows of ${endpoint} are named ${quoted} to filter on their ids: write .name.eq(${quoted}, { caseSensitive: false }) in place of .named(${quoted})`,
       { endpoint },
     );
   };

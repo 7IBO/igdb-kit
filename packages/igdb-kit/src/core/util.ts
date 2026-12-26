@@ -74,6 +74,14 @@ export function shown(value: unknown): string {
   return typeof value === "object" && value !== null ? "an object" : String(value);
 }
 
+/** What an option holds instead of a list of `known` values, as an error shows it; `undefined` when it is one. */
+export function notAmong(known: readonly unknown[], values: unknown): string | undefined {
+  if (!Array.isArray(values)) return shown(values);
+  if (values.length === 0) return "an empty list";
+  const wrong = values.filter((value) => !known.includes(value));
+  return wrong.length > 0 ? shown(wrong[0]) : undefined;
+}
+
 /** `cause` of igdbProxy's refusal of a multiquery: the browser client then sends its queries alone. */
 export const MULTIQUERY_REFUSED = "Multiqueries are not allowed";
 
