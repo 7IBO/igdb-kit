@@ -338,7 +338,7 @@ async function byName(
         return [];
       },
     );
-    const near = [...new Map(rows.flat().map((row) => [row.id, row])).values()].filter((row) => row.name);
+    const near = [...new Map(rows.flat().map((row) => [row.id, row])).values()];
     return closest(
       wanted,
       near.map(({ name: shown = "" }) => [{ text: foldName(shown), shown }]),

@@ -230,17 +230,40 @@ describe("company names in developedBy() and publishedBy()", () => {
     expect(other.calls[1]?.body).toContain("involved_companies.company = (908)");
   });
 
+  test("a slug is asked for as IGDB writes it", async () => {
+    const slug = async (name: string) => {
+      const mock = api();
+      await refused(name, mock);
+      return /slug = \("([^"]*)"/.exec(mock.calls[0]?.body ?? "")?.[1];
+    };
+    expect(await slug("Dungeons & Dragons")).toBe("dungeons-and-dragons");
+    expect(await slug("Assassin's Creed")).toBe("assassins-creed");
+    expect(await slug("¡Olé, Señor!")).toBe("ole-senor");
+  });
+
   test("a name of signs alone has no slug to ask for", async () => {
     const mock = api();
     await refused("???", mock);
     expect(mock.calls[0]?.body).toBe('fields name; where name ~ "???"; limit 500;');
   });
 
-  test("a mistake is looked for in the first letters of a long name", async () => {
+  test("a letter alone has no second half: an empty one would bring any row", async () => {
     const mock = api();
-    await refused("The Studio Of The Seven Seas And Of The Seven Winds", mock);
-    // A pattern for each two letters in a row of the first 24.
-    expect(mock.calls.at(-1)?.body.match(/name ~ "[^"]*%/g)).toHaveLength(23);
+    await refused("Q", mock);
+    expect(mock.calls.at(-1)?.body).toContain('name ~ "Q"*;');
+    expect(mock.calls.at(-1)?.body).not.toContain('""');
+  });
+
+  test("a mistake is looked for from four letters, in the first ones of a long name", async () => {
+    const patterns = async (name: string) => {
+      const mock = api();
+      await refused(name, mock);
+      return mock.calls.at(-1)?.body.match(/name ~ "[^"]*%/g)?.length;
+    };
+    // One for each two letters in a row of the first 24. Of three letters, a single one would be left.
+    expect(await patterns("Sga")).toBeUndefined();
+    expect(await patterns("Sgea")).toBe(3);
+    expect(await patterns("The Studio Of The Seven Seas And Of The Seven Winds")).toBe(23);
   });
 
   test("the signs of a pattern are letters in a name", async () => {
