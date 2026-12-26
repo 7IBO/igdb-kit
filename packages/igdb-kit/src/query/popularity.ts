@@ -1,5 +1,5 @@
 import { QueryError } from "../core/errors";
-import { chunk } from "../core/util";
+import { chunk, shown } from "../core/util";
 import type { EndpointName } from "../generated/schema";
 import type { ExecuteOptions, PopularOptions, Query } from "./query";
 
@@ -96,6 +96,7 @@ export function gameIds(games: Query<EndpointName, unknown>): Query<EndpointName
     sort: { field: "id", direction: "asc" },
     offset: undefined,
     limit: PAGE,
+    inPages: true,
   }) as Query<EndpointName, unknown> as Query<EndpointName, { id: number }>;
 }
 
@@ -132,7 +133,7 @@ export async function allIds(
 export function validateRanking(maxRows: number, incomplete: string): void {
   if (!Number.isInteger(maxRows) || maxRows < 1) throw new QueryError(`maxRows must be a positive integer`);
   if (incomplete !== "partial" && incomplete !== "throw") {
-    throw new QueryError(`incomplete must be "partial" or "throw", got ${incomplete}`);
+    throw new QueryError(`incomplete must be "partial" or "throw", got ${shown(incomplete)}`);
   }
 }
 
@@ -483,10 +484,11 @@ export async function* popularitySnapshot(
   const { types: _, limit, ...rest } = options;
   const execute: ExecuteOptions = { ...rest, priority: rest.priority ?? "background" };
   if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) {
-    throw new QueryError(`limit must be a positive integer, got ${limit}`);
+    throw new QueryError(`limit must be a positive integer, got ${shown(limit)}`);
   }
   for (const type of types) {
-    if (!Number.isSafeInteger(type) || type < 0) throw new QueryError(`Invalid popularity type: ${type}`);
+    if (!Number.isSafeInteger(type) || type < 0)
+      throw new QueryError(`Invalid popularity type: ${shown(type)}`);
   }
   const unique = [...new Set(types)];
   const ofType = (type: number) => primitives.where(`popularity_type = ${type}`);

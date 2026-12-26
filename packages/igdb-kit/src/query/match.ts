@@ -1,4 +1,5 @@
 import { QueryError } from "../core/errors";
+import { shown } from "../core/util";
 import { type EndpointName, GameType } from "../generated/schema";
 import { gamesNamed, localizedNamed, readingsOf, titlesNamed, titleWords, worthOf } from "./match-titles";
 import { onGame } from "./on-game";
@@ -125,9 +126,9 @@ export async function matchGames<R>(
   if (typeof name !== "string" || name.trim() === "")
     throw new QueryError("match(): name must be a non-empty string");
   if (year !== undefined && !Number.isInteger(year))
-    throw new QueryError(`match(): year must be an integer, got ${year}`);
+    throw new QueryError(`match(): year must be an integer, got ${shown(year)}`);
   if (typeof minScore !== "number" || !(minScore >= 0 && minScore <= 1))
-    throw new QueryError(`match(): minScore must be between 0 and 1, got ${minScore}`);
+    throw new QueryError(`match(): minScore must be between 0 and 1, got ${shown(minScore)}`);
   const wanted = input.platforms === undefined ? [] : [input.platforms].flat();
   if (wanted.some((p) => (typeof p === "string" ? p.trim() === "" : !Number.isSafeInteger(p))))
     throw new QueryError("match(): platforms must be ids or non-empty names");
@@ -161,7 +162,9 @@ export async function matchGames<R>(
   };
   const read = <T>(endpoint: EndpointName, names: string, filter: string | undefined, state: QueryState) => {
     const where = filter === undefined ? names : `(${names}) & ${filter}`;
-    return make<T>(endpoint, { ...state, where, limit: CANDIDATES, cacheTtlMs }).execute(batch);
+    return make<T>(endpoint, { ...state, where, limit: CANDIDATES, inPages: true, cacheTtlMs }).execute(
+      batch,
+    );
   };
   const titled = (endpoint: EndpointName, names: string) =>
     read<TitleRow>(endpoint, names, filterOfTitles, {

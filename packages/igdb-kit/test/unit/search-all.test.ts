@@ -642,7 +642,7 @@ test("validates its options; a text without a word sends nothing", async () => {
   await refused({ gameTypes: [] }).toThrow(/gameTypes/);
   await refused({ maxRows: 0 }).toThrow(/maxRows/);
   await refused({ alternativeTitles: "yes" }).toThrow(/alternativeTitles/);
-  await refused({ select: { game: ["nope"] } }).toThrow(/Game has no field "nope"/);
+  await refused({ select: { game: ["nope"] } }).toThrow(/Unknown field "nope" on Game/);
   await refused({ where: { game: "platforms = (6)" } }).toThrow(/where.game must be a function/);
   await refused({ kinds: ["character"], where: { game: () => null } }).toThrow(/add "game" to kinds/);
   expect(calls).toHaveLength(0);

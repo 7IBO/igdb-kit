@@ -10,6 +10,7 @@ import {
   type QueryRequest,
   type RawResponse,
   type RowsByIds,
+  rowsFrom,
   tooHeavy,
 } from "../query/query";
 
@@ -196,7 +197,7 @@ export class Batcher {
   private readonly maxBodyBytes: number;
   /** Turned off by the option, or by the first multiquery a proxy refuses. */
   private multiquery: boolean;
-  /** Most rows asked for by id at once: a proxy can accept fewer than IGDB. */
+  /** Most rows of one query: a proxy can accept fewer than IGDB, and says so when it refuses one. */
   private maxRows = MAX_LIMIT;
   private pending: Entry[] = [];
   private readonly pendingByKey = new Map<string, Entry>();
@@ -207,7 +208,7 @@ export class Batcher {
   private waited = 0;
 
   constructor(
-    private readonly send: Send,
+    private readonly transport: Send,
     options: BatcherOptions = {},
   ) {
     this.autoBatch = options.autoBatch ?? true;
@@ -219,6 +220,7 @@ export class Batcher {
 
   run(request: QueryRequest, options: ExecuteOptions = {}): Promise<RawResponse> {
     if (options.signal?.aborted) return Promise.reject(options.signal.reason);
+    if (this.aboveMaxRows(request)) return this.inPages(request, options);
     const batchable = this.multiquery && (options.batch ?? this.autoBatch) && !request.hasSearch;
     const key = `${batchable ? "batch" : "direct"}\n${request.path}\n${request.body}`;
     const pending = this.pendingByKey.get(key);
@@ -238,7 +240,64 @@ export class Batcher {
       promise.then(cleanup, cleanup);
       shared = created;
     }
-    return this.join(key, shared, options.signal);
+    const answer = this.join(key, shared, options.signal);
+    if (!request.inPages) return answer;
+    return answer.catch((error) => {
+      // A proxy has just said how many rows it accepts.
+      if (limitRefused(error) === undefined || !this.aboveMaxRows(request)) throw error;
+      return this.inPages(request, options);
+    });
+  }
+
+  /** Sends a body, and learns from a refusal how many rows are accepted at once. */
+  private async send(...sent: Parameters<Send>): Promise<RawResponse> {
+    try {
+      return await this.transport(...sent);
+    } catch (error) {
+      const accepted = limitRefused(error);
+      if (accepted !== undefined) this.maxRows = Math.max(1, accepted);
+      throw error;
+    }
+  }
+
+  /** Whether the request is one of igdb-kit's own, for more rows than are accepted at once. */
+  private aboveMaxRows(request: QueryRequest): boolean {
+    return Boolean(request.inPages) && (request.maxRows ?? request.limit) > this.maxRows;
+  }
+
+  /** Once a `limit` was refused: fails the entries above it, which `run()` reads in pages, and gives the others. */
+  private withinMaxRows(entries: readonly Entry[], error: unknown): Entry[] {
+    return entries.filter((entry) => {
+      const above = this.aboveMaxRows(entry.request);
+      if (above) fail(entry, error);
+      return !above;
+    });
+  }
+
+  /**
+   * The rows of such a query, read as many at a time as are accepted: by ids, all the pages together;
+   * else the first page, then the others once it is full.
+   */
+  private async inPages(request: QueryRequest, options: ExecuteOptions): Promise<RawResponse> {
+    const { byIds } = request;
+    const size = this.maxRows;
+    const read = async (page: QueryRequest) => {
+      const { data, total } = await this.run(page, options);
+      return { rows: data as unknown[], total };
+    };
+    if (byIds) {
+      const pages = chunk(byIds.ids, size).map((ids) =>
+        read({ ...byIds.request(ids), byIds: { ...byIds, ids } }),
+      );
+      return { data: (await Promise.all(pages)).flatMap(({ rows }) => rows) };
+    }
+    const wanted = request.maxRows ?? request.limit;
+    const page = (start: number) => read(rowsFrom(request, start, Math.min(size, wanted - start)));
+    const { rows, total } = await page(0);
+    if (rows.length < size) return { data: rows, total };
+    const starts = Array.from({ length: Math.ceil(wanted / size) - 1 }, (_, i) => (i + 1) * size);
+    const others = await Promise.all(starts.map(page));
+    return { data: [...rows, ...others.flatMap(({ rows }) => rows)], total };
   }
 
   /** Waits for `work`, after which a query may join the batch: one that is due waits a little for it. */
@@ -406,11 +465,9 @@ export class Batcher {
           settle(entry, { data: idsOf(entry).flatMap((id) => rows.get(id) ?? []) });
       },
       reject: (error) => {
-        const accepted = limitRefused(error);
-        if (accepted !== undefined && accepted < ids.length) {
-          this.maxRows = Math.max(1, accepted);
-          this.sendAll(entries);
-        } else if (tooHeavy(error)) {
+        if (limitRefused(error) !== undefined && ids.length > this.maxRows)
+          this.sendAll(this.withinMaxRows(entries, error));
+        else if (tooHeavy(error)) {
           // Too long to build: by ten, as a multiquery holds them. Above 10 MB: in halves.
           const byTen = error instanceof PageTimeoutError && entries.length > MAX_BLOCKS;
           const size = byTen ? MAX_BLOCKS : Math.ceil(entries.length / 2);
@@ -522,6 +579,10 @@ export class Batcher {
         const pages = group.filter((entry) => halved(entry.request, error));
         for (const entry of pages) fail(entry, error);
         await this.sendGroup(group.filter((entry) => !pages.includes(entry)));
+        return;
+      }
+      if (limitRefused(error) !== undefined && group.some((entry) => this.aboveMaxRows(entry.request))) {
+        await this.sendGroup(this.withinMaxRows(group, error));
         return;
       }
       const splittable =

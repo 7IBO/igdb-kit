@@ -56,6 +56,7 @@ export async function removedRows(
       fields: ["id", "name"],
       sort: { field: "id", direction: "asc" },
       limit: 500,
+      inPages: true,
       cacheTtlMs: REFERENCE_TTL_MS,
     }).execute(batched);
   const reportsOf = (sources: readonly number[]) =>

@@ -15,8 +15,9 @@ export interface ProxyOptions {
    */
   endpoints?: readonly EndpointName[] | ((endpoint: EndpointName) => boolean) | undefined;
   /**
-   * Highest `limit` accepted in a query. Default 500, IGDB's own maximum, which `searchAll()` needs,
-   * and any name to look up. Without one, `match()` needs 50.
+   * Highest `limit` accepted in a query. Default 500, IGDB's own maximum. Below, a `limit()` above it
+   * is refused, and the methods that read more rows on their own, such as `findByIds()`,
+   * `searchAll()` or a filter by name, read them in pages of this size: same answer, more queries.
    */
   maxLimit?: number | undefined;
   /**

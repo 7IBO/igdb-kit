@@ -191,7 +191,7 @@ async function askTwitch() {
  * raw view.
  */
 function kitError(e: unknown, log: RequestLog[], sent: Exchange[] = [], before = log.length === 0) {
-  const err = e as { name?: string; message?: string; status?: number; suggestions?: unknown };
+  const err = e as { name?: string; message?: string; status?: number };
   const query = err?.name === "QueryError" || err?.name === "NotFoundError" || err?.name === "TierError";
   return Response.json(
     {
@@ -201,7 +201,6 @@ function kitError(e: unknown, log: RequestLog[], sent: Exchange[] = [], before =
         status: err?.status,
         before,
         query,
-        suggestions: Array.isArray(err?.suggestions) ? err.suggestions : undefined,
       },
       calls: log,
       sent,

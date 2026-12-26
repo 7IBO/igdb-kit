@@ -1,4 +1,5 @@
 import { clean, titleKey, withoutEdition } from "../core/titles";
+import { shown } from "../core/util";
 import { GameType } from "../generated/schema";
 import type { Selection } from "../links/selection";
 import { type ExternalIdFields, externalIds } from "./external-ids";
@@ -202,9 +203,11 @@ export function duplicateCandidates<G extends { id: number }>(
 ): DuplicateCandidate<G>[] {
   const { minScore = 0.7, maxGroup = 50 } = options;
   if (typeof minScore !== "number" || !(minScore >= 0 && minScore <= 1))
-    throw new TypeError(`duplicateCandidates(): minScore must be between 0 and 1, got ${minScore}`);
+    throw new TypeError(`duplicateCandidates(): minScore must be between 0 and 1, got ${shown(minScore)}`);
   if (!Number.isInteger(maxGroup) || maxGroup < 2)
-    throw new TypeError(`duplicateCandidates(): maxGroup must be an integer of 2 or more, got ${maxGroup}`);
+    throw new TypeError(
+      `duplicateCandidates(): maxGroup must be an integer of 2 or more, got ${shown(maxGroup)}`,
+    );
 
   const only = options.only === undefined ? undefined : new Set(options.only);
   const prepared: Prepared<G>[] = [];

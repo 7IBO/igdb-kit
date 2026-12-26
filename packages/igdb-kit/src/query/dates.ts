@@ -1,4 +1,5 @@
 import { QueryError } from "../core/errors";
+import { shown } from "../core/util";
 
 /**
  * A date as igdb-kit takes it everywhere: a `Date`, a `"YYYY-MM-DD"` or ISO string, or a number of
@@ -28,9 +29,8 @@ export function dateMillis(input: DateInput, name: string): number {
   }
   const time = typeof input === "string" ? new Date(input).getTime() : Number.NaN;
   if (Number.isNaN(time)) {
-    throw new QueryError(
-      `Invalid ${name}: ${JSON.stringify(input)}. Pass a Date, a "YYYY-MM-DD" string or Unix seconds`,
-    );
+    const got = typeof input === "string" ? JSON.stringify(input) : shown(input);
+    throw new QueryError(`Invalid ${name}: ${got}. Pass a Date, a "YYYY-MM-DD" string or Unix seconds`);
   }
   return time;
 }

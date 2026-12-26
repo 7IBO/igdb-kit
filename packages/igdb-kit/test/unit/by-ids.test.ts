@@ -195,7 +195,8 @@ describe("rows asked for by id at the same time", () => {
         .where((g) => g.developedBy("Nintendo"))
         .findById(id),
     );
-    expect(mock.calls.splice(0).at(-1)?.body).toMatch(/id = 1\).*\n.*id = 2\)/);
+    const together = mock.calls.at(-1)?.body ?? "";
+    expect(together.match(/\bid = \d/g)?.sort()).toEqual(["id = 1", "id = 2"]);
   });
 
   test("autoBatch: false, batch: false and multiquery: false send each alone", async () => {
@@ -222,9 +223,10 @@ describe("rows asked for by id at the same time", () => {
     expect(await Promise.all([1, 2, 3, 4].map((id) => names.findById(id)))).toEqual(
       [1, 2, 3, 4].map((id) => ({ id, name: `games ${id}` })),
     );
-    expect(sent(mock.calls)).toEqual([
-      ["games", "fields name; where id = (1,2); limit 2;"],
-      ["games", "fields name; where id = (3,4); limit 2;"],
+    // In no order: each query is hashed first, and the first hash ready leaves first.
+    expect(mock.calls.map((call) => call.body.match(/\d(?=[,)])/g)?.sort())).toEqual([
+      ["1", "2"],
+      ["3", "4"],
     ]);
   });
 

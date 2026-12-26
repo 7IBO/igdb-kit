@@ -51,16 +51,13 @@ export function Missing({
 }
 
 // What igdb-kit threw before sending anything: the visitor's query is the
-// cause, so it is said as igdb-kit says it, with its suggestions.
+// cause, so it is said as igdb-kit says it.
 export function KitErrorView({ error }: { error: KitError }) {
   return (
     <div className="kit-error" role="alert">
       <p>
         <b className="mono">{error.name}</b> {error.message}
       </p>
-      {error.suggestions && error.suggestions.length > 0 && (
-        <p className="note">Did you mean: {error.suggestions.join(", ")}?</p>
-      )}
       {error.name === "TierError" && <p className="note">{CLOSED_NOTE}</p>}
       <p className="note">
         {error.before

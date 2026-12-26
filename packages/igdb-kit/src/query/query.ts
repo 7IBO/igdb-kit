@@ -1,7 +1,8 @@
+import { unknownField } from "../core/closest";
 import { NotFoundError, PayloadTooLargeError, QueryError } from "../core/errors";
 import type { Priority } from "../core/limiter";
 import { PageTimeoutError } from "../core/transport";
-import { chunk } from "../core/util";
+import { chunk, shown } from "../core/util";
 import {
   type EndpointName,
   type Endpoints,
@@ -55,7 +56,14 @@ import {
 import { type RemovedRow, removedRows } from "./removed";
 import { Task } from "./task";
 import type { ExcludePath, ExcludeResult, FieldPath, ScalarKeys, SelectResult } from "./types";
-import { type Condition, type NameLookup, throwIfRemoved, type WhereRoot, whereProxy } from "./where";
+import {
+  type Condition,
+  isCondition,
+  type NameLookup,
+  throwIfRemoved,
+  type WhereRoot,
+  whereProxy,
+} from "./where";
 
 /** IGDB rejects `limit` above 500 (with a 403). */
 export const MAX_LIMIT = 500;
@@ -74,6 +82,25 @@ const SYNC_WAVE = 10;
  */
 export function tooHeavy(error: unknown): boolean {
   return error instanceof PayloadTooLargeError || error instanceof PageTimeoutError;
+}
+
+/**
+ * @internal The request of `limit` rows of this one's answer, after the first `start` of them. The body
+ * ends as `toRequest()` writes it: the order, the limit, the offset. Rows are counted in an order: by
+ * id when the query has none, but for a search, which has its own.
+ */
+export function rowsFrom(request: QueryRequest, start: number, limit: number): QueryRequest {
+  const [end = "", offset = "0"] = /limit \d+;(?: offset (\d+);)?$/.exec(request.body) ?? [];
+  const query = request.body.slice(0, request.body.length - end.length);
+  const ordered = request.hasSearch || /(?:^| )sort \w+ (?:asc|desc); $/.test(query);
+  const skipped = Number(offset) + start;
+  return {
+    ...request,
+    body: `${query}${ordered ? "" : "sort id asc; "}limit ${limit};${skipped > 0 ? ` offset ${skipped};` : ""}`,
+    limit: Math.min(request.limit, limit),
+    maxRows: limit,
+    ...(request.halvable === undefined ? {} : { halvable: limit }),
+  };
 }
 
 export interface ExecuteOptions {
@@ -122,6 +149,11 @@ export interface QueryRequest {
   halvable?: number | undefined;
   /** Rows asked for by their ids: the queries that differ by these ids alone can be sent as one. */
   byIds?: RowsByIds | undefined;
+  /**
+   * Its `limit` is igdb-kit's own: through a proxy that accepts fewer rows at a time (`maxLimit`),
+   * it is read in pages. A `limit` of the caller's is refused, as the proxy means it to be.
+   */
+  inPages?: boolean | undefined;
 }
 
 /** What it takes to ask for rows by id together with those of the queries like this one. */
@@ -192,6 +224,8 @@ export interface QueryState {
    * ids its caller halves.
    */
   halvable?: number | undefined;
+  /** Its `limit` is igdb-kit's own, as that of a `halvable` page is (see `QueryRequest`). */
+  inPages?: boolean | undefined;
 }
 
 export interface SyncOptions extends ExecuteOptions {
@@ -269,23 +303,38 @@ export abstract class Executable<T> implements PromiseLike<T> {
   }
 }
 
+/** Why what a `where()` function returned is no condition, and what to write. */
+function notACondition(got: unknown): string {
+  if (got === undefined)
+    return 'The function given to where() returned nothing: write "return" before the condition, or leave the braces out';
+  if (typeof got === "boolean")
+    return `The function given to where() returned ${got}: compare with a filter, g.rating.gt(80) for g.rating > 80`;
+  return `The function given to where() returned ${shown(got)}, not a condition: ${Array.isArray(got) ? "join its conditions with and() or or()" : "end with a filter, such as g.rating.gte(80)"}`;
+}
+
 /** @internal Checks a field path against the schema; `scalarOnly` for `sort`. */
 export function validatePath(entity: string, path: string, scalarOnly: boolean): void {
+  if (typeof path !== "string") throw new QueryError(`Expected a field of ${entity}, got ${shown(path)}`);
   const segments = path.split(".");
+  const instead = () =>
+    `sort on a field of ${entity} itself, such as "${entities[entity]?.name === 0 ? "name" : "id"}"`;
+  if (scalarOnly && segments.length > 1) throw new QueryError(`IGDB ignores sort on "${path}": ${instead()}`);
   let current = entity;
   segments.forEach((segment, index) => {
     const last = index === segments.length - 1;
     if (segment === "*" && last && !scalarOnly) return;
-    const target = entities[current]?.[segment];
+    const fields = entities[current] ?? {};
+    const target = Object.hasOwn(fields, segment) ? fields[segment] : undefined;
     if (target === undefined) {
       throwIfRemoved(current, segment, path);
-      throw new QueryError(`Unknown field "${path}" on ${entity}: ${current} has no field "${segment}"`);
+      const at = segments.slice(0, index + 1).join(".");
+      throw new QueryError(unknownField(current, at, Object.keys(fields)));
     }
     if (!last) {
       if (target === 0) throw new QueryError(`"${segments.slice(0, index + 1).join(".")}" is not a relation`);
       current = target;
     } else if (scalarOnly && target !== 0) {
-      throw new QueryError(`Cannot sort on relation "${path}", pick one of its fields`);
+      throw new QueryError(`Cannot sort on the relation "${path}": ${instead()}`);
     }
   });
 }
@@ -384,8 +433,9 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   select<P extends string>(
     ...fields: FieldPath<Endpoints[N], P>[]
   ): QueryOf<N, SelectResult<Endpoints[N], P>> {
-    for (const field of fields) validatePath(this.entity, field, false);
-    return this.with({ fields: [...new Set(fields as string[])], exclude: undefined }) as never;
+    const paths = (fields as unknown[]).flat() as string[]; // select(["name", "cover"])
+    for (const path of paths) validatePath(this.entity, path, false);
+    return this.with({ fields: [...new Set(paths)], exclude: undefined }) as never;
   }
 
   /**
@@ -402,10 +452,9 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * ```
    */
   exclude<P extends string>(...fields: ExcludePath<R, P>[]): QueryOf<N, ExcludeResult<R, P>> {
-    for (const field of fields) this.validateExclude(field);
-    return this.with({
-      exclude: [...new Set([...(this.state.exclude ?? []), ...(fields as string[])])],
-    }) as never;
+    const paths = (fields as unknown[]).flat() as string[];
+    for (const path of paths) this.validateExclude(path);
+    return this.with({ exclude: [...new Set([...(this.state.exclude ?? []), ...paths])] }) as never;
   }
 
   private validateExclude(path: string): void {
@@ -452,9 +501,14 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   where(condition: (fields: WhereRoot<N>) => Condition): this;
   where(condition: string | ((fields: WhereRoot<N>) => Condition)): this;
   where(condition: string | ((fields: WhereRoot<N>) => Condition)): this {
+    if (typeof condition !== "string" && typeof condition !== "function")
+      throw new QueryError(`where() takes a function or a text, got ${shown(condition)}`);
+    if (typeof condition === "string" && condition.trim() === "") return this;
     const built =
       typeof condition === "string" ? undefined : condition(whereProxy(this.entity) as WhereRoot<N>);
-    const text = built === undefined ? (condition as string) : built.text;
+    if (typeof condition === "function" && !isCondition(built))
+      throw new QueryError(notACondition(built), { endpoint: this.endpoint });
+    const text = built?.text ?? (condition as string);
     const where = this.state.where ? `(${this.state.where}) & (${text})` : text;
     const lookups = built?.lookups.length
       ? [...(this.state.lookups ?? []), ...built.lookups]
@@ -483,9 +537,9 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * ```
    */
   sort(field: ScalarKeys<Endpoints[N]>, direction: "asc" | "desc" = "asc"): this {
-    if (field.includes("."))
-      throw new QueryError(`IGDB ignores sort on "${field}": sort on a field of ${this.endpoint} itself`);
     validatePath(this.entity, field, true);
+    if (direction !== "asc" && direction !== "desc")
+      throw new QueryError(`sort() takes "asc" or "desc", got ${shown(direction)}`);
     if (this.state.search)
       throw new QueryError("IGDB does not allow sort with search (results are by relevance)");
     return this.with({ sort: { field, direction } });
@@ -515,6 +569,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
       throw new QueryError(`${this.endpoint} does not support search`);
     if (this.state.sort)
       throw new QueryError("IGDB does not allow sort with search (results are by relevance)");
+    if (typeof term !== "string") throw new QueryError(`search() takes a text, got ${shown(term)}`);
     return this.with({ search: term });
   }
 
@@ -527,7 +582,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    */
   limit(count: number): this {
     if (!Number.isInteger(count) || count < 0 || count > MAX_LIMIT) {
-      throw new QueryError(`limit must be an integer between 0 and ${MAX_LIMIT}, got ${count}`);
+      throw new QueryError(`limit must be an integer between 0 and ${MAX_LIMIT}, got ${shown(count)}`);
     }
     return this.with({ limit: count });
   }
@@ -546,7 +601,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * ```
    */
   offset(count: number): this {
-    if (!Number.isInteger(count) || count < 0) throw new QueryError(`offset must be a positive integer`);
+    if (!Number.isInteger(count) || count < 0)
+      throw new QueryError(`offset must be a positive integer, got ${shown(count)}`);
     return this.with({ offset: count });
   }
 
@@ -563,7 +619,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    */
   cache(ttlMs: number | false): this {
     if (ttlMs !== false && (!Number.isFinite(ttlMs) || ttlMs <= 0)) {
-      throw new QueryError(`cache() takes a positive duration in milliseconds or false, got ${ttlMs}`);
+      throw new QueryError(`cache() takes a positive duration in milliseconds or false, got ${shown(ttlMs)}`);
     }
     return this.with({ cacheTtlMs: ttlMs === false ? 0 : ttlMs });
   }
@@ -700,7 +756,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     return new Task(async (execute) => {
       if (!isLinkField(this.endpoint, field)) {
         throw new QueryError(
-          `findBy() needs a relation or an ..._id field of ${this.endpoint}, not ${field}`,
+          `findBy() needs a relation or an ..._id field of ${this.endpoint}, got ${shown(field)}`,
         );
       }
       return findByLink<R>(this as never, field, ids, execute);
@@ -729,7 +785,9 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    */
   linkedBy(field: GameLinkField<Endpoints[N]>): this {
     if (!isGameLinkField(this.endpoint, field)) {
-      throw new QueryError(`linkedBy() needs a field of ${this.endpoint} that points to games, not ${field}`);
+      throw new QueryError(
+        `linkedBy() needs a field of ${this.endpoint} that points to games, got ${shown(field)}`,
+      );
     }
     return this.with({ link: field });
   }
@@ -828,7 +886,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     this.idOrder("iterate()");
     const { pageSize = MAX_LIMIT } = options;
     if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > MAX_LIMIT) {
-      throw new QueryError(`pageSize must be an integer between 1 and ${MAX_LIMIT}, got ${pageSize}`);
+      throw new QueryError(`pageSize must be an integer between 1 and ${MAX_LIMIT}, got ${shown(pageSize)}`);
     }
     yield* this.cursorPages(options);
   }
@@ -1177,6 +1235,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
       expectedRows,
       lookups,
       halvable,
+      inPages,
     } = this.state;
     const lines: string[] = [];
     if (kind === "list" && fields.length) lines.push(`fields ${fields.join(",")};`);
@@ -1209,6 +1268,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
       cacheTtlMs,
       ...(lookups?.length ? { lookups } : {}),
       ...(halvable !== undefined && halvable > 1 && kind === "list" ? { halvable } : {}),
+      ...(inPages || halvable !== undefined ? { inPages: true } : {}),
     };
   }
 
@@ -1308,6 +1368,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     if (this.state.search) throw new QueryError("popular() cannot be combined with search");
     const page = this.rankingPage("popular()");
     const rows = new Query<EndpointName, PopularityRow>(this.runner, "popularity_primitives", {
+      inPages: true,
       fields: ["game_id", "value"],
       where: `popularity_type = ${toId(type)}`,
       sort: { field: "value", direction: "desc" },
@@ -1343,7 +1404,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     if (this.state.sort) throw new QueryError(`${method} returns games in popularity order: remove sort()`);
     const limit = this.state.limit ?? 10;
     if (!Number.isInteger(limit) || limit < 0 || limit > MAX_LIMIT) {
-      throw new QueryError(`limit must be an integer between 0 and ${MAX_LIMIT}, got ${limit}`);
+      throw new QueryError(`limit must be an integer between 0 and ${MAX_LIMIT}, got ${shown(limit)}`);
     }
     return { limit, offset: this.state.offset ?? 0 };
   }
@@ -1389,6 +1450,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     if (this.state.search) throw new QueryError("weightedPopular() cannot be combined with search");
     const page = this.rankingPage("weightedPopular()");
     const rows = new Query<EndpointName, PopularityRow>(this.runner, "popularity_primitives", {
+      inPages: true,
       fields: ["game_id", "popularity_type", "value"],
       sort: { field: "value", direction: "desc" },
       cacheTtlMs: this.state.cacheTtlMs,
@@ -1438,6 +1500,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     const dates = new Query<EndpointName, ReleaseRow>(this.runner, "release_dates", {
       fields: RELEASE_FIELDS,
       sort: { field: "id", direction: "asc" },
+      inPages: true,
     });
     const games = this.with(await this.idsOfNames(execute));
     const entries = await releaseCalendar<R>(
@@ -1758,7 +1821,7 @@ interface SyncSegment<R> {
 
 /** @internal */
 export function toId(id: number): number {
-  if (!Number.isSafeInteger(id) || id < 0) throw new QueryError(`Invalid id: ${id}`);
+  if (!Number.isSafeInteger(id) || id < 0) throw new QueryError(`Invalid id: ${shown(id)}`);
   return id;
 }
 

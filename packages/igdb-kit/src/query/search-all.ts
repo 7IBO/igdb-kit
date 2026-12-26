@@ -1,4 +1,5 @@
 import { PayloadTooLargeError, QueryError } from "../core/errors";
+import { notAmong, shown } from "../core/util";
 import type { Character, Collection, Game, Platform, Theme } from "../generated/schema";
 import { onGame } from "./on-game";
 import { type ExecuteOptions, endpointEntity, MAX_LIMIT, type QueryOf, validatePath } from "./query";
@@ -134,16 +135,18 @@ export async function searchAll(
     alternativeTitles = true,
     where,
   } = options;
+  if (typeof term !== "string") throw new QueryError(`searchAll() takes a text, got ${shown(term)}`);
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT)
-    throw new QueryError(`limit must be an integer between 1 and ${MAX_LIMIT}, got ${limit}`);
-  if (kinds.length === 0 || kinds.some((kind) => !SEARCH_KINDS.includes(kind)))
-    throw new QueryError(`kinds must be some of ${SEARCH_KINDS.join(", ")}, got ${kinds.join(", ")}`);
+    throw new QueryError(`limit must be an integer between 1 and ${MAX_LIMIT}, got ${shown(limit)}`);
+  const wrong = notAmong(SEARCH_KINDS, kinds);
+  if (wrong !== undefined)
+    throw new QueryError(`kinds must be a list of ${SEARCH_KINDS.join(", ")}, got ${wrong}`);
   const types = typeof gameTypes === "number" ? [gameTypes] : gameTypes;
-  if (types !== "all" && (types.length === 0 || !types.every(Number.isSafeInteger)))
+  if (types !== "all" && !(Array.isArray(types) && types.length > 0 && types.every(Number.isSafeInteger)))
     throw new QueryError(`gameTypes must be "all", a game type id or a non-empty list of them`);
   if (!Number.isInteger(maxRows) || maxRows < 1) throw new QueryError(`maxRows must be a positive integer`);
   if (![true, false, "auto"].includes(alternativeTitles))
-    throw new QueryError(`alternativeTitles must be true, false or "auto", got ${alternativeTitles}`);
+    throw new QueryError(`alternativeTitles must be true, false or "auto", got ${shown(alternativeTitles)}`);
   if (where?.game !== undefined && typeof where.game !== "function")
     throw new QueryError(
       `where.game must be a function: where: { game: (g) => g.platforms.named("Switch") }`,

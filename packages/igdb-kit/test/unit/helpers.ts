@@ -159,6 +159,7 @@ export function relationalFake(tables: Record<string, Row[]>) {
     if (where) {
       const code = where
         .replace(/([\w.]+) ~ (\*?)("(?:[^"\\]|\\.)*")(\*?)/g, 'M(r,"$1",$3,"$2$4","$2")')
+        .replace(/([\w.]+) != \(([^)]*)\)/g, '!H(r,"$1",[$2])')
         .replace(/([\w.]+) = \(([^)]*)\)/g, 'H(r,"$1",[$2])')
         .replace(/([\w.]+) = (true|false|\d+)/g, 'H(r,"$1",[$2])')
         .replace(/([\w.]+) (>=|<=|>|<) (-?[\d.]+)/g, 'V(r,"$1").some((v) => v $2 $3)')
@@ -198,7 +199,8 @@ export function relationalFake(tables: Record<string, Row[]>) {
         ...rows.filter((row) => row[by] === undefined),
       ];
     }
-    rows = rows.slice(0, Number(call.body.match(/limit (\d+);/)?.[1] ?? 10));
+    const skipped = Number(call.body.match(/offset (\d+);/)?.[1] ?? 0);
+    rows = rows.slice(skipped, skipped + Number(call.body.match(/limit (\d+);/)?.[1] ?? 10));
     const fields = call.body.match(/fields (.*?);/)?.[1]?.split(",") ?? ["id"];
     return Response.json(rows.map((row) => project(row, fields, endpoint)));
   });

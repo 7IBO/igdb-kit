@@ -418,6 +418,7 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
     popularitySnapshot: (snapshotOptions: PopularitySnapshotOptions = {}) =>
       popularitySnapshot(
         new Query<EndpointName, PopularityRow>(runner, "popularity_primitives", {
+          inPages: true,
           fields: ["game_id", "popularity_type", "value", "calculated_at", "external_popularity_source"],
           sort: { field: "value", direction: "desc" },
         }),

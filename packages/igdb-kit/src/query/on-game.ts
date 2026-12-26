@@ -47,7 +47,10 @@ export function onGame(where: string): string | undefined {
       const last = valueEnd(tokens, i + 2);
       if (last === undefined) return undefined;
       written = (tokens[last] as Token).end;
-      out += `(${name} = null | ${name}${where.slice(end, written)})`;
+      const other = `${name}${where.slice(end, written)}`;
+      // `rating != (80,null)` leaves out the games without a rating too.
+      const rated = tokens.slice(i + 2, last).some((token) => token.text === "null");
+      out += rated ? other : `(${name} = null | ${other})`;
       i = last;
     } else out += name;
   }

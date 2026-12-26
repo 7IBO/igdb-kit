@@ -90,7 +90,7 @@ igdb.games.where((g) => g.platforms.named("PS5", "Switch"));
 igdb.games.where((g) => g.franchises.named("The Witcher"));
 ```
 
-igdb-kit asks IGDB for the id, keeps it for a day, and filters on it. A name that nothing has throws a `NotFoundError`, whose `suggestions` lists close ones.
+igdb-kit asks IGDB for the id, keeps it for a day, and filters on it. The name is a whole one, whatever its capitals and accents. When nothing has it, a `NotFoundError` suggests the closest: `No franchise named "The Witchr". Did you mean "The Witcher"?`
 
 ### Filters made for games
 
@@ -122,6 +122,7 @@ const dates = upcoming.map((r) => r.date && toDate(r.date));
 
 - **Two conditions on the same relation hold for one row.** `and(g.developedBy(908), g.publishedBy(50))` looks for one company that did both, and finds nothing. Send two queries.
 - **A name two relations away is slow.** A filter on `involved_companies.company.name` took from 2 to 27 seconds, when IGDB gives up. `developedBy()` and `named()` look the id up first, then filter on it.
+- **After a relation, `ne()` looks for one that differs.** `g.genres.slug.ne("shooter")` keeps a shooter that has a second genre. To leave shooters out, write `g.genres.none(Genre.Shooter)`.
 - **IGDB filters on whole numbers.** `g.rating.gte(89.5)` throws: filter on 89, then compare the rows.
 
 ## Order and number

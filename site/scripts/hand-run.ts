@@ -59,8 +59,9 @@ export const triedOf = (name: string) => GUIDES[name] ?? EXAMPLES[name.slice(3)]
 /**
  * IGDB without a network: each query gets one row that has every field it asks
  * for, with `any` for the numbers it does not name. Else `rows` are "full" (the
- * first page of a query that takes 500 has them all), "bare" (an id, and no
- * other field), or "none". It refuses an empty list, as IGDB does.
+ * first page of a query that takes 500 has them all, but for the look-up of a
+ * name), "bare" (an id, and no other field), or "none". It refuses an empty
+ * list, as IGDB does.
  */
 export function pretend({ any = 7, rows = "one" }: { any?: number; rows?: string } = {}) {
   const asked: string[] = [];
@@ -78,7 +79,8 @@ export function pretend({ any = 7, rows = "one" }: { any?: number; rows?: string
       if (path.endsWith("/count")) return { count: rows === "none" ? 0 : 1 };
       if (rows === "none") return { result: [] };
       const row = rows === "bare" ? { id: any } : rowFor(path, body, any);
-      if (rows !== "full" || !body.includes("limit 500;")) return { result: [row] };
+      if (rows !== "full" || !body.includes("limit 500;") || body.includes("where name ~"))
+        return { result: [row] };
       const next = /\bid > \d|\boffset [1-9]/.test(body);
       return { result: Array.from({ length: next ? 0 : 500 }, (_, i) => ({ ...row, id: i + 1 })) };
     };

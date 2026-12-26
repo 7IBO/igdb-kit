@@ -61,6 +61,13 @@ describe("onGame()", () => {
     );
     expect(onGame("platforms != [48,6]")).toBe("(game.platforms = null | game.platforms != [48,6])");
     expect(onGame("version_parent != null")).toBe("game.version_parent != null");
+    // Said among the values to leave out, the empty ones are not let in again.
+    expect(onGame("rating_count != (80,null) & rating > 1")).toBe(
+      "game.rating_count != (80,null) & game.rating > 1",
+    );
+    expect(onGame('version_title != ("null")')).toBe(
+      '(game.version_title = null | game.version_title != ("null"))',
+    );
   });
 
   test("says every filter that igdb-kit writes on a game's fields, and those of its relations", () => {

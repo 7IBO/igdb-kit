@@ -442,11 +442,11 @@
     "own": "one by one"
   },
   "fn-duplicateCandidates": {
-    "key": "3e09df3be55e",
+    "key": "8234a2c808fe",
     "sent": [
       {
         "path": "companies",
-        "body": "fields id;\nwhere name ~ \"FromSoftware\";\nlimit 500;"
+        "body": "fields name;\nwhere name ~ \"FromSoftware\" | slug = (\"fromsoftware\",\"fromsoftware--1\",\"fromsoftware--2\") | name ~ \"fr_m__ftw_r_\";\nlimit 500;"
       },
       {
         "path": "games",
@@ -706,7 +706,7 @@
     "apart": true
   },
   "fn-GameFilters.developedBy": {
-    "key": "4d33efecf1cb",
+    "key": "52076bcef068",
     "sent": [
       {
         "path": "companies",
@@ -716,10 +716,11 @@
         "path": "games",
         "body": "fields name;\nwhere involved_companies.company = (1012) & involved_companies.developer = true;\nsort rating_count desc;"
       }
-    ]
+    ],
+    "apart": true
   },
   "fn-GameFilters.publishedBy": {
-    "key": "4b391ee49358",
+    "key": "a5800cdb057b",
     "sent": [
       {
         "path": "companies",

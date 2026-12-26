@@ -65,9 +65,10 @@ const base = { select: ["name"], sort: null, limit: 10, offset: 0, returns: "lis
 test("so does every filter through a linked field, one link away", () => {
   let n = 0;
   const wrong: string[] = [];
+  // The id of a linked row is the link itself: the menu offers no other.
   for (const endpoint of allEndpoints)
     for (const link of fields(endpoint).filter((f) => f.endpoint && !f.deprecated))
-      for (const f of fields(link.endpoint as string).filter((x) => !x.deprecated))
+      for (const f of fields(link.endpoint as string).filter((x) => !x.deprecated && x.name !== "id"))
         for (const op of opsFor(f)) {
           const where = [{ id: 1, field: `${link.name}.${f.name}`, op, values: values(f, op) }];
           const [site, kit] = text({ ...base, endpoint, select: ["id"], where });
