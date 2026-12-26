@@ -342,7 +342,7 @@ function checked(path: string, { kind, target }: Field) {
     if (kind === "timestamp") return dateSeconds(value as DateInput, path);
     if (value === undefined) throw new QueryError(`${path} is compared with undefined: pass a value`);
     const takes = target === undefined ? "takes a plain value" : "takes ids";
-    if (typeof value === "object" && value !== null && !(value instanceof Date)) {
+    if ((typeof value === "object" && value !== null) || typeof value === "function") {
       const row = typeof (value as { id?: unknown }).id === "number";
       throw new QueryError(`${path} ${takes}, got ${shown(value)}${row ? ": pass its id" : ""}`);
     }

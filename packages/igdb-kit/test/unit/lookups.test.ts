@@ -54,6 +54,13 @@ describe("company names in developedBy() and publishedBy()", () => {
     expect(mock.calls[1]?.body).toBe(
       "where involved_companies.company = (908) & involved_companies.developer = true;",
     );
+    // No letter of this one can have an accent.
+    await igdb.games
+      .where((g) => g.developedBy("THQ 3D"))
+      .count()
+      .execute()
+      .catch(() => {});
+    expect(mock.calls[2]?.body).toBe('fields name; where name ~ "THQ 3D"; limit 500;');
     // The name form, which IGDB also accepts, is what the query shows.
     expect(query.toApicalypse()).toBe(
       'where involved_companies.company.name ~ "CD Projekt RED" & involved_companies.developer = true;',
@@ -311,6 +318,25 @@ describe("named() on relations", () => {
       'No game named "Doom". Did you mean "Doom Eternal", "Doom II", "Doom Fan Game" or "Doom Unrated"?',
     );
     expect(mock.calls[1]?.body).toContain("sort total_rating_count desc; limit 500;");
+  });
+
+  test("the closest is first however known the others are, without the far ones, five at most", async () => {
+    const suggested = async (typed: string, ...names: string[]) => {
+      // The last ones are the best known.
+      const games = names.map((name, i) => ({ id: i + 1, name, total_rating_count: i * 100 }));
+      const error = await testClient(relationalFake({ games }).fetch)
+        .games.where((g) => g.parent_game.named(typed))
+        .execute()
+        .catch((e: unknown) => e);
+      return (error as NotFoundError).suggestions;
+    };
+    expect(await suggested("Zelds", "Zelda", "Zeldas Quest")).toEqual(["Zelda", "Zeldas Quest"]);
+    // One letter away, and four.
+    expect(await suggested("The Legend of Zelds", "The Legend of Zelda", "The Legend of Zorro")).toEqual([
+      "The Legend of Zelda",
+    ]);
+    const doom = [1, 2, 3, 4, 5, 6].map((n) => `Doom ${n}`);
+    expect(await suggested("Doom", ...doom)).toEqual(doom.slice(1).reverse());
   });
 
   test("names that match nothing are told in the order of the query, whichever table is read first", async () => {

@@ -1266,7 +1266,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
       cacheTtlMs,
       ...(lookups?.length ? { lookups } : {}),
       ...(halvable !== undefined && halvable > 1 && kind === "list" ? { halvable } : {}),
-      ...((inPages || halvable !== undefined) && kind === "list" ? { inPages: true } : {}),
+      ...(inPages || halvable !== undefined ? { inPages: true } : {}),
     };
   }
 

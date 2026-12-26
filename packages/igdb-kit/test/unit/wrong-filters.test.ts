@@ -84,6 +84,11 @@ describe("a wrong value", () => {
       [(g) => g.name.contains(5), "name.contains() takes a text, got 5"],
       [(g) => g.name.startsWith(undefined), "name.startsWith() takes a text, got undefined"],
       [(g) => g.name.eq({ text: 1 }), "name takes a plain value, got an object"],
+      [(g) => g.rating.gte(() => 90), "rating takes a plain value, got a function"],
+      [
+        (g) => g.first_release_date.gte(() => 1),
+        'Invalid first_release_date: a function. Pass a Date, a "YYYY-MM-DD" string or Unix seconds',
+      ],
       [(g) => g.platforms.any("PS5"), 'platforms takes ids, got the text "PS5": use platforms.named("PS5")'],
       [(g) => g.platforms.any(6, "167"), 'platforms takes ids, got the text "167": pass a number'],
       // A release date has no name to look up.
@@ -107,6 +112,26 @@ describe("a wrong value", () => {
     for (const [filter, message] of cases) expect(where(filter)).toBe(message);
   });
 
+  test("is stopped by every operator, whatever the field", () => {
+    const ordered = ["eq", "ne", "gt", "gte", "lt", "lte", "between", "in", "notIn"];
+    const several = ["any", "all", "none", "exactly"];
+    const cases: [field: string, ops: string[], endpoint?: string][] = [
+      ["rating", ordered],
+      ["rating_count", ordered],
+      ["first_release_date", ordered],
+      ["name", ["eq", "ne", "in", "notIn", "startsWith", "endsWith", "contains"]],
+      ["checksum", ["eq", "ne", "in", "notIn"]],
+      ["cover", ["eq", "ne", "in", "notIn"]],
+      ["genres", several],
+      ["akas", several, "characters"],
+    ];
+    for (const [field, ops, endpoint] of cases)
+      for (const op of ops)
+        expect(`${op}: ${where((e: Any) => e[field][op](undefined), endpoint)}`).toMatch(
+          /^\w+: (?!where).*\bundefined\b/,
+        );
+  });
+
   test("null is an empty field, and a list is its values", () => {
     expect(where((g: Any) => g.version_parent.eq(null))).toBe("where version_parent = null;");
     expect(where((g: Any) => g.platforms.any([167, 6]))).toBe("where platforms = (167,6);");
@@ -114,6 +139,7 @@ describe("a wrong value", () => {
     expect(where((g: Any) => g.developedBy([70, 908]))).toBe(
       "where involved_companies.company = (70,908) & involved_companies.developer = true;",
     );
+    expect(where((g: Any) => g.publishedBy(" Sega "))).toContain('company.name ~ "Sega" &');
     expect(where((g: Any) => g.genres.named(["RPG", " Shooter "]))).toBe(
       'where (genres.name ~ "RPG" | genres.name ~ "Shooter");',
     );

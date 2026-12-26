@@ -6,9 +6,11 @@ const LONGEST = 100;
 /** Mistakes forgiven at most, however long the text. */
 const MOST = 4;
 
-/** Mistakes forgiven in a text: one in four letters, and one in a short word. */
-export const forgiven = (text: string): number =>
-  Math.min(MOST, Math.max(1, Math.floor([...text].length / 4)));
+/** Mistakes forgiven in a text: one in four letters, one in a short word, none in a letter alone. */
+export function forgiven(text: string): number {
+  const letters = [...text].length;
+  return letters < 2 ? 0 : Math.min(MOST, Math.max(1, Math.floor(letters / 4)));
+}
 
 /**
  * How many letters to add, leave out, replace or swap with the next one to turn a text into the
@@ -75,7 +77,6 @@ const bare = (field: string) => field.toLowerCase().replace(/[^a-z0-9]/g, "");
 /** The field that one that does not exist was meant for: a typing mistake, other capitals, a part of its name. */
 function fieldMeant(field: string, fields: readonly string[]): string | undefined {
   const typed = bare(field);
-  if (typed === "") return undefined;
   const most = forgiven(typed);
   let near: string | undefined;
   let least = most + 1;

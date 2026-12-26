@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { createIGDB, ExternalGameSource, LocalLimiter, type NotFoundError, PopularityType } from "../../src";
+import {
+  createIGDB,
+  ExternalGameSource,
+  LocalLimiter,
+  type NotFoundError,
+  PopularityType,
+  QueryError,
+} from "../../src";
+import { Batcher } from "../../src/batch/batcher";
 import { igdbProxy } from "../../src/proxy";
 import { type QueryRequest, rowsFrom } from "../../src/query/query";
 import { relationalFake, testClient } from "./helpers";
@@ -164,6 +172,18 @@ describe("a proxy that accepts fewer rows at a time than IGDB", () => {
     expect(sent).toHaveLength(requests);
   });
 
+  test("rows asked for by id go together, with those asked for one by one", async () => {
+    const { igdb, sent } = through(50);
+    await igdb.games.select("name").findByIds(ids);
+    sent.length = 0;
+    const games = igdb.games.select("slug");
+    const [many, one] = await Promise.all([games.findByIds(ids), games.findById(3)]);
+    expect(many).toHaveLength(GAMES);
+    expect(one).toEqual({ id: 3, slug: "game-3" });
+    // Three pages in one request, one of them with the row asked for alone.
+    expect(sent.map((body) => body.match(/limit \d+;/g))).toEqual([["limit 50;", "limit 50;", "limit 31;"]]);
+  });
+
   test("a proxy that accepts no row fails rather than ask forever", async () => {
     const { igdb, refused } = through(0);
     const calls = [igdb.games.findByIds([1, 2]), igdb.games.findById(1), igdb.games.findByIds([1])];
@@ -178,6 +198,70 @@ describe("a proxy that accepts fewer rows at a time than IGDB", () => {
     const reading = all(igdb.games.select("name").iterate({ signal: controller.signal }));
     await expect(reading).rejects.toThrow("gone");
     expect(sent).toHaveLength(1);
+  });
+});
+
+describe("a query read in pages", () => {
+  const request = (endpoint: "games" | "covers", limit: number): QueryRequest => ({
+    endpoint,
+    path: endpoint,
+    kind: "list",
+    hasSearch: false,
+    fields: [],
+    limit,
+    body: `limit ${limit};`,
+    inPages: true,
+  });
+  const refusal = (limit: number, most: number) => {
+    const cause = `limit ${limit} is above this proxy's maximum of ${most}`;
+    return new QueryError(cause, { status: 400, details: [{ title: "Bad Request", status: 400, cause }] });
+  };
+
+  /** Reads 500 of `count` rows from a proxy that accepts `most` at a time. */
+  async function read(count: number, most: number) {
+    const sent: string[] = [];
+    const batcher = new Batcher(
+      async (_path, body) => {
+        const [, limit, offset] = (/limit (\d+);(?: offset (\d+);)?$/.exec(body) ?? []).map(Number);
+        if (Number(limit) > most) throw refusal(Number(limit), most);
+        sent.push(body);
+        const start = offset || 0;
+        const page = Math.max(0, Math.min(Number(limit), count - start));
+        return { data: rows(page, () => ({})).map(({ id }) => start + id), total: count };
+      },
+      { autoBatch: false },
+    );
+    return { ...(await batcher.run(request("games", 500))), requests: sent.length };
+  }
+  const first = (count: number) => Array.from({ length: count }, (_, i) => i + 1);
+
+  test("holds the rows asked for and no more, with the total of them all", async () => {
+    expect(await read(600, 70)).toEqual({ data: first(500), total: 600, requests: 8 });
+    expect(await read(500, 100)).toEqual({ data: first(500), total: 500, requests: 5 });
+  });
+
+  test("ends with a page that is not full", async () => {
+    expect(await read(30, 70)).toEqual({ data: first(30), total: 30, requests: 1 });
+    expect(await read(0, 70)).toEqual({ data: [], total: 0, requests: 1 });
+  });
+
+  test("is not one that failed for another reason", async () => {
+    const paths: string[] = [];
+    const batcher = new Batcher(
+      async (path) => {
+        paths.push(path);
+        if (path === "games") throw refusal(500, 0);
+        await Bun.sleep(5);
+        throw new QueryError("no such endpoint", { status: 404 });
+      },
+      { autoBatch: false },
+    );
+    const answers = await Promise.allSettled([
+      batcher.run(request("games", 500)),
+      batcher.run(request("covers", 500)),
+    ]);
+    expect(answers[1]).toMatchObject({ status: "rejected", reason: { status: 404 } });
+    expect(paths.filter((path) => path === "covers")).toHaveLength(1);
   });
 });
 

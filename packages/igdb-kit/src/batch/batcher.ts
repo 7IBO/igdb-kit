@@ -255,7 +255,7 @@ export class Batcher {
       return await this.transport(...sent);
     } catch (error) {
       const accepted = limitRefused(error);
-      if (accepted !== undefined) this.maxRows = Math.max(1, Math.min(this.maxRows, accepted));
+      if (accepted !== undefined) this.maxRows = Math.max(1, accepted);
       throw error;
     }
   }

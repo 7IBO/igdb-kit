@@ -29,8 +29,8 @@ describe("typing mistakes", () => {
   });
 
   test("one in four letters is forgiven, one in a short word, four at most", () => {
-    expect(["", "ps4", "zelda", "metroidd", "nintendo switch", "a".repeat(80)].map(forgiven)).toEqual([
-      1, 1, 1, 2, 3, 4,
+    expect(["", "x", "xy", "zelda", "metroidd", "nintendo switch", "a".repeat(80)].map(forgiven)).toEqual([
+      0, 0, 1, 1, 2, 3, 4,
     ]);
   });
 });
@@ -65,7 +65,13 @@ describe("the field meant", () => {
     expect(meant("firstReleaseDate")).toBe("first_release_date");
     expect(meant("release")).toBe("release_dates");
     expect(meant("languages")).toBe("language_supports");
+    expect(meant("mode")).toBe("game_modes");
+    expect(meant("GENRES")).toBe("genres");
     expect(meant("hltb")).toBeUndefined();
+  });
+
+  test("is the first of two as near", () => {
+    expect(unknownField("Game", "nace", ["nave", "name"])).toEndWith('Did you mean "nave"?');
   });
 
   test("is said with the path to write", () => {
@@ -77,8 +83,11 @@ describe("the field meant", () => {
   });
 
   test("is not guessed", () => {
-    for (const field of ["", "__", "toString", "constructor", "price", "xy"])
+    for (const field of ["", "__", "toString", "constructor", "price", "xy", "re", "ode"])
       expect([field, meant(field)]).toEqual([field, undefined]);
+    // A release date has fields of one letter: "y", "m", "d".
+    for (const field of ["", "-", "x"])
+      expect([field, meant(field, "ReleaseDate")]).toEqual([field, undefined]);
   });
 });
 
