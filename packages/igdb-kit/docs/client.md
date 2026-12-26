@@ -65,7 +65,7 @@ try {
 }
 ```
 
-Too many requests, a failure of IGDB's servers or of the network: igdb-kit sends the request again for 30 seconds, then throws. The other errors reach you at once.
+Too many requests, a failure of IGDB's servers or of the network: igdb-kit sends the request again for 30 seconds, then throws. The other errors reach you at once, except for a filter that IGDB fails on each time: igdb-kit takes about 10 seconds to make sure that IGDB is not down.
 
 | Error | When |
 |---|---|

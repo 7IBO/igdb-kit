@@ -13,6 +13,7 @@ import {
   apicalypseError,
   type Call,
   endpointTimedOut,
+  fastPauses,
   isProbe,
   mockFetch,
   noAnswer,
@@ -229,24 +230,28 @@ describe("when IGDB is up but too slow for a page", () => {
   });
 });
 
-describe("when IGDB fails on a query with a 500 of its own", () => {
-  const failed = () => apicalypseError(500, "Internal Server Error", "Unexpected Server Error");
-  const oneRow = () => Response.json([{ id: 1 }]);
-  /** The platforms given as texts, which igdb-kit does not see in a filter written as a text. */
-  const wrong = (igdb: IGDBClient) => igdb.games.select("name").where('platforms = ("167")').limit(3);
-  const said = (error: unknown) => (error as Error).message;
-  const REASON =
-    "IGDB answers others and fails on this one each time (500 Unexpected Server Error). " +
-    "A text in a list of numbers does that, or a list on a decimal field";
-  /** What left, in order: the query, or one row of its table. */
-  const sent = (calls: Call[]) => calls.map((call) => (isProbe(call) ? "one row" : "query"));
-  /** IGDB giving these answers in turn, then the last one for ever. */
-  const inTurn = (...answers: (() => Response)[]) =>
-    mockFetch(() =>
-      (answers.length > 1 ? (answers.shift() as () => Response) : (answers[0] as () => Response))(),
-    );
+const failed = () => apicalypseError(500, "Internal Server Error", "Unexpected Server Error");
+const oneRow = () => Response.json([{ id: 1 }]);
+const found = () => Response.json([{ id: 7, name: "Found" }]);
+/** The platforms given as texts, which igdb-kit does not see in a filter written as a text. */
+const wrong = (igdb: IGDBClient) => igdb.games.select("name").where('platforms = ("167")').limit(3);
+const said = (error: unknown) => (error as Error).message;
+const REASON =
+  "IGDB answers others and fails on this one each time (500 Unexpected Server Error). " +
+  "Look for a text in a list of numbers, or a list on a decimal field";
+const FAILED = "IGDB server error 500 on games: Internal Server Error: Unexpected Server Error";
+/** What left, in order: the query, or one row of its table. */
+const sent = (calls: Call[]) => calls.map((call) => (isProbe(call) ? "row" : "query")).join(" ");
+/** IGDB giving these answers in turn, then the last one for ever. */
+const inTurn = (...answers: (() => Response | Promise<Response>)[]) =>
+  mockFetch(() =>
+    (answers.length > 1 ? (answers.shift() as () => Response) : (answers[0] as () => Response))(),
+  );
 
-  test("the query is refused at its third failure, one row being answered after each", async () => {
+describe("when IGDB fails on a query with a 500 of its own", () => {
+  fastPauses();
+
+  test("the query is refused at its sixth failure in a row, IGDB answering one row in between", async () => {
     const mock = mockFetch((call) => (isProbe(call) ? oneRow() : failed()));
     const error = await wrong(testClient(mock.fetch)).catch((e) => e);
     expect(error).toBeInstanceOf(QueryError);
@@ -257,30 +262,70 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
       query: 'fields name; where platforms = ("167"); limit 3;',
       details: [{ title: "Internal Server Error", status: 500, cause: "Unexpected Server Error" }],
     });
-    expect(sent(mock.calls)).toEqual(["query", "one row", "query", "one row", "query", "one row"]);
+    expect(sent(mock.calls)).toBe("query query row query row query row query row query");
     expect(new Set(paths(mock.calls))).toEqual(new Set(["games"]));
   });
 
-  test("a query that fails on some of IGDB's servers only is answered", async () => {
-    const mock = inTurn(failed, oneRow, failed, oneRow, () => Response.json([{ id: 7, name: "Found" }]));
-    expect(await wrong(testClient(mock.fetch))).toEqual([{ id: 7, name: "Found" }]);
-    expect(sent(mock.calls)).toEqual(["query", "one row", "query", "one row", "query"]);
+  test("the pauses grow, so that a part of IGDB has ten seconds or so to come back", async () => {
+    random.mockReturnValue(0.5);
+    try {
+      const pauses: number[] = [];
+      const hooks = { onRetry: ({ delayMs }: { delayMs: number }) => pauses.push(delayMs) };
+      const client = (mock: { fetch: typeof fetch }) =>
+        testClient(mock.fetch, { hooks, retryTimeoutMs: undefined });
+      const never = mockFetch((call) => (isProbe(call) ? oneRow() : failed()));
+      await expect(wrong(client(never)).execute()).rejects.toBeInstanceOf(QueryError);
+      expect(pauses).toEqual([400, 700, 1_300, 2_500, 4_900]);
+      // Its search alone is down for a while.
+      const back = inTurn(failed, failed, oneRow, failed, oneRow, failed, oneRow, failed, oneRow, found);
+      expect(await wrong(client(back))).toEqual([{ id: 7, name: "Found" }]);
+    } finally {
+      random.mockReturnValue(0);
+    }
   });
 
-  test("one row that fails too is an outage, and the failures before it no longer count", async () => {
-    const mock = inTurn(
-      ...[failed, oneRow, failed, oneRow, failed, failed, oneRow, failed, oneRow, failed, oneRow],
-    );
-    await expect(wrong(testClient(mock.fetch)).execute()).rejects.toBeInstanceOf(QueryError);
-    const once = ["query", "one row"] as const;
-    expect(sent(mock.calls)).toEqual([...once, ...once, ...once, "one row", ...once, ...once]);
+  test("one row that fails too is an outage: the query is sent again until IGDB is back", async () => {
+    const rowFails: Record<string, () => Response | Promise<Response>> = {
+      "a 500 of its own": failed,
+      "too long to answer": () => apicalypseError(408, "Request Timeout"),
+      "a status of a gateway": () => new Response("", { status: 522 }),
+      "an answer that is no list": () => Response.json({ message: "Service Unavailable" }),
+      "no connection": () => Promise.reject(new TypeError("fetch failed")),
+    };
+    for (const fails of Object.values(rowFails)) {
+      const mock = inTurn(failed, failed, fails, ...Array.from({ length: 8 }, () => failed), found);
+      expect(await wrong(testClient(mock.fetch))).toEqual([{ id: 7, name: "Found" }]);
+      expect(sent(mock.calls)).toBe(`query query row${" query".repeat(9)}`);
+    }
   });
 
-  test("one row that has to wait its turn is no outage", async () => {
+  test("one row that has to wait its turn, or for a token, is no outage", async () => {
     const wait = () => apicalypseError(429, "Too Many Requests");
-    const mock = inTurn(failed, oneRow, failed, oneRow, failed, wait, oneRow);
-    await expect(wrong(testClient(mock.fetch)).execute()).rejects.toBeInstanceOf(QueryError);
-    expect(mock.calls).toHaveLength(7);
+    const refused = () => Response.json({ message: "Authorization Failure" }, { status: 401 });
+    for (const [later, ...twitch] of [[wait], [refused], [refused, 200, 503]] as const) {
+      const mock = inTurn(
+        failed,
+        failed,
+        later,
+        oneRow,
+        failed,
+        oneRow,
+        failed,
+        oneRow,
+        failed,
+        oneRow,
+        failed,
+      );
+      // Twitch's own failure, as it is asked for another token, is not IGDB's either.
+      const statuses: number[] = [...twitch];
+      const fetch = (async (url, init) =>
+        String(url).startsWith("https://id.twitch.tv") && statuses.shift() === 503
+          ? new Response("", { status: 503 })
+          : mock.fetch(url, init)) as typeof mock.fetch;
+      await expect(wrong(testClient(fetch)).execute()).rejects.toBeInstanceOf(QueryError);
+      expect(statuses).toEqual([]);
+      expect(sent(mock.calls)).toBe("query query row row query row query row query row query");
+    }
   });
 
   test("a query fails like any other while IGDB fails on all of them", async () => {
@@ -288,64 +333,153 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
     const error = await wrong(testClient(mock.fetch, { retryTimeoutMs: 350 })).catch((e) => e);
     expect(error).toBeInstanceOf(NetworkError);
     expect(error).toMatchObject({ status: 500, timedOut: false, endpoint: "games" });
-    expect(said(error)).toBe(
-      "IGDB server error 500 on games: Internal Server Error: Unexpected Server Error",
-    );
-    expect(sent(mock.calls)).toEqual(["query", "one row", "one row", "one row"]);
-    // Without a budget, one row is not asked for either.
-    mock.calls.length = 0;
-    const once = await wrong(testClient(mock.fetch, { retryTimeoutMs: 0 })).catch((e) => e);
-    expect(once).toBeInstanceOf(NetworkError);
-    expect(mock.calls).toHaveLength(1);
+    expect(said(error)).toBe(FAILED);
+    expect(sent(mock.calls)).toStartWith("query query row query query");
+  });
+
+  test("without the time to tell, the error names both causes", async () => {
+    const mock = mockFetch((call) => (isProbe(call) ? oneRow() : failed()));
+    for (const retryTimeoutMs of [0, 115]) {
+      const error = await wrong(testClient(mock.fetch, { retryTimeoutMs })).catch((e) => e);
+      expect(error).toBeInstanceOf(NetworkError);
+      expect(said(error)).toBe(
+        `${FAILED}. IGDB is down, or the query holds a value it cannot read: a text in a list of numbers, or a ` +
+          "list on a decimal field",
+      );
+    }
+  });
+
+  test("the error is the query's, not the one of the row asked in its place", async () => {
+    // IGDB gives up on the row after 27 seconds, or a gateway answers for it, and no time is left.
+    const late = (answer: Response) => async () => {
+      await Bun.sleep(150);
+      return answer;
+    };
+    for (const row of [
+      late(apicalypseError(408, "Request Timeout")),
+      late(Response.json({ message: "Try later" })),
+    ]) {
+      const mock = inTurn(failed, failed, row, failed);
+      const error = await wrong(testClient(mock.fetch, { retryTimeoutMs: 140 })).catch((e) => e);
+      expect(error).toBeInstanceOf(NetworkError);
+      expect(said(error)).toBe(FAILED);
+      expect(sent(mock.calls)).toBe("query query row");
+    }
   });
 
   test("a 500 that is not IGDB's own says nothing of the query, which is sent again", async () => {
-    const mock = inTurn(
-      () => Response.json({ message: "Internal server error" }, { status: 500 }),
-      () => new Response("<h1>Error</h1>", { status: 500 }),
-      () => Response.json([]),
-    );
+    const gateway = () => Response.json({ message: "Internal server error" }, { status: 500 });
+    const html = () => new Response("<h1>Error</h1>", { status: 500 });
+    const mock = inTurn(gateway, html, gateway, html, gateway, html, gateway, () => Response.json([]));
     expect(await wrong(testClient(mock.fetch))).toEqual([]);
-    expect(sent(mock.calls)).toEqual(["query", "query", "query"]);
+    expect(sent(mock.calls)).toBe(`query${" query".repeat(7)}`);
   });
 
   test("a count asks for one row of its table", async () => {
     const mock = mockFetch((call) => (isProbe(call) ? oneRow() : failed()));
     const count = testClient(mock.fetch).games.where("rating = (80,90)").count();
     await expect((async () => await count)()).rejects.toThrow(`Invalid query on games/count: ${REASON}`);
-    expect(paths(mock.calls).slice(0, 2)).toEqual(["games/count", "games"]);
+    expect(paths(mock.calls).slice(0, 3)).toEqual(["games/count", "games/count", "games"]);
   });
 
-  test("in a batch, the other queries leave without it at its first failure", async () => {
+  test("a batch is cut in halves at its third failure, then the query alone is given its six", async () => {
     const mock = mockFetch((call) => {
       if (isProbe(call)) return oneRow();
       return call.body.includes('("167")') ? failed() : Response.json(idsIn(call).map((id) => ({ id })));
     });
-    const igdb = testClient(mock.fetch, { batchWindowMs: 20 });
+    const igdb = testClient(mock.fetch, { batchWindowMs: 400 });
+    let left = 0;
     const [error, ...rows] = await Promise.all([
       wrong(igdb).catch((e) => e),
-      ...range(1, 7).map((id) => igdb.platforms.where(`id = ${id}`)),
+      ...range(1, 7).map(async (id) => {
+        const found = await igdb.platforms.where(`id = ${id}`);
+        left = Math.max(left, mock.calls.length);
+        return found;
+      }),
     ]);
     expect(said(error)).toBe(`Invalid query on games: ${REASON}`);
     expect(rows).toEqual(range(1, 7).map((id) => [{ id }]));
-    // Eight, four, two, then alone: only there does it need three failures.
     const blocks = mock.calls
       .filter((call) => call.body.includes('("167")'))
       .map((call) => call.body.split("\n").length);
-    expect(blocks).toEqual([8, 4, 2, 1, 1, 1]);
-    expect(mock.calls.filter(isProbe)).toHaveLength(6);
+    expect(blocks).toEqual([8, 8, 8, 4, 2, 1, 1, 1, 1, 1, 1]);
+    // The others are answered as soon as they leave without it.
+    expect(left).toBeLessThanOrEqual(11);
+  });
+
+  test("a page that goes on, in a batch with a query that IGDB cannot read, does not clear it", async () => {
+    const mock = mockFetch((call) => {
+      if (isProbe(call)) return oneRow();
+      return call.body.includes('("167")') ? failed() : Response.json([{ id: 501 }]);
+    });
+    const igdb = testClient(mock.fetch, { batchWindowMs: 400 });
+    const page = igdb.games.where("id > 500").with({ proven: true });
+    const [error, rows] = await Promise.all([wrong(igdb).catch((e) => e), page]);
+    expect(said(error)).toBe(`Invalid query on games: ${REASON}`);
+    expect(rows).toEqual([{ id: 501 }]);
+    expect(paths(mock.calls)[0]).toBe("multiquery");
+  });
+
+  test("a multiquery written by hand is given six too: nobody cuts it in halves", async () => {
+    const mock = mockFetch(oneRow, failed);
+    const body = 'query games "a" { fields name; where platforms = ("167"); };';
+    await expect(testClient(mock.fetch).raw("multiquery", body)).rejects.toThrow(
+      `Invalid query on multiquery: ${REASON}`,
+    );
+    expect(sent(mock.calls)).toBe("query query row query row query row query row query");
   });
 
   test("a page of igdb-kit's own is refused whole, not read in halves", async () => {
     const mock = mockFetch((call) => (isProbe(call) ? oneRow() : failed()));
     const pages = testClient(mock.fetch).games.where('tags = ("1")').findByIds(range(1, 400));
     await expect(pages.execute()).rejects.toBeInstanceOf(QueryError);
-    expect(mock.calls.filter((call) => !isProbe(call)).map((call) => idsIn(call).length)).toEqual([
-      400, 400, 400,
-    ]);
+    expect(mock.calls.filter((call) => !isProbe(call)).map((call) => idsIn(call).length)).toEqual(
+      Array.from({ length: 6 }, () => 400),
+    );
   });
 
-  test("credentials refused meanwhile are an AuthError, and a limit too low a RateLimitError", async () => {
+  test("a long reading is never given up for a query that IGDB has answered so far", async () => {
+    const rows = (call: Call) => {
+      const [, after = "-1"] = call.body.match(/id > (-?\d+)/) ?? [];
+      const [, limit = "10"] = call.body.match(/limit (\d+)/) ?? [];
+      const [, offset = "0"] = call.body.match(/offset (\d+)/) ?? [];
+      const listed = idsIn(call);
+      const ids = listed.length > 0 ? listed : range(Math.max(1, Number(after) + 1), 1_200);
+      return ids.slice(Number(offset), Number(offset) + Number(limit)).map((id) => ({ id }));
+    };
+    const readings: Record<string, (igdb: IGDBClient) => AsyncIterable<{ id: number }[] | { id: number }>> = {
+      "iterate()": (igdb) => igdb.games.iterate(),
+      "sync()": (igdb) => igdb.games.sync(),
+      "sync({ ids })": (igdb) => igdb.games.sync({ ids: range(1, 1_200) }),
+    };
+    for (const read of Object.values(readings)) {
+      let failures = 0;
+      const mock = mockFetch((call) => {
+        if (isProbe(call)) return oneRow();
+        if (call.url.endsWith("/count")) return Response.json({ count: 1_200 });
+        const page = rows(call);
+        return page.some(({ id }) => id > 1_000) && failures++ < 9 ? failed() : Response.json(page);
+      });
+      const ids: number[] = [];
+      for await (const some of read(testClient(mock.fetch))) ids.push(...[some].flat().map(({ id }) => id));
+      expect(ids).toEqual(range(1, 1_200));
+      expect(failures).toBeGreaterThan(9);
+      expect(mock.calls.filter(isProbe)).toHaveLength(0);
+      // Its first page is judged as any query.
+      const first = mockFetch((call) => {
+        if (call.url.endsWith("/count")) return Response.json({ count: 1_200 });
+        return isProbe(call) ? oneRow() : failed();
+      });
+      const never = async () => {
+        for await (const _ of read(testClient(first.fetch)));
+      };
+      await expect(never()).rejects.toBeInstanceOf(QueryError);
+    }
+  });
+});
+
+describe("another refusal while the query is in doubt", () => {
+  test("credentials refused are an AuthError, and too many requests a RateLimitError", async () => {
     const refused = () => Response.json({ message: "Authorization Failure" }, { status: 401 });
     const tokens = testClient(inTurn(failed, refused).fetch);
     await expect(wrong(tokens).execute()).rejects.toBeInstanceOf(AuthError);

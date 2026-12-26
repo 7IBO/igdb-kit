@@ -131,7 +131,7 @@ export class QueryTimeoutError extends IGDBError {
  */
 export class NetworkError extends IGDBError {
   override name = "NetworkError";
-  /** The last attempt got no answer within `attemptTimeoutMs`, the proxy's own through `proxyUrl`. */
+  /** The last attempt got no answer within `attemptTimeoutMs`, of this client or of the proxy's. */
   readonly timedOut: boolean;
 
   constructor(message: string, options: IGDBErrorOptions & { timedOut?: boolean | undefined } = {}) {

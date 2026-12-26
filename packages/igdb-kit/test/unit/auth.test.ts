@@ -273,7 +273,7 @@ describe("tokens", () => {
   };
 
   test("a silent Twitch is given up for as long as IGDB is, then the request fails", async () => {
-    const random = spyOn(Math, "random").mockReturnValue(0); // no wait between tries
+    const random = spyOn(Math, "random").mockReturnValue(0.02); // pauses of 10 ms, then 20 and 40
     try {
       const options = { attemptTimeoutMs: 100, retryTimeoutMs: 170 };
       const back = silentTwitch(1);
@@ -286,7 +286,7 @@ describe("tokens", () => {
       expect(error).toBeInstanceOf(NetworkError);
       expect(error).toMatchObject({ endpoint: "games", query: "limit 1;" });
       expect((error as Error).message).toStartWith("Could not obtain a Twitch token: ");
-      // 100 ms, then the 170 ms of the budget: two more tries start in them.
+      // 100 ms, then the 170 ms of the budget: two more tries start in them, after 10 ms and 20.
       expect(gone.asked).toHaveLength(3);
       // Without a budget, one.
       const once = silentTwitch(Number.POSITIVE_INFINITY);
@@ -341,6 +341,112 @@ describe("tokens", () => {
     } finally {
       random.mockRestore();
     }
+  });
+
+  test("a token that another process stores during the pause is taken, with or without a lock", async () => {
+    const random = spyOn(Math, "random").mockReturnValue(0.2); // a pause of 100 ms
+    try {
+      let held = false;
+      const lock = async () => {
+        if (held) return null;
+        held = true;
+        return async () => {
+          held = false;
+        };
+      };
+      for (const locked of [{}, { lock }]) {
+        const { fetch, calls } = twitch(() => (calls.tokens > 2 ? 200 : 503));
+        const tokenStore = { ...memoryTokenStore(), ...locked };
+        const query = async (startMs: number) => {
+          await Bun.sleep(startMs);
+          return testClient(fetch, { tokenStore }).games.limit(1);
+        };
+        // Twitch fails for both. The second asks for a token once the first has one.
+        expect(await Promise.all([query(0), query(30)])).toEqual([[{ id: 1 }], [{ id: 1 }]]);
+        expect(calls.tokens).toBe(3);
+        expect(held).toBe(false);
+      }
+      // The same for a query that comes during the pause, after one that has given up.
+      for (const locked of [{}, { lock }]) {
+        const { fetch, calls } = twitch(() => (calls.tokens > 1 ? 200 : 503));
+        const tokenStore = { ...memoryTokenStore(), ...locked };
+        const here = testClient(fetch, { tokenStore, retryTimeoutMs: 1 });
+        await expect(here.games.limit(1).execute()).rejects.toBeInstanceOf(NetworkError);
+        const later = here.games.limit(1).execute();
+        const elsewhere = testClient(fetch, { tokenStore }).games.limit(1).execute();
+        expect(await Promise.all([later, elsewhere])).toEqual([[{ id: 1 }], [{ id: 1 }]]);
+        expect(calls.tokens).toBe(2);
+      }
+    } finally {
+      random.mockRestore();
+    }
+  });
+
+  test("a store that fails is read again after a pause of the request's own", async () => {
+    const random = spyOn(Math, "random").mockReturnValue(0); // pauses of 100 ms
+    try {
+      let reads = 0;
+      const tokenStore = {
+        ...memoryTokenStore(),
+        get: async () => {
+          reads++;
+          throw new NetworkError("the store is down");
+        },
+      };
+      const igdb = testClient(twitch(() => 200).fetch, { tokenStore, retryTimeoutMs: 350 });
+      await expect(igdb.games.limit(1).execute()).rejects.toThrow("the store is down");
+      expect(reads).toBeGreaterThan(2);
+      expect(reads).toBeLessThan(6);
+    } finally {
+      random.mockRestore();
+    }
+  });
+
+  test("an abort ends the wait for a token, and the pause between two tries", async () => {
+    const random = spyOn(Math, "random").mockReturnValue(0.99); // a pause of 500 ms
+    try {
+      for (const fetch of [silentTwitch(1).fetch, twitch(() => 503).fetch]) {
+        const controller = new AbortController();
+        const start = Date.now();
+        const answer = testClient(fetch).raw("games", "limit 1;", { signal: controller.signal });
+        setTimeout(() => controller.abort(new Error("stop")), 30);
+        await expect(answer).rejects.toThrow("stop");
+        expect(Date.now() - start).toBeLessThan(200);
+      }
+    } finally {
+      random.mockRestore();
+    }
+  });
+
+  test("a signal keeps nothing of the requests it was given to", async () => {
+    const random = spyOn(Math, "random").mockReturnValue(0.02);
+    try {
+      const { signal } = new AbortController();
+      const added = spyOn(signal, "addEventListener");
+      const removed = spyOn(signal, "removeEventListener");
+      const { fetch, calls } = twitch(() => (calls.tokens > 3 ? 200 : 503));
+      const igdb = testClient(fetch);
+      await igdb.raw("games", "limit 1;", { signal });
+      expect(calls.tokens).toBe(4);
+      expect(added.mock.calls.length).toBeGreaterThan(4);
+      expect(removed.mock.calls).toHaveLength(added.mock.calls.length);
+    } finally {
+      random.mockRestore();
+    }
+  });
+
+  test("the lock is given back when Twitch fails", async () => {
+    let held = 0;
+    const lock = async () => {
+      held++;
+      return async () => {
+        held--;
+      };
+    };
+    const tokenStore = { ...memoryTokenStore(), lock };
+    const igdb = testClient(twitch(() => 503).fetch, { tokenStore, retryTimeoutMs: 1 });
+    await expect(igdb.games.limit(1).execute()).rejects.toBeInstanceOf(NetworkError);
+    expect(held).toBe(0);
   });
 
   test("the pause between two tries stops growing, so that Twitch is found again soon", async () => {

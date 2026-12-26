@@ -1,4 +1,4 @@
-import { Batcher, type BatcherOptions } from "./batch/batcher";
+import { Batcher, type BatcherOptions, cutAfter } from "./batch/batcher";
 import { type CacheStore, cacheKey, memoryCache, parseResponse, readCache, serializeResponse } from "./cache";
 import { TokenProvider, type TokenStore } from "./core/auth";
 import { AuthError, IGDBError, QueryError } from "./core/errors";
@@ -57,7 +57,8 @@ interface CommonClientOptions extends BatcherOptions {
   /**
    * Timeout of one HTTP attempt, reading the response included. Default 45 s: IGDB gives up on a
    * query after 29 s, and a large response takes time to download. When nothing answers at all, a
-   * request then fails after about 90 s. Twitch has 10 s at most to give a token.
+   * request then fails after about 90 s, or 45 through `proxyUrl`, where an attempt that gets no
+   * answer in time is not sent again. Twitch has 10 s at most to give a token.
    */
   attemptTimeoutMs?: number | undefined;
   /**
@@ -455,8 +456,8 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
     [forwardKey]: ((path, body, { cacheTtlMs = 0, signal }) =>
       // One row is how the client of a browser asks whether IGDB is up: a cache would say it is.
       cached(path, body, body === ONE_ROW ? 0 : cacheTtlMs, signal, () =>
-        // The client of the browser sends a refused multiquery again in halves.
-        transport.send(path, body, { signal, halves: path === "multiquery" }),
+        // The client of the browser sends a refused batch again in halves.
+        transport.send(path, body, { signal, refusedAfter: cutAfter(path, body) }),
       )) satisfies Forward,
   };
   for (const endpoint of Object.keys(endpoints) as EndpointName[]) {

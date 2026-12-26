@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, type Mock, spyOn } from "bun:test";
 import { createIGDB, type IGDBServerClientOptions, LocalLimiter } from "../../src";
 
 export interface Call {
@@ -63,8 +64,21 @@ export const noAnswer = (call: Call) =>
 export const endpointTimedOut = () =>
   Response.json({ message: "Endpoint request timed out" }, { status: 504 });
 
-/** What is asked after a page that timed out: IGDB answers it unless it is down. */
+/** What is asked when igdb-kit wonders whether IGDB is down: one row of the same table. */
 export const isProbe = (call: Call) => call.body === "limit 1;";
+
+/** In this block, the pauses pass twenty times faster: a query is refused after several seconds of them. */
+export function fastPauses() {
+  const { setTimeout: real } = globalThis;
+  let spy: Mock<typeof setTimeout>;
+  beforeAll(() => {
+    spy = spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, ms = 0) =>
+      real(run, ms / 20)) as typeof setTimeout);
+  });
+  afterAll(() => {
+    spy.mockRestore();
+  });
+}
 
 /** Answers a multiquery by running each block through the single-query handler, like IGDB does. */
 async function emulateMultiquery(call: Call, handler: Handler): Promise<Response> {

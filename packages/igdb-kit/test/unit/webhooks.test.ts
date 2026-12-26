@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { parseWebhook, WebhookError, webhookHandler } from "../../src/webhooks";
 import { apicalypseError, mockFetch, testClient } from "./helpers";
 
@@ -57,17 +57,21 @@ describe("webhooks API", () => {
   });
 
   test("a call that IGDB fails on is sent again as it is: no row is asked for, as for a query", async () => {
-    const answers = [
-      () => apicalypseError(500, "Internal Server Error", "Unexpected Server Error"),
-      () => Response.json([raw(7, "https://x.test/h", 0)]),
-    ];
-    const mock = mockFetch(() => (answers.shift() as () => Response)());
-    const { webhooks } = testClient(mock.fetch);
-    const hook = { url: "https://x.test/h", secret: "s", operation: "create" } as const;
-    expect(await webhooks.register("games", hook)).toMatchObject({ id: 7 });
-    expect(mock.calls).toHaveLength(2);
-    expect(mock.calls[1]?.url).toBe(mock.calls[0]?.url as string);
-    expect(mock.calls[1]?.body).toBe(mock.calls[0]?.body as string);
+    const random = spyOn(Math, "random").mockReturnValue(0); // pauses of 100 ms
+    try {
+      const mock = mockFetch(() =>
+        mock.calls.length > 7
+          ? Response.json([raw(7, "https://x.test/h", 0)])
+          : apicalypseError(500, "Internal Server Error", "Unexpected Server Error"),
+      );
+      const { webhooks } = testClient(mock.fetch);
+      const hook = { url: "https://x.test/h", secret: "s", operation: "create" } as const;
+      expect(await webhooks.register("games", hook)).toMatchObject({ id: 7 });
+      expect(mock.calls).toHaveLength(8);
+      expect(new Set(mock.calls.map(({ url, body }) => `${url} ${body}`)).size).toBe(1);
+    } finally {
+      random.mockRestore();
+    }
   });
 
   test("list, get, delete and test", async () => {

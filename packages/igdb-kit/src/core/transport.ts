@@ -1,4 +1,3 @@
-import type { EndpointName } from "../generated/schema";
 import type { ExecuteOptions, RawResponse } from "../query/query";
 import type { TokenProvider } from "./auth";
 import {
@@ -7,11 +6,11 @@ import {
   IGDBError,
   type IGDBErrorOptions,
   NetworkError,
-  QueryError,
   RateLimitError,
 } from "./errors";
+import { Fault, type FaultOptions } from "./fault";
 import type { Limiter } from "./limiter";
-import { backoffDelay, failsAlone, PROXY_GAVE_UP, PROXY_TIMED_OUT, quoted, sleep } from "./util";
+import { backoffDelay, PROXY_GAVE_UP, PROXY_TIMED_OUT, quoted, sleep } from "./util";
 
 /** One request, as `hooks.onRequest` reports it. */
 export interface RequestLog {
@@ -36,9 +35,9 @@ export interface TransportHooks {
   /**
    * A request ended, with a response or an error, or a response came from the cache: for logs and
    * metrics. Called once per try, `attempt` counting them from 1. `status` is 0 when no answer came,
-   * and `blocks` is the number of queries in a multiquery. After a query that IGDB fails on (500), or
-   * a page of igdb-kit's own that timed out, the next try asks for one row of its endpoint, to tell a
-   * fault of the query from an IGDB that is down. An error thrown here is ignored.
+   * and `blocks` is the number of queries in a multiquery. When IGDB fails twice on a query (500), or
+   * takes too long for a page of igdb-kit's own, the next try asks for one row of its endpoint, to
+   * tell a fault of the query from an IGDB that is down. An error thrown here is ignored.
    */
   onRequest?: (info: RequestLog) => void;
   /**
@@ -118,8 +117,8 @@ export interface TransportOptions {
   fetch?: Fetch | undefined;
   baseUrl?: string | undefined;
   /**
-   * How long a request is retried, counted from its first failure; time waiting for a token or a
-   * request slot does not count. Default 30 s.
+   * How long a request is retried, counted from its first failure. Time waiting for a request slot
+   * does not count, nor for a token that comes. Default 30 s.
    */
   retryTimeoutMs?: number | undefined;
   /**
@@ -130,31 +129,8 @@ export interface TransportOptions {
   hooks?: TransportHooks | undefined;
 }
 
-/** @internal Request options, and what its caller does with a request that fails while IGDB is up. */
-export interface SendOptions extends ExecuteOptions {
-  /** The request is a page, read again in smaller ones. */
-  page?: HalvablePage | undefined;
-  /** The request is a multiquery, sent again in halves: one failure is enough. */
-  halves?: boolean | undefined;
-}
-
-/** @internal A page that its caller reads again in smaller ones after a {@link PageTimeoutError}. */
-export interface HalvablePage {
-  /** The endpoint asked for one row once the page has timed out. */
-  endpoint: EndpointName;
-  /** Whether this error can come from the size of the page. */
-  timedOut: (error: NetworkError) => boolean;
-}
-
-/**
- * @internal A page timed out while IGDB answered a light query: it takes too long to build, and
- * smaller ones will pass. One that times out because IGDB is down throws a plain `NetworkError`.
- */
-export class PageTimeoutError extends NetworkError {
-  constructor(failure: NetworkError) {
-    super(failure.message, failure);
-  }
-}
+/** @internal */
+export interface SendOptions extends ExecuteOptions, FaultOptions {}
 
 /** @internal What IGDB answers at once whenever it is up. */
 export const ONE_ROW = "limit 1;";
@@ -162,23 +138,13 @@ export const ONE_ROW = "limit 1;";
 /** How long one row is waited for once the retry budget is spent. */
 const ONE_ROW_MS = 5_000;
 
-/**
- * How many times IGDB must fail on a query, and answer one row after it, before the query is at
- * fault. With some of its servers down, it also fails on one query and answers the next.
- */
-const REFUSALS = 3;
-
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
 
 /**
  * Sends one POST to IGDB through the limiter, with auth renewal on 401 and retries on 429, 5xx and
  * network errors until the retry budget, which starts at the first failure, runs out. Every IGDB
- * request is a read, so retries are safe.
- *
- * A page that times out takes too long to build, or IGDB is down. A query that gets a 500 from IGDB
- * itself holds a value it cannot read, such as a text in a list of numbers, or IGDB is down. The next
- * tries ask for one row to tell which: answered, the page is left to its caller, which reads smaller
- * ones, and the query is refused. Otherwise both fail when any query would.
+ * request is a read, so retries are safe. A failure that is the request's own ends it sooner: see
+ * {@link Fault}.
  */
 export class Transport {
   private readonly fetchFn: Fetch;
@@ -212,6 +178,14 @@ export class Transport {
       throw refusal;
   }
 
+  private addressRefused(): string {
+    const { tokens, baseUrl = "" } = this.options;
+    return tokens
+      ? `baseUrl is ${quoted(baseUrl)}, which is not a whole address: it starts with https://`
+      : `proxyUrl is ${quoted(baseUrl)}, which only a page can complete. On a server, give the whole ` +
+          "address, or use a client made with clientId and clientSecret";
+  }
+
   /** Sends an Apicalypse query. */
   send(path: string, body: string, options: SendOptions = {}): Promise<RawResponse> {
     return this.request("POST", path, { body, contentType: "text/plain" }, options);
@@ -224,23 +198,21 @@ export class Transport {
     { body, contentType }: { body?: string | undefined; contentType?: string | undefined },
     options: SendOptions = {},
   ): Promise<RawResponse> {
-    const { signal, priority, page, halves } = options;
+    const { signal, priority, page } = options;
     // Called on its own: a browser and Cloudflare Workers refuse a `fetch` called as another object's method.
     const { fetchFn } = this;
     const budget = this.options.retryTimeoutMs ?? 30_000;
     const timeoutMs = this.options.attemptTimeoutMs ?? 45_000;
     const endpoint = page?.endpoint ?? (contentType === "text/plain" ? endpointOf(path, body) : undefined);
+    const fault = new Fault(path, endpoint ? options : { proven: true });
     // Set at the first failure, and pushed back by the time retries wait for a token and a slot.
     let deadline: number | undefined;
     let renewedToken = false;
-    /** What the request failed with, when that can be its own fault: the next tries ask for one row. */
-    let doubt: NetworkError | undefined;
-    /** How many times IGDB has failed on the query, and then answered one row. */
-    let refusals = 0;
+    let pauses = 0;
 
     /**
      * Waits before trying again after this failure, of IGDB or of Twitch. `false` when it is time to
-     * give up.
+     * give up: after a proxy that has given up itself (`over`), or once the budget is spent.
      */
     const retry = async (
       attempt: number,
@@ -248,24 +220,17 @@ export class Transport {
       how: { reason?: unknown; twitch?: boolean; over?: boolean } = {},
     ): Promise<boolean> => {
       deadline ??= Date.now() + budget;
-      let end = deadline;
-      let pauses = attempt;
-      if (failure instanceof NetworkError && endpoint) {
-        const slow = page?.timedOut(failure) === true;
-        // Not even one row: IGDB is down.
-        if (doubt) refusals = 0;
-        else if (slow || (failure.status === 500 && failure.details.length > 0)) {
-          doubt = failure;
-          // One row is asked for soon, however many tries came before; for a page, whatever time is left.
-          pauses = 0;
-          if (slow) end = Number.POSITIVE_INFINITY;
-        }
-      }
-      if (how.over && doubt !== failure) return false;
+      // Neither Twitch nor a limit reached says anything of the query.
+      const judged = !how.twitch && !(failure instanceof RateLimitError);
+      const tooLong = judged && fault.failed(failure, Date.now() < deadline);
+      if (how.over && !tooLong) return false;
+      // One row is asked for soon, however many tries came before.
+      if (tooLong) pauses = 0;
+      pauses++;
       // The requests that wait for a token share the pause between its tries.
       const shared = how.twitch ? this.options.tokens?.pauseMs : undefined;
-      const delayMs = shared ?? backoffDelay(pauses + 1, 300, 10_000) + 100;
-      if (Date.now() + delayMs >= end) return false;
+      const delayMs = shared || backoffDelay(pauses, 300, 10_000) + 100;
+      if (Date.now() + delayMs >= (tooLong ? Number.POSITIVE_INFINITY : deadline)) return false;
       this.options.hooks?.onRetry?.({
         path,
         attempt: attempt + 1,
@@ -276,17 +241,9 @@ export class Transport {
       return true;
     };
 
-    /** IGDB has answered one row after this failure. The query is sent again until it is sure to be at fault. */
-    const blame = (failure: NetworkError): void => {
-      if (page?.timedOut(failure)) throw new PageTimeoutError(failure);
-      if (++refusals === (halves ? 1 : REFUSALS))
-        throw new QueryError(`Invalid query on ${path}: ${failsAlone(failure.details)}`, failure);
-      doubt = undefined;
-    };
-
     for (let attempt = 0; ; attempt++) {
       signal?.throwIfAborted();
-      const sent = doubt && endpoint ? { path: endpoint, body: ONE_ROW } : { path, body };
+      const sent = fault.doubt && endpoint ? { path: endpoint, body: ONE_ROW } : { path, body };
       const queued = Date.now();
       let started = queued;
       let release = () => {};
@@ -315,7 +272,7 @@ export class Transport {
         release = await this.options.limiter.acquire({ signal, priority });
         started = Date.now();
         if (deadline !== undefined) deadline += started - queued;
-        const late = doubt !== undefined && started > (deadline ?? started);
+        const late = fault.doubt !== undefined && started > (deadline ?? started);
         timeout = AbortSignal.timeout(late ? Math.min(ONE_ROW_MS, timeoutMs) : timeoutMs);
         const res = await fetchFn(`${this.baseUrl}/${sent.path}`, {
           method,
@@ -342,23 +299,21 @@ export class Transport {
           // From the token provider or the limiter: a Twitch that fails or cannot be reached is
           // retried like IGDB, refused credentials and a full queue are not.
           if (!(error instanceof NetworkError)) throw error;
-          if (!(await retry(attempt, error, { twitch: token === undefined }))) throw error;
+          if (!(await retry(attempt, error, { twitch: true }))) throw error;
           continue;
         }
         const timedOut = timeout?.aborted === true;
         if (!timedOut && !this.options.fetch && !isAddress(this.baseUrl))
-          throw new IGDBError(
-            `proxyUrl is ${quoted(this.options.baseUrl ?? "")}, which only a page can complete. On a server, ` +
-              "give the whole address, or use a client made with clientId and clientSecret",
-            { endpoint: path, query: body, cause: error },
-          );
+          throw new IGDBError(this.addressRefused(), { endpoint: path, query: body, cause: error });
         const failure = new NetworkError(
           timedOut
             ? `Request to ${path} timed out after ${timeoutMs} ms`
             : `Request to ${path} failed: ${errorMessage(error)}`,
           { cause: error, endpoint: path, query: body, timedOut },
         );
-        if (!(await retry(attempt, failure, { reason: error }))) throw failure;
+        // A proxy has asked IGDB again meanwhile: a second request would only wait as long.
+        const over = timedOut && !this.options.tokens;
+        if (!(await retry(attempt, failure, { reason: error, over }))) throw failure;
         continue;
       }
       release();
@@ -366,12 +321,14 @@ export class Transport {
 
       if (status >= 200 && status < 300) {
         const data = parseBody(text, headers, { status, endpoint: path, query: body });
-        if (doubt) {
-          blame(doubt);
+        if (!fault.doubt) {
+          const count = headers.get("x-count");
+          return { data, total: count === null ? undefined : Number(count), bytes };
+        }
+        if (Array.isArray(data)) {
+          fault.answered();
           continue;
         }
-        const count = headers.get("x-count");
-        return { data, total: count === null ? undefined : Number(count), bytes };
       }
 
       // A token of the caller's own is not renewed.
@@ -401,15 +358,19 @@ export class Transport {
         this.options.limiter.reportRateLimited();
         this.options.hooks?.onRateLimited?.({ path: sent.path });
       }
-      // A proxy's 503 for its own refused credentials is an AuthError: retrying will not help.
-      if (error instanceof AuthError)
+      // A proxy's 503 for its own refused credentials is one too: retrying will not help.
+      if (error instanceof AuthError) {
         reportAuthError(this.options.hooks?.onAuthError, { path: sent.path, error, expiresAt: null });
-      if (!RETRYABLE.has(status) || error instanceof AuthError) {
-        // A proxy that refuses to give one row is up all the same.
-        if (!doubt || error instanceof AuthError) throw error;
-        blame(doubt);
-        continue;
+        throw error;
       }
+      const { doubt } = fault;
+      if (doubt) {
+        // A proxy that refuses to give one row is up all the same. A 408 is IGDB giving up on it.
+        if (status >= 400 && status < 500 && status !== 408 && status !== 429) {
+          fault.answered();
+          continue;
+        }
+      } else if (!RETRYABLE.has(status)) throw error;
       // A proxy that has given up retrying has waited for as long as its own client does.
       const over = [PROXY_GAVE_UP, PROXY_TIMED_OUT].some((said) => text.includes(`"error":"${said}"`));
       if (!(await retry(attempt, error, { over }))) {
@@ -420,7 +381,8 @@ export class Transport {
               query: body,
               cause: error,
             })
-          : error;
+          : // Of one row, a 408 would tell the caller that the query is too slow.
+            fault.undecided(doubt && !(error instanceof NetworkError) ? doubt : error);
       }
     }
   }
@@ -466,10 +428,11 @@ function endpointOf(path: string, body = ""): string | undefined {
   return path === "multiquery" ? body.match(/query\s+(\w+)/)?.[1] : path.replace(/\/count$/, "");
 }
 
-/** Whether a request can be sent there: only a page completes a relative address. */
+/** Whether a request can be sent there. A page completes a relative address, as a test's own `fetch` can. */
 function isAddress(url: string): boolean {
+  if (/^[a-z][a-z\d+.-]*:/i.test(url)) return true;
   try {
-    return /^[a-z][a-z\d+.-]*:/i.test(url) || new Request(url) !== undefined;
+    return typeof location !== "undefined" || new Request(url) !== undefined;
   } catch {
     return false;
   }

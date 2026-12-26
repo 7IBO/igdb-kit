@@ -186,21 +186,23 @@ export class TokenProvider {
       .finally(() => {
         this.inflight = null;
       });
-    if (!signal) return this.inflight;
-    return Promise.race([
-      this.inflight,
-      new Promise<never>((_, reject) => {
-        if (signal.aborted) reject(signal.reason);
-        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
-      }),
-    ]);
+    const { inflight } = this;
+    if (!signal) return inflight;
+    return new Promise((resolve, reject) => {
+      const onAbort = () => reject(signal.reason);
+      if (signal.aborted) onAbort();
+      signal.addEventListener("abort", onAbort, { once: true });
+      inflight.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+    });
   }
 
   /** One try, once the pause after the last one is over. */
   private async ask(): Promise<StoredToken> {
-    if (this.pauseMs > 0) await sleep(this.pauseMs);
     try {
-      const token = await this.refreshWithLock();
+      // Read ahead of the pause: a token that another process stores meanwhile is then a new one.
+      const before = await this.store.get();
+      if (this.pauseMs > 0) await sleep(this.pauseMs);
+      const token = await this.refreshWithLock(before);
       this.failures = 0;
       return token;
     } catch (error) {
@@ -211,29 +213,28 @@ export class TokenProvider {
     }
   }
 
-  private async refreshWithLock(): Promise<StoredToken> {
-    const before = await this.store.get();
-    if (!this.store.lock) return this.fetchAndStore();
+  private async refreshWithLock(before: StoredToken | null): Promise<StoredToken> {
+    /** The token that another process has stored since, if any. */
+    const renewed = async () => {
+      const current = await this.store.get();
+      const isNew = current && current.token !== before?.token && current.expiresAt > Date.now() + 60_000;
+      return isNew ? current : undefined;
+    };
+    if (!this.store.lock) return (await renewed()) ?? this.fetchAndStore();
     const until = Date.now() + this.timeoutMs;
     while (Date.now() < until) {
       const release = await this.store.lock(15_000);
       if (release) {
         try {
-          const current = await this.store.get();
-          if (current && current.token !== before?.token && current.expiresAt > Date.now() + 60_000) {
-            return current;
-          }
-          return await this.fetchAndStore();
+          return (await renewed()) ?? (await this.fetchAndStore());
         } finally {
           await release();
         }
       }
       // Another process is renewing: wait for its token to show up in the store.
       await sleep(200);
-      const current = await this.store.get();
-      if (current && current.token !== before?.token && current.expiresAt > Date.now() + 60_000) {
-        return current;
-      }
+      const current = await renewed();
+      if (current) return current;
     }
     return this.fetchAndStore();
   }

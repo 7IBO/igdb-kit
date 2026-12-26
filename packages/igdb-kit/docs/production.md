@@ -6,7 +6,7 @@ One server with one client needs no more than [the first query](getting-started.
 
 - **The key stays on the server.** Nothing that holds `clientSecret` goes to the browser ([From the browser](#from-the-browser)).
 - **The app has one client.** It holds the token and the queue: import the same one everywhere. On [Cloudflare Workers](frameworks.md#cloudflare-workers), each request makes its own.
-- **A visitor does not wait for half a minute.** When IGDB fails, igdb-kit sends the request again for 30 seconds, and when it does not answer at all, for 90. For pages, `createIGDB({ retryTimeoutMs: 5000, attemptTimeoutMs: 5000 })` gives up within about 10. [Through a proxy](#from-the-browser), the client of your server decides: the browser's does not start again after it.
+- **A visitor does not wait for half a minute.** When IGDB fails, igdb-kit sends the request again for 30 seconds, and when it does not answer at all, for 90. For pages, `createIGDB({ retryTimeoutMs: 5000, attemptTimeoutMs: 5000 })` gives up within about 10. [Through a proxy](#from-the-browser), give both options to the browser's client as well: a visitor then waits 5 seconds at most, your server's queue included.
 - **Answers are kept.** A game changes little: ask for it once a day ([Keep an answer](client.md#keep-an-answer)).
 - **You know when the key stops working** ([What to watch](#what-to-watch)).
 - **IGDB agrees.** For a commercial project, write to partner@igdb.com first, and say on your site that the data comes from IGDB.com ([Terms](raw-api.md#terms)).

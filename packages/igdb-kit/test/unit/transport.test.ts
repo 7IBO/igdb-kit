@@ -10,6 +10,7 @@ import {
   NetworkError,
   PayloadTooLargeError,
   QueryError,
+  QueryTimeoutError,
   RateLimitError,
   type RequestLog,
 } from "../../src";
@@ -311,13 +312,51 @@ describe("transport", () => {
       expect(await failure({ proxyUrl: "/api/igdb/page" })).toBeInstanceOf(NetworkError);
       request.mockRestore();
       expect(asked).toBeGreaterThan(1);
+      // In a test that stands in for one, whose fetch completes the address when Request does not.
+      const global = globalThis as { location?: unknown };
+      global.location = { href: "http://localhost:3000/" };
+      expect(await failure({ proxyUrl: "/api/igdb/test" })).toBeInstanceOf(NetworkError);
+      delete global.location;
+      expect(asked).toBeGreaterThan(1);
+      // The same for the address of IGDB, as given to a client of a server.
+      const server = createIGDB({ clientId: "id", accessToken: "token", baseUrl: "igdb.example/v4" });
+      expect(((await server.games.limit(1).catch((e) => e)) as Error).message).toBe(
+        'baseUrl is "igdb.example/v4", which is not a whole address: it starts with https://',
+      );
     } finally {
       globalThis.fetch = real;
       random.mockRestore();
     }
   });
 
-  test("400 and 413 are not retried", async () => {
+  test("hooks.onRetry gives what failed: IGDB's answer, or the error of fetch", async () => {
+    const random = spyOn(Math, "random").mockReturnValue(0);
+    try {
+      const reset = new TypeError("fetch failed");
+      const answers = [
+        () => apicalypseError(503, "Service Unavailable"),
+        () => Promise.reject(reset),
+        () => Response.json([{ id: 1 }]),
+      ];
+      const reasons: unknown[] = [];
+      const hooks = { onRetry: ({ reason }: { reason: unknown }) => reasons.push(reason) };
+      await testClient(mockFetch(() => (answers.shift() as () => Response)()).fetch, { hooks }).games.limit(
+        1,
+      );
+      expect(reasons).toHaveLength(2);
+      expect(reasons[0]).toBeInstanceOf(NetworkError);
+      expect(reasons[0]).toMatchObject({ status: 503, endpoint: "games" });
+      expect(reasons[1]).toBe(reset);
+    } finally {
+      random.mockRestore();
+    }
+  });
+
+  test("400, 408 and 413 are not retried", async () => {
+    // IGDB has already worked on it for 27 seconds.
+    const slow = mockFetch(() => apicalypseError(408, "Request Timeout"));
+    await expect(testClient(slow.fetch).games.limit(1).execute()).rejects.toBeInstanceOf(QueryTimeoutError);
+    expect(slow.calls).toHaveLength(1);
     const bad = mockFetch(() => apicalypseError(400, "Syntax Error"));
     await expect(testClient(bad.fetch).games.limit(1).execute()).rejects.toBeInstanceOf(QueryError);
     expect(bad.calls).toHaveLength(1);

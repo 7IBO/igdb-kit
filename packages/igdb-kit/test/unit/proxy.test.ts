@@ -17,6 +17,7 @@ import {
   apicalypseError,
   type Call,
   endpointTimedOut,
+  fastPauses,
   isProbe,
   mockFetch,
   noAnswer,
@@ -61,7 +62,9 @@ function setup(
     fetch: (async (input: string | URL | Request, init?: RequestInit) => {
       const request = new Request(new URL(String(input), ORIGIN), init);
       browserCalls.push(request.clone());
-      return handler(request);
+      const response = await handler(request);
+      init?.signal?.throwIfAborted();
+      return response;
     }) as typeof fetch,
     ...client,
   });
@@ -282,10 +285,11 @@ describe("browser client through igdbProxy", () => {
   test("what the server's client has given up on is not asked for again", async () => {
     const down = () => Response.json({ message: "Service Unavailable" }, { status: 503 });
     const busy = () => Response.json({ message: "Too Many Requests" }, { status: 429 });
+    const said = "IGDB server error 503 on games: ";
     for (const [igdb, type, timedOut, message] of [
-      [down, NetworkError, false, "IGDB server error 503 on games: The proxy could not reach IGDB"],
-      [noAnswer, NetworkError, true, "IGDB server error 503 on games: IGDB did not answer the proxy in time"],
-      [endpointTimedOut, NetworkError, true, /did not answer the proxy in time$/],
+      [down, NetworkError, false, `${said}The proxy could not reach IGDB`],
+      [noAnswer, NetworkError, true, `${said}IGDB did not answer the proxy in time`],
+      [endpointTimedOut, NetworkError, false, `${said}Endpoint request timed out`],
       [busy, RateLimitError, undefined, /rate limited/i],
     ] as const) {
       const { browser, browserCalls } = setup(
@@ -355,40 +359,33 @@ describe("browser client through igdbProxy", () => {
         100,
       ]);
     }
+    // Below 100 rows, only IGDB's own words say that the page is too long to build.
+    const api = mockFetch((call) => {
+      const ids = idsIn(call.body);
+      return ids.length > 30 ? endpointTimedOut() : Response.json(ids.map((id) => ({ id })));
+    });
+    const { browser, browserCalls } = setup({}, { api, server: { retryTimeoutMs: 1 } });
+    expect(await browser.games.findByIds(range.slice(0, 60))).toHaveLength(60);
+    expect(browserCalls).toHaveLength(4);
   });
 
-  test("a query that IGDB fails on is refused in the browser too, with the reason, and alone", async () => {
-    const api = mockFetch((call) => {
-      if (isProbe(call)) return Response.json([{ id: 1 }]);
-      return call.body.includes('("167")')
-        ? apicalypseError(500, "Internal Server Error", "Unexpected Server Error")
-        : Response.json([{ id: 9 }]);
-    });
-    const { browser, browserCalls } = setup({}, { api });
-    const wrong = browser.games.where('platforms = ("167")');
-    const [error, ...others] = await Promise.all([
-      wrong.catch((e) => e),
-      browser.platforms.where("id = 9"),
-      browser.genres.where("id = 9"),
+  test("a request that gets no answer in time is not sent again: the server has tried meanwhile", async () => {
+    const options = {
+      api: mockFetch(noAnswer),
+      client: { attemptTimeoutMs: 30, retryTimeoutMs: 5_000 },
+    };
+    const query = setup({}, options);
+    const error = await query.browser.games.limit(1).catch((e) => e);
+    expect(error).toBeInstanceOf(NetworkError);
+    expect((error as Error).message).toBe("Request to games timed out after 30 ms");
+    expect(query.browserCalls).toHaveLength(1);
+    // A large page can be what takes so long: one row is asked for, to know.
+    const page = setup({}, { ...options, client: { ...options.client, retryTimeoutMs: 0 } });
+    const ids = Array.from({ length: 200 }, (_, i) => i + 1);
+    await expect(page.browser.games.findByIds(ids).execute()).rejects.toBeInstanceOf(NetworkError);
+    expect(await Promise.all(page.browserCalls.slice(1).map((request) => request.text()))).toEqual([
+      "limit 1;",
     ]);
-    expect(error).toBeInstanceOf(QueryError);
-    expect((error as QueryError).status).toBe(400);
-    expect((error as QueryError).message).toBe(
-      "Invalid query on games: IGDB answers others and fails on this one each time (500 Unexpected Server " +
-        "Error). A text in a list of numbers does that, or a list on a decimal field",
-    );
-    expect(others).toEqual([[{ id: 9 }], [{ id: 9 }]]);
-    // The three together, two and one, then one and one. One row is the server's to ask for.
-    expect(browserCalls.map(pathOf).sort()).toEqual([
-      "games",
-      ...(browserCalls.length === 5 ? ["genres"] : []),
-      "multiquery",
-      ...(browserCalls.length === 5 ? ["multiquery", "platforms"] : ["multiquery"]),
-    ]);
-    // The server sends a batch to IGDB once, since its halves come next, and the query alone three times.
-    const sent = (path: string) => api.calls.filter((c) => c.url.endsWith(`/${path}`) && !isProbe(c)).length;
-    expect(sent("multiquery")).toBe(browserCalls.filter((call) => pathOf(call) === "multiquery").length);
-    expect(sent("games")).toBe(3);
   });
 
   test("a page of HTML in place of IGDB is not asked for again", async () => {
@@ -396,7 +393,7 @@ describe("browser client through igdbProxy", () => {
     const { browser, browserCalls } = setup({}, { api: mockFetch(html), client: { retryTimeoutMs: 5_000 } });
     const error = await browser.games.select("name").catch((e) => e);
     expect(error).toBeInstanceOf(NetworkError);
-    expect((error as Error).message).toEndWith("Response of games is not JSON (text/html): <h1>Portal</h1>");
+    expect((error as Error).message).toEndWith("The proxy got a 200 that is not an answer of IGDB's");
     expect(browserCalls).toHaveLength(1);
   });
 
@@ -494,6 +491,61 @@ describe("browser client through igdbProxy", () => {
   });
 });
 
+describe("a query that IGDB fails on each time, through igdbProxy", () => {
+  fastPauses();
+
+  test("a query that IGDB fails on is refused in the browser too, with the reason, and alone", async () => {
+    const api = mockFetch((call) => {
+      if (isProbe(call)) return Response.json([{ id: 1 }]);
+      return call.body.includes('("167")')
+        ? apicalypseError(500, "Internal Server Error", "Unexpected Server Error")
+        : Response.json([{ id: 9 }]);
+    });
+    // The usual 30 seconds: five growing pauses can add up to more than a test's 5.
+    const { browser, browserCalls } = setup({}, { api, server: { retryTimeoutMs: undefined } });
+    const wrong = browser.games.where('platforms = ("167")');
+    const [error, ...others] = await Promise.all([
+      wrong.catch((e) => e),
+      browser.platforms.where("id = 9"),
+      browser.genres.where("id = 9"),
+    ]);
+    expect(error).toBeInstanceOf(QueryError);
+    expect((error as QueryError).status).toBe(400);
+    expect((error as QueryError).message).toBe(
+      "Invalid query on games: IGDB answers others and fails on this one each time (500 Unexpected Server " +
+        "Error). Look for a text in a list of numbers, or a list on a decimal field",
+    );
+    expect(others).toEqual([[{ id: 9 }], [{ id: 9 }]]);
+    // The three together, two and one, then one and one. One row is the server's to ask for.
+    expect(browserCalls.map(pathOf).sort()).toEqual([
+      "games",
+      ...(browserCalls.length === 5 ? ["genres"] : []),
+      "multiquery",
+      ...(browserCalls.length === 5 ? ["multiquery", "platforms"] : ["multiquery"]),
+    ]);
+    // The server sends a batch to IGDB three times, since its halves come next, and the query alone six.
+    const sent = (path: string) =>
+      api.calls.filter((c) => c.url.endsWith(`/${path}`) && c.body.includes('("167")')).length;
+    expect(sent("multiquery") % 3).toBe(0);
+    expect(sent("multiquery")).toBeLessThanOrEqual(6);
+    expect(sent("games")).toBe(6);
+  });
+
+  test("a multiquery written by hand in the browser is given six tries, as nobody cuts it", async () => {
+    const api = mockFetch(
+      () => Response.json([{ id: 1 }]),
+      () => apicalypseError(500, "Internal Server Error", "Unexpected Server Error"),
+    );
+    const { browser, browserCalls } = setup({}, { api, server: { retryTimeoutMs: undefined } });
+    const body = 'query games "a" { fields name; where platforms = ("167"); };';
+    await expect(browser.raw("multiquery", body)).rejects.toThrow(
+      "Invalid query on multiquery: IGDB answers",
+    );
+    expect(api.calls.filter((call) => !isProbe(call))).toHaveLength(6);
+    expect(browserCalls).toHaveLength(1);
+  });
+});
+
 describe("igdbProxy requests", () => {
   test("only POST to a known endpoint, never the webhooks API", async () => {
     const { handler } = setup();
@@ -567,10 +619,21 @@ describe("igdbProxy requests", () => {
   test("a failure of its own is a 503 that says what it is, never a 502, which Cloudflare replaces", async () => {
     const down = (status: number) => () => Response.json({ message: "down" }, { status });
     const refused = (status: number, title: string) => () => apicalypseError(status, title, "Why");
+    const unreached = { message: "The proxy could not reach IGDB", error: "proxy_gave_up" };
+    const undecided =
+      "Internal Server Error: Unexpected Server Error. IGDB is down, or the query holds a value it cannot " +
+      "read: a text in a list of numbers, or a list on a decimal field";
     for (const [igdb, status, body] of [
-      [down(503), 503, { message: "The proxy could not reach IGDB", error: "proxy_gave_up" }],
-      [down(504), 503, { message: "IGDB did not answer the proxy in time", error: "proxy_timed_out" }],
+      [down(503), 503, unreached],
+      [down(504), 503, unreached],
+      [endpointTimedOut, 503, { message: "Endpoint request timed out", error: "proxy_gave_up" }],
       [down(429), 429, { message: "Still rate limited after retrying games", error: "proxy_gave_up" }],
+      // A server that gives up soon cannot tell whether the query or IGDB is at fault.
+      [
+        () => apicalypseError(500, "Internal Server Error", "Unexpected Server Error"),
+        503,
+        { message: undecided, error: "proxy_gave_up" },
+      ],
       // What IGDB says of the query keeps its status.
       [refused(400, "Syntax Error"), 400, [{ title: "Syntax Error", status: 400, cause: "Why" }]],
       [refused(413, "Too Large"), 413, [{ title: "Too Large", status: 413, cause: "Why" }]],
@@ -584,6 +647,38 @@ describe("igdbProxy requests", () => {
       // Without it, a page of another address could not read why.
       expect(res.headers.get("access-control-allow-origin")).toBe("https://other.example");
     }
+  });
+
+  test("only what IGDB says reaches the browser, never the page of an inside address", async () => {
+    const inside = "<h1>10.0.0.5</h1>";
+    const answer = async (server: Partial<IGDBServerClientOptions>, options: Partial<ProxyOptions> = {}) => {
+      const igdb = testClient(mockFetch(() => new Response("[]")).fetch, { retryTimeoutMs: 1, ...server });
+      const res = await igdbProxy({ igdb, ...options })(post("games", "fields name;"));
+      return [res.status, await res.json()];
+    };
+    const page = (status: number) => ({ fetch: mockFetch(() => new Response(inside, { status })).fetch });
+    const not = (status: number) => `The proxy got a ${status} that is not an answer of IGDB's`;
+    expect(await answer(page(200))).toEqual([503, { message: not(200), error: "proxy_gave_up" }]);
+    expect(await answer(page(404))).toEqual([404, { message: not(404) }]);
+    const unreached = [503, { message: "The proxy could not reach IGDB", error: "proxy_gave_up" }];
+    expect(await answer(page(502))).toEqual(unreached);
+    const broken = async () => {
+      throw new TypeError("connect ECONNREFUSED 10.0.0.5:443");
+    };
+    expect(await answer({ fetch: broken })).toEqual(unreached);
+    // Twitch's own slowness says nothing of IGDB.
+    const twitch = async () => Response.json({ message: "Endpoint timed out at 10.0.0.5" }, { status: 504 });
+    expect(await answer({ fetch: twitch })).toEqual(unreached);
+    // What the next try can pass has no `error`.
+    const full = new LocalLimiter({ maxQueueSize: 0 });
+    expect(await answer({ limiter: full })).toEqual([503, { message: "Request queue is full (0 waiting)" }]);
+    const authorize = () => {
+      throw new Error("connect ECONNREFUSED 10.0.0.6:6379");
+    };
+    expect(await answer({}, { authorize })).toEqual([
+      503,
+      { message: "The proxy's own code failed, such as authorize()" },
+    ]);
   });
 
   test("a failure of the proxy's own credentials is a 503, not a 401", async () => {

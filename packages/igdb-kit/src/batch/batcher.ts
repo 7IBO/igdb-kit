@@ -1,7 +1,8 @@
 import { IGDBError, type NetworkError, PayloadTooLargeError, QueryError, TierError } from "../core/errors";
+import { type HalvablePage, PageTimeoutError } from "../core/fault";
 import type { Priority } from "../core/limiter";
-import { type HalvablePage, PageTimeoutError, type SendOptions } from "../core/transport";
-import { chunk, isAnswer, LIMIT_REFUSED, MULTIQUERY_REFUSED } from "../core/util";
+import type { SendOptions } from "../core/transport";
+import { chunk, isAnswer, LIMIT_REFUSED, MULTIQUERY_REFUSED, TOO_LONG } from "../core/util";
 import type { EndpointName } from "../generated/schema";
 import {
   type ExecuteOptions,
@@ -29,6 +30,13 @@ const LONGEST_WAIT = 5;
  * long, so the page is retried as it is.
  */
 const TIMEOUT_HALVING_SIZE = 100;
+
+/**
+ * How many times in a row IGDB must fail on a multiquery before it is cut in halves: it fails on all
+ * the queries for one that it cannot read. Each half is then cut at its first failure, and the query
+ * left alone is judged as any other.
+ */
+const CUT_AFTER = 3;
 
 export interface BatcherOptions {
   /**
@@ -480,7 +488,11 @@ export class Batcher {
   private async direct(request: QueryRequest, options: ExecuteOptions): Promise<RawResponse> {
     let response: RawResponse;
     try {
-      response = await this.send(request.path, request.body, { ...options, page: pageOf([request]) });
+      response = await this.send(request.path, request.body, {
+        ...options,
+        page: pageOf([request]),
+        proven: request.proven,
+      });
     } catch (error) {
       if (error instanceof PayloadTooLargeError && error.message.startsWith("Response")) {
         const fit = this.sizes.fitLimit(request);
@@ -548,7 +560,8 @@ export class Batcher {
     return groups;
   }
 
-  private async sendGroup(entries: Entry[]): Promise<void> {
+  /** `failing`: these queries are half of a multiquery that IGDB has failed on each time. */
+  private async sendGroup(entries: Entry[], failing = false): Promise<void> {
     // Queries every caller has aborted are not sent.
     const group = entries.filter((entry) => !entry.signal.aborted);
     if (group.length === 0) return;
@@ -566,7 +579,8 @@ export class Batcher {
         priority: urgent(group),
         signal: allAborted(group.map((entry) => entry.signal)),
         page: pageOf(group.map((entry) => entry.request)),
-        halves: true,
+        refusedAfter: failing ? 1 : CUT_AFTER,
+        proven: group.every((entry) => entry.request.proven),
       });
     } catch (error) {
       if (multiqueryRefused(error)) {
@@ -579,11 +593,14 @@ export class Batcher {
         // Its callers read each page again in halves; the other blocks go again.
         const pages = group.filter((entry) => halved(entry.request, error));
         for (const entry of pages) fail(entry, error);
-        await this.sendGroup(group.filter((entry) => !pages.includes(entry)));
+        await this.sendGroup(
+          group.filter((entry) => !pages.includes(entry)),
+          failing,
+        );
         return;
       }
       if (limitRefused(error) !== undefined && group.some((entry) => this.aboveMaxRows(entry.request))) {
-        await this.sendGroup(this.withinMaxRows(group, error));
+        await this.sendGroup(this.withinMaxRows(group, error), failing);
         return;
       }
       const splittable =
@@ -596,7 +613,8 @@ export class Batcher {
       }
       // Isolate the faulty block (400, 500, 403 outside the tier) or shrink the response (413): retry each half.
       const middle = Math.ceil(group.length / 2);
-      await Promise.all([this.sendGroup(group.slice(0, middle)), this.sendGroup(group.slice(middle))]);
+      const halves = [group.slice(0, middle), group.slice(middle)];
+      await Promise.all(halves.map((half) => this.sendGroup(half, failing || error.status === 500)));
       return;
     }
 
@@ -678,12 +696,19 @@ function joinedSize(entries: readonly Entry[], rows: number): number | undefined
 
 /**
  * Whether the request is a page that its caller reads again in halves after this error: IGDB gave up
- * building it after 29 s (504 "Endpoint request timed out"), or no answer came in time.
+ * building it after 29 s, or no answer came in time.
  */
 function halved({ halvable }: QueryRequest, error: NetworkError): boolean {
   if (halvable === undefined) return false;
-  if (error.timedOut) return halvable >= TIMEOUT_HALVING_SIZE;
-  return error.status === 504 && /timed out/i.test(error.message);
+  return error.timedOut ? halvable >= TIMEOUT_HALVING_SIZE : error.message.endsWith(TOO_LONG);
+}
+
+/**
+ * @internal The same for a request that comes through a proxy: a batch of igdb-kit's, whose blocks it
+ * names `q0`, `q1`… A multiquery written by hand has nobody to cut it: it is judged as a query.
+ */
+export function cutAfter(path: string, body: string): number | undefined {
+  return path === "multiquery" && /^query \S+ "q0" \{/.test(body) ? CUT_AFTER : undefined;
 }
 
 /** What the transport needs to tell a page too heavy from an outage, when one of these is a page. */
