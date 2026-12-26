@@ -103,9 +103,6 @@ export class TokenProvider {
   private renewAfter = 0;
 
   constructor(private readonly options: TokenProviderOptions) {
-    if (!options.accessToken && !options.clientSecret) {
-      throw new AuthError("Either clientSecret or accessToken is required");
-    }
     this.store = options.store ?? memoryTokenStore();
     this.fetchFn = options.fetch ?? uncachedFetch();
   }
@@ -250,18 +247,29 @@ export class TokenProvider {
         lastError = error;
         continue;
       }
-      if (res.ok) {
-        const json = JSON.parse(text) as { access_token: string; expires_in: number };
-        this.lifetime = json.expires_in * 1000;
-        return { token: json.access_token, expiresAt: Date.now() + json.expires_in * 1000 };
+      const said = answered(text);
+      if (res.ok && typeof said.access_token === "string") {
+        this.lifetime = Number(said.expires_in) * 1000;
+        return { token: said.access_token, expiresAt: Date.now() + this.lifetime };
       }
-      if (res.status < 500 && res.status !== 429) {
-        // Bad client id or secret: retrying will not help.
-        throw new AuthError(`Twitch refused the credentials (${res.status}): ${text.slice(0, 200)}`, {
-          status: res.status,
-        });
+      if (res.status >= 500 || res.status === 429) {
+        lastError = new NetworkError(`Twitch token endpoint returned ${res.status}`, { status: res.status });
+        continue;
       }
-      lastError = new NetworkError(`Twitch token endpoint returned ${res.status}`, { status: res.status });
+      // Twitch's own refusals repeat the status beside the reason.
+      const reason =
+        !res.ok && said.status === res.status && typeof said.message === "string" && said.message;
+      // Never a token in an error, such as one that a proxy wraps.
+      const page = res.ok && text.includes("token") ? "" : text.trim().slice(0, 200);
+      lastError = new AuthError(
+        reason
+          ? `Twitch refused the key (${res.status}, ${reason.slice(0, 200)}). Compare it with your application's, ` +
+              "where a new secret cancels the one before: https://dev.twitch.tv/console/apps"
+          : `The token request got a ${res.status} that does not look like Twitch's, perhaps from a proxy or a ` +
+              `firewall in between${page && `: ${page}`}`,
+        { status: res.status },
+      );
+      if (!res.ok) throw lastError; // asking again does not help
     }
     throw lastError instanceof IGDBError
       ? lastError
@@ -269,5 +277,14 @@ export class TokenProvider {
           `Could not obtain a Twitch token: ${lastError instanceof Error ? lastError.message : String(lastError)}`,
           { cause: lastError },
         );
+  }
+}
+
+/** What an answer holds: nothing when it is not JSON, as a page that a network shows in Twitch's place. */
+function answered(text: string): { readonly [key: string]: unknown } {
+  try {
+    return JSON.parse(text) ?? {};
+  } catch {
+    return {};
   }
 }

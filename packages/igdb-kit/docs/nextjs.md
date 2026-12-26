@@ -45,7 +45,7 @@ export async function getGame(slug: string) {
       "name",
       "summary",
       "cover.image_id",
-      ...companyFields("name"),
+      ...companyFields(),
       ...releaseDateFields(),
     )
     .where((g) => g.slug.eq(slug))

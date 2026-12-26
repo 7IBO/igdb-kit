@@ -2,12 +2,14 @@ import { unknownField } from "../core/closest";
 import { NotFoundError, PayloadTooLargeError, QueryError } from "../core/errors";
 import type { Priority } from "../core/limiter";
 import { PageTimeoutError } from "../core/transport";
-import { chunk, shown } from "../core/util";
+import { chunk, DAY_MS, quoted, shown } from "../core/util";
 import {
   type EndpointName,
   type Endpoints,
+  type ExternalGameSource,
   endpoints,
   entities,
+  type PopularityType,
   type SearchableEndpoint,
 } from "../generated/schema";
 import type { LabelDictionary } from "../i18n/types";
@@ -18,10 +20,12 @@ import {
   type GameLinkField,
   isGameLinkField,
   isLinkField,
+  type LinkedRow,
   type LinkField,
 } from "../links/by-game";
 import { type DateInput, dateSeconds } from "./dates";
 import { type ExternalRow, gamesByUid } from "./external";
+import type { IdOf } from "./ids";
 import { idsNamed, namesToIds } from "./lookups";
 import { type GameMatch, type MatchInput, matchGames } from "./match";
 import { rowsOfGames } from "./on-game";
@@ -244,14 +248,21 @@ export interface SyncOptions extends ExecuteOptions {
   ids?: number | readonly number[] | undefined;
 }
 
-/** Base of everything that can be awaited or put in a `batch()`. */
-export abstract class Executable<T> implements PromiseLike<T> {
+/**
+ * Base of everything that can be awaited or put in a `batch()`. Typed as a promise, so that a query
+ * goes where one is expected, such as the `queryFn` of TanStack Query. Each `await` runs it again.
+ */
+export abstract class Executable<T> implements Promise<T> {
   /** @internal */
   abstract toRequest(): QueryRequest;
   /** @internal */
   abstract parse(response: RawResponse): T;
   /** @internal */
   protected abstract readonly runner: QueryRunner;
+
+  get [Symbol.toStringTag](): string {
+    return "Query";
+  }
 
   /**
    * Sends the query, with options for this call alone: a `signal` to cancel it, its `priority`, or
@@ -312,13 +323,61 @@ function notACondition(got: unknown): string {
   return `The function given to where() returned ${shown(got)}, not a condition: ${Array.isArray(got) ? "join its conditions with and() or or()" : "end with a filter, such as g.rating.gte(80)"}`;
 }
 
+/**
+ * What to write instead of a text that holds several fields or a query, as Apicalypse says them:
+ * "name, rating", "fields name; limit 5;". Nothing for the name of a single field, badly written as it
+ * may be: "first release date" is one.
+ */
+function severalFields(entity: string, text: string, sorts: boolean): string | undefined {
+  const wrong = (name: string) => {
+    try {
+      checkPath(entity, name, false);
+      return undefined;
+    } catch (error) {
+      return (error as Error).message;
+    }
+  };
+  const [head = "", ...rest] = text.split(";");
+  const list = head.replace(/^\s*f(ields)?\s+/i, "");
+  const isClause = (part: string) => /^\s*(where|w|sort|s|limit|l|offset|o|search|exclude|x)\s/i.test(part);
+  // "name;rating" holds fields alone.
+  const names = [list, ...rest.filter((part) => !isClause(part))]
+    .join(",")
+    .split(",")
+    .map((name) => name.trim())
+    .filter((name) => name !== "")
+    .slice(0, 4) // three are shown
+    .flatMap((name) => {
+      const words = name.split(/\s+/);
+      return words.every((word) => wrong(word) === undefined) ? words : name;
+    });
+  const [first, second] = names;
+  if (first === undefined) return undefined;
+  const others = rest.some(isClause) ? ", and the rest with where(), sort() or limit()" : "";
+  if (second === undefined && list === head && rest.length === 0) return undefined;
+  if (sorts) checkPath(entity, first, true); // sort() never advises a field that it refuses
+  if (second === undefined)
+    return wrong(first) ?? `${quoted(text)} is Apicalypse, not a field: write ${quoted(first)}${others}`;
+  if (sorts) return `IGDB sorts on a single field: write ${quoted(first)} instead of ${quoted(text)}`;
+  const fields = names.slice(0, 3).map(quoted).join(", ") + (names.length > 3 ? ", …" : "");
+  return `${quoted(text)} holds several fields: write each in its own quotes, ${fields}${others}`;
+}
+
 /** @internal Checks a field path against the schema; `scalarOnly` for `sort`. */
 export function validatePath(entity: string, path: string, scalarOnly: boolean): void {
   if (typeof path !== "string") throw new QueryError(`Expected a field of ${entity}, got ${shown(path)}`);
+  const several = /[\s,;]/.test(path) ? severalFields(entity, path, scalarOnly) : undefined;
+  if (several !== undefined) throw new QueryError(several);
+  checkPath(entity, path, scalarOnly);
+}
+
+/** Checks the path of a single field. */
+function checkPath(entity: string, path: string, scalarOnly: boolean): void {
   const segments = path.split(".");
   const instead = () =>
     `sort on a field of ${entity} itself, such as "${entities[entity]?.name === 0 ? "name" : "id"}"`;
-  if (scalarOnly && segments.length > 1) throw new QueryError(`IGDB ignores sort on "${path}": ${instead()}`);
+  if (scalarOnly && segments.length > 1)
+    throw new QueryError(`IGDB ignores sort on ${quoted(path)}: ${instead()}`);
   let current = entity;
   segments.forEach((segment, index) => {
     const last = index === segments.length - 1;
@@ -331,7 +390,8 @@ export function validatePath(entity: string, path: string, scalarOnly: boolean):
       throw new QueryError(unknownField(current, at, Object.keys(fields)));
     }
     if (!last) {
-      if (target === 0) throw new QueryError(`"${segments.slice(0, index + 1).join(".")}" is not a relation`);
+      if (target === 0)
+        throw new QueryError(`${quoted(segments.slice(0, index + 1).join("."))} is not a relation`);
       current = target;
     } else if (scalarOnly && target !== 0) {
       throw new QueryError(`Cannot sort on the relation "${path}": ${instead()}`);
@@ -462,14 +522,16 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     const segments = path.split(".");
     const parent = segments.slice(0, -1).join(".");
     const field = segments[segments.length - 1];
-    if (field === "*") throw new QueryError(`IGDB does not allow "*" in exclude ("${path}")`);
-    if (field === "id") throw new QueryError(`IGDB always returns "${path}": it cannot be excluded`);
+    if (field === "*") throw new QueryError(`IGDB does not allow "*" in exclude (${quoted(path)})`);
+    if (field === "id") throw new QueryError(`IGDB always returns ${quoted(path)}: it cannot be excluded`);
     const { fields } = this.state;
     if (fields.some((f) => f.startsWith(`${path}.`))) {
-      throw new QueryError(`"${path}" is expanded: remove its fields from select() instead of excluding it`);
+      throw new QueryError(
+        `${quoted(path)} is expanded: remove its fields from select() instead of excluding it`,
+      );
     }
     const covered = fields.includes(path) || fields.includes(parent ? `${parent}.*` : "*");
-    if (!covered) throw new QueryError(`Cannot exclude "${path}": it is not selected`);
+    if (!covered) throw new QueryError(`Cannot exclude ${quoted(path)}: it is not selected`);
   }
 
   /**
@@ -537,6 +599,18 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * ```
    */
   sort(field: ScalarKeys<Endpoints[N]>, direction: "asc" | "desc" = "asc"): this {
+    // As Apicalypse says it, "sort rating desc", or "-rating".
+    const [, sort, minus, name = "", way] =
+      /^\s*(sort\s+)?(-?)([\w.]+)(?:[\s:,]+(asc|desc)(?:ending)?)?\s*(?:[,;].*)?$/is.exec(field) ?? [];
+    if (sort || minus || way) {
+      checkPath(this.entity, name, true);
+      const direction = minus ? "desc" : way?.toLowerCase();
+      throw new QueryError(
+        direction
+          ? `sort() takes one field, then its direction: sort("${name}", "${direction}")`
+          : `sort() takes a field alone: sort("${name}")`,
+      );
+    }
     validatePath(this.entity, field, true);
     if (direction !== "asc" && direction !== "desc")
       throw new QueryError(`sort() takes "asc" or "desc", got ${shown(direction)}`);
@@ -607,17 +681,18 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   }
 
   /**
-   * Caches the response for `ttlMs` in the client's `cache` store (memory by default), or disables
-   * caching for this query with `false`. Identical queries then skip IGDB and the rate limit.
+   * Caches the response for a day, or `ttlMs` milliseconds, in the client's `cache` store (memory by
+   * default). Identical queries then skip IGDB and the rate limit. `false` disables caching for this
+   * query.
    *
    * ```ts
    * await igdb.genres
    *   .select("name")
    *   .limit(500)
-   *   .cache(24 * 3600_000); // kept a day
+   *   .cache(); // kept a day
    * ```
    */
-  cache(ttlMs: number | false): this {
+  cache(ttlMs: number | false = DAY_MS): this {
     if (ttlMs !== false && (!Number.isFinite(ttlMs) || ttlMs <= 0)) {
       throw new QueryError(`cache() takes a positive duration in milliseconds or false, got ${shown(ttlMs)}`);
     }
@@ -651,7 +726,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * Several started together with the same fields, one per card of a page for example, are sent as
    * one query.
    */
-  findById(id: number): Single<R> {
+  findById(id: IdOf<Endpoints[N]>): Single<R> {
     return new Single(this.runner, this.oneById(id));
   }
 
@@ -677,7 +752,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * name; // "The Witcher 3: Wild Hunt"
    * ```
    */
-  findByIdOrThrow(id: number): SingleOrThrow<R> {
+  findByIdOrThrow(id: IdOf<Endpoints[N]>): SingleOrThrow<R> {
     return new SingleOrThrow(this.runner, this.oneById(id), `No ${this.endpoint} with id ${id}`);
   }
 
@@ -697,13 +772,13 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * multiqueries. A part IGDB finds too heavy, or of 100 rows or more that gets no answer in time,
    * is asked again in two halves. Nothing is sent before the query is awaited.
    */
-  findByIds(ids: readonly number[]): Task<R[]> {
+  findByIds(ids: readonly IdOf<Endpoints[N]>[]): Task<R[]> {
     return new Task((execute) => this.runFindByIds(ids, execute));
   }
 
   /** `findByIds()`, run. */
   private async runFindByIds(ids: readonly number[], options: ExecuteOptions): Promise<R[]> {
-    const unique = [...new Set(ids.map(toId))];
+    const unique = toIds(ids, "findByIds()");
     const query = this.byIds();
     const size = query.pageRows();
     const pages = await Promise.all(chunk(unique, size).map((some) => query.readIds(some, options)));
@@ -752,7 +827,12 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * subsidiaries. A row that points to several of the ids is under each, and the sort field need
    * not be selected.
    */
-  findBy(field: LinkField<Endpoints[N]>, ids: readonly number[]): Task<Map<number, R[]>> {
+  findBy<F extends string>(
+    // `F` is a text whatever the table: TypeScript then takes one call for several of them, such as
+    // `igdb[table].findBy("game", ids)`.
+    field: (F & LinkField<Endpoints[N]>) | (F extends LinkField<Endpoints[N]> ? F : LinkField<Endpoints[N]>),
+    ids: readonly IdOf<LinkedRow<Endpoints[N], F & keyof Endpoints[N]>>[],
+  ): Task<Map<number, R[]>> {
     return new Task(async (execute) => {
       if (!isLinkField(this.endpoint, field)) {
         throw new QueryError(
@@ -806,7 +886,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * `reports`, which cover games, companies and game localizations; most deletions have no report.
    * Ids are checked 500 per query, batched; the query's fields and `where` are not used.
    */
-  removed(ids: readonly number[]): Task<RemovedRow[]> {
+  removed(ids: readonly IdOf<Endpoints[N]>[]): Task<RemovedRow[]> {
     return new Task((execute) =>
       removedRows((endpoint, state) => new Query(this.runner, endpoint, state), this.endpoint, ids, execute),
     );
@@ -1143,7 +1223,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     concurrency: number,
     options: ExecuteOptions,
   ): AsyncGenerator<R[], void, undefined> {
-    const sorted = [...new Set(ids.map(toId))].sort((a, b) => a - b);
+    const sorted = toIds(ids, "sync({ ids })").sort((a, b) => a - b);
     const pages: Promise<R[]>[] = [];
     let next = 0;
     const read = () => {
@@ -1300,7 +1380,10 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * is under `XboxMarketplace` as it is, and under `Microsoft` after `"xbox360"`. PlayStation ids
    * are the store's concepts, under `PlaystationStoreUS`.
    */
-  findByExternalIds(source: number, uids: readonly (string | number)[]): Task<Map<string, R>> {
+  findByExternalIds(
+    source: IdOf<ExternalGameSource>,
+    uids: readonly (string | number)[],
+  ): Task<Map<string, R>> {
     return new Task((execute) => this.runFindByExternalIds(source, uids, execute));
   }
 
@@ -1314,6 +1397,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
       fields: ["uid", "game"],
       where: `external_game_source = ${toId(source)}`,
     });
+    if (!Array.isArray(uids))
+      throw new QueryError(`findByExternalIds() takes a list of ids, got ${shown(uids)}`);
     if (uids.length === 0) return new Map();
     const games = this.with(await this.idsOfNames(options));
     return gamesByUid<R>(
@@ -1346,7 +1431,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * shorter than the page: `incomplete: "throw"` makes it throw instead.
    */
   popular(
-    type: number,
+    type: IdOf<PopularityType>,
     options: PopularOptions = {},
   ): Task<
     {
@@ -1605,8 +1690,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    *
    * It is for the games IGDB does not link to a store id, such as many PlayStation and Xbox titles:
    * with an id, use `findByExternalIds()`. From a score of 0.9 on, the title is the game's; below, it
-   * only looks like it. Several games can have a high score: remakes and ports often share a name,
-   * which `platforms` and `year` tell apart.
+   * only looks like it. The title alone goes too, `match("Dark Souls III")`. Several games can then
+   * have a high score: remakes and ports often share a name, which `platforms` and `year` tell apart.
    *
    * It looks in names, alternative names and localized titles. Trademark signs, punctuation,
    * spaces, accents and case do not count (kana keep their voicing marks: ガ is not カ), and "VII"
@@ -1622,7 +1707,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * `total_rating_count`. A `where` that lists hundreds of ids, or reaches two relations away
    * (`g.involved_companies.company.country`), is checked by a request of its own after each.
    */
-  match(input: MatchInput): Task<GameMatch<R>[]> {
+  match(input: string | MatchInput): Task<GameMatch<R>[]> {
     return new Task(async (execute) => {
       const { sort, search, offset } = this.state;
       if (sort || search !== undefined || offset !== undefined) {
@@ -1632,7 +1717,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
       }
       const platformIds = (names: string[], options: ExecuteOptions) =>
         idsNamed(this.runner, "platforms", names, options);
-      return matchGames(this, this.maker(), input, this.state.limit ?? 5, platformIds, execute);
+      const asked = typeof input === "string" ? { name: input } : input;
+      return matchGames(this, this.maker(), asked, this.state.limit ?? 5, platformIds, execute);
     });
   }
 
@@ -1823,6 +1909,12 @@ interface SyncSegment<R> {
 export function toId(id: number): number {
   if (!Number.isSafeInteger(id) || id < 0) throw new QueryError(`Invalid id: ${shown(id)}`);
   return id;
+}
+
+/** @internal Checks the list of ids that `method` takes, and keeps each one once. */
+export function toIds(ids: readonly number[], method: string): number[] {
+  if (!Array.isArray(ids)) throw new QueryError(`${method} takes a list of ids, got ${shown(ids)}`);
+  return [...new Set(ids.map(toId))];
 }
 
 /** @internal */

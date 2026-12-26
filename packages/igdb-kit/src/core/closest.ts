@@ -1,4 +1,5 @@
 // "Did you mean": which names are a typing mistake away from what was written.
+import { quoted } from "./util";
 
 /** Letters of the longest text compared: no field, and hardly any name, is as long. */
 export const COMPARED = 100;
@@ -134,7 +135,10 @@ export function unknownField(entity: string, path: string, fields: readonly stri
   const meant = fieldMeant(field, fields);
   const unknown =
     parts.length === 0
-      ? `Unknown field "${field}" on ${entity}`
-      : `Unknown field "${path}": ${entity} has no field "${field}"`;
-  return unknown + didYouMean(meant === undefined ? [] : [[...parts, meant].join(".")]);
+      ? `Unknown field ${quoted(field)} on ${entity}`
+      : `Unknown field ${quoted(path)}: ${entity} has no field ${quoted(field)}`;
+  if (meant === undefined) return unknown;
+  // The field alone when the path is too long to be quoted whole.
+  const whole = [...parts, meant].join(".");
+  return unknown + didYouMean([whole.length > 100 ? meant : whole]);
 }

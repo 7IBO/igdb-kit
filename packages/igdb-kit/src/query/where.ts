@@ -1,6 +1,6 @@
 import { unknownField } from "../core/closest";
 import { QueryError } from "../core/errors";
-import { shown } from "../core/util";
+import { quoted, shown } from "../core/util";
 import { type Locale, resolveLocale } from "../game/locale";
 import { booleanFields, listFields, numberFields, textFields } from "../generated/lists";
 import {
@@ -10,13 +10,16 @@ import {
   entities,
   GameStatus,
   GameType,
+  type Language,
   LanguageSupportType,
   listKinds,
+  type Platform,
   removedFields,
   Theme,
   timestampFields,
 } from "../generated/schema";
 import { type DateInput, dateSeconds } from "./dates";
+import type { constantsKey, IdOf, IdsOf, PlainNumber } from "./ids";
 import { NOT_RELEASED_STATUSES } from "./release-period";
 import { type ReleaseFilter, releaseFilterParts } from "./releases";
 import type { TimestampKeys } from "./types";
@@ -169,6 +172,23 @@ export interface NumberFilter<T extends number = number> extends NullFilter {
 }
 
 /**
+ * Filters on an id whose table has constants. The two forms of a method are for a call on one of several
+ * tables. The first is the same in all of them, so `g[relation].id.eq(n)` can be called. The type
+ * parameter of the second lets TypeScript take the filters of a table for those of another, so
+ * `igdb[table].where((row) => ...)` knows what `row` is.
+ */
+export interface IdFilter<T extends number> extends NumberFilter<PlainNumber> {
+  eq(value: PlainNumber): Condition;
+  eq<V extends T>(value: V): Condition;
+  ne(value: PlainNumber): Condition;
+  ne<V extends T>(value: V): Condition;
+  in(...values: PlainNumber[]): Condition;
+  in<V extends T[]>(...values: V): Condition;
+  notIn(...values: PlainNumber[]): Condition;
+  notIn<V extends T[]>(...values: V): Condition;
+}
+
+/**
  * Filters on a Unix-timestamp field. Values are {@link DateInput}s: a `Date` or a `"YYYY-MM-DD"` string
  * is converted to the seconds IGDB counts, so `gte(new Date())` never compares milliseconds to
  * seconds, and a number is taken as seconds (one in milliseconds throws).
@@ -282,14 +302,17 @@ type NamedOf<U> = "name" extends keyof U ? NamedFilter : unknown;
 type FieldFilter<T> = [T] extends [readonly (infer U)[]]
   ? U extends Scalar
     ? ArrayFilter<U>
-    : ArrayFilter<number> & WhereFields<U> & NamedOf<U>
+    : ArrayFilter<IdOf<U>> & WhereFields<U> & NamedOf<U>
   : [T] extends [string]
     ? StringFilter
     : [T] extends [number]
       ? NumberFilter<T>
       : [T] extends [boolean]
         ? BooleanFilter
-        : NumberFilter & WhereFields<T> & NamedOf<T>;
+        : NumberFilter<IdOf<T>> & WhereFields<T> & NamedOf<T>;
+
+/** The filters on the row's own `id`. */
+type IdFilterOf<E> = [E] extends [{ readonly [constantsKey]?: number }] ? IdFilter<IdOf<E>> : NumberFilter;
 
 /**
  * The argument of `where(e => ...)`. Each field exposes the filters valid for its type; a relation can
@@ -297,7 +320,11 @@ type FieldFilter<T> = [T] extends [readonly (infer U)[]]
  * deep makes IGDB time out: resolve the id first instead.
  */
 export type WhereFields<E> = {
-  readonly [K in keyof E & string]-?: K extends TimestampKeys<E> ? TimestampFilter : FieldFilter<E[K]>;
+  readonly [K in keyof E & string]-?: K extends TimestampKeys<E>
+    ? TimestampFilter
+    : K extends "id"
+      ? IdFilterOf<E>
+      : FieldFilter<E[K]>;
 };
 
 /** @internal An Apicalypse literal: a quoted string, a number, `null`, or a `Date` in Unix seconds. */
@@ -380,7 +407,7 @@ function instead(path: string, field: Field, op: string, value: unknown): string
   if (typeof (value as { id?: unknown } | undefined)?.id === "number") return ": pass its id";
   if (typeof value !== "string") return "";
   if (/^\d+$/.test(value)) return ": pass a number";
-  const named = `named(${JSON.stringify(value)})`;
+  const named = `named(${quoted(value)})`;
   if ("name" in (entities[target] ?? {})) return `: use ${path}.${named}`;
   const about = namedIn(field);
   return about === undefined ? "" : `: use ${path}.${about}.${named}`;
@@ -642,7 +669,7 @@ export interface GameFilters {
    * row: `and(g.supportsLanguage("fr", "audio"), g.supportsLanguage("fr", "subtitles"))` matches no
    * game.
    */
-  supportsLanguage(language: number | readonly number[] | Locale, kind?: LanguageSupportKind): Condition;
+  supportsLanguage(language: IdsOf<Language> | Locale, kind?: LanguageSupportKind): Condition;
   /**
    * Full games, as a catalog lists them: no DLC, mod, bundle or edition, nothing erotic, offline,
    * cancelled or rumored.
@@ -692,7 +719,7 @@ export interface MainGamesOptions {
 
 export interface PlayableTogetherOptions {
   /** `Platform` id, or several: rows of these platforms, and rows that apply to every platform. */
-  platforms?: number | readonly number[] | undefined;
+  platforms?: IdsOf<Platform> | undefined;
   /** At least this many players. Default 2. */
   players?: number | undefined;
   /** `"local"`: on one machine (split screen, shared screen). `"online"`. Default either. */
@@ -919,7 +946,7 @@ export function throwIfRemoved(entity: string, field: string, path: string): voi
   const replacement = removed[field];
   throw new QueryError(
     replacement
-      ? `"${path}" was replaced by IGDB and is empty or no longer updated: use "${replacement}" instead`
-      : `"${path}" was dropped by IGDB and is always empty`,
+      ? `${quoted(path)} was replaced by IGDB and is empty or no longer updated: use "${replacement}" instead`
+      : `${quoted(path)} was dropped by IGDB and is always empty`,
   );
 }

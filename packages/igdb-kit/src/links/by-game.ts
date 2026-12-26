@@ -1,6 +1,6 @@
 import { QueryError } from "../core/errors";
 import { type EndpointName, type Endpoints, endpoints, entities, type Game } from "../generated/schema";
-import { type ExecuteOptions, endpointEntity, type Query, toId, tooHeavy } from "../query/query";
+import { type ExecuteOptions, endpointEntity, type Query, toIds, tooHeavy } from "../query/query";
 import type { Unarray } from "../query/types";
 
 /** The field of `E` that points to games: a `game` or `games` relation, or a `game_id` number. */
@@ -40,6 +40,10 @@ export type LinkField<E> = {
       : never;
 }[keyof E] &
   string;
+
+/** The row that the field `F` of `E` points to. */
+export type LinkedRow<E, F extends keyof E> =
+  NonNullable<E[F]> extends readonly (infer Row)[] ? Row : NonNullable<E[F]>;
 
 /**
  * Fields of `E` that point to games, which `linkedBy()` can link a view by: any relation to games
@@ -133,7 +137,7 @@ export async function findByLink<R>(
   if (offset !== undefined)
     throw new QueryError(`${method} cannot be combined with offset: use limit, per id`);
 
-  const ids = [...new Set(targetIds.map(toId))];
+  const ids = toIds(targetIds, method);
   const result = new Map<number, R[]>(ids.map((id) => [id, []]));
   if (ids.length === 0) return result;
   const single = ids.length === 1;

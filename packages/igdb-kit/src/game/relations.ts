@@ -317,18 +317,17 @@ export function groupByParent<G extends { id: number }>(
 export type FranchiseFields = "franchise" | "franchises";
 
 /**
- * The fields {@link franchisesOf} reads, to spread into `select()`: the franchises as ids, or with
- * the fields you name (`franchiseFields("name")`).
+ * The fields {@link franchisesOf} reads, to spread into `select()`: the name of each franchise, or
+ * the fields you name (`franchiseFields("name", "slug")`).
  */
-export function franchiseFields(): Selection<"games", FranchiseFields>;
+export function franchiseFields(): Selection<"games", `${FranchiseFields}.name`>;
 export function franchiseFields<F extends string>(
   field: FieldPath<Franchise, F>,
   ...more: FieldPath<Franchise, F>[]
 ): Selection<"games", `${FranchiseFields}.${F}`>;
 export function franchiseFields(...fields: string[]): readonly string[] {
-  const refs = ["franchise", "franchises"];
-  const paths = fields.length === 0 ? refs : refs.flatMap((ref) => fields.map((field) => `${ref}.${field}`));
-  return Object.freeze(paths);
+  const shown = fields.length === 0 ? ["name"] : fields;
+  return Object.freeze(["franchise", "franchises"].flatMap((ref) => shown.map((field) => `${ref}.${field}`)));
 }
 
 export interface GameFranchises<F> {

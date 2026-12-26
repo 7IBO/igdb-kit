@@ -436,6 +436,17 @@ describe("defineView()", () => {
     expect(await view(igdb).findById(404)).toBeNull();
   });
 
+  test("a view is a promise too, sent again at each await", async () => {
+    const mock = fakeIgdb(tables);
+    const games = view(testClient(mock.fetch)).limit(1);
+    const first: Promise<{ id: number; name?: string }[]> = games;
+    expect((await first).map((game) => game.name)).toEqual(["The Witcher 3"]);
+    const sent = mock.calls.length;
+    await first;
+    expect(mock.calls).toHaveLength(2 * sent);
+    expect(Object.prototype.toString.call(games)).toBe("[object View]");
+  });
+
   test("a linked query sorts on a field it does not select", async () => {
     const igdb = testClient(fakeIgdb(tables).fetch);
     const games = igdb.defineView("games", {

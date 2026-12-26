@@ -28,6 +28,7 @@ import type {
   Theme,
   WebsiteType,
 } from "../generated/schema";
+import type { PlainNumber } from "../query/ids";
 
 type Ids<E> = E[keyof E];
 
@@ -76,18 +77,29 @@ export type DescribedTable =
 
 type Texts<T extends LabelTable> = { readonly [Id in LabelIds[T]]?: string };
 
+/** The number of a constant: 12 for `Genre.RolePlayingRPG`. */
+type Plain<Id extends number> = `${Id}` extends `${infer N extends number}` ? N : never;
+
 /**
- * The ids every endpoint of `T` has a label for: `LabelIds[T]` for one, the ids they share for
- * several. English has a label for each, so `label()` of such an id is never null.
+ * The ids every endpoint of `T` has a label for: those of `LabelIds[T]` for one, the ids they share
+ * for several. English has a label for each, so `label()` of such an id is never null.
  */
-type KnownId<T extends LabelTable> = (T extends LabelTable ? (id: LabelIds[T]) => void : never) extends (
-  id: infer Id extends number,
-) => void
+type KnownId<T extends LabelTable> = (
+  T extends LabelTable
+    ? (id: Plain<LabelIds[T]>) => void
+    : never
+) extends (id: infer Id extends number) => void
   ? Id
   : never;
 
+/** An id of these endpoints: a constant, or any number. */
+type LabelId<T extends LabelTable> = LabelIds[T] | PlainNumber;
+
+/** The id `V` when it has a label for sure, which a value typed `number` has not. */
+type Known<T extends LabelTable, V extends LabelId<T>> = V extends KnownId<T> ? V : never;
+
 /** What `label()` and `description()` take: an id, or a row of a query with any selection. */
-type LabelInput = number | LabelRow | null | undefined;
+type LabelInput<V> = V | LabelRow | null | undefined;
 
 /**
  * The labels of one language. igdb-kit has `en` built in and one entry point per language
@@ -133,8 +145,16 @@ export interface Labels {
    * version. Null for an unknown id without a row; a known id, such as `Genre.RolePlayingRPG`,
    * always has a label, so its result is a `string`.
    */
-  label<T extends LabelTable>(endpoint: T, row: KnownId<T>, locale: Locale): string;
-  label<T extends LabelTable>(endpoint: T, row: LabelInput, locale: Locale): string | null;
+  label<T extends LabelTable, V extends LabelId<T> = KnownId<T>>(
+    endpoint: T,
+    row: Known<T, V>,
+    locale: Locale,
+  ): string;
+  label<T extends LabelTable, V extends LabelId<T> = LabelId<T>>(
+    endpoint: T,
+    row: LabelInput<V>,
+    locale: Locale,
+  ): string | null;
   /**
    * The description of a release status or collection type, as {@link Labels.label} does labels.
    *
@@ -148,8 +168,16 @@ export interface Labels {
    * // "Statut indiquant quand le jeu a été annulé sur une plateforme et dans une région données."
    * ```
    */
-  description<T extends DescribedTable>(endpoint: T, row: KnownId<T>, locale: Locale): string;
-  description<T extends DescribedTable>(endpoint: T, row: LabelInput, locale: Locale): string | null;
+  description<T extends DescribedTable, V extends LabelId<T> = KnownId<T>>(
+    endpoint: T,
+    row: Known<T, V>,
+    locale: Locale,
+  ): string;
+  description<T extends DescribedTable, V extends LabelId<T> = LabelId<T>>(
+    endpoint: T,
+    row: LabelInput<V>,
+    locale: Locale,
+  ): string | null;
   /**
    * Every id of an endpoint with its label, in IGDB's id order: the options of a filter. To add an
    * option of your own, such as "All", type the list as `LabelEntry[]`.

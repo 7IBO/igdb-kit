@@ -1,4 +1,5 @@
 import { QueryError } from "../core/errors";
+import { DAY_MS, shown } from "../core/util";
 import { type EndpointName, entities } from "../generated/schema";
 import { type ExecuteOptions, MAX_LIMIT, type Query, toId } from "../query/query";
 import type { Prettify } from "../query/types";
@@ -46,7 +47,7 @@ export const REFERENCE_ENDPOINTS: ReadonlySet<EndpointName> = new Set<EndpointNa
 ]);
 
 /** How long `expand()` keeps a reference endpoint when its query sets no `cache()`: a day. */
-export const REFERENCE_TTL_MS = 24 * 3600_000;
+export const REFERENCE_TTL_MS: number = DAY_MS;
 
 /** Keys of `T` holding ids (a number or an array of numbers), which `expand()` can replace. */
 export type IdKeys<T> = Exclude<
@@ -78,6 +79,7 @@ export async function expand<T extends object, K extends IdKeys<T>, N extends En
   target: Query<N, E>,
   options?: ExecuteOptions,
 ): Promise<Expanded<T, K, E>[]> {
+  if (!Array.isArray(rows)) throw new QueryError(`expand() takes a list of rows, got ${shown(rows)}`);
   if (valueFields().has(key)) {
     throw new QueryError(`expand() replaces ids of a relation, and ${key} holds values in IGDB's rows`);
   }

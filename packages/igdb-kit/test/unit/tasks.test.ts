@@ -43,6 +43,15 @@ describe("tasks", () => {
     expect(Object.prototype.toString.call(task)).toBe("[object Task]");
   });
 
+  test("a query is a promise too, sent again at each await", async () => {
+    const mock = mockFetch(() => Response.json([{ id: 1, name: "Zelda" }]));
+    const query: Promise<{ id: number; name?: string }[]> = testClient(mock.fetch).games.select("name");
+    expect(await query).toEqual([{ id: 1, name: "Zelda" }]);
+    expect(await query.then((games) => games.length)).toBe(1);
+    expect(mock.calls).toHaveLength(2);
+    expect(Object.prototype.toString.call(query)).toBe("[object Query]");
+  });
+
   test("a failed task rejects every await with its error, and catch() handles it", async () => {
     const mock = mockFetch(() => Response.json([]));
     const igdb = testClient(mock.fetch);

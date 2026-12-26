@@ -68,7 +68,10 @@ const SIMPLE =
 /** The members of an options or a result type of igdb-kit: undefined for a number, a row of IGDB, a type of the platform. */
 export function members(type: ts.Type | undefined, deep = 0, own?: ts.Node): Member[] | undefined {
   if (!type) return undefined;
-  const bare = checker.getNonNullableType(type);
+  const real = checker.getNonNullableType(type);
+  // string | MatchInput: a text goes too, the options are those of the other.
+  const objects = real.isUnion() ? real.types.filter((t) => !(t.flags & ts.TypeFlags.String)) : [];
+  const bare = objects.length === 1 ? (objects[0] as ts.Type) : real;
   if (bare.isUnion() && !bare.types.every((t) => t.flags & ts.TypeFlags.Object)) return undefined;
   if (bare.flags & SIMPLE) return undefined;
   const said = (bare.aliasSymbol ?? type.aliasSymbol ?? bare.symbol)?.name;
@@ -143,6 +146,15 @@ export function valuesOf(node: ts.TypeNode | undefined): string[] | undefined {
   return all && all.length > SHORT && all.length <= 40 ? all : undefined;
 }
 
+/** An id of a table, checked by the types: for a reader a number, or several where a list goes too. */
+function idOf(node: ts.TypeReferenceNode): string | undefined {
+  const [, beside] = node.typeArguments ?? [];
+  const name = node.typeName.getText();
+  if (name === "IdOf" || name === "Known") return "number";
+  if (name !== "IdsOf") return undefined;
+  return beside ? `number | (number | ${written(beside)})[]` : "number | number[]";
+}
+
 /** A type as a reader wants it: its values when they are a few words, its keys when it is a small object. */
 export function written(node: ts.TypeNode | undefined, deep = 0): string {
   if (!node) return "";
@@ -150,11 +162,16 @@ export function written(node: ts.TypeNode | undefined, deep = 0): string {
     const inside = written(node.type, deep);
     return /^(\w+|\{ [^|]*)$/.test(inside) ? inside : `(${inside})`;
   }
-  if (ts.isUnionTypeNode(node))
+  if (ts.isUnionTypeNode(node)) {
+    // (F & X) | (F extends X ? F : X), a text checked against the table: X.
+    const check = node.types.find((t) => ts.isParenthesizedTypeNode(t) && ts.isConditionalTypeNode(t.type));
+    if (check)
+      return written(((check as ts.ParenthesizedTypeNode).type as ts.ConditionalTypeNode).extendsType, deep);
     return node.types
       .filter((t) => t.kind !== ts.SyntaxKind.UndefinedKeyword)
       .map((t) => written(t, deep))
       .join(" | ");
+  }
   if (ts.isArrayTypeNode(node)) {
     const of = written(node.elementType, deep);
     return of.includes(" | ") && !of.startsWith("(") ? `(${of})[]` : `${of}[]`;
@@ -176,10 +193,10 @@ export function written(node: ts.TypeNode | undefined, deep = 0): string {
     const type = checker.getTypeFromTypeNode(node);
     // N extends EndpointName: the names it takes, not the letter.
     const limit = type.symbol?.declarations?.find(ts.isTypeParameterDeclaration)?.constraint;
-    if (type.flags & ts.TypeFlags.TypeParameter && limit) {
-      const of = checker.getTypeFromTypeNode(limit);
-      if (literals(of)) return written(limit, deep);
-    }
+    if (type.flags & ts.TypeFlags.TypeParameter && limit && literals(checker.getTypeFromTypeNode(limit)))
+      return written(limit, deep);
+    const id = idOf(node);
+    if (id) return id;
     const args = node.typeArguments?.map((a) => written(a, deep)) ?? [];
     if (["Promise", "Task", "Readonly", "NoInfer"].includes(name) && args.length) return args[0] ?? "";
     if (["ReadonlyArray", "Iterable"].includes(name)) return `${args[0]}[]`;

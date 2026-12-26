@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { NotFoundError, or, QueryError } from "../../src";
+import { type MatchInput, NotFoundError, or, QueryError } from "../../src";
 import { relationalFake as fakeIgdb, testClient } from "./helpers";
 
 type Row = Record<string, unknown> & { id: number };
@@ -124,6 +124,18 @@ describe("games.match()", () => {
     const [withSummary] = await igdb.games.select("name", "summary").match({ name: "Dark Souls III" });
     expect(withSummary?.game).toEqual({ id: 1, name: "Dark Souls III" });
     expect(calls.at(-1)?.body).toBe("fields name,summary; where id = (1); limit 1;");
+  });
+
+  test("a title alone is one without a platform nor a year", async () => {
+    const asked = async (input: string | MatchInput) => {
+      const { igdb, calls } = client();
+      const matches = await igdb.games.match(input);
+      return { matches, bodies: calls.map((call) => call.body) };
+    };
+    // Found by its words, so with a score under 0.9.
+    const alone = await asked("Wild Hunt");
+    expect(alone.matches.map(({ game }) => game.id)).toEqual([8, 9]);
+    expect(alone).toEqual(await asked({ name: "Wild Hunt" }));
   });
 
   test("titles asked at the same time share a request", async () => {

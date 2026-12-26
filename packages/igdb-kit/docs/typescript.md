@@ -53,6 +53,8 @@ Easy to make, and tried on 25 December 2026. The editor underlines ten of them, 
 | `.limit(1000)` | Nothing. igdb-kit stops it: `limit must be an integer between 0 and 500` | Refused: `Request limit to high` |
 | `g.rating.gte(89.5)` | Nothing. igdb-kit stops it: `IGDB takes whole numbers only in a filter` | Refused: `Invalid filter operation` |
 
+An enum goes with its own table too: `g.platforms.any(Genre.Shooter)` is underlined. IGDB would read the number 5, and give the games on Wii.
+
 [The other packages](compared.md#the-other-packages) were given the same thirteen.
 
 ## In JavaScript
@@ -72,6 +74,7 @@ Eight of the thirteen stop there. Three still leave: a number written as a text,
 |---|---|
 | A row, once its fields have a name | `ResultOf<typeof gameCard>`: [an example](queries.md#selecting-fields) |
 | A query on an endpoint | `QueryOf<"games">` |
+| An id of an enum | `PlatformId`, `GenreId`…: a function that takes a `PlatformId` refuses `Genre.Shooter` |
 | The client | `IGDBClient` |
 
 They are tested on TypeScript 5.9, 6.0 and 7.0. Keep `strict` on: without it, TypeScript says nothing of a value that can be missing.

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { and, or, QueryError } from "../../src";
+import { and, defineSelection, or, QueryError } from "../../src";
 import { duplicateCandidates } from "../../src/game";
 import { listFields } from "../../src/generated/lists";
 import { endpoints, entities, timestampFields } from "../../src/generated/schema";
@@ -446,6 +446,115 @@ describe("the other methods", () => {
     expect(said(() => igdb.games.select(undefined))).toBe("Expected a field of Game, got undefined");
   });
 
+  test("a text that holds several fields says how to give them apart", () => {
+    const several = (text: string, fields: string) =>
+      `${JSON.stringify(text)} holds several fields: write each in its own quotes, ${fields}`;
+    for (const text of [
+      "name, cover.image_id",
+      "name,cover.image_id;",
+      "name;cover.image_id",
+      "fields name, cover.image_id;",
+      "name cover.image_id",
+    ])
+      expect(said(() => igdb.games.select(text))).toBe(several(text, '"name", "cover.image_id"'));
+    expect(said(() => igdb.games.select("*, cover.*"))).toBe(several("*, cover.*", '"*", "cover.*"'));
+    // A field whose name starts as a clause does, `s` for sort.
+    expect(said(() => igdb.games.select("name;summary"))).toBe(several("name;summary", '"name", "summary"'));
+    for (const text of ["id rating slug url", "id,rating,slug,url"])
+      expect(said(() => igdb.games.select("name", text))).toBe(several(text, '"id", "rating", "slug", …'));
+    expect(said(() => igdb.games.select("*").exclude("tags,slug,url"))).toBe(
+      several("tags,slug,url", '"tags", "slug", "url"'),
+    );
+    // Wherever fields are named.
+    expect(said(() => defineSelection("games", "name, rating" as never) as never)).toBe(
+      several("name, rating", '"name", "rating"'),
+    );
+    expect(said(() => igdb.defineView("games", { select: ["name, rating"], with: {} }))).toBe(
+      several("name, rating", '"name", "rating"'),
+    );
+    // A long text is read once, and not repeated whole.
+    expect(said(() => igdb.games.select("f ".repeat(100_000)))).toBe(
+      `Unknown field "${"f ".repeat(50)}…" on Game`,
+    );
+    const long = `name, ${"x".repeat(5_000)}`;
+    expect(said(() => igdb.games.select(long))).toBe(
+      several(`${long.slice(0, 100)}…`, `"name", "${"x".repeat(100)}…"`),
+    );
+    // Nor is a path through many relations.
+    const far = "parent_game.".repeat(5_000);
+    const start = `"${far.slice(0, 100)}…"`;
+    for (const [path, message] of [
+      [`${far}nam`, `Unknown field ${start}: Game has no field "nam". Did you mean "name"?`],
+      [
+        `${far}category`,
+        `${start} was replaced by IGDB and is empty or no longer updated: use "game_type" instead`,
+      ],
+      [`${far}follows`, `${start} was dropped by IGDB and is always empty`],
+      [`${far}name.x`, `${start} is not a relation`],
+    ] as const)
+      expect(said(() => igdb.games.select(path))).toBe(message);
+    expect(said(() => igdb.games.sort(`${far}name`))).toBe(
+      `IGDB ignores sort on ${start}: sort on a field of Game itself, such as "name"`,
+    );
+    for (const [path, message] of [
+      [`${far}name`, `Cannot exclude ${start}: it is not selected`],
+      [`${far}id`, `IGDB always returns ${start}: it cannot be excluded`],
+      [`${far}*`, `IGDB does not allow "*" in exclude (${start})`],
+    ] as const)
+      expect(said(() => igdb.games.select("name").exclude(path))).toBe(message);
+    expect(said(() => igdb.games.select(`${far}cover.url`).exclude(`${far}cover`))).toBe(
+      `${start} is expanded: remove its fields from select() instead of excluding it`,
+    );
+    const letters = "x".repeat(5_000);
+    const cut = `"${"x".repeat(100)}…"`;
+    expect(where((g: Any) => g.platforms.any(letters))).toBe(
+      `platforms.any() takes ids of platforms, got the text ${cut}: use platforms.named(${cut})`,
+    );
+    expect(where((g: Any) => g.first_release_date.gte(letters))).toBe(
+      `Invalid first_release_date: ${cut}. Pass a Date, a "YYYY-MM-DD" string or Unix seconds`,
+    );
+  });
+
+  test("a query of Apicalypse where a field goes says what goes where", () => {
+    for (const text of ["fields name; limit 5;", "name; sort rating desc", "FIELDS name; WHERE id = 5;"])
+      expect(said(() => igdb.games.select(text))).toBe(
+        `"${text}" is Apicalypse, not a field: write "name", and the rest with where(), sort() or limit()`,
+      );
+    expect(said(() => igdb.games.select("fields name,rating; where id = 5;"))).toBe(
+      '"fields name,rating; where id = 5;" holds several fields: write each in its own quotes, "name", "rating", ' +
+        "and the rest with where(), sort() or limit()",
+    );
+    for (const text of ["fields *", "fields *;", "*;", "f *; "])
+      expect(said(() => igdb.games.select(text))).toBe(
+        `${JSON.stringify(text)} is Apicalypse, not a field: write "*"`,
+      );
+  });
+
+  test("the name of one field written with spaces is still one field, and gets the right name", () => {
+    const names: [string, string][] = [
+      ["first release date", "first_release_date"],
+      ["first release date;", "first_release_date"],
+      ["fields first release date;", "first_release_date"],
+      ["game type", "game_type"],
+      ["involved companies", "involved_companies"],
+      ["cover.image id", "cover.image_id"],
+      ["name ", "name"],
+      [" name", "name"],
+      ["name,", "name"],
+      ["fields naem;", "name"],
+    ];
+    for (const [text, name] of names) {
+      expect(said(() => igdb.games.select(text))).toEndWith(`. Did you mean "${name}"?`);
+      expect(said(() => igdb.games.select("*").exclude(text))).toEndWith(`. Did you mean "${name}"?`);
+    }
+    // Among others, it stays in one piece.
+    expect(said(() => igdb.games.select("first release date, name"))).toEndWith(
+      ': write each in its own quotes, "first release date", "name"',
+    );
+    for (const text of ["", " ", ";", ","])
+      expect(said(() => igdb.games.select(text))).toBe(`Unknown field "${text}" on Game`);
+  });
+
   test("sort() takes a field of the table itself, and a direction", () => {
     expect(said(() => igdb.games.sort("cover"))).toBe(
       'Cannot sort on the relation "cover": sort on a field of Game itself, such as "name"',
@@ -458,6 +567,39 @@ describe("the other methods", () => {
     );
     expect(said(() => igdb.games.sort("rating", "DESC"))).toBe(
       'sort() takes "asc" or "desc", got the text "DESC"',
+    );
+    const direction = (way: string) => `sort() takes one field, then its direction: sort("rating", "${way}")`;
+    for (const text of [
+      "rating desc",
+      "rating DESC;",
+      "rating:desc",
+      "rating, desc",
+      "-rating",
+      "sort rating desc;",
+    ])
+      expect(said(() => igdb.games.sort(text))).toBe(direction("desc"));
+    expect(said(() => igdb.games.sort("rating descending"))).toBe(direction("desc"));
+    expect(said(() => igdb.games.sort("rating asc, name desc"))).toBe(direction("asc"));
+    expect(said(() => igdb.games.sort("name, rating"))).toBe(
+      'IGDB sorts on a single field: write "name" instead of "name, rating"',
+    );
+    expect(said(() => igdb.games.sort("sort name;"))).toBe('sort() takes a field alone: sort("name")');
+    // Never a call that is refused in its turn.
+    expect(said(() => igdb.games.sort("cover.width desc"))).toBe(
+      'IGDB ignores sort on "cover.width": sort on a field of Game itself, such as "name"',
+    );
+    for (const text of ["-ratin", "ratin, name", "ratin;"])
+      expect(said(() => igdb.games.sort(text))).toBe('Unknown field "ratin" on Game. Did you mean "rating"?');
+    for (const [text, refused] of [
+      ["cover.width, name", "cover.width"],
+      ["cover.width;", "cover.width"],
+      ["cover, name", "cover"],
+      ["cover; limit 5", "cover"],
+      ["category, name", "category"],
+    ] as const)
+      expect(said(() => igdb.games.sort(text))).toBe(said(() => igdb.games.sort(refused)));
+    expect(said(() => igdb.games.sort("first release date"))).toBe(
+      'Unknown field "first release date" on Game. Did you mean "first_release_date"?',
     );
   });
 
@@ -506,6 +648,33 @@ describe("the other methods", () => {
       ],
       [() => igdb.games.releases({ ...window, precision: [] }), `${precision} an empty list`],
       [() => igdb.games.releases({ ...window, platforms: ["6"] }), 'Invalid id in platforms: the text "6"'],
+      ...[undefined, 5, "", " ", { title: "Doom" }, ["Doom"]].map(
+        (input): [() => PromiseLike<unknown>, string] => [
+          () => igdb.games.match(input),
+          'match() takes a title, alone or with more: match("Doom"), match({ name: "Doom", year: 1993 })',
+        ],
+      ),
+      [() => igdb.games.findByIds(5), "findByIds() takes a list of ids, got 5"],
+      [() => igdb.games.removed("5"), 'removed() takes a list of ids, got the text "5"'],
+      [() => igdb.games.sync({ ids: "5" }).next(), 'sync({ ids }) takes a list of ids, got the text "5"'],
+      [() => igdb.games.findBy("version_parent", 1942), "findBy() takes a list of ids, got 1942"],
+      [() => igdb.release_dates.findByGames(1942), "findByGames() takes a list of ids, got 1942"],
+      [
+        () => igdb.expand({ platforms: [6] }, "platforms", igdb.platforms),
+        "expand() takes a list of rows, got an object",
+      ],
+      [
+        () => igdb.searchAll("doom", { select: { game: ["name, rating"] } }),
+        '"name, rating" holds several fields: write each in its own quotes, "name", "rating"',
+      ],
+      [
+        () => igdb.searchAll("doom", { select: { game: "name, rating" } }),
+        'searchAll() takes a list of fields as select.game, got the text "name, rating"',
+      ],
+      [
+        () => igdb.games.findByExternalIds(1, "730"),
+        'findByExternalIds() takes a list of ids, got the text "730"',
+      ],
       [
         () => igdb.games.match({ name: "Doom", year: "1993" }),
         'match(): year must be an integer, got the text "1993"',

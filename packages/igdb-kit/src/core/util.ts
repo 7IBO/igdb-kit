@@ -1,3 +1,6 @@
+/** A day in milliseconds: how long igdb-kit keeps what hardly changes, such as a genre or an id found by name. */
+export const DAY_MS = 86_400_000;
+
 export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(signal.reason);
@@ -66,9 +69,13 @@ export async function readBodyCapped(request: Request, maxBytes: number): Promis
  */
 export const PROXY_AUTH_ERROR = "proxy_credentials";
 
+/** A text as an error quotes it: its first 100 letters. */
+export const quoted = (text: string): string =>
+  JSON.stringify(text.length > 100 ? `${text.slice(0, 100)}…` : text);
+
 /** A value as an error shows it: `the text "10"` where a number was wanted. */
 export function shown(value: unknown): string {
-  if (typeof value === "string") return `the text ${JSON.stringify(value)}`;
+  if (typeof value === "string") return `the text ${quoted(value)}`;
   if (typeof value === "function") return "a function";
   if (Array.isArray(value)) return "a list";
   return typeof value === "object" && value !== null ? "an object" : String(value);

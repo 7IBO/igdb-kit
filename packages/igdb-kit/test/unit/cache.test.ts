@@ -34,6 +34,26 @@ describe("cache", () => {
     expect(mock.calls).toHaveLength(2);
   });
 
+  test("without a duration, an answer is kept a day", async () => {
+    const kept: number[] = [];
+    const cache: CacheStore = {
+      get: async () => undefined,
+      set: async (_, __, ttlMs) => void kept.push(ttlMs),
+    };
+    const igdb = testClient(games().fetch, { cache, cacheTtlMs: 60_000 });
+    const genres = igdb.genres.select("name");
+    const view = igdb.defineView("games", { select: ["name"], with: {} });
+    const rows = [{ id: 10, genres: [1] }];
+    await genres.cache();
+    await view.cache();
+    await igdb.expand(rows, "genres", genres);
+    expect(kept.splice(0)).toEqual([86_400_000, 86_400_000, 86_400_000]);
+    await genres.cache(1000);
+    await view.cache(1000);
+    await igdb.expand(rows, "genres", genres.cache(1000));
+    expect(kept).toEqual([1000, 1000, 1000]);
+  });
+
   test("withCount keeps its total from the cache", async () => {
     const mock = mockFetch(() => Response.json([{ id: 1 }], { headers: { "x-count": "99" } }));
     const igdb = testClient(mock.fetch);

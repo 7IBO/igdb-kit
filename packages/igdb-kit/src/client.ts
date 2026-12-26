@@ -1,7 +1,7 @@
 import { Batcher, type BatcherOptions } from "./batch/batcher";
 import { type CacheStore, cacheKey, memoryCache, parseResponse, readCache, serializeResponse } from "./cache";
 import { TokenProvider, type TokenStore } from "./core/auth";
-import { IGDBError, QueryError } from "./core/errors";
+import { AuthError, IGDBError, QueryError } from "./core/errors";
 import { type Limiter, LocalLimiter, type LocalLimiterOptions, sharedLimiter } from "./core/limiter";
 import { blocksOf, ONE_ROW, reportRequest, Transport, type TransportHooks } from "./core/transport";
 import { isAnswer } from "./core/util";
@@ -78,8 +78,8 @@ interface CommonClientOptions extends BatcherOptions {
    */
   cache?: CacheStore | undefined;
   /**
-   * Caches every query for this long, unless it calls `cache(false)`. Default: only the queries
-   * that call `cache()`.
+   * Caches every query for this long, except one that says otherwise: `cache(60_000)`, or
+   * `cache(false)` to ask IGDB. Default: only the queries that call `cache()`.
    */
   cacheTtlMs?: number | undefined;
   /**
@@ -332,6 +332,12 @@ export const forwardKey: unique symbol = Symbol.for("igdb-kit.forward");
  * ```
  */
 export function createIGDB(options: IGDBClientOptions): IGDBClient {
+  // A file that is not type-checked can pass nothing, or the two texts that igdb-api-node takes.
+  if (!options) return createIGDB({} as IGDBClientOptions);
+  if (typeof options !== "object")
+    throw new AuthError(
+      "createIGDB() takes an object: createIGDB({ clientId, clientSecret }), or createIGDB({ clientId, accessToken })",
+    );
   const transport = options.proxyUrl === undefined ? directTransport(options) : proxyTransport(options);
   const batcher = new Batcher((path, body, sendOptions) => transport.send(path, body, sendOptions), {
     ...options,
@@ -471,10 +477,10 @@ function directTransport(options: IGDBServerClientOptions): Transport {
         "Pass proxyUrl to go through your own proxy (see igdb-kit/proxy).",
     );
   }
+  const key = keyOf(options);
+  const { clientId } = key;
   const tokens = new TokenProvider({
-    clientId: options.clientId,
-    clientSecret: options.clientSecret,
-    accessToken: options.accessToken,
+    ...key,
     store: options.tokenStore,
     fetch: options.fetch,
     onTokenRefresh: options.hooks?.onTokenRefresh,
@@ -482,15 +488,50 @@ function directTransport(options: IGDBServerClientOptions): Transport {
     onAuthError: options.hooks?.onAuthError,
   });
   return new Transport({
-    clientId: options.clientId,
+    clientId,
     tokens,
-    limiter: limiterFor(options.clientId, options.limiter),
+    limiter: limiterFor(clientId, options.limiter),
     fetch: options.fetch,
     baseUrl: options.baseUrl,
     retryTimeoutMs: options.retryTimeoutMs,
     attemptTimeoutMs: options.attemptTimeoutMs,
     hooks: options.hooks,
   });
+}
+
+/**
+ * The key, checked when the client is created rather than by Twitch at the first query. A message
+ * never holds its value: the error of a header with a line break would, in Node.js.
+ */
+function keyOf(options: IGDBServerClientOptions) {
+  const text = (name: "clientId" | "clientSecret" | "accessToken"): string => {
+    const value: unknown = options[name] ?? "";
+    if (typeof value !== "string")
+      throw new AuthError(`createIGDB() takes a text as ${name}, got ${kindOf(value)}`);
+    // Read from a file or a command, it often ends with a line break, which Twitch refuses.
+    const trimmed = value.trim();
+    if (/[^ -ÿ]/.test(trimmed))
+      throw new AuthError(`createIGDB(): ${name} holds a line break or a letter that no key has`);
+    return trimmed;
+  };
+  const clientId = text("clientId");
+  const clientSecret = text("clientSecret");
+  const accessToken = text("accessToken");
+  if (clientId && (clientSecret || accessToken)) return { clientId, clientSecret, accessToken };
+  const secret = "accessToken" in options && !("clientSecret" in options) ? "accessToken" : "clientSecret";
+  const missing = [clientId ? [] : "clientId", clientSecret || accessToken ? [] : secret].flat();
+  throw new AuthError(
+    `createIGDB() got no ${missing.join(" and no ")}. Are the environment variables set where this code runs? ` +
+      "Node.js reads a .env file only with --env-file=.env. " +
+      "How to get a key: https://igdb-kit.7ibo.dev/guides/raw-api#get-a-key",
+  );
+}
+
+/** What a value is, without the value. */
+function kindOf(value: unknown): string {
+  if (Array.isArray(value)) return "a list";
+  if ("then" in Object(value)) return "a promise: await it first";
+  return typeof value === "object" ? "an object" : `a ${typeof value}`;
 }
 
 function proxyTransport(options: IGDBProxyClientOptions): Transport {

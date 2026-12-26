@@ -3,7 +3,7 @@
 
 import { createRequire } from "node:module";
 import { createInterface } from "node:readline";
-import { createIGDB } from "../client";
+import { createIGDB, type IGDBClient } from "../client";
 import { createMcpServer } from "./server";
 import { serveLines } from "./stdio";
 
@@ -22,15 +22,23 @@ if (command !== "mcp") {
   );
   process.exit(command === undefined || command === "--help" ? 0 : 1);
 }
-const clientId = process.env.TWITCH_CLIENT_ID;
-const clientSecret = process.env.TWITCH_CLIENT_SECRET;
+const clientId = process.env.TWITCH_CLIENT_ID?.trim();
+const clientSecret = process.env.TWITCH_CLIENT_SECRET?.trim();
 if (!clientId || !clientSecret) {
+  const missing = [clientId ? [] : "TWITCH_CLIENT_ID", clientSecret ? [] : "TWITCH_CLIENT_SECRET"].flat();
   process.stderr.write(
-    "igdb-kit mcp: set TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET (https://api-docs.igdb.com/#account-creation)\n",
+    `igdb-kit mcp got no ${missing.join(" and no ")}: write them in the "env" of this server, as in ` +
+      "https://igdb-kit.7ibo.dev/guides/mcp#to-read-igdb-the-mcp-server\n",
   );
   process.exit(1);
 }
-const igdb = createIGDB({ clientId, clientSecret, cacheTtlMs: 10 * 60_000 });
+let igdb: IGDBClient;
+try {
+  igdb = createIGDB({ clientId, clientSecret, cacheTtlMs: 10 * 60_000 });
+} catch (error) {
+  process.stderr.write(`igdb-kit mcp: ${error instanceof Error ? error.message : error}\n`);
+  process.exit(1);
+}
 const server = createMcpServer(igdb, { version: version() });
 await serveLines(
   server,

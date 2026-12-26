@@ -1,5 +1,6 @@
 import { ExternalGameSource } from "../generated/schema";
 import type { Selection } from "../links/selection";
+import type { IdOf } from "../query/ids";
 import { idOf, type Ref, type Requires } from "./select";
 import { type Store, type StoreId, type StoreIdKind, toStoreId } from "./stores";
 
@@ -93,7 +94,7 @@ function storeIdOf(source: number, uid: string): StoreId | null {
  */
 export function externalIds<G extends object>(
   game: G & Requires<G, ExternalIdFields>,
-  source?: number,
+  source?: IdOf<ExternalGameSource>,
 ): ExternalId[] {
   const ids = new Map<string, ExternalId>();
   for (const row of (game as ExternalIdsInput).external_games ?? []) {
@@ -129,7 +130,7 @@ export function externalIds<G extends object>(
  */
 export function externalId<G extends object>(
   game: G & Requires<G, ExternalIdFields>,
-  source: number,
+  source: IdOf<ExternalGameSource>,
 ): string | null {
   return externalIds(game as never, source)[0]?.uid ?? null;
 }

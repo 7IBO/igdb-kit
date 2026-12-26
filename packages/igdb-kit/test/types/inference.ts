@@ -1,6 +1,5 @@
 // Compile-time tests: `tsc -p test/types` fails if an inferred type drifts.
 import {
-  type AgeRatingCategory,
   AgeRatingContentDescriptionV2,
   and,
   artworkType,
@@ -17,7 +16,6 @@ import {
   GameType,
   Genre,
   imageSrcSet,
-  type Language,
   MAIN_GAME_TYPES,
   NetworkError,
   or,
@@ -397,13 +395,7 @@ igdb.searchAll("zelda", { where: { game: (g) => g.nope.eq(1) } });
 // @ts-expect-error a filter, not a string
 igdb.searchAll("zelda", { where: { game: "platforms = (130)" } });
 
-// New reference constants.
-expectType<Equal<typeof ReleaseDateStatus.Cancelled, 5>>();
-expectType<Equal<typeof AgeRatingCategory.PEGI_18, 12>>();
-expectType<Equal<typeof Language.French, 12>>();
-
 // Reference constants are values and the entity types of their endpoint at once.
-expectType<Equal<typeof GameType.MainGame, 0>>();
 const gameType: GameType = { id: 0, type: "Main Game" } as GameType;
 expectType<Equal<typeof gameType.id, number>>();
 // @ts-expect-error unknown field
@@ -413,6 +405,21 @@ igdb.games.where((g) => g.nope.eq(1));
 igdb.executables.select("*");
 igdb.logos.select("*");
 igdb.popularity_primitives.select("value", "popularity_type.name");
+
+// A query, a view and a task go where a promise is asked, such as the queryFn of TanStack Query.
+declare function useQuery<T>(options: { queryFn: () => T | Promise<T> }): { data: T | undefined };
+const { data: oneGame } = useQuery({ queryFn: () => igdb.games.select("name").first() });
+expectType<Equal<typeof oneGame, { id: number; name?: string } | null | undefined>>();
+const { data: someGames } = useQuery({ queryFn: () => igdb.games.select("name").findByIds([1]) });
+expectType<Equal<typeof someGames, { id: number; name?: string }[] | undefined>>();
+const promises: Promise<{ id: number; name?: string }[]>[] = [
+  igdb.games.select("name"),
+  igdb.defineView("games", { select: ["name"], with: { characters: igdb.characters.select("name") } }),
+];
+const howMany: Promise<number> = igdb.games.count();
+igdb.genres.select("name").cache();
+igdb.games.match("Doom");
+void [promises, howMany];
 
 // batch() keeps each result's type under its key.
 const batched = await igdb.batch({
@@ -1118,11 +1125,11 @@ import {
   websiteLinkFields,
 } from "../../src/game";
 
-// Lists that take fields select ids without them.
-const companyIds = companyFields();
+// Lists that take fields select ids without them, or the names that igdb-kit has no other way to give.
+const companyNames = companyFields();
 const languageIds = languageFields();
 const parentIds = parentGameFields();
-const franchiseIds = franchiseFields();
+const franchiseNames = franchiseFields();
 const versionDateFields = platformVersionFields();
 expectType<
   Equal<
@@ -1130,11 +1137,16 @@ expectType<
     ReleaseDateFields | "release_dates.human" | "release_dates.y" | "release_dates.m"
   >
 >();
-expectType<Equal<(typeof companyIds)[number], CompanyFields>>();
 expectType<
   Equal<
-    ReturnType<typeof companyFields<"name">>[number],
+    (typeof companyNames)[number],
     Exclude<CompanyFields, "involved_companies.company"> | "involved_companies.company.name"
+  >
+>();
+expectType<
+  Equal<
+    ReturnType<typeof companyFields<"slug">>[number],
+    Exclude<CompanyFields, "involved_companies.company"> | "involved_companies.company.slug"
   >
 >();
 expectType<Equal<ReturnType<typeof storeLinkFields>[number], WebsiteFields | ExternalGameFields>>();
@@ -1158,7 +1170,7 @@ expectType<Equal<ReturnType<typeof alternativeNameFields>[number], AlternativeNa
 expectType<Equal<(typeof languageIds)[number], LanguageFields>>();
 expectType<Equal<ReturnType<typeof multiplayerFields>[number], MultiplayerFields>>();
 expectType<Equal<(typeof parentIds)[number], ParentGameFields | "version_title">>();
-expectType<Equal<(typeof franchiseIds)[number], FranchiseFields>>();
+expectType<Equal<(typeof franchiseNames)[number], `${FranchiseFields}.name`>>();
 expectType<Equal<ReturnType<typeof timeToBeatFields>[number], TimeToBeatFields>>();
 expectType<Equal<ReturnType<typeof eventTimeFields>[number], EventTimeFields | "end_time">>();
 expectType<
@@ -1173,7 +1185,7 @@ const shown = await igdb.games
   .select(
     ...localizedNameFields(),
     ...releaseDateFields(),
-    ...companyFields("name"),
+    ...companyFields(),
     ...storeLinkFields(),
     ...ageRatingFields(),
     ...languageFields("native_name"),
@@ -1198,7 +1210,7 @@ multiplayer(shown);
 const groupedFields = await igdb.games
   .select(
     ...parentGameFields("name"),
-    ...franchiseFields("name"),
+    ...franchiseFields(),
     ...bestImageFields(),
     ...localizedCoverFields(),
     ...alternativeNameFields(),

@@ -1,6 +1,7 @@
 import { PayloadTooLargeError, QueryError } from "../core/errors";
 import { notAmong, shown } from "../core/util";
-import type { Character, Collection, Game, Platform, Theme } from "../generated/schema";
+import type { Character, Collection, Game, GameType, Platform, Theme } from "../generated/schema";
+import type { IdsOf } from "./ids";
 import { onGame } from "./on-game";
 import { type ExecuteOptions, endpointEntity, MAX_LIMIT, type QueryOf, validatePath } from "./query";
 import { inIGDBsOrder } from "./search-index";
@@ -68,7 +69,7 @@ export interface SearchAllOptions {
    * out mods, DLCs and the like, and keeps expansions. Fan games are main games in IGDB and cannot be
    * told apart.
    */
-  gameTypes?: number | readonly number[] | "all" | undefined;
+  gameTypes?: IdsOf<GameType> | "all" | undefined;
   /** Also keep editions of a game (`version_parent` set, such as a "Complete Edition"). Default false. */
   includeEditions?: boolean | undefined;
   /** Filters the games, as `igdb.games.where()` does: `{ game: (g) => g.platforms.named("Switch") }`. */
@@ -153,8 +154,12 @@ export async function searchAll(
     );
   if (where?.game !== undefined && !kinds.includes("game"))
     throw new QueryError(`where.game filters game hits: add "game" to kinds`);
-  for (const kind of kinds)
-    for (const path of select[kind] ?? []) validatePath(endpointEntity(KINDS[kind].endpoint), path, false);
+  for (const kind of kinds) {
+    const paths: unknown = select[kind] ?? [];
+    if (!Array.isArray(paths))
+      throw new QueryError(`searchAll() takes a list of fields as select.${kind}, got ${shown(paths)}`);
+    for (const path of paths) validatePath(endpointEntity(KINDS[kind].endpoint), path, false);
+  }
   const games = where?.game && endpoints.games.where(where.game);
   const words = wordsOf(term);
   if (words.length === 0) return [];

@@ -28,7 +28,7 @@ export type ViewRow<R, W extends ViewLinks> = Prettify<
  * `search`, `sort`, `limit`, then await) needs the game ids first, so it takes two rounds: the games,
  * then the linked rows of all of them at once; a `search` is always sent alone, as IGDB requires.
  */
-export class View<R, W extends ViewLinks> implements PromiseLike<ViewRow<R, W>[]> {
+export class View<R, W extends ViewLinks> implements Promise<ViewRow<R, W>[]> {
   /** @internal */
   constructor(
     private readonly base: Query<"games", R>,
@@ -47,6 +47,10 @@ export class View<R, W extends ViewLinks> implements PromiseLike<ViewRow<R, W>[]
         throw new QueryError(`View key "${key}": a linked query cannot use search or offset`);
       }
     }
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "View";
   }
 
   /** Filters the games, as `Query.where`, with the filters made for games (`developedBy()`…). */
@@ -75,7 +79,7 @@ export class View<R, W extends ViewLinks> implements PromiseLike<ViewRow<R, W>[]
   }
 
   /** Caches the games query, as `Query.cache`. Linked queries keep their own `cache()`. */
-  cache(ttlMs: number | false): View<R, W> {
+  cache(ttlMs?: number | false): View<R, W> {
     return new View(this.base.cache(ttlMs), this.links);
   }
 

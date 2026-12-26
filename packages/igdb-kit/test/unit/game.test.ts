@@ -2012,8 +2012,8 @@ describe("field lists", () => {
       "involved_companies.porting",
       "involved_companies.supporting",
     ] as const;
-    expect(companyFields()).toEqual(["involved_companies.company", ...roles]);
-    expect(companyFields("name")).toEqual(["involved_companies.company.name", ...roles]);
+    expect(companyFields()).toEqual(["involved_companies.company.name", ...roles]);
+    expect(companyFields("slug")).toEqual(["involved_companies.company.slug", ...roles]);
     expect(languageFields()).toEqual([
       "language_supports.language",
       "language_supports.language_support_type",
@@ -2029,7 +2029,7 @@ describe("field lists", () => {
       "parent_game.name",
       "version_parent.name",
     ]);
-    expect(franchiseFields()).toEqual(["franchise", "franchises"]);
+    expect(franchiseFields()).toEqual(["franchise.name", "franchises.name"]);
     expect(franchiseFields("name", "slug")).toEqual([
       "franchise.name",
       "franchise.slug",

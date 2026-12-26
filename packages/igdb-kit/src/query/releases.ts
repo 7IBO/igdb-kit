@@ -1,6 +1,8 @@
 import { QueryError } from "../core/errors";
-import { notAmong, shown } from "../core/util";
+import { DAY_MS, notAmong, shown } from "../core/util";
+import type { Platform, ReleaseDateRegion, ReleaseDateStatus } from "../generated/schema";
 import { type DateInput, dateMillis } from "./dates";
+import type { IdsOf } from "./ids";
 import type { RowsOfGames } from "./on-game";
 import { type ExecuteOptions, tooHeavy } from "./query";
 import {
@@ -14,7 +16,6 @@ export type { ReleaseDetails, ReleasePrecision };
 
 /** IGDB's maximum `limit`: rows are read this many at a time. */
 const PAGE = 500;
-const DAY_MS = 86_400_000;
 
 /** One row of `release_dates`, with its period worked out. */
 export interface CalendarRelease extends ReleaseDetails {
@@ -38,19 +39,19 @@ export interface ReleaseCalendarEntry<R> {
  */
 export interface ReleaseFilter {
   /** Only releases on these platforms: `Platform` ids, one or several. */
-  platforms?: number | readonly number[] | undefined;
+  platforms?: IdsOf<Platform> | undefined;
   /**
    * Only releases in these regions: `ReleaseDateRegion` ids, one or several. Worldwide releases (three
    * dates out of four) count as releases in every region unless `includeWorldwide` is false.
    */
-  regions?: number | readonly number[] | undefined;
+  regions?: IdsOf<ReleaseDateRegion> | undefined;
   /** With `regions`, also count worldwide releases. Default true. */
   includeWorldwide?: boolean | undefined;
   /**
    * Only releases with these statuses: `ReleaseDateStatus` ids, `null` standing for "no status", which
    * most dates have. Default: every status except Offline and Cancelled, and no status.
    */
-  statuses?: number | readonly (number | null)[] | undefined;
+  statuses?: IdsOf<ReleaseDateStatus, null> | undefined;
   /** Released on or after this date: a `Date`, a `"YYYY-MM-DD"` string or Unix seconds. */
   from?: DateInput | undefined;
   /** Released before this date: a `Date`, a `"YYYY-MM-DD"` string or Unix seconds. */
@@ -259,16 +260,16 @@ export function releaseFilterParts(
 ): string[] {
   const parts: string[] = [];
   if (filter.platforms !== undefined)
-    parts.push(`${prefix}platform = (${ids(asList(filter.platforms), "platforms").join(",")})`);
+    parts.push(`${prefix}platform = (${ids(asList<number>(filter.platforms), "platforms").join(",")})`);
   if (filter.regions !== undefined) {
-    const list = new Set(ids(asList(filter.regions), "regions"));
+    const list = new Set(ids(asList<number>(filter.regions), "regions"));
     if (filter.includeWorldwide !== false) list.add(WORLDWIDE);
     parts.push(`${prefix}release_region = (${[...list].join(",")})`);
   }
   if (filter.statuses === undefined) {
     if (defaultStatuses !== undefined) parts.push(defaultStatuses);
   } else {
-    const statuses = asList(filter.statuses);
+    const statuses = asList<number | null>(filter.statuses);
     if (statuses.length === 0) throw new QueryError("statuses must not be empty");
     const known = statuses.filter((s): s is number => s !== null);
     const none = `${prefix}status = null`;

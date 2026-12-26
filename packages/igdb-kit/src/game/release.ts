@@ -1,5 +1,7 @@
-import { ReleaseDateRegion, ReleaseDateStatus } from "../generated/schema";
+import { DAY_MS } from "../core/util";
+import { type Platform, ReleaseDateRegion, ReleaseDateStatus } from "../generated/schema";
 import type { Selection } from "../links/selection";
+import type { IdOf, IdsOf } from "../query/ids";
 import {
   NOT_RELEASED_STATUSES,
   type ReleaseDetails,
@@ -101,7 +103,7 @@ export interface ReleaseDateOptions {
    * `ReleaseDateRegion` id. Rows of that region come first, then worldwide ones, unless the
    * region's date is a later port's.
    */
-  region?: number | undefined;
+  region?: IdOf<ReleaseDateRegion> | undefined;
   /**
    * The visitor's locale, such as `"fr-FR"`, when `region` is not given: its country picks the
    * region, as {@link resolveLocale} does. A locale without a country takes its likely one (`"fr"`:
@@ -109,14 +111,14 @@ export interface ReleaseDateOptions {
    */
   locale?: Locale | undefined;
   /** `Platform` id. Only rows of that platform are considered. */
-  platform?: number | undefined;
+  platform?: IdOf<Platform> | undefined;
   /**
    * The `ReleaseDateStatus` ids to consider, `null` standing for "no status", or `"all"`. Default:
    * all but Offline and Cancelled, which are not releases. The best status wins: full release or
    * none first, then compatibility releases, early and advanced access, beta and alpha, and offline
    * or cancelled last.
    */
-  statuses?: number | readonly (number | null)[] | "all" | undefined;
+  statuses?: IdsOf<ReleaseDateStatus, null> | "all" | undefined;
   /** Use another region when neither the requested one nor worldwide has a row. Default true. */
   fallback?: boolean | undefined;
 }
@@ -283,8 +285,6 @@ function compare(a: Ranked, b: Ranked): number {
     precisionOrder[a.release.precision] - precisionOrder[b.release.precision]
   );
 }
-
-const DAY_MS = 86_400_000;
 
 /** Where a date months after the others is often the launch itself (Grand Theft Auto IV in Japan). */
 const lateRegions: readonly (number | null)[] = [

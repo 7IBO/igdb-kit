@@ -30,11 +30,18 @@ export {
   imageSrcSet,
   imageUrl,
 } from "./images";
-export { type GameLinkedEndpoint, type GameLinkField, gameLink, type LinkField } from "./links/by-game";
+export {
+  type GameLinkedEndpoint,
+  type GameLinkField,
+  gameLink,
+  type LinkedRow,
+  type LinkField,
+} from "./links/by-game";
 export { type Expanded, type IdKeys, REFERENCE_ENDPOINTS, REFERENCE_TTL_MS } from "./links/expand";
 export { defineSelection, type ResultOf, type Selection } from "./links/selection";
 export { type NoGameFields, View, type ViewLinks, type ViewRow } from "./links/view";
 export { type DateInput, toDate, toUnix } from "./query/dates";
+export type { IdOf, IdsOf, PlainNumber } from "./query/ids";
 export type { GameMatch, MatchInput } from "./query/match";
 export type {
   PopularitySnapshotOptions,
@@ -106,6 +113,7 @@ export {
   type BooleanFilter,
   Condition,
   type GameFilters,
+  type IdFilter,
   type LanguageSupportKind,
   type MainGamesOptions,
   type NamedFilter,

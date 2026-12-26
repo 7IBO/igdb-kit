@@ -78,7 +78,7 @@ export function Chosen({ hov }: { hov: Hov }) {
         </span>
         {pills(s).map(({ label, paths, gives }) => {
           const [p = ""] = paths;
-          // The link a list reads: involved_companies of companyFields("name").
+          // The link a list reads: involved_companies of companyFields().
           const link = gives ? p.slice(0, p.indexOf(".")) : linkOf(p);
           const tip = hov(gives ? <Listed gives={gives} paths={paths} link={link} /> : about(p));
           return (

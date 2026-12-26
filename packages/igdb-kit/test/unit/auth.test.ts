@@ -1,7 +1,8 @@
 import { describe, expect, setSystemTime, spyOn, test } from "bun:test";
-import { AuthError, memoryTokenStore, NetworkError } from "../../src";
+import { AuthError, createIGDB, memoryTokenStore, NetworkError } from "../../src";
 import { TokenProvider } from "../../src/core/auth";
-import { testClient } from "./helpers";
+import { sharedLimiter } from "../../src/core/limiter";
+import { apicalypseError, mockFetch, testClient } from "./helpers";
 
 /** Twitch's token endpoint answering `status`, and IGDB answering every query; counts the token requests. */
 function twitch(status: () => number) {
@@ -10,11 +11,253 @@ function twitch(status: () => number) {
     if (!String(input).startsWith("https://id.twitch.tv")) return Response.json([{ id: 1 }]);
     calls.tokens++;
     return status() === 200
-      ? Response.json({ access_token: `token-${calls.tokens}`, expires_in: 5_184_000 })
+      ? Response.json({ access_token: `token-${calls.tokens}`, expires_in: 5_000_000 })
       : Response.json({ status: status(), message: "invalid client secret" }, { status: status() });
   }) as typeof globalThis.fetch;
   return { fetch, calls };
 }
+
+describe("the key", () => {
+  // biome-ignore lint/suspicious/noExplicitAny: what a file that is not type-checked can pass.
+  const create = createIGDB as (options?: any) => unknown;
+
+  test("a client without it says what is missing as soon as it is created, and where to get one", () => {
+    const of = (options?: object | null) => {
+      try {
+        create(options);
+        return undefined;
+      } catch (error) {
+        expect(error).toBeInstanceOf(AuthError);
+        return (error as AuthError).message;
+      }
+    };
+    const both = of({});
+    expect(both).toBe(
+      "createIGDB() got no clientId and no clientSecret. Are the environment variables set where this code runs? " +
+        "Node.js reads a .env file only with --env-file=.env. " +
+        "How to get a key: https://igdb-kit.7ibo.dev/guides/raw-api#get-a-key",
+    );
+    expect(of()).toBe(both);
+    expect(of(null)).toBe(both);
+    expect(of({ clientId: undefined, clientSecret: undefined })).toBe(both);
+    expect(of({ clientId: "", clientSecret: " \n" })).toBe(both);
+    expect(of({ clientId: "id" })).toStartWith("createIGDB() got no clientSecret. ");
+    expect(of({ clientId: "id", clientSecret: undefined, accessToken: undefined })).toStartWith(
+      "createIGDB() got no clientSecret. ",
+    );
+    expect(of({ clientSecret: "secret" })).toStartWith("createIGDB() got no clientId. ");
+    expect(of({ clientId: "id", accessToken: "" })).toStartWith("createIGDB() got no accessToken. ");
+    expect(of({ accessToken: "token" })).toStartWith("createIGDB() got no clientId. ");
+    expect(of({ clientId: "id", accessToken: "token" })).toBeUndefined();
+    expect(of({ clientId: "id", clientSecret: "secret" })).toBeUndefined();
+    expect(of({ proxyUrl: "/api/igdb" })).toBeUndefined();
+  });
+
+  test("what is no text is refused without showing it, and so is a text that no header takes", () => {
+    const of = (...args: unknown[]) => {
+      try {
+        (create as (...args: unknown[]) => unknown)(...args);
+        return undefined;
+      } catch (error) {
+        expect(error).toBeInstanceOf(AuthError);
+        return (error as AuthError).message;
+      }
+    };
+    // igdb-api-node takes two texts.
+    const object =
+      "createIGDB() takes an object: createIGDB({ clientId, clientSecret }), or createIGDB({ clientId, accessToken })";
+    expect(of("s3cret-id", "s3cret-token")).toBe(object);
+    expect(of(() => ({ clientId: "s3cret-id" }))).toBe(object);
+    const kinds: [unknown, string][] = [
+      [51966, "a number"],
+      [["s3cret"], "a list"],
+      [{ value: "s3cret" }, "an object"],
+      [Promise.resolve("s3cret"), "a promise: await it first"],
+      // A query can be awaited too, and is no Promise.
+      [testClient(twitch(() => 200).fetch).games.limit(1), "a promise: await it first"],
+      [() => "s3cret", "a function"],
+      [true, "a boolean"],
+    ];
+    for (const [value, kind] of kinds) {
+      expect(of({ clientId: value, clientSecret: "secret" })).toBe(
+        `createIGDB() takes a text as clientId, got ${kind}`,
+      );
+      expect(of({ clientId: "id", clientSecret: value })).toBe(
+        `createIGDB() takes a text as clientSecret, got ${kind}`,
+      );
+      expect(of({ clientId: "id", accessToken: value })).toBe(
+        `createIGDB() takes a text as accessToken, got ${kind}`,
+      );
+    }
+    for (const value of ["s3\ncret", "s3\tcret", "s3\u0000cret", "s3cret\u2019"])
+      expect(of({ clientId: "id", accessToken: value })).toBe(
+        "createIGDB(): accessToken holds a line break or a letter that no key has",
+      );
+  });
+
+  test("in a browser, a client without a key is told to go through a proxy", () => {
+    const page = globalThis as { document?: unknown };
+    page.document = {};
+    try {
+      for (const options of [undefined, {}, { clientId: "id", clientSecret: "secret" }])
+        expect(() => create(options)).toThrow("Pass proxyUrl to go through your own proxy");
+    } finally {
+      delete page.document;
+    }
+  });
+
+  test("two clients of one key share its rate limit, whatever is around it", async () => {
+    const { fetch, calls } = mockFetch(() => Response.json([{ id: 1 }]));
+    const token = { accessToken: "token", fetch, multiquery: false };
+    const clients = ["one-key", " one-key\n"].map((clientId) => createIGDB({ ...token, clientId }));
+    const spy = spyOn(sharedLimiter("one-key"), "acquire");
+    await Promise.all(clients.map((igdb) => igdb.games.limit(1).execute()));
+    expect(calls).toHaveLength(2);
+    expect(spy).toHaveBeenCalledTimes(2);
+    spy.mockRestore();
+  });
+
+  test("a line break or a space around it is left out, as a command or a file can add one", async () => {
+    const sent: { body: string; id: string | null; token: string | null }[] = [];
+    const fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+      const headers = new Headers(init?.headers);
+      sent.push({
+        body: String(init?.body),
+        id: headers.get("client-id"),
+        token: headers.get("authorization"),
+      });
+      return Response.json(
+        sent.length === 1 ? { access_token: "token", expires_in: 5_184_000 } : [{ id: 1 }],
+      );
+    }) as typeof globalThis.fetch;
+    const query = "limit 1;";
+    await testClient(fetch, { clientId: "id\n", clientSecret: " secret\r\n" }).games.limit(1);
+    expect(sent).toEqual([
+      { body: "client_id=id&client_secret=secret&grant_type=client_credentials", id: null, token: null },
+      { body: query, id: "id", token: "Bearer token" },
+    ]);
+    await testClient(fetch, { clientId: "id", clientSecret: undefined, accessToken: " own\n" }).games.limit(
+      1,
+    );
+    expect(sent[2]).toEqual({ body: query, id: "id", token: "Bearer own" });
+  });
+
+  test("when Twitch refuses it, the error gives Twitch's words and where to compare the key", async () => {
+    const { fetch } = twitch(() => 403);
+    const error = await testClient(fetch)
+      .games.limit(1)
+      .execute()
+      .catch((e) => e);
+    expect(error).toBeInstanceOf(AuthError);
+    expect(error.status).toBe(403);
+    expect(error.message).toBe(
+      "Twitch refused the key (403, invalid client secret). Compare it with your application's, " +
+        "where a new secret cancels the one before: https://dev.twitch.tv/console/apps",
+    );
+    const long = (async () =>
+      Response.json({ status: 400, message: "x".repeat(50_000) }, { status: 400 })) as never;
+    await expect(testClient(long).games.limit(1).execute()).rejects.toThrow(
+      `Twitch refused the key (400, ${"x".repeat(200)}). `,
+    );
+  });
+
+  test("an answer that is not Twitch's does not blame the key", async () => {
+    // Something between here and Twitch can answer in its place, with a page of its own.
+    const page = `<html>${"Blocked ".repeat(1_000)}</html>`;
+    const of = async (body: string, status: number) => {
+      const fetch = (async () => new Response(body, { status })) as never;
+      const error = await testClient(fetch)
+        .games.limit(1)
+        .execute()
+        .catch((e) => e);
+      expect(error).toBeInstanceOf(AuthError);
+      expect(error.status).toBe(status);
+      return error.message;
+    };
+    const between = (status: number) =>
+      `The token request got a ${status} that does not look like Twitch's, perhaps from a proxy or a firewall in between`;
+    expect(await of(page, 403)).toBe(`${between(403)}: ${page.slice(0, 200)}`);
+    expect(await of("404 page not found\n", 404)).toBe(`${between(404)}: 404 page not found`);
+    expect(await of("", 403)).toBe(between(403));
+    const random = spyOn(Math, "random").mockReturnValue(0); // no wait between tries
+    try {
+      // JSON too, unless it repeats the status as Twitch does. The page of a public network is a 200.
+      for (const [body, status] of [
+        ['{"message":"Forbidden"}', 403],
+        ['{"message":"Missing Authentication token"}', 403],
+        ['{"status":401,"message":"Forbidden"}', 403],
+        ['{"status":400,"message":{"text":"no"}}', 400],
+        ["null", 400],
+        ["<html>Sign in to the Wi-Fi</html>", 200],
+        ['{"status":"ok"}', 200],
+        ['{"status":200,"message":"OK"}', 200],
+      ] as const)
+        expect(await of(body, status)).toBe(`${between(status)}: ${body}`);
+      // A token that something wrapped or cut is not shown.
+      for (const body of ['{"data":{"access_token":"s3cret"}}', '{"access_token":"s3cret","expi'])
+        expect(await of(body, 200)).toBe(between(200));
+    } finally {
+      random.mockRestore();
+    }
+  });
+
+  test("a page in place of the token is asked for again, 3 times at most", async () => {
+    const random = spyOn(Math, "random").mockReturnValue(0); // no wait between tries
+    try {
+      const page = "<html>Sign in to the Wi-Fi</html>";
+      const answers = ["", '{"access_token":"tok', page, '{"access_token":"token","expires_in":5000000}'];
+      let asked = 0;
+      const fetch = (async (input: string | URL | Request) =>
+        String(input).startsWith("https://id.twitch.tv")
+          ? new Response(answers[asked++] ?? page)
+          : Response.json([{ id: 1 }])) as typeof globalThis.fetch;
+      const refused: unknown[] = [];
+      const options = { hooks: { onAuthError: ({ error }: { error: unknown }) => refused.push(error) } };
+      expect(await testClient(fetch, options).games.limit(1)).toEqual([{ id: 1 }]);
+      expect(asked).toBe(4);
+      expect(refused).toEqual([]);
+      await expect(testClient(fetch, options).games.limit(1).execute()).rejects.toBeInstanceOf(AuthError);
+      expect(asked).toBe(8);
+      expect(refused).toHaveLength(1);
+    } finally {
+      random.mockRestore();
+    }
+  });
+
+  test("a Twitch that asks to wait has not refused the key", async () => {
+    const server: ReturnType<typeof twitch> = twitch(() => (server.calls.tokens === 1 ? 429 : 200));
+    expect(await testClient(server.fetch).games.limit(1)).toEqual([{ id: 1 }]);
+    expect(server.calls.tokens).toBe(2);
+  });
+
+  test("a refused accessToken says what can be wrong with it", async () => {
+    const mock = mockFetch(() =>
+      Response.json(
+        { message: "Authorization Failure. Have you tried:", "Tip 1": "Ensure you are sending…" },
+        { status: 401 },
+      ),
+    );
+    const refused = (options: object) =>
+      testClient(mock.fetch, options)
+        .games.limit(1)
+        .execute()
+        .catch((e) => e);
+    const own = await refused({ clientSecret: undefined, accessToken: "s3cret" });
+    expect(own).toBeInstanceOf(AuthError);
+    expect(own.status).toBe(401);
+    expect(own.endpoint).toBe("games");
+    expect(own.message).toBe(
+      "IGDB refused the accessToken on games: it has expired, or belongs to another clientId. " +
+        "Give the clientSecret instead, and igdb-kit renews the token itself",
+    );
+    // With a secret, the token was renewed and refused again.
+    expect((await refused({})).message).toBe("Authentication failed on games: Authorization Failure");
+    // Another refusal is not the token's.
+    const wrong = mockFetch(() => apicalypseError(400, "Syntax Error"));
+    const other = testClient(wrong.fetch, { clientSecret: undefined, accessToken: "s3cret" });
+    await expect(other.games.where("name = x").execute()).rejects.toThrow("Syntax Error");
+  });
+});
 
 describe("tokens", () => {
   test("a try of the token request that gets no answer in time is given up, and the request fails after 4", async () => {
@@ -80,7 +323,7 @@ describe("tokens", () => {
       status = 200;
       await igdb.games.where("id = 33");
       expect(calls.tokens).toBe(5);
-      expect(refreshed).toHaveLength(1);
+      expect(refreshed).toEqual([start + 86_400_000 + 5_000_000_000]); // Twitch counts in seconds
       expect(retries).toHaveLength(2);
     } finally {
       setSystemTime();

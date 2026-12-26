@@ -44,7 +44,7 @@ const src = await Bun.file(
 ).text();
 const consts: Record<string, { name: string; keys: Record<number, string> }> = {};
 for (const m of src.matchAll(
-  /Ids of the `(\w+)` reference table[\s\S]*?export const (\w+) = \{([\s\S]*?)\n\} as const;/g,
+  /Ids of the `(\w+)` reference table[\s\S]*?export const (\w+): Constants<[^>]+> = \{([\s\S]*?)\n\};/g,
 )) {
   const keys: Record<number, string> = {};
   for (const k of m[3].matchAll(/^ {2}(\w+): (\d+),$/gm)) keys[Number(k[2])] = k[1];

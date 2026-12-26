@@ -1,3 +1,4 @@
+import { DAY_MS } from "../core/util";
 import { DateFormat, ReleaseDateStatus } from "../generated/schema";
 
 /**
@@ -61,8 +62,6 @@ export interface ReleaseDateLike {
   y?: number | undefined;
   m?: number | undefined;
 }
-
-const DAY_MS = 86_400_000;
 
 /** @internal The precision and period of a `release_dates` row, with its platform, region and status. */
 export function releaseDetails(row: ReleaseDateLike): ReleaseDetails {

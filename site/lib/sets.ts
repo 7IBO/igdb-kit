@@ -15,7 +15,7 @@ import {
 } from "../../packages/igdb-kit/src/game/index.ts";
 
 type FieldSet = {
-  /** As igdb-kit writes it: companyFields("name"). None for a list of the docs. */
+  /** As igdb-kit writes it: companyFields(). None for a list of the docs. */
   call?: string;
   /** What it brings for each row of the link, in a few words. */
   gives: string;
@@ -53,11 +53,11 @@ const SETS: Record<string, Record<string, FieldSet>> = {
       paths: externalIdFields(),
     },
     involved_companies: {
-      call: 'companyFields("name")',
+      call: "companyFields()",
       gives: "the company and its role, as developer",
       reader: "companies()",
       reads: "sorts them by role",
-      paths: companyFields("name"),
+      paths: companyFields(),
     },
     language_supports: {
       call: 'languageFields("name")',

@@ -28,7 +28,7 @@ export const asked = ({ games }: Pick<IGDBClient, "games">) => ({
       "websites.trusted",
       "age_ratings.organization",
       "age_ratings.rating_category",
-      ...companyFields("name"),
+      ...companyFields(),
       ...languageFields(),
     )
     .findByIdOrThrow(1942),

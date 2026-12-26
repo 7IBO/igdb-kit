@@ -95,8 +95,8 @@ export class PayloadTooLargeError extends IGDBError {
 }
 
 /**
- * Credentials are invalid or revoked, or the token was still refused after one renewal. Through
- * `proxyUrl`, the proxy's own credentials.
+ * The key is missing, invalid or revoked, or the token was still refused after one renewal. Through
+ * `proxyUrl`, the proxy's own key.
  */
 export class AuthError extends IGDBError {
   override name = "AuthError";
@@ -195,7 +195,12 @@ export function errorFromResponse(
   const proxyAuth = (parsed as { error?: unknown } | null | undefined)?.error === PROXY_AUTH_ERROR;
 
   const detailText = details.map((d) => [d.title, d.cause, d.details].filter(Boolean).join(": ")).join("; ");
-  const text = detailText || gatewayMessage || bodyText.slice(0, 300) || `HTTP ${status}`;
+  // "Authorization Failure. Have you tried:" goes on in fields of its own.
+  const text =
+    detailText ||
+    gatewayMessage?.replace(/\. Have you tried:$/, "") ||
+    bodyText.slice(0, 300) ||
+    `HTTP ${status}`;
   const where = context.endpoint ? ` on ${context.endpoint}` : "";
   const options: IGDBErrorOptions = { status, details, ...context };
 

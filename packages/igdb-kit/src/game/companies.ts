@@ -11,26 +11,25 @@ export type CompanyFields =
   | "involved_companies.porting"
   | "involved_companies.supporting";
 
+/** The role flags, and these fields of each company. */
+type CompanyPaths<F extends string> =
+  | Exclude<CompanyFields, "involved_companies.company">
+  | `involved_companies.company.${F}`;
+
 /**
- * The fields {@link companies} reads, to spread into `select()`: the role flags and the companies
- * as ids, or with the fields you name (`companyFields("name")` selects
- * `involved_companies.company.name`).
+ * The fields {@link companies} reads, to spread into `select()`: the roles and the name of each
+ * company, or the fields you name (`companyFields("name", "logo.image_id")`).
  */
-export function companyFields(): Selection<"games", CompanyFields>;
+export function companyFields(): Selection<"games", CompanyPaths<"name">>;
 export function companyFields<F extends string>(
   field: FieldPath<Company, F>,
   ...more: FieldPath<Company, F>[]
-): Selection<
-  "games",
-  Exclude<CompanyFields, "involved_companies.company"> | `involved_companies.company.${F}`
->;
+): Selection<"games", CompanyPaths<F>>;
 export function companyFields(...fields: string[]): readonly string[] {
-  const company =
-    fields.length === 0
-      ? ["involved_companies.company"]
-      : fields.map((field) => `involved_companies.company.${field}`);
+  // An id says nothing of a company, and igdb-kit cannot name it as it names a language.
+  const shown = fields.length === 0 ? ["name"] : fields;
   return Object.freeze([
-    ...company,
+    ...shown.map((field) => `involved_companies.company.${field}`),
     "involved_companies.developer",
     "involved_companies.publisher",
     "involved_companies.porting",

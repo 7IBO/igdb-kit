@@ -1,7 +1,7 @@
 import { type EndpointName, endpoints } from "../generated/schema";
 import { findByLink } from "../links/by-game";
 import { REFERENCE_TTL_MS } from "../links/expand";
-import type { ExecuteOptions, Query, QueryState } from "./query";
+import { type ExecuteOptions, type Query, type QueryState, toIds } from "./query";
 
 /** A row IGDB no longer has, from `removed()`. */
 export interface RemovedRow {
@@ -48,7 +48,7 @@ export async function removedRows(
     const existing = new Set(found.map((row) => row.id));
     return [...new Set(wanted)].filter((id) => !existing.has(id));
   };
-  const missing = await missingOf(ids);
+  const missing = await missingOf(toIds(ids, "removed()"));
   if (missing.length === 0) return [];
 
   const reference = (table: EndpointName) =>
