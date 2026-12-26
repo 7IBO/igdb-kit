@@ -380,7 +380,7 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
   });
 
   test("popularitySnapshot() returns ranked rows with their calculation time; IGDB keeps no history", async () => {
-    const types = [PopularityType.IGDBPlaying, PopularityType.Steam24hrPeakPlayers];
+    const types = [PopularityType.IGDBPlaying, PopularityType.SteamGlobalTopSellers];
     const pages = [];
     for await (const rows of igdb.popularitySnapshot({ types, limit: 10 })) pages.push(rows);
     // A type IGDB answers with no rows is left out: Steam's had none around 10:00 UTC on 2026-10-11
@@ -390,18 +390,17 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
     expect(got).toEqual(types.filter((type) => got.includes(type)));
     const sources = new Map<number, number>([
       [PopularityType.IGDBPlaying, 121],
-      [PopularityType.Steam24hrPeakPlayers, 1],
+      [PopularityType.SteamGlobalTopSellers, 1],
     ]);
     for (const rows of pages)
       expect(rows[0]?.external_popularity_source).toBe(sources.get(rows[0]?.popularity_type ?? 0));
     for (const rows of pages) {
       expect(rows.map((r) => r.rank)[0]).toBe(1);
-      // Each type is recomputed in one batch. IGDB's own metrics are daily (a week allowed); Steam's
-      // peak players and reviews had not been recomputed since 2026-11-25 on 2026-12-09: a month.
+      // Each type is recomputed in one batch, these two every day: a week is allowed. Steam's players
+      // and reviews are not among them: IGDB leaves those as they are for weeks.
       const at = new Set(rows.map((r) => r.calculated_at));
       expect(at.size).toBe(1);
-      const days = rows[0]?.external_popularity_source === 121 ? 7 : 31;
-      expect(Date.now() / 1000 - ([...at][0] ?? 0)).toBeLessThan(days * 86_400);
+      expect(Date.now() / 1000 - ([...at][0] ?? 0)).toBeLessThan(7 * 86_400);
     }
     const rows = await igdb.popularity_primitives
       .select("popularity_type")
