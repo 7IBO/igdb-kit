@@ -96,6 +96,7 @@ export function gameIds(games: Query<EndpointName, unknown>): Query<EndpointName
     sort: { field: "id", direction: "asc" },
     offset: undefined,
     limit: PAGE,
+    inPages: true,
   }) as Query<EndpointName, unknown> as Query<EndpointName, { id: number }>;
 }
 

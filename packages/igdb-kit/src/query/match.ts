@@ -161,7 +161,9 @@ export async function matchGames<R>(
   };
   const read = <T>(endpoint: EndpointName, names: string, filter: string | undefined, state: QueryState) => {
     const where = filter === undefined ? names : `(${names}) & ${filter}`;
-    return make<T>(endpoint, { ...state, where, limit: CANDIDATES, cacheTtlMs }).execute(batch);
+    return make<T>(endpoint, { ...state, where, limit: CANDIDATES, inPages: true, cacheTtlMs }).execute(
+      batch,
+    );
   };
   const titled = (endpoint: EndpointName, names: string) =>
     read<TitleRow>(endpoint, names, filterOfTitles, {

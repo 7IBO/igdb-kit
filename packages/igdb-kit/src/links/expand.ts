@@ -142,6 +142,7 @@ async function load<E>(
       .with({
         sort: { field: "id", direction: "asc" },
         limit: MAX_LIMIT,
+        inPages: true,
         cacheTtlMs: cacheTtlMs ?? REFERENCE_TTL_MS,
       })
       .execute(options),

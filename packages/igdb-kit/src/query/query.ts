@@ -84,6 +84,25 @@ export function tooHeavy(error: unknown): boolean {
   return error instanceof PayloadTooLargeError || error instanceof PageTimeoutError;
 }
 
+/**
+ * @internal The request of `limit` rows of this one's answer, after the first `start` of them. The body
+ * ends as `toRequest()` writes it: the order, the limit, the offset. Rows are counted in an order: by
+ * id when the query has none, but for a search, which has its own.
+ */
+export function rowsFrom(request: QueryRequest, start: number, limit: number): QueryRequest {
+  const [end = "", offset = "0"] = /limit \d+;(?: offset (\d+);)?$/.exec(request.body) ?? [];
+  const query = request.body.slice(0, request.body.length - end.length);
+  const ordered = request.hasSearch || /(?:^| )sort \w+ (?:asc|desc); $/.test(query);
+  const skipped = Number(offset) + start;
+  return {
+    ...request,
+    body: `${query}${ordered ? "" : "sort id asc; "}limit ${limit};${skipped > 0 ? ` offset ${skipped};` : ""}`,
+    limit: Math.min(request.limit, limit),
+    maxRows: limit,
+    ...(request.halvable === undefined ? {} : { halvable: limit }),
+  };
+}
+
 export interface ExecuteOptions {
   /**
    * Aborting stops waiting, takes the request out of the rate limiter's queue, cancels it and stops
@@ -130,6 +149,11 @@ export interface QueryRequest {
   halvable?: number | undefined;
   /** Rows asked for by their ids: the queries that differ by these ids alone can be sent as one. */
   byIds?: RowsByIds | undefined;
+  /**
+   * Its `limit` is igdb-kit's own: through a proxy that accepts fewer rows at a time (`maxLimit`),
+   * it is read in pages. A `limit` of the caller's is refused, as the proxy means it to be.
+   */
+  inPages?: boolean | undefined;
 }
 
 /** What it takes to ask for rows by id together with those of the queries like this one. */
@@ -200,6 +224,8 @@ export interface QueryState {
    * ids its caller halves.
    */
   halvable?: number | undefined;
+  /** Its `limit` is igdb-kit's own, as that of a `halvable` page is (see `QueryRequest`). */
+  inPages?: boolean | undefined;
 }
 
 export interface SyncOptions extends ExecuteOptions {
@@ -1207,6 +1233,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
       expectedRows,
       lookups,
       halvable,
+      inPages,
     } = this.state;
     const lines: string[] = [];
     if (kind === "list" && fields.length) lines.push(`fields ${fields.join(",")};`);
@@ -1239,6 +1266,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
       cacheTtlMs,
       ...(lookups?.length ? { lookups } : {}),
       ...(halvable !== undefined && halvable > 1 && kind === "list" ? { halvable } : {}),
+      ...((inPages || halvable !== undefined) && kind === "list" ? { inPages: true } : {}),
     };
   }
 
@@ -1338,6 +1366,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     if (this.state.search) throw new QueryError("popular() cannot be combined with search");
     const page = this.rankingPage("popular()");
     const rows = new Query<EndpointName, PopularityRow>(this.runner, "popularity_primitives", {
+      inPages: true,
       fields: ["game_id", "value"],
       where: `popularity_type = ${toId(type)}`,
       sort: { field: "value", direction: "desc" },
@@ -1419,6 +1448,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     if (this.state.search) throw new QueryError("weightedPopular() cannot be combined with search");
     const page = this.rankingPage("weightedPopular()");
     const rows = new Query<EndpointName, PopularityRow>(this.runner, "popularity_primitives", {
+      inPages: true,
       fields: ["game_id", "popularity_type", "value"],
       sort: { field: "value", direction: "desc" },
       cacheTtlMs: this.state.cacheTtlMs,

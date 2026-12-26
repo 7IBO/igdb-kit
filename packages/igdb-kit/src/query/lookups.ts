@@ -156,6 +156,7 @@ async function fromTable(
     fields: ["id", "name", ...others],
     sort: { field: "id", direction: "asc" },
     limit: MAX_LIMIT,
+    inPages: true,
     cacheTtlMs: LOOKUP_TTL_MS,
   }).execute(send);
   const ownLabels = (row: Row) => translated.flatMap((labels) => labels[row.id] ?? []);
@@ -266,6 +267,7 @@ async function byName(
   const query = new Query<EndpointName, Row>(runner, endpoint, {
     fields: ["name"],
     limit: MAX_LIMIT,
+    inPages: true,
     cacheTtlMs: LOOKUP_TTL_MS,
   });
   const found = await Promise.all(

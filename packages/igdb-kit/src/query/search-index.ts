@@ -28,7 +28,13 @@ export async function readIndex(
   );
   const paths = kinds.flatMap((kind) => fieldsOf(kind).map((path) => `${kind}.${path}`));
   const rows = (await endpoint
-    .with({ fields: ["name", "alternative_name", ...paths], search: term, where: filters.join(" | "), limit })
+    .with({
+      fields: ["name", "alternative_name", ...paths],
+      search: term,
+      where: filters.join(" | "),
+      limit,
+      inPages: true,
+    })
     .execute(execute)) as IndexRow[];
   return rows.flatMap((row) => {
     const kind = kinds.find((kind) => row[kind] !== undefined);

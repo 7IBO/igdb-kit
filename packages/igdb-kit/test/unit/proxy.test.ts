@@ -180,7 +180,7 @@ describe("browser client through igdbProxy", () => {
     expect(await search("witcher", { endpoints: names })).toHaveLength(1);
     // Without IGDB's own search, two names of one game are not read together, and nothing fails.
     expect(await search("zelda botw", { endpoints: names })).toEqual([]);
-    await expect(search("witcher", { maxLimit: 50 })).rejects.toThrow("maximum");
+    expect(await search("witcher", { maxLimit: 50 })).toHaveLength(1);
   });
 
   test("rows asked for by id together keep to maxLimit, once the proxy has said it", async () => {

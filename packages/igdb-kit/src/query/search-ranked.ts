@@ -197,7 +197,7 @@ export async function ranked(
   const read = <T>(name: Table, state: QueryState, ...filters: (string | undefined)[]) => {
     const where = filters.filter((filter) => filter !== undefined).join(" & ") || undefined;
     return table<T>(name)
-      .with({ limit: rowsRead, ...state, where })
+      .with({ limit: rowsRead, ...state, where, inPages: true })
       .execute(batch);
   };
   // Kept in this order, whichever answers first: two names worth the same give the same hit every time.
