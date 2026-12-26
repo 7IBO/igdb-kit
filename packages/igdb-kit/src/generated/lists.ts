@@ -21,3 +21,12 @@ export const listFields: Record<string, readonly string[]> = {
   Platform: ["versions","websites"],
   PlatformVersion: ["companies","platform_version_release_dates"],
 };
+
+/** Fields that hold a number, whatever the entity. A field in none of these lists, nor a date or a relation, holds a text. */
+export const numberFields: readonly string[] = ["aggregated_rating", "aggregated_rating_count", "category", "completely", "count", "countries", "country", "d", "game_id", "generation", "hastily", "height", "hypes", "id", "included_feature", "m", "normally", "offlinecoopmax", "offlinemax", "onlinecoopmax", "onlinemax", "position", "rating", "rating_count", "source_item_id", "tags", "target_item_id", "total_rating", "total_rating_count", "value", "voting_type", "width", "y", "year"];
+
+/** Fields that hold true or false, whatever the entity. */
+export const booleanFields: readonly string[] = ["alpha_channel", "animated", "campaigncoop", "developer", "dropin", "lancoop", "manufacturer", "offlinecoop", "onlinecoop", "porting", "publisher", "splitscreen", "splitscreenonline", "supporting", "trusted", "winner"];
+
+/** Fields that hold a text where others of the same name hold a number. */
+export const textFields: readonly string[] = ["AgeRatingCategory.rating", "Region.category"];

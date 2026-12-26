@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { changes, didYouMean, distance, forgiven, unknownField } from "../../src/core/closest";
+import { changes, didYouMean, distanceFrom, forgiven, unknownField } from "../../src/core/closest";
 import { entities } from "../../src/generated/schema";
 import { whateverAccents } from "../../src/query/search-words";
 
@@ -36,12 +36,18 @@ describe("typing mistakes", () => {
 });
 
 describe("how far a name is from what was typed", () => {
-  test("held as words, then inside a word, then mistakes, then the start of a longer name", () => {
+  const distance = (typed: string, name: string) => distanceFrom(typed)(name);
+
+  test("held as words, then starting one, then mistakes, then inside a word", () => {
     expect(distance("ubisoft", "ubisoft montreal")).toBe(0);
     expect(distance("game boy", "gameboy")).toBe(0);
     expect(distance("assassins creed", "assassin's creed")).toBe(0);
-    expect(distance("ea", "team17")).toBe(0.25);
+    expect(distance("bandi", "digital bandidos")).toBe(0.25);
     expect(distance("nintedo", "nintendo")).toBe(1);
+    expect(distance("sga", "sega")).toBe(1);
+    expect(distance("sga", "xsgames")).toBe(1.25);
+    // Inside a word, and one letter away as a whole.
+    expect(distance("ega", "sega")).toBe(1);
     expect(distance("bethseda", "bethesda softworks")).toBe(1.5);
     expect(distance("nintendo co., ltd.", "nintendo")).toBe(5);
   });
@@ -51,6 +57,10 @@ describe("how far a name is from what was typed", () => {
     // "id" stands in "id software": two letters say nothing.
     expect(distance("id software", "id")).toBe(Number.POSITIVE_INFINITY);
     expect(distance("...", "nintendo")).toBe(Number.POSITIVE_INFINITY);
+    // Longer than any name: not even its own.
+    const long = "a".repeat(101);
+    expect(distance(long, long)).toBe(Number.POSITIVE_INFINITY);
+    expect(distance(long.slice(1), long.slice(1))).toBe(0);
   });
 });
 
@@ -67,7 +77,26 @@ describe("the field meant", () => {
     expect(meant("languages")).toBe("language_supports");
     expect(meant("mode")).toBe("game_modes");
     expect(meant("GENRES")).toBe("genres");
+    expect(meant("gmaes", "Company")).toBeUndefined();
     expect(meant("hltb")).toBeUndefined();
+  });
+
+  test("is what IGDB calls a field that other APIs have", () => {
+    expect(meant("title")).toBe("name");
+    expect(meant("Title", "Platform")).toBe("name");
+    expect(meant("description")).toBe("summary");
+    // Neither of these has a name.
+    expect(meant("title", "ReleaseDate")).toBeUndefined();
+    expect(meant("description", "Cover")).toBeUndefined();
+  });
+
+  test("keeps the first letter of a short word: a name is not a game", () => {
+    expect(meant("name", "ReleaseDate")).toBeUndefined();
+    expect(meant("gane", "ReleaseDate")).toBe("game");
+    expect(meant("agmes", "Company")).toBeUndefined();
+    expect(meant("amke", "ReleaseDate")).toBeUndefined();
+    // One letter more, and the first one can be the mistake.
+    expect(meant("rames", "Franchise")).toBe("games");
   });
 
   test("is the first of two as near", () => {
@@ -93,14 +122,28 @@ describe("the field meant", () => {
 
 describe("a whole name whatever its accents", () => {
   test("each letter that can have one is any character", () => {
-    expect(whateverAccents("Pokémon")).toEqual(["p_k_m_n"]);
-    expect(whateverAccents("Pokemon")).toEqual(["p_k_m_n"]);
-    expect(whateverAccents("Eidos Montreal")).toEqual(["__d__ m__tr___"]);
+    expect(whateverAccents("Pokémon")).toBe("p_k_m__");
+    expect(whateverAccents("Pokemon")).toBe("p_k_m__");
+    expect(whateverAccents("Eidos Montreal")).toBe("__d__ m__tr___");
+    expect(whateverAccents("任天堂")).toBe("任天堂");
+    // Full-width letters, and an accent typed apart from its letter.
+    expect(whateverAccents("ＢＭＷ é")).toBe("bmw _");
+    expect(whateverAccents("e\u0301t")).toBe("_t");
   });
 
-  test("one letter at a time when too little would be left to look up", () => {
-    expect(whateverAccents("Zoe")).toEqual(["z_e", "zo_"]);
-    expect(whateverAccents("任天堂")).toEqual([]);
+  test("the vowels alone when less than a letter in four would be left", () => {
+    expect(whateverAccents("Sony")).toBe("s_n_");
+    expect(whateverAccents("Déjà Vu")).toBe("d_j_ v_");
+    expect(whateverAccents("Zoe")).toBe("z__");
+    // Two letters of eight are enough, one of five is not.
+    expect(whateverAccents("Nintendo")).toBe("___t__d_");
+    expect(whateverAccents("Aioli")).toBeUndefined();
+    expect(whateverAccents("EA")).toBeUndefined();
+  });
+
+  test("a text longer than any name has none", () => {
+    expect(whateverAccents("b".repeat(300))).toBe("b".repeat(300));
+    expect(whateverAccents("b".repeat(301))).toBeUndefined();
   });
 });
 

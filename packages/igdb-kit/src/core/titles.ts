@@ -70,7 +70,9 @@ export function plain(text: string): string {
     .normalize("NFC") // puts back the kana voicing marks (ｶﾞ is ガ) and the hangul syllables
     .toLowerCase()
     .replace(/ł/g, "l")
-    .replace(/ø/g, "o");
+    .replace(/ø/g, "o")
+    .replace(/ı/g, "i")
+    .replace(/đ/g, "d");
 }
 
 /**

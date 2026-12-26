@@ -309,7 +309,7 @@ function notACondition(got: unknown): string {
     return 'The function given to where() returned nothing: write "return" before the condition, or leave the braces out';
   if (typeof got === "boolean")
     return `The function given to where() returned ${got}: compare with a filter, g.rating.gt(80) for g.rating > 80`;
-  return `The function given to where() returned ${shown(got)}, not a condition: end with a filter, such as g.rating.gte(80)`;
+  return `The function given to where() returned ${shown(got)}, not a condition: ${Array.isArray(got) ? "join its conditions with and() or or()" : "end with a filter, such as g.rating.gte(80)"}`;
 }
 
 /** @internal Checks a field path against the schema; `scalarOnly` for `sort`. */
@@ -619,7 +619,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    */
   cache(ttlMs: number | false): this {
     if (ttlMs !== false && (!Number.isFinite(ttlMs) || ttlMs <= 0)) {
-      throw new QueryError(`cache() takes a positive duration in milliseconds or false, got ${ttlMs}`);
+      throw new QueryError(`cache() takes a positive duration in milliseconds or false, got ${shown(ttlMs)}`);
     }
     return this.with({ cacheTtlMs: ttlMs === false ? 0 : ttlMs });
   }
@@ -884,7 +884,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     this.idOrder("iterate()");
     const { pageSize = MAX_LIMIT } = options;
     if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > MAX_LIMIT) {
-      throw new QueryError(`pageSize must be an integer between 1 and ${MAX_LIMIT}, got ${pageSize}`);
+      throw new QueryError(`pageSize must be an integer between 1 and ${MAX_LIMIT}, got ${shown(pageSize)}`);
     }
     yield* this.cursorPages(options);
   }
@@ -1402,7 +1402,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     if (this.state.sort) throw new QueryError(`${method} returns games in popularity order: remove sort()`);
     const limit = this.state.limit ?? 10;
     if (!Number.isInteger(limit) || limit < 0 || limit > MAX_LIMIT) {
-      throw new QueryError(`limit must be an integer between 0 and ${MAX_LIMIT}, got ${limit}`);
+      throw new QueryError(`limit must be an integer between 0 and ${MAX_LIMIT}, got ${shown(limit)}`);
     }
     return { limit, offset: this.state.offset ?? 0 };
   }
@@ -1498,6 +1498,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     const dates = new Query<EndpointName, ReleaseRow>(this.runner, "release_dates", {
       fields: RELEASE_FIELDS,
       sort: { field: "id", direction: "asc" },
+      inPages: true,
     });
     const games = this.with(await this.idsOfNames(execute));
     const entries = await releaseCalendar<R>(
@@ -1818,7 +1819,7 @@ interface SyncSegment<R> {
 
 /** @internal */
 export function toId(id: number): number {
-  if (!Number.isSafeInteger(id) || id < 0) throw new QueryError(`Invalid id: ${id}`);
+  if (!Number.isSafeInteger(id) || id < 0) throw new QueryError(`Invalid id: ${shown(id)}`);
   return id;
 }
 

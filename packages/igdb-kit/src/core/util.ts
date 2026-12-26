@@ -70,6 +70,7 @@ export const PROXY_AUTH_ERROR = "proxy_credentials";
 export function shown(value: unknown): string {
   if (typeof value === "string") return `the text ${JSON.stringify(value)}`;
   if (typeof value === "function") return "a function";
+  if (Array.isArray(value)) return "a list";
   return typeof value === "object" && value !== null ? "an object" : String(value);
 }
 

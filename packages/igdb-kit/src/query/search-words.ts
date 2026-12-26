@@ -145,20 +145,19 @@ export function anyAccentInOrder(words: readonly string[]): string {
 }
 
 /**
- * The patterns of a whole name whatever its accents, "p_k_m_n" for "pokemon": each letter that can
- * have one is any character, or one of them at a time when that leaves too little to look up ("zoe").
+ * The pattern of a whole name whatever its accents, "p_k_m_n" for "pokemon": each letter that can
+ * have one is any character, or each vowel alone ("s_n_" for "sony"), as long as one letter in four
+ * is left: fewer are those of hundreds of names. None for "io", nor for a text longer than any name.
  */
-export function whateverAccents(name: string): string[] {
+export function whateverAccents(name: string): string | undefined {
+  if (name.length > LONGEST) return undefined;
   const letters = lettersOf(name.normalize("NFKC").toLowerCase());
-  const accented = (letter: string, can: RegExp) => can.test(letter) || plain(letter) !== letter;
-  for (const can of ACCENTED_ANYWHERE) {
-    const pattern = letters.map((letter) => (accented(letter, can) ? "_" : letter));
-    if (pattern.filter((letter) => /[\p{L}\p{N}]/u.test(letter)).length > LOOKED_UP)
-      return [pattern.join("")];
-  }
-  return letters.flatMap((letter, i) =>
-    accented(letter, ACCENTED) ? [[...letters.slice(0, i), "_", ...letters.slice(i + 1)].join("")] : [],
-  );
+  const count = (some: readonly string[]) => some.filter((letter) => /[\p{L}\p{N}]/u.test(letter)).length;
+  return ACCENTED_ANYWHERE.map((can) =>
+    letters.map((letter) => (can.test(letter) || plain(letter) !== letter ? "_" : letter)),
+  )
+    .find((pattern) => count(pattern) * 4 >= count(letters))
+    ?.join("");
 }
 
 /** In a pattern, `%` is any characters, or none: "cs%go" finds "CS:GO" and "CSGO". */

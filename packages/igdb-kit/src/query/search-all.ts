@@ -1,4 +1,5 @@
 import { PayloadTooLargeError, QueryError } from "../core/errors";
+import { shown } from "../core/util";
 import type { Character, Collection, Game, Platform, Theme } from "../generated/schema";
 import { onGame } from "./on-game";
 import { type ExecuteOptions, endpointEntity, MAX_LIMIT, type QueryOf, validatePath } from "./query";
@@ -135,7 +136,7 @@ export async function searchAll(
     where,
   } = options;
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT)
-    throw new QueryError(`limit must be an integer between 1 and ${MAX_LIMIT}, got ${limit}`);
+    throw new QueryError(`limit must be an integer between 1 and ${MAX_LIMIT}, got ${shown(limit)}`);
   if (kinds.length === 0 || kinds.some((kind) => !SEARCH_KINDS.includes(kind)))
     throw new QueryError(`kinds must be some of ${SEARCH_KINDS.join(", ")}, got ${kinds.join(", ")}`);
   const types = typeof gameTypes === "number" ? [gameTypes] : gameTypes;

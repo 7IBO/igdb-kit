@@ -434,6 +434,12 @@ const runtimeEntities: string[] = [];
 const runtimeTimestamps: string[] = [];
 const runtimeKinds: string[] = [];
 const runtimeLists: string[] = [];
+/** The entities where a field of this name holds a number, true or false, or a text. */
+const holders = {
+  number: new Map<string, string[]>(),
+  boolean: new Map<string, string[]>(),
+  text: new Map<string, string[]>(),
+};
 for (const [name, fields] of messages) {
   const doc = docsByMessage.get(name);
   const docFields = new Map(doc?.fields.map((f) => [f.name, f]) ?? []);
@@ -481,6 +487,10 @@ for (const [name, fields] of messages) {
       kind = JSON.stringify(f.type);
     } else {
       throw new Error(`Unknown proto type ${f.type} on ${name}.${f.name}`);
+    }
+    if (kind === "0" && f.type !== "google.protobuf.Timestamp") {
+      const of = holders[ts === "string" ? "text" : ts === "boolean" ? "boolean" : "number"];
+      of.set(f.name, [...(of.get(f.name) ?? []), name]);
     }
     if (f.repeated) ts = `${ts}[]`;
     out += jsdoc(describe(f, docFields.get(f.name), kept[name]?.[f.name]?.note), "  ");
@@ -621,6 +631,13 @@ ${endpointEntries.map(([m, p]) => `  ${p}: { entity: ${JSON.stringify(m)}, searc
 `;
 
 writeFileSync(outPath, out);
+const names = (of: Iterable<string>) => JSON.stringify([...of].sort()).replaceAll(",", ", ");
+// "rating" is a number on a game and a text on an age rating's category.
+const textAllTheSame = [...holders.text].flatMap(([field, of]) =>
+  holders.number.has(field) || holders.boolean.has(field) ? of.map((entity) => `${entity}.${field}`) : [],
+);
+for (const [field, of] of holders.boolean)
+  if (holders.number.has(field)) throw new Error(`${field} is a number and a boolean: ${of.join(", ")}`);
 // In its own file, as the package exports everything of the schema's.
 writeFileSync(
   listsPath,
@@ -630,6 +647,15 @@ writeFileSync(
 export const listFields: Record<string, readonly string[]> = {
 ${runtimeLists.join("\n")}
 };
+
+/** Fields that hold a number, whatever the entity. A field in none of these lists, nor a date or a relation, holds a text. */
+export const numberFields: readonly string[] = ${names(holders.number.keys())};
+
+/** Fields that hold true or false, whatever the entity. */
+export const booleanFields: readonly string[] = ${names(holders.boolean.keys())};
+
+/** Fields that hold a text where others of the same name hold a number. */
+export const textFields: readonly string[] = ${names(textAllTheSame)};
 `,
 );
 

@@ -1,5 +1,5 @@
 import { QueryError } from "../core/errors";
-import { chunk } from "../core/util";
+import { chunk, shown } from "../core/util";
 import type { EndpointName } from "../generated/schema";
 import type { ExecuteOptions, PopularOptions, Query } from "./query";
 
@@ -484,7 +484,7 @@ export async function* popularitySnapshot(
   const { types: _, limit, ...rest } = options;
   const execute: ExecuteOptions = { ...rest, priority: rest.priority ?? "background" };
   if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) {
-    throw new QueryError(`limit must be a positive integer, got ${limit}`);
+    throw new QueryError(`limit must be a positive integer, got ${shown(limit)}`);
   }
   for (const type of types) {
     if (!Number.isSafeInteger(type) || type < 0) throw new QueryError(`Invalid popularity type: ${type}`);

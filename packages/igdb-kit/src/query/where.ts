@@ -2,7 +2,7 @@ import { unknownField } from "../core/closest";
 import { QueryError } from "../core/errors";
 import { shown } from "../core/util";
 import { type Locale, resolveLocale } from "../game/locale";
-import { listFields } from "../generated/lists";
+import { booleanFields, listFields, numberFields, textFields } from "../generated/lists";
 import {
   type EndpointName,
   type Endpoints,
@@ -313,91 +313,87 @@ export function literal(value: Value | null): string {
 const list = (values: readonly Value[], open: string, close: string) =>
   `${open}${values.map(literal).join(",")}${close}`;
 
-/** One comparison per value, for the fields where IGDB does not take the list. */
-const each = (values: readonly Value[], op: "&" | "|", write: (value: Value) => string) =>
-  new Condition(values.map(write).join(` ${op} `), values.length > 1);
-
-type FieldKind = "timestamp" | "checksum" | "decimal" | "texts";
+type FieldKind = "number" | "decimal" | "boolean" | "text" | "texts" | "checksum" | "timestamp" | "relation";
 
 /** What is known of a field when it is filtered. */
 interface Field {
-  readonly kind?: FieldKind | undefined;
+  readonly kind: FieldKind;
   /** It holds several values: `genres`, `akas`. */
   readonly several?: boolean | undefined;
   /** The entity a relation points to: it is compared with ids. */
   readonly target?: string | undefined;
 }
 
-function fieldKind(entity: string, field: string): FieldKind | undefined {
+function fieldKind(entity: string, field: string): FieldKind {
   if (field === "checksum") return "checksum";
-  return timestampFields[entity]?.includes(field) ? "timestamp" : listKinds[entity]?.[field];
+  if (timestampFields[entity]?.includes(field)) return "timestamp";
+  const own = listKinds[entity]?.[field];
+  if (own !== undefined) return own;
+  if (booleanFields.includes(field)) return "boolean";
+  return numberFields.includes(field) && !textFields.includes(`${entity}.${field}`) ? "number" : "text";
+}
+
+const NUMBER = ["number", "a number", "numbers"] as const;
+const TEXT = ["string", "a text", "texts"] as const;
+/** The type of the values of each kind of field, and how an error calls one and several. */
+const HELD: Record<FieldKind, readonly [type: string, one: string, several: string]> = {
+  number: NUMBER,
+  decimal: NUMBER,
+  boolean: ["boolean", "true or false", "true or false"],
+  text: TEXT,
+  texts: TEXT,
+  checksum: TEXT,
+  timestamp: ["", "a date", "dates"],
+  relation: ["number", "an id", "ids"],
+};
+
+/** The rows of a table without a name are often about one that has: the company of an involved company. */
+function namedIn(entity: string): string | undefined {
+  const fields = entities[entity] ?? {};
+  return Object.keys(fields).find(
+    (field) =>
+      "name" in (entities[fields[field] || ""] ?? {}) &&
+      entity.toLowerCase().includes(field.replaceAll("_", "")),
+  );
+}
+
+/** What to write instead of a value that the field does not take. */
+function instead(path: string, { target }: Field, op: string, value: unknown): string {
+  if (Array.isArray(value)) return op === "eq" ? ": use in()" : op === "ne" ? ": use notIn()" : "";
+  if (value === null) return `: use ${op.startsWith("n") ? "notNull" : "isNull"}()`;
+  if (target === undefined) return "";
+  if (typeof (value as { id?: unknown } | undefined)?.id === "number") return ": pass its id";
+  if (typeof value !== "string") return "";
+  if (/^\d+$/.test(value)) return ": pass a number";
+  const at = "name" in (entities[target] ?? {}) ? path : `${path}.${namedIn(target)}`;
+  return at.endsWith(".undefined") ? "" : `: use ${at}.named(${JSON.stringify(value)})`;
 }
 
 /**
  * The values given to an operator, checked against the field: IGDB's own errors do not name it, a text
  * in a list of ids is a 500, which would be sent again for 30 seconds, and `any([6, 48])` is `any(6, 48)`.
  */
-function checked(path: string, { kind, target }: Field) {
-  const one = (value: Value): Value => {
-    if (kind === "timestamp") return dateSeconds(value as DateInput, path);
-    if (value === undefined) throw new QueryError(`${path} is compared with undefined: pass a value`);
-    const takes = target === undefined ? "takes a plain value" : "takes ids";
-    if ((typeof value === "object" && value !== null) || typeof value === "function") {
-      const row = typeof (value as { id?: unknown }).id === "number";
-      throw new QueryError(`${path} ${takes}, got ${shown(value)}${row ? ": pass its id" : ""}`);
-    }
-    if (target !== undefined && typeof value === "string") {
-      const named = "name" in (entities[target] ?? {}) && !/^\d*$/.test(value);
+function checked(path: string, field: Field) {
+  const [type, single, plural] = HELD[field.kind];
+  const of = field.target === undefined ? "" : ` of ${endpointOf.get(field.target)}`;
+  const check = (op: string, value: Value | null, takes: string): Value | null => {
+    if (field.kind === "timestamp") return dateSeconds(value as DateInput, path);
+    // An empty field has a place among numbers, `rating_count = (80,null)`, not among texts.
+    if (value === null && takes === plural && type !== "string") return value;
+    const fits = typeof value === type || (type === "number" && typeof value === "bigint");
+    if (!fits || (typeof value === "number" && !Number.isFinite(value)))
       throw new QueryError(
-        `${path} takes ids, got ${shown(value)}: ${named ? `use ${path}.named(${JSON.stringify(value)})` : "pass a number"}`,
+        `${path}.${op}() takes ${takes}${of}, got ${shown(value)}${instead(path, field, op, value)}`,
       );
-    }
-    if (typeof value === "number" && !Number.isFinite(value))
-      throw new QueryError(`Invalid number for ${path}: ${value}`);
-    return whole(path, value);
+    return whole(path, value as Value);
   };
+  const one = (op: string, value: Value) => check(op, value, single) as Value;
   const all = (op: string, values: readonly Value[]): Value[] => {
     const each = values.flat() as Value[];
     if (each.length === 0) throw new QueryError(`${path}.${op}(): pass at least one value`);
-    return each.map(one);
+    return each.map((value) => check(op, value, plural) as Value);
   };
   return { one, all };
-}
-
-/**
- * The operators IGDB refuses or gets wrong on some fields, in the form it takes (measured in
- * December 2026 with every operator on every field):
- * - a list on a decimal, `rating = (80,90)`, is an SQL error;
- * - `akas = ("a","b")` matches no character and `!= ("a")` leaves none out, `["a"]` works;
- * - a checksum is a UUID: only `= ("…")` and `!= ("…")` compare it.
- */
-function kindOps(path: string, field: Field): Record<string, (...args: never[]) => Condition> {
-  const { one, all } = checked(path, field);
-  const write =
-    (op: string, open = "", close = "") =>
-    (v: Value) =>
-      `${path} ${op} ${open}${literal(v)}${close}`;
-  if (field.kind === "decimal")
-    return {
-      in: (...v: Value[]) => each(all("in", v), "|", write("=")),
-      notIn: (...v: Value[]) => each(all("notIn", v), "&", write("!=")),
-    };
-  if (field.kind === "texts")
-    return {
-      any: (...v: Value[]) => each(all("any", v), "|", write("=", "[", "]")),
-      none: (...v: Value[]) => each(all("none", v), "&", write("!=", "[", "]")),
-    };
-  if (field.kind !== "checksum") return {};
-  const inFull = (): Condition => {
-    throw new QueryError(`IGDB compares ${path} in full only: use eq(), ne(), in() or notIn()`);
-  };
-  return {
-    eq: (v: Value) => new Condition(write("=", "(", ")")(one(v))),
-    ne: (v: Value) => new Condition(write("!=", "(", ")")(one(v))),
-    startsWith: inFull,
-    endsWith: inFull,
-    contains: inFull,
-  };
 }
 
 /** IGDB refuses every decimal in a filter, `89.0` included, with a message that does not say so. */
@@ -409,56 +405,106 @@ function whole(path: string, value: Value): Value {
   return value;
 }
 
+const ORDERED = ["gt", "gte", "lt", "lte", "between"];
 /** The operators of one value, which mislead on a field that holds several: `genres = 5` is "this genre alone". */
-const OF_ONE = ["eq", "ne", "gt", "gte", "lt", "lte", "between"];
+const OF_ONE = ["eq", "ne", ...ORDERED];
+const IN_TEXT = ["startsWith", "endsWith", "contains"];
 
-const notOfSeveral = (path: string, op: string) => (): Condition => {
-  throw new QueryError(
-    `${path} holds several values: use ${path}.any(), all(), none() or exactly() rather than ${op}()`,
-  );
+const refuse = (message: string) => (): Condition => {
+  throw new QueryError(message);
 };
+const notOfSeveral = (path: string, op: string) =>
+  refuse(`${path} holds several values: use ${path}.any(), all(), none() or exactly() rather than ${op}()`);
 
-/** The filters of the field at `path`; on a timestamp field, values are dates (see TimestampFilter). */
-function filterOps(path: string, field: Field = {}): Record<string, (...args: never[]) => Condition> {
+/** The operators that IGDB refuses on a field, or misreads: each says what to write. */
+function refused(path: string, { kind, several, target }: Field): Record<string, () => Condition> {
+  const [type, one, many] = HELD[kind];
+  const holds = `${path} holds ${several ? many : one}`;
+  const each = (ops: readonly string[], say: (op: string) => () => Condition) =>
+    Object.fromEntries(ops.map((op) => [op, say(op)]));
+  return {
+    ...(type === "string" || type === "boolean"
+      ? each(ORDERED, (op) => refuse(`${holds}: ${op}() is for numbers and dates`))
+      : {}),
+    ...(kind === "checksum"
+      ? each(IN_TEXT, () => refuse(`IGDB compares ${path} in full only: use eq(), ne(), in() or notIn()`))
+      : {}),
+    ...(type !== "string"
+      ? each(IN_TEXT, (op) =>
+          refuse(
+            target !== undefined && "name" in (entities[target] ?? {})
+              ? `${holds}: use ${path}.name.${op}()`
+              : `${holds}: ${op}() is for texts`,
+          ),
+        )
+      : {}),
+    ...(several
+      ? each(kind === "texts" ? [...OF_ONE, ...IN_TEXT] : OF_ONE, (op) => notOfSeveral(path, op))
+      : each(["all", "exactly"], (op) => refuse(`${path} holds one value: use in() rather than ${op}()`))),
+  };
+}
+
+/**
+ * The filters of the field at `path`, in the form IGDB takes (measured in December 2026 with every
+ * operator on every field):
+ * - a list on a decimal, `rating = (80,90)`, is an SQL error;
+ * - `akas = ("a","b")` matches no character and `!= ("a")` leaves none out, `["a"]` works;
+ * - a checksum is a UUID: only `= ("…")` and `!= ("…")` compare it.
+ */
+function filterOps(path: string, field: Field): Record<string, (...args: never[]) => Condition> {
+  const { kind } = field;
   const c = (rest: string) => new Condition(`${path} ${rest}`);
   const { one, all } = checked(path, field);
-  const text = (op: string, before: string, after: string) => (value: string, options?: TextOptions) => {
-    if (typeof value !== "string") throw new QueryError(`${path}.${op}() takes a text, got ${shown(value)}`);
-    return c(`${options?.caseSensitive ? "=" : "~"} ${before}${literal(value)}${after}`);
+  const is = (op: string, sign: string) => (v: Value, o?: TextOptions) => {
+    if (v === null) return c(`${sign} null`);
+    const value = literal(one(op, v));
+    if (kind === "checksum") return c(`${sign} (${value})`);
+    return c(`${op === "eq" && kind === "text" && o?.caseSensitive === false ? "~" : sign} ${value}`);
   };
-  const ordered = (op: string, value: Value) => {
-    if (field.kind !== "timestamp" && (typeof value === "string" || value === null))
-      throw new QueryError(`${path}.${op}() takes a number, got ${shown(value)}`);
-    return literal(one(value));
-  };
+  const ordered = (op: string, sign: string) => (v: Value) => c(`${sign} ${literal(one(op, v))}`);
+  const among =
+    (op: string, sign: "=" | "!=") =>
+    (...v: Value[]) => {
+      const values = all(op, v);
+      const [open, close] = kind === "texts" ? ["[", "]"] : ["", ""];
+      return kind === "texts" || kind === "decimal"
+        ? new Condition(
+            values
+              .map((value) => `${path} ${sign} ${open}${literal(value)}${close}`)
+              .join(sign === "=" ? " | " : " & "),
+            values.length > 1,
+          )
+        : c(`${sign} ${list(values, "(", ")")}`);
+    };
+  const text = (op: string, before: string, after: string) => (value: string, o?: TextOptions) =>
+    c(`${o?.caseSensitive ? "=" : "~"} ${before}${literal(one(op, value))}${after}`);
   return {
     isNull: () => c("= null"),
     notNull: () => c("!= null"),
-    eq: (v: Value, o?: TextOptions) =>
-      c(`${o?.caseSensitive === false && typeof v === "string" ? "~" : "="} ${literal(one(v))}`),
-    ne: (v: Value) => c(`!= ${literal(one(v))}`),
-    gt: (v: Value) => c(`> ${ordered("gt", v)}`),
-    gte: (v: Value) => c(`>= ${ordered("gte", v)}`),
-    lt: (v: Value) => c(`< ${ordered("lt", v)}`),
-    lte: (v: Value) => c(`<= ${ordered("lte", v)}`),
+    eq: is("eq", "="),
+    ne: is("ne", "!="),
+    gt: ordered("gt", ">"),
+    gte: ordered("gte", ">="),
+    lt: ordered("lt", "<"),
+    lte: ordered("lte", "<="),
     between: (from: Value, to: Value) =>
-      new Condition(`${path} >= ${ordered("between", from)} & ${path} < ${ordered("between", to)}`, true),
-    in: (...v: Value[]) => c(`= ${list(all("in", v), "(", ")")}`),
-    notIn: (...v: Value[]) => c(`!= ${list(all("notIn", v), "(", ")")}`),
-    any: (...v: Value[]) => c(`= ${list(all("any", v), "(", ")")}`),
+      new Condition(
+        `${path} >= ${literal(one("between", from))} & ${path} < ${literal(one("between", to))}`,
+        true,
+      ),
+    in: among("in", "="),
+    notIn: among("notIn", "!="),
+    any: among("any", "="),
     all: (...v: Value[]) => c(`= ${list(all("all", v), "[", "]")}`),
-    none: (...v: Value[]) => c(`!= ${list(all("none", v), "(", ")")}`),
-    notAll: (): Condition => {
-      throw new QueryError(
-        `IGDB has no "does not contain all" operator (its "= ![...]" is a syntax error): use none() for "contains none"`,
-      );
-    },
+    none: among("none", "!="),
+    notAll: refuse(
+      `IGDB has no "does not contain all" operator (its "= ![...]" is a syntax error): use none() for "contains none"`,
+    ),
     exactly: (...v: Value[]) => c(`= ${list(all("exactly", v), "{", "}")}`),
     startsWith: text("startsWith", "", "*"),
     endsWith: text("endsWith", "*", ""),
     contains: text("contains", "*", "*"),
-    ...kindOps(path, field),
-    ...(field.several ? Object.fromEntries(OF_ONE.map((op) => [op, notOfSeveral(path, op)])) : {}),
+    ...refused(path, field),
   };
 }
 
@@ -474,7 +520,7 @@ function relationId(path: string, field: Field): Record<string, (...args: never[
   return { ...ops, eq: any, in: any, notIn: notOfSeveral(path, "notIn") };
 }
 
-const OPS = new Set(Object.keys(filterOps("")));
+const OPS = new Set(Object.keys(filterOps("", { kind: "number" })));
 
 /**
  * Options of {@link GameFilters.releasedIn}: a {@link ReleaseFilter}, whose options all apply to the
@@ -640,7 +686,7 @@ export type WhereRoot<N extends EndpointName> = WhereFields<Endpoints[N]> &
 const ids = (values: readonly number[], what: string): string => {
   if (values.length === 0) throw new QueryError(`Pass at least one value for the ${what}`);
   for (const id of values) {
-    if (!Number.isSafeInteger(id) || id < 0) throw new QueryError(`Invalid ${what} id: ${id}`);
+    if (!Number.isSafeInteger(id) || id < 0) throw new QueryError(`Invalid ${what} id: ${shown(id)}`);
   }
   return list([...values], "(", ")");
 };
@@ -676,7 +722,7 @@ function companyRole(role: "developer" | "publisher") {
 const gameFilters: Record<keyof GameFilters, (...args: never[]) => Condition> = {
   developedBy: companyRole("developer"),
   publishedBy: companyRole("publisher"),
-  releasedIn: (options: ReleasedInOptions) => {
+  releasedIn: (options: ReleasedInOptions = {}) => {
     const parts = releaseFilterParts(
       { platforms: options.platforms, regions: options.regions, includeWorldwide: options.includeWorldwide },
       "release_dates.",
@@ -712,7 +758,7 @@ const gameFilters: Record<keyof GameFilters, (...args: never[]) => Condition> = 
   playableTogether: (options: PlayableTogetherOptions = {}) => {
     const players = options.players ?? 2;
     if (!Number.isSafeInteger(players) || players < 1)
-      throw new QueryError(`playableTogether(): players must be a positive integer, got ${players}`);
+      throw new QueryError(`playableTogether(): players must be a positive integer, got ${shown(players)}`);
     if (options.mode !== undefined && options.mode !== "local" && options.mode !== "online")
       throw new QueryError(`playableTogether(): mode must be local or online, got ${options.mode}`);
     const m = "multiplayer_modes.";
@@ -740,7 +786,7 @@ const gameFilters: Record<keyof GameFilters, (...args: never[]) => Condition> = 
         : typeof language === "number"
           ? [language]
           : language;
-    if (languages === undefined || languages.length === 0)
+    if (!languages?.length)
       throw new QueryError(
         typeof language === "string"
           ? `supportsLanguage(): IGDB has no language for the locale "${language}"`
@@ -785,7 +831,7 @@ function noFilter(path: string, instead: string): Record<string, (...args: never
   const refuse = (): Condition => {
     throw new QueryError(`IGDB cannot filter on ${path}: ${instead}`);
   };
-  const ops = Object.entries(filterOps(path.slice(path.indexOf(".") + 1)));
+  const ops = Object.entries(filterOps(path.slice(path.indexOf(".") + 1), { kind: "decimal" }));
   return Object.fromEntries(ops.map(([op, write]) => [op, /null$/i.test(op) ? write : refuse]));
 }
 
@@ -803,7 +849,7 @@ export function whereProxy(entity: string, path: string[] = [], several = false)
       const fields = entities[entity] ?? {};
       const at = [...path, prop].join(".");
       if (path.length > 0) {
-        const relation = { target: entity, several };
+        const relation: Field = { kind: "relation", target: entity, several };
         if (OPS.has(prop)) return filterOps(path.join("."), relation)[prop];
         if (prop === "id") return relationId(path.join("."), relation);
         if (prop === "named" && Object.hasOwn(fields, "name")) return named(path, entity);

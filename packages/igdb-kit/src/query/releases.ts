@@ -1,4 +1,5 @@
 import { QueryError } from "../core/errors";
+import { shown } from "../core/util";
 import { type DateInput, dateMillis } from "./dates";
 import type { RowsOfGames } from "./on-game";
 import { type ExecuteOptions, tooHeavy } from "./query";
@@ -337,7 +338,8 @@ function asList<T>(value: T | readonly T[]): readonly T[] {
 function ids(values: readonly number[], name: string): number[] {
   if (values.length === 0) throw new QueryError(`${name} must not be empty`);
   for (const value of values) {
-    if (!Number.isSafeInteger(value) || value < 0) throw new QueryError(`Invalid id in ${name}: ${value}`);
+    if (!Number.isSafeInteger(value) || value < 0)
+      throw new QueryError(`Invalid id in ${name}: ${shown(value)}`);
   }
   return [...new Set(values)];
 }

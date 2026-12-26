@@ -1,5 +1,6 @@
-import { didYouMean, distance } from "../core/closest";
+import { COMPARED, didYouMean, distanceFrom } from "../core/closest";
 import { NotFoundError, QueryError } from "../core/errors";
+import { LONGEST, plain } from "../core/titles";
 import { type EndpointName, endpoints, entities } from "../generated/schema";
 import type { LabelDictionary } from "../i18n/types";
 import { REFERENCE_ENDPOINTS } from "../links/expand";
@@ -16,6 +17,8 @@ import { literal, type NameLookup } from "./where";
 
 /** How long a name lookup is cached: a day, like the reference endpoints of `expand()`. */
 const LOOKUP_TTL_MS = 24 * 3600_000;
+/** How long the rows that suggestions are taken from are: they weigh a hundred times more. */
+const SUGGESTIONS_TTL_MS = 3600_000;
 
 interface Row {
   id: number;
@@ -30,6 +33,8 @@ interface Row {
 
 /** Most suggestions listed for a name that matches nothing. */
 const SUGGESTIONS = 5;
+/** Most names suggestions are looked for: a list of wrong names is a wrong list. */
+const SUGGESTED = 10;
 
 /** Fields of a reference endpoint a name is matched on, besides `name`: "PS5" is a platform's abbreviation. */
 const otherNames: Partial<Record<EndpointName, (keyof Row)[]>> = {
@@ -118,16 +123,13 @@ async function findNames(
       ...(await (REFERENCE_ENDPOINTS.has(endpoint) ? fromTable : byName)(runner, endpoint, names, send)),
     })),
   );
-  const missing = found.filter((f) => f.missing.length > 0);
+  const missing = found.filter((f) => f.suggestions.size > 0);
 
   if (missing.length > 0) {
-    const list = (values: string[]) => values.map((value) => `"${value}"`).join(", ");
-    const message = missing.map((f) => `No ${label(f.endpoint)} named ${list(f.missing)}`).join("; ");
-    const suggestions = [...new Set(missing.flatMap((m) => m.suggestions))];
-    throw new NotFoundError(message + didYouMean(suggestions), {
+    throw new NotFoundError(missing.flatMap(told).reduce(sentences), {
       endpoint: missing[0]?.endpoint,
       query,
-      suggestions,
+      suggestions: [...new Set(missing.flatMap((f) => [...f.suggestions.values()].flat()))],
     });
   }
   return new Map(
@@ -139,10 +141,24 @@ async function findNames(
 
 interface Found {
   ids: Map<string, number[]>;
-  /** Names that match nothing. */
-  missing: string[];
-  suggestions: string[];
+  /** The names that match nothing, each with the ones to suggest. */
+  suggestions: Map<string, string[]>;
 }
+
+/** What to say of the names of a table that match nothing: a sentence each, one for those without a suggestion. */
+function told({ endpoint, suggestions }: Found & { endpoint: EndpointName }): string[] {
+  const none = (names: string[]) =>
+    `No ${label(endpoint)} named ${names.map((name) => `"${name}"`).join(", ")}`;
+  const alone = [...suggestions].filter(([, close]) => close.length === 0).map(([name]) => name);
+  return [
+    ...(alone.length > 0 ? [none(alone)] : []),
+    ...[...suggestions].flatMap(([name, close]) =>
+      close.length > 0 ? [none([name]) + didYouMean(close)] : [],
+    ),
+  ];
+}
+
+const sentences = (text: string, next: string) => `${text}${text.endsWith("?") ? "" : "."} ${next}`;
 
 /** Names matched on a whole reference endpoint, read once and cached for a day. */
 async function fromTable(
@@ -186,8 +202,7 @@ async function fromTable(
     }),
   );
   const ids = new Map<string, number[]>();
-  const missing: string[] = [];
-  const suggestions: string[] = [];
+  const suggestions = new Map<string, string[]>();
   for (const name of names) {
     const wanted = foldName(name);
     const matching = rows.filter((row) => texts.get(row)?.some(({ text }) => text === wanted));
@@ -195,11 +210,10 @@ async function fromTable(
       name,
       matching.map((row) => row.id),
     );
-    if (matching.length > 0) continue;
-    missing.push(name);
-    suggestions.push(...closest(wanted, [...texts.values()]));
+    if (matching.length === 0)
+      suggestions.set(name, suggestions.size < SUGGESTED ? closest(wanted, [...texts.values()]) : []);
   }
-  return { ids, missing, suggestions };
+  return { ids, suggestions };
 }
 
 /** A name of a row, folded, and what to call the row when that name is the near one. */
@@ -214,9 +228,10 @@ interface Named {
  * which rows come first among equals.
  */
 function closest(wanted: string, rows: readonly (readonly Named[])[], weights?: readonly number[]): string[] {
+  const distance = distanceFrom(wanted);
   const near = rows.flatMap((names, i) => {
     const [best] = names
-      .map(({ text, shown }) => ({ far: distance(wanted, text), shown, weight: weights?.[i] ?? 0 }))
+      .map(({ text, shown }) => ({ far: distance(text), shown, weight: weights?.[i] ?? 0 }))
       .sort((a, b) => a.far - b.far);
     return best && best.far < Number.POSITIVE_INFINITY ? [best] : [];
   });
@@ -225,7 +240,8 @@ function closest(wanted: string, rows: readonly (readonly Named[])[], weights?: 
   const names = new Map<string, string>();
   for (const { far, shown } of near) {
     const key = foldName(shown);
-    if (far <= (near[0]?.far ?? 0) + 1 && !names.has(key)) names.set(key, shown);
+    // One letter and a word more: "Blizzard Entertainment" for "blizard", behind a name that holds it.
+    if (far <= (near[0]?.far ?? 0) + 1.5 && !names.has(key)) names.set(key, shown);
   }
   return [...names.values()].slice(0, SUGGESTIONS);
 }
@@ -241,18 +257,10 @@ function translations(dictionaries: readonly LabelDictionary[], endpoint: Endpoi
 }
 
 /**
- * @internal Lower case, in compatibility form ("ＲＰＧ" is "RPG"), without combining diacritics:
- * "jeu de role" finds "Jeu de rôle", as "и" finds "й". Kana voicing marks are not in that range,
- * so ガ stays apart from カ.
+ * @internal A name as `named()` compares it: "jeu de role" finds "Jeu de rôle", as "и" finds "й" and
+ * "RPG" finds "ＲＰＧ". The voicing marks of kana count, so ガ stays apart from カ.
  */
-export function foldName(text: string): string {
-  return text
-    .trim()
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .normalize("NFC")
-    .toLowerCase();
-}
+export const foldName = (text: string): string => plain(text.trim());
 
 /**
  * One cached query per name, whatever its accents, as IGDB may hold a row twice: "Eidos Montreal"
@@ -265,32 +273,43 @@ async function byName(
   names: string[],
   send: ExecuteOptions,
 ): Promise<Found> {
+  const fields = entities[endpoints[endpoint].entity] ?? {};
   const query = new Query<EndpointName, Row>(runner, endpoint, {
     fields: ["name"],
     limit: MAX_LIMIT,
     inPages: true,
     cacheTtlMs: LOOKUP_TTL_MS,
   });
-  const found = await Promise.all(
-    names.map((name) => {
-      const patterns = whateverAccents(name).filter((pattern) => pattern !== name.toLowerCase());
-      return query
-        .where([name, ...patterns].map((text) => `name ~ ${literal(text)}`).join(" | "))
-        .execute(send);
-    }),
-  );
+  const ask = async (name: string): Promise<Row[]> => {
+    const exact = [`name ~ ${literal(name)}`, ...("slug" in fields ? slugs(name) : [])];
+    const pattern = whateverAccents(name);
+    const all =
+      pattern === undefined || pattern === name.toLowerCase()
+        ? exact
+        : [...exact, `name ~ ${literal(pattern)}`];
+    let rows = await query.where(all.join(" | ")).execute(send);
+    // Rows are missing: too many names fit the pattern, then too many have this very name.
+    if (rows.length >= MAX_LIMIT && all.length > exact.length)
+      rows = await query.where(exact.join(" | ")).execute(send);
+    if (rows.length < MAX_LIMIT) return rows;
+    throw new QueryError(
+      `Too many rows of ${endpoint} are named "${name}" to filter on their ids: compare the text instead, name.eq(${JSON.stringify(name)}, { caseSensitive: false })`,
+      { endpoint },
+    );
+  };
+  const found = await Promise.all(names.map(ask));
   // "_" and "%" are any characters in what `~` compares: the names that come back are compared again.
   const ids = new Map(
     names.map((name, i) => {
-      const same = (found[i] ?? []).filter((row) => row.name && foldName(row.name) === foldName(name));
+      const wanted = foldName(name);
+      const same = (found[i] ?? []).filter((row) => row.name && foldName(row.name) === wanted);
       return [name, same.map((row) => row.id)];
     }),
   );
   const missing = names.filter((name) => ids.get(name)?.length === 0);
-  if (missing.length === 0) return { ids, missing, suggestions: [] };
+  if (missing.length === 0) return { ids, suggestions: new Map() };
 
   // 500 rows at most: the best known games, or the oldest rows, which are the best known elsewhere.
-  const fields = entities[endpoints[endpoint].entity] ?? {};
   const counted = (["developed", "published", "games", "total_rating_count"] as const).filter(
     (field) => field in fields,
   );
@@ -299,41 +318,77 @@ async function byName(
     sort: counted.includes("total_rating_count")
       ? { field: "total_rating_count", direction: "desc" }
       : { field: "id", direction: "asc" },
+    cacheTtlMs: SUGGESTIONS_TTL_MS,
   });
   const weight = (row: Row) =>
     counted.reduce((sum, field) => {
       const value = row[field];
       return sum + (typeof value === "number" ? value : (value?.length ?? 0));
     }, 0);
-  const suggested = await Promise.all(
-    missing.map(async (name) => {
-      const rows = await Promise.all([
-        wide.where(`name ~ *${literal(name)}*`).execute(send),
-        wide.where(mistyped(name)).execute(send),
-      ]);
-      const near = [...new Map(rows.flat().map((row) => [row.id, row])).values()].filter((row) => row.name);
-      return closest(
-        foldName(name),
-        near.map(({ name: shown = "" }) => [{ text: foldName(shown), shown }]),
-        near.map(weight),
-      );
-    }),
-  );
-  return { ids, missing, suggestions: suggested.flat() };
+  const close = async (name: string): Promise<string[]> => {
+    const wanted = foldName(name);
+    if (wanted.length > COMPARED) return [];
+    // Apart, so that the 500 rows of one do not hide those of another.
+    const filters = [`name ~ *${literal(name)}*`, halves(name), ...oneMistake(name)];
+    const rows = await Promise.all(filters.map((filter) => wide.where(filter).execute(send))).catch(
+      (error: unknown) => {
+        // The name is wrong all the same: say so without a suggestion.
+        if (send.signal?.aborted) throw error;
+        return [];
+      },
+    );
+    const near = [...new Map(rows.flat().map((row) => [row.id, row])).values()].filter((row) => row.name);
+    return closest(
+      wanted,
+      near.map(({ name: shown = "" }) => [{ text: foldName(shown), shown }]),
+      near.map(weight),
+    );
+  };
+  const suggested = await Promise.all(missing.slice(0, SUGGESTED).map(close));
+  return { ids, suggestions: new Map(missing.map((name, i) => [name, suggested[i] ?? []])) };
 }
 
 /**
- * The rows that a typing mistake keeps apart from the name: it is in the second half, in the first,
- * or in the middle ("vavle"), and leaves the rest as it is.
+ * The filter on IGDB's address of a row, its name without accents: "cd-projekt-red-wroclaw", and
+ * "eidos-montreal--1" for the second of a name.
  */
-function mistyped(name: string): string {
+function slugs(name: string): string[] {
+  if (name.length > LONGEST) return [];
+  const slug = plain(name)
+    .replace(/['’]/g, "")
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return slug === "" ? [] : [`slug = (${["", "--1", "--2"].map((nth) => literal(slug + nth)).join(",")})`];
+}
+
+/** The rows that start or end as the name does: whatever the mistakes, they are in its other half. */
+function halves(name: string): string {
   const letters = [...name];
   const middle = Math.ceil(letters.length / 2);
-  const part = (from: number, to?: number) => letters.slice(from, to).join("").trim();
-  const patterns = [`${literal(part(0, middle))}*`];
-  if (letters.length > 1) patterns.push(`*${literal(part(middle))}`);
-  if (letters.length > 4) patterns.push(literal(`${part(0, middle - 1)}%${part(middle + 1)}`));
-  return patterns.map((pattern) => `name ~ ${pattern}`).join(" | ");
+  const [start, end] = [letters.slice(0, middle), letters.slice(middle)].map((half) => half.join("").trim());
+  return `name ~ ${literal(start ?? "")}*${end ? ` | name ~ *${literal(end)}` : ""}`;
+}
+
+/** Letters of a name that a mistake is looked for in, one pattern for each. */
+const READ_CLOSELY = 24;
+
+/**
+ * The rows that one mistake keeps apart from the name, or from their first words: "Bethesda
+ * Softworks" for "Betesda". Any two letters in a row may be the wrong ones, so that a letter
+ * missing, one too many, another one and two swapped are all found. None for a few letters, which
+ * would leave one to look for.
+ */
+function oneMistake(name: string): string[] {
+  const letters = [...name].slice(0, READ_CLOSELY);
+  if (letters.length < 4) return [];
+  const without = (at: number) => `${letters.slice(0, at).join("")}%${letters.slice(at + 2).join("")}`;
+  return [
+    letters
+      .slice(1)
+      .map((_, at) => `name ~ ${literal(without(at))}*`)
+      .join(" | "),
+  ];
 }
 
 /** "company", "game mode", "player perspective": the endpoint's entity in words. */
