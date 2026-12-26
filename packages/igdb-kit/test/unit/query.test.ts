@@ -395,6 +395,9 @@ describe("timestamps", () => {
 
     const akas = igdb.characters.where((c) => and(c.akas.any("Link", "Zelda"), c.akas.none("Mario")));
     expect(akas.toApicalypse()).toBe('where (akas = ["Link"] | akas = ["Zelda"]) & akas != ["Mario"];');
+    expect(igdb.characters.where((c) => c.akas.none("Link", "Zelda")).toApicalypse()).toBe(
+      'where akas != ["Link"] & akas != ["Zelda"];',
+    );
     expect(igdb.characters.where((c) => c.akas.all("Link", "Zelda")).toApicalypse()).toBe(
       'where akas = ["Link","Zelda"];',
     );

@@ -385,13 +385,20 @@ describe("the other methods", () => {
     );
   });
 
-  test("limit(), offset() and search() say what they were given", () => {
+  test("the others say what they were given, a text as a text", async () => {
     expect(said(() => igdb.games.limit("10"))).toBe(
       'limit must be an integer between 0 and 500, got the text "10"',
     );
     expect(said(() => igdb.games.offset(-1))).toBe("offset must be a positive integer, got -1");
     // Without its text, the query would be ten games of any name.
     expect(said(() => igdb.games.search(undefined))).toBe("search() takes a text, got undefined");
+    expect(said(() => igdb.games.cache("60"))).toBe(
+      'cache() takes a positive duration in milliseconds or false, got the text "60"',
+    );
+    await expect(igdb.games.findById("1942").execute()).rejects.toThrow('Invalid id: the text "1942"');
+    await expect(igdb.games.iterate({ pageSize: "10" }).next()).rejects.toThrow(
+      'pageSize must be an integer between 1 and 500, got the text "10"',
+    );
   });
 
   test("nothing was sent", () => expect(mock.calls).toEqual([]));

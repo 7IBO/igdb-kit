@@ -30,7 +30,11 @@ const tables = {
   })),
   platforms: rows(140, (id) => ({ name: `Platform ${id}`, abbreviation: `P${id}` })),
   genres: rows(2, (id) => ({ name: id === 1 ? "Puzzle" : "Racing" })),
-  companies: rows(120, (id) => ({ name: id === 90 ? "Nintendo" : `Studio ${id}`, developed: [id] })),
+  companies: rows(120, (id) => ({
+    name: id === 90 ? "Nintendo" : `Studio ${id}`,
+    developed: [id],
+    country: 392,
+  })),
   involved_companies: rows(GAMES, (id) => ({ company: id, developer: true })),
   covers: rows(GAMES, (id) => ({ game: id, image_id: `co${id}` })),
   artworks: rows(120, (id) => ({ game: 5, image_id: `ar${id}` })),
@@ -107,6 +111,13 @@ const METHODS: Record<string, (igdb: Browser) => PromiseLike<unknown>> = {
   "weightedPopular()": (igdb) => igdb.games.select("name").limit(5).weightedPopular({ 1: 1 }),
   "popularitySnapshot()": (igdb) => all(igdb.popularitySnapshot({ types: 1 })),
   "releases()": (igdb) => igdb.games.select("name").releases({ from: "2026-01-01", to: "2026-02-01" }),
+  "releases() with its games apart": (igdb) =>
+    igdb.games.select("*").exclude("summary").releases({ from: "2026-01-01", to: "2026-02-01" }),
+  "releases() of games two relations away": (igdb) =>
+    igdb.games
+      .select("name")
+      .where((g) => g.involved_companies.company.country.eq(392))
+      .releases({ from: "2026-01-01", to: "2026-02-01" }),
   "searchAll()": (igdb) => igdb.searchAll("game", { limit: 60, kinds: ["game"] }),
   "searchAll() by other titles": (igdb) => igdb.searchAll("other title", { limit: 60, kinds: ["game"] }),
   "searchAll() by IGDB's index": (igdb) => igdb.searchAll("quest 1", { limit: 60, kinds: ["game"] }),
@@ -137,7 +148,14 @@ describe("a proxy that accepts fewer rows at a time than IGDB", () => {
   });
 
   test("the first refusal costs one request, whoever asks", async () => {
-    for (const name of ["iterate()", "a name in a table read whole", "popular() with a filter", "a view"]) {
+    for (const name of [
+      "iterate()",
+      "findById() many times",
+      "a name in a table read whole",
+      "popular() with a filter",
+      "releases() with its games apart",
+      "a view",
+    ]) {
       const ask = METHODS[name] as (igdb: Browser) => PromiseLike<unknown>;
       const { igdb, refused } = through(50);
       expect(await ask(igdb)).toEqual((await ask(through(500).igdb)) as object);
