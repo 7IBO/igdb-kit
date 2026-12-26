@@ -1548,15 +1548,16 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * It looks in names, alternative names and localized titles. Trademark signs, punctuation,
    * spaces, accents and case do not count (kana keep their voicing marks: ガ is not カ), and "VII"
    * reads as "7". The title is also read without what a store adds to it (`"PS5 Version"`,
-   * `"for Windows 10"`, `" - GOTY Edition"`), and a year at its end counts as `year`: "DOOM (2016)".
+   * `"for Windows 10"`, `" - GOTY Edition"`), and a year in brackets counts as `year`: "DOOM (2016)".
    * Equal scores go to full games before DLCs and packs, to games before their editions, then to the
    * most rated.
    *
    * The query's fields and `where` apply to the candidates and its `limit` (5 by default) caps
    * them; `sort`, `search` and `offset` throw. One request, which other titles asked for at the same
-   * time can share; a second when no game scores 0.9; and one more when the query has a `where` or
-   * selects other fields than `name`, `game_type`, `version_parent`, `first_release_date`,
-   * `platforms` and `total_rating_count`.
+   * time can share, and a second when no game scores 0.9. One more when the query selects other fields
+   * than `name`, `game_type`, `version_parent`, `first_release_date`, `platforms` and
+   * `total_rating_count`, or when its `where` lists hundreds of ids or reaches two relations away
+   * (`g.involved_companies.company.country`).
    */
   match(input: MatchInput): Task<GameMatch<R>[]> {
     return new Task(async (execute) => {

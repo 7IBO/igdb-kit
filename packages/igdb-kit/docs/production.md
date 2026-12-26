@@ -86,7 +86,7 @@ import { createIGDB } from "igdb-kit";
 export const igdb = createIGDB({ proxyUrl: "/api/igdb" });
 ```
 
-Anyone who finds this address can query IGDB with your key: `endpoints` and `maxLimit` bound what they ask, and `authorize` refuses a request, such as one without a session. To call `searchAll()` in the browser, let through `games`, `alternative_names`, `game_localizations` and `search`, with a `maxLimit` of 500.
+Anyone who finds this address can query IGDB with your key: `endpoints` and `maxLimit` bound what they ask, and `authorize` refuses a request, such as one without a session. To call `searchAll(text, { kinds: ["game"] })` in the browser, let through `games`, `alternative_names`, `game_localizations` and `search`, with a `maxLimit` of 500.
 
 ## What to watch
 

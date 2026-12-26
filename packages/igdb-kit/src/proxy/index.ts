@@ -9,12 +9,13 @@ export interface ProxyOptions {
   /**
    * Endpoints the browser may query. Default: all of them. For its games, `searchAll()` reads `games`,
    * `alternative_names`, `game_localizations` and `search`, and each other kind its own endpoint:
-   * `characters`, `collections`, `platforms`, `themes`. `match()` reads the first three.
+   * `characters`, `collections`, `platforms`, `themes`. `match()` reads the first three. A name in a
+   * filter is looked up in its own endpoint: `g.platforms.named("PS5")` reads `platforms`.
    */
   endpoints?: readonly EndpointName[] | ((endpoint: EndpointName) => boolean) | undefined;
   /**
-   * Highest `limit` accepted in a query. Default 500, IGDB's own maximum, which `searchAll()` needs.
-   * `match()` needs 50.
+   * Highest `limit` accepted in a query. Default 500, IGDB's own maximum, which `searchAll()` and the
+   * names in a filter need. `match()` needs 50.
    */
   maxLimit?: number | undefined;
   /**

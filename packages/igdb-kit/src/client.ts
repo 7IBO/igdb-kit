@@ -178,9 +178,10 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    * expansions stay.
    *
    * One request, a multiquery that other queries sent at once share. One more asks IGDB's own index
-   * when no single name holds every word ("zelda botw"), and one more reads a heavy selection for the
-   * hits alone: a `*`, the games of a series, or more than five relations. Without multiqueries, the
-   * games take five requests and each other kind one. An empty term gives `[]` without a request.
+   * when no single name holds every word ("zelda botw"). One more reads the hits alone when the
+   * selection is heavy (a `*`, the games of a series, more than five fields read through relations) or
+   * when `where.game` reaches two relations away. Without multiqueries, the games take four or five
+   * requests and each other kind one. An empty term gives `[]` without a request.
    */
   searchAll: SearchAll;
   /** Registers, lists and removes your app's webhooks. */

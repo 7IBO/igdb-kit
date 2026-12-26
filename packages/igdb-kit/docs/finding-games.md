@@ -63,7 +63,7 @@ export async function GET(request: Request) {
 }
 ```
 
-This search takes one request, and a second one when no name holds every word, as for “zelda botw”. A selection of more than five relations, or a `*`, adds one. Your whole app has 4 a second: call the route when the typing stops, not at each letter. An empty text gives `[]` without a request.
+This search takes one request, and a second one when no name holds every word, as for “zelda botw”. A selection with a `*`, or with more than five fields read through relations, adds one. Your whole app has 4 a second: call the route when the typing stops, not at each letter. An empty text gives `[]` without a request.
 
 ## Ids from a store
 
@@ -126,7 +126,7 @@ best; // { game: { id: 11133, name: "Dark Souls III" }, score: 1, title: "Dark S
 | 0.95 | its name and an edition, such as “GOTY Edition” |
 | below 0.9 | only close to it |
 
-Several games can have the same name: IGDB has 16 called Doom. `platforms` and `year` lower the ones that do not agree, and a year at the end of the title counts too: “DOOM (2016)”. Keep the first game when its score is 0.9 or more and the next one has less; let a person choose for the others:
+Several games can have the same name: IGDB has 16 called Doom. `platforms` and `year` lower the ones that do not agree, and a year in brackets in the title counts too: “DOOM (2016)”. Keep the first game when its score is 0.9 or more and the next one has less; let a person choose for the others:
 
 ```ts
 if (best && best.score >= 0.9 && (next?.score ?? 0) < best.score) save(best.game.id);
