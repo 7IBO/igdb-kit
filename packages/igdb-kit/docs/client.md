@@ -70,7 +70,7 @@ Too many requests, a failure of IGDB's servers or of the network: igdb-kit sends
 | Error | When |
 |---|---|
 | `QueryError` | The query is wrong: a `limit` above 500, a field that does not exist |
-| `NotFoundError` | `findByIdOrThrow()` found nothing, or no row has the name given to `named()`: `suggestions` lists close ones |
+| `NotFoundError` | `findByIdOrThrow()` found nothing, or no row has the name given to `named()`: `suggestions` lists the closest |
 | `AuthError` | Twitch or IGDB refuses your key |
 | `TierError` | Your key does not open this endpoint |
 | `QueryTimeoutError` | IGDB gave up on the query after 27 seconds |

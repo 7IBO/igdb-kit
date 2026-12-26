@@ -91,6 +91,14 @@ function fieldMeant(field: string, fields: readonly string[]): string | undefine
   return near;
 }
 
+/** `. Did you mean "a", "b" or "c"?`, to end a message with, or nothing without a name to suggest. */
+export function didYouMean(names: readonly string[]): string {
+  const quoted = names.map((name) => `"${name}"`);
+  const last = quoted.pop();
+  if (last === undefined) return "";
+  return `. Did you mean ${quoted.length > 0 ? `${quoted.join(", ")} or ` : ""}${last}?`;
+}
+
 /**
  * What to say of the field at `path`, whose last part is none of the `fields` of `entity`: "Unknown
  * field "naem" on Game. Did you mean "name"?".
@@ -99,10 +107,9 @@ export function unknownField(entity: string, path: string, fields: readonly stri
   const parts = path.split(".");
   const field = parts.pop() as string;
   const meant = fieldMeant(field, fields);
-  return (
-    (parts.length === 0
+  const unknown =
+    parts.length === 0
       ? `Unknown field "${field}" on ${entity}`
-      : `Unknown field "${path}": ${entity} has no field "${field}"`) +
-    (meant === undefined ? "" : `. Did you mean "${[...parts, meant].join(".")}"?`)
-  );
+      : `Unknown field "${path}": ${entity} has no field "${field}"`;
+  return unknown + didYouMean(meant === undefined ? [] : [[...parts, meant].join(".")]);
 }

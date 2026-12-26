@@ -193,7 +193,7 @@ Every error of a request is an `IGDBError`, so one `catch` tells them from yours
 
 - `IGDBError`: Base class of every error of a request, whether IGDB, Twitch or igdb-kit refuses it.
 - `QueryError`: The query was rejected.
-- `NotFoundError`: `firstOrThrow()` / `findByIdOrThrow()` found nothing, or a name passed to `developedBy()` / `publishedBy()` matches no company.
+- `NotFoundError`: `firstOrThrow()` or `findByIdOrThrow()` found nothing, or no row has the name given to `named()`, `developedBy()` or `publishedBy()`.
 - `RateLimitError`: Still rate limited (429) when the retry budget ran out.
 - `QueueFullError`: The request queue is full (`maxQueueSize`).
 - `PayloadTooLargeError`: IGDB refused a size (413).

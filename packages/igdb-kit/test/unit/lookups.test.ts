@@ -109,7 +109,7 @@ describe("company names in developedBy() and publishedBy()", () => {
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(NotFoundError);
     expect((error as NotFoundError).message).toBe(
-      'No company named "Ubisoft". Close names: "Ubisoft Entertainment", "Ubisoft Montreal", "Ubisoft Annecy"',
+      'No company named "Ubisoft". Did you mean "Ubisoft Entertainment", "Ubisoft Montreal" or "Ubisoft Annecy"?',
     );
     // Those with the most games first.
     expect((error as NotFoundError).suggestions).toEqual([
@@ -154,7 +154,7 @@ describe("company names in developedBy() and publishedBy()", () => {
 
   test("a misspelled name throws with the ones it is close to, the best known first", async () => {
     // "NINTENDO" and "Nintendo" are one name to type.
-    expect((await refused("Nintedo")).message).toBe('No company named "Nintedo". Close names: "Nintendo"');
+    expect((await refused("Nintedo")).message).toBe('No company named "Nintedo". Did you mean "Nintendo"?');
     expect((await refused("Eidos Montreel")).suggestions).toEqual(["Eidos Montréal"]);
     expect((await refused("CD Project Red")).suggestions).toEqual(["CD Projekt RED"]);
     expect((await refused("SquareEnix")).suggestions).toEqual(["Square Enix"]);
@@ -258,7 +258,7 @@ describe("named() on relations", () => {
       .catch((e: unknown) => e);
     expect((error as NotFoundError).message).toBe(
       'No platform named "PlayStation 6"; No genre named "Strategy". ' +
-        'Close names: "PlayStation 5", "PlayStation", "Real Time Strategy (RTS)"',
+        'Did you mean "PlayStation 5", "PlayStation" or "Real Time Strategy (RTS)"?',
     );
     expect((error as NotFoundError).suggestions).toEqual([
       "PlayStation 5",
@@ -308,7 +308,7 @@ describe("named() on relations", () => {
       .execute()
       .catch((e: unknown) => e);
     expect((error as NotFoundError).message).toBe(
-      'No game named "Doom". Close names: "Doom Eternal", "Doom II", "Doom Fan Game", "Doom Unrated"',
+      'No game named "Doom". Did you mean "Doom Eternal", "Doom II", "Doom Fan Game" or "Doom Unrated"?',
     );
     expect(mock.calls[1]?.body).toContain("sort total_rating_count desc; limit 500;");
   });

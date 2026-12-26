@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { changes, distance, forgiven, unknownField } from "../../src/core/closest";
+import { changes, didYouMean, distance, forgiven, unknownField } from "../../src/core/closest";
 import { entities } from "../../src/generated/schema";
 import { whateverAccents } from "../../src/query/search-words";
 
@@ -93,4 +93,11 @@ describe("a whole name whatever its accents", () => {
     expect(whateverAccents("Zoe")).toEqual(["z_e", "zo_"]);
     expect(whateverAccents("任天堂")).toEqual([]);
   });
+});
+
+test("didYouMean() ends a sentence with the names to suggest", () => {
+  expect(didYouMean([])).toBe("");
+  expect(didYouMean(["Nintendo"])).toBe('. Did you mean "Nintendo"?');
+  expect(didYouMean(["A", "B"])).toBe('. Did you mean "A" or "B"?');
+  expect(didYouMean(["A", "B", "C"])).toBe('. Did you mean "A", "B" or "C"?');
 });

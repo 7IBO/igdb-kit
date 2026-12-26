@@ -262,16 +262,16 @@ export interface NamedFilter {
    *   .count(); // over 37,000
    * ```
    *
-   * Case does not count, and a platform also matches by its abbreviation or alternative name. A
-   * name that matches nothing throws a `NotFoundError` listing close names. When you know the value
-   * as you write the code, its enum (`Platform.PlayStation5`) is checked by TypeScript and sends no
-   * request more.
+   * Capitals and accents do not count, and a platform also matches by its abbreviation or
+   * alternative name. A name that no row has throws a `NotFoundError`, which suggests the closest
+   * ones. When you know the value as you write the code, its enum (`Platform.PlayStation5`) is
+   * checked by TypeScript and sends no request more.
    *
-   * The client looks the names up before the query and filters on their ids: a reference
-   * endpoint (platforms, genres, themes, game modes…) is read whole and cached for a day, any other
-   * takes one cached request per name. On a reference endpoint accents do not count either, and the
-   * client's `labels` match: with `labels: [fr]`, `g.genres.named("Jeu de rôle")`. A part in
-   * parentheses can then name several rows: "Logo du jeu" is the three game logos of `artwork_types`.
+   * The client looks the names up before the query and filters on their ids, kept for a day: a
+   * reference endpoint (platforms, genres, themes, game modes…) is read whole, any other is asked for
+   * each name. On a reference endpoint the client's `labels` match too: with `labels: [fr]`,
+   * `g.genres.named("Jeu de rôle")`. A part in parentheses can then name several rows: "Logo du jeu"
+   * is the three game logos of `artwork_types`.
    */
   named(...names: string[]): Condition;
 }
@@ -500,12 +500,12 @@ export interface ReleasedInOptions extends ReleaseFilter {
 export interface GameFilters {
   /**
    * Games one of these companies developed (`involved_companies` with `developer`). Pass company ids,
-   * or company names matched in full, ignoring case: `developedBy("CD Projekt RED")`. A name matches
-   * one company only: "Ubisoft" is not "Ubisoft Montreal". Ids and names can't be mixed in one call.
+   * or whole company names, whatever the capitals and accents: `developedBy("CD Projekt RED")`.
+   * "Ubisoft" is not "Ubisoft Montreal". Ids and names can't be mixed in one call.
    *
    * Names are looked up in `companies` before the query is sent (one request, cached for a day), and
    * the query filters on their ids: IGDB takes up to 25 seconds to filter by the name of a large
-   * company. A name that matches no company throws a `NotFoundError` listing close names.
+   * company. A name that no company has throws a `NotFoundError`, which suggests the closest ones.
    *
    * ```ts
    * await igdb.games

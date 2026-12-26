@@ -1,4 +1,4 @@
-import { distance } from "../core/closest";
+import { didYouMean, distance } from "../core/closest";
 import { NotFoundError, QueryError } from "../core/errors";
 import { type EndpointName, endpoints, entities } from "../generated/schema";
 import type { LabelDictionary } from "../i18n/types";
@@ -124,10 +124,11 @@ async function findNames(
     const list = (values: string[]) => values.map((value) => `"${value}"`).join(", ");
     const message = missing.map((f) => `No ${label(f.endpoint)} named ${list(f.missing)}`).join("; ");
     const suggestions = [...new Set(missing.flatMap((m) => m.suggestions))];
-    throw new NotFoundError(
-      `${message}${suggestions.length > 0 ? `. Close names: ${list(suggestions)}` : ""}`,
-      { endpoint: missing[0]?.endpoint, query, suggestions },
-    );
+    throw new NotFoundError(message + didYouMean(suggestions), {
+      endpoint: missing[0]?.endpoint,
+      query,
+      suggestions,
+    });
   }
   return new Map(
     found.flatMap(({ endpoint, ids }) =>

@@ -58,12 +58,12 @@ export class QueryError extends IGDBError {
 }
 
 /**
- * `firstOrThrow()` / `findByIdOrThrow()` found nothing, or a name passed to `developedBy()` /
- * `publishedBy()` matches no company.
+ * `firstOrThrow()` or `findByIdOrThrow()` found nothing, or no row has the name given to `named()`,
+ * `developedBy()` or `publishedBy()`.
  */
 export class NotFoundError extends IGDBError {
   override name = "NotFoundError";
-  /** For a name that matches nothing: the rows that contain it, those with the most games first. */
+  /** For a name that no row has: the closest ones, a typing mistake away or longer, five at most. */
   readonly suggestions: readonly string[];
 
   constructor(

@@ -24,7 +24,6 @@ export type KitError = {
   before: boolean;
   /** The query's fault (QueryError, NotFoundError), not IGDB's or the network's. */
   query: boolean;
-  suggestions?: string[];
 };
 
 type FieldOf = (name: string) => FieldInfo | undefined;
