@@ -5,15 +5,20 @@ import { createPortal } from "react-dom";
 import { useBackCloses } from "@/lib/phone";
 import type { Item } from "@/lib/search";
 import { showLine } from "@/lib/show-line";
+import { type Version, versionOf } from "@/lib/versions";
 import { Hub, Menu } from "./icons";
 import { KeyButton } from "./key";
 import { PageLink } from "./page-link";
 import { Search } from "./search";
 import { Sections } from "./sections";
 import { useArrival, useEntries } from "./use-address";
+import { Versions } from "./versions";
 
-export function TopBar({ version, items }: { version: string; items: Item[] }) {
+const NONE: Item[] = [];
+
+export function TopBar({ versions, items }: { versions: Version[]; items: Item[] }) {
   const path = usePathname();
+  const at = versionOf(path, versions);
   useEntries(path);
   useArrival(path);
   useEffect(() => {
@@ -89,20 +94,17 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
           />,
           document.body,
         )}
-      <PageLink className="brand" href="/">
+      <PageLink className="brand" href={at.base || "/"}>
         igdb-kit
       </PageLink>
-      {/* One set of docs, the latest: the version leads to what it changed. It
-          becomes a menu with the second one, a line per minor and no more. */}
-      <PageLink className="ver" href="/changelog" aria-label={`v${version}, changelog`}>
-        v{version}
-      </PageLink>
-      <Sections reference="/reference/games" />
+      <Versions all={versions} at={at} path={path} />
+      <Sections reference="/reference/games" base={at.base} />
       <span className="grow" />
       {/* Drawn on every page and shown by the styles where a table can be
           tried: the page of a wrong address does not know it at build. */}
       <KeyButton />
-      <Search items={items} onOpen={closeSide} />
+      {/* The pages of the latest docs come with every page; an earlier version's, with the rest of its index. */}
+      <Search key={at.base} base={at.base} items={at.base ? NONE : items} onOpen={closeSide} />
       <a className="icon-btn gh" href="https://github.com/7IBO/igdb-kit" aria-label="igdb-kit on GitHub">
         <Hub />
       </a>

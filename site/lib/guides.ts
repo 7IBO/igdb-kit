@@ -55,6 +55,13 @@ export const slugOf = (t: string) =>
     .trim()
     .replace(/ +/g, "-");
 
+/** A guide's second-level headings, for the search: its code holds none. */
+export const headsOf = (text: string) =>
+  [...text.replace(/```[\s\S]*?```/g, "").matchAll(/^## (.+)$/gm)].map(([, h = ""]) => {
+    const title = h.replace(/`/g, "").trim();
+    return { title, id: slugOf(title) };
+  });
+
 export const guideFile = (slug: string) => `${DOCS}${slug}.md`;
 export const guideText = (slug: string) => readFile(guideFile(slug), "utf8");
 
@@ -65,14 +72,9 @@ export async function guides(): Promise<Guide[]> {
   const all = await Promise.all(
     files.map(async (slug) => {
       const text = await guideText(slug);
-      // Its second-level headings, for the search: code fences hold none.
-      const heads = [...text.replace(/```[\s\S]*?```/g, "").matchAll(/^## (.+)$/gm)].map(([, h = ""]) => {
-        const title = h.replace(/`/g, "").trim();
-        return { title, id: slugOf(title) };
-      });
       const title = /^# (.+)$/m.exec(text)?.[1] ?? slug;
       const lead = new RegExp(`\\]\\(docs/${slug}\\.md\\): (.+)$`, "m").exec(llms)?.[1] ?? "";
-      return { slug, path: guidePath(slug), title, lead, heads };
+      return { slug, path: guidePath(slug), title, lead, heads: headsOf(text) };
     }),
   );
   return all.sort((a, b) => guideOrder.indexOf(a.slug) - guideOrder.indexOf(b.slug));

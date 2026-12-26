@@ -5,11 +5,12 @@ import { annotate, codeBlock, highlighter, inked, writtenBlock } from "./code-bl
 import { COVERS, covers } from "./covers";
 import { demoFor } from "./demos";
 import { EXAMPLES } from "./examples.gen";
-import { topicText } from "./function-text";
+import { asPage, topicText } from "./function-text";
 import { functionPages, listed } from "./functions";
-import { guidePath, guideText, slugOf, taught } from "./guides";
+import { type Guide, guidePath, guideText, slugOf, taught } from "./guides";
+import type { Older, OlderPage } from "./older";
 import { allEndpoints } from "./schema";
-import { SITE } from "./site";
+import { isFile, SITE } from "./site";
 import { holdTogether, type Written, writtenWith } from "./ways";
 import { constants } from "./written";
 
@@ -89,6 +90,8 @@ const textOf = (html: string) => html.replace(/<[^>]+>/g, "");
 type Rendering = {
   /** The page's address: its text sends nobody to the part they are reading. */
   at?: string;
+  /** Where each function is told: in the docs of an earlier version, on its own pages. */
+  pages?: Map<string, string>;
   /** Headings that name a function keep its capitals in their address. */
   names?: boolean;
   /** The demo that runs an example. */
@@ -100,10 +103,10 @@ type Rendering = {
 /** Markdown to HTML, code highlighted at build, links to other guides kept inside the site. */
 export async function render(
   md: string,
-  { at = "", names = false, example = demoFor, endpoints = false }: Rendering = {},
+  { at = "", pages: own, names = false, example = demoFor, endpoints = false }: Rendering = {},
 ) {
   const h = await highlighter();
-  const pages = await functionPages();
+  const pages = own ?? (await functionPages());
   const enums = await enumTables();
   let inLink = false;
   // A name leads to its page once in each part, where it comes first: linked
@@ -193,7 +196,7 @@ export async function render(
         if (/^\/functions\.md(#|$)/.test(url)) url = listed(url.split("#")[1]);
         led.add(url);
         // A link that leaves the site, or opens a file of text, says so with an arrow and opens apart.
-        if (/^https?:\/\/|^\/[^#]*\.\w+$/.test(url))
+        if (/^https?:\/\//.test(url) || isFile(url))
           return `<a class="ext" href="${url}" target="_blank" rel="noreferrer">${text}<span class="sr"> (opens in a new tab)</span></a>`;
         // A name of code alone looks like the links set on such names.
         const code = tokens.length === 1 && tokens[0]?.type === "codespan";
@@ -239,7 +242,7 @@ export async function render(
   // signature on a line of its own, the text under it, an anchor to link to.
   // "**`developedBy()` and `publishedBy()`**" defines both, anchored on the first.
   html = html.replace(
-    /<li><strong>(<a data-def class="fn" href="\/functions\/[^"]*#(\w+)">(?:(?!<\/strong>)[\s\S])*)<\/strong>/g,
+    /<li><strong>(<a data-def class="fn" href="[^"]*\/functions\/[^"]*#(\w+)">(?:(?!<\/strong>)[\s\S])*)<\/strong>/g,
     (_, head: string, name: string) => `<li class="def" id="fn-${name}"><span class="sig">${head}</span>`,
   );
   // A wide table scrolls inside its own box, never the page.
@@ -282,8 +285,61 @@ export function sections(html: string) {
   }));
 }
 
+/** The guides on the raw API name its endpoints, never a field of the same name. */
+const ON_ENDPOINTS = ["raw-api", "apicalypse"];
 export const guide = async (slug: string) =>
-  render(await guideText(slug), { at: guidePath(slug), endpoints: ["raw-api", "apicalypse"].includes(slug) });
+  render(await guideText(slug), { at: guidePath(slug), endpoints: ON_ENDPOINTS.includes(slug) });
+
+/** A page of an earlier version, as it was. Nothing runs in it: the answer would be the latest library's. */
+export const olderText = ({ names: pages }: Older, { path, text }: Pick<OlderPage, "path" | "text">) =>
+  render(asPage(text), {
+    at: path,
+    pages,
+    names: path.includes("/functions/"),
+    example: () => undefined,
+    endpoints: ON_ENDPOINTS.some((slug) => path.endsWith(`/${slug}`)),
+  });
 
 /** One sentence of Markdown, for a line of a list. */
-export const inline = async (md: string) => (await render(md)).replace(/^<p>|<\/p>\s*$/g, "");
+export const inline = async (md: string, pages?: Map<string, string>) =>
+  (await render(md, { pages })).replace(/^<p>|<\/p>\s*$/g, "");
+
+/** The guides by what they help to do, each with what it holds. */
+export const guideGroups = (of: { label: string; guides: Pick<Guide, "path" | "title" | "lead">[] }[]) =>
+  Promise.all(
+    of.map(async (g) => ({
+      id: slugOf(g.label),
+      title: g.label,
+      lines: await Promise.all(
+        g.guides.map(async (x) => ({
+          href: x.path,
+          title: x.title,
+          // After a colon in llms.txt, a sentence of its own here.
+          html: (await inline(x.lead)).replace(/^[a-z]/, (c) => c.toUpperCase()),
+        })),
+      ),
+    })),
+  );
+
+type Told = {
+  path: string;
+  title: string;
+  entries: { id: string; title: string; code: boolean; text: string }[];
+};
+/** Every function, by topic, each with its first sentence. */
+export const functionGroups = (of: Told[], names?: Map<string, string>) =>
+  Promise.all(
+    of.map(async (t) => ({
+      id: t.path.split("/").pop() ?? "",
+      title: t.title,
+      href: t.path,
+      lines: await Promise.all(
+        t.entries.map(async (e) => ({
+          href: `${t.path}#${e.id}`,
+          title: e.title,
+          code: e.code,
+          html: await inline(e.text, names),
+        })),
+      ),
+    })),
+  );

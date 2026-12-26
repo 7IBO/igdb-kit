@@ -4,48 +4,61 @@
 // abbreviation, each section with its words) is a file loaded the first time
 // the search opens.
 import { operators, topicEntries } from "@/lib/functions";
-import { guides, guideText, slugOf } from "@/lib/guides";
+import { type Guide, guides, guideText, slugOf } from "@/lib/guides";
 import { allEndpoints, fields, replaced, title } from "@/lib/schema";
 import type { Item } from "@/lib/search";
-import { TOPICS } from "@/lib/topics";
+import { allTopics } from "@/lib/topics";
 import { enums } from "./enums";
+import type { Older } from "./older";
+
+/** The guides, and their sections. */
+const guidePages = (of: Guide[]): Item[] => [
+  ...of.map((x) => ({
+    title: x.title,
+    name: x.slug,
+    href: x.path,
+    kind: x.slug === "getting-started" ? "Start" : "Guide",
+  })),
+  ...of.flatMap((x) =>
+    // A guide ends on where to go next: links to the others, which the search has.
+    x.heads
+      .filter((h) => h.title !== "Next")
+      .map((h) => ({
+        title: h.title,
+        href: `${x.path}#${h.id}`,
+        kind: "Section",
+        in: x.title,
+      })),
+  ),
+];
+const everyFunction = (base = "") => ({
+  title: "All functions",
+  name: "functions helpers methods",
+  href: `${base}/functions`,
+  kind: "Start",
+});
+/** The pages that the latest docs alone have. */
+const others = (): Item[] => [
+  { title: "All endpoints", name: "api reference", href: "/reference", kind: "Start" },
+  { title: "Changelog", name: "versions releases breaking changes", href: "/changelog", kind: "Start" },
+  { title: "openapi.json", name: "openapi swagger specification", href: "/openapi.json", kind: "Start" },
+  { title: "Legal notice", name: "contact license", href: "/legal", kind: "About" },
+  { title: "Privacy", name: "gdpr personal data cookies", href: "/privacy", kind: "About" },
+  { title: "Enums", name: "enums constants values ids", href: "/reference/enums", kind: "Endpoint" },
+  ...allEndpoints.map((e) => ({
+    title: title(e),
+    name: e,
+    href: `/reference/${e}`,
+    kind: "Endpoint",
+  })),
+];
 
 /** The pages, and the sections of the guides. */
-export async function pages(): Promise<Item[]> {
-  const g = await guides();
-  return [
-    ...g.map((x) => ({
-      title: x.title,
-      name: x.slug,
-      href: x.path,
-      kind: x.path === "/" ? "Start" : "Guide",
-    })),
-    ...g.flatMap((x) =>
-      // A guide ends on where to go next: links to the others, which the search has.
-      x.heads
-        .filter((h) => h.title !== "Next")
-        .map((h) => ({
-          title: h.title,
-          href: `${x.path}#${h.id}`,
-          kind: "Section",
-          in: x.title,
-        })),
-    ),
-    { title: "All functions", name: "functions helpers methods", href: "/functions", kind: "Start" },
-    { title: "All endpoints", name: "api reference", href: "/reference", kind: "Start" },
-    { title: "Changelog", name: "versions releases breaking changes", href: "/changelog", kind: "Start" },
-    { title: "openapi.json", name: "openapi swagger specification", href: "/openapi.json", kind: "Start" },
-    { title: "Legal notice", name: "contact license", href: "/legal", kind: "About" },
-    { title: "Privacy", name: "gdpr personal data cookies", href: "/privacy", kind: "About" },
-    { title: "Enums", name: "enums constants values ids", href: "/reference/enums", kind: "Endpoint" },
-    ...allEndpoints.map((e) => ({
-      title: title(e),
-      name: e,
-      href: `/reference/${e}`,
-      kind: "Endpoint",
-    })),
-  ];
-}
+export const pages = async (): Promise<Item[]> => [
+  ...guidePages(await guides()),
+  everyFunction(),
+  ...others(),
+];
 
 /** The words of a guide's Markdown, its code as written: `total_rating`, `a > 80`, `*"zelda"*`. */
 const plain = (md: string) =>
@@ -65,82 +78,112 @@ const plain = (md: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-export async function entries(): Promise<Item[]> {
+type Topic = {
+  path: string;
+  title: string;
+  entries: { id: string; title: string; text: string }[];
+  /** releaseDateFields(): told under its function. */
+  helpers: string[];
+};
+type Operator = { title: string; href: string; in: string; text: string };
+
+/** Each function, on its own page; an operator, in the table of its kind, which a guide need not name. */
+const functionItems = (topics: Topic[], operators: Operator[]): Item[] => [
+  ...topics.flatMap((t) => [
+    ...t.helpers.map((f) => ({ title: `${f}()`, href: `${t.path}#${f}`, kind: "Function", in: t.title })),
+    ...t.entries.map((e) => ({
+      title: e.title,
+      href: `${t.path}#${e.id}`,
+      kind: "Function",
+      in: t.title,
+      also: e.text.replace(/`/g, ""),
+    })),
+  ]),
+  ...operators.map((o) => ({
+    title: o.title,
+    href: o.href,
+    kind: "Function",
+    in: o.in,
+    also: o.text.replace(/`/g, ""),
+  })),
+];
+
+/**
+ * The words of the guides, part by part, then the functions. A function's own
+ * page is where a search for it goes: what the guides name and igdb-kit does
+ * not export keeps its first mention.
+ */
+function told(of: { title: string; path: string; text: string }[], functions: Item[]): Item[] {
   const out: Item[] = [];
   const methods = new Map<string, Item>();
   // In the order of the menu, so a method's first mention is the one that
   // teaches it (where() in Queries, not in Conventions).
-  for (const g of await guides()) {
-    const text = await guideText(g.slug);
-    const href = g.path;
+  for (const g of of) {
     // Each section, cut at its second-level heading, with its plain words.
-    for (const part of text.split(/^(?=## )/m)) {
+    for (const part of g.text.split(/^(?=## )/m)) {
       const head = /^## (.+)$/m.exec(part)?.[1]?.replace(/`/g, "").trim();
       if (head === "Next") continue;
-      out.push({
-        title: head ?? g.title,
-        href: head ? `${href}#${slugOf(head)}` : href,
-        kind: "Text",
-        in: g.title,
-        also: plain(part).slice(0, 4000),
-      });
+      const href = head ? `${g.path}#${slugOf(head)}` : g.path;
+      out.push({ title: head ?? g.title, href, kind: "Text", in: g.title, also: plain(part).slice(0, 4000) });
       // A method the section names (`.withCount()`, `named(`): its first
       // mention is where the search sends.
-      for (const m of part.matchAll(/`\.?(\w+)\(/g)) {
-        const name = m[1];
-        if (!methods.has(name))
-          methods.set(name, {
-            title: `${name}()`,
-            href: head ? `${href}#${slugOf(head)}` : href,
-            kind: "Method",
-            in: g.title,
-          });
-      }
+      for (const [, name = ""] of part.matchAll(/`\.?(\w+)\(/g))
+        if (!methods.has(name)) methods.set(name, { title: `${name}()`, href, kind: "Method", in: g.title });
     }
   }
-  // A function's own page is where a search for it goes; what the guides
-  // name and igdb-kit does not export keeps its first mention.
-  for (const t of TOPICS.flatMap((g) => g.topics)) {
-    // "releaseDate releaseDateFields": the fields are told under their function.
-    for (const f of t.items.flatMap((i) => i.split(" ").slice(1))) {
-      methods.delete(f);
-      out.push({ title: `${f}()`, href: `/functions/${t.slug}#${f}`, kind: "Function", in: t.title });
-    }
-    for (const e of await topicEntries(t)) {
-      methods.delete(e.title.replace("()", ""));
-      out.push({
-        title: e.title,
-        href: `/functions/${t.slug}#${e.id}`,
-        kind: "Function",
-        in: t.title,
-        also: e.text.replace(/`/g, ""),
-      });
-    }
-  }
-  // An operator is in the table of its kind, which a guide need not name.
-  for (const [name, o] of await operators()) {
-    methods.delete(name);
-    out.push({ title: o.title, href: o.href, kind: "Function", in: o.in, also: o.text.replace(/`/g, "") });
-  }
-  out.push(...methods.values());
-  for (const e of allEndpoints)
-    for (const f of fields(e))
-      out.push({
+  for (const f of functions) methods.delete(f.title.replace("()", ""));
+  return [...out, ...functions, ...methods.values()];
+}
+
+/** Every field of every table, the name it had before, and the enums. */
+async function reference(): Promise<Item[]> {
+  return [
+    ...allEndpoints.flatMap((e) =>
+      fields(e).map((f) => ({
         title: `${e}.${f.name}`,
         href: `/reference/${e}#field-${f.name}`,
         kind: "Field",
         also: f.description,
-      });
-  // The names IGDB replaced still fill old answers and old code: each leads to the one it has now.
-  for (const [e, old, now] of replaced)
-    out.push({
+      })),
+    ),
+    // The names IGDB replaced still fill old answers and old code: each leads to the one it has now.
+    ...replaced.map(([e, old, now]) => ({
       title: `${e}.${old}`,
       href: now ? `/reference/${e}#field-${now}` : "/guides/raw-api#replaced-fields",
       kind: "Field",
       in: now ? `now ${now}` : "removed by IGDB",
-    });
-  out.push(...(await values()));
-  return out;
+    })),
+    ...(await values()),
+  ];
+}
+
+export async function entries(): Promise<Item[]> {
+  const texts = (await guides()).map(async (g) => ({ ...g, text: await guideText(g.slug) }));
+  const topics = allTopics.map(async (t) => ({
+    path: `/functions/${t.slug}`,
+    title: t.title,
+    entries: await topicEntries(t),
+    helpers: t.items.flatMap((i) => i.split(" ").slice(1)),
+  }));
+  const functions = functionItems(await Promise.all(topics), [...(await operators()).values()]);
+  return [...told(await Promise.all(texts), functions), ...(await reference())];
+}
+
+/** All that the search of an earlier version holds: its own guides and functions, and IGDB's tables. */
+export async function olderEntries(v: Older): Promise<Item[]> {
+  const own = v.guides.flatMap((g) => g.guides);
+  const texts = own.map((g) => ({ ...g, text: v.pages.get(g.path)?.text ?? "" }));
+  const functions = functionItems(
+    v.functions.flatMap((g) => g.topics),
+    v.operators,
+  );
+  return [
+    ...guidePages(own),
+    everyFunction(v.base),
+    ...others(),
+    ...told(texts, functions),
+    ...(await reference()),
+  ];
 }
 
 const letters = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");

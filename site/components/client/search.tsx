@@ -29,7 +29,13 @@ const hits = (t: string, marks: string[]) => marks.some((m) => t.toLowerCase().i
 const MONO = new Set(["Function", "Method", "Enum", "Field"]);
 // The full index (methods, fields, enums, the guides' words) is fetched
 // once, when the search first opens: the pages carry only their titles.
-const theRest = once<Item[]>("search.json");
+const indexes = new Map<string, () => Promise<Item[] | null>>();
+/** The index of a version's docs, by what their addresses start with. */
+function indexOf(base: string) {
+  const read = indexes.get(base) ?? once<Item[]>(`${base}/search.json`.slice(1));
+  indexes.set(base, read);
+  return read();
+}
 /** Words around the first match in a text, so a result says why it came. */
 function around(text: string, marks: string[]) {
   const t = text.toLowerCase();
@@ -56,7 +62,7 @@ const ASKED = "igdb-kit-docs-search";
 export const searchFor = (words: string) => window.dispatchEvent(new CustomEvent(ASKED, { detail: words }));
 
 /** The search: its button in the header and its window, on every page. */
-export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void }) {
+export function Search({ items, base, onOpen }: { items: Item[]; base: string; onOpen: () => void }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -86,8 +92,8 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
   };
   const load = useCallback(() => {
     setLost(false);
-    theRest().then((all) => (all ? setMore(all) : setLost(true)));
-  }, []);
+    indexOf(base).then((all) => (all ? setMore(all) : setLost(true)));
+  }, [base]);
   useEffect(() => {
     if (open) load();
   }, [open, load]);
@@ -211,7 +217,9 @@ export function Search({ items, onOpen }: { items: Item[]; onOpen: () => void })
               <div role="status">
                 {lost ? (
                   <p className="empty">
-                    The functions, the fields and the values could not be read: only the pages are searched.{" "}
+                    {items.length
+                      ? "The functions, the fields and the values could not be read: only the pages are searched."
+                      : "The search of these docs could not be read."}{" "}
                     <button type="button" className="link-btn" onClick={load}>
                       Try again
                     </button>

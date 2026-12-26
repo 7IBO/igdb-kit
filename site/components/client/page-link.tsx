@@ -2,9 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toPart } from "@/lib/part";
-
-/** Whether an address of the docs is a file: the browser opens it, the router has no page for it. */
-export const isFile = (href: string) => /\.[a-z]+$/.test(href.split(/[?#]/)[0] ?? "");
+import { isFile } from "@/lib/site";
 
 /**
  * A link to a page of the docs, which is asked for when the pointer or the

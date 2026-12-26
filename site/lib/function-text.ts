@@ -314,3 +314,29 @@ export async function topicText(slug: string, forPage: boolean, taught = new Map
   const guides = read.length ? `\n\nIn the guides: ${list(read.map((g) => `[${g.title}](${g.href})`))}.` : "";
   return `# ${topic.title}\n\n${topic.lead}${imported}${guides}\n\n${parts.join("\n\n")}\n`;
 }
+
+/** The cells of a table's line, a bar in one written `\\|`. */
+const cells = (line: string) =>
+  line
+    .slice(1, -1)
+    .split(/(?<!\\)\|/)
+    .map((c) => c.trim().replace(/\\\|/g, "|"));
+const bare = (code: string) => code.replace(/^`|`$/g, "");
+
+/** A page of functions kept as Markdown, drawn as today's: the call under a name, the lists of options and of keys. */
+export const asPage = (md: string) =>
+  md
+    .replace(/^(## .+\n\n)```ts\n(.+)\n```$/gm, (_, head: string, call: string) => head + PAGE.call(call))
+    .replace(/^\| ([A-Z][a-z]+) \|( Type \|)? \|\n\|[|-]+\|\n((?:\|.*\|\n?)+)/gm, (_, head, typed, lines) => {
+      const rows = lines.trim().split("\n").map(cells);
+      const of = rows.map(([name = "", ...rest]: string[]) => ({
+        name: bare(name),
+        type: typed ? bare(rest[0] ?? "") : "",
+        doc: rest.at(-1) ?? "",
+      }));
+      return `${PAGE.rows(head, of)}\n`;
+    })
+    .replace(
+      /^\*\*Select its fields\*\* with `\.\.\.(\w+)/gm,
+      (line, name: string) => PAGE.anchor(name) + line,
+    );

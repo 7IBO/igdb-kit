@@ -24,7 +24,7 @@ const tops = new Map<string, number>();
  * the page, it starts again at each click. It moves only when the line of the
  * page is out of sight.
  */
-export function SideMenu({ kind, parts }: { kind: string; parts: SidePart[] }) {
+export function SideMenu({ kind, base, parts }: { kind: string; base: string; parts: SidePart[] }) {
   const path = usePathname();
   const menu = useRef<HTMLElement>(null);
   const box = useRef<HTMLInputElement>(null);
@@ -105,7 +105,7 @@ export function SideMenu({ kind, parts }: { kind: string; parts: SidePart[] }) {
   return (
     <aside className="side" aria-label="Pages" ref={menu} data-filtering={word ? "" : undefined}>
       <div className="side-top">
-        <Sections className="side-nav" reference="/reference" />
+        <Sections className="side-nav" reference="/reference" base={base} />
         <div className="filter-box">
           <input
             ref={box}

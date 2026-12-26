@@ -8,6 +8,7 @@ export function Doc({
   crumb,
   path,
   html,
+  note,
   children,
   foot,
   toc = sections(html),
@@ -17,6 +18,8 @@ export function Doc({
   /** The page's address. */
   path: string;
   html: string;
+  /** What to know before the text: that it is of an earlier version. */
+  note?: React.ReactNode;
   /** What follows the text when it is not Markdown: the lists of the enums. */
   children?: React.ReactNode;
   foot?: React.ReactNode;
@@ -34,6 +37,7 @@ export function Doc({
     <div className="doc">
       <div>
         <PageTop path={path}>{crumb}</PageTop>
+        {note}
         {folds ? (
           <>
             <Prose html={html.slice(0, cut)} />

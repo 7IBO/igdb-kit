@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { anchorOf } from "@/lib/address";
 import { reveal } from "@/lib/part";
-import { isFile } from "./page-link";
+import { isFile } from "@/lib/site";
 import { useRuns } from "./runs";
 import { useTip } from "./tip";
 import { useAddress, usePartAsked } from "./use-address";
