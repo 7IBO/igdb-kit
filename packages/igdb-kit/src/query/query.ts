@@ -339,7 +339,10 @@ function severalFields(entity: string, text: string, sorts: boolean): string | u
   };
   const [head = "", ...rest] = text.split(";");
   const list = head.replace(/^\s*f(ields)?\s+/i, "");
-  const names = list
+  const isClause = (part: string) => /^\s*(where|w|sort|s|limit|l|offset|o|search|exclude|x)\s/i.test(part);
+  // "name;rating" holds fields alone.
+  const names = [list, ...rest.filter((part) => !isClause(part))]
+    .join(",")
     .split(",")
     .map((name) => name.trim())
     .filter((name) => name !== "")
@@ -350,9 +353,7 @@ function severalFields(entity: string, text: string, sorts: boolean): string | u
     });
   const [first, second] = names;
   if (first === undefined) return undefined;
-  const others = rest.some((part) => part.trim() !== "")
-    ? ", and the rest with where(), sort() or limit()"
-    : "";
+  const others = rest.some(isClause) ? ", and the rest with where(), sort() or limit()" : "";
   if (second === undefined) {
     if (list === head && rest.length === 0) return undefined;
     return wrong(first) ?? `${quoted(text)} is Apicalypse, not a field: write ${quoted(first)}${others}`;
@@ -389,7 +390,8 @@ function checkPath(entity: string, path: string, scalarOnly: boolean): void {
       throw new QueryError(unknownField(current, at, Object.keys(fields)));
     }
     if (!last) {
-      if (target === 0) throw new QueryError(`"${segments.slice(0, index + 1).join(".")}" is not a relation`);
+      if (target === 0)
+        throw new QueryError(`${quoted(segments.slice(0, index + 1).join("."))} is not a relation`);
       current = target;
     } else if (scalarOnly && target !== 0) {
       throw new QueryError(`Cannot sort on the relation "${path}": ${instead()}`);
@@ -520,14 +522,16 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     const segments = path.split(".");
     const parent = segments.slice(0, -1).join(".");
     const field = segments[segments.length - 1];
-    if (field === "*") throw new QueryError(`IGDB does not allow "*" in exclude ("${path}")`);
-    if (field === "id") throw new QueryError(`IGDB always returns "${path}": it cannot be excluded`);
+    if (field === "*") throw new QueryError(`IGDB does not allow "*" in exclude (${quoted(path)})`);
+    if (field === "id") throw new QueryError(`IGDB always returns ${quoted(path)}: it cannot be excluded`);
     const { fields } = this.state;
     if (fields.some((f) => f.startsWith(`${path}.`))) {
-      throw new QueryError(`"${path}" is expanded: remove its fields from select() instead of excluding it`);
+      throw new QueryError(
+        `${quoted(path)} is expanded: remove its fields from select() instead of excluding it`,
+      );
     }
     const covered = fields.includes(path) || fields.includes(parent ? `${parent}.*` : "*");
-    if (!covered) throw new QueryError(`Cannot exclude "${path}": it is not selected`);
+    if (!covered) throw new QueryError(`Cannot exclude ${quoted(path)}: it is not selected`);
   }
 
   /**
@@ -595,13 +599,18 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * ```
    */
   sort(field: ScalarKeys<Endpoints[N]>, direction: "asc" | "desc" = "asc"): this {
-    // As Apicalypse says it, "rating desc", or "-rating".
-    const [, minus, name, way] =
-      /^\s*(?:sort\s+)?(-?)([\w.]+)(?:[\s:,]+(asc|desc)(?:ending)?\b)?\s*(?:[,;].*)?$/is.exec(field) ?? [];
-    if (minus || way)
+    // As Apicalypse says it, "sort rating desc", or "-rating".
+    const [, sort, minus, name = "", way] =
+      /^\s*(sort\s+)?(-?)([\w.]+)(?:[\s:,]+(asc|desc)(?:ending)?)?\s*(?:[,;].*)?$/is.exec(field) ?? [];
+    if (sort || minus || way) {
+      checkPath(this.entity, name, true);
+      const direction = minus ? "desc" : way?.toLowerCase();
       throw new QueryError(
-        `sort() takes one field, then its direction: sort("${name}", "${minus ? "desc" : way?.toLowerCase()}")`,
+        direction
+          ? `sort() takes one field, then its direction: sort("${name}", "${direction}")`
+          : `sort() takes a field alone: sort("${name}")`,
       );
+    }
     validatePath(this.entity, field, true);
     if (direction !== "asc" && direction !== "desc")
       throw new QueryError(`sort() takes "asc" or "desc", got ${shown(direction)}`);
@@ -818,9 +827,11 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * subsidiaries. A row that points to several of the ids is under each, and the sort field need
    * not be selected.
    */
-  findBy<F extends LinkField<Endpoints[N]>>(
-    field: F,
-    ids: readonly IdOf<LinkedRow<Endpoints[N], F>>[],
+  findBy<F extends string>(
+    // `F` is a text whatever the table: TypeScript then takes one call for several of them, such as
+    // `igdb[table].findBy("game", ids)`.
+    field: (F & LinkField<Endpoints[N]>) | (F extends LinkField<Endpoints[N]> ? F : LinkField<Endpoints[N]>),
+    ids: readonly IdOf<LinkedRow<Endpoints[N], F & keyof Endpoints[N]>>[],
   ): Task<Map<number, R[]>> {
     return new Task(async (execute) => {
       if (!isLinkField(this.endpoint, field)) {

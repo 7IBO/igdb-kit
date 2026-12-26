@@ -154,8 +154,12 @@ export async function searchAll(
     );
   if (where?.game !== undefined && !kinds.includes("game"))
     throw new QueryError(`where.game filters game hits: add "game" to kinds`);
-  for (const kind of kinds)
-    for (const path of select[kind] ?? []) validatePath(endpointEntity(KINDS[kind].endpoint), path, false);
+  for (const kind of kinds) {
+    const paths: unknown = select[kind] ?? [];
+    if (!Array.isArray(paths))
+      throw new QueryError(`searchAll() takes a list of fields as select.${kind}, got ${shown(paths)}`);
+    for (const path of paths) validatePath(endpointEntity(KINDS[kind].endpoint), path, false);
+  }
   const games = where?.game && endpoints.games.where(where.game);
   const words = wordsOf(term);
   if (words.length === 0) return [];

@@ -34,6 +34,18 @@ describe("igdb-kit mcp", () => {
     expect(results).toEqual(cases.map(([, missing]) => ({ out: "", err: said(missing), code: 1 })));
   });
 
+  test("a key that no one can have is said in a line, without the code it comes from", async () => {
+    const { out, err, code } = await run(["mcp"], {
+      TWITCH_CLIENT_ID: "s3\ncret",
+      TWITCH_CLIENT_SECRET: "secret",
+    });
+    expect({ out, err, code }).toEqual({
+      out: "",
+      err: "igdb-kit mcp: createIGDB(): clientId holds a line break or a letter that no key has\n",
+      code: 1,
+    });
+  });
+
   test("with it, it answers over stdio and stops with its input", async () => {
     const initialize = {
       jsonrpc: "2.0",

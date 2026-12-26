@@ -107,6 +107,7 @@ export {
   type BooleanFilter,
   Condition,
   type GameFilters,
+  type IdFilter,
   type LanguageSupportKind,
   type MainGamesOptions,
   type NamedFilter,

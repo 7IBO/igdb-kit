@@ -247,17 +247,17 @@ export class TokenProvider {
         lastError = error;
         continue;
       }
-      if (res.ok) {
-        const json = JSON.parse(text) as { access_token: string; expires_in: number };
-        this.lifetime = json.expires_in * 1000;
-        return { token: json.access_token, expiresAt: Date.now() + json.expires_in * 1000 };
+      const said = answered(text);
+      if (res.ok && typeof said.access_token === "string") {
+        this.lifetime = Number(said.expires_in) * 1000;
+        return { token: said.access_token, expiresAt: Date.now() + this.lifetime };
       }
       if (res.status < 500 && res.status !== 429) {
-        // Retrying will not help.
-        const reason = refusal(text);
+        // Retrying will not help. Twitch's own refusals repeat the status beside the reason.
+        const reason = said.status === res.status && typeof said.message === "string" && said.message;
         throw new AuthError(
           reason
-            ? `Twitch refused the key (${res.status}, ${reason}). Compare it with your application's, ` +
+            ? `Twitch refused the key (${res.status}, ${reason.slice(0, 200)}). Compare it with your application's, ` +
                 "where a new secret cancels the one before: https://dev.twitch.tv/console/apps"
             : `The token request got a ${res.status} that does not look like Twitch's, perhaps from a proxy or a ` +
                 `firewall in between${text.trim() && `: ${text.trim().slice(0, 200)}`}`,
@@ -275,12 +275,11 @@ export class TokenProvider {
   }
 }
 
-/** Why Twitch refuses a key, in its words: nothing when the answer is not Twitch's. */
-function refusal(text: string): string | undefined {
+/** What an answer holds: nothing when it is not JSON, as a page that a network shows in Twitch's place. */
+function answered(text: string): { readonly [key: string]: unknown } {
   try {
-    const { message } = JSON.parse(text) as { message?: unknown };
-    return typeof message === "string" ? message.slice(0, 200) : undefined;
+    return JSON.parse(text) ?? {};
   } catch {
-    return undefined;
+    return {};
   }
 }

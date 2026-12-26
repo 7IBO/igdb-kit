@@ -3,7 +3,7 @@
 
 import { createRequire } from "node:module";
 import { createInterface } from "node:readline";
-import { createIGDB } from "../client";
+import { createIGDB, type IGDBClient } from "../client";
 import { createMcpServer } from "./server";
 import { serveLines } from "./stdio";
 
@@ -32,7 +32,13 @@ if (!clientId || !clientSecret) {
   );
   process.exit(1);
 }
-const igdb = createIGDB({ clientId, clientSecret, cacheTtlMs: 10 * 60_000 });
+let igdb: IGDBClient;
+try {
+  igdb = createIGDB({ clientId, clientSecret, cacheTtlMs: 10 * 60_000 });
+} catch (error) {
+  process.stderr.write(`igdb-kit mcp: ${error instanceof Error ? error.message : error}\n`);
+  process.exit(1);
+}
 const server = createMcpServer(igdb, { version: version() });
 await serveLines(
   server,

@@ -162,11 +162,16 @@ export function written(node: ts.TypeNode | undefined, deep = 0): string {
     const inside = written(node.type, deep);
     return /^(\w+|\{ [^|]*)$/.test(inside) ? inside : `(${inside})`;
   }
-  if (ts.isUnionTypeNode(node))
+  if (ts.isUnionTypeNode(node)) {
+    // (F & X) | (F extends X ? F : X), a text checked against the table: X.
+    const check = node.types.find((t) => ts.isParenthesizedTypeNode(t) && ts.isConditionalTypeNode(t.type));
+    if (check)
+      return written(((check as ts.ParenthesizedTypeNode).type as ts.ConditionalTypeNode).extendsType, deep);
     return node.types
       .filter((t) => t.kind !== ts.SyntaxKind.UndefinedKeyword)
       .map((t) => written(t, deep))
       .join(" | ");
+  }
   if (ts.isArrayTypeNode(node)) {
     const of = written(node.elementType, deep);
     return of.includes(" | ") && !of.startsWith("(") ? `(${of})[]` : `${of}[]`;
@@ -186,14 +191,10 @@ export function written(node: ts.TypeNode | undefined, deep = 0): string {
   if (ts.isTypeReferenceNode(node)) {
     const name = node.typeName.getText();
     const type = checker.getTypeFromTypeNode(node);
-    // N extends EndpointName: the names it takes, not the letter. F extends LinkField<Endpoints[N]>: the
-    // fields of its table.
+    // N extends EndpointName: the names it takes, not the letter.
     const limit = type.symbol?.declarations?.find(ts.isTypeParameterDeclaration)?.constraint;
-    if (type.flags & ts.TypeFlags.TypeParameter && limit) {
-      const of = checker.getTypeFromTypeNode(limit);
-      const table = ts.isTypeReferenceNode(limit) && limit.typeArguments?.some(ts.isIndexedAccessTypeNode);
-      if (literals(of) || table) return written(limit, deep);
-    }
+    if (type.flags & ts.TypeFlags.TypeParameter && limit && literals(checker.getTypeFromTypeNode(limit)))
+      return written(limit, deep);
     const id = idOf(node);
     if (id) return id;
     const args = node.typeArguments?.map((a) => written(a, deep)) ?? [];

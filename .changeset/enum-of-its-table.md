@@ -8,14 +8,16 @@ The types refuse an enum of another table, such as `Genre.Shooter` in a filter o
 
 A number still goes everywhere, such as the id of a row, or of one that IGDB added since. Nothing changes when the code runs.
 
-Two places are not checked: the ids given to `sync()`, and a list that also holds a value typed `number`, as in `platforms: [id, Genre.Shooter]`.
+Not checked: the id of a table without constants, such as a game's or a company's; the ids given to `sync()`; the keys of `weightedPopular()`; `gt()`, `gte()`, `lt()` and `lte()`; and a list that also holds a value typed `number`, as in `platforms: [id, Genre.Shooter]`.
 
 `PlatformId`, `GenreId` and the like are the types of these ids, for your own functions. `PlatformId` takes a constant of `Platform` or a value typed `number`, and `IdOf<Platform>` any number written in the code too.
 
-A list of constants takes any number: `[GameType.DLC, GameType.Season].includes(type)` compiles, where TypeScript refused `type`.
+A list of constants takes a value typed `number`: `[GameType.DLC, GameType.Season].includes(type)` compiles, where TypeScript refused `type`.
 
 Breaking changes, in types only:
 
 - An enum of another table no longer compiles for an id that has its own, such as a platform's or a region's. The message names the table: `IdOf<Platform>` takes `Platform.PlayStation5`.
 - Neither does an enum of your own there. Use igdb-kit's, or `Number(Mine.PS5)`.
-- A `switch` over numbers of your own, `167 | 169`, is no longer seen as complete with `Platform.PlayStation5` and `Platform.XboxSeriesXS` as its cases. Type them `PlatformId.PlayStation5 | PlatformId.XboxSeriesXS`, or add a `default`.
+- A `switch` over numbers of your own, `167 | 169`, is no longer seen as complete with `Platform.PlayStation5` and `Platform.XboxSeriesXS` as its cases. Type them `PlatformId.PlayStation5 | PlatformId.XboxSeriesXS`.
+- A function of your own that takes two ids of one type, `<T extends number>(a: T, b: T)`, refuses a constant beside a number written in the code. Say the type: `pick<number>(Platform.PlayStation5, 6)`.
+- Two versions of igdb-kit in one project may refuse each other's constants. Keep one, or pass `Number(Platform.PlayStation5)`.

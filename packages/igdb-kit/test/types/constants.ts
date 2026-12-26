@@ -2,6 +2,7 @@
 // of a row, or one that IGDB added after this version.
 import {
   AgeRatingOrganization,
+  and,
   createIGDB,
   type EndpointName,
   type Endpoints,
@@ -10,18 +11,23 @@ import {
   GameStatus,
   GameType,
   Genre,
+  type Genre as GenreRow,
   type IdOf,
   Language,
   MAIN_GAME_TYPES,
+  type NumberFilter,
+  or,
   Platform,
   type PlatformId,
   PlatformType,
   PopularityType,
+  type QueryOf,
   Region,
   ReleaseDateRegion,
   ReleaseDateStatus,
   type ReleaseFilter,
   WebsiteType,
+  type WhereFields,
 } from "../../src";
 import {
   ageRating,
@@ -252,6 +258,49 @@ igdb[table].select("*").findByIds([1, 2]);
 igdb[table].select("*").removed(list);
 igdb.platforms.findById(rowId("platforms"));
 
+// One call for one of several tables, with constants or without.
+declare const either: boolean;
+declare const several: QueryOf<"genres" | "themes">;
+several.where((row) => row.id.eq(5));
+(either ? igdb.genres : igdb.platforms).where((row) =>
+  or(row.id.in(...list), row.id.eq(n), row.name.eq("a")),
+);
+(["genres", "themes", "game_modes"] as const).map((name) =>
+  igdb[name].select("name").where((row) => and(row.id.notIn(1, n), row.id.ne(5), row.slug.contains("a"))),
+);
+(either ? igdb.covers : igdb.screenshots).where((row) => row.id.in(...list));
+(either ? igdb.release_dates : igdb.external_games).findBy("game", list);
+(["covers", "screenshots", "artworks"] as const).map((name) => igdb[name].findBy("game", [1942]));
+igdb.platforms.where((p) => {
+  p[either ? "id" : "generation"].in(n, 6);
+  p[either ? "id" : "platform_family"].ne(1);
+  return p[either ? "id" : "platform_family"].eq(n);
+});
+igdb.games.where((g) => {
+  const linked = g[either ? "genres" : "themes"].id;
+  linked.ne(5);
+  linked.in(...list);
+  linked.notIn(5, n);
+  return linked.eq(n);
+});
+// A helper written for a table, on another one and through a relation.
+const isIt = (row: WhereFields<GenreRow>) => or(row.id.eq(5), row.name.eq("a"));
+igdb.genres.where(isIt);
+igdb.themes.where(isIt);
+igdb.games.where((g) => isIt(g.genres).or(isIt(g.themes)));
+const numbered = (row: { id: NumberFilter }) => row.id.in(...list);
+igdb.platforms.where(numbered);
+// @ts-expect-error a genre, in a list
+igdb.platforms.where((p) => p.id.in(Platform.PlayStation5, Genre.Shooter));
+// @ts-expect-error a genre, in a list kept apart
+igdb.platforms.where((p) => p.id.notIn(...[Genre.Shooter]));
+// @ts-expect-error a genre
+igdb.games.where((g) => g.platforms.id.ne(Genre.Shooter));
+// @ts-expect-error a text
+igdb.platforms.where((p) => p.id.eq("6"));
+// Not caught: beside a value typed `number`, in the filters of an id.
+igdb.platforms.where((p) => p.id.in(n, Genre.Shooter));
+
 igdb.games.findByExternalIds(ExternalGameSource.Steam, ["730"]);
 igdb.games.findByExternalIds(99, ["730"]);
 // @ts-expect-error Steam as a type of website is 13
@@ -341,7 +390,7 @@ platformVersions({ versions: [] } as never, { region: ReleaseDateRegion.Japan })
 // @ts-expect-error a region of game_localizations
 platformVersions({ versions: [] } as never, { region: Region.Japan });
 
-const { label: labelOf } = createLabels();
+const { label: labelOf, description: descriptionOf } = createLabels();
 const known: string = labelOf("release_date_regions", ReleaseDateRegion.Europe, "fr");
 const asNumber: string = labelOf("release_date_regions", 1, "fr");
 labelOf("release_date_regions", 9999, "fr");
@@ -350,5 +399,11 @@ const unsure = labelOf("release_date_regions", n, "fr");
 expectType<Equal<typeof unsure, string | null>>();
 // @ts-expect-error a region of game_localizations
 labelOf("release_date_regions", Region.Europe, "fr");
+// The table alone said between brackets.
+const said: string = labelOf<"release_date_regions">("release_date_regions", ReleaseDateRegion.Europe, "fr");
+const unsureSaid = labelOf<"release_date_regions">("release_date_regions", n, "fr");
+expectType<Equal<typeof unsureSaid, string | null>>();
+const unsureText = descriptionOf<"release_date_statuses">("release_date_statuses", n, "fr");
+expectType<Equal<typeof unsureText, string | null>>();
 
-void [five, twelve, main, label, every, told, region, known, asNumber, anyLabel, wrong, hidden];
+void [five, twelve, main, label, every, told, region, known, asNumber, anyLabel, said, wrong, hidden];

@@ -145,8 +145,12 @@ export interface Labels {
    * version. Null for an unknown id without a row; a known id, such as `Genre.RolePlayingRPG`,
    * always has a label, so its result is a `string`.
    */
-  label<T extends LabelTable, V extends LabelId<T>>(endpoint: T, row: Known<T, V>, locale: Locale): string;
-  label<T extends LabelTable, V extends LabelId<T>>(
+  label<T extends LabelTable, V extends LabelId<T> = KnownId<T>>(
+    endpoint: T,
+    row: Known<T, V>,
+    locale: Locale,
+  ): string;
+  label<T extends LabelTable, V extends LabelId<T> = LabelId<T>>(
     endpoint: T,
     row: LabelInput<V>,
     locale: Locale,
@@ -164,12 +168,12 @@ export interface Labels {
    * // "Statut indiquant quand le jeu a été annulé sur une plateforme et dans une région données."
    * ```
    */
-  description<T extends DescribedTable, V extends LabelId<T>>(
+  description<T extends DescribedTable, V extends LabelId<T> = KnownId<T>>(
     endpoint: T,
     row: Known<T, V>,
     locale: Locale,
   ): string;
-  description<T extends DescribedTable, V extends LabelId<T>>(
+  description<T extends DescribedTable, V extends LabelId<T> = LabelId<T>>(
     endpoint: T,
     row: LabelInput<V>,
     locale: Locale,

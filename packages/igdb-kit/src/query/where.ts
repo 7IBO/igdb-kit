@@ -19,7 +19,7 @@ import {
   timestampFields,
 } from "../generated/schema";
 import { type DateInput, dateSeconds } from "./dates";
-import type { IdOf, IdsOf } from "./ids";
+import type { constantsKey, IdOf, IdsOf, PlainNumber } from "./ids";
 import { NOT_RELEASED_STATUSES } from "./release-period";
 import { type ReleaseFilter, releaseFilterParts } from "./releases";
 import type { TimestampKeys } from "./types";
@@ -172,6 +172,23 @@ export interface NumberFilter<T extends number = number> extends NullFilter {
 }
 
 /**
+ * Filters on an id whose table has constants. The two forms of a method are for a call on one of several
+ * tables. The first is the same in all of them, so `g[relation].id.eq(n)` can be called. The type
+ * parameter of the second lets TypeScript take the filters of a table for those of another, so
+ * `igdb[table].where((row) => ...)` knows what `row` is.
+ */
+export interface IdFilter<T extends number> extends NumberFilter<PlainNumber> {
+  eq(value: PlainNumber): Condition;
+  eq<V extends T>(value: V): Condition;
+  ne(value: PlainNumber): Condition;
+  ne<V extends T>(value: V): Condition;
+  in(...values: PlainNumber[]): Condition;
+  in<V extends readonly T[]>(...values: V): Condition;
+  notIn(...values: PlainNumber[]): Condition;
+  notIn<V extends readonly T[]>(...values: V): Condition;
+}
+
+/**
  * Filters on a Unix-timestamp field. Values are {@link DateInput}s: a `Date` or a `"YYYY-MM-DD"` string
  * is converted to the seconds IGDB counts, so `gte(new Date())` never compares milliseconds to
  * seconds, and a number is taken as seconds (one in milliseconds throws).
@@ -294,6 +311,9 @@ type FieldFilter<T> = [T] extends [readonly (infer U)[]]
         ? BooleanFilter
         : NumberFilter<IdOf<T>> & WhereFields<T> & NamedOf<T>;
 
+/** The filters on the row's own `id`. */
+type IdFilterOf<E> = [E] extends [{ readonly [constantsKey]?: number }] ? IdFilter<IdOf<E>> : NumberFilter;
+
 /**
  * The argument of `where(e => ...)`. Each field exposes the filters valid for its type; a relation can
  * be filtered by id or by one of its own fields (`g.platforms.name.eq("PC")`). Filtering three levels
@@ -303,7 +323,7 @@ export type WhereFields<E> = {
   readonly [K in keyof E & string]-?: K extends TimestampKeys<E>
     ? TimestampFilter
     : K extends "id"
-      ? NumberFilter<IdOf<E>>
+      ? IdFilterOf<E>
       : FieldFilter<E[K]>;
 };
 
@@ -926,7 +946,7 @@ export function throwIfRemoved(entity: string, field: string, path: string): voi
   const replacement = removed[field];
   throw new QueryError(
     replacement
-      ? `"${path}" was replaced by IGDB and is empty or no longer updated: use "${replacement}" instead`
-      : `"${path}" was dropped by IGDB and is always empty`,
+      ? `${quoted(path)} was replaced by IGDB and is empty or no longer updated: use "${replacement}" instead`
+      : `${quoted(path)} was dropped by IGDB and is always empty`,
   );
 }
