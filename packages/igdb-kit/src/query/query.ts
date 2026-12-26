@@ -2,7 +2,7 @@ import { unknownField } from "../core/closest";
 import { NotFoundError, PayloadTooLargeError, QueryError } from "../core/errors";
 import type { Priority } from "../core/limiter";
 import { PageTimeoutError } from "../core/transport";
-import { chunk, DAY_MS, shown } from "../core/util";
+import { chunk, DAY_MS, quoted, shown } from "../core/util";
 import {
   type EndpointName,
   type Endpoints,
@@ -323,9 +323,6 @@ function notACondition(got: unknown): string {
   return `The function given to where() returned ${shown(got)}, not a condition: ${Array.isArray(got) ? "join its conditions with and() or or()" : "end with a filter, such as g.rating.gte(80)"}`;
 }
 
-/** A text as a message quotes it: its first 60 letters. */
-const quoted = (text: string) => JSON.stringify(text.length > 60 ? `${text.slice(0, 60)}…` : text);
-
 /**
  * What to write instead of a text that holds several fields or a query, as Apicalypse says them:
  * "name, rating", "fields name; limit 5;". Nothing for the name of a single field, badly written as it
@@ -334,7 +331,7 @@ const quoted = (text: string) => JSON.stringify(text.length > 60 ? `${text.slice
 function severalFields(entity: string, text: string, sorts: boolean): string | undefined {
   const wrong = (name: string) => {
     try {
-      validatePath(entity, name, false);
+      checkPath(entity, name, false);
       return undefined;
     } catch (error) {
       return (error as Error).message;
@@ -370,10 +367,16 @@ export function validatePath(entity: string, path: string, scalarOnly: boolean):
   if (typeof path !== "string") throw new QueryError(`Expected a field of ${entity}, got ${shown(path)}`);
   const several = /[\s,;]/.test(path) ? severalFields(entity, path, scalarOnly) : undefined;
   if (several !== undefined) throw new QueryError(several);
+  checkPath(entity, path, scalarOnly);
+}
+
+/** Checks the path of a single field. */
+function checkPath(entity: string, path: string, scalarOnly: boolean): void {
   const segments = path.split(".");
   const instead = () =>
     `sort on a field of ${entity} itself, such as "${entities[entity]?.name === 0 ? "name" : "id"}"`;
-  if (scalarOnly && segments.length > 1) throw new QueryError(`IGDB ignores sort on "${path}": ${instead()}`);
+  if (scalarOnly && segments.length > 1)
+    throw new QueryError(`IGDB ignores sort on ${quoted(path)}: ${instead()}`);
   let current = entity;
   segments.forEach((segment, index) => {
     const last = index === segments.length - 1;

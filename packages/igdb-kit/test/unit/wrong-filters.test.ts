@@ -469,10 +469,21 @@ describe("the other methods", () => {
     expect(said(() => igdb.defineView("games", { select: ["name, rating"], with: {} }))).toBe(
       several("name, rating", '"name", "rating"'),
     );
-    // A long text is not repeated whole.
+    // A long text is read once, and not repeated whole.
+    expect(said(() => igdb.games.select("f ".repeat(100_000)))).toBe(
+      `Unknown field "${"f ".repeat(50)}…" on Game`,
+    );
     const long = `name, ${"x".repeat(5_000)}`;
     expect(said(() => igdb.games.select(long))).toBe(
-      several(`${long.slice(0, 60)}…`, `"name", "${"x".repeat(60)}…"`),
+      several(`${long.slice(0, 100)}…`, `"name", "${"x".repeat(100)}…"`),
+    );
+    const letters = "x".repeat(5_000);
+    const cut = `"${"x".repeat(100)}…"`;
+    expect(where((g: Any) => g.platforms.any(letters))).toBe(
+      `platforms.any() takes ids of platforms, got the text ${cut}: use platforms.named(${cut})`,
+    );
+    expect(where((g: Any) => g.first_release_date.gte(letters))).toBe(
+      `Invalid first_release_date: ${cut}. Pass a Date, a "YYYY-MM-DD" string or Unix seconds`,
     );
   });
 

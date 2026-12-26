@@ -1,6 +1,6 @@
 import { unknownField } from "../core/closest";
 import { QueryError } from "../core/errors";
-import { shown } from "../core/util";
+import { quoted, shown } from "../core/util";
 import { type Locale, resolveLocale } from "../game/locale";
 import { booleanFields, listFields, numberFields, textFields } from "../generated/lists";
 import {
@@ -387,7 +387,7 @@ function instead(path: string, field: Field, op: string, value: unknown): string
   if (typeof (value as { id?: unknown } | undefined)?.id === "number") return ": pass its id";
   if (typeof value !== "string") return "";
   if (/^\d+$/.test(value)) return ": pass a number";
-  const named = `named(${JSON.stringify(value)})`;
+  const named = `named(${quoted(value)})`;
   if ("name" in (entities[target] ?? {})) return `: use ${path}.${named}`;
   const about = namedIn(field);
   return about === undefined ? "" : `: use ${path}.${about}.${named}`;
