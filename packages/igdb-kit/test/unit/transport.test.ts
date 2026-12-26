@@ -319,10 +319,10 @@ describe("transport", () => {
       delete global.location;
       expect(asked).toBeGreaterThan(1);
       // The same for the address of IGDB, as given to a client of a server.
-      for (const baseUrl of ["igdb.example/v4", "igdb.example:443/v4"]) {
+      for (const baseUrl of ["igdb.example/v4", "igdb.example:443/v4", "https://"]) {
         const server = createIGDB({ clientId: "id", accessToken: "token", baseUrl });
         expect(((await server.games.limit(1).catch((e) => e)) as Error).message).toBe(
-          `baseUrl is "${baseUrl}": a whole address starts with https://, or http://`,
+          `baseUrl is "${baseUrl}": a whole address starts with https:// or http://, then names its host`,
         );
       }
     } finally {
@@ -331,7 +331,7 @@ describe("transport", () => {
     }
   });
 
-  test("an address with a port and no https:// fails at once, in a page too", async () => {
+  test("an address without its https:// or its host fails at once, in a page too", async () => {
     const real = globalThis.fetch;
     const global = globalThis as { location?: unknown };
     const random = spyOn(Math, "random").mockReturnValue(0); // a first pause of 100 ms
@@ -347,16 +347,25 @@ describe("transport", () => {
         await createIGDB({ proxyUrl, retryTimeoutMs: 200 })
           .games.limit(1)
           .catch((e) => e);
-      const error = await failure("localhost:3000/api/igdb");
-      expect(error).toBeInstanceOf(IGDBError);
-      expect(error).not.toBeInstanceOf(NetworkError);
-      expect((error as Error).message).toBe(
-        'proxyUrl is "localhost:3000/api/igdb": a whole address starts with https://, or http://',
-      );
-      expect(asked).toBe(1);
+      for (const proxyUrl of [
+        "localhost:3000/api/igdb",
+        "Localhost:3000",
+        "localhost:3000/http://app.example",
+        "https://", // an empty variable for the host
+      ]) {
+        asked = 0;
+        const error = await failure(proxyUrl);
+        expect(error).toBeInstanceOf(IGDBError);
+        expect(error).not.toBeInstanceOf(NetworkError);
+        expect((error as Error).message).toBe(
+          `proxyUrl is "${proxyUrl}": a whole address starts with https:// or http://, then names its host`,
+        );
+        expect(asked).toBe(1);
+      }
       for (const proxyUrl of [
         "http://localhost:3000/api/igdb",
-        "http:/localhost:3000/api/igdb", // fetch adds the slash
+        "HTTP:/localhost:3000/api/igdb", // fetch adds the slashes
+        "https:localhost:3000/api/igdb",
         "capacitor://localhost/api/igdb",
         "/api:igdb",
       ])

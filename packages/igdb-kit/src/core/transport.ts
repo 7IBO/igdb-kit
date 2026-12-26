@@ -184,7 +184,7 @@ export class Transport {
   private addressRefused(): string {
     const { tokens, baseUrl = "" } = this.options;
     if (tokens || SCHEME.test(baseUrl))
-      return `${tokens ? "baseUrl" : "proxyUrl"} is ${quoted(baseUrl)}: a whole address starts with https://, or http://`;
+      return `${tokens ? "baseUrl" : "proxyUrl"} is ${quoted(baseUrl)}: a whole address starts with https:// or http://, then names its host`;
     return (
       `proxyUrl is ${quoted(baseUrl)}, which only a page can complete. On a server, give the whole ` +
       "address, or use a client made with clientId and clientSecret"
@@ -439,8 +439,8 @@ const SCHEME = /^[a-z][a-z\d+.-]*:/i;
 
 /** Whether a request can be sent there. A page completes a relative address, as a test's own `fetch` can. */
 function isAddress(url: string): boolean {
-  // fetch takes `http:` with or without its slashes.
-  if (SCHEME.test(url)) return /^(https?:|[^:]+:\/\/)/i.test(url);
+  // fetch takes `http:` with or without its slashes, and the endpoint's name for a host that is missing.
+  if (SCHEME.test(url)) return /^(https?:\/*[^/]|[^:]+:\/\/)/i.test(url);
   try {
     return typeof location !== "undefined" || new Request(url) !== undefined;
   } catch {

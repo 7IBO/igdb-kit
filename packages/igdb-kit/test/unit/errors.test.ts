@@ -109,6 +109,7 @@ describe("errorFromResponse", () => {
     );
     expect(request.details[0]?.title).toBe("Request Too Large");
     expect(request.details[0]?.cause).toBe("Your request body exceeds the maximum allowed size of 32KB.");
+    expect(request.details[0]?.details).toStartWith("Please reduce your request size");
     // The response cap's details are cut in our logs after "select f".
     const response = errorFromResponse(
       413,
