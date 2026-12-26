@@ -1,4 +1,4 @@
-import { AuthError, IGDBError, NetworkError } from "./errors";
+import { AuthError, NetworkError } from "./errors";
 import { type Fetch, reportAuthError, type TransportHooks, uncachedFetch } from "./transport";
 import { backoffDelay, sleep } from "./util";
 
@@ -84,13 +84,21 @@ export interface TokenProviderOptions {
   /** A renewal ahead of expiry failed: the next one waits `delayMs`. */
   onRetry?: ((info: { path: string; attempt: number; delayMs: number; reason: unknown }) => void) | undefined;
   tokenUrl?: string | undefined;
-  /** How long one try of the token request may take, reading the response included. Default 10 s. */
+  /** How long one try may take, and another process that asks is waited for: 10 s, or less if set so. */
   timeoutMs?: number | undefined;
 }
 
 const TWITCH_TOKEN_URL = "https://id.twitch.tv/oauth2/token";
 
-/** Hands out a valid token, renewing it once at a time even when many requests ask concurrently. */
+/** Twitch is not waited for as long as a large answer of IGDB's. */
+const LONGEST_TRY_MS = 10_000;
+
+/**
+ * Hands out a valid token, asking Twitch once at a time even when many requests wait for it.
+ *
+ * It never tries again by itself: each request does, for as long as it retries IGDB. They share the
+ * pause after a try that failed, so that a hundred of them ask Twitch no more often than one.
+ */
 export class TokenProvider {
   private readonly store: TokenStore;
   private readonly fetchFn: Fetch;
@@ -98,17 +106,25 @@ export class TokenProvider {
   /** Until when the token in use works, while `inflight` is a renewal ahead of expiry. */
   private validUntil: number | null = null;
   private lifetime = 60 * 24 * 3600 * 1000;
-  /** Renewals ahead of expiry that failed in a row, and when the next one may start. */
-  private renewalFailures = 0;
+  private readonly timeoutMs: number;
+  /** Tries that failed in a row, when the next one may start, and the next renewal ahead of expiry. */
+  private failures = 0;
+  private askAfter = 0;
   private renewAfter = 0;
 
   constructor(private readonly options: TokenProviderOptions) {
     this.store = options.store ?? memoryTokenStore();
     this.fetchFn = options.fetch ?? uncachedFetch();
+    this.timeoutMs = Math.min(options.timeoutMs ?? LONGEST_TRY_MS, LONGEST_TRY_MS);
   }
 
   get canRefresh(): boolean {
     return !this.options.accessToken;
+  }
+
+  /** What is left of the pause after a try that failed. */
+  get pauseMs(): number {
+    return Math.max(0, this.askAfter - Date.now());
   }
 
   async getToken(signal?: AbortSignal): Promise<string> {
@@ -131,11 +147,10 @@ export class TokenProvider {
    * starting again with every request.
    */
   private renewalFailed(error: unknown): void {
-    const delayMs = Math.min(60_000 * 2 ** this.renewalFailures, 30 * 60_000);
-    this.renewalFailures++;
+    const delayMs = Math.min(60_000 * 2 ** (this.failures - 1), 30 * 60_000);
     this.renewAfter = Date.now() + delayMs;
     try {
-      this.options.onRetry?.({ path: "oauth2/token", attempt: this.renewalFailures, delayMs, reason: error });
+      this.options.onRetry?.({ path: "oauth2/token", attempt: this.failures, delayMs, reason: error });
     } catch {
       // ignored
     }
@@ -158,11 +173,7 @@ export class TokenProvider {
     if (this.inflight) {
       if (validUntil === undefined) this.validUntil = null;
     } else this.validUntil = validUntil ?? null;
-    this.inflight ??= this.refreshWithLock()
-      .then((token) => {
-        this.renewalFailures = 0;
-        return token;
-      })
+    this.inflight ??= this.ask()
       .catch((error: unknown) => {
         if (error instanceof AuthError)
           reportAuthError(this.options.onAuthError, {
@@ -175,38 +186,55 @@ export class TokenProvider {
       .finally(() => {
         this.inflight = null;
       });
-    if (!signal) return this.inflight;
-    return Promise.race([
-      this.inflight,
-      new Promise<never>((_, reject) => {
-        if (signal.aborted) reject(signal.reason);
-        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
-      }),
-    ]);
+    const { inflight } = this;
+    if (!signal) return inflight;
+    return new Promise((resolve, reject) => {
+      const onAbort = () => reject(signal.reason);
+      if (signal.aborted) onAbort();
+      signal.addEventListener("abort", onAbort, { once: true });
+      inflight.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+    });
   }
 
-  private async refreshWithLock(): Promise<StoredToken> {
-    const before = await this.store.get();
-    if (!this.store.lock) return this.fetchAndStore();
-    for (let attempt = 0; attempt < 50; attempt++) {
+  /** One try, once the pause after the last one is over. */
+  private async ask(): Promise<StoredToken> {
+    try {
+      // Read ahead of the pause: a token that another process stores meanwhile is then a new one.
+      const before = await this.store.get();
+      if (this.pauseMs > 0) await sleep(this.pauseMs);
+      const token = await this.refreshWithLock(before);
+      this.failures = 0;
+      return token;
+    } catch (error) {
+      this.failures++;
+      // A refusal fails the requests that wait, and the next one hears it as soon.
+      if (error instanceof NetworkError) this.askAfter = Date.now() + backoffDelay(this.failures, 250, 3_000);
+      throw error;
+    }
+  }
+
+  private async refreshWithLock(before: StoredToken | null): Promise<StoredToken> {
+    /** The token that another process has stored since, if any. */
+    const renewed = async () => {
+      const current = await this.store.get();
+      const isNew = current && current.token !== before?.token && current.expiresAt > Date.now() + 60_000;
+      return isNew ? current : undefined;
+    };
+    if (!this.store.lock) return (await renewed()) ?? this.fetchAndStore();
+    const until = Date.now() + this.timeoutMs;
+    while (Date.now() < until) {
       const release = await this.store.lock(15_000);
       if (release) {
         try {
-          const current = await this.store.get();
-          if (current && current.token !== before?.token && current.expiresAt > Date.now() + 60_000) {
-            return current;
-          }
-          return await this.fetchAndStore();
+          return (await renewed()) ?? (await this.fetchAndStore());
         } finally {
           await release();
         }
       }
       // Another process is renewing: wait for its token to show up in the store.
       await sleep(200);
-      const current = await this.store.get();
-      if (current && current.token !== before?.token && current.expiresAt > Date.now() + 60_000) {
-        return current;
-      }
+      const current = await renewed();
+      if (current) return current;
     }
     return this.fetchAndStore();
   }
@@ -225,58 +253,47 @@ export class TokenProvider {
   private async fetchToken(): Promise<StoredToken> {
     // Called on its own, as in the transport.
     const { fetchFn } = this;
-    const body = new URLSearchParams({
-      client_id: this.options.clientId,
-      client_secret: this.options.clientSecret ?? "",
-      grant_type: "client_credentials",
-    });
-    let lastError: unknown;
-    for (let attempt = 0; attempt < 4; attempt++) {
-      if (attempt > 0) await sleep(backoffDelay(attempt));
-      let res: Response;
-      let text: string;
-      try {
-        // Its own timeout, not a caller's signal: every request waiting for the token shares it.
-        res = await fetchFn(this.options.tokenUrl ?? TWITCH_TOKEN_URL, {
-          method: "POST",
-          body,
-          signal: AbortSignal.timeout(this.options.timeoutMs ?? 10_000),
-        });
-        text = await res.text();
-      } catch (error) {
-        lastError = error;
-        continue;
-      }
-      const said = answered(text);
-      if (res.ok && typeof said.access_token === "string") {
-        this.lifetime = Number(said.expires_in) * 1000;
-        return { token: said.access_token, expiresAt: Date.now() + this.lifetime };
-      }
-      if (res.status >= 500 || res.status === 429) {
-        lastError = new NetworkError(`Twitch token endpoint returned ${res.status}`, { status: res.status });
-        continue;
-      }
-      // Twitch's own refusals repeat the status beside the reason.
-      const reason =
-        !res.ok && said.status === res.status && typeof said.message === "string" && said.message;
-      // Never a token in an error, such as one that a proxy wraps.
-      const page = res.ok && text.includes("token") ? "" : text.trim().slice(0, 200);
-      lastError = new AuthError(
-        reason
-          ? `Twitch refused the key (${res.status}, ${reason.slice(0, 200)}). Compare it with your application's, ` +
-              "where a new secret cancels the one before: https://dev.twitch.tv/console/apps"
-          : `The token request got a ${res.status} that does not look like Twitch's, perhaps from a proxy or a ` +
-              `firewall in between${page && `: ${page}`}`,
-        { status: res.status },
+    let res: Response;
+    let text: string;
+    try {
+      // Its own timeout, not a caller's signal: every request waiting for the token shares it.
+      res = await fetchFn(this.options.tokenUrl ?? TWITCH_TOKEN_URL, {
+        method: "POST",
+        body: new URLSearchParams({
+          client_id: this.options.clientId,
+          client_secret: this.options.clientSecret ?? "",
+          grant_type: "client_credentials",
+        }),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+      text = await res.text();
+    } catch (error) {
+      throw new NetworkError(
+        `Could not obtain a Twitch token: ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error },
       );
-      if (!res.ok) throw lastError; // asking again does not help
     }
-    throw lastError instanceof IGDBError
-      ? lastError
-      : new NetworkError(
-          `Could not obtain a Twitch token: ${lastError instanceof Error ? lastError.message : String(lastError)}`,
-          { cause: lastError },
-        );
+    const said = answered(text);
+    const { status } = res;
+    if (res.ok && typeof said.access_token === "string") {
+      this.lifetime = Number(said.expires_in) * 1000;
+      return { token: said.access_token, expiresAt: Date.now() + this.lifetime };
+    }
+    if (status >= 500 || status === 429)
+      throw new NetworkError(`Twitch token endpoint returned ${status}`, { status });
+    // Twitch's own refusals repeat the status beside the reason.
+    const reason = !res.ok && said.status === status && typeof said.message === "string" && said.message;
+    // Never a token in an error, such as one that a proxy wraps.
+    const page = res.ok && text.includes("token") ? "" : text.trim().slice(0, 200);
+    const message = reason
+      ? `Twitch refused the key (${status}, ${reason.slice(0, 200)}). Compare it with your application's, ` +
+        "where a new secret cancels the one before: https://dev.twitch.tv/console/apps"
+      : `The token request got a ${status} that does not look like Twitch's, perhaps from a proxy or a ` +
+        `firewall in between${page && `: ${page}`}`;
+    // A page in place of a token can be gone at the next try, not at the fourth.
+    throw res.ok && this.failures < 3
+      ? new NetworkError(message, { status })
+      : new AuthError(message, { status });
   }
 }
 

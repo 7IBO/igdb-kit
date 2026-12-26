@@ -1,4 +1,4 @@
-import { PROXY_AUTH_ERROR } from "./util";
+import { failsAlone, PROXY_AUTH_ERROR, PROXY_TIMED_OUT } from "./util";
 
 /** One entry of the error array IGDB returns for Apicalypse errors (400, 403, 413). */
 export interface ApicalypseErrorDetail {
@@ -52,7 +52,10 @@ export class IGDBError extends Error {
   }
 }
 
-/** The query was rejected: invalid field, syntax error, `limit` above 500, too many multiquery blocks. */
+/**
+ * The query was rejected: invalid field, syntax error, `limit` above 500, too many multiquery blocks.
+ * Also one that IGDB fails on each time with a 500 while it answers others.
+ */
 export class QueryError extends IGDBError {
   override name = "QueryError";
 }
@@ -128,7 +131,7 @@ export class QueryTimeoutError extends IGDBError {
  */
 export class NetworkError extends IGDBError {
   override name = "NetworkError";
-  /** The last attempt got no answer within `attemptTimeoutMs`. */
+  /** The last attempt got no answer within `attemptTimeoutMs`, of this client or of the proxy's. */
   readonly timedOut: boolean;
 
   constructor(message: string, options: IGDBErrorOptions & { timedOut?: boolean | undefined } = {}) {
@@ -191,8 +194,8 @@ export function errorFromResponse(
     parsed && typeof parsed === "object" && !Array.isArray(parsed) && "message" in parsed
       ? String((parsed as { message: unknown }).message)
       : undefined;
-  // igdbProxy answers 502 when its own credentials are refused: the app's user can do nothing about it.
-  const proxyAuth = (parsed as { error?: unknown } | null | undefined)?.error === PROXY_AUTH_ERROR;
+  // What igdbProxy says of a failure of its own, which the app's user can do nothing about.
+  const proxyError = (parsed as { error?: unknown } | null | undefined)?.error;
 
   const detailText = details.map((d) => [d.title, d.cause, d.details].filter(Boolean).join(": ")).join("; ");
   // "Authorization Failure. Have you tried:" goes on in fields of its own.
@@ -209,12 +212,21 @@ export function errorFromResponse(
     return new PayloadTooLargeError(`${subject} too large${where}: ${text}`, options);
   }
   if (status === 429) return new RateLimitError(`Rate limited${where}: ${text}`, options);
-  if (status === 401 || proxyAuth) return new AuthError(`Authentication failed${where}: ${text}`, options);
+  if (status === 401 || proxyError === PROXY_AUTH_ERROR)
+    return new AuthError(`Authentication failed${where}: ${text}`, options);
   if (status === 403 && /tier/i.test(text))
     return new TierError(`Not available in your API tier${where}: ${text}`, options);
   if (status === 408) return new QueryTimeoutError(`IGDB timed out${where}: ${text}`, options);
-  if (apicalypse && details.length > 0) return new QueryError(`Invalid query${where}: ${text}`, options);
+  if (status >= 500)
+    return new NetworkError(`IGDB server error ${status}${where}: ${text}`, {
+      ...options,
+      timedOut: proxyError === PROXY_TIMED_OUT,
+    });
+  if (apicalypse && details.length > 0) {
+    // igdbProxy passes a 500 of IGDB's own on as a refusal, once it is sure that the query is at fault.
+    const reason = details.some((detail) => detail.status === 500) ? failsAlone(details) : text;
+    return new QueryError(`Invalid query${where}: ${reason}`, options);
+  }
   if (status === 403) return new AuthError(`Forbidden${where}: ${text}`, options);
-  if (status >= 500) return new NetworkError(`IGDB server error ${status}${where}: ${text}`, options);
   return new QueryError(`Request failed with ${status}${where}: ${text}`, options);
 }

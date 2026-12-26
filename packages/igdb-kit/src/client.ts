@@ -1,4 +1,4 @@
-import { Batcher, type BatcherOptions } from "./batch/batcher";
+import { Batcher, type BatcherOptions, cutAfter } from "./batch/batcher";
 import { type CacheStore, cacheKey, memoryCache, parseResponse, readCache, serializeResponse } from "./cache";
 import { TokenProvider, type TokenStore } from "./core/auth";
 import { AuthError, IGDBError, QueryError } from "./core/errors";
@@ -49,14 +49,16 @@ interface CommonClientOptions extends BatcherOptions {
    */
   limiter?: Limiter | LocalLimiterOptions | undefined;
   /**
-   * How long a request is retried after a 429, a 5xx or a network error, counted from its first
-   * failure; time waiting for a token or a request slot does not count. Default 30 s.
+   * How long a request is retried after a 429, a 5xx or a network error, from IGDB or from Twitch for
+   * its token, counted from its first failure; time waiting for a request slot does not count.
+   * Default 30 s. Through `proxyUrl`, what the client of the server has given up on is not retried.
    */
   retryTimeoutMs?: number | undefined;
   /**
    * Timeout of one HTTP attempt, reading the response included. Default 45 s: IGDB gives up on a
    * query after 29 s, and a large response takes time to download. When nothing answers at all, a
-   * request then fails after about 90 s.
+   * request then fails after about 90 s, or 45 through `proxyUrl`, where an attempt that gets no
+   * answer in time is not sent again. Twitch has 10 s at most to give a token.
    */
   attemptTimeoutMs?: number | undefined;
   /**
@@ -118,7 +120,8 @@ export interface IGDBServerClientOptions extends CommonClientOptions {
 export interface IGDBProxyClientOptions extends CommonClientOptions {
   /**
    * In a browser, instead of `clientId` and `clientSecret`: the URL of your proxy, made with
-   * `igdbProxy()`, absolute or relative to the page (`/api/igdb`).
+   * `igdbProxy()`, absolute or relative to the page (`/api/igdb`). On a server, which has no page,
+   * a relative one throws at the first query.
    */
   proxyUrl: string;
   clientId?: undefined;
@@ -453,7 +456,8 @@ export function createIGDB(options: IGDBClientOptions): IGDBClient {
     [forwardKey]: ((path, body, { cacheTtlMs = 0, signal }) =>
       // One row is how the client of a browser asks whether IGDB is up: a cache would say it is.
       cached(path, body, body === ONE_ROW ? 0 : cacheTtlMs, signal, () =>
-        transport.send(path, body, { signal }),
+        // The client of the browser sends a refused batch again in halves.
+        transport.send(path, body, { signal, refusedAfter: cutAfter(path, body) }),
       )) satisfies Forward,
   };
   for (const endpoint of Object.keys(endpoints) as EndpointName[]) {
@@ -486,6 +490,7 @@ function directTransport(options: IGDBServerClientOptions): Transport {
     onTokenRefresh: options.hooks?.onTokenRefresh,
     onRetry: options.hooks?.onRetry,
     onAuthError: options.hooks?.onAuthError,
+    timeoutMs: options.attemptTimeoutMs,
   });
   return new Transport({
     clientId,
