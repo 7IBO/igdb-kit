@@ -1,6 +1,6 @@
 # Frameworks
 
-The query is the same in every framework. What changes is where the key is read, and which file asks IGDB. Start from your framework's own starter, or from an empty folder with Hono and Express, and add the files below. Each app was run with them, in development and once built, on 25 December 2026. [Next.js](nextjs.md) has a guide of its own.
+The query is the same in every framework. What changes is where the key is read, and which file asks IGDB. Start from your framework's own starter, or from an empty folder with Hono and Express, and add the files below. Each app was run with them, in development and once built, on 27 December 2026. [Next.js](nextjs.md) has a guide of its own.
 
 | Framework | Key read from | IGDB asked in |
 |---|---|---|
