@@ -153,7 +153,7 @@ describe("cache", () => {
 
   test("cache() rejects invalid durations", () => {
     const igdb = testClient(games().fetch);
-    expect(() => igdb.games.cache(0)).toThrow(QueryError);
+    expect(() => igdb.games.cache(0).toApicalypse()).toThrow(QueryError);
   });
 });
 

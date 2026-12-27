@@ -65,6 +65,8 @@ try {
 }
 ```
 
+A wrong query ends there too, before any request: writing one never throws, so a `try` around the `await`, or one `.catch()`, gets every error.
+
 Too many requests, a failure of IGDB's servers or of the network: igdb-kit sends the request again for 30 seconds, then throws. The other errors reach you at once, except for a filter that IGDB fails on each time: igdb-kit takes 10 to 20 seconds to make sure that IGDB is not down.
 
 | Error | When |

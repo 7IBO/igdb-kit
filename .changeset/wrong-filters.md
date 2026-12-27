@@ -2,7 +2,7 @@
 "igdb-kit": minor
 ---
 
-A wrong filter throws before it is sent, and says what to write instead.
+A wrong filter is refused before it is sent, and the error says what to write instead.
 
 TypeScript refuses most of them as you write: this is for JavaScript, and for a value that comes from a form or an address.
 

@@ -59,7 +59,7 @@ An enum goes with its own table too: `g.platforms.any(Genre.Shooter)` is underli
 
 ## In JavaScript
 
-Nothing is underlined, and igdb-kit still reads a query before it sends it. A wrong field, sort, search, limit or decimal throws at once, with what to write instead when IGDB replaced the field:
+Nothing is underlined, and igdb-kit still reads a query before it sends it. A wrong field, sort, search, limit or decimal is refused there, with what to write instead when IGDB replaced the field:
 
 ```js
 await igdb.games.select("category");

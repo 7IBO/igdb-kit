@@ -38,6 +38,7 @@ Nothing is sent before it is awaited or executed: queries, views, and the `Task`
 
 - All three are typed as promises, and go where one is expected, such as the `queryFn` of TanStack Query or `Promise.all()`. What wants a real one takes `query.execute()`: `instanceof Promise`, Bun's `expect(…).resolves`, or React's `use()`, which keeps its answer.
 - A query or a view is sent again each time it is awaited. A task sends its requests once, however many times it is awaited.
+- A wrong query rejects once it is awaited, and nothing is sent: `select()`, `where()` and the others never throw. `toApicalypse()` and `defineView()`, which give no promise, throw at once.
 - `execute()` always sends, and takes the request options (`signal`, `priority`, `batch`).
 - Every query, view and task goes in `batch()`.
 - `iterate()`, `sync()` and `popularitySnapshot()` are read with `for await`, and take the request options among their own.

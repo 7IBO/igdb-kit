@@ -131,9 +131,9 @@ describe("linkedBy()", () => {
   test("rejects fields that do not point to games, and games queries without it in a view", () => {
     const igdb = testClient(fakeIgdb(tables).fetch);
     // @ts-expect-error platforms are not games
-    expect(() => igdb.games.linkedBy("platforms")).toThrow(/points to games/);
+    expect(() => igdb.games.linkedBy("platforms").toApicalypse()).toThrow(/points to games/);
     // @ts-expect-error parent points to companies
-    expect(() => igdb.companies.linkedBy("parent")).toThrow(QueryError);
+    expect(() => igdb.companies.linkedBy("parent").toApicalypse()).toThrow(QueryError);
     expect(() => igdb.defineView("games", { with: { e: igdb.games.select("name") } })).toThrow(
       /does not point to games: name the field with linkedBy\(\)/,
     );

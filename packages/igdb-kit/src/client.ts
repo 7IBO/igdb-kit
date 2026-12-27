@@ -450,7 +450,7 @@ export function makeClient(
     defineView: (endpoint: string, definition: { select?: readonly string[]; with?: ViewLinks }) => {
       if (endpoint !== "games") throw new QueryError(`Views are defined on games, not ${endpoint}`);
       const games = (client.games as GamesQuery).select(...((definition.select ?? []) as never[]));
-      return new View(games, definition.with ?? {});
+      return new View(games.checked(), definition.with ?? {});
     },
     expand: (rows: readonly object[], key: never, target: never) =>
       later(runner, "expand", [rows, key, target], ({ expand }, execute, rows, key, target) =>

@@ -43,7 +43,8 @@ export class View<R, W extends ViewLinks> implements Promise<ViewRow<R, W>[]> {
           `View key "${key}": ${link.endpoint} does not point to games: name the field with linkedBy()`,
         );
       }
-      if (link.state.search !== undefined || link.state.offset !== undefined) {
+      const { search, offset } = link.checked().state;
+      if (search !== undefined || offset !== undefined) {
         throw new QueryError(`View key "${key}": a linked query cannot use search or offset`);
       }
     }
@@ -169,8 +170,9 @@ export class View<R, W extends ViewLinks> implements Promise<ViewRow<R, W>[]> {
   /** The games with these ids and their linked rows, all sent together. */
   private async readIds(ids: readonly number[], options: ExecuteOptions): Promise<ViewRow<R, W>[]> {
     const batched = { ...options, batch: true };
+    const base = this.base.checked(); // before the linked queries go out
     const [games, linked] = await Promise.all([
-      this.base.findByIds(ids).execute(batched),
+      base.findByIds(ids).execute(batched),
       this.load(ids, batched),
     ]);
     return this.attach(games, linked);
