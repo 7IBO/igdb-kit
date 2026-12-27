@@ -4,20 +4,30 @@
 //   TWITCH_CLIENT_ID=… TWITCH_CLIENT_SECRET=… bun scripts/compared.ts
 //
 // Each package comes from npm, at the version of scripts/compared/packages.ts,
-// in a folder of its own and without its install scripts. Each code runs as the
-// page writes it, in a process that has no key and reads nothing outside that
-// folder: a relay on this machine holds the key, and counts what reaches IGDB.
-// The tables are then written in the page, and lib/compared.test.ts names what
-// the sentences of both pages say otherwise.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+// in a folder of its own and without its install scripts; igdb-kit from KIT,
+// the package of a version that npm does not have yet, when it is set. Each
+// code runs as the page writes it, in a process that has no key and reads
+// nothing outside that folder: a relay on this machine holds the key, and
+// counts what reaches IGDB. The tables are then written in the page, and
+// lib/compared.test.ts names what the sentences of both pages say otherwise.
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 
 import { guideFile, guideText } from "../lib/guides.ts";
 import { MISTAKES, markOf, PACKAGES, type Package } from "./compared/packages.ts";
-import { type Measured, needsOf, type Ran, type Range, written } from "./compared/tables.ts";
-import { HOOK, openRelay, settings } from "./relay.ts";
+import {
+  idsOf,
+  type Measured,
+  needsOf,
+  type Ran,
+  type Range,
+  type Share,
+  written,
+} from "./compared/tables.ts";
+import { APART, DRAWN, GAMES, OWN, plainly, stepsOf, TYPED } from "./compared/typed.ts";
+import { HOOK, kitFrom, openRelay, settings } from "./relay.ts";
 
 const relay = await openRelay();
 const { ask } = relay;
@@ -37,7 +47,8 @@ async function run(way: string, command: string[], { env, ends = [0] }: Running 
     cwd: folder(way),
     env: env ?? { PATH: process.env.PATH },
     stderr: "pipe",
-    timeout: 120_000,
+    // The searches of one way take over a minute, more when IGDB is slow.
+    timeout: 600_000,
   });
   const [out, wrong, end] = await Promise.all([
     new Response(child.stdout).text(),
@@ -53,9 +64,16 @@ await Promise.all(
     mkdirSync(folder(way));
     writeFileSync(path.join(folder(way), "package.json"), '{ "private": true, "type": "module" }');
     const quiet = ["--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error"];
+    const { version } = PACKAGES[way] ?? {};
+    if (!version) return;
+    const npm = `${way}@${version}`;
     // npm takes this machine's own settings, a proxy or a certificate, and not the key.
-    if (PACKAGES[way])
-      await run(way, ["npm", "install", ...quiet, `${way}@${PACKAGES[way].version}`], { env: settings });
+    const from = way === "igdb-kit" ? kitFrom(npm) : npm;
+    await run(way, ["npm", "install", ...quiet, from], { env: settings });
+    const manifest = path.join(folder(way), "node_modules", way, "package.json");
+    const { version: got } = JSON.parse(readFileSync(manifest, "utf8")) as { version: string };
+    if (got !== version)
+      throw new Error(`${from} is ${way} ${got}: scripts/compared/packages.ts says ${version}`);
   }),
 );
 
@@ -66,6 +84,19 @@ const known = await ask(
 );
 const twenty = (await known.json()) as { id: number; cover: { image_id: string } }[];
 const ids = twenty.map((game) => game.id);
+/** What a search box is asked when someone looks for each of them. */
+const typed = ids.map((id) => {
+  const text = TYPED[id];
+  if (!text)
+    throw new Error(`scripts/compared/typed.ts does not say what people type to find the game ${id}`);
+  return { id, text, steps: stepsOf(text) };
+});
+/** The names of the hundred best known, each typed whole. */
+const best = await ask("games", `fields name; where ${GAMES}; sort total_rating_count desc; limit 100;`);
+const hundred = ((await best.json()) as { name: string }[]).map(({ name }) => name);
+const texts = [
+  ...new Set([...typed.flatMap(({ steps }) => steps), ...stepsOf(DRAWN), ...hundred.map(plainly)]),
+];
 
 /** Whether the last run may have sent more than IGDB takes. */
 let burst = true;
@@ -79,7 +110,11 @@ type Told = {
   /** Whether each of the twenty came. */
   covers?: boolean[];
   calls?: number[];
+  /** What a search box lists for each of the texts, and how long each took. */
+  lists?: Listed[][];
+  took?: number[];
 };
+type Listed = { id: number; name?: string; cover?: string };
 /** `refused` are the answers that a figure counts: any other one stops the script, or it would count as a cover less. */
 async function tell(way: string, code: string, refused = [429], again = 3): Promise<Told> {
   // After three seconds of rest IGDB takes as many requests at once as after ten.
@@ -130,9 +165,10 @@ const spread = (runs: Told[], count: (told: Told) => number): Range => {
 const requests = (told: Told) => told.seen.length;
 
 /** The mistakes that TypeScript underlines, by their place, with its words. */
-async function underlined(way: string, { open, rows, mistakes }: Package) {
-  const first = `${open}\n${rows}\n`.split("\n").length;
-  writeFileSync(path.join(folder(way), "mistakes.ts"), [open, rows, ...mistakes].join("\n"));
+async function underlined(way: string, { open, rows, several = "", mistakes }: Package) {
+  const right = [open, rows, `${several};`].join("\n");
+  const first = right.split("\n").length + 1;
+  writeFileSync(path.join(folder(way), "mistakes.ts"), [right, ...mistakes].join("\n"));
   const compilerOptions = {
     strict: true,
     noEmit: true,
@@ -161,12 +197,25 @@ const types = await Promise.all(
 );
 const editor = types[0]?.[1];
 
-/** The client and what it brings, bundled for Node.js and compressed, in KB. */
-async function weigh(way: string, { open }: Package) {
+/**
+ * What a code brings of its package, and of those that come with it, bundled and compressed, in KB:
+ * the files that load at once, not those that wait for their first use.
+ */
+async function weigh(way: string, code: string, target: "node" | "browser" = "node") {
   const file = path.join(folder(way), "weigh.ts");
-  writeFileSync(file, `${open}\nexport { igdb };`);
-  const { outputs } = await Bun.build({ entrypoints: [file], minify: true, target: "node" });
-  return Math.round(gzipSync((await outputs[0]?.text()) ?? "").length / 1_000);
+  writeFileSync(file, code);
+  const { outputs } = await Bun.build({ entrypoints: [file], minify: true, splitting: true, target });
+  const written = new Map(outputs.map((output) => [path.basename(output.path), output]));
+  const first = new Map<string, number>();
+  const load = async (name: string) => {
+    const text = await written.get(name)?.text();
+    if (text === undefined || first.has(name)) return;
+    first.set(name, gzipSync(text).length);
+    for (const { path: to, kind } of new Bun.Transpiler({ loader: "js" }).scanImports(text))
+      if (kind === "import-statement") await load(path.basename(to));
+  };
+  for (const { kind, path: at } of outputs) if (kind === "entry-point") await load(path.basename(at));
+  return Math.round([...first.values()].reduce((sum, size) => sum + size, 0) / 100) / 10;
 }
 
 /** What a package says of its mistakes when they run all the same, as in JavaScript, and the requests they send. */
@@ -224,6 +273,70 @@ async function covers(way: string, code: string) {
   };
 }
 
+/** Where a search box puts the games that people look for: `lists` is what this way gives for each of the texts. */
+function placed(way: string, lists: Listed[][]): Pick<Measured, "short" | "whole" | "listed" | "drawn"> {
+  const given = (text: string) => lists[texts.indexOf(text)] ?? [];
+  const first = (names: string[], right: (top: Listed, i: number) => boolean): Share => {
+    const missed = names.filter((name, i) => {
+      const [top] = given(plainly(name));
+      if (top && right(top, i)) return false;
+      console.warn(`${way}: “${name}” gives ${top?.name ?? "nothing"} first`);
+      return true;
+    });
+    return [names.length - missed.length, names.length];
+  };
+  const steps = typed.flatMap(({ id, steps }) =>
+    steps.map((text) => given(text).some((game) => game.id === id)),
+  );
+  return {
+    short: first(
+      typed.map(({ text }) => text),
+      (top, i) => top.id === ids[i],
+    ),
+    // Two games can have one name, such as a remake and its first version.
+    whole: first(hundred, (top, i) => plainly(top.name ?? "") === plainly(hundred[i] ?? "")),
+    listed: [steps.filter(Boolean).length, steps.length],
+    drawn: stepsOf(DRAWN).map((text) => {
+      const [{ name, cover } = {} as Listed] = given(text);
+      return { typed: text, name, cover };
+    }),
+  };
+}
+/** IGDB takes four requests a second: one text at a time, and no faster. */
+const PACE = 260;
+async function searches(way: string, code: string): Promise<Measured> {
+  const {
+    lists = [],
+    calls = [],
+    took = [],
+  } = await tell(
+    way,
+    `${code}
+told.lists = [];
+told.calls = [];
+told.took = [];
+for (const text of ${JSON.stringify([...texts, ...APART])}) {
+  const at = performance.now();
+  const listed = search(text).finally(() => told.took.push(performance.now() - at));
+  const [rows] = await Promise.all([listed, new Promise((done) => setTimeout(done, ${PACE}))]);
+  told.lists.push(rows.map(({ id, name, ...row }) => ({ id, name, cover: (row.game ?? row).cover?.image_id })));
+  told.calls.push(await seen());
+}`,
+    [],
+  );
+  const usual = calls.slice(0, texts.length);
+  return {
+    requests: [Math.min(...usual), Math.max(...usual)],
+    ...placed(way, lists),
+    ms: Math.round(middle(took.slice(0, texts.length))),
+    apart: Object.fromEntries(
+      APART.map((text, i) => {
+        const [requests = 0, listed = []] = [calls[texts.length + i], lists[texts.length + i]];
+        return [text, { requests, names: listed.map(({ name = "" }) => name) }];
+      }),
+    ),
+  };
+}
 const needs: Record<string, Record<string, Measured>> = {};
 const received: Record<string, Awaited<ReturnType<typeof covers>>> = {};
 const page = needsOf(await guideText("compared"));
@@ -238,6 +351,9 @@ for (const { need, ways } of page) {
       const { calls: apart = [] } = await tell(name, `${code}\n${calls}`);
       const { seen: both } = await tell(name, `${code}\nawait Promise.all([genres(), genres()]);`);
       needs[need][name] = { calls: [apart[0] ?? 0, apart[1] ?? 0, both.length] };
+    } else if (/const search =|function search/.test(code)) {
+      needs[need][name] = await searches(name, code);
+      if (name === ways.at(-1)?.name) needs[need][OWN.name] = await searches("fetch", OWN.code);
     } else {
       const runs: Told[] = [];
       for (let i = 0; i < 5; i++)
@@ -245,7 +361,7 @@ for (const { need, ways } of page) {
       for (const { rows } of runs) same.add(JSON.stringify(rows));
       // IGDB answers one same query in 140 or 230 ms, whoever asks: the rest is the code's.
       const adds = Math.round(middle(runs.map(({ ms, waited }) => ms - waited)));
-      needs[need][name] = { requests: spread(runs, requests), adds };
+      needs[need][name] = { requests: spread(runs, requests), adds, ids: idsOf(code) };
     }
   }
   if (same.size > 1)
@@ -270,8 +386,13 @@ const record = {
   times: TIMES,
   /** The covers of the twenty games, by the ids of their pictures. */
   twenty: twenty.map(({ cover }) => cover.image_id),
+  typed: typed.map(({ text }) => text),
   needs: Object.fromEntries(
-    page.map((need) => [need.need, { codes: need.ways.map(({ code }) => code), runs: needs[need.need] }]),
+    page.map(({ need, ways }) => {
+      const runs = needs[need] ?? {};
+      const codes = Object.keys(runs).map((name) => ways.find((way) => way.name === name)?.code ?? OWN.code);
+      return [need, { codes, runs }];
+    }),
   ),
   packages: Object.fromEntries(
     await Promise.all(
@@ -288,7 +409,7 @@ const record = {
           version,
           released: npm.time[version]?.slice(0, 10),
           underlined: [...found.keys()].toSorted((a, b) => a - b),
-          weight: await weigh(way, uses),
+          weight: Math.round(await weigh(way, `${uses.open}\nexport { igdb };`)),
           ...received[way],
           missing: undefined,
         };
@@ -296,6 +417,12 @@ const record = {
       }),
     ),
   ),
+  loads: {
+    client: await weigh("igdb-kit", 'export { createIGDB } from "igdb-kit";', "browser"),
+    browser: await weigh("igdb-kit", 'export { createIGDB } from "igdb-kit/browser";', "browser"),
+    imageUrl: await weigh("igdb-kit", 'export { imageUrl } from "igdb-kit";', "browser"),
+    game: await weigh("igdb-kit", 'export * from "igdb-kit/game";', "browser"),
+  },
   mistakes: markOf(MISTAKES),
   thirteen,
   /** What igdb-api-node says of the first. */

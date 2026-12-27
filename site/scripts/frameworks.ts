@@ -18,6 +18,7 @@ import path from "node:path";
 import { chromium } from "playwright";
 
 import { guideFile, guideText } from "../lib/guides.ts";
+import { PACKAGES } from "./compared/packages.ts";
 import {
   APPS,
   type App,
@@ -29,7 +30,7 @@ import {
   type Ran,
   written,
 } from "./frameworks/apps.ts";
-import { HOOK, openRelay, settings } from "./relay.ts";
+import { HOOK, kitFrom, openRelay, settings } from "./relay.ts";
 
 const GAME = { slug: "the-witcher-3-wild-hunt", name: "The Witcher 3: Wild Hunt" };
 /** Ten visitors who come together, each for another game. */
@@ -210,6 +211,8 @@ async function visit(
   }
 }
 
+/** The igdb-kit that the docs tell of, the same as in the comparison. */
+const kit = PACKAGES["igdb-kit"]?.version;
 for (const [name, app] of Object.entries(APPS)) {
   if (names.length && !names.includes(name)) continue;
   const dir = path.join(at, name);
@@ -225,7 +228,12 @@ for (const [name, app] of Object.entries(APPS)) {
     writeFileSync(path.join(dir, file), text);
   }
   const quiet = "--ignore-scripts --no-audit --no-fund --loglevel=error";
-  await run(dir, `npm install ${quiet} igdb-kit ${app.packages.join(" ")}`, settings);
+  const from = kitFrom(`igdb-kit@${kit}`);
+  await run(dir, `npm install ${quiet} "${from}" ${app.packages.join(" ")}`, settings);
+  const version = (of = "") =>
+    JSON.parse(readFileSync(path.join(dir, "node_modules", of, "package.json"), "utf8")).version;
+  if (version("igdb-kit") !== kit)
+    throw new Error(`${from} is ${version("igdb-kit")}: scripts/compared/packages.ts says ${kit}`);
   await run(dir, app.types, known(dir));
   await visit(app, dir, app.dev, {}, HERE, app.inBrowser?.port);
   if (app.build) {
@@ -242,12 +250,10 @@ for (const [name, app] of Object.entries(APPS)) {
   const lines = keyed(env, HOST.id, HOST.secret).trim().split("\n");
   await visit(app, dir, app.start, Object.fromEntries(lines.map((line) => line.split("="))), HOST);
 
-  const version = (of = "") =>
-    JSON.parse(readFileSync(path.join(dir, "node_modules", of, "package.json"), "utf8")).version;
   const ran = {
     on: new Date().toISOString().slice(0, 10),
     version: version(app.packages[0]),
-    kit: version("igdb-kit"),
+    kit,
     mark: markOfApp(md, app),
   };
   console.log(name, ran);

@@ -30,7 +30,7 @@ IGDB's own `search` waits for whole words, mixes mods and DLCs with the games, a
 
 - **A word can be unfinished**: “cyberpu” finds Cyberpunk 2077. A number reads both ways, as in “gta 5” and “witcher3”, and an accent can be left out. A typo finds nothing.
 - **The games people look for come first**: how well a name answers the text and how known the game is count together. “souls” gives Dark Souls III before the games called Souls.
-- **Mods, DLCs and editions are left out.** Expansions stay, such as Blood and Wine. `gameTypes` and `includeEditions` change that.
+- **Mods, DLCs, bundles and editions are left out.** Expansions stay, such as Blood and Wine. `gameTypes` and `includeEditions` change that.
 - **Titles in other languages count.** “Pokémon Épée” finds Pokémon Sword: the hit has `matched: "alternative_name"`, and the title it was found by in `alternative_name`.
 
 To search one platform only, filter the games as in a query:

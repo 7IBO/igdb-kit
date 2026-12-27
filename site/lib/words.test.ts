@@ -7,7 +7,10 @@ import { exported } from "./written";
 
 /** One word for one thing, IGDB's or the code's: these are the others. */
 const REFUSED: [RegExp, use: string][] = [
-  [/\breference tables?\b|\bIGDB's (short |fixed )?tables?\b|\b\d+ tables\b/i, "endpoint, or fixed values"],
+  [
+    /\breference tables?\b|\bIGDB's (short |fixed )?tables?\b|\b(\d+|two|three|four|five|six) tables\b/i,
+    "endpoint, or fixed values",
+  ],
   [/\bentit(y|ies)\b(?! types?\b)/i, "row"],
   [
     /\b(two|one|another|the same) links?\b(?! for\b)|\blinks? (away|to (games|another (table|endpoint)))\b/i,

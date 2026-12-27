@@ -103,6 +103,14 @@
 .prose .tw.fig table {
   font-variant-numeric: tabular-nums;
 }
+/* What a figure counts is longer than the figure: its name wraps, and ends on it. */
+.prose .tw.fig th {
+  white-space: normal;
+  vertical-align: bottom;
+}
+.prose .tw.fig td {
+  white-space: nowrap;
+}
 @media (max-width: 640px) {
   /* A table of a guide stacks on a phone: each row a block, each cell beside
      the name of its column, so nothing scrolls sideways. Over the cell, the
@@ -147,12 +155,6 @@
   /* Figures stay a table: they are short, and compared at a glance. */
   .prose .tw.fig :is(th, td):not(:last-child) {
     padding-right: 6px;
-  }
-  .prose .tw.fig th {
-    white-space: normal;
-  }
-  .prose .tw.fig td {
-    white-space: nowrap;
   }
 }
 @media (max-width: 760px) {

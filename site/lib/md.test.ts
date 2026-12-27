@@ -88,6 +88,8 @@ test("figures under names stay a table on a phone, words do not", async () => {
   const table = (cell: string) =>
     render(`| | Requests | Covers |\n|---|---|---|\n| **fetch** | 20 | ${cell} |`);
   expect(await table("13 to 14")).toStartWith('<div class="tw fig"');
+  // As a reader counts: the apostrophe is one character.
+  expect(await table("IGDB's search")).toStartWith('<div class="tw fig"');
   expect(await table("Fourteen of the twenty")).toStartWith('<div class="tw"');
 });
 

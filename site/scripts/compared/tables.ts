@@ -29,24 +29,39 @@ export const rowsOf = (md: string) =>
 
 /** The least and the most of several runs. */
 export type Range = [least: number, most: number];
+/** How many of all of them. */
+export type Share = [had: number, of: number];
 /** What a code sent and gave, once run. */
 export type Measured = {
   requests?: Range;
   refused?: Range;
   covers?: Range;
+  /** How long the twenty covers took, or one search, in the middle one of the runs. */
   ms?: number;
   /** What the code adds to the time that IGDB takes over its one request, in ms. */
   adds?: number;
+  /** The ids of IGDB's tables that the code writes as numbers. */
+  ids?: number;
   /** The requests of a first call, of the same call again, and of two at once. */
   calls?: [number, number, number];
   /** Of the twenty covers, those that did not come in the middle run, by the ids of their pictures. */
   missing?: string[];
+  /** Of the short names typed in a search box, those that put their game first, then the same of whole names. */
+  short?: Share;
+  whole?: Share;
+  /** Of all the steps of the short ones, those whose list holds the game. */
+  listed?: Share;
+  /** The first game listed at each step of one of them. No name where the list is empty. */
+  drawn?: { typed: string; name?: string; cover?: string }[];
+  /** The games listed for the texts that the page names, and the requests that each took. */
+  apart?: Record<string, { requests: number; names: string[] }>;
 };
 /** What data/compared.json keeps of a package. */
 export type Tried = {
   mark: string;
   version: string;
-  released: string;
+  /** Unknown for a version that npm does not have yet. */
+  released?: string;
   /** The mistakes that the editor underlines, by their place. */
   underlined: number[];
   /** In KB. */
@@ -60,51 +75,60 @@ export type Ran = {
   /** How many times each code asked for the twenty covers. */
   times: number;
   twenty: string[];
+  /** What is typed to find each of the twenty: a short name, letter by letter. */
+  typed: string[];
   needs: Record<string, { codes: string[]; runs: Record<string, Measured> }>;
   packages: Record<string, Tried>;
+  /**
+   * What igdb-kit adds to a page before its first query, in KB: the client of `igdb-kit`, that of
+   * `igdb-kit/browser`, `imageUrl()` alone, and `igdb-kit/game` whole.
+   */
+  loads: { client: number; browser: number; imageUrl: number; game: number };
 };
 
+/** A figure stays on the line of its unit. */
+const seconds = (ms: number, digits: number) => `${(ms / 1_000).toFixed(digits)}\u00a0s`;
 const range = ([least, most]: Range) => (least === most ? `${least}` : `${least} to ${most}`);
 const sent = (n: number) => (n ? `${n} request${n > 1 ? "s" : ""}` : "none");
+/** 100% is every one of them. */
+const percent = ([had, of]: Share) => `${had < of ? Math.min(99, Math.round((100 * had) / of)) : 100}%`;
 /** The lines of a code, the empty ones left out. */
 export const linesOf = (code: string) => code.split("\n").filter((line) => line.trim()).length;
-/** The ids a code writes as numbers, in a list. */
-const ids = (code: string) =>
+/** The ids a code writes as numbers, in a list: whoever writes it looks them up in IGDB's tables. */
+export const idsOf = (code: string) =>
   [...code.matchAll(/= \(([\d,]+)\)/g)].flatMap(([, list = ""]) => list.split(",")).length;
 
-/** The table under a need, as its codes and their runs say it: a line for each way. */
-export function figures({ ways }: Need, runs: Record<string, Measured>): string[][] {
-  const looked = ways.some(({ code }) => ids(code));
-  const lines = ways.map(({ name, code }) => {
-    const { requests, refused, covers, calls = [] } = runs[name] ?? {};
+/** The table under a need: a line for each way that ran, with what was counted. */
+export function figures(runs: Record<string, Measured> = {}): string[][] {
+  const lines = Object.entries(runs).map(([name, ran]) => {
+    const { requests, refused, covers, calls = [], listed, ms = 0, ids } = ran;
     return {
       "": `**${name}**`,
-      ...(requests && { Requests: range(requests) }),
+      // Those of a search box, and the names it puts first, are the same each way: the page says them in words.
+      ...(requests && !listed && { Requests: range(requests) }),
       ...(refused && { Refused: range(refused) }),
       ...(covers && { Covers: range(covers) }),
       ...Object.fromEntries(calls.map((n, i) => [["First call", "Second call", "Two at once"][i], sent(n)])),
-      ...(looked ? { "Ids to look up": `${ids(code)}` } : {}),
+      ...(listed && { "In the list, at each letter": percent(listed), "One search": seconds(ms, 2) }),
+      ...(ids !== undefined && { "Ids to look up": `${ids}` }),
     };
   });
   return [Object.keys(lines[0] ?? {}), ...lines.map((line) => Object.values(line))];
 }
 
+const MONTH = { month: "short", year: "numeric", timeZone: "UTC" } as const;
 /** The packages of npm, as the comparison page's last table says them, the most mistakes underlined first. */
 export const packageRows = (packages: Ran["packages"]) =>
   Object.entries(packages)
     .toSorted(([, a], [, b]) => b.underlined.length - a.underlined.length)
     .map(([name, { version, released, underlined, covers, requests, ms, weight }]) => {
-      const month = new Date(released).toLocaleDateString("en-US", {
-        month: "short",
-        year: "numeric",
-        timeZone: "UTC",
-      });
+      const month = released && new Date(released).toLocaleDateString("en-US", MONTH);
       return [
         name === "igdb-kit" ? name : `[${name}](https://www.npmjs.com/package/${name})`,
         // A month and its year stay on one line, as a number and its unit.
-        `${version}, ${month.replace(" ", "\u00a0")}`,
+        [version, month?.replace(" ", "\u00a0")].filter(Boolean).join(", "),
         `${underlined.length} of 13`,
-        `${range(covers)}, with ${range(requests)} requests in ${(ms / 1_000).toFixed(1)}\u00a0s`,
+        `${range(covers)}, with ${range(requests)} request${requests[1] > 1 ? "s" : ""} in ${seconds(ms, 1)}`,
         `${weight}\u00a0KB`,
       ];
     });
@@ -115,7 +139,7 @@ export const dayOf = ({ on }: Pick<Ran, "on">) =>
 
 /** A page with the day of the run, and its tables of figures. */
 export function written(md: string, ran: Ran) {
-  const needs = new Map(needsOf(md).map((need) => [need.need, need]));
+  const needs = new Set(needsOf(md).map(({ need }) => need));
   const table = (part: string, rows: string[][]) =>
     part.replace(TABLE, (_, head: string) => {
       const line = (cells: string[]) => `|${cells.map((c) => (c ? ` ${c} ` : " ")).join("|")}|\n`;
@@ -126,8 +150,7 @@ export function written(md: string, ran: Ran) {
     .split(/^(?=## )/m)
     .map((part) => {
       const title = /^## (.*)/.exec(part)?.[1] ?? "";
-      const need = needs.get(title);
-      if (need) return table(part, figures(need, ran.needs[title]?.runs ?? {}).slice(1));
+      if (needs.has(title)) return table(part, figures(ran.needs[title]?.runs).slice(1));
       return title === "The other packages" ? table(part, packageRows(ran.packages)) : part;
     })
     .join("");

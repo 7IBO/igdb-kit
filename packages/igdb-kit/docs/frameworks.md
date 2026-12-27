@@ -1,6 +1,6 @@
 # Frameworks
 
-The query is the same in every framework. What changes is where the key is read, and which file asks IGDB. Start from your framework's own starter, or from an empty folder with Hono and Express, and add the files below. Each app was run with them, in development and once built, on 25 December 2026. [Next.js](nextjs.md) has a guide of its own.
+The query is the same in every framework. What changes is where the key is read, and which file asks IGDB. Start from your framework's own starter, or from an empty folder with Hono and Express, and add the files below. Each app was run with them, in development and once built, on 27 December 2026. [Next.js](nextjs.md) has a guide of its own.
 
 | Framework | Key read from | IGDB asked in |
 |---|---|---|
@@ -40,7 +40,7 @@ export async function getGame(slug: string) {
   const game = await igdb.games
     .select("name", "summary", "cover.image_id")
     .where((g) => g.slug.eq(slug))
-    .cache(24 * 3600_000) // a day, in milliseconds
+    .cache() // for a day
     .first();
   return game && { ...game, cover: imageUrl(game.cover?.image_id, "cover_big") };
 }
@@ -282,7 +282,7 @@ export async function getGame(igdb: ReturnType<typeof openIGDB>, slug: string) {
   const game = await igdb.games
     .select("name", "summary", "cover.image_id")
     .where((g) => g.slug.eq(slug))
-    .cache(24 * 3600_000) // a day, in milliseconds
+    .cache() // for a day
     .first();
   return game && { ...game, cover: imageUrl(game.cover?.image_id, "cover_big") };
 }
@@ -352,7 +352,8 @@ A component then writes its query as on the server, with the same types. [TanSta
 ```tsx
 // src/game.tsx
 import { useQuery } from "@tanstack/react-query";
-import { createIGDB, imageUrl } from "igdb-kit";
+import { imageUrl } from "igdb-kit";
+import { createIGDB } from "igdb-kit/browser";
 
 const igdb = createIGDB({ proxyUrl: "/api/igdb" });
 
