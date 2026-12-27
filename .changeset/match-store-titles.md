@@ -12,4 +12,4 @@ A title takes one request, and a second one when no game reaches 0.9. A `where` 
 
 Breaking changes:
 
-- Once a game reaches 0.9, only the games with that very title come: `match("Hitman")` gives the two called Hitman, where it gave five. To let a person choose, use `searchAll()`; for the editions of a game, `family()`.
+- Once a game reaches 0.9, only the games with that very title come: `match({ name: "Hitman" })` gives the two called Hitman, where it gave five. To let a person choose, use `searchAll()`; for the editions of a game, ask `family()`.

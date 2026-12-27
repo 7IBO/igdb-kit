@@ -572,7 +572,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * (`involved_companies.company.name`) can take IGDB 27 seconds, after which it gives up: look the
    * id up first, as `named()` and `developedBy()` do.
    *
-   * IGDB refuses three filters in every form, so they throw a `QueryError` before the request: a
+   * IGDB refuses three filters in every form, so igdb-kit refuses them before the request: a
    * decimal, on the ratings too (`g.rating.gte(89.5)`: filter on 89, then compare the rows);
    * `popularity_primitives.value`, but for `isNull()` and `notNull()`; a part of a `checksum`.
    *
@@ -1001,7 +1001,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * }
    * ```
    *
-   * Rows come in the order of their id, and any other `sort()` throws: sort them once read. A page
+   * Rows come in the order of their id, and any other `sort()` is refused: sort them once read. A page
    * IGDB finds too heavy, or too long to build, is asked again at half its size.
    */
   async *iterate(
@@ -1258,7 +1258,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * ```
    *
    * The query's fields and `where` apply to the games, its `limit` (10 by default) and `offset`
-   * pick the page of the ranking, and `sort` throws.
+   * pick the page of the ranking, and `sort` is refused.
    *
    * How it reads: the 500 most popular games first, which are enough for most pages, in two
    * requests. Otherwise the next ones, several pages at once, until enough games match or `maxRows`
@@ -1299,7 +1299,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * Each type is scaled by its top value before it is weighted. A game without a row in a type
    * counts for 0 there, and has `null` in `values`. A negative weight lowers a score. The query's
    * fields and `where` apply to the games, its `limit` (10 by default) and `offset` pick the page,
-   * and `sort` throws.
+   * and `sort` is refused.
    *
    * How it reads: each round takes 500 rows per type with a positive weight, then the other types
    * and the games of the new ids, about two requests. It stops once no unread game can enter the
@@ -1336,7 +1336,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * A date IGDB knows only by its month, quarter or year (`Q4 2026`) has that `precision`, and is
    * included when its whole period is in the window: `match: "overlap"` takes every period that
    * overlaps it. The query's fields and `where` apply to the games; its `limit` and `offset`, when
-   * set, page the entries, and `sort` throws.
+   * set, page the entries, and `sort` is refused.
    *
    * How it reads: the release dates of the games that match are counted and come 500 at a time, each
    * with its game. Up to 500 dates, as for a month on PlayStation 5 or a year of one publisher, are
@@ -1361,7 +1361,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    *
    * Every game comes with the fields of this query, and the lists are in release order, undated
    * games last. A child has its `relation` to the game: `"dlc"`, `"expansion"`, `"mod"`... Null when
-   * the game does not exist. `where`, `search`, `sort`, `limit` and `offset` throw: the family is
+   * the game does not exist. `where`, `search`, `sort`, `limit` and `offset` are refused: the family is
    * read whole.
    *
    * It also finds what no field of the game lists: every game whose `parent_game` it is (mods,
@@ -1391,7 +1391,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * that also holds editions, packs and crossovers.
    *
    * Every game comes with the fields of this query, and undated games are last. `where`, `search`,
-   * `sort`, `limit` and `offset` throw.
+   * `sort`, `limit` and `offset` are refused.
    */
   series(collectionId: number, options: SeriesOptions = {}): Task<SeriesGame<R>[]> {
     return this.later("related", [collectionId, options], ({ seriesGames }, execute, id, options) =>
@@ -1417,7 +1417,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * `companies` then says which of them worked on each game.
    *
    * In release order, undated games last. Every game comes with the fields of this query; `where`,
-   * `search`, `sort`, `limit` and `offset` throw. A company that was renamed or merged
+   * `search`, `sort`, `limit` and `offset` are refused. A company that was renamed or merged
    * (`changed_company_id`) keeps its own games.
    */
   catalog(companyId: number, options: CatalogOptions = {}): Task<CatalogGame<R>[]> {
@@ -1450,7 +1450,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * most rated.
    *
    * The query's fields and `where` apply to the candidates and its `limit` (5 by default) caps
-   * them; `sort`, `search` and `offset` throw. One request for the games with this title, which other
+   * them; `sort`, `search` and `offset` are refused. One request for the games with this title, which other
    * titles asked for at the same time can share, and a second for those close to it when none scores
    * 0.9. One more when the query selects other fields than `name`, `game_type`, `version_parent`,
    * `first_release_date`, `platforms` and `total_rating_count`. A `where` that lists hundreds of ids,

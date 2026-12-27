@@ -126,7 +126,7 @@ export interface IGDBProxyClientOptions extends CommonClientOptions {
    * In a browser, instead of `clientId` and `clientSecret`: the URL of your proxy, made with
    * `igdbProxy()`, absolute or relative to the page (`/api/igdb`). A page starts with less code when
    * it imports `createIGDB()` from `igdb-kit/browser`. On a server, which has no page, a relative one
-   * throws at the first query.
+   * fails at the first query.
    */
   proxyUrl: string;
   clientId?: undefined;
@@ -307,7 +307,7 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    * `key` are read.
    *
    * A row that several others point to is the same object in each, and an id IGDB deleted is
-   * dropped. A key IGDB fills with values, not ids (`tags`, `hypes`, `first_release_date`), throws.
+   * dropped. A key IGDB fills with values, not ids (`tags`, `hypes`, `first_release_date`), is refused.
    * For a reference endpoint, `cache(ttlMs)` on `target` changes the day, and `cache(false)` reads
    * by id.
    */

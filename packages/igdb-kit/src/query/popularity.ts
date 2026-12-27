@@ -187,7 +187,7 @@ function ranking(
 
 /**
  * The page of games a ranking returns: the query's `limit` (default 10) and `offset`. The ranking
- * sets the order, so a `sort` throws.
+ * sets the order, so a `sort` is refused.
  */
 function rankingPage(
   { state }: Pick<GamesQuery<unknown>, "state">,
