@@ -6,9 +6,9 @@ import { sizeIn } from "@/lib/images";
 import { inTime, refuse, runClient } from "@/lib/kit-client";
 import { kitQuery } from "@/lib/kit-run";
 import { mainField, mainFields } from "@/lib/links";
-import { closest, inSlugs, MOST_NAMES, type Named } from "@/lib/names";
+import { closest, inSlugs, MOST_NAMES, type Named, SEARCHED, typedFirst } from "@/lib/names";
 import { allEndpoints, fieldOf, NAMED_TABLES } from "@/lib/schema";
-import { and, or, type StringFilter } from "../../../../packages/igdb-kit/src/index.ts";
+import { or } from "../../../../packages/igdb-kit/src/index.ts";
 
 /** As many as the card of an id shows. */
 const MOST_IDS = 30;
@@ -61,30 +61,34 @@ export async function GET(request: Request) {
       ...(isImage ? { size: sizeIn(r) } : {}),
     }));
   };
+  /** The games or the series that answer the text. */
+  const searched = async (kind: "game" | "collection") => {
+    const all = { gameTypes: "all", includeEditions: true } as const;
+    const hits = await igdb.searchAll(like, { kinds: [kind], limit: MOST_NAMES, ...all });
+    return typedFirst(
+      hits.map(({ id, name }) => ({ id, name })),
+      like,
+    );
+  };
+  /** The rows whose name holds the text, or their address, which has no accent. */
+  const held = async () => {
+    const slug = inSlugs(like);
+    const find = (op: "startsWith" | "contains") =>
+      igdb[endpoint as "companies"]
+        .select("name", "slug")
+        .where((r) => or(r.name[op](like), ...(slug ? [r.slug[op](slug)] : [])))
+        .limit(READ);
+    // Those that start with it are few, and come whole.
+    const rows = (await Promise.all([find("startsWith"), find("contains")])).flat();
+    const once = new Map(rows.map((r) => [r.id, r]));
+    const named = [...once.values()].filter((r): r is Named => Boolean(r.name));
+    return closest(named, like).slice(0, MOST_NAMES);
+  };
   return inTime(async () => {
     try {
-      if (!like) return Response.json(await byId(), { headers: KEEP });
-      const slugs = inSlugs(like);
-      /** The rows whose name starts with the text, or holds it, with its accents or without. */
-      const find = (op: "startsWith" | "contains", rated = false) => {
-        const has = (r: { name: StringFilter; slug: StringFilter }) =>
-          or(r.name[op](like), ...slugs.map((slug) => r.slug[op](slug)));
-        if (!rated) return igdb[endpoint as "companies"].select("name", "slug").where(has).limit(READ);
-        // Of the 351 titles that hold "zelda", the ones people rate come first.
-        return igdb.games
-          .select("name", "slug")
-          .where((g) => and(has(g), g.total_rating_count.notNull()))
-          .sort("total_rating_count", "desc")
-          .limit(READ);
-      };
-      const games = endpoint === "games";
-      let rows: Partial<Named>[] = (
-        await Promise.all([find("startsWith", games), find("contains", games)])
-      ).flat();
-      if (!rows.length && games) rows = await find("contains");
-      const once = new Map(rows.map((r) => [r.id, r]));
-      const named = [...once.values()].filter((r): r is Named => Boolean(r.name));
-      return Response.json(closest(named, like).slice(0, MOST_NAMES), { headers: KEEP });
+      const kind = SEARCHED.get(endpoint);
+      const rows = await (!like ? byId() : kind ? searched(kind) : held());
+      return Response.json(rows, { headers: KEEP });
     } catch {
       return refuse(502, "Not read", "IGDB did not answer.");
     }
