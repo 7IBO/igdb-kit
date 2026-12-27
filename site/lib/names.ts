@@ -1,20 +1,59 @@
 // The names of rows, asked of the docs server (app/api/names) and kept for
 // the page: an id already named is never asked again.
 import { readCreds } from "./creds";
+import { fold } from "./fold";
 import type { Size } from "./images";
 
-/** `size` comes with the rows of an image table: its width and height. */
-export type Named = { id: number; name: string; size?: Size };
+/** `size` comes with the rows of an image table: its width and height. `slug` with the names of a text. */
+export type Named = { id: number; name: string; slug?: string; size?: Size };
 
 /** Names sent for a text, the closest first. */
 export const MOST_NAMES = 30;
 
+/** Letters before IGDB is asked: two are in half the names. */
+export const ENOUGH = 3;
+
+/**
+ * The text as IGDB's address of a row holds it, with no accent nor
+ * punctuation: "pokemon" is in that of Pokémon, not in its name. IGDB writes
+ * an apostrophe or an "&" in two ways, assassins-creed or assassin-s-creed,
+ * and a reader may leave them out: "baldurs gate" is also baldur-s-gate.
+ */
+export function inSlugs(text: string): string[] {
+  const t = fold(text).replace(/[’`´]/g, "'");
+  // Letters an address has not: without them, the rest would be in too many.
+  if (/[^ -~]/.test(t)) return [];
+  const all = [" and ", " "].flatMap((and) => {
+    const words = (apostrophe: string) =>
+      t
+        .replaceAll("&", and)
+        .replaceAll("'", apostrophe)
+        .split(/[^a-z0-9]+/)
+        .filter(Boolean);
+    const typed = words("");
+    // Not the last word: "gas" would be in mega-soccer.
+    const parted = typed.map((w, i) => (i < typed.length - 1 ? w.replace(/(?<=..)s$|(?<=n)t$/, "-$&") : w));
+    return [typed, words(" "), parted].map((all) => all.join("-"));
+  });
+  return [...new Set(all)].filter((slug) => slug.replaceAll("-", "").length >= ENOUGH);
+}
+
+const NOWHERE = 4;
+/** Where a row's name holds the text: all of it, then its start, the start of a word, inside one. */
+function placeOf(text: string) {
+  const w = text.trim().toLowerCase();
+  const slugs = inSlugs(w);
+  const at = (n: string, part: string, gap: string) =>
+    n === part ? 0 : n.startsWith(part) ? 1 : n.includes(gap + part) ? 2 : n.includes(part) ? 3 : NOWHERE;
+  return (r: Named) =>
+    Math.min(at(r.name.toLowerCase(), w, " "), ...slugs.map((slug) => at(r.slug ?? "", slug, "-")));
+}
+
 /** Names that hold a text, the closest first: the exact one, those that start with it, a word that does. */
 export function closest(rows: Named[], text: string): Named[] {
-  const w = text.trim().toLowerCase();
-  const rank = (n: string) => (n === w ? 0 : n.startsWith(w) ? 1 : n.includes(` ${w}`) ? 2 : 3);
+  const place = placeOf(text);
   return rows
-    .map((r, i) => ({ r, i, n: rank(r.name.toLowerCase()) }))
+    .map((r, i) => ({ r, i, n: place(r) }))
     .sort((a, b) => a.n - b.n || a.i - b.i)
     .map((x) => x.r);
 }
@@ -73,11 +112,17 @@ export function within(
   answers: ReadonlyMap<string, Named[]>,
 ): Named[] | undefined {
   if (endpoint === "games") return undefined;
+  const slugs = inSlugs(text);
+  const place = placeOf(text);
   for (let n = text.length - 1; n > 0; n--) {
-    const rows = answers.get(`${endpoint}:${text.slice(0, n)}`);
-    if (rows && rows.length < MOST_NAMES)
+    const start = text.slice(0, n);
+    const rows = answers.get(`${endpoint}:${start}`);
+    if (!rows || rows.length >= MOST_NAMES) continue;
+    // "assassins c" is assassin-s-c too, which "assassins" did not ask for.
+    const asked = inSlugs(start);
+    if (slugs.every((slug) => asked.some((part) => slug.includes(part))))
       return closest(
-        rows.filter((r) => r.name.toLowerCase().includes(text)),
+        rows.filter((r) => place(r) < NOWHERE),
         text,
       );
   }

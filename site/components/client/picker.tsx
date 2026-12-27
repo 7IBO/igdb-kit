@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { fold } from "@/lib/fold";
-import { type Named, namesLike } from "@/lib/names";
+import { ENOUGH, type Named, namesLike } from "@/lib/names";
 import { labelKey, type RefRow, rowLabel } from "@/lib/tables";
 import { TokenField } from "./tokens";
 
@@ -133,9 +133,6 @@ export function RefPicker({
 
 /** Names proposed at once: past that, typing one more letter is faster than reading. */
 const LISTED = 30;
-
-/** Letters before IGDB is asked: two are in half the names. */
-const ENOUGH = 3;
 
 /**
  * Names of a table too large to ship (games, companies, series), proposed
