@@ -112,6 +112,7 @@ const targets: Record<string, string> = {
   involved_companies: "involved_companies",
   parent: "companies",
   character: "characters",
+  cover: "covers",
   theme: "themes",
   platform: "platforms",
   platforms: "platforms",

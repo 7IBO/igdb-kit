@@ -6,9 +6,9 @@ import { sizeIn } from "@/lib/images";
 import { inTime, refuse, runClient } from "@/lib/kit-client";
 import { kitQuery } from "@/lib/kit-run";
 import { mainField, mainFields } from "@/lib/links";
-import { closest, MOST_NAMES } from "@/lib/names";
-import type { Cond, QueryState } from "@/lib/query";
+import { closest, inSlugs, MOST_NAMES, type Named, SEARCHED, typedFirst } from "@/lib/names";
 import { allEndpoints, fieldOf, NAMED_TABLES } from "@/lib/schema";
+import { or } from "../../../../packages/igdb-kit/src/index.ts";
 
 /** As many as the card of an id shows. */
 const MOST_IDS = 30;
@@ -40,17 +40,20 @@ export async function GET(request: Request) {
   const isImage = main === "image_id";
   const igdb = runClient(request, {}, "names");
   if (igdb instanceof Response) return igdb;
-  const run = async (where: Omit<Cond, "id">[], limit: number, sort: QueryState["sort"] = null) => {
-    const state: QueryState = {
-      endpoint,
-      select: [main, ...(isImage ? ["width", "height"] : [])],
-      where: where.map((c, id) => ({ ...c, id })),
-      sort,
-      limit,
-      offset: 0,
-      returns: "list",
-    };
-    const rows = await kitQuery(igdb, state, (n) => fieldOf(endpoint, n));
+  const byId = async () => {
+    const rows = await kitQuery(
+      igdb,
+      {
+        endpoint,
+        select: [main, ...(isImage ? ["width", "height"] : [])],
+        where: [{ id: 0, field: "id", op: "in", values: ids }],
+        sort: null,
+        limit: ids.length,
+        offset: 0,
+        returns: "list",
+      },
+      (n) => fieldOf(endpoint, n),
+    );
     // A row with no name is still sent: one left out is one IGDB deleted.
     return (rows as { id: number }[]).map((r) => ({
       id: r.id,
@@ -58,29 +61,47 @@ export async function GET(request: Request) {
       ...(isImage ? { size: sizeIn(r) } : {}),
     }));
   };
+  const named = (rows: { id: number; name?: string }[]) => rows.filter((r): r is Named => Boolean(r.name));
+  /** The games or the series that answer the text, then those that hold it inside a word: "vania". */
+  const searched = async (kind: "game" | "collection") => {
+    const all = { gameTypes: "all", includeEditions: true } as const;
+    const hits = await igdb.searchAll(like, { kinds: [kind], limit: MOST_NAMES, ...all });
+    const holding = () =>
+      kind === "collection"
+        ? igdb.collections
+            .select("name")
+            .where((c) => c.name.contains(like))
+            .limit(READ)
+        : // Minecraft before the hundreds of games named after it.
+          igdb.games
+            .select("name")
+            .where((g) => g.name.contains(like))
+            .sort("total_rating_count", "desc")
+            .limit(READ);
+    const others = hits.length < MOST_NAMES ? await holding() : [];
+    const rows = new Map(
+      [...hits, ...closest(named(others), like)].map(({ id, name }) => [id, { id, name }]),
+    );
+    return typedFirst([...rows.values()], like).slice(0, MOST_NAMES);
+  };
+  /** The rows whose name holds the text, or their address, which has no accent. */
+  const held = async () => {
+    const slug = inSlugs(like);
+    const find = (op: "startsWith" | "contains") =>
+      igdb[endpoint as "companies"]
+        .select("name", "slug")
+        .where((r) => or(r.name[op](like), ...(slug ? [r.slug[op](slug)] : [])))
+        .limit(READ);
+    // Those that start with it are few, and come whole.
+    const rows = (await Promise.all([find("startsWith"), find("contains")])).flat();
+    const once = new Map(rows.map((r) => [r.id, r]));
+    return closest(named([...once.values()]), like).slice(0, MOST_NAMES);
+  };
   return inTime(async () => {
     try {
-      if (!like)
-        return Response.json(await run([{ field: "id", op: "in", values: ids }], ids.length), {
-          headers: KEEP,
-        });
-      const holds = { field: "name", op: "contains" as const, values: [like] };
-      const starts = { field: "name", op: "startsWith" as const, values: [like] };
-      // Of the 351 titles that hold "zelda", the ones people rate come first.
-      const [begin, hold] = await Promise.all(
-        [starts, holds].map((c) =>
-          endpoint === "games"
-            ? run([c, { field: "total_rating_count", op: "notNull", values: [] }], READ, {
-                field: "total_rating_count",
-                dir: "desc",
-              })
-            : run([c], READ),
-        ),
-      );
-      let rows = [...(begin ?? []), ...(hold ?? [])];
-      if (!rows.length && endpoint === "games") rows = await run([holds], READ);
-      const once = [...new Map(rows.map((r) => [r.id, r])).values()];
-      return Response.json(closest(once, like).slice(0, MOST_NAMES), { headers: KEEP });
+      const kind = SEARCHED.get(endpoint);
+      const rows = await (!like ? byId() : kind ? searched(kind) : held());
+      return Response.json(rows, { headers: KEEP });
     } catch {
       return refuse(502, "Not read", "IGDB did not answer.");
     }

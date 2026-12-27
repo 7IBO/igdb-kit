@@ -2,6 +2,7 @@
 // for, what it gives, what it compiles to and what a cache saves are what the
 // page says.
 import { expect, spyOn, test } from "bun:test";
+import ts from "typescript-5.9";
 import { memoryCache } from "../../packages/igdb-kit/src/index";
 import { codeErrors } from "../scripts/guide-app.ts";
 import { clientOn, codeOf, keyOf, kitScope, NAMES, pretend, run, triedOf } from "../scripts/hand-run.ts";
@@ -49,6 +50,15 @@ test("each example ran on IGDB as it is today, else: bun scripts/by-hand.ts", as
 
 test("each example has a tab beside igdb-kit's, but those that say why not", () => {
   expect(NAMES.filter((name) => !tabbed.includes(name)).toSorted()).toEqual(Object.keys(ALONE).toSorted());
+});
+
+test("a code by hand gives no more values than igdb-kit's", async () => {
+  // A line such as rows.sort(…), alone, would be one of them under Try it.
+  const values = (code: string) =>
+    ts.createSourceFile("x.ts", code, ts.ScriptTarget.Latest).statements.filter(ts.isExpressionStatement)
+      .length;
+  for (const name of handed)
+    expect([name, values(fetchOf(name)) <= Math.max(1, values(await codeOf(name)))]).toEqual([name, true]);
 });
 
 const text = (given: unknown) => JSON.stringify(plain(given) ?? null);
@@ -162,7 +172,8 @@ test("a code by hand that stops at 500 rows says so, where igdb-kit reads on", a
       await run(await codeOf(name), kitScope(clientOn(fetch)));
       return asked.length;
     };
-    const readsOn = fetchOf(name).includes("limit 500;") && (await sends("full")) > (await sends("one"));
+    const stops = fetchOf(name).includes("limit 500;") && !fetchOf(name).includes(" offset ");
+    const readsOn = stops && (await sends("full")) > (await sends("one"));
     const note = wayOf(name, "fetch")?.note ?? "";
     expect([name, note.includes("500") && /igdb-kit.* reads (on|the next)/.test(note)]).toEqual([
       name,
@@ -205,7 +216,7 @@ test("a code by hand never sends IGDB an empty list, or says that it is refused"
       expect([name, wayOf(name, "fetch")?.note]).toEqual([name, expect.stringContaining("an empty list")]);
   }
   // What is popular is never empty.
-  expect(alone).toEqual(["popular", "fn-GamesQuery.popular"]);
+  expect(alone).toEqual(["popular", "weighted", "fn-GamesQuery.popular", "fn-GamesQuery.weightedPopular"]);
 });
 
 test("what Copy takes of Apicalypse is a request IGDB reads, or refuses", async () => {

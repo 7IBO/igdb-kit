@@ -208,13 +208,24 @@
     "apart": true
   },
   "awaited": {
-    "key": "a793b7287293"
+    "key": "7395dec8fc1a",
+    "sent": [],
+    "apart": true
   },
   "weighted": {
-    "key": "d00b5fc4db94"
+    "key": "8188c1c3064b",
+    "sent": [],
+    "apart": true
   },
   "releases": {
-    "key": "b4ea6b2c66fc"
+    "key": "23af71e453a1",
+    "sent": [
+      {
+        "path": "release_dates",
+        "body": "fields date, date_format, human, game.name, game.slug, game.cover.image_id;\nwhere date >= 1798761600 & date < 1801440000 & date_format = (0,1) & status != (4,5) & game.hypes >= 5;\nsort date asc;\nlimit 500;"
+      }
+    ],
+    "apart": true
   },
   "time-to-beat": {
     "key": "ebcb0bf5a037",
@@ -972,15 +983,24 @@
     "apart": true
   },
   "fn-GamesQuery.popular": {
-    "key": "c49e59962472",
+    "key": "bd11ac7db904",
     "sent": [],
     "apart": true
   },
   "fn-GamesQuery.weightedPopular": {
-    "key": "e14dc9a39446"
+    "key": "3e6195e9d785",
+    "sent": [],
+    "apart": true
   },
   "fn-GamesQuery.releases": {
-    "key": "0e2e4ea20558"
+    "key": "f69b3a828208",
+    "sent": [
+      {
+        "path": "release_dates",
+        "body": "fields date, date_format, human, game.name;\nwhere date >= 1798761600 & date < 1801440000 & date_format = (0,1) & status != (4,5) & platform = 167 & game.game_type = (0,2,4,8,9,10,11) & game.version_parent = null & game.themes != (42) & (game.game_status = null | game.game_status != (5,6,7));\nsort date asc;\nlimit 500;"
+      }
+    ],
+    "apart": true
   },
   "fn-GamesQuery.family": {
     "key": "ab73f1090f8d",

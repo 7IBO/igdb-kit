@@ -2,6 +2,7 @@
 // one of them does must not take it from the others.
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { GET as health } from "../app/api/health/route";
+import { GET as readNames } from "../app/api/names/route";
 import { POST } from "../app/api/query/route";
 import { POST as runExample } from "../app/api/run/[demo]/route";
 import { pretend } from "../scripts/hand-run.ts";
@@ -109,7 +110,10 @@ test("the runs of a visitor are counted, and the refusal says when to come back"
     "40 runs in 10 minutes, the most on the docs key. The next one in 10 minutes, or now with your own key.",
   );
   expect(runClient(asked(ip, key("own")))).not.toBeInstanceOf(Response);
-  expect(runClient(asked(ip), {}, "names")).not.toBeInstanceOf(Response);
+  // The names of an answer are read all the same.
+  const headers = { "x-forwarded-for": ip };
+  const names = new Request("https://docs.test/api/names?endpoint=companies&ids=1", { headers });
+  expect((await readNames(names)).status).toBe(200);
 });
 
 test("another website's request runs nothing", async () => {

@@ -733,10 +733,20 @@ async function otherPages(browser: Browser, size: Size) {
   const place = await page.evaluate(() => scrollY);
   if (place !== 1500) problems.push(`${path} ${at}: Back leads to ${place}, not to the place it was left`);
   // Given up before its page comes, a result leaves nothing to the plain link that leads there.
+  // The page waits for that link: come before it, the link would only change the address.
   await page.goto(`${SITE}/guides/releases`, { waitUntil: "networkidle" });
+  let come = () => {};
+  const pressed = new Promise<void>((done) => {
+    come = done;
+  });
+  await page.route(/_rsc=/, async (r) => {
+    await pressed;
+    await r.continue();
+  });
   await choose("order and number", path + part);
   await page.keyboard.press("Escape");
   await press(path);
+  come();
   await title.waitFor();
   await page.waitForTimeout(300);
   if (await page.evaluate(() => scrollY)) problems.push(`${path} ${at}: opens on a result that was given up`);

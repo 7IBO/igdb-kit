@@ -25,14 +25,8 @@ export type Kept = {
 };
 export const KEPT = record as Record<string, Kept>;
 
-const DAY = "its requests hold the ids of the games of the day";
 /** The examples shown with igdb-kit alone, and why. Any other has a tab at least beside it. */
 export const ALONE: Record<string, string> = {
-  awaited: DAY,
-  weighted: DAY,
-  releases: DAY,
-  "fn-GamesQuery.releases": DAY,
-  "fn-GamesQuery.weightedPopular": DAY,
   "fn-Executable.toApicalypse": "it sends nothing, and gives the request itself",
 };
 
@@ -79,7 +73,7 @@ export type Way = {
 export function waysOf(demo = ""): Way[] {
   const { sent, gives = "list", own } = KEPT[demo] ?? {};
   if (!sent) return [];
-  const { code, note } = BY_HAND[demo] ?? {};
+  const { code, note, rows } = BY_HAND[demo] ?? {};
   const [first, second] = sent;
   const fetched = own
     ? undefined
@@ -97,7 +91,7 @@ export function waysOf(demo = ""): Way[] {
             note:
               second && own && own !== "one by one"
                 ? `igdb-kit sends ${sent.length > 2 ? `the ${sent.length}` : "both"} ${own}`
-                : undefined,
+                : rows,
           } as const,
         ]
       : []),
