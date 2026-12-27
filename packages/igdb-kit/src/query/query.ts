@@ -255,6 +255,11 @@ export abstract class Executable<T> implements Promise<T> {
     return this.parse(await this.runner.run(this.toRequest(), options ?? {}));
   }
 
+  /** @internal Throws what `execute()` rejects with before it sends anything. */
+  check(): void {
+    this.toRequest();
+  }
+
   // biome-ignore lint/suspicious/noThenProperty: queries are awaitable on purpose.
   then<A = T, B = never>(
     onfulfilled?: ((value: T) => A | PromiseLike<A>) | null,
@@ -384,10 +389,18 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   constructor(
     protected readonly runner: QueryRunner,
     readonly endpoint: N,
-    /** @internal */
-    readonly state: QueryState = { fields: [] },
+    private readonly asked: QueryState = { fields: [] },
   ) {
     super();
+  }
+
+  /**
+   * @internal What this query asks for. Throws what one of its methods refused: whatever reads a wrong
+   * query, to send it or to build another one, stops there.
+   */
+  get state(): QueryState {
+    if (this.asked.refused) throw this.asked.refused.error;
+    return this.asked;
   }
 
   private get entity(): string {
@@ -400,10 +413,19 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     return new Class(this.runner, this.endpoint, { ...this.state, ...patch });
   }
 
-  /** @internal This query, to run it: throws what one of its methods refused. */
+  /** @internal This query, unless one of its methods refused something: throws it. */
   checked(): this {
-    if (this.state.refused) throw this.state.refused.error;
+    void this.state;
     return this;
+  }
+
+  /** @internal A task whose code is in `Parts`: what this query was refused comes before anything it does. */
+  protected later<K extends keyof Parts, A extends unknown[], T>(
+    name: K,
+    args: [...A],
+    start: (part: Parts[K], execute: ExecuteOptions, ...args: A) => Promise<T>,
+  ): Task<T> {
+    return later(this.runner, name, args, start, () => this.checked());
   }
 
   /**
@@ -411,7 +433,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * thrown here, the error would miss the `.catch()` written after the call.
    */
   private made<Q>(make: () => Q): Q {
-    if (this.state.refused) return this as never;
+    if (this.asked.refused) return this as never;
     try {
       return make();
     } catch (error) {
@@ -798,12 +820,15 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * is asked again in two halves. Nothing is sent before the query is awaited.
    */
   findByIds(ids: readonly IdOf<Endpoints[N]>[]): Task<R[]> {
-    return new Task((execute) => this.runFindByIds(ids, execute));
+    return new Task(
+      (execute) => this.runFindByIds(ids, execute),
+      () => this.checked(),
+    );
   }
 
   /** `findByIds()`, run. */
   private async runFindByIds(ids: readonly number[], options: ExecuteOptions): Promise<R[]> {
-    const query = this.checked().byIds();
+    const query = this.byIds();
     const unique = toIds(ids, "findByIds()");
     const size = query.pageRows();
     const pages = await Promise.all(chunk(unique, size).map((some) => query.readIds(some, options)));
@@ -858,8 +883,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     field: (F & LinkField<Endpoints[N]>) | (F extends LinkField<Endpoints[N]> ? F : LinkField<Endpoints[N]>),
     ids: readonly IdOf<LinkedRow<Endpoints[N], F & keyof Endpoints[N]>>[],
   ): Task<Map<number, R[]>> {
-    return later(this.runner, "byGame", [field, ids], ({ findBy }, execute, field, ids) =>
-      findBy<R>(this.checked() as never, field, ids, execute),
+    return this.later("byGame", [field, ids], ({ findBy }, execute, field, ids) =>
+      findBy<R>(this as never, field, ids, execute),
     );
   }
 
@@ -908,8 +933,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * Ids are checked 500 per query, batched; the query's fields and `where` are not used.
    */
   removed(ids: readonly IdOf<Endpoints[N]>[]): Task<RemovedRow[]> {
-    return later(this.runner, "removed", [ids], ({ removedRows }, execute, ids) =>
-      removedRows(this.runner, this.checked().endpoint, ids, execute),
+    return this.later("removed", [ids], ({ removedRows }, execute, ids) =>
+      removedRows(this.runner, this.endpoint, ids, execute),
     );
   }
 
@@ -948,8 +973,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     return new WithCount(
       this.runner,
       held(() => this.toRequest()),
-      this.state.offset ?? 0,
-      this.state.limit ?? 10,
+      this.asked.offset ?? 0,
+      this.asked.limit ?? 10,
     );
   }
 
@@ -1076,7 +1101,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
 
   /** Throws when the query was refused, or sorts on anything but the id: the method reads in id order. */
   private idOrder(method: string): void {
-    const { sort } = this.checked().state;
+    const { sort } = this.state;
     if (sort && (sort.field !== "id" || sort.direction !== "asc")) {
       throw new QueryError(`${method} reads in id order: remove sort(), then sort the rows you read`);
     }
@@ -1146,7 +1171,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
       halvable,
       proven,
       inPages,
-    } = this.checked().state;
+    } = this.state;
     const lines: string[] = [];
     if (kind === "list" && fields.length) lines.push(`fields ${fields.join(",")};`);
     // One line for every excluded field: IGDB rejects a second `exclude` line.
@@ -1215,8 +1240,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     source: IdOf<ExternalGameSource>,
     uids: readonly (string | number)[],
   ): Task<Map<string, R>> {
-    return later(this.runner, "external", [source, uids], ({ findByExternalIds }, execute, source, uids) =>
-      findByExternalIds(this.checked(), this.runner, source, uids, execute),
+    return this.later("external", [source, uids], ({ findByExternalIds }, execute, source, uids) =>
+      findByExternalIds(this, this.runner, source, uids, execute),
     );
   }
 
@@ -1252,8 +1277,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
       value: number;
     }[]
   > {
-    return later(this.runner, "popularity", [type, options], ({ popular }, execute, type, options) =>
-      popular(this.checked(), this.runner, type, options, execute),
+    return this.later("popularity", [type, options], ({ popular }, execute, type, options) =>
+      popular(this, this.runner, type, options, execute),
     );
   }
 
@@ -1286,12 +1311,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     weights: PopularityWeights,
     options: WeightedPopularOptions = {},
   ): Task<WeightedPopular<R>[]> {
-    return later(
-      this.runner,
-      "popularity",
-      [weights, options],
-      ({ weightedPopular }, execute, weights, options) =>
-        weightedPopular(this.checked(), this.runner, weights, options, execute),
+    return this.later("popularity", [weights, options], ({ weightedPopular }, execute, weights, options) =>
+      weightedPopular(this, this.runner, weights, options, execute),
     );
   }
 
@@ -1324,8 +1345,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * longer than 2,000 characters: every date of the window is then read.
    */
   releases(options: ReleasesOptions): Task<ReleaseCalendarEntry<R>[]> {
-    return later(this.runner, "releases", [options], ({ releases }, execute, options) =>
-      releases(this.checked(), this.runner, options, execute),
+    return this.later("releases", [options], ({ releases }, execute, options) =>
+      releases(this, this.runner, options, execute),
     );
   }
 
@@ -1349,8 +1370,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * takes more pages.
    */
   family(id: number): Task<GameFamily<R> | null> {
-    return later(this.runner, "related", [id], ({ gameFamily }, execute, id) =>
-      gameFamily(this.checked(), this.runner, id, execute),
+    return this.later("related", [id], ({ gameFamily }, execute, id) =>
+      gameFamily(this, this.runner, id, execute),
     );
   }
 
@@ -1373,8 +1394,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * `sort`, `limit` and `offset` throw.
    */
   series(collectionId: number, options: SeriesOptions = {}): Task<SeriesGame<R>[]> {
-    return later(this.runner, "related", [collectionId, options], ({ seriesGames }, execute, id, options) =>
-      seriesGames(this.checked(), this.runner, id, { ...options, ...execute }),
+    return this.later("related", [collectionId, options], ({ seriesGames }, execute, id, options) =>
+      seriesGames(this, this.runner, id, { ...options, ...execute }),
     );
   }
 
@@ -1400,8 +1421,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * (`changed_company_id`) keeps its own games.
    */
   catalog(companyId: number, options: CatalogOptions = {}): Task<CatalogGame<R>[]> {
-    return later(this.runner, "related", [companyId, options], ({ companyCatalog }, execute, id, options) =>
-      companyCatalog(this.checked(), this.runner, id, { ...options, ...execute }),
+    return this.later("related", [companyId, options], ({ companyCatalog }, execute, id, options) =>
+      companyCatalog(this, this.runner, id, { ...options, ...execute }),
     );
   }
 
@@ -1437,8 +1458,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * of its own after each.
    */
   match(input: string | MatchInput): Task<GameMatch<R>[]> {
-    return later(this.runner, "match", [input], ({ matchGames }, execute, input) =>
-      matchGames(this.checked(), this.runner, input, execute),
+    return this.later("match", [input], ({ matchGames }, execute, input) =>
+      matchGames(this, this.runner, input, execute),
     );
   }
 }
@@ -1474,8 +1495,8 @@ export class GameLinkedQuery<N extends GameLinkedEndpoint, R = { id: number }> e
    * game: read them with `localizedCover()`.
    */
   findByGames(gameIds: readonly number[]): Task<Map<number, R[]>> {
-    return later(this.runner, "byGame", [gameIds], ({ findByGames }, execute, ids) =>
-      findByGames<R>(this.checked() as never, ids, execute),
+    return this.later("byGame", [gameIds], ({ findByGames }, execute, ids) =>
+      findByGames<R>(this as never, ids, execute),
     );
   }
 }

@@ -87,7 +87,7 @@ async function load<E>(
   options: ExecuteOptions | undefined,
 ): Promise<Map<number, E>> {
   const byId = (entities: E[]) => new Map(entities.map((e) => [(e as { id: number }).id, e]));
-  const { cacheTtlMs, search, limit, offset, sort } = target.checked().state;
+  const { cacheTtlMs, search, limit, offset, sort } = target.state;
   const whole =
     REFERENCE_ENDPOINTS.has(target.endpoint) &&
     cacheTtlMs !== 0 &&

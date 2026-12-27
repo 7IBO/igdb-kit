@@ -194,6 +194,21 @@ describe("The code of a method, downloaded at its first call", () => {
     expect(asked).toHaveLength(1);
   });
 
+  test("a query that was refused asks for none", async () => {
+    const { igdb, calls } = await newPage("refused", onItsWay);
+    const games = igdb.games.select("naem" as never);
+    const wrong = [
+      games.popular(PopularityType.IGDBPlaying),
+      igdb.expand([{ id: 1, genres: [5] }], "genres", igdb.genres.limit(501)),
+      igdb.batch({ genres: igdb.genres.limit(3), gone: igdb.games.removed([1]), games }),
+    ];
+    const ended = await Promise.allSettled(wrong);
+    expect(ended.map(({ status }) => status)).toEqual(["rejected", "rejected", "rejected"]);
+    await Bun.sleep(120); // the time of a batch
+    expect(asked).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
   test("when it comes soon, its requests leave with the queries of the same moment", async () => {
     const { igdb, calls } = await newPage("together", onItsWay);
     const both = Promise.all([igdb.games.popular(PopularityType.IGDBPlaying), igdb.genres.limit(3)]);

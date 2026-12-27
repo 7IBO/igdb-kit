@@ -110,6 +110,17 @@ describe("automatic batching", () => {
         }
   });
 
+  test("so is one page with its total, which each caller gets", async () => {
+    const mock = mockFetch(() => Response.json([{ id: 1 }], { headers: { "x-count": "12" } }));
+    const page = testClient(mock.fetch).games.limit(1).withCount();
+    const all = await Promise.all([page.execute(), page.execute()]);
+    expect(all.map(({ data, total }) => [data, total])).toEqual([
+      [[{ id: 1 }], 12],
+      [[{ id: 1 }], 12],
+    ]);
+    expect(mock.calls).toHaveLength(1);
+  });
+
   test("search queries are never put in a multiquery", async () => {
     const mock = mockFetch(() => Response.json([{ id: 1 }]));
     const igdb = testClient(mock.fetch);

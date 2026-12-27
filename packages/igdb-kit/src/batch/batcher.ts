@@ -474,9 +474,16 @@ export class Batcher {
       blockBytes: blockBytes(request),
       resolve: ({ data }) => {
         const rows = new Map((data as { id: number }[]).map((row) => [row.id, row]));
-        // Copied: several can ask for one row.
-        for (const entry of entries)
-          settle(entry, { data: idsOf(entry).flatMap((id) => copyOf(rows.get(id)) ?? []) });
+        const given = new Set<number>();
+        // Several can ask for one row: the first gets it, each other a copy.
+        const own = (id: number) => {
+          const row = rows.get(id);
+          if (!row) return [];
+          if (given.has(id)) return [copyOf(row)];
+          given.add(id);
+          return [row];
+        };
+        for (const entry of entries) settle(entry, { data: idsOf(entry).flatMap(own) });
       },
       reject: (error) => {
         if (limitRefused(error) !== undefined && ids.length > this.maxRows)
@@ -733,7 +740,7 @@ function blockBytes(request: QueryRequest): number {
   return new TextEncoder().encode(request.body).length + request.path.length + 18;
 }
 
-/** A copy of what an answer holds. Ten times as fast as `structuredClone()`, which reads more than JSON. */
+/** A copy of what an answer holds. Faster than `structuredClone()`, which reads far more than JSON. */
 function copyOf<T>(value: T): T {
   if (Array.isArray(value)) return value.map(copyOf) as T;
   if (typeof value !== "object" || value === null) return value;

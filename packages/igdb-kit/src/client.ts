@@ -140,6 +140,8 @@ export type IGDBClientOptions = IGDBServerClientOptions | IGDBProxyClientOptions
 // biome-ignore lint/suspicious/noExplicitAny: any result type is accepted.
 type Batchable = PromiseLike<any> & { execute(options?: ExecuteOptions): Promise<any> };
 type BatchInput = Record<string, Batchable>;
+/** igdb-kit's own have a check. What a caller makes by hand has none. */
+type Checked = { check?(): void } | undefined;
 export type BatchResult<T extends BatchInput> = { [K in keyof T]: Awaited<T[K]> };
 
 /**
@@ -411,6 +413,8 @@ export function makeClient(
   const client: Record<string, unknown> = {
     batch: async (queries: BatchInput, batchOptions?: ExecuteOptions) => {
       const keys = Object.keys(queries);
+      // Before any leaves: one that was refused rejects the batch, and the answers of the others are lost.
+      for (const query of Object.values(queries) as Checked[]) query?.check?.();
       const results = await Promise.all(
         keys.map((key) => (queries[key] as BatchInput[string]).execute({ ...batchOptions, batch: true })),
       );
@@ -453,8 +457,12 @@ export function makeClient(
       return new View(games.checked(), definition.with ?? {});
     },
     expand: (rows: readonly object[], key: never, target: never) =>
-      later(runner, "expand", [rows, key, target], ({ expand }, execute, rows, key, target) =>
-        expand(rows, key, target, execute),
+      later(
+        runner,
+        "expand",
+        [rows, key, target],
+        ({ expand }, execute, rows, key, target) => expand(rows, key, target, execute),
+        () => (target as Query<EndpointName>).checked(),
       ),
     [forwardKey]: ((path, body, { cacheTtlMs = 0, signal }) =>
       // One row is how the client of a browser asks whether IGDB is up: a cache would say it is.
