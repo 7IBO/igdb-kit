@@ -53,7 +53,7 @@ In a guide, codes that follow each other and open on `// With igdb-kit`, `// Wit
 
 The page Frameworks gives the code of eight apps. `bun scripts/frameworks.ts`, in `site/` and with the Twitch credentials, makes each one from that code and the latest version of its framework, checks its types, opens it in Chromium, in development and once built, then writes `site/data/frameworks.json`, and the versions and the date of the page. It takes four minutes; names after it run those apps alone (`bun scripts/frameworks.ts nuxt`). A test asks for another run when a code changes. A new version of a framework asks for one too, and no test sees it.
 
-These two scripts take igdb-kit from npm, or from the package that `KIT` names, so that the figures of a version are true the day it is out. To make that package in a folder of its own:
+These two scripts take igdb-kit from npm, or from the package that `KIT` names, so that the figures of a version are true the day it is out. Write its number in `site/scripts/compared/packages.ts` first: both scripts refuse another. Then make the package in a folder of its own:
 
 ```sh
 git worktree add --detach /tmp/next && cd /tmp/next && bun install
@@ -61,7 +61,7 @@ bunx changeset version && bun run build
 cd packages/igdb-kit && bun pm pack --destination /tmp
 ```
 
-Then, in `site/`, `KIT=/tmp/igdb-kit-0.14.0.tgz bun scripts/compared.ts`.
+Then, in `site/`, `KIT=/tmp/igdb-kit-0.14.0.tgz bun scripts/compared.ts`, and `git worktree remove --force /tmp/next`.
 
 `site/texts` holds the legal notice and the privacy page. A change to what the site keeps about a visitor, for how long, or to who receives it changes the sentence and the date of `privacy.md` in the same pull request. The notice leaves out its publisher's postal address, which French law allows to a site published on a non-professional basis whose host holds its publisher's details. `site/lib/legal.test.ts` holds the list of the sites the docs may link to, and says when one may join it.
 

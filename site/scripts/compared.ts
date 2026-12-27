@@ -26,7 +26,7 @@ import {
   type Typed,
   written,
 } from "./compared/tables.ts";
-import { DRAWN, OWN, plainly, stepsOf, TYPED } from "./compared/typed.ts";
+import { APART, DRAWN, GAMES, OWN, plainly, stepsOf, TYPED } from "./compared/typed.ts";
 import { HOOK, kitFrom, openRelay, settings } from "./relay.ts";
 
 const relay = await openRelay();
@@ -47,7 +47,8 @@ async function run(way: string, command: string[], { env, ends = [0] }: Running 
     cwd: folder(way),
     env: env ?? { PATH: process.env.PATH },
     stderr: "pipe",
-    timeout: 120_000,
+    // The searches of one way take over a minute, more when IGDB is slow.
+    timeout: 600_000,
   });
   const [out, wrong, end] = await Promise.all([
     new Response(child.stdout).text(),
@@ -91,10 +92,7 @@ const typed = ids.map((id) => {
   return { id, text, steps: stepsOf(text) };
 });
 /** The names of the hundred best known, each typed whole. */
-const best = await ask(
-  "games",
-  "fields name; where version_parent = null & game_type = (0,8,9); sort total_rating_count desc; limit 100;",
-);
+const best = await ask("games", `fields name; where ${GAMES}; sort total_rating_count desc; limit 100;`);
 const hundred = ((await best.json()) as { name: string }[]).map(({ name }) => name);
 const texts = [
   ...new Set([...typed.flatMap(({ steps }) => steps), ...stepsOf(DRAWN), ...hundred.map(plainly)]),
@@ -167,9 +165,10 @@ const spread = (runs: Told[], count: (told: Told) => number): Range => {
 const requests = (told: Told) => told.seen.length;
 
 /** The mistakes that TypeScript underlines, by their place, with its words. */
-async function underlined(way: string, { open, rows, mistakes }: Package) {
-  const first = `${open}\n${rows}\n`.split("\n").length;
-  writeFileSync(path.join(folder(way), "mistakes.ts"), [open, rows, ...mistakes].join("\n"));
+async function underlined(way: string, { open, rows, several = "", mistakes }: Package) {
+  const right = [open, rows, `${several};`].join("\n");
+  const first = right.split("\n").length + 1;
+  writeFileSync(path.join(folder(way), "mistakes.ts"), [right, ...mistakes].join("\n"));
   const compilerOptions = {
     strict: true,
     noEmit: true,
@@ -314,7 +313,7 @@ async function searches(way: string, code: string): Promise<Measured> {
 told.lists = [];
 told.calls = [];
 told.took = [];
-for (const text of ${JSON.stringify(texts)}) {
+for (const text of ${JSON.stringify([...texts, ...APART])}) {
   const at = performance.now();
   const listed = search(text).finally(() => told.took.push(performance.now() - at));
   const [rows] = await Promise.all([listed, new Promise((done) => setTimeout(done, ${PACE}))]);
@@ -323,10 +322,17 @@ for (const text of ${JSON.stringify(texts)}) {
 }`,
     [],
   );
+  const usual = calls.slice(0, texts.length);
   return {
-    requests: [Math.min(...calls), Math.max(...calls)],
+    requests: [Math.min(...usual), Math.max(...usual)],
     ...placed(lists),
-    ms: Math.round(middle(took)),
+    ms: Math.round(middle(took.slice(0, texts.length))),
+    apart: Object.fromEntries(
+      APART.map((text, i) => {
+        const [requests = 0, listed = []] = [calls[texts.length + i], lists[texts.length + i]];
+        return [text, { requests, names: listed.map(({ name = "" }) => name) }];
+      }),
+    ),
   };
 }
 const needs: Record<string, Record<string, Measured>> = {};
@@ -380,7 +386,11 @@ const record = {
   twenty: twenty.map(({ cover }) => cover.image_id),
   typed: typed.map(({ text }) => text),
   needs: Object.fromEntries(
-    page.map((need) => [need.need, { codes: need.ways.map(({ code }) => code), runs: needs[need.need] }]),
+    page.map(({ need, ways }) => {
+      const runs = needs[need] ?? {};
+      const codes = Object.keys(runs).map((name) => ways.find((way) => way.name === name)?.code ?? OWN.code);
+      return [need, { codes, runs }];
+    }),
   ),
   packages: Object.fromEntries(
     await Promise.all(

@@ -69,7 +69,7 @@ await igdb.games.select("category");
 // "category" was replaced by IGDB and is empty or no longer updated: use "game_type" instead
 ```
 
-Ten of the thirteen stop there. One still leaves: an id that no platform has, which gets no game and no error. The last two show in the answer: a field you did not select, or a cover that the game does not have, is `undefined`.
+igdb-kit stops nine of the thirteen this way, and JavaScript a tenth: `igdb.game` is `undefined`. One still leaves: an id that no platform has, which gets no game and no error. The last two show in the answer: a field you did not select, or a cover that the game does not have, is `undefined`.
 
 ## Types to reuse
 

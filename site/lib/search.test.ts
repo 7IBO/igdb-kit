@@ -208,16 +208,19 @@ test("the questions of someone who arrives have their answer first", () => {
 });
 
 test("a part of igdb-kit seen in an import leads to the guide that tells of it", () => {
-  const parts = Object.keys(kit.exports).filter((part) => /^\.\/[a-z]\w*$/.test(part));
-  expect(parts.length).toBeGreaterThan(6);
-  for (const part of parts) {
-    const [first] = find(pool, `igdb-kit${part.slice(1)}`).list;
-    expect([part, first?.kind, first?.title === "Conventions"]).toEqual([
-      part,
-      expect.stringMatching(/^(Guide|Section|Start)$/),
-      false,
-    ]);
-  }
+  const parts = Object.keys(kit.exports).filter((part) => /^\.\/(?!package)/.test(part));
+  const led = parts.map((part) => [part.slice(2), find(pool, `igdb-kit${part.slice(1)}`).list[0]?.href]);
+  const languages = "fr de es pt-BR pl ru ja zh-CN".split(" ");
+  expect(Object.fromEntries(led)).toEqual({
+    browser: "/guides/production#from-the-browser",
+    redis: "/guides/production#several-servers",
+    webhooks: "/guides/local-copy#webhooks",
+    proxy: "/guides/production#from-the-browser",
+    game: "/guides/display",
+    schema: "/guides/local-copy#create-the-tables",
+    mcp: "/guides/mcp#in-your-own-server",
+    ...Object.fromEntries(["", ...languages].map((of) => [`i18n${of && `/${of}`}`, "/guides/languages"])),
+  });
 });
 
 test("every answer written by hand is a title of the docs", () => {

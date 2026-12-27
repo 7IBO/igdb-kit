@@ -58,7 +58,7 @@
             1,
             1
           ],
-          "adds": 32,
+          "adds": 34,
           "ids": 0
         },
         "fetch": {
@@ -99,7 +99,7 @@
             20,
             20
           ],
-          "ms": 201,
+          "ms": 205,
           "missing": []
         },
         "fetch": {
@@ -108,21 +108,20 @@
             20
           ],
           "refused": [
-            4,
-            8
+            5,
+            9
           ],
           "covers": [
-            12,
-            16
+            11,
+            15
           ],
-          "ms": 194,
+          "ms": 201,
           "missing": [
+            "co1rs4",
             "cocs1l",
             "co2lb9",
-            "coay61",
-            "co1rcf",
+            "co1nmw",
             "co2lbb",
-            "co2n12",
             "co1voj"
           ]
         },
@@ -132,22 +131,23 @@
             20
           ],
           "refused": [
-            4,
-            8
+            5,
+            9
           ],
           "covers": [
-            12,
-            16
+            11,
+            15
           ],
-          "ms": 208,
+          "ms": 206,
           "missing": [
-            "coay61",
-            "co1nmw",
-            "co1rcf",
+            "cocs1l",
+            "co2lb9",
+            "co1r7f",
             "co2mli",
-            "co2lbb",
+            "coc2ea",
             "co20ac",
-            "co1r7h"
+            "co1voh",
+            "co2n12"
           ]
         }
       }
@@ -155,8 +155,9 @@
     "A search as you type": {
       "codes": [
         "const search = (typed: string) =>\n  igdb.searchAll(typed, {\n    kinds: [\"game\"],\n    limit: 8,\n    select: { game: [\"cover.image_id\"] },\n  });",
-        "type Game = {\n  id: number;\n  name?: string;\n  total_rating_count?: number;\n  cover?: { image_id?: string };\n};\n\nasync function search(typed: string) {\n  // % stands for whatever is between two words\n  const text = `*${JSON.stringify(typed.trim().replaceAll(\" \", \"%\"))}*`;\n  const res = await fetch(\"https://api.igdb.com/v4/search\", {\n    method: \"POST\",\n    headers: {\n      \"Client-ID\": process.env.TWITCH_CLIENT_ID ?? \"\",\n      Authorization: `Bearer ${process.env.IGDB_TOKEN}`,\n    },\n    body: `\n      fields game.name, game.total_rating_count, game.cover.image_id;\n      where (name ~ ${text} | alternative_name ~ ${text})\n        & game.version_parent = null & game.game_type = (0,8,9)\n        & (game.total_rating_count > 0 | game.hypes > 0);\n      limit 500;\n    `,\n  });\n  if (!res.ok) throw new Error(`IGDB answered ${res.status}`);\n  const rows = (await res.json()) as { game: Game }[];\n  // The name typed whole first, whatever its signs, then the best known\n  const plain = (name = \"\") => name.toLowerCase().replace(/[^\\p{L}\\p{N}]/gu, \"\");\n  const rank = ({ name, total_rating_count = 0 }: Game) =>\n    total_rating_count + (plain(name) === plain(typed) ? 1e6 : 0);\n  return rows\n    .map(({ game }) => game)\n    .sort((a, b) => rank(b) - rank(a))\n    .slice(0, 8);\n}",
-        "async function search(typed) {\n  // % stands for whatever is between two words\n  const text = `*${JSON.stringify(typed.trim().replaceAll(\" \", \"%\"))}*`;\n  const { data } = await igdb()\n    .fields([\"game.name\", \"game.total_rating_count\", \"game.cover.image_id\"])\n    .where([\n      `(name ~ ${text} | alternative_name ~ ${text})`,\n      \"game.version_parent = null\",\n      \"game.game_type = (0,8,9)\",\n      \"(game.total_rating_count > 0 | game.hypes > 0)\",\n    ])\n    .limit(500)\n    .request(\"/search\");\n  // The name typed whole first, whatever its signs, then the best known\n  const plain = (name = \"\") => name.toLowerCase().replace(/[^\\p{L}\\p{N}]/gu, \"\");\n  const rank = ({ name, total_rating_count = 0 }) =>\n    total_rating_count + (plain(name) === plain(typed) ? 1e6 : 0);\n  return data\n    .map(({ game }) => game)\n    .sort((a, b) => rank(b) - rank(a))\n    .slice(0, 8);\n}"
+        "type Game = {\n  id: number;\n  name?: string;\n  total_rating_count?: number;\n  cover?: { image_id?: string };\n};\n\nasync function search(typed: string) {\n  const words = typed.match(/[\\p{L}\\p{N}]+/gu);\n  if (!words) return [];\n  // % is anything between two words, or before a last s: marvels finds Marvel's\n  const text = `*\"${words.join(\"%\").replace(/(?<=\\w{3})s\\b/g, \"%s\")}\"*`;\n  const kinds = \"game_type = (0,2,4,8,9,10,11)\";\n  const res = await fetch(\"https://api.igdb.com/v4/multiquery\", {\n    method: \"POST\",\n    headers: {\n      \"Client-ID\": process.env.TWITCH_CLIENT_ID ?? \"\",\n      Authorization: `Bearer ${process.env.IGDB_TOKEN}`,\n    },\n    body: `\n      query games \"names\" {\n        fields name, total_rating_count, cover.image_id;\n        where name ~ ${text} & version_parent = null & ${kinds};\n        sort total_rating_count desc;\n        limit 500;\n      };\n      query alternative_names \"other names\" {\n        fields game.name, game.total_rating_count, game.cover.image_id;\n        where name ~ ${text} & game.version_parent = null & game.${kinds}\n          & game.total_rating_count > 0;\n        limit 500;\n      };\n    `,\n  });\n  if (!res.ok) throw new Error(`IGDB answered ${res.status}`);\n  const answers = (await res.json()) as { result: (Game & { game?: Game })[] }[];\n  const games = answers.flatMap(({ result }) => result.map((row) => row.game ?? row));\n  // The name typed whole first, whatever its signs and accents, then the best known\n  const plain = (name = \"\") =>\n    name.normalize(\"NFD\").toLowerCase().replace(/[^\\p{L}\\p{N}]/gu, \"\");\n  const rank = ({ name, total_rating_count = 0 }: Game) =>\n    total_rating_count + (plain(name) === plain(typed) ? 1e6 : 0);\n  return [...new Map(games.map((game) => [game.id, game])).values()]\n    .sort((a, b) => rank(b) - rank(a))\n    .slice(0, 8);\n}",
+        "async function search(typed) {\n  const words = typed.match(/[\\p{L}\\p{N}]+/gu);\n  if (!words) return [];\n  // % is anything between two words, or before a last s: marvels finds Marvel's\n  const text = `*\"${words.join(\"%\").replace(/(?<=\\w{3})s\\b/g, \"%s\")}\"*`;\n  const kinds = \"game_type = (0,2,4,8,9,10,11)\";\n  const names = igdb()\n    .query(\"games\", \"names\")\n    .fields(\"name, total_rating_count, cover.image_id\")\n    .where([`name ~ ${text}`, \"version_parent = null\", kinds])\n    .sort(\"total_rating_count\", \"desc\")\n    .limit(500);\n  const others = igdb()\n    .query(\"alternative_names\", \"other names\")\n    .fields(\"game.name, game.total_rating_count, game.cover.image_id\")\n    .where([\n      `name ~ ${text}`,\n      \"game.version_parent = null\",\n      `game.${kinds}`,\n      \"game.total_rating_count > 0\",\n    ])\n    .limit(500);\n  const { data } = await igdb().multi([names, others]).request(\"/multiquery\");\n  const games = data.flatMap(({ result }) => result.map((row) => row.game ?? row));\n  // The name typed whole first, whatever its signs and accents, then the best known\n  const plain = (name = \"\") =>\n    name.normalize(\"NFD\").toLowerCase().replace(/[^\\p{L}\\p{N}]/gu, \"\");\n  const rank = ({ name, total_rating_count = 0 }) =>\n    total_rating_count + (plain(name) === plain(typed) ? 1e6 : 0);\n  return [...new Map(games.map((game) => [game.id, game])).values()]\n    .sort((a, b) => rank(b) - rank(a))\n    .slice(0, 8);\n}",
+        "\nasync function search(typed) {\n  if (!typed.trim()) return [];\n  const res = await fetch(\"https://api.igdb.com/v4/games\", {\n    method: \"POST\",\n    headers: {\n      \"Client-ID\": process.env.TWITCH_CLIENT_ID,\n      Authorization: \"Bearer \" + process.env.IGDB_TOKEN,\n    },\n    body: \"search \" + JSON.stringify(typed.trim()) + \"; fields name, total_rating_count, cover.image_id; \" +\n      \"where version_parent = null & game_type = (0,2,4,8,9,10,11); limit 500;\",\n  });\n  const plain = (name = \"\") =>\n    name.normalize(\"NFD\").toLowerCase().replace(/[^\\p{L}\\p{N}]/gu, \"\");\n  const rank = ({ name, total_rating_count = 0 }) =>\n    total_rating_count + (plain(name) === plain(typed) ? 1e6 : 0);\n  return (await res.json()).sort((a, b) => rank(b) - rank(a)).slice(0, 8);\n}"
       ],
       "runs": {
         "igdb-kit": {
@@ -204,7 +205,43 @@
               "cover": "coay61"
             }
           ],
-          "ms": 274
+          "ms": 272,
+          "apart": {
+            "witcher3": {
+              "requests": 1,
+              "names": [
+                "The Witcher 3: Wild Hunt",
+                "The Witcher 3: Wild Hunt - Hearts of Stone",
+                "The Witcher 3: Wild Hunt - Blood and Wine",
+                "The Witcher 3: Wild Hunt - Songs of the Past"
+              ]
+            },
+            "pokemon epee": {
+              "requests": 1,
+              "names": [
+                "Pokémon Sword"
+              ]
+            },
+            "craft": {
+              "requests": 1,
+              "names": [
+                "Craftopia",
+                "Craft the World",
+                "Potion Craft",
+                "Infinite Craft",
+                "Craft",
+                "Yoshi's Crafted World",
+                "C:\\raft",
+                "Planet Crafter"
+              ]
+            },
+            "zelda botw": {
+              "requests": 2,
+              "names": [
+                "The Legend of Zelda: Breath of the Wild"
+              ]
+            }
+          }
         },
         "fetch": {
           "requests": [
@@ -222,16 +259,10 @@
           },
           "whole": {
             "first": [
-              95,
+              100,
               100
             ],
-            "missed": {
-              "Uncharted 4: A Thief's End": null,
-              "Marvel's Spider-Man": null,
-              "Grand Theft Auto IV": "Grand Theft Auto: San Andreas - The Definitive Edition",
-              "Grand Theft Auto III": null,
-              "The Elder Scrolls IV: Oblivion": null
-            }
+            "missed": {}
           },
           "listed": [
             153,
@@ -259,7 +290,34 @@
               "cover": "coay61"
             }
           ],
-          "ms": 174
+          "ms": 183,
+          "apart": {
+            "witcher3": {
+              "requests": 1,
+              "names": []
+            },
+            "pokemon epee": {
+              "requests": 1,
+              "names": []
+            },
+            "craft": {
+              "requests": 1,
+              "names": [
+                "Craft",
+                "Minecraft: Java Edition",
+                "Warcraft III: Reign of Chaos",
+                "StarCraft",
+                "StarCraft II: Wings of Liberty",
+                "World of Warcraft",
+                "Hearthstone",
+                "Minecraft"
+              ]
+            },
+            "zelda botw": {
+              "requests": 1,
+              "names": []
+            }
+          }
         },
         "igdb-api-node": {
           "requests": [
@@ -277,16 +335,10 @@
           },
           "whole": {
             "first": [
-              95,
+              100,
               100
             ],
-            "missed": {
-              "Uncharted 4: A Thief's End": null,
-              "Marvel's Spider-Man": null,
-              "Grand Theft Auto IV": "Grand Theft Auto: San Andreas - The Definitive Edition",
-              "Grand Theft Auto III": null,
-              "The Elder Scrolls IV: Oblivion": null
-            }
+            "missed": {}
           },
           "listed": [
             153,
@@ -314,7 +366,34 @@
               "cover": "coay61"
             }
           ],
-          "ms": 175
+          "ms": 183,
+          "apart": {
+            "witcher3": {
+              "requests": 1,
+              "names": []
+            },
+            "pokemon epee": {
+              "requests": 1,
+              "names": []
+            },
+            "craft": {
+              "requests": 1,
+              "names": [
+                "Craft",
+                "Minecraft: Java Edition",
+                "Warcraft III: Reign of Chaos",
+                "StarCraft",
+                "StarCraft II: Wings of Liberty",
+                "World of Warcraft",
+                "Hearthstone",
+                "Minecraft"
+              ]
+            },
+            "zelda botw": {
+              "requests": 1,
+              "names": []
+            }
+          }
         },
         "IGDB's search": {
           "requests": [
@@ -349,8 +428,8 @@
             },
             {
               "typed": "port",
-              "name": "Port Royale: Gold, Power and Pirates",
-              "cover": "co2e0h"
+              "name": "Chip's Challenge",
+              "cover": "co3g3q"
             },
             {
               "typed": "porta",
@@ -363,7 +442,36 @@
               "cover": "coay61"
             }
           ],
-          "ms": 175
+          "ms": 176,
+          "apart": {
+            "witcher3": {
+              "requests": 1,
+              "names": []
+            },
+            "pokemon epee": {
+              "requests": 1,
+              "names": []
+            },
+            "craft": {
+              "requests": 1,
+              "names": [
+                "Craft",
+                "Yoshi's Crafted World",
+                "Potion Craft",
+                "Craft the World",
+                "Infinite Craft",
+                "Warhammer 40,000: Space Marine - Master Crafted Edition",
+                "The Sandbox",
+                "World of Cubes Survival Craft"
+              ]
+            },
+            "zelda botw": {
+              "requests": 1,
+              "names": [
+                "The Legend of Zelda: Breath of the Wild"
+              ]
+            }
+          }
         }
       }
     },
@@ -427,10 +535,10 @@
         20,
         20
       ],
-      "ms": 201
+      "ms": 205
     },
     "@liry24/igdb": {
-      "mark": "ed2d1b29f53e",
+      "mark": "356beac78046",
       "version": "4.5.2",
       "released": "2026-12-17",
       "underlined": [
@@ -456,10 +564,10 @@
         20,
         20
       ],
-      "ms": 4200
+      "ms": 4210
     },
     "@phalcode/ts-igdb-client": {
-      "mark": "7e18836339b9",
+      "mark": "c6c71db77561",
       "version": "1.0.31",
       "released": "2026-06-12",
       "underlined": [
@@ -477,17 +585,17 @@
         20
       ],
       "refused": [
-        4,
-        8
+        5,
+        9
       ],
       "covers": [
-        12,
-        16
+        11,
+        15
       ],
-      "ms": 210
+      "ms": 198
     },
     "@api-wrappers/igdb-wrapper": {
-      "mark": "72f3053b30e4",
+      "mark": "3560b019bbc4",
       "version": "1.1.1",
       "released": "2026-08-11",
       "underlined": [
@@ -510,7 +618,7 @@
         20,
         20
       ],
-      "ms": 4927
+      "ms": 4929
     },
     "@carlosnc/igdb-sdk": {
       "mark": "f1c5f9314309",
@@ -525,20 +633,20 @@
       "weight": 3,
       "requests": [
         34,
-        36
+        37
       ],
       "refused": [
         14,
-        16
+        17
       ],
       "covers": [
         20,
         20
       ],
-      "ms": 2155
+      "ms": 2146
     },
     "igdb-api-node": {
-      "mark": "22a8fcaadb37",
+      "mark": "721abce1b33e",
       "version": "6.0.5",
       "released": "2025-02-13",
       "underlined": [],
@@ -548,14 +656,14 @@
         20
       ],
       "refused": [
-        4,
-        8
+        5,
+        9
       ],
       "covers": [
-        12,
-        16
+        11,
+        15
       ],
-      "ms": 208
+      "ms": 206
     }
   },
   "loads": {
@@ -599,7 +707,7 @@
       "editor": "'game.cover' is possibly 'undefined'.",
       "says": null,
       "requests": 0,
-      "igdb": "200 {\"count\":61019}"
+      "igdb": "200 {\"count\":61020}"
     },
     {
       "what": "a number written as a text",
@@ -614,7 +722,7 @@
       "says": "platforms holds several values: use platforms.any(), all(), none() or exactly() rather than eq()",
       "requests": 0,
       "igdb": "200 {\"count\":393}",
-      "meant": "200 {\"count\":15213}"
+      "meant": "200 {\"count\":15219}"
     },
     {
       "what": "a sort on a relation",

@@ -118,8 +118,8 @@ const games = await Promise.allSettled(ids.map(cover));
 | | Requests | Refused | Covers |
 |---|---|---|---|
 | **igdb-kit** | 1 | 0 | 20 |
-| **fetch** | 20 | 4 to 8 | 12 to 16 |
-| **igdb-api-node** | 20 | 4 to 8 | 12 to 16 |
+| **fetch** | 20 | 5 to 9 | 11 to 15 |
+| **igdb-api-node** | 20 | 5 to 9 | 11 to 15 |
 
 <!-- covers -->
 
@@ -127,7 +127,7 @@ igdb-kit gathers the queries started together: these twenty left as one, for twe
 
 ## A search as you type
 
-People type "gta 5" or "red dead 2", and the list follows. A list of eight games:
+People type “gta 5” or “red dead 2”, and the list follows. A list of eight games:
 
 ```ts
 // With igdb-kit
@@ -149,30 +149,41 @@ type Game = {
 };
 
 async function search(typed: string) {
-  // % stands for whatever is between two words
-  const text = `*${JSON.stringify(typed.trim().replaceAll(" ", "%"))}*`;
-  const res = await fetch("https://api.igdb.com/v4/search", {
+  const words = typed.match(/[\p{L}\p{N}]+/gu);
+  if (!words) return [];
+  // % is anything between two words, or before a last s: marvels finds Marvel's
+  const text = `*"${words.join("%").replace(/(?<=\w{3})s\b/g, "%s")}"*`;
+  const kinds = "game_type = (0,2,4,8,9,10,11)";
+  const res = await fetch("https://api.igdb.com/v4/multiquery", {
     method: "POST",
     headers: {
       "Client-ID": process.env.TWITCH_CLIENT_ID ?? "",
       Authorization: `Bearer ${process.env.IGDB_TOKEN}`,
     },
     body: `
-      fields game.name, game.total_rating_count, game.cover.image_id;
-      where (name ~ ${text} | alternative_name ~ ${text})
-        & game.version_parent = null & game.game_type = (0,8,9)
-        & (game.total_rating_count > 0 | game.hypes > 0);
-      limit 500;
+      query games "names" {
+        fields name, total_rating_count, cover.image_id;
+        where name ~ ${text} & version_parent = null & ${kinds};
+        sort total_rating_count desc;
+        limit 500;
+      };
+      query alternative_names "other names" {
+        fields game.name, game.total_rating_count, game.cover.image_id;
+        where name ~ ${text} & game.version_parent = null & game.${kinds}
+          & game.total_rating_count > 0;
+        limit 500;
+      };
     `,
   });
   if (!res.ok) throw new Error(`IGDB answered ${res.status}`);
-  const rows = (await res.json()) as { game: Game }[];
-  // The name typed whole first, whatever its signs, then the best known
-  const plain = (name = "") => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const answers = (await res.json()) as { result: (Game & { game?: Game })[] }[];
+  const games = answers.flatMap(({ result }) => result.map((row) => row.game ?? row));
+  // The name typed whole first, whatever its signs and accents, then the best known
+  const plain = (name = "") =>
+    name.normalize("NFD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   const rank = ({ name, total_rating_count = 0 }: Game) =>
     total_rating_count + (plain(name) === plain(typed) ? 1e6 : 0);
-  return rows
-    .map(({ game }) => game)
+  return [...new Map(games.map((game) => [game.id, game])).values()]
     .sort((a, b) => rank(b) - rank(a))
     .slice(0, 8);
 }
@@ -181,41 +192,54 @@ async function search(typed: string) {
 ```js
 // With igdb-api-node
 async function search(typed) {
-  // % stands for whatever is between two words
-  const text = `*${JSON.stringify(typed.trim().replaceAll(" ", "%"))}*`;
-  const { data } = await igdb()
-    .fields(["game.name", "game.total_rating_count", "game.cover.image_id"])
+  const words = typed.match(/[\p{L}\p{N}]+/gu);
+  if (!words) return [];
+  // % is anything between two words, or before a last s: marvels finds Marvel's
+  const text = `*"${words.join("%").replace(/(?<=\w{3})s\b/g, "%s")}"*`;
+  const kinds = "game_type = (0,2,4,8,9,10,11)";
+  const names = igdb()
+    .query("games", "names")
+    .fields("name, total_rating_count, cover.image_id")
+    .where([`name ~ ${text}`, "version_parent = null", kinds])
+    .sort("total_rating_count", "desc")
+    .limit(500);
+  const others = igdb()
+    .query("alternative_names", "other names")
+    .fields("game.name, game.total_rating_count, game.cover.image_id")
     .where([
-      `(name ~ ${text} | alternative_name ~ ${text})`,
+      `name ~ ${text}`,
       "game.version_parent = null",
-      "game.game_type = (0,8,9)",
-      "(game.total_rating_count > 0 | game.hypes > 0)",
+      `game.${kinds}`,
+      "game.total_rating_count > 0",
     ])
-    .limit(500)
-    .request("/search");
-  // The name typed whole first, whatever its signs, then the best known
-  const plain = (name = "") => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+    .limit(500);
+  const { data } = await igdb().multi([names, others]).request("/multiquery");
+  const games = data.flatMap(({ result }) => result.map((row) => row.game ?? row));
+  // The name typed whole first, whatever its signs and accents, then the best known
+  const plain = (name = "") =>
+    name.normalize("NFD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   const rank = ({ name, total_rating_count = 0 }) =>
     total_rating_count + (plain(name) === plain(typed) ? 1e6 : 0);
-  return data
-    .map(({ game }) => game)
+  return [...new Map(games.map((game) => [game.id, game])).values()]
     .sort((a, b) => rank(b) - rank(a))
     .slice(0, 8);
 }
 ```
 
-Each search takes one request, whichever way. Twenty well-known games were typed by the short name people give them, such as "gta 5", letter by letter from the third. The hundred best known were typed whole, in small letters, without accents or signs. The last line is IGDB's own `search`, in the place of the filter.
+Twenty well-known games were typed by the short name people give them, letter by letter from the third. The table counts the names that put their game first, how often the list held it on the way, and the time of one search. The last line is IGDB's own `search` on `games`, with the same filters and the same order.
 
-| | First, of 20 typed short | First, of 100 typed whole | In the list, at each letter | One search |
-|---|---|---|---|---|
-| **igdb-kit** | 20 | 100 | 100% | 0.27 s |
-| **fetch** | 19 | 95 | 100% | 0.17 s |
-| **igdb-api-node** | 19 | 95 | 100% | 0.17 s |
-| **IGDB's search** | 19 | 100 | 40% | 0.17 s |
+| | First, once typed | In the list, at each letter | One search |
+|---|---|---|---|
+| **igdb-kit** | 20 of 20 | 100% | 0.27 s |
+| **fetch** | 19 of 20 | 100% | 0.18 s |
+| **igdb-api-node** | 19 of 20 | 100% | 0.18 s |
+| **IGDB's search** | 19 of 20 | 40% | 0.18 s |
 
 <!-- typing -->
 
-IGDB's own `search` takes whole words: `porta` gives it Porta Nubi. The filter follows each letter, but it loses names typed without their apostrophe, or with their Roman numeral: it has nothing for `marvels spider man`, nor for `grand theft auto iii`. `searchAll()` has neither gap. It reads three tables in its one request, hence a tenth of a second more. Whichever way, [wait until the typing stops](finding-games.md#in-your-app): IGDB takes four requests a second for your whole app.
+IGDB's own `search` takes whole words: `porta` gives it Porta Nubi. By hand, two filters in one request follow each letter as `searchAll()` does, a tenth of a second sooner, in 45 lines instead of six. The hundred best known games, typed whole in small letters, without accents or signs, come first each way.
+
+They differ on other texts. Only `searchAll()` finds the game of “witcher3” and of “pokemon epee”, the French name of Pokémon Sword. Only the two filters find Minecraft for “craft”: `searchAll()` wants the start of a word. Each search takes one request, but `searchAll()` sends a second one, to IGDB's own `search`, when no name holds every word: “zelda botw” finds Breath of the Wild that way, and nothing with the filters. Whichever way, [wait until the typing stops](finding-games.md#in-your-app): IGDB takes four requests a second for your whole app.
 
 ## The same list on every page
 
@@ -303,16 +327,16 @@ One line with igdb-kit. With `fetch`, 23, of which 11 for the cache: it fits aro
 
 ## The other packages
 
-Five other clients of npm with a version since 2025, each used as its README shows, with its limiter and its retries when it has them. The mistakes are [the thirteen we chose](typescript.md#thirteen-mistakes), seen when your editor underlines them. The covers are those asked above, and the weight that of the client with the packages it brings, bundled for Node.js and compressed.
+Five other clients of npm with a version since 2025, each used as its README shows, with its limiter and its retries when it has them. The mistakes are [the thirteen we chose](typescript.md#thirteen-mistakes), seen when your editor underlines them. The covers are those asked above, and the weight that of the client with the packages it brings, bundled for Node.js with Bun, minified and compressed.
 
 | Package | Version | Mistakes seen | Twenty covers | Weight |
 |---|---|---|---|---|
 | igdb-kit | 0.14.0 | 10 of 13 | 20, with 1 request in 0.2 s | 52 KB |
 | [@liry24/igdb](https://www.npmjs.com/package/@liry24/igdb) | 4.5.2, Dec 2026 | 8 of 13 | 20, with 20 requests in 4.2 s | 8 KB |
-| [@phalcode/ts-igdb-client](https://www.npmjs.com/package/@phalcode/ts-igdb-client) | 1.0.31, Jun 2026 | 7 of 13 | 12 to 16, with 20 requests in 0.2 s | 74 KB |
+| [@phalcode/ts-igdb-client](https://www.npmjs.com/package/@phalcode/ts-igdb-client) | 1.0.31, Jun 2026 | 7 of 13 | 11 to 15, with 20 requests in 0.2 s | 74 KB |
 | [@api-wrappers/igdb-wrapper](https://www.npmjs.com/package/@api-wrappers/igdb-wrapper) | 1.1.1, Aug 2026 | 5 of 13 | 20, with 20 requests in 4.9 s | 10 KB |
-| [@carlosnc/igdb-sdk](https://www.npmjs.com/package/@carlosnc/igdb-sdk) | 0.1.1, May 2026 | 4 of 13 | 20, with 34 to 36 requests in 2.2 s | 3 KB |
-| [igdb-api-node](https://www.npmjs.com/package/igdb-api-node) | 6.0.5, Feb 2025 | 0 of 13 | 12 to 16, with 20 requests in 0.2 s | 85 KB |
+| [@carlosnc/igdb-sdk](https://www.npmjs.com/package/@carlosnc/igdb-sdk) | 0.1.1, May 2026 | 4 of 13 | 20, with 34 to 37 requests in 2.1 s | 3 KB |
+| [igdb-api-node](https://www.npmjs.com/package/igdb-api-node) | 6.0.5, Feb 2025 | 0 of 13 | 11 to 15, with 20 requests in 0.2 s | 85 KB |
 
 The two slowest keep to IGDB's four requests a second. Four of the five can also put several queries in one request, when you write it that way.
 
@@ -328,7 +352,7 @@ The two slowest keep to IGDB's four requests a second. Four of the five can also
 ## What it asks of you
 
 - **To install**: Node.js 20 or later, Bun or Cloudflare Workers. No other package comes with it, and its license is MIT.
-- **To load**: 52 KB compressed, on your server. In a browser, the client of [`igdb-kit/browser`](production.md#from-the-browser) takes 30 KB to start, `imageUrl()` alone less than 1 KB, and all the functions of [A game page](display.md) less than 25 KB.
+- **To load**: 52 KB minified and compressed, on your server. In a browser, the client of [`igdb-kit/browser`](production.md#from-the-browser) takes 30 KB to start, `imageUrl()` alone less than 1 KB, and all the functions of [A game page](display.md) less than 25 KB.
 - **To update**: igdb-kit is young, on npm since October 2026. Until its version 1.0, a new 0.x can change the API: the [changelog](https://igdb-kit.7ibo.dev/changelog) says how.
 - **To leave**: `toApicalypse()` gives the text of a query, for the raw API. Only replace a name given to `named()`, `developedBy()` or `publishedBy()` by its id: IGDB is slow to filter on a name. `igdb.raw()` does the reverse, and sends yours as it is.
 

@@ -31,7 +31,7 @@ export const rowsOf = (md: string) =>
 export type Range = [least: number, most: number];
 /** How many of all of them. */
 export type Share = [had: number, of: number];
-/** The names that give their game first, and the others with the game that comes first, none in an empty list. */
+/** How many names give their game first, and the others with the game that comes first, none in an empty list. */
 export type Typed = { first: Share; missed: Record<string, string | null> };
 /** What a code sent and gave, once run. */
 export type Measured = {
@@ -56,6 +56,8 @@ export type Measured = {
   listed?: Share;
   /** The first game listed at each step of one of them. No name where the list is empty. */
   drawn?: { typed: string; name?: string; cover?: string }[];
+  /** The games listed for the texts that the page names, and the requests that each took. */
+  apart?: Record<string, { requests: number; names: string[] }>;
 };
 /** What data/compared.json keeps of a package. */
 export type Tried = {
@@ -92,8 +94,7 @@ const seconds = (ms: number, digits: number) => `${(ms / 1_000).toFixed(digits)}
 const range = ([least, most]: Range) => (least === most ? `${least}` : `${least} to ${most}`);
 const sent = (n: number) => (n ? `${n} request${n > 1 ? "s" : ""}` : "none");
 /** 100% is every one of them. */
-export const percent = ([had, of]: Share) =>
-  `${had < of ? Math.min(99, Math.round((100 * had) / of)) : 100}%`;
+const percent = ([had, of]: Share) => `${had < of ? Math.min(99, Math.round((100 * had) / of)) : 100}%`;
 /** The lines of a code, the empty ones left out. */
 export const linesOf = (code: string) => code.split("\n").filter((line) => line.trim()).length;
 /** The ids a code writes as numbers, in a list: whoever writes it looks them up in IGDB's tables. */
@@ -103,16 +104,15 @@ export const idsOf = (code: string) =>
 /** The table under a need: a line for each way that ran, with what was counted. */
 export function figures(runs: Record<string, Measured> = {}): string[][] {
   const lines = Object.entries(runs).map(([name, ran]) => {
-    const { requests, refused, covers, calls = [], short, whole, listed, ms = 0, ids } = ran;
+    const { requests, refused, covers, calls = [], short, listed, ms = 0, ids } = ran;
     return {
       "": `**${name}**`,
-      // One for each text, whichever way: the page says it above the table.
+      // Those of a search box, and the whole names it is given, are the same each way: the page says them in words.
       ...(requests && !listed && { Requests: range(requests) }),
       ...(refused && { Refused: range(refused) }),
       ...(covers && { Covers: range(covers) }),
       ...Object.fromEntries(calls.map((n, i) => [["First call", "Second call", "Two at once"][i], sent(n)])),
-      ...(short && { [`First, of ${short.first[1]} typed short`]: `${short.first[0]}` }),
-      ...(whole && { [`First, of ${whole.first[1]} typed whole`]: `${whole.first[0]}` }),
+      ...(short && { "First, once typed": short.first.join(" of ") }),
       ...(listed && { "In the list, at each letter": percent(listed), "One search": seconds(ms, 2) }),
       ...(ids !== undefined && { "Ids to look up": `${ids}` }),
     };

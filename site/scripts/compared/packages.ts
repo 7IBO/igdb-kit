@@ -10,6 +10,8 @@ export type Package = {
   open: string;
   /** Asks for the cover of one game. The page itself holds this code for igdb-kit, `fetch` and igdb-api-node. */
   cover?: string;
+  /** Its method that puts several queries in one request, for those that have one: the page counts them. */
+  several?: string;
   /**
    * The mistakes of MISTAKES in its own words, one a line and in the same
    * order. `rows` asks for a game, whose first row could be missing.
@@ -75,6 +77,7 @@ const igdb = createIgdbClient({ clientId: "relay", clientSecret: "relay", rateLi
   const [game] = await igdb.query("games").fields("name", "cover.image_id").where((g) => eq(g.id, id));
   return game;
 };`,
+    several: "igdb.multiquery",
     rows: `const [game] = await igdb.query("games").fields("name", "cover.image_id").limit(1);
 if (!game) throw new Error("No game");`,
     mistakes: [
@@ -101,6 +104,7 @@ const igdb = client("relay", "relay");`,
   const { data } = await igdb.request("games").pipe(fields(["name", "cover.image_id"]), where("id", "=", id)).execute();
   return data[0];
 };`,
+    several: "igdb.multi",
     rows: `const { data } = await igdb.request("games").pipe(fields(["name", "cover.image_id"]), limit(1)).execute();
 const [game] = data;
 if (!game) throw new Error("No game");`,
@@ -132,6 +136,7 @@ const igdb = new IGDBClient({ clientId: "relay", clientSecret: "relay" });`,
     .execute();
   return game;
 };`,
+    several: "igdb.multiQuery",
     rows: `const [game] = await igdb.games
   .query()
   .select((g) => ({ name: g.name, cover: { image_id: g.cover.image_id } }))
@@ -182,6 +187,7 @@ if (!game) throw new Error("No game");`,
     // In an ES module of Node.js, its function is the module's `default`.
     open: `import module from "igdb-api-node";
 const igdb = module.default;`,
+    several: "igdb().multi",
     rows: `const { data } = await igdb().fields(["name", "cover.image_id"]).limit(1).request("/games");
 const [game] = data;
 if (!game) throw new Error("No game");`,

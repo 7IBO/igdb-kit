@@ -19,10 +19,10 @@ export const PICTURES = [
 const kept = (id: string) => existsSync(path.join(process.cwd(), "public", "covers", `${id}.jpg`));
 
 /** A build that could not have a picture draws the frame of its cover full and plain. */
-const cover = (id: string, has: boolean, alt = "") =>
+const cover = (id: string, has: boolean) =>
   has
-    ? `<span><img src="/covers/${id}.jpg" alt="${alt}" width="90" height="120" loading="lazy" decoding="async"></span>`
-    : `<span class="plain">${alt && `<span class="sr">${alt}</span>`}</span>`;
+    ? `<span><img src="/covers/${id}.jpg" alt="" width="90" height="120" loading="lazy" decoding="async"></span>`
+    : '<span class="plain"></span>';
 
 /** The twenty covers of a page, as each code had them in one of its runs. */
 function covers(has: typeof kept) {
@@ -45,16 +45,16 @@ function typing(has: typeof kept) {
   const lists = [...lines].map(([key, ways]) => {
     const drawn: Step[] = JSON.parse(key);
     const typed = drawn.map((step) => `<th scope="col">${step.typed}</th>`);
-    const first = drawn.map(({ name = "nothing", cover: id }) => {
-      const said = escaped(name).replace(/"/g, "&quot;");
-      return id ? cover(id, has(id), said) : `<span class="none">${said}</span>`;
-    });
+    const first = drawn.map(
+      ({ name = "Nothing", cover: id }) =>
+        `${id ? cover(id, has(id)) : '<span class="none"></span>'}<span>${escaped(name)}</span>`,
+    );
     return `<table class="typed"><caption><b>${named.format(ways)}</b></caption><thead><tr>${typed.join("")}</tr></thead><tbody><tr>${first.map((game) => `<td>${game}</td>`).join("")}</tr></tbody></table>`;
   });
   return `<figure class="covers typing">${lists.join("")}<figcaption>The first game of the list, from the third letter on. Covers from IGDB.com.</figcaption></figure>`;
 }
 
-/** Where a guide keeps the place of each. The Markdown shows nothing there: its reader has the table above. */
+/** Where a guide keeps the place of each. The Markdown shows nothing there: its reader has the text around it. */
 const FIGURES: Record<string, (has: typeof kept) => string> = {
   "<!-- covers -->": covers,
   "<!-- typing -->": typing,

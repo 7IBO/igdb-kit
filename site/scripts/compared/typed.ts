@@ -37,6 +37,9 @@ export const stepsOf = (typed: string) => [
 /** The one whose steps the page draws. */
 export const DRAWN = "portal";
 
+/** What one way reads and another does not: the page names them, and they count in no figure. */
+export const APART = ["witcher3", "pokemon epee", "craft", "zelda botw"];
+
 /** A name as it is typed whole: small letters, without its accents nor its signs. */
 export const plainly = (name: string) =>
   name
@@ -46,14 +49,18 @@ export const plainly = (name: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
+/** What a search box lists: the kinds of games that `searchAll()` keeps, and no edition of another game. */
+export const GAMES = "version_parent = null & game_type = (0,2,4,8,9,10,11)";
+
 /**
- * What most would write first, by its name in the table: IGDB's own search. It
- * runs like the codes of the page, and ranks its rows as they do.
+ * What most would write first, by its name in the table: IGDB's own search, on
+ * the same games. It runs like the codes of the page, and ranks its rows as they do.
  */
 export const OWN = {
   name: "IGDB's search",
   code: String.raw`
 async function search(typed) {
+  if (!typed.trim()) return [];
   const res = await fetch("https://api.igdb.com/v4/games", {
     method: "POST",
     headers: {
@@ -61,9 +68,10 @@ async function search(typed) {
       Authorization: "Bearer " + process.env.IGDB_TOKEN,
     },
     body: "search " + JSON.stringify(typed.trim()) + "; fields name, total_rating_count, cover.image_id; " +
-      "where version_parent = null & game_type = (0,8,9); limit 500;",
+      "where ${GAMES}; limit 500;",
   });
-  const plain = (name = "") => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const plain = (name = "") =>
+    name.normalize("NFD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   const rank = ({ name, total_rating_count = 0 }) =>
     total_rating_count + (plain(name) === plain(typed) ? 1e6 : 0);
   return (await res.json()).sort((a, b) => rank(b) - rank(a)).slice(0, 8);

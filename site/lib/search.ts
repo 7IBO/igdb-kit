@@ -351,6 +351,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["translation", "translate", "i18n", "localization", "igdb-kit/i18n"],
     ["Languages", "label()", "localizedName()"],
   ],
+  ["de es fr ja pl pt-br ru zh-cn".split(" ").map((language) => `igdb-kit/i18n/${language}`), ["Languages"]],
   [
     ["developer", "studio", "publisher"],
     ["companies()", "developedBy()", "publishedBy()"],
