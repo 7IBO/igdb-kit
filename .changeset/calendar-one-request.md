@@ -12,4 +12,4 @@ A store id with several products gives the first game that passes the `where`: i
 
 Breaking changes:
 
-- `releases()` with a company that IGDB does not know gives a `NotFoundError` whatever the window. It gave an empty list when no date was in it.
+- `releases()` with a company that IGDB does not know gives a `NotFoundError` whatever the window. The list was empty when no game came out in it.

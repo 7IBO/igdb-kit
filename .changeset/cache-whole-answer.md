@@ -8,4 +8,4 @@ It kept their games only: the ranking, the release dates and the store products 
 
 Breaking changes:
 
-- A ranking or a release date is as old as the time given to `cache()`, where it was read again at each call. Pass the longest you accept.
+- A ranking or a release date can be as old as the time given to `cache()`, where it was read again at each call. Pass the longest you accept.

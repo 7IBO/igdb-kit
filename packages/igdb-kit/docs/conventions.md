@@ -80,7 +80,7 @@ IGDB's ids everywhere, in options and in computed objects, written with igdb-kit
 
 ## Rows of your own
 
-Each call gets rows of its own, even when it shares a request with another or reads the cache: you can write on them. Within one answer, `expand()` gives the same object to every row that points to it.
+Each call gets rows of its own, even when it shares a request with another or reads the cache: you can write on them. Within one answer, a row that several others point to is one object: a company after `expand()`, or a character of two games after `findByGames()`, `findBy()` or in a view.
 
 ## Errors
 
@@ -90,7 +90,7 @@ Each call gets rows of its own, even when it shares a request with another or re
 | `NotFoundError` | A `*OrThrow()` method that finds nothing, and a name that matches nothing (`named()`, `developedBy()`, `publishedBy()`). |
 | `TypeError` | A wrong argument outside any query, such as something that is not an image id. |
 
-The error of a request carries its `endpoint` and its `query`, and the HTTP `status` when the answer was an error. A wrong query is not sent: its `QueryError` has no `query` and no `status`.
+The error of a request carries its `endpoint` and its `query`, and the HTTP `status` when the answer was an error. A wrong query is not sent: its `QueryError` has no `query` and no `status`, and its `message` names what is wrong.
 
 ## Renames
 
