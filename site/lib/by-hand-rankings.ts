@@ -3,6 +3,12 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: the code shown fills its own strings
 import { type ByHand, MAIN_GAMES, one, several } from "./hand-code";
 
+/** The same filter on the game of a date, on lines that a screen holds. */
+const ITS_MAIN_GAMES = MAIN_GAMES.replace(/(?<=^|& |\(|\| )(?=[a-z])/g, "game.").replace(
+  / & (?=game\.version_parent|\()/g,
+  "\n      & ",
+);
+
 /** The games of January 2027, one entry each: `fields` and `where` are those of the game. */
 const january = (fields: string[], where: string, type: string, read: string): ByHand => ({
   note: "IGDB gives 500 rows at most. igdb-kit reads the next ones too, and keeps every date of a game",
@@ -17,35 +23,34 @@ const january = (fields: string[], where: string, type: string, read: string): B
   `,
     {
       before: `const from = Date.UTC(2027, 0, 1) / 1000;
-const to = Date.UTC(2027, 1, 1) / 1000;`,
+const to = Date.UTC(2027, 1, 1) / 1000;
+// date_format: 0 is a day, 1 a month. status: 4 is a game taken offline, 5 a cancelled one.`,
       after: `type Release = {
   date: number;
   date_format: number;
   human: string;
   game: ${type};
 };
-const rows = (await res.json()) as Release[];
-// A game has a row for each platform and region. A day (0) says more than a month (1).
-rows.sort((a, b) => a.date_format - b.date_format || a.date - b.date);
+// A game has a row for each platform and region: a day comes before a month, then the first date.
+const rows = ((await res.json()) as Release[]).sort(
+  (a, b) => a.date_format - b.date_format || a.date - b.date,
+);
 const games = new Map<number, Release>();
 for (const row of rows) if (!games.has(row.game.id)) games.set(row.game.id, row);
-const january = [...games.values()].sort((a, b) => a.date - b.date);
+// A month alone counts from its first day.
+const start = (row: Release) => (row.date_format === 1 ? from : row.date);
+const january = [...games.values()].sort((a, b) => start(a) - start(b));
 ${read}`,
     },
   ),
   same: (kit, hand) => {
     type Shown = { game: { id: number }; human: string };
-    // Those of one day come in the order of each.
-    const inOrder = (all: Shown[]) =>
-      all.map(({ game, human }) => ({ game, human })).sort((a, b) => a.game.id - b.game.id);
+    const said = ({ game, human }: Shown) => ({ game, human });
     return [
-      inOrder(
-        kit.january.map(({ game, release }: { game: Shown["game"]; release: Shown }) => ({
-          game,
-          human: release.human,
-        })),
+      kit.january.map(({ game, release }: { game: Shown["game"]; release: Shown }) =>
+        said({ game, human: release.human }),
       ),
-      inOrder(hand.january),
+      hand.january.map(said),
     ];
   },
 });
@@ -68,19 +73,20 @@ const ranked = (given: Ranked | Ranked[]) =>
     .sort((a, b) => Number(b.value) - Number(a.value) || a.game.id - b.game.id);
 
 /** The games with the best score over several measures, each with its weight. */
-const weighted = (weights: string, limit: number, name: string, read: string): ByHand => ({
+const weighted = (weights: string, of: string, limit: number, name: string, read: string): ByHand => ({
   only: "fetch",
   note: "A game that is under the first 500 of each measure is not seen. igdb-kit reads on while one could enter the list",
   code: several(`
 type Row = { game_id: number; popularity_type: number; value: number };
-const weights: Record<number, number> = ${weights};
+const weights: Record<number, number> = ${weights}; // ${of}
 const types = Object.keys(weights).map(Number);
 
 const first = await Promise.all(
   types.map((type) =>
     ask<Row[]>(
       "popularity_primitives",
-      \`fields game_id, value; where popularity_type = \${type}; sort value desc; limit 500;\`,
+      \`fields game_id, value; where popularity_type = \${type};
+       sort value desc; limit 500;\`,
     ),
   ),
 );
@@ -128,7 +134,7 @@ export const RANKINGS: Record<string, ByHand> = {
   ),
   "fn-GamesQuery.releases": january(
     ["name"],
-    `platform = 167 & ${MAIN_GAMES.replace(/\b(game_type|version_parent|themes|game_status)\b/g, "game.$1")}`,
+    `platform = 167 & ${ITS_MAIN_GAMES}`,
     "{ id: number; name: string }",
     "january[0];",
   ),
@@ -142,7 +148,8 @@ const found: { game: Game; value: number }[] = [];
 for (let offset = 0; found.length < 20; offset += 500) {
   const rows = await ask<{ game_id: number; value: number }[]>(
     "popularity_primitives",
-    \`fields game_id, value; where popularity_type = 2; sort value desc; limit 500; offset \${offset};\`,
+    \`fields game_id, value; where popularity_type = 2;
+     sort value desc; limit 500; offset \${offset};\`,
   );
   if (!rows.length) break;
   const games = await ask<Game[]>(
@@ -160,6 +167,12 @@ for (let offset = 0; found.length < 20; offset += 500) {
 const awaited = found.slice(0, 20);`),
     same: (kit, hand) => [ranked(kit.awaited), ranked(hand.awaited)],
   },
-  weighted: weighted("{ 3: 0.5, 34: 0.5 }", 20, "top", ""),
-  "fn-GamesQuery.weightedPopular": weighted("{ 2: 0.6, 3: 0.4 }", 10, "[top]", "\ntop;"),
+  weighted: weighted("{ 3: 0.5, 34: 0.5 }", "playing, hours watched on Twitch", 20, "top", ""),
+  "fn-GamesQuery.weightedPopular": weighted(
+    "{ 2: 0.6, 3: 0.4 }",
+    "want to play, playing",
+    10,
+    "[top]",
+    "\ntop;",
+  ),
 };
