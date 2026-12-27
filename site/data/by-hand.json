@@ -213,12 +213,12 @@
     "apart": true
   },
   "weighted": {
-    "key": "247458f341eb",
+    "key": "8188c1c3064b",
     "sent": [],
     "apart": true
   },
   "releases": {
-    "key": "47b8b940ba2f",
+    "key": "23af71e453a1",
     "sent": [
       {
         "path": "release_dates",
@@ -983,17 +983,17 @@
     "apart": true
   },
   "fn-GamesQuery.popular": {
-    "key": "c49e59962472",
+    "key": "bd11ac7db904",
     "sent": [],
     "apart": true
   },
   "fn-GamesQuery.weightedPopular": {
-    "key": "aee1485f84dc",
+    "key": "3e6195e9d785",
     "sent": [],
     "apart": true
   },
   "fn-GamesQuery.releases": {
-    "key": "4c0c0b371f98",
+    "key": "f69b3a828208",
     "sent": [
       {
         "path": "release_dates",
