@@ -273,14 +273,14 @@ async function covers(way: string, code: string) {
   };
 }
 
-/** Where a search box puts the games that people look for: `lists` is what it gives for each of the texts. */
-function placed(lists: Listed[][]): Pick<Measured, "short" | "whole" | "listed" | "drawn"> {
+/** Where a search box puts the games that people look for: `lists` is what this way gives for each of the texts. */
+function placed(way: string, lists: Listed[][]): Pick<Measured, "short" | "whole" | "listed" | "drawn"> {
   const given = (text: string) => lists[texts.indexOf(text)] ?? [];
   const first = (names: string[], right: (top: Listed, i: number) => boolean): Share => {
     const missed = names.filter((name, i) => {
       const [top] = given(plainly(name));
       if (top && right(top, i)) return false;
-      console.warn(`${name} gives ${top?.name ?? "nothing"} first`);
+      console.warn(`${way}: “${name}” gives ${top?.name ?? "nothing"} first`);
       return true;
     });
     return [names.length - missed.length, names.length];
@@ -327,7 +327,7 @@ for (const text of ${JSON.stringify([...texts, ...APART])}) {
   const usual = calls.slice(0, texts.length);
   return {
     requests: [Math.min(...usual), Math.max(...usual)],
-    ...placed(lists),
+    ...placed(way, lists),
     ms: Math.round(middle(took.slice(0, texts.length))),
     apart: Object.fromEntries(
       APART.map((text, i) => {

@@ -127,7 +127,7 @@ igdb-kit gathers the queries started together: these twenty left as one, for twe
 
 ## A search as you type
 
-People type “gta 5” or “red dead 2”, and the list follows. A list of eight games:
+People type “gta 5” or “red dead 2”, and the list follows. A list of eight games, without mods, DLCs or editions:
 
 ```ts
 // With igdb-kit
@@ -178,7 +178,7 @@ async function search(typed: string) {
   if (!res.ok) throw new Error(`IGDB answered ${res.status}`);
   const answers = (await res.json()) as { result: (Game & { game?: Game })[] }[];
   const games = answers.flatMap(({ result }) => result.map((row) => row.game ?? row));
-  // The best known first. The whole name counts fifty times, one that holds it twice
+  // Best known first: times 50 if the name is the whole text, times 2 if it holds it
   const plain = (name = "") =>
     name.normalize("NFD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   const asked = plain(typed);
@@ -216,7 +216,7 @@ async function search(typed) {
     .limit(500);
   const { data } = await igdb().multi([names, others]).request("/multiquery");
   const games = data.flatMap(({ result }) => result.map((row) => row.game ?? row));
-  // The best known first. The whole name counts fifty times, one that holds it twice
+  // Best known first: times 50 if the name is the whole text, times 2 if it holds it
   const plain = (name = "") =>
     name.normalize("NFD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   const asked = plain(typed);
@@ -228,7 +228,7 @@ async function search(typed) {
 }
 ```
 
-Twenty well-known games were typed by the short name people give them, letter by letter from the third. Once typed, each way puts all twenty first, and so it does for the hundred best known games, typed whole in small letters without their signs. The table counts how often the list held the game on the way, and the time of one search. Its last line is IGDB's own `search` on `games`, with the same filters and the same order.
+Twenty well-known games were typed by the short name people give them, letter by letter from the third. Once typed, each way puts all twenty first, and does the same for the hundred best known games, typed whole in small letters, without punctuation. The table says how often the list held the game on the way, and how long one search takes. Its last line is IGDB's own `search` on `games`, with the same filters and the same order.
 
 | | In the list, at each letter | One search |
 |---|---|---|
@@ -348,7 +348,7 @@ The two slowest keep to IGDB's four requests a second. Four of the five can also
 
 - **One or two queries that never change**: the same request and the same rows, in about the same time.
 - **All the ids at hand**: one query gives the twenty covers.
-- **Names sent whole**, on Enter: IGDB's own `search` found [the hundred](#a-search-as-you-type), once the exact name was put first by hand.
+- **Names sent whole**, on Enter: IGDB's own `search` found [the hundred](#a-search-as-you-type), with its rows sorted like those of the codes there.
 - **Another language than JavaScript**: [The raw API](raw-api.md) has the requests to send.
 
 ## What it asks of you

@@ -140,11 +140,11 @@ test("a search box is asked twenty short names letter by letter, and a hundred w
   expect(ran.typed).toHaveLength(20);
   says(
     compared,
-    "Twenty well-known games were typed by the short name people give them, letter by letter from the third. Once typed, each way puts all twenty first, and so it does for the hundred best known games, typed whole in small letters without their signs. The table counts how often the list held the game on the way, and the time of one search.",
+    "Twenty well-known games were typed by the short name people give them, letter by letter from the third. Once typed, each way puts all twenty first, and does the same for the hundred best known games, typed whole in small letters, without punctuation. The table says how often the list held the game on the way, and how long one search takes.",
   );
   says(
     compared,
-    "IGDB's own `search` found [the hundred](#a-search-as-you-type), once the exact name was put first by hand.",
+    "IGDB's own `search` found [the hundred](#a-search-as-you-type), with its rows sorted like those of the codes there.",
   );
   expect([stepsOf("red dead 2"), stepsOf("gta")]).toEqual([
     ["red", "red d", "red de", "red dea", "red dead", "red dead 2"],
@@ -167,7 +167,7 @@ test("each way searches the games that igdb-kit keeps, and lists eight", () => {
     true,
     ...hand.map(() => true),
   ]);
-  says(compared, "A list of eight games:");
+  says(compared, "A list of eight games, without mods, DLCs or editions:");
   expect(OWN.code).toContain('fetch("https://api.igdb.com/v4/games", {');
   says(
     compared,
