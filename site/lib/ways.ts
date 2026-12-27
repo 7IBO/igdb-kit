@@ -25,14 +25,8 @@ export type Kept = {
 };
 export const KEPT = record as Record<string, Kept>;
 
-const DAY = "its requests hold the ids of the games of the day";
 /** The examples shown with igdb-kit alone, and why. Any other has a tab at least beside it. */
 export const ALONE: Record<string, string> = {
-  awaited: DAY,
-  weighted: DAY,
-  releases: DAY,
-  "fn-GamesQuery.releases": DAY,
-  "fn-GamesQuery.weightedPopular": DAY,
   "fn-Executable.toApicalypse": "it sends nothing, and gives the request itself",
 };
 

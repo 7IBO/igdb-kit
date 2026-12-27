@@ -76,7 +76,7 @@ export function pretend({ any = 7, rows = "one" }: { any?: number; rows?: string
     if (body.includes("= ()"))
       return Response.json([{ title: "Syntax Error", status: 400 }], { status: 400 });
     const answer = (path: string, body: string) => {
-      if (path.endsWith("/count")) return { count: rows === "none" ? 0 : 1 };
+      if (path.endsWith("/count")) return { count: { none: 0, full: 501 }[rows] ?? 1 };
       if (rows === "none") return { result: [] };
       const row = rows === "bare" ? { id: any } : rowFor(path, body, any);
       if (rows !== "full" || !body.includes("limit 500;") || body.includes("where name ~"))
@@ -84,11 +84,15 @@ export function pretend({ any = 7, rows = "one" }: { any?: number; rows?: string
       const next = /\bid > \d|\boffset [1-9]/.test(body);
       return { result: Array.from({ length: next ? 0 : 500 }, (_, i) => ({ ...row, id: i + 1 })) };
     };
+    const alone = () => {
+      const its = answer(path, body);
+      return its.result ?? its;
+    };
     const data =
       path === "multiquery"
         ? splitMultiquery(body).map((q) => ({ name: q.name, ...answer(q.path, q.body) }))
-        : answer(path, body).result;
-    return Response.json(data ?? { count: 1 }, { headers: { "x-count": "1" } });
+        : alone();
+    return Response.json(data, { headers: { "x-count": "1" } });
   };
   return { asked, fetch: send as typeof fetch };
 }

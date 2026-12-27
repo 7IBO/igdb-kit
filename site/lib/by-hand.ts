@@ -5,6 +5,7 @@
 // another game than the one asked for. scripts/by-hand.ts runs each on IGDB
 // beside igdb-kit's own, and refuses it when the answers differ.
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: the code shown fills its own strings
+import { RANKINGS } from "./by-hand-rankings";
 import { ROWS } from "./by-hand-rows";
 import { fetchCode } from "./code";
 import {
@@ -27,6 +28,7 @@ import {
 /** By the name of the example: `fn-` for a function's own, the others stand in a guide. */
 export const BY_HAND: Record<string, ByHand> = {
   ...ROWS,
+  ...RANKINGS,
   "first-query": {
     code: `const twitch = await fetch("https://id.twitch.tv/oauth2/token", {
   method: "POST",

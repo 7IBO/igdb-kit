@@ -162,7 +162,8 @@ test("a code by hand that stops at 500 rows says so, where igdb-kit reads on", a
       await run(await codeOf(name), kitScope(clientOn(fetch)));
       return asked.length;
     };
-    const readsOn = fetchOf(name).includes("limit 500;") && (await sends("full")) > (await sends("one"));
+    const stops = fetchOf(name).includes("limit 500;") && !fetchOf(name).includes(" offset ");
+    const readsOn = stops && (await sends("full")) > (await sends("one"));
     const note = wayOf(name, "fetch")?.note ?? "";
     expect([name, note.includes("500") && /igdb-kit.* reads (on|the next)/.test(note)]).toEqual([
       name,
@@ -205,7 +206,7 @@ test("a code by hand never sends IGDB an empty list, or says that it is refused"
       expect([name, wayOf(name, "fetch")?.note]).toEqual([name, expect.stringContaining("an empty list")]);
   }
   // What is popular is never empty.
-  expect(alone).toEqual(["popular", "fn-GamesQuery.popular"]);
+  expect(alone).toEqual(["popular", "weighted", "fn-GamesQuery.popular", "fn-GamesQuery.weightedPopular"]);
 });
 
 test("what Copy takes of Apicalypse is a request IGDB reads, or refuses", async () => {
