@@ -1,5 +1,6 @@
 // The release calendar and the rankings, as they are written without igdb-kit
-// (lib/by-hand.ts): several requests, or many rows for a game.
+// (lib/by-hand.ts): several requests, or many rows for a game. A test runs them
+// beside igdb-kit's on rows that part a careless code from a right one.
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: the code shown fills its own strings
 import { type ByHand, MAIN_GAMES, one, several } from "./hand-code";
 
@@ -12,6 +13,7 @@ const ITS_MAIN_GAMES = MAIN_GAMES.replace(/(?<=^|& |\(|\| )(?=[a-z])/g, "game.")
 /** The games of January 2027, one entry each: `fields` and `where` are those of the game. */
 const january = (fields: string[], where: string, type: string, read: string): ByHand => ({
   note: "IGDB gives 500 rows at most. igdb-kit reads the next ones too, and keeps every date of a game",
+  rows: "One row for each platform and region: a game can be there several times",
   code: one(
     "release_dates",
     `
@@ -24,22 +26,22 @@ const january = (fields: string[], where: string, type: string, read: string): B
     {
       before: `const from = Date.UTC(2027, 0, 1) / 1000;
 const to = Date.UTC(2027, 1, 1) / 1000;
-// date_format: 0 is a day, 1 a month. status: 4 is a game taken offline, 5 a cancelled one.`,
+// For a month: the dates known by their day (date_format 0) or by their month (1).
+// 2 is a year, 3 to 6 a quarter. status: 4 is a game taken offline, 5 a cancelled one.`,
       after: `type Release = {
   date: number;
   date_format: number;
   human: string;
   game: ${type};
 };
-// A game has a row for each platform and region: a day comes before a month, then the first date.
+// A game has a row for each platform and region: its first day counts, else its month.
 const rows = ((await res.json()) as Release[]).sort(
-  (a, b) => a.date_format - b.date_format || a.date - b.date,
+  (a, b) => a.date_format - b.date_format,
 );
 const games = new Map<number, Release>();
 for (const row of rows) if (!games.has(row.game.id)) games.set(row.game.id, row);
-// A month alone counts from its first day.
-const start = (row: Release) => (row.date_format === 1 ? from : row.date);
-const january = [...games.values()].sort((a, b) => start(a) - start(b));
+// IGDB dates a month from its first day.
+const january = [...games.values()].sort((a, b) => a.date - b.date);
 ${read}`,
     },
   ),
@@ -61,21 +63,26 @@ type Ranked = {
   score?: number;
   values?: Record<number, number | null>;
 };
-/** Games of one value come by id with igdb-kit, as IGDB has them by hand. A measure without the game is null, or not there. */
-const ranked = (given: Ranked | Ranked[]) =>
-  [given]
-    .flat()
-    .map(({ game, value, score, values = {} }) => ({
-      game,
-      value: value ?? score?.toFixed(12),
-      values: Object.fromEntries(Object.entries(values).filter(([, its]) => its !== null)),
-    }))
-    .sort((a, b) => Number(b.value) - Number(a.value) || a.game.id - b.game.id);
+/**
+ * The values in their order, then the games: those of one value come by id with
+ * igdb-kit, as IGDB has them by hand. A measure without the game is null, or not there.
+ */
+const ranked = (given: Ranked | Ranked[]) => {
+  const rows = [given].flat().map(({ game, value, score, values = {} }) => ({
+    game,
+    value: value ?? score?.toFixed(12),
+    values: Object.fromEntries(Object.entries(values).filter(([, its]) => its !== null)),
+  }));
+  return {
+    order: rows.map(({ value }) => value),
+    games: [...rows].sort((a, b) => Number(b.value) - Number(a.value) || a.game.id - b.game.id),
+  };
+};
 
 /** The games with the best score over several measures, each with its weight. */
 const weighted = (weights: string, of: string, limit: number, name: string, read: string): ByHand => ({
   only: "fetch",
-  note: "A game that is under the first 500 of each measure is not seen. igdb-kit reads on while one could enter the list",
+  note: "A game below the first 500 of every measure is not seen. igdb-kit reads on, up to 5,000 of each, while one could enter the list",
   code: several(`
 type Row = { game_id: number; popularity_type: number; value: number };
 const weights: Record<number, number> = ${weights}; // ${of}
@@ -85,15 +92,15 @@ const first = await Promise.all(
   types.map((type) =>
     ask<Row[]>(
       "popularity_primitives",
-      \`fields game_id, value; where popularity_type = \${type};
-       sort value desc; limit 500;\`,
+      \`fields game_id, popularity_type, value;
+       where popularity_type = \${type}; sort value desc; limit 500;\`,
     ),
   ),
 );
 // Each measure has its own scale: its first game counts for 1.
-const best = new Map(types.map((type, i) => [type, first[i]?.[0]?.value ?? 1]));
+const best = new Map(types.map((type, i) => [type, first[i]?.[0]?.value || 1]));
 
-// A game among the first of one measure has a value in the others too.
+// A game among the first of one measure can have a value in the others, further down.
 const seen = [...new Set(first.flat().map((row) => row.game_id))];
 const scores = new Map<number, { score: number; values: Record<number, number> }>();
 const size = Math.floor(500 / types.length);
@@ -113,15 +120,18 @@ for (let i = 0; i < seen.length; i += size) {
   }
 }
 
-const page = [...scores].sort(([, a], [, b]) => b.score - a.score).slice(0, ${limit});
+const ranked = [...scores].sort(([, a], [, b]) => b.score - a.score).slice(0, 500);
 const games = await ask<{ id: number; name: string }[]>(
   "games",
-  \`fields name; where id = (\${page.map(([id]) => id)}); limit ${limit};\`,
+  \`fields name; where id = (\${ranked.map(([id]) => id)}); limit 500;\`,
 );
-const ${name} = page.flatMap(([id, score]) => {
-  const game = games.find((g) => g.id === id);
-  return game ? [{ game, ...score }] : [];
-});${read}`),
+const byId = new Map(games.map((game) => [game.id, game]));
+const ${name} = ranked
+  .flatMap(([id, scored]) => {
+    const game = byId.get(id);
+    return game ? [{ game, ...scored }] : [];
+  })
+  .slice(0, ${limit});${read}`),
   same: (kit, hand) => [ranked(kit[name.replace(/\W/g, "")]), ranked(hand[name.replace(/\W/g, "")])],
 });
 
@@ -138,6 +148,48 @@ export const RANKINGS: Record<string, ByHand> = {
     "{ id: number; name: string }",
     "january[0];",
   ),
+  "fn-GamesQuery.popular": {
+    only: "fetch",
+    code: several(`
+// Twenty for ten: a game that IGDB has deleted can keep its row.
+const rows = await ask<{ game_id: number; value: number }[]>(
+  "popularity_primitives",
+  "fields game_id, value; where popularity_type = 3; sort value desc; limit 20;",
+);
+const games = await ask<{ id: number; name: string }[]>(
+  "games",
+  \`fields name; where id = (\${rows.map((row) => row.game_id)}); limit 20;\`,
+);
+const trending = rows
+  .flatMap(({ game_id, value }) => {
+    const game = games.find((g) => g.id === game_id);
+    return game ? [{ game, value }] : [];
+  })
+  .slice(0, 10);
+trending[0];`),
+  },
+  popular: {
+    note: "A narrow filter can leave fewer than 20 of these 500 games. igdb-kit then reads on",
+    only: "fetch",
+    code: several(`
+const rows = await ask<{ game_id: number; value: number }[]>(
+  "popularity_primitives",
+  "fields game_id, value; where popularity_type = 3; sort value desc; limit 500;",
+);
+const games = await ask<{ id: number; name: string }[]>(
+  "games",
+  \`fields name, cover.image_id; where id = (\${rows.map((row) => row.game_id)}) & ${MAIN_GAMES}; limit 500;\`,
+);
+const byId = new Map(games.map((game) => [game.id, game]));
+const trending = rows
+  .flatMap(({ game_id, value }) => {
+    const game = byId.get(game_id);
+    return game ? [{ game, value }] : [];
+  })
+  .slice(0, 20);
+
+trending[0];`),
+  },
   awaited: {
     only: "fetch",
     code: several(`

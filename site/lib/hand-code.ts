@@ -253,6 +253,8 @@ export type ByHand = {
   code: string;
   /** Said under it. */
   note?: string;
+  /** Said under Apicalypse, where IGDB's rows are not one for each result. */
+  rows?: string;
   /** Apicalypse has no word for what this code does, or its text would be right for a day only. */
   only?: "fetch";
   /** What to compare, where the two codes hold the same answer in another shape. */

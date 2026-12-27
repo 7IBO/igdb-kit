@@ -222,23 +222,6 @@ data.length < total; // on the next pages, add the offset`,
     note: MORE,
     code: byStoreId(1, ["292030"], ["name"]),
   },
-  "fn-GamesQuery.popular": {
-    only: "fetch",
-    code: several(`
-const rows = await ask<{ game_id: number; value: number }[]>(
-  "popularity_primitives",
-  "fields game_id, value; where popularity_type = 3; sort value desc; limit 10;",
-);
-const games = await ask<{ id: number; name: string }[]>(
-  "games",
-  \`fields name; where id = (\${rows.map((row) => row.game_id)}); limit 10;\`,
-);
-const trending = rows.flatMap(({ game_id, value }) => {
-  const game = games.find((g) => g.id === game_id);
-  return game ? [{ game, value }] : [];
-});
-trending[0];`),
-  },
   "fn-GamesQuery.catalog": {
     note: "igdb-kit also gives the roles of each game, and reads on beyond 500 rows",
     code: one(
@@ -438,28 +421,6 @@ family?.bundles;
 family?.series;
 family?.parent;`),
   "fn-GamesQuery.family": family(),
-  popular: {
-    note: "A narrow filter can leave fewer than 20 of these 500 games. igdb-kit then reads on",
-    only: "fetch",
-    code: several(`
-const rows = await ask<{ game_id: number; value: number }[]>(
-  "popularity_primitives",
-  "fields game_id, value; where popularity_type = 3; sort value desc; limit 500;",
-);
-const games = await ask<{ id: number; name: string }[]>(
-  "games",
-  \`fields name, cover.image_id; where id = (\${rows.map((row) => row.game_id)}) & ${MAIN_GAMES}; limit 500;\`,
-);
-const byId = new Map(games.map((game) => [game.id, game]));
-const trending = rows
-  .flatMap(({ game_id, value }) => {
-    const game = byId.get(game_id);
-    return game ? [{ game, value }] : [];
-  })
-  .slice(0, 20);
-
-trending[0];`),
-  },
   "fn-GamesQuery.series": {
     note: "igdb-kit also gives the series of each game, and reads on beyond 500 rows",
     code: several(`

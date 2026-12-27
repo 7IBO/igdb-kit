@@ -73,7 +73,7 @@ export type Way = {
 export function waysOf(demo = ""): Way[] {
   const { sent, gives = "list", own } = KEPT[demo] ?? {};
   if (!sent) return [];
-  const { code, note } = BY_HAND[demo] ?? {};
+  const { code, note, rows } = BY_HAND[demo] ?? {};
   const [first, second] = sent;
   const fetched = own
     ? undefined
@@ -91,7 +91,7 @@ export function waysOf(demo = ""): Way[] {
             note:
               second && own && own !== "one by one"
                 ? `igdb-kit sends ${sent.length > 2 ? `the ${sent.length}` : "both"} ${own}`
-                : undefined,
+                : rows,
           } as const,
         ]
       : []),

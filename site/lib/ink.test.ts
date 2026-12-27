@@ -41,6 +41,12 @@ test("the reference colours its code as the guides do", async () => {
     expect(code.split("\n").map((line) => ink(line, lang))).toEqual(inked(h, code, lang));
 });
 
+test("a variable called from, or type, is no word of the language", () => {
+  const code = `\`where date >= \${from} & popularity_type = \${type};\``;
+  expect(ink(code, "ts")).not.toContain("t-k");
+  expect(ink('import { a } from "a";', "ts")).toContain('<span class="t-k">from</span>');
+});
+
 test("a call in a bubble has its language's colours", () => {
   const call = "where rating >= 80 & version_parent = null;";
   expect(callHtml(call, "apicalypse")).toBe(cuts(ink(call, "apicalypse"), "apicalypse"));
