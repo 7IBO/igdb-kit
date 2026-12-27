@@ -40,7 +40,7 @@ async function both(name: string, list: string, tables: Tables, edit = (code: st
     : [];
   for (const wrong of wrongs)
     expect([name, compared({ ...hand.names, [list]: wrong })[1]]).not.toEqual([name, own]);
-  return { kit: listed(kit.names), hand: given, wrongs: wrongs.length };
+  return { kit: listed(kit.names), hand: given };
 }
 const namesOf = (list: { game: { name: string } }[]) => list.map(({ game }) => game.name);
 

@@ -97,6 +97,9 @@ test("a sign is a word in some addresses, and is left out of others", () => {
 test('a text that stops at its "and" keeps the names that have it', () => {
   for (const text of ["rocky and", "rocky &"]) expect(idsOf(closest(franchises, text))).toEqual([2902]);
   for (const text of ["dungeons and", "Dungeons &"]) expect(idsOf(closest(franchises, text))).toEqual([43]);
+  // Its name has an apostrophe that the text has not: its address tells.
+  const beauty = [{ id: 1, name: "Disney's Beauty and the Beast", slug: "disneys-beauty-and-the-beast" }];
+  expect(idsOf(closest(beauty, "disneys beauty and"))).toEqual([1]);
 });
 
 test("a search keeps its order, but for the name as typed", () => {
@@ -143,6 +146,7 @@ test("a text is looked for in the addresses of rows, as IGDB writes them", () =>
     "fate/stay night": "fate%stay-night",
     "yu gi oh!": "yu-gi-oh",
     "k on": "k-on",
+    "- pokemon": "pokemon",
     "land of the dead": "land-of-the-dead",
     "and yet it moves": "and-yet-it-moves",
     // The second word is still to come.
@@ -241,19 +245,17 @@ test("the games and the series come from igdb-kit's search, every kind of game i
 test("the games and the series that hold a text inside a word come after those of the search", async () => {
   const collections = [
     { id: 1, name: "Castlevania", games: [1] },
-    { id: 2, name: "Blackjak Anthology", games: [1] },
-    { id: 3, name: "Jak and Daxter", games: [1] },
     { id: 4, name: "Vania's Way", games: [1] },
+    ...Array.from({ length: 40 }, (_, i) => ({ id: 10 + i, name: `Blackjak Anthology ${i}`, games: [1] })),
+    { id: 3, name: "Jak and Daxter", games: [1] },
   ];
   const games = [{ id: 1, name: "A game", game_type: 0 }];
   const ask = async (text: string) =>
     (await names(`endpoint=collections&like=${text}`, relationalFake({ collections, games }))).rows;
   expect(idsOf(await ask("vania"))).toEqual([4, 1]);
   // The search leaves out "and", and takes "an" for another word.
-  expect(await ask("jak an")).toEqual([
-    { id: 3, name: "Jak and Daxter" },
-    { id: 2, name: "Blackjak Anthology" },
-  ]);
+  const jak = await ask("jak an");
+  expect([jak.length, jak[0]]).toEqual([MOST_NAMES, { id: 3, name: "Jak and Daxter" }]);
 });
 
 test("the docs server sends as many games as the form lists, in one request when the search finds them", async () => {

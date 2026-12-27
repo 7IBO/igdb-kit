@@ -46,9 +46,9 @@ export function inSlugs(text: string): string | undefined {
   const slug = t.replace(/[^a-z0-9]+/g, (between) =>
     /^[ -]+$/.test(between) ? "-" : between.includes(" ") ? "-%" : "%",
   );
-  // The word of a sign, alone, is in the address of every name with that sign.
+  // The word of a sign, alone, is in the address of many names with that sign.
   if (new RegExp(`^${SIGN}-?$`).test(slug.replaceAll("%", ""))) return undefined;
-  // What a "%" stands for is in too many rows without three letters in a row beside it.
+  // With a "%", two letters in a row at most are in too many rows: "d%d" is in 6,898 companies.
   const enough = slug.includes("%") ? /[a-z0-9]{3}/.test(slug) : slug.replaceAll("-", "").length >= ENOUGH;
   return enough ? slug : undefined;
 }
@@ -60,7 +60,7 @@ const asTyped = (name: string, text: string) =>
 const NOWHERE = 4;
 /** The same name with "&" and with "and". */
 const inWords = (text: string) => fold(text.replace(/ ?& ?/g, " and "));
-/** An address that stops between two words: "rocky and". */
+/** Whether a text stops between two words: "rocky and" is looked for as "rocky-%". */
 const unfinished = (slug: string | undefined) => slug?.endsWith("%") === true;
 /**
  * How close a row is: its name as typed, then the start of its name, the start
@@ -69,10 +69,11 @@ const unfinished = (slug: string | undefined) => slug?.endsWith("%") === true;
 function placeOf(text: string) {
   const w = inWords(text);
   const asked = inSlugs(text);
-  // The address of Rocky Horror holds "rocky and", its sign left out: only names tell.
-  const slug = unfinished(asked)
-    ? undefined
-    : asked?.replaceAll("-%", `-(?:${SIGN}-)*`).replaceAll("%", `(?:-(?:${SIGN}-)*)?`);
+  const slug = asked
+    // "rocky-%" is in the address of Rocky Horror too, where no "and" is.
+    ?.replace(/-%$/, "-and-")
+    .replaceAll("-%", `-(?:${SIGN}-)*`)
+    .replaceAll("%", `(?:-(?:${SIGN}-)*)?`);
   // A second row of one name has a number after its address: eidos-montreal--1.
   // A text that ends on a sign is no whole address: "canal+" is not Canal.
   const whole = /[\p{L}\p{N}]$/u.test(text.trim()) ? `^${slug}(?:--\\d+)?$` : "(?!)";
@@ -158,7 +159,8 @@ export function within(
     const start = text.slice(0, n);
     const rows = answers.get(`${endpoint}:${start}`);
     if (!rows || rows.length >= MOST_NAMES) continue;
-    // "assassins c" is assassin-s-c too, which "assassins" did not ask for.
+    // "assassins c" is assassin-s-c too, which "assassins" did not ask for, and "rocky and"
+    // kept only the names with an "and".
     const asked = inSlugs(start);
     if (!slug || (asked && !unfinished(asked) && slug.startsWith(asked))) return closest(rows, text);
   }
