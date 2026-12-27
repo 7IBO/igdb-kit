@@ -1,4 +1,4 @@
-/* The twenty covers of a comparison: a shelf for each way to ask for them. */
+/* The covers of a comparison: a shelf for each way to ask for them. */
 .covers {
   margin: 20px 0;
 }
@@ -17,20 +17,20 @@
   grid-template-columns: repeat(20, 1fr);
   gap: 4px;
 }
-.shelf span {
+:is(.shelf > span, .typed td > span:first-child) {
   aspect-ratio: 3 / 4;
   overflow: hidden;
   border-radius: 3px;
   background: var(--s4);
 }
-.shelf .plain {
+:is(.shelf, .typed) .plain {
   border: 1px solid var(--tx3);
 }
-.shelf .none {
+:is(.shelf, .typed) .none {
   border: 1px dashed var(--tx3);
   background: none;
 }
-.shelf img {
+:is(.shelf, .typed) img {
   display: block;
   width: 100%;
   height: 100%;
@@ -39,6 +39,48 @@
 .covers figcaption {
   margin-top: 12px;
   font-size: 13px;
+  color: var(--tx3);
+}
+/* What a search box lists first while a name is typed: a list for each way, a column for each step. */
+.typing {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 280px));
+  gap: 0 24px;
+}
+.typing figcaption {
+  grid-column: 1 / -1;
+}
+.prose .typed {
+  width: 100%;
+  table-layout: fixed;
+}
+.typed caption {
+  padding: 12px 0 8px;
+  text-align: left;
+  font-size: 13px;
+}
+.prose .typed :is(th, td) {
+  padding: 0 4px 0 0;
+  border: 0;
+  vertical-align: top;
+}
+.prose .typed th {
+  padding-bottom: 6px;
+  font-size: 12px;
+  color: var(--tx2);
+}
+.typed td > span {
+  display: block;
+}
+/* The name of the game, on two lines at most: some are long. */
+.typed td > span + span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.35;
   color: var(--tx3);
 }
 @media (max-width: 640px) {

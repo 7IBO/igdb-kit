@@ -49,9 +49,19 @@ Try it runs the code that the page shows: `site/scripts/prebuild.ts` writes it f
 
 Under some functions that read a row, such as `releaseDate()`, the page shows what IGDB's field gives alone, then what the call gives: only where the two differ. The pairs and the words beside them are in `site/lib/both-ways.ts`, the queries of their rows in `site/lib/both-rows.ts`. `bun scripts/both-ways.ts`, in `site/` and with the Twitch credentials, reads the rows again into `site/data/both-ways.json`. The test runs both codes on them, and names each pair whose words no longer hold.
 
-In a guide, codes that follow each other and open on `// With igdb-kit`, `// With fetch` and `// With igdb-api-node` go under tabs, igdb-kit's first; on GitHub they stand one after the other. The comparison page has them, with the figures of what they send and give. `bun scripts/compared.ts`, in `site/` and with the Twitch credentials, installs the other packages at the versions of `site/scripts/compared/packages.ts`, runs every code on IGDB, writes `site/data/compared.json`, then the tables and the date of the page. It takes four minutes and some 500 requests. The figure of the twenty covers (`site/lib/covers.ts`) draws the middle one of each code's three runs. The build asks IGDB for its pictures, without a key, and says how many it could not have: their frames are plain. A test asks for another run when a code changes, and names the figures of the two pages that no longer hold.
+In a guide, codes that follow each other and open on `// With igdb-kit`, `// With fetch` and `// With igdb-api-node` go under tabs, igdb-kit's first; on GitHub they stand one after the other. The comparison page has them, with the figures of what they send and give. `bun scripts/compared.ts`, in `site/` and with the Twitch credentials, installs the other packages at the versions of `site/scripts/compared/packages.ts`, runs every code on IGDB, writes `site/data/compared.json`, then the tables and the date of the page. It takes seven minutes and some 1,500 requests. `site/lib/covers.ts` draws its two figures: the twenty covers, from the middle one of each code's three runs, and the first game that each search lists while a name is typed. What people type to find each of the twenty is in `site/scripts/compared/typed.ts`. The build asks IGDB for the pictures, without a key, and says how many it could not have: their frames are plain. A test asks for another run when a code changes, and names the figures of the two pages that no longer hold.
 
 The page Frameworks gives the code of eight apps. `bun scripts/frameworks.ts`, in `site/` and with the Twitch credentials, makes each one from that code and the latest version of its framework, checks its types, opens it in Chromium, in development and once built, then writes `site/data/frameworks.json`, and the versions and the date of the page. It takes four minutes; names after it run those apps alone (`bun scripts/frameworks.ts nuxt`). A test asks for another run when a code changes. A new version of a framework asks for one too, and no test sees it.
+
+These two scripts take igdb-kit from npm, or from the package that `KIT` names, so that the figures of a version are true the day it is out. Write its number in `site/scripts/compared/packages.ts` first: both scripts refuse another. Then make the package in a folder of its own:
+
+```sh
+git worktree add --detach /tmp/next && cd /tmp/next && bun install
+bunx changeset version && bun run build
+cd packages/igdb-kit && bun pm pack --destination /tmp
+```
+
+Then, in `site/`, `KIT=/tmp/igdb-kit-0.14.0.tgz bun scripts/compared.ts`, and `git worktree remove --force /tmp/next`.
 
 `site/texts` holds the legal notice and the privacy page. A change to what the site keeps about a visitor, for how long, or to who receives it changes the sentence and the date of `privacy.md` in the same pull request. The notice leaves out its publisher's postal address, which French law allows to a site published on a non-professional basis whose host holds its publisher's details. `site/lib/legal.test.ts` holds the list of the sites the docs may link to, and says when one may join it.
 

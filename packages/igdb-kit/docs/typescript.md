@@ -35,7 +35,7 @@ Every field but `id` can be missing, since IGDB leaves out what it does not know
 
 ## Thirteen mistakes
 
-Easy to make, and tried on 25 December 2026. The editor underlines ten of them, and igdb-kit stops two more before they leave. Sent to IGDB all the same, as `fetch` does, six get an answer without an error: the page is wrong or breaks, and nothing says why.
+Easy to make, and tried on 27 December 2026. The editor underlines ten of them, and igdb-kit stops two more before they leave. Sent to IGDB all the same, as `fetch` does, six get an answer without an error: the page is wrong or breaks, and nothing says why.
 
 | You write | Your editor | Sent to IGDB |
 |---|---|---|
@@ -59,14 +59,17 @@ An enum goes with its own table too: `g.platforms.any(Genre.Shooter)` is underli
 
 ## In JavaScript
 
-Nothing is underlined, and igdb-kit still reads a query before it sends it. A wrong field, sort, search, limit or decimal is refused there, with what to write instead when IGDB replaced the field:
+Nothing is underlined, and igdb-kit still reads a query before it sends it. A wrong field, filter, sort, search or limit is refused there. The message says what is wrong, and what to write instead when igdb-kit knows it:
 
 ```js
+await igdb.games.select("naem");
+// Unknown field "naem" on Game. Did you mean "name"?
+
 await igdb.games.select("category");
 // "category" was replaced by IGDB and is empty or no longer updated: use "game_type" instead
 ```
 
-Eight of the thirteen stop there. Three still leave: a number written as a text, which IGDB refuses, then the wrong operator on a list and a wrong id, which get an answer without an error. The last two show in the answer: a field you did not select, or a cover that the game does not have, is `undefined`.
+igdb-kit stops nine of the thirteen this way, and JavaScript a tenth: `igdb.game` is `undefined`. One still leaves: an id that no platform has, which gets no game and no error. The last two show in the answer: a field you did not select, or a cover that the game does not have, is `undefined`.
 
 ## Types to reuse
 

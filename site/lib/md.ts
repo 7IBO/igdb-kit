@@ -2,7 +2,7 @@ import { Marked, type Token, type Tokens } from "marked";
 import { BOTH_WAYS, type Pair } from "./both-ways";
 import { breaks, inCode } from "./breaks";
 import { annotate, codeBlock, highlighter, inked, writtenBlock } from "./code-block";
-import { COVERS, covers } from "./covers";
+import { figure } from "./covers";
 import { demoFor } from "./demos";
 import { EXAMPLES } from "./examples.gen";
 import { asPage, topicText } from "./function-text";
@@ -86,6 +86,8 @@ function underTabs(tokens: Token[]) {
 }
 
 const textOf = (html: string) => html.replace(/<[^>]+>/g, "");
+/** The characters that a reader sees: an apostrophe, written `&#39;`, is one. */
+const lengthOf = (html: string) => textOf(html).replace(/&#?\w+;/g, "&").length;
 
 type Rendering = {
   /** The page's address: its text sends nobody to the part they are reading. */
@@ -152,7 +154,7 @@ export async function render(
     },
     renderer: {
       html({ text }) {
-        return text.trim() === COVERS ? covers() : text;
+        return figure(text.trim()) ?? text;
       },
       code({ text, lang = "", ways }: Codes) {
         if (ways) return writtenBlock(h, ways);
@@ -269,16 +271,16 @@ export async function render(
       let i = 0;
       return row.replace(/<td([^>]*)>([\s\S]*?)<\/td>/g, (_, a: string, cell: string) => {
         // The name of a row holds on one line, or its last word stands alone under it.
-        const name = i === 0 && textOf(cell).length < 21 ? ' class="nb"' : "";
+        const name = i === 0 && lengthOf(cell) < 21 ? ' class="nb"' : "";
         return `<td${a}${name} data-label="${heads[i++] ?? ""}">${cell}</td>`;
       });
     });
-    const label = Math.max(...heads.slice(1).map((h) => h.length));
+    const label = Math.max(...heads.slice(1).map(lengthOf));
     // Two ways to write one thing are read side by side, each whole on its line.
     const pair = heads[0] === "Apicalypse" ? " pair" : "";
     // Figures under names: short, they stay a table on a phone, where they are compared at a glance.
-    const cells = [...t.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map(([, cell]) => textOf(cell));
-    const figures = heads[0] === "" && cells.every((cell) => cell.length < 17) ? " fig" : "";
+    const cells = [...t.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)];
+    const figures = heads[0] === "" && cells.every(([, cell = ""]) => lengthOf(cell) < 17) ? " fig" : "";
     return `<div class="tw${pair}${figures}" style="--label:${label}ch">${rows}</div>`;
   });
 }

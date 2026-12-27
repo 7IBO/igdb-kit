@@ -185,7 +185,7 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    * ("pokemon"), a number either way ("gta 5", "witcher3"), a title in another language and a short
    * name ("tlou 2"). What answers best and is best known comes first, where IGDB returns the rows
    * added last. A typo finds nothing, nor does a French "d'" or "l'" without its apostrophe ("jeanne
-   * darc"). Mods, DLCs and editions are left out of the games by default, expansions stay.
+   * darc"). Mods, DLCs, bundles and editions are left out of the games by default, expansions stay.
    *
    * One request, a multiquery that other queries sent at once share. One more asks IGDB's own index
    * when no single name holds every word ("zelda botw"). One more reads the hits alone when the

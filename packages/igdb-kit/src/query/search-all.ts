@@ -84,7 +84,7 @@ export interface SearchAllOptions {
    */
   order?: "relevance" | "igdb" | undefined;
   /**
-   * Without effect since 0.14: a search is one request.
+   * Without effect since 0.14: a search no longer reads its rows page by page.
    * @deprecated The games that hold the words are read the best known first, whatever this is.
    */
   maxRows?: number | undefined;
