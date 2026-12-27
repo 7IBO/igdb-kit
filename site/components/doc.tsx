@@ -1,7 +1,7 @@
 import { sections } from "@/lib/md";
 import { Prose } from "./client/prose";
 import { FoldedToc, type Section, Toc } from "./client/toc";
-import { VersionProse } from "./client/version-link";
+import { VersionProse } from "./client/version-prose";
 import { PageTop } from "./page-top";
 
 /** A page of text: crumbs and its Markdown above it, its sections beside it. */

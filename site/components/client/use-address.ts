@@ -42,18 +42,27 @@ function listen() {
   window.addEventListener("popstate", ({ state }) => moved(state !== null));
 }
 
+/** Has the page's entry in the history keep the version being read, beside what the router wrote there. */
+export const keepVersion = (version: string) => {
+  if (history.state) history.replaceState({ ...history.state, version }, "");
+};
+
 /**
  * Fills the entry that a plain link to a part of the page makes in the
  * history with what the router wrote in the page's own. Next.js ignores an
  * entry that holds nothing: back to it from another page, the address changed
  * and that other page stayed on screen.
+ *
+ * Each entry also keeps the version being read, for useReading().
  */
-export function useEntries(path: string) {
+export function useEntries(path: string, version: string) {
   const page = useRef<{ path: string; state: unknown }>({ path, state: null });
   // The router has written the entry of a page by the time the page is there.
   useLayoutEffect(() => {
+    // One that Back or a reload opens has its own.
+    if (history.state?.version === undefined) keepVersion(version);
     page.current = { path, state: history.state };
-  }, [path]);
+  }, [path, version]);
   useEffect(() => {
     const fill = () => {
       if (history.state !== null) return;

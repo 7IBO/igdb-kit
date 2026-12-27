@@ -19,7 +19,7 @@ const NONE: Item[] = [];
 export function TopBar({ items }: { items: Item[] }) {
   const path = usePathname();
   const { at } = useReading();
-  useEntries(path);
+  useEntries(path, at.base);
   useArrival(path);
   useEffect(() => {
     // A task later, every part of the page has run its effects too.

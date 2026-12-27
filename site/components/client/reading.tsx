@@ -2,12 +2,13 @@
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useState, useSyncExternalStore } from "react";
 import { isShared, sameIn, type Version, versionOf } from "@/lib/versions";
+import { keepVersion } from "./use-address";
 
 type Reading = {
   all: Version[];
   /** The version being read. */
   at: Version;
-  /** Reads another one, on a page that is told once for all. */
+  /** Reads another one, on a page that is told once for all. The others say theirs by their address. */
   choose: (version: Version) => void;
   /** The same page in the version being read, when it has it. */
   hrefOf: (href: string) => string;
@@ -19,7 +20,8 @@ const never = () => () => {};
  * The version being read, for the header, the menus and the links of the
  * reference. The address says it, except on the pages told once for all: their
  * reader stays on the version they came from, or a look at a table would take
- * them out of it. It is kept in memory: such a page opened alone is on the latest.
+ * them out of it. Their entry in the history keeps it, for Back and a reload:
+ * such a page opened alone is on the latest.
  */
 export function ReadingProvider({ all, children }: { all: Version[]; children: React.ReactNode }) {
   const path = usePathname();
@@ -27,7 +29,7 @@ export function ReadingProvider({ all, children }: { all: Version[]; children: R
   // A wrong address gets a page written at build, for no address: the header says there what was written, then its own.
   const said = useSyncExternalStore(
     never,
-    () => own,
+    () => own ?? (history.state?.version as string | undefined),
     () =>
       typeof document === "undefined" ? own : document.querySelector<HTMLElement>(".top")?.dataset.version,
   );
@@ -39,7 +41,11 @@ export function ReadingProvider({ all, children }: { all: Version[]; children: R
       value={{
         all,
         at,
-        choose: (v) => setLast(v.base),
+        choose: (v) => {
+          if (own !== undefined) return;
+          keepVersion(v.base);
+          setLast(v.base);
+        },
         hrefOf: (href) => sameIn(at, href, all) ?? href,
       }}
     >

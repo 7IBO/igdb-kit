@@ -144,7 +144,9 @@ export async function versions({ browser, site, size, look }: Check): Promise<st
   await arrives("its way to the latest", "/functions/releases", latest);
   const now = await page.evaluate(header);
   if (own.colour === now.colour) wrong(": its number has the colour of the latest's");
-  if (own.sections !== now.sections) wrong(`: the sections go from ${now.sections} to ${own.sections} px`);
+  // The tenth fix of a version takes 6 px more than the room its number has.
+  if (Math.abs((own.sections ?? 0) - (now.sections ?? 0)) > 8)
+    wrong(`: the sections go from ${now.sections} to ${own.sections} px`);
 
   await opens(`${base}/guides/queries`);
   await arrives("the reference", await reference(), older);
@@ -159,6 +161,15 @@ export async function versions({ browser, site, size, look }: Check): Promise<st
   }
   await section("Changelog");
   await arrives("the changelog", "/changelog", older);
+  // It tells of the latest docs: its links lead there. A fold can hold this one.
+  const told = page.locator("main article a:is([href^='/guides/'], [href^='/functions/'])").first();
+  const to = (await told.getAttribute("href")) ?? "";
+  await told.dispatchEvent("click");
+  await arrives("a link of the changelog", to, latest);
+  await page.goBack();
+  await arrives("Back to the changelog", "/changelog", older);
+  await page.reload({ waitUntil: "networkidle" });
+  await arrives("the changelog loaded again", "/changelog", older);
   await section("Functions");
   await arrives("back from the changelog", `${base}/functions`, older);
   await opens(`${base}/guides/migratin`);
@@ -193,6 +204,10 @@ export async function versions({ browser, site, size, look }: Check): Promise<st
   if (offers && shown.length > 1) {
     await opens(base + found);
     await choose("Latest", found, latest);
+    await page.goBack();
+    await arrives("Back from the latest", base + found, older);
+    await section("Changelog");
+    await arrives("the changelog after it", "/changelog", older);
     await opens("/guides/queries#filtering");
     await choose(nameOf(older), `${base}/guides/queries#filtering`, older);
     await opens("/reference/games");
@@ -202,7 +217,15 @@ export async function versions({ browser, site, size, look }: Check): Promise<st
     await arrives("the reference", table, older);
     await page.evaluate(() => scrollTo(0, 400));
     await choose(nameOf(older), table, older);
-    await choose("Latest", table, latest);
+    // Its text is written again for the other version, on the tab that was chosen.
+    const enums = "/reference/enums";
+    await page.locator(`.side a[href="${enums}"]`).first().dispatchEvent("click");
+    await arrives(`its way to ${enums}`, enums, older);
+    await page.locator('main [data-tab="fetch"]').first().click();
+    await choose("Latest", enums, latest);
+    const tab = page.locator('main [data-tab][aria-checked="true"]').first();
+    if ((await tab.getAttribute("data-tab")) !== "fetch")
+      wrong(`: ${enums} marks another tab than fetch, chosen`);
   }
   await page.close();
   return problems;

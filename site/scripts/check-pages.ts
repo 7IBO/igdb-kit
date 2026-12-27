@@ -710,7 +710,7 @@ async function otherPages(browser: Browser, size: Size) {
   await page.waitForTimeout(1200);
   // Read at once: on a slow machine the page can come between two readings.
   const agree = (all: Element[], here: string) =>
-    (location.pathname === here) === all.some((e) => e.checkVisibility());
+    (location.pathname === here) === all.some((e) => e.getClientRects().length > 0);
   if (!(await title.evaluateAll(agree, path)))
     problems.push(`${path} ${at}: a page slow to come shows under the address of this one`);
 
