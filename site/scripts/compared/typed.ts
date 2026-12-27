@@ -38,7 +38,7 @@ export const stepsOf = (typed: string) => [
 export const DRAWN = "portal";
 
 /** What one way reads and another does not: the page names them, and they count in no figure. */
-export const APART = ["witcher3", "pokemon epee", "craft", "zelda botw"];
+export const APART = ["pokemon epee", "craft", "zelda botw"];
 
 /** A name as it is typed whole: small letters, without its accents nor its signs. */
 export const plainly = (name: string) =>
@@ -72,8 +72,9 @@ async function search(typed) {
   });
   const plain = (name = "") =>
     name.normalize("NFD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-  const rank = ({ name, total_rating_count = 0 }) =>
-    total_rating_count + (plain(name) === plain(typed) ? 1e6 : 0);
+  const asked = plain(typed);
+  const rank = ({ name, total_rating_count: known = 0 }) =>
+    (known + 1) * (plain(name) === asked ? 50 : plain(name).includes(asked) ? 2 : 1);
   return (await res.json()).sort((a, b) => rank(b) - rank(a)).slice(0, 8);
 }`,
 };

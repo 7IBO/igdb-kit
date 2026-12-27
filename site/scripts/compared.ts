@@ -23,7 +23,7 @@ import {
   needsOf,
   type Ran,
   type Range,
-  type Typed,
+  type Share,
   written,
 } from "./compared/tables.ts";
 import { APART, DRAWN, GAMES, OWN, plainly, stepsOf, TYPED } from "./compared/typed.ts";
@@ -276,12 +276,14 @@ async function covers(way: string, code: string) {
 /** Where a search box puts the games that people look for: `lists` is what it gives for each of the texts. */
 function placed(lists: Listed[][]): Pick<Measured, "short" | "whole" | "listed" | "drawn"> {
   const given = (text: string) => lists[texts.indexOf(text)] ?? [];
-  const first = (names: string[], right: (top: Listed, i: number) => boolean): Typed => {
-    const missed = names.flatMap((name, i) => {
+  const first = (names: string[], right: (top: Listed, i: number) => boolean): Share => {
+    const missed = names.filter((name, i) => {
       const [top] = given(plainly(name));
-      return top && right(top, i) ? [] : [[name, top?.name ?? null]];
+      if (top && right(top, i)) return false;
+      console.warn(`${name} gives ${top?.name ?? "nothing"} first`);
+      return true;
     });
-    return { first: [names.length - missed.length, names.length], missed: Object.fromEntries(missed) };
+    return [names.length - missed.length, names.length];
   };
   const steps = typed.flatMap(({ id, steps }) =>
     steps.map((text) => given(text).some((game) => game.id === id)),

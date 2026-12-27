@@ -31,8 +31,6 @@ export const rowsOf = (md: string) =>
 export type Range = [least: number, most: number];
 /** How many of all of them. */
 export type Share = [had: number, of: number];
-/** How many names give their game first, and the others with the game that comes first, none in an empty list. */
-export type Typed = { first: Share; missed: Record<string, string | null> };
 /** What a code sent and gave, once run. */
 export type Measured = {
   requests?: Range;
@@ -48,10 +46,9 @@ export type Measured = {
   calls?: [number, number, number];
   /** Of the twenty covers, those that did not come in the middle run, by the ids of their pictures. */
   missing?: string[];
-  /** The short names typed in a search box. */
-  short?: Typed;
-  /** The whole names. */
-  whole?: Typed;
+  /** Of the short names typed in a search box, those that put their game first, then the same of whole names. */
+  short?: Share;
+  whole?: Share;
   /** Of all the steps of the short ones, those whose list holds the game. */
   listed?: Share;
   /** The first game listed at each step of one of them. No name where the list is empty. */
@@ -104,15 +101,14 @@ export const idsOf = (code: string) =>
 /** The table under a need: a line for each way that ran, with what was counted. */
 export function figures(runs: Record<string, Measured> = {}): string[][] {
   const lines = Object.entries(runs).map(([name, ran]) => {
-    const { requests, refused, covers, calls = [], short, listed, ms = 0, ids } = ran;
+    const { requests, refused, covers, calls = [], listed, ms = 0, ids } = ran;
     return {
       "": `**${name}**`,
-      // Those of a search box, and the whole names it is given, are the same each way: the page says them in words.
+      // Those of a search box, and the names it puts first, are the same each way: the page says them in words.
       ...(requests && !listed && { Requests: range(requests) }),
       ...(refused && { Refused: range(refused) }),
       ...(covers && { Covers: range(covers) }),
       ...Object.fromEntries(calls.map((n, i) => [["First call", "Second call", "Two at once"][i], sent(n)])),
-      ...(short && { "First, once typed": short.first.join(" of ") }),
       ...(listed && { "In the list, at each letter": percent(listed), "One search": seconds(ms, 2) }),
       ...(ids !== undefined && { "Ids to look up": `${ids}` }),
     };
