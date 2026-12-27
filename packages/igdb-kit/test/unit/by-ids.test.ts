@@ -59,6 +59,24 @@ describe("rows asked for by id at the same time", () => {
     expect(sent(mock.calls)).toEqual([["games", "fields name; where id = (2,3,9999,9998,9997); limit 5;"]]);
   });
 
+  test("a row that several ask for is each one's own", async () => {
+    const mock = api();
+    const names = testClient(mock.fetch).games.select("name");
+    const mark = (row: object | null): object | null => row && Object.assign(row, { mine: true });
+    const [marked, list, again] = await Promise.all([
+      names.findById(2).then(mark),
+      names.findByIds([3, 2]).execute(),
+      names.findById(2).execute(),
+    ]);
+    expect(marked).toEqual({ id: 2, name: "games 2", mine: true });
+    expect(list).toEqual([
+      { id: 3, name: "games 3" },
+      { id: 2, name: "games 2" },
+    ]);
+    expect(again).toEqual({ id: 2, name: "games 2" });
+    expect(mock.calls).toHaveLength(1);
+  });
+
   test("sync({ ids }) keeps its id order when its rows come with another query's", async () => {
     const mock = api();
     const names = testClient(mock.fetch).games.select("name", "id");

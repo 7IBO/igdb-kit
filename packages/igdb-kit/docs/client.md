@@ -65,6 +65,8 @@ try {
 }
 ```
 
+A wrong query ends there too, before any request: its `QueryError` has no `status` and no `query`. Writing one never throws, so a `try` around the `await`, or one `.catch()`, gets every error.
+
 Too many requests, a failure of IGDB's servers or of the network: igdb-kit sends the request again for 30 seconds, then throws. The other errors reach you at once, except for a filter that IGDB fails on each time: igdb-kit takes 10 to 20 seconds to make sure that IGDB is not down.
 
 | Error | When |
@@ -78,7 +80,7 @@ Too many requests, a failure of IGDB's servers or of the network: igdb-kit sends
 | `RateLimitError` | IGDB still answers 429 after 30 seconds |
 | `NetworkError` | IGDB or Twitch still fails after 30 seconds, or a page could not download the rest of [`igdb-kit/browser`](production.md#from-the-browser) |
 
-To give up sooner, pass a signal. The query then throws the signal's own error, here a `TimeoutError`:
+To give up sooner, pass a signal. The query then rejects with the signal's own error, here a `TimeoutError`:
 
 ```ts
 const games = await igdb.games

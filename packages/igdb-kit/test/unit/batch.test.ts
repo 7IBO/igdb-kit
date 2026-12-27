@@ -68,6 +68,59 @@ describe("automatic batching", () => {
     expect(mock.calls[0]?.url).toEndWith("/games");
   });
 
+  test("identical queries are sent once, and what one visitor's code writes is not in another's rows", async () => {
+    const rows = [
+      { id: 2, name: "b", cover: { id: 5, image_id: "co5" }, genres: [31, 12] },
+      { id: 1, name: "a", cover: null, genres: [] },
+    ];
+    type Row = { id: number; mine?: boolean; cover?: { image_id?: string } | null; genres?: number[] };
+    // Writes in the very turn it gets its rows, as the first to be answered would before the others.
+    const write = (found: unknown) => {
+      const [first] = (found as Row[]).sort((one, other) => one.id - other.id).reverse();
+      Object.assign(
+        first ?? {},
+        { mine: true },
+        { cover: Object.assign(first?.cover ?? {}, { image_id: "mine" }) },
+      );
+      first?.genres?.sort((one, other) => one - other);
+      return found;
+    };
+    const asked = {
+      "each awaited": (igdb: ReturnType<typeof testClient>, signal?: AbortSignal) => {
+        const query = igdb.games.select("name", "cover.image_id", "genres").limit(2);
+        return [query.execute({ signal }), query.execute({ signal }), query.execute({ signal })];
+      },
+      "in a batch": (igdb: ReturnType<typeof testClient>, signal?: AbortSignal) => {
+        const list = igdb.games.select("name", "cover.image_id", "genres").limit(2);
+        return [1, 2, 3].map(() => igdb.batch({ list }, { signal }).then(({ list }) => list));
+      },
+    };
+    for (const [how, ask] of Object.entries(asked))
+      for (const signal of [undefined, new AbortController().signal])
+        for (const writer of [0, 1, 2]) {
+          const mock = mockFetch(() => Response.json(rows));
+          const answers = ask(testClient(mock.fetch), signal);
+          const all = await Promise.all(
+            answers.map((answer, n) => (n === writer ? answer.then(write) : answer)),
+          );
+          expect(mock.calls).toHaveLength(1);
+          for (const [n, found] of all.entries())
+            if (n !== writer)
+              expect({ how, writer, n, found }).toEqual({ how, writer, n, found: rows } as never);
+        }
+  });
+
+  test("so is one page with its total, which each caller gets", async () => {
+    const mock = mockFetch(() => Response.json([{ id: 1 }], { headers: { "x-count": "12" } }));
+    const page = testClient(mock.fetch).games.limit(1).withCount();
+    const all = await Promise.all([page.execute(), page.execute()]);
+    expect(all.map(({ data, total }) => [data, total])).toEqual([
+      [[{ id: 1 }], 12],
+      [[{ id: 1 }], 12],
+    ]);
+    expect(mock.calls).toHaveLength(1);
+  });
+
   test("search queries are never put in a multiquery", async () => {
     const mock = mockFetch(() => Response.json([{ id: 1 }]));
     const igdb = testClient(mock.fetch);

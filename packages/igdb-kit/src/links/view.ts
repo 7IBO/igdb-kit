@@ -43,7 +43,8 @@ export class View<R, W extends ViewLinks> implements Promise<ViewRow<R, W>[]> {
           `View key "${key}": ${link.endpoint} does not point to games: name the field with linkedBy()`,
         );
       }
-      if (link.state.search !== undefined || link.state.offset !== undefined) {
+      const { search, offset } = link.state;
+      if (search !== undefined || offset !== undefined) {
         throw new QueryError(`View key "${key}": a linked query cannot use search or offset`);
       }
     }
@@ -85,7 +86,7 @@ export class View<R, W extends ViewLinks> implements Promise<ViewRow<R, W>[]> {
 
   /** The game with this id and its linked rows, or null. */
   findById(id: number): Task<ViewRow<R, W> | null> {
-    return new Task(async (execute) => (await this.readIds([id], execute))[0] ?? null);
+    return this.task(async (execute) => (await this.readIds([id], execute))[0] ?? null);
   }
 
   /**
@@ -93,12 +94,12 @@ export class View<R, W extends ViewLinks> implements Promise<ViewRow<R, W>[]> {
    * appears, and none for an id IGDB does not have.
    */
   findByIds(ids: readonly number[]): Task<ViewRow<R, W>[]> {
-    return new Task((execute) => this.readIds(ids, execute));
+    return this.task((execute) => this.readIds(ids, execute));
   }
 
   /** The first game and its linked rows, or null. */
   first(): Task<ViewRow<R, W> | null> {
-    return new Task(async (execute) => (await this.limit(1).execute(execute))[0] ?? null);
+    return this.task(async (execute) => (await this.limit(1).execute(execute))[0] ?? null);
   }
 
   /** Number of games matching the view's `where` (and `search`), as `Query.count`; the linked rows are not read. */
@@ -112,7 +113,7 @@ export class View<R, W extends ViewLinks> implements Promise<ViewRow<R, W>[]> {
    * linked rows of all of them at once.
    */
   withCount(): Task<CountedPage<ViewRow<R, W>>> {
-    return new Task(async (options) => {
+    return this.task(async (options) => {
       const batched = { ...options, batch: true };
       const { data, ...page } = await this.base.withCount().execute(batched);
       const ids = data.map((game) => (game as { id: number }).id);
@@ -136,6 +137,11 @@ export class View<R, W extends ViewLinks> implements Promise<ViewRow<R, W>[]> {
       const ids = games.map((game) => (game as { id: number }).id);
       yield* this.attach(games, await this.load(ids, { ...execute, batch: true }));
     }
+  }
+
+  /** @internal Throws what `execute()` rejects with before it sends anything. */
+  check(): void {
+    this.base.check();
   }
 
   /** Runs the view, as `await` does, with an abort signal or a priority. */
@@ -164,6 +170,11 @@ export class View<R, W extends ViewLinks> implements Promise<ViewRow<R, W>[]> {
   /** Runs the view, like `await`, and calls `onfinally` once it settles, as `Promise.finally` does. */
   finally(onfinally?: (() => void) | null): Promise<ViewRow<R, W>[]> {
     return this.execute().finally(onfinally);
+  }
+
+  /** A task on the view: what its query was refused comes first, before the linked queries go out. */
+  private task<T>(start: (options: ExecuteOptions) => Promise<T>): Task<T> {
+    return new Task(start, () => this.base.checked());
   }
 
   /** The games with these ids and their linked rows, all sent together. */

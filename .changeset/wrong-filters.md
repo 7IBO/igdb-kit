@@ -2,7 +2,7 @@
 "igdb-kit": minor
 ---
 
-A wrong filter throws before it is sent, and says what to write instead.
+A wrong filter is refused before it is sent, and the error says what to write instead.
 
 TypeScript refuses most of them as you write: this is for JavaScript, and for a value that comes from a form or an address.
 
@@ -18,7 +18,8 @@ In JavaScript, several values can come in a list: `select(["name", "cover"])`, `
 Breaking changes:
 
 - `g.genres.id.eq(5)`, `g.cover.id.isNull()` and the other filters on the `id` of a relation now filter. They gave every row, or an error on `g.involved_companies.company.id`.
-- On the `id` of a relation to several rows, such as `genres`, `ne()`, `notIn()`, `gt()`, `gte()`, `lt()`, `lte()` and `between()` throw, where they left nothing out. To leave a genre out, use `g.genres.none(5)`.
-- `g.genres.eq(5)`, and `ne()`, `gt()`, `gte()`, `lt()`, `lte()` and `between()` on a field that holds several values throw. The types never had them. IGDB reads `genres = 5` as this genre and no other: use `any()`, `none()` or `exactly()`.
-- `g.platforms.any(["6", "48"])` throws, where such a list passed by accident. Write `ids.map(Number)`.
-- `search(undefined)` throws, where it searched for nothing and gave every row. Leave the call out.
+- On the `id` of a relation to several rows, such as `genres`, `ne()`, `notIn()`, `gt()`, `gte()`, `lt()`, `lte()` and `between()` are refused, where they left nothing out. To leave a genre out, use `g.genres.none(5)`.
+- `g.genres.eq(5)`, and `ne()`, `gt()`, `gte()`, `lt()`, `lte()` and `between()` on a field that holds several values are refused. The types never had them. IGDB reads `genres = 5` as this genre and no other: use `any()`, `none()` or `exactly()`.
+- `g.platforms.any(["6", "48"])` is refused, where such a list passed by accident. Write `any(...ids.map(Number))`.
+- `search(undefined)` is refused, where it searched for nothing and gave every row. Leave the call out.
+- The `QueryError` of a value that IGDB refused has no `status`, since nothing is sent: it had IGDB's 400. A server that answers with `error.status` has to choose 400 itself for a `QueryError`.

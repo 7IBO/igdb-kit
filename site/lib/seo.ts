@@ -184,7 +184,7 @@ export const GUIDE: Record<string, { title: string; description: string }> = {
   conventions: {
     title: "Naming and conventions",
     description:
-      "The rules every part of igdb-kit follows: names, where options go, dates, missing values, named ids, read-only rows and errors.",
+      "The rules every part of igdb-kit follows: names, where options go, when a request leaves, dates, missing values, named ids and errors.",
   },
   display: {
     title: "Show a game: dates, studios, covers",

@@ -123,7 +123,7 @@ const dates = upcoming.map((r) => r.date && toDate(r.date));
 - **Two conditions on the same relation hold for one row.** `and(g.developedBy(908), g.publishedBy(50))` looks for one company that did both, and finds nothing. Send two queries.
 - **A name two relations away is slow.** A filter on `involved_companies.company.name` took from 2 to 27 seconds, when IGDB gives up. `developedBy()` and `named()` look the id up first, then filter on it.
 - **After a relation, `ne()` looks for one that differs.** `g.genres.slug.ne("shooter")` keeps a shooter that has a second genre. To leave shooters out, write `g.genres.none(Genre.Shooter)`.
-- **IGDB filters on whole numbers.** `g.rating.gte(89.5)` throws: filter on 89, then compare the rows.
+- **IGDB filters on whole numbers.** `g.rating.gte(89.5)` is refused: filter on 89, then compare the rows.
 
 ## Order and number
 

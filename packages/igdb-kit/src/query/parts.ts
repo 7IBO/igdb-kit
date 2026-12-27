@@ -44,13 +44,15 @@ export interface Parts {
 
 /**
  * @internal A task run by a function of `Parts`. It gets the arguments through `args`, copied while the
- * code is on its way: a list or an option that the caller changes meanwhile changes nothing.
+ * code is on its way: a list or an option that the caller changes meanwhile changes nothing. `check` is
+ * the task's: it runs before the code is asked for.
  */
 export function later<K extends keyof Parts, A extends unknown[], T>(
   runner: QueryRunner,
   name: K,
   args: [...A],
   start: (part: Parts[K], execute: ExecuteOptions, ...args: A) => Promise<T>,
+  check?: () => void,
 ): Task<T> {
   return new Task((execute) => {
     const part = runner.part(name);
@@ -58,7 +60,7 @@ export function later<K extends keyof Parts, A extends unknown[], T>(
     const given = args.map((arg) => copyOf(arg)) as A;
     const options = { ...execute };
     return runner.load(name, options.signal).then((part) => start(part, options, ...given));
-  });
+  }, check);
 }
 
 /** @internal The same for rows read page by page. */

@@ -377,10 +377,10 @@ test("the page counts them right", () => {
   expect(left.map((m) => [m.what, m.igdb])).toEqual([["a wrong id", "200 []"]]);
   says(
     typescript,
-    `igdb-kit stops ${WORDS[own.length]} of the thirteen this way, and JavaScript a tenth: \`igdb.game\` is \`undefined\`. One still leaves: an id that no platform has, which gets no game and no error. The last ${WORDS[count((m) => !m.requests && !m.says)]} show in the answer: `,
+    `igdb-kit stops ${WORDS[own.length]} of the thirteen this way, and JavaScript a tenth: \`igdb.game\` is \`undefined\`. One still leaves: an id that no platform has, which gets no game and no error. The other ${WORDS[count((m) => !m.requests && !m.says)]} show in the answer: `,
   );
   expect(own).toHaveLength(9);
-  says(typescript, "A wrong field, filter, sort, search or limit throws at once.");
+  says(typescript, "A wrong field, filter, sort, search or limit is refused there.");
   const kinds = [/field/, /number|operator|decimal/, /sort/, /search/, /rows/];
   expect(kinds.map((kind) => own.filter((what) => kind.test(what)).length)).toEqual([3, 3, 1, 1, 1]);
 });

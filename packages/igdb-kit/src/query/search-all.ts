@@ -161,7 +161,8 @@ export async function searchAll(
       throw new QueryError(`searchAll() takes a list of fields as select.${kind}, got ${shown(paths)}`);
     for (const path of paths) validatePath(endpointEntity(KINDS[kind].endpoint), path, false);
   }
-  const games = where?.game && endpoints.games.where(where.game);
+  // Checked before an empty text, for which nothing else would read it.
+  const games = where?.game && endpoints.games.where(where.game).checked();
   const typed = typedWords(term);
   if (typed.words.length === 0) return [];
 

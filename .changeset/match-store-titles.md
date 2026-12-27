@@ -9,3 +9,7 @@ Of 660 titles from six stores, 630 lead to their game, where 567 did, and 8 to a
 From a score of 0.9 on, the title is the game's: 596 of the 660 are right, and 3 wrong. The 0.95 that the guide gave until now still works, with five games fewer.
 
 A title takes one request, and a second one when no game reaches 0.9. A `where` is asked with the title, where it took a request of its own. Titles asked for at the same time share them: sixty take 22 requests and 6 seconds, where they took 109 and 28. `cache()` keeps everything a title asks for: the same title a second time took one more request, and takes none.
+
+Breaking changes:
+
+- Once a game reaches 0.9, only the games with that very title come: `match({ name: "Hitman" })` gives the two called Hitman, where it gave five. To let a person choose, use `searchAll()`; for the editions of a game, ask `family()`.

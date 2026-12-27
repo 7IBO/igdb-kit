@@ -12,6 +12,16 @@ A field gets one too: `Unknown field "naem" on Game. Did you mean "name"?`.
 
 Breaking changes:
 
-- `developedBy("Ubisoft%")` throws a `NotFoundError`. `%` and `_` stood there for any characters, by accident: ask `companies` for the names that `startsWith("Ubisoft")`, then pass their ids.
-- A name that 500 rows or more have throws a `QueryError`, where only the first 500 counted: `g.videos.named("Trailer")` gave 482 games of 64,778. Compare the text: `g.videos.name.eq("Trailer", { caseSensitive: false })`.
-- `developedBy("")` throws a `QueryError` as you write the query, where running it threw a `NotFoundError`.
+- `developedBy("Ubisoft%")` gives a `NotFoundError`. `%` and `_` stood there for any characters, by accident. Ask for the companies, then for their games:
+
+  ```ts
+  const studios = await igdb.companies
+    .select("name")
+    .where((c) => c.name.startsWith("Ubisoft"))
+    .limit(500);
+  const ids = studios.map((studio) => studio.id);
+  const games = await igdb.games.select("name").where((g) => g.developedBy(...ids));
+  ```
+
+- A name that 500 rows or more have gives a `QueryError`, where only the first 500 counted: `g.videos.named("Trailer")` gave 482 games of 64,778. Compare the text: `g.videos.name.eq("Trailer", { caseSensitive: false })`.
+- `developedBy("")` and `publishedBy("")` give a `QueryError`, where they gave a `NotFoundError`.

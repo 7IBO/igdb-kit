@@ -10,4 +10,6 @@ IGDB now filters the release dates and the store products by their game, and sen
 
 A store id with several products gives the first game that passes the `where`: it was missing when the first product's game did not.
 
-A company name that IGDB does not know throws a `NotFoundError` whatever the window: `releases()` gave an empty list when no date was in it.
+Breaking changes:
+
+- `releases()` with a company that IGDB does not know gives a `NotFoundError` whatever the window. The list was empty when no game came out in it.

@@ -145,7 +145,7 @@ interface NullFilter {
   notNull(): Condition;
 }
 
-/** Filters on a number. IGDB takes whole numbers only: a decimal throws, on the ratings too. */
+/** Filters on a number. IGDB takes whole numbers only: a decimal is refused, on the ratings too. */
 export interface NumberFilter<T extends number = number> extends NullFilter {
   /** `field = value`: equals it. */
   eq(value: T): Condition;
@@ -192,7 +192,7 @@ export interface IdFilter<T extends number> extends NumberFilter<PlainNumber> {
 /**
  * Filters on a Unix-timestamp field. Values are {@link DateInput}s: a `Date` or a `"YYYY-MM-DD"` string
  * is converted to the seconds IGDB counts, so `gte(new Date())` never compares milliseconds to
- * seconds, and a number is taken as seconds (one in milliseconds throws).
+ * seconds, and a number is taken as seconds (one in milliseconds is refused).
  */
 export interface TimestampFilter extends NullFilter {
   /** `field = date`: at this second; for a whole day, use `between()`. */

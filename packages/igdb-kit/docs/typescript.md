@@ -59,7 +59,7 @@ An enum goes with its own table too: `g.platforms.any(Genre.Shooter)` is underli
 
 ## In JavaScript
 
-Nothing is underlined, and igdb-kit still reads a query before it sends it. A wrong field, filter, sort, search or limit throws at once. The message says what is wrong, and what to write instead when igdb-kit knows it:
+Nothing is underlined, and igdb-kit still reads a query before it sends it. A wrong field, filter, sort, search or limit is refused there. The message says what is wrong, and what to write instead when igdb-kit knows it:
 
 ```js
 await igdb.games.select("naem");
@@ -69,7 +69,7 @@ await igdb.games.select("category");
 // "category" was replaced by IGDB and is empty or no longer updated: use "game_type" instead
 ```
 
-igdb-kit stops nine of the thirteen this way, and JavaScript a tenth: `igdb.game` is `undefined`. One still leaves: an id that no platform has, which gets no game and no error. The last two show in the answer: a field you did not select, or a cover that the game does not have, is `undefined`.
+igdb-kit stops nine of the thirteen this way, and JavaScript a tenth: `igdb.game` is `undefined`. One still leaves: an id that no platform has, which gets no game and no error. The other two show in the answer: a field you did not select, or a cover that the game does not have, is `undefined`.
 
 ## Types to reuse
 

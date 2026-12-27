@@ -38,6 +38,7 @@ Nothing is sent before it is awaited or executed: queries, views, and the `Task`
 
 - All three are typed as promises, and go where one is expected, such as the `queryFn` of TanStack Query or `Promise.all()`. What wants a real one takes `query.execute()`: `instanceof Promise`, Bun's `expect(…).resolves`, or React's `use()`, which keeps its answer.
 - A query or a view is sent again each time it is awaited. A task sends its requests once, however many times it is awaited.
+- A wrong query rejects once it is awaited, and nothing is sent: `select()`, `where()` and the others never throw. `toApicalypse()`, `defineView()` and `defineSelection()`, which give no promise, throw at once.
 - `execute()` always sends, and takes the request options (`signal`, `priority`, `batch`).
 - Every query, view and task goes in `batch()`.
 - `iterate()`, `sync()` and `popularitySnapshot()` are read with `for await`, and take the request options among their own.
@@ -63,7 +64,7 @@ The methods that return a task: `findByIds()`, `findByGames()`, `findBy()`, `fin
 ## Dates
 
 - A date argument (`DateInput`) takes a `Date`, a `"YYYY-MM-DD"` or ISO string, or Unix seconds.
-- A number in milliseconds, such as `Date.now()`, throws a `QueryError`.
+- A number in milliseconds, such as `Date.now()`, is refused with a `QueryError`.
 - Rows keep IGDB's Unix seconds. Computed objects give `Date`s, such as the `start` and `end` of a release.
 
 ## Missing values
@@ -77,9 +78,9 @@ The methods that return a task: `findByIds()`, `findByGames()`, `findBy()`, `fin
 
 IGDB's ids everywhere, in options and in computed objects, written with igdb-kit's enums: `Platform.NintendoSwitch`, `ReleaseDateStatus.FullRelease`. For an id that has an enum, the types refuse one of another table, such as `Genre.Shooter` for a platform, and take any number, since IGDB adds rows. Strings are kept for igdb-kit's own notions: `precision`, `match`, `store`, `relation`, `kind`.
 
-## Read-only rows
+## Rows of your own
 
-Identical queries sent at the same time share one answer, so treat rows as read-only. igdb-kit never changes a row it received.
+Each call gets rows of its own, even when it shares a request with another or reads the cache: you can write on them. Within one answer, a row that several others point to is one object: a company after `expand()`, or a character of two games after `findByGames()`, `findBy()` or in a view.
 
 ## Errors
 
@@ -89,7 +90,7 @@ Identical queries sent at the same time share one answer, so treat rows as read-
 | `NotFoundError` | A `*OrThrow()` method that finds nothing, and a name that matches nothing (`named()`, `developedBy()`, `publishedBy()`). |
 | `TypeError` | A wrong argument outside any query, such as something that is not an image id. |
 
-Every `IGDBError` carries the `endpoint` and the `query` it comes from.
+The error of a request carries its `endpoint` and its `query`, and the HTTP `status` when the answer was an error. A wrong query is not sent: its `QueryError` has no `query` and no `status`, and its `message` names what is wrong.
 
 ## Renames
 

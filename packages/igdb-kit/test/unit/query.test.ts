@@ -139,19 +139,25 @@ describe("exclude", () => {
 
   test("only selected fields, never id, *, or an expanded relation (IGDB rejects or ignores them)", () => {
     // @ts-expect-error not selected
-    expect(() => igdb.games.select("name").exclude("summary")).toThrow(/"summary": it is not selected/);
+    expect(() => igdb.games.select("name").exclude("summary").toApicalypse()).toThrow(
+      /"summary": it is not selected/,
+    );
     // @ts-expect-error cover is an id here, its fields are not selected
-    expect(() => igdb.games.select("*").exclude("cover.url")).toThrow(/not selected/);
+    expect(() => igdb.games.select("*").exclude("cover.url").toApicalypse()).toThrow(/not selected/);
     // @ts-expect-error id is always returned
-    expect(() => igdb.games.select("*").exclude("id")).toThrow(/always returns "id"/);
+    expect(() => igdb.games.select("*").exclude("id").toApicalypse()).toThrow(/always returns "id"/);
     // @ts-expect-error also nested
-    expect(() => igdb.games.select("cover.*").exclude("cover.id")).toThrow(/always returns "cover.id"/);
+    expect(() => igdb.games.select("cover.*").exclude("cover.id").toApicalypse()).toThrow(
+      /always returns "cover.id"/,
+    );
     // @ts-expect-error wildcard
-    expect(() => igdb.games.select("cover.*").exclude("cover.*")).toThrow(/"\*" in exclude/);
+    expect(() => igdb.games.select("cover.*").exclude("cover.*").toApicalypse()).toThrow(/"\*" in exclude/);
     // @ts-expect-error expanded relation
-    expect(() => igdb.games.select("*", "cover.image_id").exclude("cover")).toThrow(/remove its fields/);
+    expect(() => igdb.games.select("*", "cover.image_id").exclude("cover").toApicalypse()).toThrow(
+      /remove its fields/,
+    );
     // @ts-expect-error unknown field: IGDB would silently ignore it
-    expect(() => igdb.games.select("*").exclude("nope")).toThrow(/Unknown field "nope"/);
+    expect(() => igdb.games.select("*").exclude("nope").toApicalypse()).toThrow(/Unknown field "nope"/);
     // A relation selected as an id can be excluded; so can a field selected by name.
     expect(igdb.games.select("*").exclude("cover").toApicalypse()).toBe("fields *; exclude cover;");
     expect(
@@ -345,9 +351,13 @@ describe("game filters", () => {
 
   test("only on the root of games", () => {
     // @ts-expect-error not on other endpoints
-    expect(() => igdb.platforms.where((p) => p.developedBy(1))).toThrow(/Unknown field "developedBy"/);
+    expect(() => igdb.platforms.where((p) => p.developedBy(1)).toApicalypse()).toThrow(
+      /Unknown field "developedBy"/,
+    );
     // @ts-expect-error not on nested games
-    expect(() => igdb.games.where((g) => g.similar_games.developedBy(1))).toThrow(/Unknown field/);
+    expect(() => igdb.games.where((g) => g.similar_games.developedBy(1)).toApicalypse()).toThrow(
+      /Unknown field/,
+    );
   });
 });
 
@@ -360,7 +370,9 @@ describe("timestamps", () => {
     expect(igdb.games.where((g) => g.release_dates.date.in(date, 1767312000)).toApicalypse()).toBe(
       "where release_dates.date = (1767225600,1767312000);",
     );
-    expect(() => igdb.games.where((g) => g.first_release_date.gt(new Date("nope")))).toThrow(/Invalid Date/);
+    expect(() => igdb.games.where((g) => g.first_release_date.gt(new Date("nope"))).toApicalypse()).toThrow(
+      /Invalid Date/,
+    );
   });
 
   test("timestamp fields take date strings and seconds, and refuse milliseconds", () => {
@@ -450,32 +462,34 @@ describe("timestamps", () => {
 describe("client-side validation", () => {
   test("unknown fields are rejected before sending", () => {
     // @ts-expect-error unknown field
-    expect(() => igdb.games.select("nom")).toThrow(QueryError);
+    expect(() => igdb.games.select("nom").toApicalypse()).toThrow(QueryError);
     // @ts-expect-error not a relation
-    expect(() => igdb.games.select("name.x")).toThrow(/not a relation/);
+    expect(() => igdb.games.select("name.x").toApicalypse()).toThrow(/not a relation/);
     // @ts-expect-error unknown nested field
-    expect(() => igdb.games.select("cover.nope")).toThrow(/Cover has no field "nope"/);
+    expect(() => igdb.games.select("cover.nope").toApicalypse()).toThrow(/Cover has no field "nope"/);
     // @ts-expect-error unknown field in where
-    expect(() => igdb.games.where((g) => g.nope.eq(1))).toThrow(/Unknown field "nope"/);
+    expect(() => igdb.games.where((g) => g.nope.eq(1)).toApicalypse()).toThrow(/Unknown field "nope"/);
   });
 
   test("fields IGDB replaced are rejected with their replacement (it matches nothing otherwise)", () => {
     // @ts-expect-error removed field
-    expect(() => igdb.games.select("category")).toThrow(
+    expect(() => igdb.games.select("category").toApicalypse()).toThrow(
       '"category" was replaced by IGDB and is empty or no longer updated: use "game_type" instead',
     );
     // @ts-expect-error removed nested field
-    expect(() => igdb.games.select("release_dates.region")).toThrow(/use "release_region"/);
+    expect(() => igdb.games.select("release_dates.region").toApicalypse()).toThrow(/use "release_region"/);
     // @ts-expect-error removed field in where
-    expect(() => igdb.games.where((g) => g.category.eq(0))).toThrow(/use "game_type"/);
+    expect(() => igdb.games.where((g) => g.category.eq(0)).toApicalypse()).toThrow(/use "game_type"/);
     // @ts-expect-error removed nested field in where
-    expect(() => igdb.games.where((g) => g.external_games.category.eq(1))).toThrow(
+    expect(() => igdb.games.where((g) => g.external_games.category.eq(1)).toApicalypse()).toThrow(
       /use "external_game_source"/,
     );
     // @ts-expect-error removed field in sort
-    expect(() => igdb.release_dates.sort("region")).toThrow(/use "release_region"/);
+    expect(() => igdb.release_dates.sort("region").toApicalypse()).toThrow(/use "release_region"/);
     // @ts-expect-error removed without replacement
-    expect(() => igdb.games.select("follows")).toThrow('"follows" was dropped by IGDB and is always empty');
+    expect(() => igdb.games.select("follows").toApicalypse()).toThrow(
+      '"follows" was dropped by IGDB and is always empty',
+    );
   });
 
   test("artworks.artwork_type stays: IGDB still fills it, unlike its replacement image_type", () => {
@@ -487,21 +501,23 @@ describe("client-side validation", () => {
 
   test("sort only on scalar fields (IGDB silently ignores bad sorts)", () => {
     // @ts-expect-error relation
-    expect(() => igdb.games.sort("cover")).toThrow(/relation/);
+    expect(() => igdb.games.sort("cover").toApicalypse()).toThrow(/relation/);
     // IGDB silently ignores a sort on a relation's field.
-    expect(() => igdb.games.sort("cover.width" as "name")).toThrow(/IGDB ignores sort on "cover.width"/);
+    expect(() => igdb.games.sort("cover.width" as "name").toApicalypse()).toThrow(
+      /IGDB ignores sort on "cover.width"/,
+    );
   });
 
   test("limit is bounded to 0..500", () => {
-    expect(() => igdb.games.limit(501)).toThrow(/between 0 and 500/);
-    expect(() => igdb.games.limit(-1)).toThrow(QueryError);
-    expect(() => igdb.games.limit(1.5)).toThrow(QueryError);
+    expect(() => igdb.games.limit(501).toApicalypse()).toThrow(/between 0 and 500/);
+    expect(() => igdb.games.limit(-1).toApicalypse()).toThrow(QueryError);
+    expect(() => igdb.games.limit(1.5).toApicalypse()).toThrow(QueryError);
     expect(igdb.games.limit(500).toApicalypse()).toBe("limit 500;");
   });
 
   test("search and sort are mutually exclusive", () => {
-    expect(() => igdb.games.search("zelda").sort("name")).toThrow(/sort with search/);
-    expect(() => igdb.games.sort("name").search("zelda")).toThrow(/sort with search/);
+    expect(() => igdb.games.search("zelda").sort("name").toApicalypse()).toThrow(/sort with search/);
+    expect(() => igdb.games.sort("name").search("zelda").toApicalypse()).toThrow(/sort with search/);
   });
 
   test("request bodies above 32,000 bytes are rejected", () => {

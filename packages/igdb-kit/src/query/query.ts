@@ -204,6 +204,8 @@ export interface QueryState {
   proven?: boolean | undefined;
   /** Its `limit` is igdb-kit's own, as that of a `halvable` page is (see `QueryRequest`). */
   inPages?: boolean | undefined;
+  /** What a method of the query refused, the first time: the query rejects with it once it runs. */
+  refused?: { error: unknown } | undefined;
 }
 
 export interface SyncOptions extends ExecuteOptions {
@@ -251,6 +253,11 @@ export abstract class Executable<T> implements Promise<T> {
    */
   async execute(options?: ExecuteOptions): Promise<T> {
     return this.parse(await this.runner.run(this.toRequest(), options ?? {}));
+  }
+
+  /** @internal Throws what `execute()` rejects with before it sends anything. */
+  check(): void {
+    this.toRequest();
   }
 
   // biome-ignore lint/suspicious/noThenProperty: queries are awaitable on purpose.
@@ -382,10 +389,18 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   constructor(
     protected readonly runner: QueryRunner,
     readonly endpoint: N,
-    /** @internal */
-    readonly state: QueryState = { fields: [] },
+    private readonly asked: QueryState = { fields: [] },
   ) {
     super();
+  }
+
+  /**
+   * @internal What this query asks for. Throws what one of its methods refused: whatever reads a wrong
+   * query, to send it or to build another one, stops there.
+   */
+  get state(): QueryState {
+    if (this.asked.refused) throw this.asked.refused.error;
+    return this.asked;
   }
 
   private get entity(): string {
@@ -396,6 +411,34 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   with(patch: Partial<QueryState>): this {
     const Class = this.constructor as new (runner: QueryRunner, endpoint: N, state: QueryState) => this;
     return new Class(this.runner, this.endpoint, { ...this.state, ...patch });
+  }
+
+  /** @internal This query, unless one of its methods refused something: throws it. */
+  checked(): this {
+    void this.state;
+    return this;
+  }
+
+  /** @internal A task whose code is in `Parts`: what this query was refused comes before anything it does. */
+  protected later<K extends keyof Parts, A extends unknown[], T>(
+    name: K,
+    args: [...A],
+    start: (part: Parts[K], execute: ExecuteOptions, ...args: A) => Promise<T>,
+  ): Task<T> {
+    return later(this.runner, name, args, start, () => this.checked());
+  }
+
+  /**
+   * The query that a method gives. When it refuses what it was given, its query rejects once it runs:
+   * thrown here, the error would miss the `.catch()` written after the call.
+   */
+  private made<Q>(make: () => Q): Q {
+    if (this.asked.refused) return this as never;
+    try {
+      return make();
+    } catch (error) {
+      return this.with({ refused: { error } }) as never;
+    }
   }
 
   /** This query for a lookup by ids: an `offset` would skip the rows asked for, and `sort` is moot. */
@@ -467,9 +510,11 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   select<P extends string>(
     ...fields: FieldPath<Endpoints[N], P>[]
   ): QueryOf<N, SelectResult<Endpoints[N], P>> {
-    const paths = (fields as unknown[]).flat() as string[]; // select(["name", "cover"])
-    for (const path of paths) validatePath(this.entity, path, false);
-    return this.with({ fields: [...new Set(paths)], exclude: undefined }) as never;
+    return this.made(() => {
+      const paths = (fields as unknown[]).flat() as string[]; // select(["name", "cover"])
+      for (const path of paths) validatePath(this.entity, path, false);
+      return this.with({ fields: [...new Set(paths)], exclude: undefined });
+    }) as never;
   }
 
   /**
@@ -486,9 +531,11 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * ```
    */
   exclude<P extends string>(...fields: ExcludePath<R, P>[]): QueryOf<N, ExcludeResult<R, P>> {
-    const paths = (fields as unknown[]).flat() as string[];
-    for (const path of paths) this.validateExclude(path);
-    return this.with({ exclude: [...new Set([...(this.state.exclude ?? []), ...paths])] }) as never;
+    return this.made(() => {
+      const paths = (fields as unknown[]).flat() as string[];
+      for (const path of paths) this.validateExclude(path);
+      return this.with({ exclude: [...new Set([...(this.state.exclude ?? []), ...paths])] });
+    }) as never;
   }
 
   private validateExclude(path: string): void {
@@ -525,7 +572,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * (`involved_companies.company.name`) can take IGDB 27 seconds, after which it gives up: look the
    * id up first, as `named()` and `developedBy()` do.
    *
-   * IGDB refuses three filters in every form, so they throw a `QueryError` before the request: a
+   * IGDB refuses three filters in every form, so igdb-kit refuses them before the request: a
    * decimal, on the ratings too (`g.rating.gte(89.5)`: filter on 89, then compare the rows);
    * `popularity_primitives.value`, but for `isNull()` and `notNull()`; a part of a `checksum`.
    *
@@ -537,19 +584,21 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   where(condition: (fields: WhereRoot<N>) => Condition): this;
   where(condition: string | ((fields: WhereRoot<N>) => Condition)): this;
   where(condition: string | ((fields: WhereRoot<N>) => Condition)): this {
-    if (typeof condition !== "string" && typeof condition !== "function")
-      throw new QueryError(`where() takes a function or a text, got ${shown(condition)}`);
-    if (typeof condition === "string" && condition.trim() === "") return this;
-    const built =
-      typeof condition === "string" ? undefined : condition(whereProxy(this.entity) as WhereRoot<N>);
-    if (typeof condition === "function" && !isCondition(built))
-      throw new QueryError(notACondition(built), { endpoint: this.endpoint });
-    const text = built?.text ?? (condition as string);
-    const where = this.state.where ? `(${this.state.where}) & (${text})` : text;
-    const lookups = built?.lookups.length
-      ? [...(this.state.lookups ?? []), ...built.lookups]
-      : this.state.lookups;
-    return this.with({ where, lookups });
+    return this.made(() => {
+      if (typeof condition !== "string" && typeof condition !== "function")
+        throw new QueryError(`where() takes a function or a text, got ${shown(condition)}`);
+      if (typeof condition === "string" && condition.trim() === "") return this;
+      const built =
+        typeof condition === "string" ? undefined : condition(whereProxy(this.entity) as WhereRoot<N>);
+      if (typeof condition === "function" && !isCondition(built))
+        throw new QueryError(notACondition(built), { endpoint: this.endpoint });
+      const text = built?.text ?? (condition as string);
+      const where = this.state.where ? `(${this.state.where}) & (${text})` : text;
+      const lookups = built?.lookups.length
+        ? [...(this.state.lookups ?? []), ...built.lookups]
+        : this.state.lookups;
+      return this.with({ where, lookups });
+    });
   }
 
   /**
@@ -573,24 +622,26 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * ```
    */
   sort(field: ScalarKeys<Endpoints[N]>, direction: "asc" | "desc" = "asc"): this {
-    // As Apicalypse says it, "sort rating desc", or "-rating".
-    const [, sort, minus, name = "", way] =
-      /^\s*(sort\s+)?(-?)([\w.]+)(?:[\s:,]+(asc|desc)(?:ending)?)?\s*(?:[,;].*)?$/is.exec(field) ?? [];
-    if (sort || minus || way) {
-      checkPath(this.entity, name, true);
-      const direction = minus ? "desc" : way?.toLowerCase();
-      throw new QueryError(
-        direction
-          ? `sort() takes one field, then its direction: sort("${name}", "${direction}")`
-          : `sort() takes a field alone: sort("${name}")`,
-      );
-    }
-    validatePath(this.entity, field, true);
-    if (direction !== "asc" && direction !== "desc")
-      throw new QueryError(`sort() takes "asc" or "desc", got ${shown(direction)}`);
-    if (this.state.search)
-      throw new QueryError("IGDB does not allow sort with search (results are by relevance)");
-    return this.with({ sort: { field, direction } });
+    return this.made(() => {
+      // As Apicalypse says it, "sort rating desc", or "-rating".
+      const [, sort, minus, name = "", way] =
+        /^\s*(sort\s+)?(-?)([\w.]+)(?:[\s:,]+(asc|desc)(?:ending)?)?\s*(?:[,;].*)?$/is.exec(field) ?? [];
+      if (sort || minus || way) {
+        checkPath(this.entity, name, true);
+        const direction = minus ? "desc" : way?.toLowerCase();
+        throw new QueryError(
+          direction
+            ? `sort() takes one field, then its direction: sort("${name}", "${direction}")`
+            : `sort() takes a field alone: sort("${name}")`,
+        );
+      }
+      validatePath(this.entity, field, true);
+      if (direction !== "asc" && direction !== "desc")
+        throw new QueryError(`sort() takes "asc" or "desc", got ${shown(direction)}`);
+      if (this.state.search)
+        throw new QueryError("IGDB does not allow sort with search (results are by relevance)");
+      return this.with({ sort: { field, direction } });
+    });
   }
 
   /**
@@ -613,12 +664,14 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
       ? [term: string]
       : [notSearchable: "This endpoint does not support search"]
   ): this {
-    if (!endpoints[this.endpoint].searchable)
-      throw new QueryError(`${this.endpoint} does not support search`);
-    if (this.state.sort)
-      throw new QueryError("IGDB does not allow sort with search (results are by relevance)");
-    if (typeof term !== "string") throw new QueryError(`search() takes a text, got ${shown(term)}`);
-    return this.with({ search: term });
+    return this.made(() => {
+      if (!endpoints[this.endpoint].searchable)
+        throw new QueryError(`${this.endpoint} does not support search`);
+      if (this.state.sort)
+        throw new QueryError("IGDB does not allow sort with search (results are by relevance)");
+      if (typeof term !== "string") throw new QueryError(`search() takes a text, got ${shown(term)}`);
+      return this.with({ search: term });
+    });
   }
 
   /**
@@ -629,10 +682,11 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * ```
    */
   limit(count: number): this {
-    if (!Number.isInteger(count) || count < 0 || count > MAX_LIMIT) {
-      throw new QueryError(`limit must be an integer between 0 and ${MAX_LIMIT}, got ${shown(count)}`);
-    }
-    return this.with({ limit: count });
+    return this.made(() => {
+      if (!Number.isInteger(count) || count < 0 || count > MAX_LIMIT)
+        throw new QueryError(`limit must be an integer between 0 and ${MAX_LIMIT}, got ${shown(count)}`);
+      return this.with({ limit: count });
+    });
   }
 
   /**
@@ -649,9 +703,11 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * ```
    */
   offset(count: number): this {
-    if (!Number.isInteger(count) || count < 0)
-      throw new QueryError(`offset must be a positive integer, got ${shown(count)}`);
-    return this.with({ offset: count });
+    return this.made(() => {
+      if (!Number.isInteger(count) || count < 0)
+        throw new QueryError(`offset must be a positive integer, got ${shown(count)}`);
+      return this.with({ offset: count });
+    });
   }
 
   /**
@@ -667,10 +723,13 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * ```
    */
   cache(ttlMs: number | false = DAY_MS): this {
-    if (ttlMs !== false && (!Number.isFinite(ttlMs) || ttlMs <= 0)) {
-      throw new QueryError(`cache() takes a positive duration in milliseconds or false, got ${shown(ttlMs)}`);
-    }
-    return this.with({ cacheTtlMs: ttlMs === false ? 0 : ttlMs });
+    return this.made(() => {
+      if (ttlMs !== false && (!Number.isFinite(ttlMs) || ttlMs <= 0))
+        throw new QueryError(
+          `cache() takes a positive duration in milliseconds or false, got ${shown(ttlMs)}`,
+        );
+      return this.with({ cacheTtlMs: ttlMs === false ? 0 : ttlMs });
+    });
   }
 
   /**
@@ -685,7 +744,10 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * ```
    */
   first(): Single<R> {
-    return new Single(this.runner, this.limit(1).toRequest());
+    return new Single(
+      this.runner,
+      held(() => this.limit(1).toRequest()),
+    );
   }
 
   /**
@@ -701,7 +763,10 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * one query.
    */
   findById(id: IdOf<Endpoints[N]>): Single<R> {
-    return new Single(this.runner, this.oneById(id));
+    return new Single(
+      this.runner,
+      held(() => this.oneById(id)),
+    );
   }
 
   /**
@@ -715,7 +780,11 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * ```
    */
   firstOrThrow(): SingleOrThrow<R> {
-    return new SingleOrThrow(this.runner, this.limit(1).toRequest(), `No ${this.endpoint} matched the query`);
+    return new SingleOrThrow(
+      this.runner,
+      held(() => this.limit(1).toRequest()),
+      `No ${this.endpoint} matched the query`,
+    );
   }
 
   /**
@@ -727,7 +796,11 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * ```
    */
   findByIdOrThrow(id: IdOf<Endpoints[N]>): SingleOrThrow<R> {
-    return new SingleOrThrow(this.runner, this.oneById(id), `No ${this.endpoint} with id ${id}`);
+    return new SingleOrThrow(
+      this.runner,
+      held(() => this.oneById(id)),
+      `No ${this.endpoint} with id ${shown(id)}`,
+    );
   }
 
   /**
@@ -747,13 +820,16 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * is asked again in two halves. Nothing is sent before the query is awaited.
    */
   findByIds(ids: readonly IdOf<Endpoints[N]>[]): Task<R[]> {
-    return new Task((execute) => this.runFindByIds(ids, execute));
+    return new Task(
+      (execute) => this.runFindByIds(ids, execute),
+      () => this.checked(),
+    );
   }
 
   /** `findByIds()`, run. */
   private async runFindByIds(ids: readonly number[], options: ExecuteOptions): Promise<R[]> {
-    const unique = toIds(ids, "findByIds()");
     const query = this.byIds();
+    const unique = toIds(ids, "findByIds()");
     const size = query.pageRows();
     const pages = await Promise.all(chunk(unique, size).map((some) => query.readIds(some, options)));
     const byId = new Map<number, R>();
@@ -807,7 +883,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     field: (F & LinkField<Endpoints[N]>) | (F extends LinkField<Endpoints[N]> ? F : LinkField<Endpoints[N]>),
     ids: readonly IdOf<LinkedRow<Endpoints[N], F & keyof Endpoints[N]>>[],
   ): Task<Map<number, R[]>> {
-    return later(this.runner, "byGame", [field, ids], ({ findBy }, execute, field, ids) =>
+    return this.later("byGame", [field, ids], ({ findBy }, execute, field, ids) =>
       findBy<R>(this as never, field, ids, execute),
     );
   }
@@ -833,12 +909,13 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * ```
    */
   linkedBy(field: GameLinkField<Endpoints[N]>): this {
-    if (!isGameLinkField(this.endpoint, field)) {
-      throw new QueryError(
-        `linkedBy() needs a field of ${this.endpoint} that points to games, got ${shown(field)}`,
-      );
-    }
-    return this.with({ link: field });
+    return this.made(() => {
+      if (!isGameLinkField(this.endpoint, field))
+        throw new QueryError(
+          `linkedBy() needs a field of ${this.endpoint} that points to games, got ${shown(field)}`,
+        );
+      return this.with({ link: field });
+    });
   }
 
   /**
@@ -856,7 +933,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * Ids are checked 500 per query, batched; the query's fields and `where` are not used.
    */
   removed(ids: readonly IdOf<Endpoints[N]>[]): Task<RemovedRow[]> {
-    return later(this.runner, "removed", [ids], ({ removedRows }, execute, ids) =>
+    return this.later("removed", [ids], ({ removedRows }, execute, ids) =>
       removedRows(this.runner, this.endpoint, ids, execute),
     );
   }
@@ -872,7 +949,10 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * ```
    */
   count(): Count {
-    return new Count(this.runner, this.toRequest("count"));
+    return new Count(
+      this.runner,
+      held(() => this.toRequest("count")),
+    );
   }
 
   /**
@@ -890,7 +970,12 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * ```
    */
   withCount(): WithCount<R> {
-    return new WithCount(this.runner, this.toRequest(), this.state.offset ?? 0, this.state.limit ?? 10);
+    return new WithCount(
+      this.runner,
+      held(() => this.toRequest()),
+      this.asked.offset ?? 0,
+      this.asked.limit ?? 10,
+    );
   }
 
   /**
@@ -916,7 +1001,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * }
    * ```
    *
-   * Rows come in the order of their id, and any other `sort()` throws: sort them once read. A page
+   * Rows come in the order of their id, and any other `sort()` is refused: sort them once read. A page
    * IGDB finds too heavy, or too long to build, is asked again at half its size.
    */
   async *iterate(
@@ -990,8 +1075,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
           }
         : { since?: never }) = {},
   ): AsyncGenerator<R[], void, undefined> {
-    if (this.state.search) throw new QueryError("sync() cannot be combined with search");
     this.idOrder("sync()");
+    if (this.state.search) throw new QueryError("sync() cannot be combined with search");
     const { concurrency = 40, cursorThreshold = 0, since: _, ids, ...given } = options;
     const execute: ExecuteOptions = { ...given, priority: given.priority ?? "background" };
     let query: Query<N, R> = this.with({
@@ -1014,7 +1099,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     );
   }
 
-  /** Throws when the query sorts on anything but the id: the method reads in id order. */
+  /** Throws when the query was refused, or sorts on anything but the id: the method reads in id order. */
   private idOrder(method: string): void {
     const { sort } = this.state;
     if (sort && (sort.field !== "id" || sort.direction !== "asc")) {
@@ -1155,7 +1240,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     source: IdOf<ExternalGameSource>,
     uids: readonly (string | number)[],
   ): Task<Map<string, R>> {
-    return later(this.runner, "external", [source, uids], ({ findByExternalIds }, execute, source, uids) =>
+    return this.later("external", [source, uids], ({ findByExternalIds }, execute, source, uids) =>
       findByExternalIds(this, this.runner, source, uids, execute),
     );
   }
@@ -1173,7 +1258,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * ```
    *
    * The query's fields and `where` apply to the games, its `limit` (10 by default) and `offset`
-   * pick the page of the ranking, and `sort` throws.
+   * pick the page of the ranking, and `sort` is refused.
    *
    * How it reads: the 500 most popular games first, which are enough for most pages, in two
    * requests. Otherwise the next ones, several pages at once, until enough games match or `maxRows`
@@ -1192,7 +1277,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
       value: number;
     }[]
   > {
-    return later(this.runner, "popularity", [type, options], ({ popular }, execute, type, options) =>
+    return this.later("popularity", [type, options], ({ popular }, execute, type, options) =>
       popular(this, this.runner, type, options, execute),
     );
   }
@@ -1214,7 +1299,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * Each type is scaled by its top value before it is weighted. A game without a row in a type
    * counts for 0 there, and has `null` in `values`. A negative weight lowers a score. The query's
    * fields and `where` apply to the games, its `limit` (10 by default) and `offset` pick the page,
-   * and `sort` throws.
+   * and `sort` is refused.
    *
    * How it reads: each round takes 500 rows per type with a positive weight, then the other types
    * and the games of the new ids, about two requests. It stops once no unread game can enter the
@@ -1226,12 +1311,8 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
     weights: PopularityWeights,
     options: WeightedPopularOptions = {},
   ): Task<WeightedPopular<R>[]> {
-    return later(
-      this.runner,
-      "popularity",
-      [weights, options],
-      ({ weightedPopular }, execute, weights, options) =>
-        weightedPopular(this, this.runner, weights, options, execute),
+    return this.later("popularity", [weights, options], ({ weightedPopular }, execute, weights, options) =>
+      weightedPopular(this, this.runner, weights, options, execute),
     );
   }
 
@@ -1255,7 +1336,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * A date IGDB knows only by its month, quarter or year (`Q4 2026`) has that `precision`, and is
    * included when its whole period is in the window: `match: "overlap"` takes every period that
    * overlaps it. The query's fields and `where` apply to the games; its `limit` and `offset`, when
-   * set, page the entries, and `sort` throws.
+   * set, page the entries, and `sort` is refused.
    *
    * How it reads: the release dates of the games that match are counted and come 500 at a time, each
    * with its game. Up to 500 dates, as for a month on PlayStation 5 or a year of one publisher, are
@@ -1264,7 +1345,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * longer than 2,000 characters: every date of the window is then read.
    */
   releases(options: ReleasesOptions): Task<ReleaseCalendarEntry<R>[]> {
-    return later(this.runner, "releases", [options], ({ releases }, execute, options) =>
+    return this.later("releases", [options], ({ releases }, execute, options) =>
       releases(this, this.runner, options, execute),
     );
   }
@@ -1280,7 +1361,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    *
    * Every game comes with the fields of this query, and the lists are in release order, undated
    * games last. A child has its `relation` to the game: `"dlc"`, `"expansion"`, `"mod"`... Null when
-   * the game does not exist. `where`, `search`, `sort`, `limit` and `offset` throw: the family is
+   * the game does not exist. `where`, `search`, `sort`, `limit` and `offset` are refused: the family is
    * read whole.
    *
    * It also finds what no field of the game lists: every game whose `parent_game` it is (mods,
@@ -1289,7 +1370,7 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * takes more pages.
    */
   family(id: number): Task<GameFamily<R> | null> {
-    return later(this.runner, "related", [id], ({ gameFamily }, execute, id) =>
+    return this.later("related", [id], ({ gameFamily }, execute, id) =>
       gameFamily(this, this.runner, id, execute),
     );
   }
@@ -1310,10 +1391,10 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * that also holds editions, packs and crossovers.
    *
    * Every game comes with the fields of this query, and undated games are last. `where`, `search`,
-   * `sort`, `limit` and `offset` throw.
+   * `sort`, `limit` and `offset` are refused.
    */
   series(collectionId: number, options: SeriesOptions = {}): Task<SeriesGame<R>[]> {
-    return later(this.runner, "related", [collectionId, options], ({ seriesGames }, execute, id, options) =>
+    return this.later("related", [collectionId, options], ({ seriesGames }, execute, id, options) =>
       seriesGames(this, this.runner, id, { ...options, ...execute }),
     );
   }
@@ -1336,11 +1417,11 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * `companies` then says which of them worked on each game.
    *
    * In release order, undated games last. Every game comes with the fields of this query; `where`,
-   * `search`, `sort`, `limit` and `offset` throw. A company that was renamed or merged
+   * `search`, `sort`, `limit` and `offset` are refused. A company that was renamed or merged
    * (`changed_company_id`) keeps its own games.
    */
   catalog(companyId: number, options: CatalogOptions = {}): Task<CatalogGame<R>[]> {
-    return later(this.runner, "related", [companyId, options], ({ companyCatalog }, execute, id, options) =>
+    return this.later("related", [companyId, options], ({ companyCatalog }, execute, id, options) =>
       companyCatalog(this, this.runner, id, { ...options, ...execute }),
     );
   }
@@ -1369,14 +1450,15 @@ export class GamesQuery<R = { id: number }> extends Query<"games", R> {
    * most rated.
    *
    * The query's fields and `where` apply to the candidates and its `limit` (5 by default) caps
-   * them; `sort`, `search` and `offset` throw. One request, which other titles asked for at the same
-   * time can share, and a second when no game scores 0.9. One more when the query selects other fields
-   * than `name`, `game_type`, `version_parent`, `first_release_date`, `platforms` and
-   * `total_rating_count`. A `where` that lists hundreds of ids, or reaches two relations away
-   * (`g.involved_companies.company.country`), is checked by a request of its own after each.
+   * them; `sort`, `search` and `offset` are refused. One request for the games with this title, which other
+   * titles asked for at the same time can share, and a second for those close to it when none scores
+   * 0.9. One more when the query selects other fields than `name`, `game_type`, `version_parent`,
+   * `first_release_date`, `platforms` and `total_rating_count`. A `where` that lists hundreds of ids,
+   * or reaches two relations away (`g.involved_companies.company.country`), is checked by a request
+   * of its own after each.
    */
   match(input: string | MatchInput): Task<GameMatch<R>[]> {
-    return later(this.runner, "match", [input], ({ matchGames }, execute, input) =>
+    return this.later("match", [input], ({ matchGames }, execute, input) =>
       matchGames(this, this.runner, input, execute),
     );
   }
@@ -1413,7 +1495,7 @@ export class GameLinkedQuery<N extends GameLinkedEndpoint, R = { id: number }> e
    * game: read them with `localizedCover()`.
    */
   findByGames(gameIds: readonly number[]): Task<Map<number, R[]>> {
-    return later(this.runner, "byGame", [gameIds], ({ findByGames }, execute, ids) =>
+    return this.later("byGame", [gameIds], ({ findByGames }, execute, ids) =>
       findByGames<R>(this as never, ids, execute),
     );
   }
@@ -1429,17 +1511,29 @@ export type QueryOf<N extends EndpointName, R = { id: number }> = N extends "gam
     ? GameLinkedQuery<N, R>
     : Query<N, R>;
 
+/** The request that `make` gives, or what it threw, thrown when the request is asked for. */
+function held(make: () => QueryRequest): () => QueryRequest {
+  try {
+    const request = make();
+    return () => request;
+  } catch (error) {
+    return () => {
+      throw error;
+    };
+  }
+}
+
 /** Result of `first()` / `findById()`. */
 export class Single<R> extends Executable<R | null> {
   /** @internal */
   constructor(
     protected readonly runner: QueryRunner,
-    private readonly request: QueryRequest,
+    private readonly request: () => QueryRequest,
   ) {
     super();
   }
   toRequest(): QueryRequest {
-    return this.request;
+    return this.request();
   }
   parse(response: RawResponse): R | null {
     return ((response.data as R[])[0] ?? null) as R | null;
@@ -1451,18 +1545,19 @@ export class SingleOrThrow<R> extends Executable<R> {
   /** @internal */
   constructor(
     protected readonly runner: QueryRunner,
-    private readonly request: QueryRequest,
+    private readonly request: () => QueryRequest,
     private readonly notFound: string,
   ) {
     super();
   }
   toRequest(): QueryRequest {
-    return this.request;
+    return this.request();
   }
   parse(response: RawResponse): R {
     const item = (response.data as R[])[0];
     if (item === undefined) {
-      throw new NotFoundError(this.notFound, { endpoint: this.request.endpoint, query: this.request.body });
+      const { endpoint, body } = this.request();
+      throw new NotFoundError(this.notFound, { endpoint, query: body });
     }
     return item;
   }
@@ -1473,12 +1568,12 @@ export class Count extends Executable<number> {
   /** @internal */
   constructor(
     protected readonly runner: QueryRunner,
-    private readonly request: QueryRequest,
+    private readonly request: () => QueryRequest,
   ) {
     super();
   }
   toRequest(): QueryRequest {
-    return this.request;
+    return this.request();
   }
   parse(response: RawResponse): number {
     return (response.data as { count: number }).count;
@@ -1510,18 +1605,18 @@ export class WithCount<R> extends Executable<CountedPage<R>> {
   /** @internal */
   constructor(
     protected readonly runner: QueryRunner,
-    private readonly request: QueryRequest,
+    private readonly request: () => QueryRequest,
     private readonly offset = 0,
     private readonly limit = 10,
   ) {
     super();
   }
   toRequest(): QueryRequest {
-    return this.request;
+    return this.request();
   }
   override async execute(options?: ExecuteOptions): Promise<CountedPage<R>> {
     // The total comes from a response header that multiquery does not carry: never batch.
-    return this.parse(await this.runner.run(this.request, { ...options, batch: false }));
+    return this.parse(await this.runner.run(this.request(), { ...options, batch: false }));
   }
   parse(response: RawResponse): CountedPage<R> {
     const data = response.data as R[];

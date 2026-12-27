@@ -10,7 +10,11 @@ export class Task<T> implements Promise<T> {
   private run: Promise<T> | undefined;
 
   /** @internal */
-  constructor(private readonly start: (options: ExecuteOptions) => Promise<T>) {}
+  constructor(
+    private readonly start: (options: ExecuteOptions) => Promise<T>,
+    /** @internal Throws what was refused as the task was written: `batch()` asks each before any leaves. */
+    readonly check: () => void = () => {},
+  ) {}
 
   get [Symbol.toStringTag](): string {
     return "Task";
@@ -18,6 +22,7 @@ export class Task<T> implements Promise<T> {
 
   /** Sends the requests and resolves with the result. Each call sends them again. */
   async execute(options: ExecuteOptions = {}): Promise<T> {
+    this.check();
     // null, from a file that is not type-checked, is no option.
     return this.start(options ?? {});
   }

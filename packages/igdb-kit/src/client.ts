@@ -22,6 +22,7 @@ import type { Wait } from "./query/part-file";
 import { later, laterPages, type Parts } from "./query/parts";
 import type { PopularitySnapshotOptions, PopularitySnapshotRow } from "./query/popularity";
 import {
+  Executable,
   type ExecuteOptions,
   GameLinkedQuery,
   GamesQuery,
@@ -34,7 +35,7 @@ import {
   type RawResponse,
 } from "./query/query";
 import type { SearchAll, SearchAllOptions } from "./query/search-all";
-import type { Task } from "./query/task";
+import { Task } from "./query/task";
 import type { FieldPath, SelectResult } from "./query/types";
 import { Webhooks } from "./webhooks/api";
 
@@ -126,7 +127,7 @@ export interface IGDBProxyClientOptions extends CommonClientOptions {
    * In a browser, instead of `clientId` and `clientSecret`: the URL of your proxy, made with
    * `igdbProxy()`, absolute or relative to the page (`/api/igdb`). A page starts with less code when
    * it imports `createIGDB()` from `igdb-kit/browser`. On a server, which has no page, a relative one
-   * throws at the first query.
+   * fails at the first query.
    */
   proxyUrl: string;
   clientId?: undefined;
@@ -305,7 +306,7 @@ export type IGDBClient = { readonly [K in EndpointName]: QueryOf<K> } & {
    * `key` are read.
    *
    * A row that several others point to is the same object in each, and an id IGDB deleted is
-   * dropped. A key IGDB fills with values, not ids (`tags`, `hypes`, `first_release_date`), throws.
+   * dropped. A key IGDB fills with values, not ids (`tags`, `hypes`, `first_release_date`), is refused.
    * For a reference endpoint, `cache(ttlMs)` on `target` changes the day, and `cache(false)` reads
    * by id.
    */
@@ -410,11 +411,16 @@ export function makeClient(
 
   const client: Record<string, unknown> = {
     batch: async (queries: BatchInput, batchOptions?: ExecuteOptions) => {
-      const keys = Object.keys(queries);
+      const asked = Object.entries(queries);
+      // Before any leaves: one that was refused rejects the batch, and the answers of the others are lost.
+      // What the caller made by hand can have a check() that means something else.
+      for (const [, query] of asked) {
+        if (query instanceof Executable || query instanceof Task || query instanceof View) query.check();
+      }
       const results = await Promise.all(
-        keys.map((key) => (queries[key] as BatchInput[string]).execute({ ...batchOptions, batch: true })),
+        asked.map(([, query]) => query.execute({ ...batchOptions, batch: true })),
       );
-      return Object.fromEntries(keys.map((key, i) => [key, results[i]]));
+      return Object.fromEntries(asked.map(([key], i) => [key, results[i]]));
     },
     searchAll: (term: string, searchOptions?: SearchAllOptions) =>
       later(runner, "searchAll", [term, searchOptions], ({ searchAll }, execute, term, options) =>
@@ -450,11 +456,15 @@ export function makeClient(
     defineView: (endpoint: string, definition: { select?: readonly string[]; with?: ViewLinks }) => {
       if (endpoint !== "games") throw new QueryError(`Views are defined on games, not ${endpoint}`);
       const games = (client.games as GamesQuery).select(...((definition.select ?? []) as never[]));
-      return new View(games, definition.with ?? {});
+      return new View(games.checked(), definition.with ?? {});
     },
     expand: (rows: readonly object[], key: never, target: never) =>
-      later(runner, "expand", [rows, key, target], ({ expand }, execute, rows, key, target) =>
-        expand(rows, key, target, execute),
+      later(
+        runner,
+        "expand",
+        [rows, key, target],
+        ({ expand }, execute, rows, key, target) => expand(rows, key, target, execute),
+        () => (target as Query<EndpointName>).checked(),
       ),
     [forwardKey]: ((path, body, { cacheTtlMs = 0, signal }) =>
       // One row is how the client of a browser asks whether IGDB is up: a cache would say it is.

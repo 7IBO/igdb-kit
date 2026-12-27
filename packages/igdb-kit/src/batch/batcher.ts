@@ -320,12 +320,17 @@ export class Batcher {
 
   /**
    * Waits on a shared request. A caller that aborts stops waiting at once, and the request is
-   * cancelled when it was the last one waiting.
+   * cancelled when it was the last one waiting. The rows go to the first caller, a copy to each other:
+   * a server answers several visitors at once, and one must not see what is written for another.
    */
   private join(key: string, shared: Shared, signal: AbortSignal | undefined): Promise<RawResponse> {
+    const alone = !shared.pinned && shared.waiting === 0;
+    const answer = alone
+      ? shared.promise
+      : shared.promise.then((response) => ({ ...response, data: copyOf(response.data) }));
     if (!signal) {
       shared.pinned = true;
-      return shared.promise;
+      return answer;
     }
     shared.waiting++;
     return new Promise<RawResponse>((resolve, reject) => {
@@ -337,7 +342,7 @@ export class Batcher {
         shared.controller.abort(signal.reason);
       };
       signal.addEventListener("abort", onAbort, { once: true });
-      shared.promise.then(
+      answer.then(
         (value) => {
           signal.removeEventListener("abort", onAbort);
           resolve(value);
@@ -469,8 +474,16 @@ export class Batcher {
       blockBytes: blockBytes(request),
       resolve: ({ data }) => {
         const rows = new Map((data as { id: number }[]).map((row) => [row.id, row]));
-        for (const entry of entries)
-          settle(entry, { data: idsOf(entry).flatMap((id) => rows.get(id) ?? []) });
+        const given = new Set<number>();
+        // Several can ask for one row: the first gets it, each other a copy.
+        const own = (id: number) => {
+          const row = rows.get(id);
+          if (!row) return [];
+          if (given.has(id)) return [copyOf(row)];
+          given.add(id);
+          return [row];
+        };
+        for (const entry of entries) settle(entry, { data: idsOf(entry).flatMap(own) });
       },
       reject: (error) => {
         if (limitRefused(error) !== undefined && ids.length > this.maxRows)
@@ -725,6 +738,15 @@ function pageOf(requests: readonly QueryRequest[]): HalvablePage | undefined {
 /** Bytes of `query <path> "q0" { <body> };` and its line break, as a block of a multiquery. */
 function blockBytes(request: QueryRequest): number {
   return new TextEncoder().encode(request.body).length + request.path.length + 18;
+}
+
+/** A copy of what an answer holds. Faster than `structuredClone()`, which reads far more than JSON. */
+function copyOf<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(copyOf) as T;
+  if (typeof value !== "object" || value === null) return value;
+  const copy = { ...value } as Record<string, unknown>;
+  for (const key of Object.keys(copy)) if (typeof copy[key] === "object") copy[key] = copyOf(copy[key]);
+  return copy as T;
 }
 
 function settle(entry: Entry, response: RawResponse): void {
