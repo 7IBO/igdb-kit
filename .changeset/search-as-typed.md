@@ -14,7 +14,7 @@ A common word such as “super” took four requests, and takes one. A second on
 
 Breaking changes:
 
-- `alternative_name` is only on a hit found by another name than its own. A hit found by its name had it too.
+- `alternative_name` is only on a hit found by another name than its own, but with `order: "igdb"`. A hit found by its name had it too.
 - `alternativeTitles: false` finds a game by its own name alone: “gta 5” no longer finds Grand Theft Auto V. Remove it if you had it to save a request: the other titles are read in the same one.
 - `ne()` and `notIn()` in `where.game` keep the games whose field is empty, as they do in `igdb.games.where()`.
 - `order: "igdb"` refuses a `where.game` that reaches two relations away, such as `g.involved_companies.company.country`: IGDB found few of its games, or none. Leave `order` out.
