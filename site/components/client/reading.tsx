@@ -15,7 +15,11 @@ type Reading = {
 };
 const Context = createContext<Reading | null>(null);
 
-const never = () => () => {};
+/** Back inside one page: its entries can be of two versions. */
+const onBack = (tell: () => void) => {
+  window.addEventListener("popstate", tell);
+  return () => window.removeEventListener("popstate", tell);
+};
 /**
  * The version being read, for the header, the menus and the links of the
  * reference. The address says it, except on the pages told once for all: their
@@ -28,7 +32,7 @@ export function ReadingProvider({ all, children }: { all: Version[]; children: R
   const own = isShared(path, all) ? undefined : versionOf(path, all).base;
   // A wrong address gets a page written at build, for no address: the header says there what was written, then its own.
   const said = useSyncExternalStore(
-    never,
+    onBack,
     () => own ?? (history.state?.version as string | undefined),
     () =>
       typeof document === "undefined" ? own : document.querySelector<HTMLElement>(".top")?.dataset.version,
@@ -42,7 +46,6 @@ export function ReadingProvider({ all, children }: { all: Version[]; children: R
         all,
         at,
         choose: (v) => {
-          if (own !== undefined) return;
           keepVersion(v.base);
           setLast(v.base);
         },

@@ -212,6 +212,10 @@ export async function versions({ browser, site, size, look }: Check): Promise<st
     await choose(nameOf(older), `${base}/guides/queries#filtering`, older);
     await opens("/reference/games");
     await choose(nameOf(older), base, older);
+    await page.goBack();
+    await arrives(`Back from ${nameOf(older)}`, "/reference/games", latest);
+    await page.goForward();
+    await arrives(`${nameOf(older)} again`, base, older);
     // Told once for both, the reference stays where it is.
     const table = await reference();
     await arrives("the reference", table, older);
@@ -226,6 +230,15 @@ export async function versions({ browser, site, size, look }: Check): Promise<st
     const tab = page.locator('main [data-tab][aria-checked="true"]').first();
     if ((await tab.getAttribute("data-tab")) !== "fetch")
       wrong(`: ${enums} marks another tab than fetch, chosen`);
+    // A part of a page has its own entry in the history: a version chosen there is this entry's alone.
+    await page.goBack();
+    const genres = "/reference/genres";
+    await page.locator(`.side a[href="${genres}"]`).first().dispatchEvent("click");
+    await arrives(`its way to ${genres}`, genres, older);
+    await page.locator('main a[href="#fields"]').first().click();
+    await choose("Latest", `${genres}#fields`, latest);
+    await page.goBack();
+    await arrives(`Back inside ${genres}`, genres, older);
   }
   await page.close();
   return problems;

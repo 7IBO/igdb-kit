@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { usePhone } from "@/lib/phone";
-import { nameOf, sameIn, type Version } from "@/lib/versions";
+import { nameOf, sameIn } from "@/lib/versions";
 import { menu, sheet } from "../ui/menu";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { Check, Down } from "./icons";
@@ -40,10 +40,6 @@ export function Versions({ path }: { path: string }) {
     "-scroll-mt-5 hover:bg-accent focus-visible:outline-solid focus-visible:-outline-offset-2",
   );
   const close = () => setOpen(false);
-  const read = (v: Version) => {
-    choose(v);
-    close();
-  };
   return (
     <Popover open={open} onOpenChange={turn}>
       <PopoverTrigger {...name} aria-label={`${nameOf(at)}, choose a version of the docs`}>
@@ -64,9 +60,10 @@ export function Versions({ path }: { path: string }) {
                   if (same !== path || e.metaKey || e.ctrlKey || e.shiftKey) return;
                   // The page is the one open: it stays where it is.
                   e.preventDefault();
-                  read(v);
+                  choose(v);
+                  close();
                 }}
-                onNavigate={() => read(v)}
+                onNavigate={close}
               >
                 <span className={label}>v{v.minor}</span>
                 {!v.base && <span className={menu.hint}>Latest</span>}
