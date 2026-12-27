@@ -320,11 +320,11 @@ interface Asked {
   whole: boolean;
   unspaced: string;
   words: readonly { word: string; whole: boolean }[];
-  /** What it ends on before its last word. */
+  /** The ends of the words before its last one: "fireboy" and "boy" for "fire boy and". */
   before: readonly string[];
 }
 
-/** The ends of a text, without spaces: "fire boy and" is for "Fireboy & Watergirl" too. */
+/** The ends of some words, without the spaces: "fire boy and" is for "Fireboy & Watergirl" too. */
 const endsOf = (words: readonly string[]) => words.map((_, i) => words.slice(i).join(""));
 
 /**

@@ -254,6 +254,7 @@ describe("the names that answer a typed text", () => {
     expect(worth("s and", "Sand Land")).toBe(-9.5);
     expect(worth("d and", "Dandy & Randy")).toBe(-9.5);
     expect(worth("isl and", "Goofy and Max: Pirate Island")).toBe(-10.5);
+    expect(worth("s and", "Sid Meier's Civilization V: Gods & Kings")).toBe(-9);
     expect(worth("tom a", "Tomahawk")).toBe(0.5); // not known yet to be an "and"
   });
 });
