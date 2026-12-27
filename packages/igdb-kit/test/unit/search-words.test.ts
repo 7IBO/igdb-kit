@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  answersTo,
   anyAccentInOrder,
   beforeAnd,
   holdsInOrder,
@@ -7,9 +8,15 @@ import {
   holdsWords,
   inOrder,
   isWord,
-  matcher,
+  typedWords,
   wordsOf,
 } from "../../src/query/search-words";
+
+/** What a name is worth for a text being typed, or for a whole one. */
+function worthFor(text: string, whole = false) {
+  const comparisons = answersTo(whole ? { words: wordsOf(text) } : typedWords(text), whole);
+  return (name: string) => comparisons.map((answers) => answers(name)).find((worth) => worth !== undefined);
+}
 
 test("the words of a typed text", () => {
   for (const [text, words] of [
@@ -24,25 +31,41 @@ test("the words of a typed text", () => {
   ] as const)
     expect([text, wordsOf(text)]).toEqual([text, [...words]]);
   expect(wordsOf("super ".repeat(20_000))).toHaveLength(50);
-  // Typed last, an "and" may be one of the name.
-  for (const [text, words] of [
-    ["Tom and ", ["tom", "and"]],
-    ["black&", ["black", "and"]],
-    ["rise & fall and", ["rise", "fall", "and"]],
+});
+
+test('the last word of a text being typed, when it may be an "and"', () => {
+  for (const [text, words, and] of [
+    ["Tom and ", ["tom", "and"], "and"],
+    ["black&", ["black", "and"], "and"],
+    ["Tom ' &.", ["tom", "and"], "and"],
+    ["hide and seek and", ["hide", "seek", "and"], "and"],
+    ["tom a", ["tom", "a"], "a"],
+    ["rise & fall an", ["rise", "fall", "an"], "an"],
+    // After an "and", the next word.
+    ["mario and a", ["mario", "a"]],
+    ["mario & an", ["mario", "an"]],
+    ["tom and and", ["tom"]],
+    ["tom andr", ["tom", "andr"]],
     ["tom and jerry", ["tom", "jerry"]],
+    ["live a live a", ["live", "a", "live", "a"]],
     ["r&d", ["r", "d"]],
     ["and", ["and"]],
+    ["an", ["an"]],
     ["&", []],
+    ["", []],
   ] as const)
-    expect([text, wordsOf(text, true)]).toEqual([text, [...words]]);
-  expect(wordsOf("Tom &")).toEqual(["tom"]);
+    expect([text, typedWords(text)]).toEqual([text, and ? { words, and } : { words }] as never);
   expect([beforeAnd(["tom", "and"]), beforeAnd(["and"])]).toEqual([["tom"], ["and"]]);
 });
 
 describe("what IGDB is asked for", () => {
   test("names that hold each word, one way or another", () => {
+    const filter = (text: string) => {
+      const { words, and } = typedWords(text);
+      return holdsWords(words, and);
+    };
     const patterns = (text: string) =>
-      [...holdsWords(wordsOf(text, true)).matchAll(/name ~ (\*?".*?"\*?)/g)].map((pattern) => pattern[1]);
+      [...filter(text).matchAll(/name ~ (\*?".*?"\*?)/g)].map((pattern) => pattern[1]);
     for (const [text, expected] of [
       // Alone, a short word starts a name or one of its words: it stands inside too many others.
       ["fez", ['"fez"*', '*" fez"*', '*"-fez"*']],
@@ -63,25 +86,28 @@ describe("what IGDB is asked for", () => {
       ["the doom the", ['*"the"*', '*"doom"*']],
       ["dark3", ['*"dark3"*', '*"d_rk3"*', '*"dark%3"*', '*"dark%iii"*']],
       ["black an", ['*"black"*', '*"bla_k"*', '*"an"*', '*"&"*']],
-      ["black and", ['*"black"*', '*"bla_k"*', '*"and"*', '*"&"*']],
+      // "island" and "command" hold an "and".
+      ["black and", ['*"black"*', '*"bla_k"*', '"and"*', '*" and"*', '*"-and"*', '*"&"*']],
       ["tom a", ['"tom"*', '*" tom"*', '*"-tom"*', '"a"*', '*" a"*', '*"-a"*', '*"&"*']],
+      ["black and a", ['*"black"*', '*"bla_k"*', '*"a"*']],
       ["an black", ['*"an"*', '*"black"*', '*"bla_k"*']],
       ["an", ['"an"*', '*" an"*', '*"-an"*']], // for "&" alone, IGDB reads its whole table
       ["an elf an", ['"an"*', '*" an"*', '*"-an"*', '"elf"*', '*" elf"*', '*"-elf"*']],
       ["live a live", ['*"live"*', '*"liv_"*', '*"a"*']],
     ] as const)
       expect([text, patterns(text)]).toEqual([text, [...expected]]);
-    expect(holdsWords(["black", "an"], true)).not.toContain('"&"');
+    // One past the words that are sent.
+    expect(patterns("one two six ten red sun sky sea an")).not.toContain('*"&"*');
   });
 
   test("titles that hold the words in order, one typed twice once", () => {
     const words = wordsOf("the evil within the house");
     expect(holdsInOrder(words)).toBe('name ~ *"the%evil%within%house"*');
     expect(holdsInOrderAnyAccent(words)).toBe('name ~ *"th_%_v__%w_th__%h____"*');
-    expect(holdsInOrder(["black", "an"])).toBe('(name ~ *"black%an"* | name ~ *"black%&"*)');
-    expect(holdsInOrderAnyAccent(["black", "and"])).toBe('(name ~ *"bl_ck%_nd"* | name ~ *"bl_ck%&"*)');
-    expect(holdsInOrder(["black", "an"], true)).toBe('name ~ *"black%an"*');
-    expect(holdsInOrder(["an", "elf", "an"])).toBe('name ~ *"an%elf"*');
+    expect(holdsInOrder(["black", "an"], "an")).toBe('(name ~ *"black%an"* | name ~ *"black%&"*)');
+    expect(holdsInOrderAnyAccent(["black", "an"], "an")).toBe('(name ~ *"bl_ck%_n"* | name ~ *"bl_ck%&"*)');
+    expect(holdsInOrder(["black"], "and")).toBe('name ~ *"black"*');
+    expect(holdsInOrder([..."abcdefgh", "an"], "an")).toBe('name ~ *"a%b%c%d%e%f%g%h%"*');
   });
 
   test("names in the order of the words", () => {
@@ -134,7 +160,11 @@ describe("the names that answer a typed text", () => {
       ["its about time", ["It's About Time", "Plants vs. Zombies 2: It’s About Time"]],
       ["ゼルダ 伝説", ["ゼルダ 伝説", "ゼルダの伝説 神々のトライフォース"]],
       ["ghosts n g", ["Ghosts 'n Goblins", "Super Ghosts 'n Goblins"]],
-      ["tom an", ["Tom & Jerry", "Baby Tom and Jerry", "Jerry and Tom"]],
+      // An "and" being typed, as names write it.
+      ["tom a", ["Tom A", "Tom & Jerry", "Baby Tom ’n’ Jerry", "Tom 2: Attack"]],
+      ["tom an", ["Tom & Jerry & Friends", "Baby Tom and Jerry"]],
+      ["disney beauty an", ["Disney's Beauty and the Beast"]],
+      ["witcher 3 an", ["Witcher III & Friends", "The Witcher 3 and Friends"]],
       [
         "tom and",
         [
@@ -142,18 +172,29 @@ describe("the names that answer a typed text", () => {
           "Tom ’n’ Jerry",
           "Baby Tom & Jerry",
           "Tom Andrews",
-          "Jerry and Tom",
           "Tom",
           "Tom Clancy’s The Division",
-          "Major Tom",
+          "Jerry and Tom",
           "Tomb Raider",
         ],
       ],
-      ["hide and seek and", ["Hide & Seek & Run", "Hide and Seek"]],
       ["rock and", ["Rock'n'Roll Racing", "The Rock n' Rope", "Rock Band"]],
       ["ghosts and", ["Ghosts 'N Goblins", "Super Ghosts'n Goblins", "Ghosts Nest"]],
+      ["hide and seek and", ["Hide and Seek & Run", "Run & Seek & Hide", "Hide and Seek"]],
+      ["and", ["And"]],
+      ["hyper a", ["Hyperactive Ninja"]],
+      ["abbaye des morts", ["L'Abbaye des Morts"]],
+      // One typed already, and the next word.
+      [
+        "mario and sonic a",
+        ["Mario & Sonic Adventure", "Super Mario and Sonic Advance", "Mario Attack & Sonic"],
+      ],
+      ["mario and a", ["Mario Attack", "Super Mario All-Stars", "Attack of Mario and Luigi"]],
+      ["rush'n a", ["Rush'n Attack", "Super Rush'N Attack"]],
+      ["rushn a", ["Rush'n Attack"]],
+      ["rock n roll a", ["Rock 'n' Roll Adventures"]],
     ] as const) {
-      const worth = matcher(wordsOf(text, true));
+      const worth = worthFor(text);
       expect(names.filter((name) => worth(name) === undefined)).toEqual([]);
       // Two of the same worth would stay in the order they are given in, the wrong one.
       const sorted = [...names].reverse().sort((a, b) => Number(worth(b)) - Number(worth(a)));
@@ -173,13 +214,21 @@ describe("the names that answer a typed text", () => {
       ["wicther", "The Witcher"],
       ["tom an", "Tom Clancy's The Division"],
       ["an", "Tom and Jerry"],
+      // The "and" of another place of the name.
+      ["tom an", "Jerry and Tom"],
+      ["the an", "Ori and the Blind Forest"],
+      ["might and magic a", "Might & Magic III"],
+      ["mario and an", "Mario & Luigi"],
+      ["vitamin an", "Vitamin N"],
+      ["jak an", "Jak 2: Blackjak and Others"],
+      ["d&", "Dandelion"],
+      ["s and", "Sand Land"],
     ] as const)
-      expect([text, name, matcher(wordsOf(text, true))(name)]).toEqual([text, name, undefined]);
+      expect([text, name, worthFor(text)(name)]).toEqual([text, name, undefined]);
   });
 
   test("words apart count for less than any other answer, and the letter being typed for less still", () => {
-    const worth = (text: string, name: string, whole?: boolean) =>
-      matcher(wordsOf(text, !whole), whole)(name);
+    const worth = (text: string, name: string, whole?: boolean) => worthFor(text, whole)(name);
     expect(worth("ゼルダ", "リンクとゼルダの伝説")).toBe(1);
     expect(worth("wild witcher", "The Witcher 3: Wild Hunt")).toBe(-3);
     expect(worth("witcher wild h", "The Witcher 3: Wild Hunt")).toBe(-5);

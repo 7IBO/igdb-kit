@@ -14,7 +14,7 @@ import {
 import { inIGDBsOrder } from "./search-index";
 import { SEARCH_KINDS, type SearchKind } from "./search-kinds";
 import { KINDS, ranked, type Search, type Tables } from "./search-ranked";
-import { wordsOf } from "./search-words";
+import { typedWords } from "./search-words";
 import type { Task } from "./task";
 import type { FieldPath, Prettify, SelectResult } from "./types";
 import { type Condition, MAIN_GAME_TYPES, type WhereRoot } from "./where";
@@ -162,8 +162,8 @@ export async function searchAll(
     for (const path of paths) validatePath(endpointEntity(KINDS[kind].endpoint), path, false);
   }
   const games = where?.game && endpoints.games.where(where.game);
-  const words = wordsOf(term, true);
-  if (words.length === 0) return [];
+  const typed = typedWords(term);
+  if (typed.words.length === 0) return [];
 
   const products = [
     ...(types === "all" ? [] : [`game_type = (${types.join(",")})`]),
@@ -175,7 +175,7 @@ export async function searchAll(
     filters.filter((filter) => filter !== undefined).join(" & ") || undefined;
   const search: Search = {
     term,
-    words,
+    ...typed,
     kinds,
     select,
     limit,

@@ -21,49 +21,67 @@ const ACRONYM = /^\p{L}(?:['’]\p{L})+$/u;
 /** Between a word and its number typed without a space: "witcher3", "fifa22". */
 const GLUED = /(?<=\p{L})(?=\d)|(?<=\d)(?=\p{L})/gu;
 
-/**
- * What the user typed, as words in lower case with their accents. "and" and "&" count for nothing, but
- * at the end of a text still being typed: "tom and" is for Tom and Jerry, not for Tom Clancy's games.
- */
-export function wordsOf(term: string, typed = false): string[] {
-  const text = clean(term).slice(0, LONGEST).normalize("NFKC").toLowerCase();
-  const words = text
-    .replace(ACRONYMS, (letters) => letters.replace(/\./g, "'"))
-    .split(/[^\p{L}\p{M}\p{N}'’]+/u)
+/** A text in lower case with its accents, cut in words, each "&" apart. */
+function piecesOf(term: string): string[] {
+  const text = clean(term)
+    .slice(0, LONGEST)
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(ACRONYMS, (letters) => letters.replace(/\./g, "'"));
+  return (text.match(/&|[\p{L}\p{M}\p{N}'’]+/gu) ?? [])
     .map((word) => word.replace(/^['’]+|['’]+$/g, ""))
     .filter((word) => word !== "");
-  if (words.length > 0 && /&[^\p{L}\p{N}]*$/u.test(text)) words.push("and");
-  const some = words.filter((word, i) => word !== "and" || (typed && i === words.length - 1));
+}
+
+const isAnd = (word: string | undefined) => word === "and" || word === "&";
+
+/** What the user typed, as words in lower case with their accents. "and" and "&" count for nothing. */
+export function wordsOf(term: string): string[] {
+  const words = piecesOf(term).filter((word) => word !== "&");
+  const some = withoutAnd(words);
   return some.length > 0 ? some : words;
 }
 
-/** An "and" as names write it: "Black & White", "Ghosts 'n Goblins", "Rock n' Roll", "Rock'n'Roll". */
-const AND = /&|(?<=\S)(?: ?['’]| )n(?:['’] ?| )(?=\S)/g;
-
-/** The words before an "and" typed last, asked for alone too: a name may have "'n", or no "and" at all. */
-export const beforeAnd = (words: readonly string[]) =>
-  words.length > 1 && words.at(-1) === "and" ? words.slice(0, -1) : words;
-
-/** The last word when it may be an "and" being typed, which many names write "&": "black an". */
-function typedAnd(words: readonly string[], whole: boolean): string | undefined {
-  const last = words.at(-1) as string;
-  const again = words.indexOf(last) < words.length - 1; // "live a live a"
-  return !whole && words.length > 1 && !again && /^(?:a|an|and)$/.test(last) ? last : undefined;
+/** The words of a text being typed. */
+export interface Typed {
+  words: readonly string[];
+  /** The last one when it may be the "and" of a name, whole or not: "black a", "tom and". */
+  and?: string;
 }
 
 /**
- * The filter for names that hold every word, in any order, whatever their accents and numerals. It
- * lets a few others through: "maria" for "mario". In a pattern, `_` is any one character.
+ * The words of a text being typed. An "and" typed last is one of them: "tom and" is for Tom and Jerry,
+ * not for Tom Clancy's games.
  */
-export function holdsWords(words: readonly string[], whole = false): string {
+export function typedWords(term: string): Typed {
+  const words = wordsOf(term);
+  const pieces = piecesOf(term);
+  const last = pieces.at(-1) ?? "";
+  // After an "and", it is the next word: "mario and a" is for Super Mario All-Stars too.
+  if (pieces.length < 2 || isAnd(pieces.at(-2))) return { words };
+  if (isAnd(last)) return { words: [...words, "and"], and: "and" };
+  const again = words.indexOf(last) < words.length - 1; // "live a live a"
+  return /^an?$/.test(last) && !again ? { words, and: last } : { words };
+}
+
+/** The words before an "and" typed last. */
+export const beforeAnd = (words: readonly string[]) =>
+  words.length > 1 && words.at(-1) === "and" ? words.slice(0, -1) : words;
+
+/**
+ * The filter for names that hold every word, in any order, whatever their accents and numerals. It
+ * lets a few others through: "maria" for "mario". In a pattern, `_` is any one character. `and` is the
+ * word that may be an "and", which many names write "&".
+ */
+export function holdsWords(words: readonly string[], and?: string): string {
   const each = different(words);
-  const and = typedAnd(words, whole);
-  // Words this short stand inside others: "it" in "city". A longer word beside them narrows enough.
+  // Words this short stand inside others: "it" in "city". A longer word beside them narrows enough,
+  // but for "and", which "command" and "island" hold.
   const short = each.every((word) => word.length <= LOOKED_UP && !otherScript(word));
   return sent(each)
     .map((word) => {
       const patterns = spellings(word, each.length > 1).flatMap((spelling) =>
-        short
+        short || word === "and"
           ? [`${literal(spelling)}*`, `*${literal(` ${spelling}`)}*`, `*${literal(`-${spelling}`)}*`]
           : [`*${literal(spelling)}*`],
       );
@@ -135,16 +153,16 @@ function anyAccent(word: string): string {
 const lettersOf = (word: string): string[] => word.match(/\P{M}\p{M}*|\p{M}+/gu) ?? [];
 
 /** The filter for titles that hold the words in this order, as typed. */
-export const holdsInOrder = (words: readonly string[], whole = false) => holds(inOrder, words, whole);
+export const holdsInOrder = (words: readonly string[], and?: string) => holds(inOrder, words, and);
 
 /** The same, whatever the accents: "pokemon ecarlate" finds "Pokémon Écarlate". */
-export const holdsInOrderAnyAccent = (words: readonly string[], whole = false) =>
-  holds(anyAccentInOrder, words, whole);
+export const holdsInOrderAnyAccent = (words: readonly string[], and?: string) =>
+  holds(anyAccentInOrder, words, and);
 
-function holds(pattern: (words: readonly string[]) => string, words: readonly string[], whole: boolean) {
+function holds(pattern: (words: readonly string[]) => string, words: readonly string[], and?: string) {
   const each = different(words);
-  const texts = typedAnd(words, whole) ? [each, [...each.slice(0, -1), "&"]] : [each];
-  const all = texts.map((text) => `name ~ *${literal(pattern(text))}*`);
+  const texts = each.at(-1) === and ? [each, [...each.slice(0, -1), "&"]] : [each];
+  const all = [...new Set(texts.map((text) => `name ~ *${literal(pattern(text))}*`))];
   return all.length > 1 ? `(${all.join(" | ")})` : all.join();
 }
 
@@ -221,11 +239,32 @@ const WORTH = {
   withoutAnd: -10,
 };
 
+/** What a name is worth for a text, when it answers it. */
+export type Answers = (name: string | undefined) => number | undefined;
+
+/**
+ * Compares names with a text. After an "and" typed last, a second comparison is for the rows that the
+ * first leaves out: their names may have none.
+ */
+export function answersTo({ words, and }: Typed, whole = false): Answers[] {
+  const before = beforeAnd(words);
+  const answers = matcher(words, whole, and);
+  if (before === words) return [answers];
+  const without = matcher(before, true);
+  return [
+    answers,
+    (name) => {
+      const worth = without(name);
+      return worth === undefined ? undefined : worth + WORTH.withoutAnd;
+    },
+  ];
+}
+
 /** From this worth on, the name is what was typed. */
 export const EXACT = WORTH.exactUnspaced;
 
-/** Compares names with what was typed, its last word whole or not. */
-export function matcher(words: readonly string[], whole = false): (name: string) => number | undefined {
+/** Compares names with what was typed, its last word whole or not, or an "and". */
+export function matcher(words: readonly string[], whole = false, and?: string): Answers {
   const typed = plain(words.join(" "));
   /** The texts looked for. */
   const asked = new Map<string, Asked>();
@@ -239,7 +278,14 @@ export function matcher(words: readonly string[], whole = false): (name: string)
     }));
     // The longest first: "star" leaves "stars" to "stars".
     each.sort((a, b) => b.word.length - a.word.length);
-    asked.set(text, { text, whole, unspaced: text.replace(/ /g, ""), words: each });
+    asked.set(text, {
+      text,
+      whole,
+      // No name joins its "and" to a word: "d and" is not the start of "Dandelion".
+      unspaced: and === "and" ? "" : text.replace(/ /g, ""),
+      words: each,
+      end: ` ${all.slice(-2).join(" ")}`,
+    });
   };
   for (const text of [
     typed.replace(/['’]/g, ""),
@@ -254,19 +300,21 @@ export function matcher(words: readonly string[], whole = false): (name: string)
     ])
       add(turned, whole || lastWord(turned) !== lastWord(text));
   }
-  const and = typedAnd(words, whole) !== undefined;
-  const before = beforeAnd(words);
-  const answersBefore = before === words ? undefined : matcher(before, true);
   return (name) => {
+    if (name === undefined) return undefined;
+    const compared = plain(clean(name));
+    const without = readings(compared);
+    const withAnd = and ? readingsWithAnd(compared) : [];
     let best: number | undefined;
-    for (const read of readings(name, and))
-      for (const text of asked.values()) {
+    for (const text of asked.values()) {
+      // An "and" counts after the word it is typed after: "the an" is not for "Ori and the Blind Forest".
+      const after = withAnd.filter((read) => ` ${read}`.includes(text.end));
+      for (const read of [...without, ...after]) {
         const worth = worthOf(read, text);
         if (worth !== undefined && (best === undefined || worth > best)) best = worth;
       }
-    if (best !== undefined || !answersBefore) return best;
-    const worth = answersBefore(name);
-    return worth === undefined ? undefined : worth + WORTH.withoutAnd;
+    }
+    return best;
   };
 }
 
@@ -277,26 +325,38 @@ interface Asked {
   whole: boolean;
   unspaced: string;
   words: readonly { word: string; whole: boolean }[];
+  /** Its last two words, after a space. */
+  end: string;
 }
 
 /**
- * A name in the form it is compared in, its apostrophes left out, then as spaces: "l'étrange" is
- * "letrange" or "l etrange". Without its "and", then with each in turn when one is being typed.
+ * A name without its "and", its apostrophes left out, then as spaces: "l'étrange" is "letrange" or
+ * "l etrange".
  */
-function readings(name: string, and: boolean): Set<string> {
-  const text = plain(clean(name)).replace(and ? AND : /&/g, " and ");
-  return new Set(
-    [text.replace(/['’]/g, ""), text].flatMap((reading) => {
-      const words = reading
-        .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
-        .trim()
-        .split(" ");
-      const without = (but?: number) => words.filter((word, i) => word !== "and" || i === but);
-      const each = and ? words.flatMap((word, i) => (word === "and" ? [without(i)] : [])) : [];
-      return [without().length > 0 ? without() : words, ...each].map((kept) => kept.join(" "));
+const readings = (name: string): Set<string> =>
+  new Set(
+    wordsIn(name).map((words) => {
+      const some = withoutAnd(words);
+      return (some.length > 0 ? some : words).join(" ");
     }),
   );
-}
+
+/** The same up to an "and" that is kept, each in turn when the name has several. */
+const readingsWithAnd = (name: string): string[] =>
+  [...name.matchAll(AND)].flatMap(({ 0: and, index }) => {
+    const after = wordsIn(name.slice(index + and.length));
+    return wordsIn(name.slice(0, index)).map((before, i) =>
+      [...withoutAnd(before), "and", ...(after[i] ?? [])].join(" "),
+    );
+  });
+
+/** An "and" as names write it: "Black & White", "Ghosts 'n Goblins", "Rock n' Roll", "Rock'n'Roll". */
+const AND = /&|(?<![\p{L}\p{M}\p{N}])and(?![\p{L}\p{M}\p{N}])|(?: ?['’]| )n(?:['’] ?| )/gu;
+
+const wordsIn = (text: string): string[][] =>
+  [text.replace(/['’]/g, ""), text].map((reading) => reading.match(/[\p{L}\p{M}\p{N}]+/gu) ?? []);
+
+const withoutAnd = (words: readonly string[]) => words.filter((word) => word !== "and");
 
 const lastWord = (text: string) => text.slice(text.lastIndexOf(" ") + 1);
 

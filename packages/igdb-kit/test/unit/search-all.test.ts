@@ -254,17 +254,50 @@ describe("searchAll: what it finds", () => {
     const known = Array.from({ length: 600 }, (_, i) => i + 1);
     const { fetch } = relationalFake({
       games: [
-        ...known.map((id) => game(id, `Tom ${id}`, 900)),
-        game(1000, "Tom & Jerry"),
-        game(1001, "Jerry"),
+        ...known.map((id) => game(id, `Command ${id}`, 900)),
+        game(1000, "Command & Conquer"),
+        game(1001, "Command II", 900),
+        game(1002, "Command and Trees", 5000, { game_type: Mod }),
+        game(1003, "Command and Gold", 5000, { version_parent: 1000 }),
       ],
       alternative_names: [
-        ...known.map((id) => ({ id, name: `Tom no ${id}`, game: id })),
-        { id: 1000, name: "Tom and Jerry", game: 1001 },
+        ...known.map((id) => ({ id, name: `Command no ${id}`, game: id })),
+        { id: 1000, name: "Command and Destroy", game: 1001 },
       ],
     });
-    const hits = await testClient(fetch).searchAll("tom and", { kinds: ["game"], limit: 3 });
-    expect(ids(hits)).toEqual([1000, 1001, 1]);
+    const search = async (where?: Filter) =>
+      (
+        await testClient(fetch).searchAll("command and", {
+          kinds: ["game"],
+          limit: 3,
+          where: { game: where },
+        })
+      ).map((hit) => [hit.id, hit.alternative_name]);
+    expect(await search()).toEqual([
+      [1001, "Command and Destroy"],
+      [1000, undefined],
+      [1, undefined],
+    ]);
+    expect(await search((g) => g.total_rating_count.gte(900))).toEqual([
+      [1001, "Command and Destroy"],
+      [1, undefined],
+      [2, undefined],
+    ]);
+  });
+
+  test('a name that has an "&" is found in each table while an "an" is typed', async () => {
+    const { fetch } = relationalFake({
+      games: [game(1, "Storm & Fog"), game(2, "Zenith"), game(3, "Nadir", 50), game(4, "Apogee")],
+      alternative_names: [
+        { id: 1, name: "Storm & Fog", game: 2 },
+        { id: 2, name: "Störm & Fog", game: 3 },
+      ],
+      game_localizations: [{ id: 1, name: "Storm & Fog", game: 4 }],
+      characters: [{ id: 5, name: "Storm & Fog" }],
+      collections: [{ id: 6, name: "Storm & Fog" }],
+    });
+    for (const term of ["storm an", "storm and"])
+      expect(ids(await testClient(fetch).searchAll(term)).sort()).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
   test("nor is one past the first titles, a character with a picture, or a game IGDB's index gives late", async () => {
@@ -656,6 +689,13 @@ describe('searchAll with order: "igdb"', () => {
     });
     const [zelda] = await testClient(both.fetch).searchAll("zelda", { order: "igdb" });
     expect(zelda).toMatchObject({ matched: "name", alternative_name: "Zelda One" });
+    // An "and" typed last does not count.
+    const other = relationalFake({
+      games: [game(1, "Nadir")],
+      search: [{ id: 1, name: "Nadir", alternative_name: "Zenith and Sun", game: 1 }],
+    });
+    const [nadir] = await testClient(other.fetch).searchAll("zenith and", { order: "igdb" });
+    expect(nadir).toMatchObject({ matched: "alternative_name" });
     // IGDB also finds a text inside a word, which answers none of the names.
     const [inside] = await client().igdb.searchAll("azzle", { order: "igdb" });
     expect(inside).toMatchObject({ id: 99, alternative_name: "Botwin", matched: "name" });
