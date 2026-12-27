@@ -200,7 +200,7 @@ describe("The code of a method, downloaded at its first call", () => {
     const wrong = [
       games.popular(PopularityType.IGDBPlaying),
       igdb.expand([{ id: 1, genres: [5] }], "genres", igdb.genres.limit(501)),
-      igdb.batch({ genres: igdb.genres.limit(3), gone: igdb.games.removed([1]), games }),
+      igdb.batch({ genres: igdb.genres.limit(3), games, gone: igdb.games.removed([1]) }),
     ];
     const ended = await Promise.allSettled(wrong);
     expect(ended.map(({ status }) => status)).toEqual(["rejected", "rejected", "rejected"]);

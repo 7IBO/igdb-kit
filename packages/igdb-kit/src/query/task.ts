@@ -9,9 +9,10 @@ import type { ExecuteOptions } from "./query";
 export class Task<T> implements Promise<T> {
   private run: Promise<T> | undefined;
 
-  /** @internal `check` throws what was refused as the task was written: `batch()` asks each before any leaves. */
+  /** @internal */
   constructor(
     private readonly start: (options: ExecuteOptions) => Promise<T>,
+    /** @internal Throws what was refused as the task was written: `batch()` asks each before any leaves. */
     readonly check: () => void = () => {},
   ) {}
 

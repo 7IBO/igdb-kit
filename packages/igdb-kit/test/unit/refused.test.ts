@@ -104,17 +104,36 @@ describe("a query that was refused", () => {
     const { igdb, calls } = setup();
     const games = igdb.games.where((g) => g.slug.eq(never));
     const first = await thrownBy(games);
-    const good = igdb.genres.select("name");
+    const [good, more] = [igdb.genres.select("name"), igdb.themes.first()];
     // No batch takes the `next()` of an iterator.
     const { iterate: _, sync: __, ...methods } = { ...QUERY, ...GAMES };
     for (const [call] of Object.values(methods)) {
-      const batch = igdb.batch({ good, wrong: call(games) as Games });
-      expect([String(call), (await thrownBy(batch)) === first]).toEqual([String(call), true]);
+      const wrong = call(games) as Games;
+      for (const batch of [
+        { wrong, good, more },
+        { good, wrong, more },
+        { good, more, wrong },
+      ])
+        expect([String(call), (await thrownBy(igdb.batch(batch))) === first]).toEqual([String(call), true]);
     }
     expect(await sent(calls)).toBe(0);
-    // What a caller makes by hand has nothing to check.
-    const mine = { execute: async () => 5 } as never;
-    expect<unknown>(await igdb.batch({ good, mine })).toEqual({ good: [], mine: 5 });
+  });
+
+  test("stops it as well when only its whole text is too long", async () => {
+    const { igdb, calls } = setup();
+    const good = igdb.genres.select("name");
+    const long = igdb.games.where((g) => g.name.eq("a".repeat(32_000)));
+    const view = igdb.defineView("games", { select: ["name"] }).where((g) => g.name.eq("a".repeat(32_000)));
+    for (const wrong of [long, long.first(), long.count(), view])
+      expect(await thrownBy(igdb.batch({ wrong, good }))).toBeInstanceOf(QueryError);
+    expect(await sent(calls)).toBe(0);
+  });
+
+  test("a batch does not call the check() of an object that is not igdb-kit's", async () => {
+    const { igdb } = setup();
+    const mine = { execute: async () => 5, check: (row: { id: number }) => row.id > 0 } as never;
+    const good = igdb.genres.select("name");
+    expect<unknown>(await igdb.batch({ mine, good })).toEqual({ mine: 5, good: [] });
   });
 
   test("gives its error to the .catch() written after it, and to each one that waits for it", async () => {
@@ -227,7 +246,7 @@ describe("a view", () => {
       expect(await thrownBy(call)).toBe(error);
     const good = igdb.genres.select("name");
     for (const call of [wrong, wrong.first(), wrong.findByIds([1942]), wrong.withCount()])
-      expect(await thrownBy(igdb.batch({ good, call }))).toBe(error);
+      expect(await thrownBy(igdb.batch({ call, good }))).toBe(error);
     expect(await sent(calls)).toBe(0);
   });
 

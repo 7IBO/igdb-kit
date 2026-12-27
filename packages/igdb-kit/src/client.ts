@@ -22,6 +22,7 @@ import type { Wait } from "./query/part-file";
 import { later, laterPages, type Parts } from "./query/parts";
 import type { PopularitySnapshotOptions, PopularitySnapshotRow } from "./query/popularity";
 import {
+  Executable,
   type ExecuteOptions,
   GameLinkedQuery,
   GamesQuery,
@@ -34,7 +35,7 @@ import {
   type RawResponse,
 } from "./query/query";
 import type { SearchAll, SearchAllOptions } from "./query/search-all";
-import type { Task } from "./query/task";
+import { Task } from "./query/task";
 import type { FieldPath, SelectResult } from "./query/types";
 import { Webhooks } from "./webhooks/api";
 
@@ -140,8 +141,6 @@ export type IGDBClientOptions = IGDBServerClientOptions | IGDBProxyClientOptions
 // biome-ignore lint/suspicious/noExplicitAny: any result type is accepted.
 type Batchable = PromiseLike<any> & { execute(options?: ExecuteOptions): Promise<any> };
 type BatchInput = Record<string, Batchable>;
-/** igdb-kit's own have a check. What a caller makes by hand has none. */
-type Checked = { check?(): void } | undefined;
 export type BatchResult<T extends BatchInput> = { [K in keyof T]: Awaited<T[K]> };
 
 /**
@@ -412,13 +411,16 @@ export function makeClient(
 
   const client: Record<string, unknown> = {
     batch: async (queries: BatchInput, batchOptions?: ExecuteOptions) => {
-      const keys = Object.keys(queries);
+      const asked = Object.entries(queries);
       // Before any leaves: one that was refused rejects the batch, and the answers of the others are lost.
-      for (const query of Object.values(queries) as Checked[]) query?.check?.();
+      // What the caller made by hand can have a check() that means something else.
+      for (const [, query] of asked) {
+        if (query instanceof Executable || query instanceof Task || query instanceof View) query.check();
+      }
       const results = await Promise.all(
-        keys.map((key) => (queries[key] as BatchInput[string]).execute({ ...batchOptions, batch: true })),
+        asked.map(([, query]) => query.execute({ ...batchOptions, batch: true })),
       );
-      return Object.fromEntries(keys.map((key, i) => [key, results[i]]));
+      return Object.fromEntries(asked.map(([key], i) => [key, results[i]]));
     },
     searchAll: (term: string, searchOptions?: SearchAllOptions) =>
       later(runner, "searchAll", [term, searchOptions], ({ searchAll }, execute, term, options) =>
