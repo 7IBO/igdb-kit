@@ -67,7 +67,8 @@ the session has no working credentials, rely on the report in the pull request's
   `"igdb-kit": patch` between two `---` lines, then the user-facing change, as in the other files of
   `.changeset/`. `patch` for new fields and rows, `minor` with a "Breaking changes" list when a public
   type narrows or loses a field (igdb-kit is in 0.x). The first `minor` after a release also adds the
-  version's few words to `BROUGHT` in `site/lib/releases.ts`. A pull request that changes nothing users see
+  version's few words to `BROUGHT` in `site/lib/releases.ts`, and keeps the docs of the version online
+  (CONTRIBUTING.md, "Keeping a version's docs"). A pull request that changes nothing users see
   (a section IGDB moved on its docs page) gets an empty changeset instead: `bunx changeset --empty`.
   Either way there is a commit to push.
 - The docs site shows a few rows of IGDB beside what igdb-kit makes of them. Read them again with the

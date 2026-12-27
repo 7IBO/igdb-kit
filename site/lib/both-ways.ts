@@ -39,7 +39,10 @@ export type Reading = {
   /** Said after the code. */
   as?: string;
 };
-export type Both = { of: string; row: object; field: Reading; call: Reading };
+type Said = Omit<Reading, "value">;
+/** What a page draws under an example. */
+export type Pair = { of: string; field: Said; call: Said };
+export type Both = Pair & { row: object; field: Reading; call: Reading };
 const read = <V>(
   code: string,
   value: V,

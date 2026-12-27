@@ -20,6 +20,9 @@ export const textHeaders = (type: string, listed = OPEN) => ({
   ...(listed ? {} : { "X-Robots-Tag": "noindex" }),
 });
 
+/** Whether an address of the docs is a file, which the router has no page for: /igdb.md is one, /v0.13 is not. */
+export const isFile = (href: string) => /^\/[^?#]*\.[a-z]+(?:[?#]|$)/.test(href);
+
 /** The address of a page's Markdown: /guides/queries.md for /guides/queries, /index.md for the home page. */
 export const mdPath = (path: string) => (path === "/" ? "/index.md" : `${path}.md`);
 

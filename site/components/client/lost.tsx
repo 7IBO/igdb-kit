@@ -6,6 +6,7 @@ import { apart } from "@/lib/search";
 // misspelt, a guide renamed), then the search.
 import { PageLink } from "./page-link";
 import { searchFor } from "./search";
+import { VersionLink } from "./version-link";
 
 export function Lost({ pages }: { pages: { title: string; path: string }[] }) {
   // The page is written once, at build, for every wrong address: the address
@@ -34,7 +35,7 @@ export function Lost({ pages }: { pages: { title: string; path: string }[] }) {
           <ul>
             {near.map((p) => (
               <li key={p.path}>
-                <PageLink href={`${p.path}`}>{p.title}</PageLink>
+                <VersionLink href={p.path}>{p.title}</VersionLink>
               </li>
             ))}
           </ul>
@@ -44,7 +45,7 @@ export function Lost({ pages }: { pages: { title: string; path: string }[] }) {
         <button type="button" className="link-btn" onClick={() => searchFor(last.replace(/[-_]/g, " "))}>
           Search the docs{last && <> for “{last.replace(/[-_]/g, " ")}”</>}
         </button>
-        , or start from <PageLink href="/guides/queries">Queries</PageLink> or the{" "}
+        , or start from <VersionLink href="/guides/queries">Queries</VersionLink> or the{" "}
         <PageLink href="/reference">list of every endpoint</PageLink>.
       </p>
     </div>

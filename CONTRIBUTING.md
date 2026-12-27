@@ -20,7 +20,7 @@ A function's comment is its documentation: its first sentence is its line in `fu
 
 A method that sends several requests keeps its code in a file of its own, named in `Parts` and run by `later()` (`packages/igdb-kit/src/query/parts.ts`): `igdb-kit` holds them all, and `igdb-kit/browser` downloads one at its first call. What a page starts with has a limit, in `test/unit/browser.test.ts`.
 
-A change that users will notice comes with a changeset (`bunx changeset`), which writes its line in the changelog and sets the next version. It opens on one sentence of about 20 words that says what changes for the reader, with no link nor bold in it, then an empty line, then the details, with a "Breaking changes:" list when code has to change. The docs site and the GitHub releases show the sentence first; a test checks it. The first `minor` changeset after a release also adds what the version brings, in two to five words, to `BROUGHT` in `site/lib/releases.ts`: the site's menu of versions shows it, and the site's tests ask for it.
+A change that users will notice comes with a changeset (`bunx changeset`), which writes its line in the changelog and sets the next version. It opens on one sentence of about 20 words that says what changes for the reader, with no link nor bold in it, then an empty line, then the details, with a "Breaking changes:" list when code has to change. The docs site and the GitHub releases show the sentence first; a test checks it. The first `minor` changeset after a release also adds what the version brings, in two to five words, to `BROUGHT` in `site/lib/releases.ts`: the changelog's menu shows it, and the site's tests ask for it. It also [keeps the docs](#keeping-a-versions-docs) of the version it makes way for.
 
 The weekly "Update IGDB schema" pull request is finished the same day by following [`.github/schema-update.md`](.github/schema-update.md).
 
@@ -55,13 +55,29 @@ The page Frameworks gives the code of eight apps. `bun scripts/frameworks.ts`, i
 
 `site/texts` holds the legal notice and the privacy page. A change to what the site keeps about a visitor, for how long, or to who receives it changes the sentence and the date of `privacy.md` in the same pull request. The notice leaves out its publisher's postal address, which French law allows to a site published on a non-professional basis whose host holds its publisher's details. `site/lib/legal.test.ts` holds the list of the sites the docs may link to, and says when one may join it.
 
+### Keeping a version's docs
+
+Who stays on a version keeps its docs: the number in the header opens a menu, and those of 0.13 are under `/v0.13`. `site/older` holds the text of their guides and of their pages of functions, in Markdown, and the site draws them as its own: they follow its look. They show igdb-kit's code alone, with every part open: no Try it, which runs the latest igdb-kit, no figure under `cache()`, and no tab but where a guide writes both codes itself. Search engines are told to leave them out. The reference is told once, because IGDB has one version, and so are the changelog and the legal pages: whoever opens one from the docs of 0.13 is still on 0.13 in the header, the menus and the links of the reference. The comparison with the other packages is the latest docs' alone, since its figures are run again with each version.
+
+The first `minor` or `major` changeset after a release makes the docs online those of an earlier version, so its pull request keeps them: the site's tests ask for it. `GET /api/health` says the commit they were built from:
+
+```sh
+git worktree add <folder> <that commit>
+cd <folder> && bun install && cd site && bun install
+bun run keep <your branch>/site/older   # writes 0.14/ there
+```
+
+`keep` refuses a checkout that holds changesets, whose docs tell of what is not out, and says the commit whose docs it kept. In the commands that install or run igdb-kit, it writes the version.
+
+The header offers them once the next version is out; until then their pages have their address, and `check` reads them. It offers three earlier versions at most. When a fourth comes, the oldest goes: delete its folder, and add its number to `site/lib/retired.ts`, which leads its addresses to the same pages of the latest docs. A test names a link of theirs that a change of the latest docs breaks: correct it in `site/older`.
+
 ### Deploying it
 
 On Vercel (project `igdb-kit`, root directory `site`, settings in `site/vercel.json`), a push deploys nothing: a deployment is started by hand, on a chosen commit. The build needs both installs, the repository's and `site/`'s.
 
 The site describes the version of the package on npm, so it goes out with it: once "Version packages" is merged and published, deploy `main`. Between two versions, a change of `site/` alone goes out only while `.changeset` is empty: past that, `main` describes what npm does not have yet. A fix that cannot wait, to a legal page or to `OPEN`, then goes out from a branch cut at the commit deployed last. The README of `main` leads to a new guide before the docs have it: that link answers 404 until the version goes out.
 
-`GET /api/health` answers 503 when Twitch refuses the docs key, or when there is none: every page still opens then, and Try it answers only those who enter their own. It is what a probe reads. It answers 200 while IGDB or Twitch is down. An instance of the server asks again after five minutes, or thirty seconds after a refusal: a probe waits for a second refusal, a minute later, before it says so.
+`GET /api/health` answers 503 when Twitch refuses the docs key, or when there is none: every page still opens then, and Try it answers only those who enter their own. It is what a probe reads. It says the commit online too. It answers 200 while IGDB or Twitch is down. An instance of the server asks again after five minutes, or thirty seconds after a refusal: a probe waits for a second refusal, a minute later, before it says so.
 
 The way back:
 

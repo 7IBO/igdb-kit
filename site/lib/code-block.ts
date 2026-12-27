@@ -2,7 +2,7 @@
 // beside the lines, and under tabs where the docs write the same request
 // without igdb-kit too.
 import { createHighlighter } from "shiki";
-import type { Both } from "./both-ways";
+import type { Pair } from "./both-ways";
 import { DEMOS } from "./demos";
 import { cuts } from "./hanging";
 import { ink, span } from "./ink";
@@ -172,7 +172,7 @@ const twice = `<div class="twice"><p>The same call, twice</p><dl>${[
   })
   .join("")}</dl></div>`;
 /** Under releaseDate(), what the field says alone, then what the call gives. */
-const readings = ({ of, field, call }: Both) =>
+const readings = ({ of, field, call }: Pair) =>
   `<div class="both"><p>${esc(of)}, without and with igdb-kit</p><dl>${[field, call]
     .map(({ code, as, gives, note }) => {
       const said = esc(note).replace(/`([^`]+)`/g, "<code>$1</code>");
@@ -247,7 +247,7 @@ export function codeBlock(
   text: string,
   lang = "",
   example: (code: string) => string | undefined = () => undefined,
-  both?: Both,
+  both?: Pair,
 ) {
   const l = lang === "apicalypse" || LANGS[lang] ? lang : "text";
   const { file, code: inFile = text } = fileOf(text) ?? {};

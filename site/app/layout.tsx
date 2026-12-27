@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { ReadingProvider } from "@/components/client/reading";
 import { TopBar } from "@/components/client/shell";
 import { holdClicks } from "@/lib/early-clicks";
+import { versions } from "@/lib/older";
 import { reveal } from "@/lib/part";
-import { KIT } from "@/lib/schema";
 import { pages } from "@/lib/search-index";
 import { HOME } from "@/lib/seo";
 import { showLine } from "@/lib/show-line";
@@ -31,8 +32,10 @@ export default async function Layout({ children }: { children: React.ReactNode }
         <a className="skip" href="#main">
           Skip to content
         </a>
-        <TopBar version={KIT.version} items={await pages()} />
-        {children}
+        <ReadingProvider all={await versions()}>
+          <TopBar items={await pages()} />
+          {children}
+        </ReadingProvider>
         {/* Before the first paint: the menu opens on the line of the page, each example on the code
             chosen, and a function folded in its page when the address names it. */}
         <script

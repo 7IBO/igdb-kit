@@ -1,0 +1,1628 @@
+{
+  "version": "0.13.1",
+  "commit": "a28826acb121ce7aa19868eccf6f294ea2576a13",
+  "guides": [
+    {
+      "label": "Start",
+      "pages": [
+        {
+          "path": "/",
+          "title": "Getting started",
+          "lead": "install, the first query and its answer, where to go next"
+        },
+        {
+          "path": "/guides/typescript",
+          "title": "TypeScript",
+          "lead": "the type of an answer, and thirteen mistakes with what the editor says and what IGDB answers"
+        },
+        {
+          "path": "/guides/nextjs",
+          "title": "Next.js",
+          "lead": "one page per game on the server, asked once a day: the key, the client, the cache, the cover"
+        },
+        {
+          "path": "/guides/frameworks",
+          "title": "Frameworks",
+          "lead": "a page for a game in Nuxt, SvelteKit, Astro, React Router, Hono, Express, Cloudflare Workers and React with Vite: where the key goes, and the file that asks IGDB"
+        },
+        {
+          "path": "/guides/raw-api",
+          "title": "The raw API",
+          "lead": "IGDB without igdb-kit, from the key to the errors, in any language"
+        },
+        {
+          "path": "/guides/apicalypse",
+          "title": "Apicalypse",
+          "lead": "the language of IGDB's queries, its parts and its filters beside igdb-kit's"
+        },
+        {
+          "path": "/guides/mcp",
+          "title": "With an AI",
+          "lead": "a line for `AGENTS.md`, the docs in Markdown, and `npx igdb-kit@0.13 mcp`, IGDB's data for an assistant"
+        }
+      ]
+    },
+    {
+      "label": "Build",
+      "pages": [
+        {
+          "path": "/guides/display",
+          "title": "A game page",
+          "lead": "one query to a page, with its date, studios, stores, score, images and logo"
+        },
+        {
+          "path": "/guides/finding-games",
+          "title": "Finding games",
+          "lead": "a search box, ids from a store, a title alone"
+        },
+        {
+          "path": "/guides/playstation",
+          "title": "PlayStation ids",
+          "lead": "from a concept or a title id (PPSA, CUSA) to the game"
+        },
+        {
+          "path": "/guides/releases",
+          "title": "Release calendar",
+          "lead": "a page for each month with `releases()`, and which dates count"
+        },
+        {
+          "path": "/guides/popularity",
+          "title": "Popularity",
+          "lead": "rankings, and what climbed or fell between two days"
+        },
+        {
+          "path": "/guides/languages",
+          "title": "Languages",
+          "lead": "everything that follows a locale, and IGDB's labels in nine languages"
+        }
+      ]
+    },
+    {
+      "label": "Data",
+      "pages": [
+        {
+          "path": "/guides/queries",
+          "title": "Queries",
+          "lead": "fields, filters, relations by name, named ids, dates, reading and paging"
+        },
+        {
+          "path": "/guides/linked-data",
+          "title": "Linked data",
+          "lead": "what points to a game, families, series, catalogs, reusable selections"
+        },
+        {
+          "path": "/guides/local-copy",
+          "title": "Local copy",
+          "lead": "`sync()`, webhooks, deletions, tables from the schema"
+        }
+      ]
+    },
+    {
+      "label": "Run",
+      "pages": [
+        {
+          "path": "/guides/client",
+          "title": "Limits, errors and cache",
+          "lead": "what IGDB allows, `batch()`, how to keep an answer, each error and its cause"
+        },
+        {
+          "path": "/guides/production",
+          "title": "In production",
+          "lead": "several servers with Redis, serverless, a proxy for the browser, what to watch"
+        },
+        {
+          "path": "/guides/migrating",
+          "title": "Moving to igdb-kit",
+          "lead": "from fetch, igdb-api-node or apicalypse, one query at a time, with steps for an assistant doing the move"
+        },
+        {
+          "path": "/guides/conventions",
+          "title": "Conventions",
+          "lead": "the rules on names, options, dates and missing values that the whole library follows"
+        }
+      ]
+    }
+  ],
+  "functions": [
+    {
+      "label": "Queries",
+      "pages": [
+        {
+          "path": "/functions/client",
+          "title": "Client",
+          "lead": "`createIGDB()` gives the client: a query for each endpoint (`igdb.games`, `igdb.platforms`) and the methods below.",
+          "entries": [
+            {
+              "id": "createIGDB",
+              "title": "createIGDB()",
+              "text": "Creates the client.",
+              "code": true
+            },
+            {
+              "id": "batch",
+              "title": "batch()",
+              "text": "Runs several queries, views and tasks together, and returns each result under its key with its own type.",
+              "code": true
+            },
+            {
+              "id": "searchAll",
+              "title": "searchAll()",
+              "text": "Searches games, characters, collections, platforms and themes at once, and returns typed hits, told apart by `kind`.",
+              "code": true
+            },
+            {
+              "id": "expand",
+              "title": "expand()",
+              "text": "Replaces the ids under `key` in each row by the rows `target` returns, in one batched call.",
+              "code": true
+            },
+            {
+              "id": "defineView",
+              "title": "defineView()",
+              "text": "Defines games with data from other endpoints attached, each under its key.",
+              "code": true
+            },
+            {
+              "id": "popularitySnapshot",
+              "title": "popularitySnapshot()",
+              "text": "Today's PopScore rows, one ranked array per type, for a history of your own.",
+              "code": true
+            },
+            {
+              "id": "raw",
+              "title": "raw()",
+              "text": "Sends a raw Apicalypse body to a path (`games`, `games/count`, `multiquery`).",
+              "code": true
+            }
+          ],
+          "helpers": []
+        },
+        {
+          "path": "/functions/query",
+          "title": "Building a query",
+          "lead": "Every endpoint of the client is a query. Each method gives a new query and changes nothing in the first; nothing is sent before `await`.",
+          "entries": [
+            {
+              "id": "select",
+              "title": "select()",
+              "text": "Fields to return, as paths.",
+              "code": true
+            },
+            {
+              "id": "exclude",
+              "title": "exclude()",
+              "text": "Leaves selected fields out of the response, at any depth.",
+              "code": true
+            },
+            {
+              "id": "where",
+              "title": "where()",
+              "text": "Filters with a typed builder (`g => g.rating.gte(80)`) or a raw Apicalypse condition.",
+              "code": true
+            },
+            {
+              "id": "search",
+              "title": "search()",
+              "text": "Full-text search, on searchable endpoints only and never with `sort()`.",
+              "code": true
+            },
+            {
+              "id": "sort",
+              "title": "sort()",
+              "text": "Sorts on one scalar field of this endpoint.",
+              "code": true
+            },
+            {
+              "id": "limit",
+              "title": "limit()",
+              "text": "Number of results, 0 to 500.",
+              "code": true
+            },
+            {
+              "id": "offset",
+              "title": "offset()",
+              "text": "Skips this many results, to read a page.",
+              "code": true
+            },
+            {
+              "id": "cache",
+              "title": "cache()",
+              "text": "Caches the response for `ttlMs` in the client's `cache` store (memory by default), or disables caching for this query with `false`.",
+              "code": true
+            },
+            {
+              "id": "linkedBy",
+              "title": "linkedBy()",
+              "text": "The field of this query's rows that points to games, for a view (`with`) and `findByGames()`, when it is not the endpoint's own `game` field.",
+              "code": true
+            },
+            {
+              "id": "execute",
+              "title": "execute()",
+              "text": "Sends the query, with options for this call alone.",
+              "code": true
+            },
+            {
+              "id": "toApicalypse",
+              "title": "toApicalypse()",
+              "text": "The Apicalypse body this query sends.",
+              "code": true
+            },
+            {
+              "id": "defineSelection",
+              "title": "defineSelection()",
+              "text": "Names a reusable set of fields, checked like `select()`, so a \"card\" shape can be shared between queries, views and your own types.",
+              "code": true
+            },
+            {
+              "id": "MAX_LIMIT",
+              "title": "MAX_LIMIT",
+              "text": "IGDB rejects `limit` above 500 (with a 403).",
+              "code": true
+            }
+          ],
+          "helpers": []
+        },
+        {
+          "path": "/functions/rows",
+          "title": "Reading rows",
+          "lead": "What ends a query on any endpoint. `await` alone gives the rows, 10 by default.",
+          "entries": [
+            {
+              "id": "first",
+              "title": "first()",
+              "text": "The first result, or null.",
+              "code": true
+            },
+            {
+              "id": "firstOrThrow",
+              "title": "firstOrThrow()",
+              "text": "The first result; throws `NotFoundError` when nothing matches.",
+              "code": true
+            },
+            {
+              "id": "findById",
+              "title": "findById()",
+              "text": "The row with this id, or null.",
+              "code": true
+            },
+            {
+              "id": "findByIdOrThrow",
+              "title": "findByIdOrThrow()",
+              "text": "The row with this id; throws `NotFoundError` when it does not exist (or the `where` excludes it).",
+              "code": true
+            },
+            {
+              "id": "findByIds",
+              "title": "findByIds()",
+              "text": "The rows with these ids, in the order given.",
+              "code": true
+            },
+            {
+              "id": "findBy",
+              "title": "findBy()",
+              "text": "The rows whose `field` points to each of these ids, such as the editions of games, their DLCs or the subsidiaries of companies, as a map from id to rows.",
+              "code": true
+            },
+            {
+              "id": "findByGames",
+              "title": "findByGames()",
+              "text": "The rows that point to each of these games, such as their `release_dates`, `websites`, `game_time_to_beats` or `characters`, as a map from game id to rows.",
+              "code": true
+            },
+            {
+              "id": "count",
+              "title": "count()",
+              "text": "Number of rows matching the `where` (and `search`).",
+              "code": true
+            },
+            {
+              "id": "withCount",
+              "title": "withCount()",
+              "text": "The page and the total number of matches in one call (from the `x-count` header).",
+              "code": true
+            },
+            {
+              "id": "iterate",
+              "title": "iterate()",
+              "text": "Iterates over every match with an id cursor (`where id > last; sort id asc`), `pageSize` (1 to 500, default 500) at a time, fewer when the selected rows are heavy.",
+              "code": true
+            },
+            {
+              "id": "sync",
+              "title": "sync()",
+              "text": "Every match, page by page, to copy an endpoint into your own storage.",
+              "code": true
+            },
+            {
+              "id": "removed",
+              "title": "removed()",
+              "text": "The ids among these that IGDB no longer has, each with the reason and the replacement when IGDB gives them.",
+              "code": true
+            }
+          ],
+          "helpers": []
+        },
+        {
+          "path": "/functions/games",
+          "title": "Queries on games",
+          "lead": "What `igdb.games` has on top of the other queries.",
+          "entries": [
+            {
+              "id": "popular",
+              "title": "popular()",
+              "text": "The most popular games by one PopScore type, such as `PopularityType.IGDBPlaying` or `PopularityType.SteamGlobalTopSellers`, each with its score.",
+              "code": true
+            },
+            {
+              "id": "weightedPopular",
+              "title": "weightedPopular()",
+              "text": "The most popular games by a mix of PopScore types, each with its weight.",
+              "code": true
+            },
+            {
+              "id": "releases",
+              "title": "releases()",
+              "text": "The release calendar of a window.",
+              "code": true
+            },
+            {
+              "id": "family",
+              "title": "family()",
+              "text": "A game and every game related to it, in one request.",
+              "code": true
+            },
+            {
+              "id": "series",
+              "title": "series()",
+              "text": "The games of a series (`collections`), such as The Legend of Zelda, 106, in release order, each with the series it is in and whether it is a spin-off.",
+              "code": true
+            },
+            {
+              "id": "catalog",
+              "title": "catalog()",
+              "text": "The games of a company, each with its roles in it.",
+              "code": true
+            },
+            {
+              "id": "match",
+              "title": "match()",
+              "text": "The games a title from a store, a launcher or a list may be, best first, each with a score from 0 to 1 and the title that matched.",
+              "code": true
+            },
+            {
+              "id": "findByExternalIds",
+              "title": "findByExternalIds()",
+              "text": "The games behind store ids, such as Steam app ids, as a map from each id found to its game.",
+              "code": true
+            },
+            {
+              "id": "rankChanges",
+              "title": "rankChanges()",
+              "text": "The moves of each PopScore ranking between two snapshots of `popularitySnapshot()`.",
+              "code": true
+            }
+          ],
+          "helpers": []
+        },
+        {
+          "path": "/functions/conditions",
+          "title": "Conditions",
+          "lead": "What `where((g) => …)` can say. Each field offers the operators of its type, and `games` has filters of its own.",
+          "entries": [
+            {
+              "id": "numbers",
+              "title": "Numbers",
+              "text": "`eq()`, `ne()`, `gt()`, `gte()`, `lt()`, `lte()`, `in()`, `notIn()`",
+              "code": false
+            },
+            {
+              "id": "dates",
+              "title": "Dates",
+              "text": "`eq()`, `ne()`, `gt()`, `gte()`, `lt()`, `lte()`, `between()`, `in()`, `notIn()`",
+              "code": false
+            },
+            {
+              "id": "texts",
+              "title": "Texts",
+              "text": "`eq()`, `ne()`, `in()`, `notIn()`, `startsWith()`, `endsWith()`, `contains()`",
+              "code": false
+            },
+            {
+              "id": "yes-or-no",
+              "title": "Yes or no",
+              "text": "`eq()`, `ne()`",
+              "code": false
+            },
+            {
+              "id": "lists",
+              "title": "Lists",
+              "text": "`any()`, `all()`, `none()`, `exactly()`",
+              "code": false
+            },
+            {
+              "id": "any-field",
+              "title": "Any field",
+              "text": "`isNull()`, `notNull()`",
+              "code": false
+            },
+            {
+              "id": "named",
+              "title": "named()",
+              "text": "The relation points to one of the rows with these names, written in full.",
+              "code": true
+            },
+            {
+              "id": "and",
+              "title": "and()",
+              "text": "Every condition must hold.",
+              "code": true
+            },
+            {
+              "id": "or",
+              "title": "or()",
+              "text": "At least one of the conditions must hold.",
+              "code": true
+            },
+            {
+              "id": "mainGames",
+              "title": "mainGames()",
+              "text": "Full games, as a catalog lists them.",
+              "code": true
+            },
+            {
+              "id": "developedBy",
+              "title": "developedBy()",
+              "text": "Games one of these companies developed (`involved_companies` with `developer`).",
+              "code": true
+            },
+            {
+              "id": "publishedBy",
+              "title": "publishedBy()",
+              "text": "Games one of these companies published, regional publishers included.",
+              "code": true
+            },
+            {
+              "id": "releasedIn",
+              "title": "releasedIn()",
+              "text": "Games with a release date matching every option at once.",
+              "code": true
+            },
+            {
+              "id": "supportsLanguage",
+              "title": "supportsLanguage()",
+              "text": "Games in a language.",
+              "code": true
+            },
+            {
+              "id": "playableTogether",
+              "title": "playableTogether()",
+              "text": "Games that several people can play together, from `multiplayer_modes`, where every condition holds for one row.",
+              "code": true
+            },
+            {
+              "id": "MAIN_GAME_TYPES",
+              "title": "MAIN_GAME_TYPES",
+              "text": "The game types of full games.",
+              "code": true
+            }
+          ],
+          "helpers": []
+        }
+      ]
+    },
+    {
+      "label": "Showing a game",
+      "pages": [
+        {
+          "path": "/functions/releases",
+          "title": "Release dates",
+          "lead": "From the `release_dates` of a game to the date a page shows.",
+          "entries": [
+            {
+              "id": "releaseDate",
+              "title": "releaseDate()",
+              "text": "The release date to show for a game, with its precision and status.",
+              "code": true,
+              "fields": [
+                "releaseDateFields"
+              ]
+            },
+            {
+              "id": "releasesByPlatform",
+              "title": "releasesByPlatform()",
+              "text": "One release per platform, chosen as `releaseDate()` does, sorted by date (TBD last).",
+              "code": true
+            },
+            {
+              "id": "regionalReleases",
+              "title": "regionalReleases()",
+              "text": "One release per region, sorted by date.",
+              "code": true
+            },
+            {
+              "id": "formatReleaseDate",
+              "title": "formatReleaseDate()",
+              "text": "A release date as text in the visitor's language, from what `releaseDate` or `releases()` gives.",
+              "code": true
+            },
+            {
+              "id": "releaseRegionName",
+              "title": "releaseRegionName()",
+              "text": "The name of a `ReleaseDateRegion` in the visitor's language.",
+              "code": true
+            },
+            {
+              "id": "eventTime",
+              "title": "eventTime()",
+              "text": "When an event starts, in the visitor's language and time zone.",
+              "code": true,
+              "fields": [
+                "eventTimeFields"
+              ]
+            },
+            {
+              "id": "toDate",
+              "title": "toDate()",
+              "text": "A `Date` from an IGDB timestamp (Unix seconds), such as `first_release_date`.",
+              "code": true
+            },
+            {
+              "id": "toUnix",
+              "title": "toUnix()",
+              "text": "Unix seconds, the unit of IGDB's timestamps, of a `Date`, a `\"YYYY-MM-DD\"` or ISO string, or a number of seconds.",
+              "code": true
+            }
+          ],
+          "helpers": [
+            "releaseDateFields",
+            "eventTimeFields"
+          ]
+        },
+        {
+          "path": "/functions/names",
+          "title": "Names",
+          "lead": "The title and the box art of a game for a locale.",
+          "entries": [
+            {
+              "id": "localizedName",
+              "title": "localizedName()",
+              "text": "The name of a game for a locale (`ja-JP`, `zh-TW`, `fr-FR`), with fallbacks.",
+              "code": true,
+              "fields": [
+                "localizedNameFields"
+              ]
+            },
+            {
+              "id": "localizedCover",
+              "title": "localizedCover()",
+              "text": "The cover to show for a locale.",
+              "code": true,
+              "fields": [
+                "localizedCoverFields"
+              ]
+            },
+            {
+              "id": "localization",
+              "title": "localization()",
+              "text": "The localization of a game for a locale (`ja-JP`, `ko`, `en-GB`).",
+              "code": true
+            },
+            {
+              "id": "alternativeTitles",
+              "title": "alternativeTitles()",
+              "text": "The alternative names of a game, each with what its comment says.",
+              "code": true,
+              "fields": [
+                "alternativeNameFields"
+              ]
+            },
+            {
+              "id": "parseAlternativeName",
+              "title": "parseAlternativeName()",
+              "text": "Reads the free-text `comment` of an `alternative_names` row.",
+              "code": true
+            }
+          ],
+          "helpers": [
+            "localizedNameFields",
+            "localizedCoverFields",
+            "alternativeNameFields"
+          ]
+        },
+        {
+          "path": "/functions/languages",
+          "title": "Languages and labels",
+          "lead": "What a locale picks in IGDB, the languages of a game, and IGDB's labels in the user's language.",
+          "entries": [
+            {
+              "id": "languages",
+              "title": "languages()",
+              "text": "The languages of a game, each with its audio, subtitles and interface support, the visitor's first when `locale` is given.",
+              "code": true,
+              "fields": [
+                "languageFields"
+              ]
+            },
+            {
+              "id": "supportsLanguage",
+              "title": "supportsLanguage()",
+              "text": "Whether a game has audio, subtitles and interface in the visitor's language (any of the locale's IGDB languages: Spanish (Spain) counts for `es-MX`).",
+              "code": true
+            },
+            {
+              "id": "languageName",
+              "title": "languageName()",
+              "text": "The name of a language in the visitor's language.",
+              "code": true
+            },
+            {
+              "id": "countryName",
+              "title": "countryName()",
+              "text": "The name of a country from an ISO 3166-1 code, numeric as IGDB stores them (`companies.country`, `external_games.countries`: 250) or alpha-2 (`\"FR\"`).",
+              "code": true
+            },
+            {
+              "id": "resolveLocale",
+              "title": "resolveLocale()",
+              "text": "What IGDB data a locale (`\"fr-FR\"`, `\"ja\"`, `\"zh-Hant\"`, `\"pt_BR\"`) picks.",
+              "code": true
+            },
+            {
+              "id": "createLabels",
+              "title": "createLabels()",
+              "text": "Labels of IGDB's fixed values in the visitor's language.",
+              "code": true
+            },
+            {
+              "id": "label",
+              "title": "label()",
+              "text": "The label of a row in the visitor's language, from its id or from the row itself.",
+              "code": true
+            },
+            {
+              "id": "description",
+              "title": "description()",
+              "text": "The description of a release status or collection type, as `label()` does labels.",
+              "code": true
+            },
+            {
+              "id": "entries",
+              "title": "entries()",
+              "text": "Every id of an endpoint with its label, in IGDB's id order.",
+              "code": true
+            },
+            {
+              "id": "en",
+              "title": "en",
+              "text": "English labels of IGDB's fixed values, with IGDB's typos and lowercase names fixed.",
+              "code": true
+            }
+          ],
+          "helpers": [
+            "languageFields"
+          ]
+        },
+        {
+          "path": "/functions/images",
+          "title": "Images and logos",
+          "lead": "The picture to show, and its address at the size the page needs.",
+          "entries": [
+            {
+              "id": "imageUrl",
+              "title": "imageUrl()",
+              "text": "URL of an IGDB image from its `image_id` (covers, screenshots, artworks, logos...), or from the `url` field IGDB returns (always `t_thumb`, without protocol).",
+              "code": true
+            },
+            {
+              "id": "imageSrcSet",
+              "title": "imageSrcSet()",
+              "text": "A `srcset` for an IGDB image, its size at 1x and 2x for high-density screens.",
+              "code": true
+            },
+            {
+              "id": "bestImage",
+              "title": "bestImage()",
+              "text": "The image to show for a game, with its size.",
+              "code": true,
+              "fields": [
+                "bestImageFields",
+                "coverFields"
+              ]
+            },
+            {
+              "id": "bestLogo",
+              "title": "bestLogo()",
+              "text": "The logo to show for a game, from its rows of `logos` (see `logoFields()`).",
+              "code": true,
+              "fields": [
+                "logoFields"
+              ]
+            },
+            {
+              "id": "artworkType",
+              "title": "artworkType()",
+              "text": "The type of an artwork as an `ImageType` id.",
+              "code": true
+            }
+          ],
+          "helpers": [
+            "bestImageFields",
+            "coverFields",
+            "logoFields"
+          ]
+        },
+        {
+          "path": "/functions/companies",
+          "title": "Companies",
+          "lead": "Who made a game, and in which role.",
+          "entries": [
+            {
+              "id": "companies",
+              "title": "companies()",
+              "text": "The companies of a game by role, each company once per role, in IGDB's order.",
+              "code": true,
+              "fields": [
+                "companyFields"
+              ]
+            }
+          ],
+          "helpers": [
+            "companyFields"
+          ]
+        },
+        {
+          "path": "/functions/links",
+          "title": "Stores and links",
+          "lead": "The store pages, sites, videos and store ids of a game.",
+          "entries": [
+            {
+              "id": "storeLinks",
+              "title": "storeLinks()",
+              "text": "The store pages of a game, one per product, from its `websites` and `external_games`.",
+              "code": true,
+              "fields": [
+                "storeLinkFields"
+              ]
+            },
+            {
+              "id": "localizeStoreUrl",
+              "title": "localizeStoreUrl()",
+              "text": "A store page's address in the visitor's language, when the store writes the language in it.",
+              "code": true
+            },
+            {
+              "id": "storeOf",
+              "title": "storeOf()",
+              "text": "The store a URL belongs to, from its host; null for anything else.",
+              "code": true
+            },
+            {
+              "id": "parseStoreUrl",
+              "title": "parseStoreUrl()",
+              "text": "The id an address names, for a pasted link or a stored one.",
+              "code": true
+            },
+            {
+              "id": "externalIds",
+              "title": "externalIds()",
+              "text": "The ids of a game in other services (stores, Twitch, GiantBomb...), one per product, in IGDB's order.",
+              "code": true,
+              "fields": [
+                "externalIdFields"
+              ]
+            },
+            {
+              "id": "externalId",
+              "title": "externalId()",
+              "text": "The game's first id in a source, or null.",
+              "code": true
+            },
+            {
+              "id": "websiteLinks",
+              "title": "websiteLinks()",
+              "text": "The websites of a game by kind, each address once.",
+              "code": true,
+              "fields": [
+                "websiteLinkFields"
+              ]
+            },
+            {
+              "id": "wikipediaLink",
+              "title": "wikipediaLink()",
+              "text": "The game's Wikipedia article in the language of the locale, else in English, among its websites of any type (IGDB files some under another type); null when it has neither.",
+              "code": true,
+              "fields": [
+                "wikipediaLinkFields"
+              ]
+            },
+            {
+              "id": "videoLinks",
+              "title": "videoLinks()",
+              "text": "The videos of a game as YouTube links, in IGDB's order.",
+              "code": true,
+              "fields": [
+                "videoLinkFields"
+              ]
+            }
+          ],
+          "helpers": [
+            "storeLinkFields",
+            "externalIdFields",
+            "websiteLinkFields",
+            "wikipediaLinkFields",
+            "videoLinkFields"
+          ]
+        },
+        {
+          "path": "/functions/ratings",
+          "title": "Ratings and age ratings",
+          "lead": "The score to show with its number of votes, and the age rating of the user's country.",
+          "entries": [
+            {
+              "id": "ratingOf",
+              "title": "ratingOf()",
+              "text": "The rating to show for a game.",
+              "code": true,
+              "fields": [
+                "ratingFields"
+              ]
+            },
+            {
+              "id": "ageRating",
+              "title": "ageRating()",
+              "text": "The age rating a game has from one organization, from the first of several that rated it, or for the visitor's country.",
+              "code": true,
+              "fields": [
+                "ageRatingFields"
+              ]
+            },
+            {
+              "id": "ageRatings",
+              "title": "ageRatings()",
+              "text": "Every age rating of a game, one per organization (the strictest when there are two).",
+              "code": true
+            }
+          ],
+          "helpers": [
+            "ratingFields",
+            "ageRatingFields"
+          ]
+        },
+        {
+          "path": "/functions/play",
+          "title": "Playtime and players",
+          "lead": "How long a game takes, with how many players, and the versions of a console.",
+          "entries": [
+            {
+              "id": "timeToBeat",
+              "title": "timeToBeat()",
+              "text": "The playtime to show from a `game_time_to_beats` row.",
+              "code": true,
+              "fields": [
+                "timeToBeatFields"
+              ]
+            },
+            {
+              "id": "playtimes",
+              "title": "playtimes()",
+              "text": "The three averages of a `game_time_to_beats` row, for a page that shows them side by side.",
+              "code": true
+            },
+            {
+              "id": "formatPlaytime",
+              "title": "formatPlaytime()",
+              "text": "A playtime in seconds as a localized duration.",
+              "code": true
+            },
+            {
+              "id": "multiplayer",
+              "title": "multiplayer()",
+              "text": "Multiplayer support per platform from `multiplayer_modes`, which few games have.",
+              "code": true,
+              "fields": [
+                "multiplayerFields"
+              ]
+            },
+            {
+              "id": "platformVersions",
+              "title": "platformVersions()",
+              "text": "The versions of a platform (PlayStation 4, Slim, Pro; Switch, Lite, OLED) with their release dates, earliest first, undated last.",
+              "code": true,
+              "fields": [
+                "platformVersionFields"
+              ]
+            }
+          ],
+          "helpers": [
+            "timeToBeatFields",
+            "multiplayerFields",
+            "platformVersionFields"
+          ]
+        },
+        {
+          "path": "/functions/relations",
+          "title": "Related games",
+          "lead": "Editions, DLCs, remakes and franchises, read on the rows you already have.",
+          "entries": [
+            {
+              "id": "gameKind",
+              "title": "gameKind()",
+              "text": "What a game is, for a badge or to sort a list.",
+              "code": true,
+              "fields": [
+                "gameKindFields"
+              ]
+            },
+            {
+              "id": "parentGame",
+              "title": "parentGame()",
+              "text": "The game this one belongs to, or null for a standalone game.",
+              "code": true,
+              "fields": [
+                "parentGameFields"
+              ]
+            },
+            {
+              "id": "relatedGames",
+              "title": "relatedGames()",
+              "text": "The games a game relates to, from its own fields, with no request.",
+              "code": true,
+              "fields": [
+                "relatedGameFields"
+              ]
+            },
+            {
+              "id": "groupByParent",
+              "title": "groupByParent()",
+              "text": "Groups the editions and ports of a list of games (a company's catalog, search results, a player's library) under their original, with no request.",
+              "code": true
+            },
+            {
+              "id": "franchisesOf",
+              "title": "franchisesOf()",
+              "text": "The franchises of a game, the main one apart.",
+              "code": true,
+              "fields": [
+                "franchiseFields"
+              ]
+            },
+            {
+              "id": "duplicateCandidates",
+              "title": "duplicateCandidates()",
+              "text": "Pairs of games that are likely the same game entered twice in IGDB, best first, for a person to check.",
+              "code": true,
+              "fields": [
+                "duplicateFields"
+              ]
+            }
+          ],
+          "helpers": [
+            "gameKindFields",
+            "parentGameFields",
+            "relatedGameFields",
+            "franchiseFields",
+            "duplicateFields"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "On a server",
+      "pages": [
+        {
+          "path": "/functions/errors",
+          "title": "Errors",
+          "lead": "Every error of a request is an `IGDBError`, so one `catch` tells them from yours.",
+          "entries": [
+            {
+              "id": "IGDBError",
+              "title": "IGDBError",
+              "text": "Base class of every error of a request, whether IGDB, Twitch or igdb-kit refuses it.",
+              "code": true
+            },
+            {
+              "id": "QueryError",
+              "title": "QueryError",
+              "text": "The query was rejected.",
+              "code": true
+            },
+            {
+              "id": "NotFoundError",
+              "title": "NotFoundError",
+              "text": "`firstOrThrow()` / `findByIdOrThrow()` found nothing, or a name passed to `developedBy()` / `publishedBy()` matches no company.",
+              "code": true
+            },
+            {
+              "id": "RateLimitError",
+              "title": "RateLimitError",
+              "text": "Still rate limited (429) when the retry budget ran out.",
+              "code": true
+            },
+            {
+              "id": "QueueFullError",
+              "title": "QueueFullError",
+              "text": "The request queue is full (`maxQueueSize`).",
+              "code": true
+            },
+            {
+              "id": "PayloadTooLargeError",
+              "title": "PayloadTooLargeError",
+              "text": "IGDB refused a size (413).",
+              "code": true
+            },
+            {
+              "id": "QueryTimeoutError",
+              "title": "QueryTimeoutError",
+              "text": "IGDB gave up on the query after about 27 s (408), typically a `where` on a deeply expanded field.",
+              "code": true
+            },
+            {
+              "id": "NetworkError",
+              "title": "NetworkError",
+              "text": "A 5xx or network failure, from IGDB or from Twitch's token endpoint, that persisted until the retry budget ran out.",
+              "code": true
+            },
+            {
+              "id": "AuthError",
+              "title": "AuthError",
+              "text": "Credentials are invalid or revoked, or the token was still refused after one renewal.",
+              "code": true
+            },
+            {
+              "id": "TierError",
+              "title": "TierError",
+              "text": "The data exists but your API access tier does not include it (403, e.g. `content_safety_*`).",
+              "code": true
+            },
+            {
+              "id": "WebhookError",
+              "title": "WebhookError",
+              "text": "Thrown by `parseWebhook` for a delivery that is not from IGDB or cannot be read.",
+              "code": true
+            },
+            {
+              "id": "errorFromResponse",
+              "title": "errorFromResponse()",
+              "text": "Turns an IGDB error response into a typed error.",
+              "code": true
+            }
+          ],
+          "helpers": []
+        },
+        {
+          "path": "/functions/stores",
+          "title": "Cache, tokens and rate limit",
+          "lead": "Where the client keeps its answers, its token and its place in IGDB's quota: in memory by default, in Redis when several processes share them.",
+          "entries": [
+            {
+              "id": "memoryCache",
+              "title": "memoryCache()",
+              "text": "An in-process LRU cache.",
+              "code": true
+            },
+            {
+              "id": "memoryTokenStore",
+              "title": "memoryTokenStore()",
+              "text": "The default token store.",
+              "code": true
+            },
+            {
+              "id": "sharedLimiter",
+              "title": "sharedLimiter()",
+              "text": "The limiter shared by every client created with the same client id in this process.",
+              "code": true
+            },
+            {
+              "id": "redisCache",
+              "title": "redisCache()",
+              "text": "Keeps cached responses in Redis, shared by every process.",
+              "code": true
+            },
+            {
+              "id": "redisTokenStore",
+              "title": "redisTokenStore()",
+              "text": "Keeps the app access token in Redis, so every process and server shares one token instead of each asking Twitch for its own (Twitch keeps only 25 active tokens per app).",
+              "code": true
+            },
+            {
+              "id": "redisLimiter",
+              "title": "redisLimiter()",
+              "text": "The IGDB quota shared through Redis.",
+              "code": true
+            },
+            {
+              "id": "LocalLimiter",
+              "title": "LocalLimiter",
+              "text": "Sliding-window limiter (N starts per second) combined with a concurrency cap.",
+              "code": true
+            },
+            {
+              "id": "RedisLimiter",
+              "title": "RedisLimiter",
+              "text": "The IGDB quota (4 requests per second, 8 in flight) shared by every process through Redis, with the same pause and AIMD recovery as the local limiter.",
+              "code": true
+            },
+            {
+              "id": "redisCommand",
+              "title": "redisCommand()",
+              "text": "Turns any supported Redis client into a raw command function.",
+              "code": true
+            }
+          ],
+          "helpers": []
+        },
+        {
+          "path": "/functions/webhooks",
+          "title": "Webhooks",
+          "lead": "Registering webhooks with `igdb.webhooks`, and receiving what IGDB sends.",
+          "entries": [
+            {
+              "id": "ensure",
+              "title": "ensure()",
+              "text": "Registers every endpoint and operation on one handler, adding `?endpoint=…&operation=…` to its URL.",
+              "code": true
+            },
+            {
+              "id": "register",
+              "title": "register()",
+              "text": "Registers a webhook.",
+              "code": true
+            },
+            {
+              "id": "list",
+              "title": "list()",
+              "text": "Every webhook of your Twitch application, those IGDB deactivated included.",
+              "code": true
+            },
+            {
+              "id": "get",
+              "title": "get()",
+              "text": "One webhook by its id, or null.",
+              "code": true
+            },
+            {
+              "id": "test",
+              "title": "test()",
+              "text": "Asks IGDB to send the row `entityId` to the webhook now.",
+              "code": true
+            },
+            {
+              "id": "delete",
+              "title": "delete()",
+              "text": "Removes a webhook.",
+              "code": true
+            },
+            {
+              "id": "webhookRouter",
+              "title": "webhookRouter()",
+              "text": "A router of IGDB deliveries by endpoint and operation, each handler typed by both.",
+              "code": true
+            },
+            {
+              "id": "on",
+              "title": "on()",
+              "text": "Handles one endpoint's creates, updates or deletes, or several operations at once.",
+              "code": true
+            },
+            {
+              "id": "dispatch",
+              "title": "dispatch()",
+              "text": "Runs the handlers of an event already checked, from `parseWebhook()` (Express, Fastify).",
+              "code": true
+            },
+            {
+              "id": "webhookHandler",
+              "title": "webhookHandler()",
+              "text": "A fetch-style handler for IGDB deliveries.",
+              "code": true
+            },
+            {
+              "id": "parseWebhook",
+              "title": "parseWebhook()",
+              "text": "Checks that a delivery comes from IGDB (its `X-Secret` header) and returns it typed by endpoint and operation.",
+              "code": true
+            }
+          ],
+          "helpers": []
+        },
+        {
+          "path": "/functions/proxy-mcp",
+          "title": "Proxy and MCP server",
+          "lead": "IGDB for a browser through your own server, and for an assistant.",
+          "entries": [
+            {
+              "id": "igdbProxy",
+              "title": "igdbProxy()",
+              "text": "A fetch-style handler, `(request: Request) => Promise<Response>`, that lets a browser client (`createIGDB({ proxyUrl })`) query IGDB without seeing your credentials.",
+              "code": true
+            },
+            {
+              "id": "createMcpServer",
+              "title": "createMcpServer()",
+              "text": "An MCP server for an igdb-kit client, with the tools search_games, get_game, upcoming_releases, popular_games, query and describe_endpoint.",
+              "code": true
+            },
+            {
+              "id": "serveLines",
+              "title": "serveLines()",
+              "text": "Feeds `server` the lines of `input` and writes its answers to `write`, until `input` ends.",
+              "code": true
+            },
+            {
+              "id": "MCP_PROTOCOL_VERSIONS",
+              "title": "MCP_PROTOCOL_VERSIONS",
+              "text": "Protocol versions this server speaks, newest first.",
+              "code": true
+            }
+          ],
+          "helpers": []
+        },
+        {
+          "path": "/functions/schema",
+          "title": "Schema",
+          "lead": "IGDB's endpoints and fields as data, with no request.",
+          "entries": [
+            {
+              "id": "endpointSchema",
+              "title": "endpointSchema()",
+              "text": "An endpoint with its fields, their types and descriptions, and the fields that point to it.",
+              "code": true
+            },
+            {
+              "id": "endpointNames",
+              "title": "endpointNames",
+              "text": "Every endpoint name, sorted.",
+              "code": true
+            },
+            {
+              "id": "jsonSchema",
+              "title": "jsonSchema()",
+              "text": "The JSON Schema of one row of an endpoint as IGDB returns it without expansion.",
+              "code": true
+            },
+            {
+              "id": "gameLink",
+              "title": "gameLink()",
+              "text": "The field linking an endpoint's rows to games, read from the schema.",
+              "code": true
+            },
+            {
+              "id": "REFERENCE_ENDPOINTS",
+              "title": "REFERENCE_ENDPOINTS",
+              "text": "The endpoints whose rows rarely change, each small enough for one request (measured October 2026: 220 platforms, 28 languages, 23 genres, 3 regions…).",
+              "code": true
+            },
+            {
+              "id": "REFERENCE_TTL_MS",
+              "title": "REFERENCE_TTL_MS",
+              "text": "How long `expand()` keeps a reference endpoint when its query sets no `cache()`.",
+              "code": true
+            },
+            {
+              "id": "SEARCH_KINDS",
+              "title": "SEARCH_KINDS",
+              "text": "The kinds `searchAll()` can return.",
+              "code": true
+            },
+            {
+              "id": "MAX_BLOCKS",
+              "title": "MAX_BLOCKS",
+              "text": "IGDB accepts at most 10 queries per multiquery.",
+              "code": true
+            }
+          ],
+          "helpers": []
+        }
+      ]
+    }
+  ],
+  "operators": [
+    {
+      "title": "eq()",
+      "href": "/functions/conditions#numbers",
+      "in": "Conditions",
+      "text": "`field = value`: equals it."
+    },
+    {
+      "title": "ne()",
+      "href": "/functions/conditions#numbers",
+      "in": "Conditions",
+      "text": "`field != value`: is another number, or none: rows where the field is empty match, except under `search()`."
+    },
+    {
+      "title": "gt()",
+      "href": "/functions/conditions#numbers",
+      "in": "Conditions",
+      "text": "`field > value`: above it."
+    },
+    {
+      "title": "gte()",
+      "href": "/functions/conditions#numbers",
+      "in": "Conditions",
+      "text": "`field >= value`: at least it."
+    },
+    {
+      "title": "lt()",
+      "href": "/functions/conditions#numbers",
+      "in": "Conditions",
+      "text": "`field < value`: below it."
+    },
+    {
+      "title": "lte()",
+      "href": "/functions/conditions#numbers",
+      "in": "Conditions",
+      "text": "`field <= value`: at most it."
+    },
+    {
+      "title": "in()",
+      "href": "/functions/conditions#numbers",
+      "in": "Conditions",
+      "text": "`field = (a, b)`, or `field = a | field = b` on a rating: equals any of the values."
+    },
+    {
+      "title": "notIn()",
+      "href": "/functions/conditions#numbers",
+      "in": "Conditions",
+      "text": "`field != (a, b)`, or `field != a & field != b` on a rating: equals none of the values."
+    },
+    {
+      "title": "between()",
+      "href": "/functions/conditions#dates",
+      "in": "Conditions",
+      "text": "`field >= from & field < to`: on or after `from`, before `to`."
+    },
+    {
+      "title": "startsWith()",
+      "href": "/functions/conditions#texts",
+      "in": "Conditions",
+      "text": "`field ~ \"value\"*` (case-insensitive unless `caseSensitive`)."
+    },
+    {
+      "title": "endsWith()",
+      "href": "/functions/conditions#texts",
+      "in": "Conditions",
+      "text": "`field ~ *\"value\"` (case-insensitive unless `caseSensitive`)."
+    },
+    {
+      "title": "contains()",
+      "href": "/functions/conditions#texts",
+      "in": "Conditions",
+      "text": "`field ~ *\"value\"*` (case-insensitive unless `caseSensitive`)."
+    },
+    {
+      "title": "any()",
+      "href": "/functions/conditions#lists",
+      "in": "Conditions",
+      "text": "`field = (a, b)`, or `field = [\"a\"] | field = [\"b\"]` on texts: contains at least one of the values."
+    },
+    {
+      "title": "all()",
+      "href": "/functions/conditions#lists",
+      "in": "Conditions",
+      "text": "`field = [a, b]`: contains all of the values."
+    },
+    {
+      "title": "none()",
+      "href": "/functions/conditions#lists",
+      "in": "Conditions",
+      "text": "`field != (a, b)`, or `field != [\"a\"] & field != [\"b\"]` on texts: contains none of the values."
+    },
+    {
+      "title": "notAll()",
+      "href": "/functions/conditions#lists",
+      "in": "Conditions",
+      "text": ""
+    },
+    {
+      "title": "exactly()",
+      "href": "/functions/conditions#lists",
+      "in": "Conditions",
+      "text": "`field = {a, b}`: contains exactly these values, ids included."
+    },
+    {
+      "title": "isNull()",
+      "href": "/functions/conditions#any-field",
+      "in": "Conditions",
+      "text": "`field = null`: the field is absent."
+    },
+    {
+      "title": "notNull()",
+      "href": "/functions/conditions#any-field",
+      "in": "Conditions",
+      "text": "`field != null`: the field is present."
+    }
+  ],
+  "names": {
+    "createIGDB": "/functions/client#createIGDB",
+    "batch": "/functions/client#batch",
+    "searchAll": "/functions/client#searchAll",
+    "expand": "/functions/client#expand",
+    "defineView": "/functions/client#defineView",
+    "popularitySnapshot": "/functions/client#popularitySnapshot",
+    "raw": "/functions/client#raw",
+    "select": "/functions/query#select",
+    "exclude": "/functions/query#exclude",
+    "where": "/functions/query#where",
+    "search": "/functions/query#search",
+    "sort": "/functions/query#sort",
+    "limit": "/functions/query#limit",
+    "offset": "/functions/query#offset",
+    "cache": "/functions/query#cache",
+    "linkedBy": "/functions/query#linkedBy",
+    "execute": "/functions/query#execute",
+    "toApicalypse": "/functions/query#toApicalypse",
+    "defineSelection": "/functions/query#defineSelection",
+    "MAX_LIMIT": "/functions/query#MAX_LIMIT",
+    "first": "/functions/rows#first",
+    "firstOrThrow": "/functions/rows#firstOrThrow",
+    "findById": "/functions/rows#findById",
+    "findByIdOrThrow": "/functions/rows#findByIdOrThrow",
+    "findByIds": "/functions/rows#findByIds",
+    "findBy": "/functions/rows#findBy",
+    "findByGames": "/functions/rows#findByGames",
+    "count": "/functions/rows#count",
+    "withCount": "/functions/rows#withCount",
+    "iterate": "/functions/rows#iterate",
+    "sync": "/functions/rows#sync",
+    "removed": "/functions/rows#removed",
+    "popular": "/functions/games#popular",
+    "weightedPopular": "/functions/games#weightedPopular",
+    "releases": "/functions/games#releases",
+    "family": "/functions/games#family",
+    "series": "/functions/games#series",
+    "catalog": "/functions/games#catalog",
+    "match": "/functions/games#match",
+    "findByExternalIds": "/functions/games#findByExternalIds",
+    "rankChanges": "/functions/games#rankChanges",
+    "eq": "/functions/conditions#numbers",
+    "ne": "/functions/conditions#numbers",
+    "gt": "/functions/conditions#numbers",
+    "gte": "/functions/conditions#numbers",
+    "lt": "/functions/conditions#numbers",
+    "lte": "/functions/conditions#numbers",
+    "in": "/functions/conditions#numbers",
+    "notIn": "/functions/conditions#numbers",
+    "between": "/functions/conditions#dates",
+    "startsWith": "/functions/conditions#texts",
+    "endsWith": "/functions/conditions#texts",
+    "contains": "/functions/conditions#texts",
+    "any": "/functions/conditions#lists",
+    "all": "/functions/conditions#lists",
+    "none": "/functions/conditions#lists",
+    "notAll": "/functions/conditions#lists",
+    "exactly": "/functions/conditions#lists",
+    "isNull": "/functions/conditions#any-field",
+    "notNull": "/functions/conditions#any-field",
+    "named": "/functions/conditions#named",
+    "and": "/functions/conditions#and",
+    "or": "/functions/conditions#or",
+    "mainGames": "/functions/conditions#mainGames",
+    "developedBy": "/functions/conditions#developedBy",
+    "publishedBy": "/functions/conditions#publishedBy",
+    "releasedIn": "/functions/conditions#releasedIn",
+    "supportsLanguage": "/functions/conditions#supportsLanguage",
+    "playableTogether": "/functions/conditions#playableTogether",
+    "MAIN_GAME_TYPES": "/functions/conditions#MAIN_GAME_TYPES",
+    "releaseDate": "/functions/releases#releaseDate",
+    "releaseDateFields": "/functions/releases#releaseDateFields",
+    "releasesByPlatform": "/functions/releases#releasesByPlatform",
+    "regionalReleases": "/functions/releases#regionalReleases",
+    "formatReleaseDate": "/functions/releases#formatReleaseDate",
+    "releaseRegionName": "/functions/releases#releaseRegionName",
+    "eventTime": "/functions/releases#eventTime",
+    "eventTimeFields": "/functions/releases#eventTimeFields",
+    "toDate": "/functions/releases#toDate",
+    "toUnix": "/functions/releases#toUnix",
+    "localizedName": "/functions/names#localizedName",
+    "localizedNameFields": "/functions/names#localizedNameFields",
+    "localizedCover": "/functions/names#localizedCover",
+    "localizedCoverFields": "/functions/names#localizedCoverFields",
+    "localization": "/functions/names#localization",
+    "alternativeTitles": "/functions/names#alternativeTitles",
+    "alternativeNameFields": "/functions/names#alternativeNameFields",
+    "parseAlternativeName": "/functions/names#parseAlternativeName",
+    "languages": "/functions/languages#languages",
+    "languageFields": "/functions/languages#languageFields",
+    "languageName": "/functions/languages#languageName",
+    "countryName": "/functions/languages#countryName",
+    "resolveLocale": "/functions/languages#resolveLocale",
+    "createLabels": "/functions/languages#createLabels",
+    "label": "/functions/languages#label",
+    "description": "/functions/languages#description",
+    "entries": "/functions/languages#entries",
+    "en": "/functions/languages#en",
+    "imageUrl": "/functions/images#imageUrl",
+    "imageSrcSet": "/functions/images#imageSrcSet",
+    "bestImage": "/functions/images#bestImage",
+    "bestImageFields": "/functions/images#bestImageFields",
+    "coverFields": "/functions/images#coverFields",
+    "bestLogo": "/functions/images#bestLogo",
+    "logoFields": "/functions/images#logoFields",
+    "artworkType": "/functions/images#artworkType",
+    "companies": "/functions/companies#companies",
+    "companyFields": "/functions/companies#companyFields",
+    "storeLinks": "/functions/links#storeLinks",
+    "storeLinkFields": "/functions/links#storeLinkFields",
+    "localizeStoreUrl": "/functions/links#localizeStoreUrl",
+    "storeOf": "/functions/links#storeOf",
+    "parseStoreUrl": "/functions/links#parseStoreUrl",
+    "externalIds": "/functions/links#externalIds",
+    "externalIdFields": "/functions/links#externalIdFields",
+    "externalId": "/functions/links#externalId",
+    "websiteLinks": "/functions/links#websiteLinks",
+    "websiteLinkFields": "/functions/links#websiteLinkFields",
+    "wikipediaLink": "/functions/links#wikipediaLink",
+    "wikipediaLinkFields": "/functions/links#wikipediaLinkFields",
+    "videoLinks": "/functions/links#videoLinks",
+    "videoLinkFields": "/functions/links#videoLinkFields",
+    "ratingOf": "/functions/ratings#ratingOf",
+    "ratingFields": "/functions/ratings#ratingFields",
+    "ageRating": "/functions/ratings#ageRating",
+    "ageRatingFields": "/functions/ratings#ageRatingFields",
+    "ageRatings": "/functions/ratings#ageRatings",
+    "timeToBeat": "/functions/play#timeToBeat",
+    "timeToBeatFields": "/functions/play#timeToBeatFields",
+    "playtimes": "/functions/play#playtimes",
+    "formatPlaytime": "/functions/play#formatPlaytime",
+    "multiplayer": "/functions/play#multiplayer",
+    "multiplayerFields": "/functions/play#multiplayerFields",
+    "platformVersions": "/functions/play#platformVersions",
+    "platformVersionFields": "/functions/play#platformVersionFields",
+    "gameKind": "/functions/relations#gameKind",
+    "gameKindFields": "/functions/relations#gameKindFields",
+    "parentGame": "/functions/relations#parentGame",
+    "parentGameFields": "/functions/relations#parentGameFields",
+    "relatedGames": "/functions/relations#relatedGames",
+    "relatedGameFields": "/functions/relations#relatedGameFields",
+    "groupByParent": "/functions/relations#groupByParent",
+    "franchisesOf": "/functions/relations#franchisesOf",
+    "franchiseFields": "/functions/relations#franchiseFields",
+    "duplicateCandidates": "/functions/relations#duplicateCandidates",
+    "duplicateFields": "/functions/relations#duplicateFields",
+    "IGDBError": "/functions/errors#IGDBError",
+    "QueryError": "/functions/errors#QueryError",
+    "NotFoundError": "/functions/errors#NotFoundError",
+    "RateLimitError": "/functions/errors#RateLimitError",
+    "QueueFullError": "/functions/errors#QueueFullError",
+    "PayloadTooLargeError": "/functions/errors#PayloadTooLargeError",
+    "QueryTimeoutError": "/functions/errors#QueryTimeoutError",
+    "NetworkError": "/functions/errors#NetworkError",
+    "AuthError": "/functions/errors#AuthError",
+    "TierError": "/functions/errors#TierError",
+    "WebhookError": "/functions/errors#WebhookError",
+    "errorFromResponse": "/functions/errors#errorFromResponse",
+    "memoryCache": "/functions/stores#memoryCache",
+    "memoryTokenStore": "/functions/stores#memoryTokenStore",
+    "sharedLimiter": "/functions/stores#sharedLimiter",
+    "redisCache": "/functions/stores#redisCache",
+    "redisTokenStore": "/functions/stores#redisTokenStore",
+    "redisLimiter": "/functions/stores#redisLimiter",
+    "LocalLimiter": "/functions/stores#LocalLimiter",
+    "RedisLimiter": "/functions/stores#RedisLimiter",
+    "redisCommand": "/functions/stores#redisCommand",
+    "webhooks.ensure": "/functions/webhooks#ensure",
+    "webhooks.register": "/functions/webhooks#register",
+    "webhooks.list": "/functions/webhooks#list",
+    "webhooks.get": "/functions/webhooks#get",
+    "webhooks.test": "/functions/webhooks#test",
+    "webhooks.delete": "/functions/webhooks#delete",
+    "webhookRouter": "/functions/webhooks#webhookRouter",
+    "on": "/functions/webhooks#on",
+    "dispatch": "/functions/webhooks#dispatch",
+    "webhookHandler": "/functions/webhooks#webhookHandler",
+    "parseWebhook": "/functions/webhooks#parseWebhook",
+    "igdbProxy": "/functions/proxy-mcp#igdbProxy",
+    "createMcpServer": "/functions/proxy-mcp#createMcpServer",
+    "serveLines": "/functions/proxy-mcp#serveLines",
+    "MCP_PROTOCOL_VERSIONS": "/functions/proxy-mcp#MCP_PROTOCOL_VERSIONS",
+    "endpointSchema": "/functions/schema#endpointSchema",
+    "endpointNames": "/functions/schema#endpointNames",
+    "jsonSchema": "/functions/schema#jsonSchema",
+    "gameLink": "/functions/schema#gameLink",
+    "REFERENCE_ENDPOINTS": "/functions/schema#REFERENCE_ENDPOINTS",
+    "REFERENCE_TTL_MS": "/functions/schema#REFERENCE_TTL_MS",
+    "SEARCH_KINDS": "/functions/schema#SEARCH_KINDS",
+    "MAX_BLOCKS": "/functions/schema#MAX_BLOCKS"
+  }
+}

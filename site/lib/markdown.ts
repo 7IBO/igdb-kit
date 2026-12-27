@@ -10,6 +10,7 @@ import { topicText } from "./function-text";
 import { listed, topicEntries } from "./functions";
 import { grouped, guideOrder, guidePath, guides, guideText, packageFile, taught } from "./guides";
 import { legalText } from "./legal";
+import { olders, versions } from "./older";
 import { opening } from "./opens";
 import { groupsOf } from "./order";
 import type { QueryState } from "./query";
@@ -26,8 +27,9 @@ import {
 } from "./schema";
 import { leadOf } from "./seo";
 import { article, singular } from "./singular";
-import { mdPath, SITE } from "./site";
+import { isFile, mdPath, SITE } from "./site";
 import { TOPICS } from "./topics";
+import { sameIn, type Version } from "./versions";
 import { constants } from "./written";
 
 const GITHUB = "https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/";
@@ -48,7 +50,7 @@ const whole = (href: string) => {
   if (/^(\.\.\/)?CHANGELOG\.md$/.test(onSite)) return `${SITE}/changelog.md`;
   if (!onSite.startsWith("/")) return href;
   // A file, or a query ready to run, has no Markdown of its own.
-  return `${SITE}${/\.\w+$|\?/.test(onSite) ? onSite : mdPath(onSite)}${at}`;
+  return `${SITE}${isFile(onSite) || onSite.includes("?") ? onSite : mdPath(onSite)}${at}`;
 };
 
 /** A text's links as someone away from the site needs them. Code stays as it is. */
@@ -61,11 +63,10 @@ const abroad = (md: string) =>
     .join("");
 
 /** Under each title, the way to the other pages: an assistant is often given one address alone. */
-const signed = (md: string) =>
-  abroad(md).replace(
-    /^(# .+)\n/,
-    `$1\n\n> From the docs of igdb-kit, a typed client for the IGDB API. All pages: ${SITE}/llms.txt\n`,
-  );
+const signed = (
+  md: string,
+  from = `igdb-kit, a typed client for the IGDB API. All pages: ${SITE}/llms.txt`,
+) => abroad(md).replace(/^(# .+)\n/, `$1\n\n> From the docs of ${from}\n`);
 
 const cell = (t: string) => t.replace(/\s*\n\s*/g, " ").replace(/(?<!\\)\|/g, "\\|");
 
@@ -185,7 +186,27 @@ async function enumsText() {
   return `${ENUMS_INTRO}\n${(await enums()).map(one).join("\n\n")}\n`;
 }
 
-type Page = { path: string; text: () => Promise<string> };
+type Page = {
+  path: string;
+  text: () => Promise<string>;
+  /** Of an earlier version. */
+  older?: boolean;
+};
+
+/** The pages of the versions before this one. Each says where the others are, and where the latest docs tell the same. */
+async function olderPages(): Promise<Page[]> {
+  const all = await versions();
+  const [latest] = all as [Version];
+  const at = (page: string) => SITE + mdPath(page);
+  return (await olders()).flatMap((v) => {
+    const from = `igdb-kit ${v.minor}, an earlier version. All its pages: ${at(`${v.base}/guides`)} and ${at(`${v.base}/functions`)}.`;
+    return [...v.pages.values()].map((p) => {
+      const same = sameIn(latest, p.path, all);
+      const now = same ? `The same page in the latest docs: ${at(same)}` : `The latest docs: ${at("/")}`;
+      return { path: p.path, older: true, text: async () => signed(p.text, `${from} ${now}`) };
+    });
+  });
+}
 
 /** Every page that has a Markdown form, by its address on the site. */
 export async function markdownPages(): Promise<Page[]> {
@@ -207,6 +228,7 @@ export async function markdownPages(): Promise<Page[]> {
     page("/changelog", changelogText),
     page("/legal", () => legalText("legal")),
     page("/privacy", () => legalText("privacy")),
+    ...(await olderPages()),
   ];
 }
 
@@ -216,6 +238,7 @@ export async function llmsText() {
     (t) => `- [${t.title}](/functions/${t.slug}): ${t.lead.replace(/\.$/, "")}`,
   );
   const [main = "", files = ""] = (await packageFile("llms.txt")).split(/^(?=## Other files$)/m);
+  const before = (await versions()).filter((v) => v.base && !v.early);
   return abroad(`${main}## Functions
 
 - [Every function](/functions), by topic, with a line for each
@@ -229,7 +252,7 @@ ${topics.join("\n")}
 ${files.trimEnd()}
 - [openapi.json](/openapi.json): IGDB's API in OpenAPI 3.1, for Postman or a client generator
 - [llms-full.txt](/llms-full.txt): every guide in one file
-`);
+${before.map((v) => `- [The docs of igdb-kit ${v.minor}](${v.base}): for a project that stays on it\n`).join("")}`);
 }
 
 /** igdb.md: the package's own, with whole links. */

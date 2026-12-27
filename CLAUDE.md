@@ -17,6 +17,7 @@ nothing outside this repository is needed to work here.
 | `packages/igdb-kit/README.md` | What npm shows: links to the guides are the docs' full addresses (a test follows them) |
 | `.github/schema-update.md` | How to finish the weekly « Update IGDB schema » pull request |
 | `site/` | The docs site, https://igdb-kit.7ibo.dev: Next.js 16, Tailwind 4, Base UI. It goes out with each version ([CONTRIBUTING.md](CONTRIBUTING.md), Deploying it). Its guides are `packages/igdb-kit/docs` and its reference pages come from the library's schema; Try it calls IGDB through the library. Next.js changes between versions: read `site/node_modules/next/dist/docs` before using one of its APIs |
+| `site/older` | The docs of the versions before the latest, written by `bun run keep` ([CONTRIBUTING.md](CONTRIBUTING.md), Keeping a version's docs) |
 | `scripts/` | Repository scripts: GitHub releases from the changelog, commit and PR checks |
 
 Commands are in [CONTRIBUTING.md](CONTRIBUTING.md). Before a pull request:

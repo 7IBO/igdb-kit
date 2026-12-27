@@ -8,13 +8,18 @@ import { showLine } from "@/lib/show-line";
 import { Hub, Menu } from "./icons";
 import { KeyButton } from "./key";
 import { PageLink } from "./page-link";
+import { useReading } from "./reading";
 import { Search } from "./search";
 import { Sections } from "./sections";
 import { useArrival, useEntries } from "./use-address";
+import { Versions } from "./versions";
 
-export function TopBar({ version, items }: { version: string; items: Item[] }) {
+const NONE: Item[] = [];
+
+export function TopBar({ items }: { items: Item[] }) {
   const path = usePathname();
-  useEntries(path);
+  const { at } = useReading();
+  useEntries(path, at.base);
   useArrival(path);
   useEffect(() => {
     // A task later, every part of the page has run its effects too.
@@ -67,7 +72,7 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
     return () => window.removeEventListener("keydown", key);
   }, []);
   return (
-    <header className="top">
+    <header className="top" data-version={at.base}>
       <button
         type="button"
         className="icon-btn menu-btn"
@@ -89,20 +94,17 @@ export function TopBar({ version, items }: { version: string; items: Item[] }) {
           />,
           document.body,
         )}
-      <PageLink className="brand" href="/">
+      <PageLink className="brand" href={at.base || "/"}>
         igdb-kit
       </PageLink>
-      {/* One set of docs, the latest: the version leads to what it changed. It
-          becomes a menu with the second one, a line per minor and no more. */}
-      <PageLink className="ver" href="/changelog" aria-label={`v${version}, changelog`}>
-        v{version}
-      </PageLink>
+      <Versions path={path} />
       <Sections reference="/reference/games" />
       <span className="grow" />
       {/* Drawn on every page and shown by the styles where a table can be
           tried: the page of a wrong address does not know it at build. */}
       <KeyButton />
-      <Search items={items} onOpen={closeSide} />
+      {/* The pages of the latest docs come with every page; an earlier version's, with the rest of its index. */}
+      <Search base={at.base} items={at.base ? NONE : items} onOpen={closeSide} />
       <a className="icon-btn gh" href="https://github.com/7IBO/igdb-kit" aria-label="igdb-kit on GitHub">
         <Hub />
       </a>

@@ -8,8 +8,10 @@
  * site started: `bun run check [its address]`.
  */
 import { type Browser, chromium, type Page } from "playwright";
+import { olders } from "../lib/older";
 import { WAY } from "../lib/way";
 import { client } from "./check-client";
+import { addresses, versions } from "./check-versions";
 
 const SITE = process.argv[2] ?? "http://localhost:3000";
 const PHONE = { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true };
@@ -708,7 +710,7 @@ async function otherPages(browser: Browser, size: Size) {
   await page.waitForTimeout(1200);
   // Read at once: on a slow machine the page can come between two readings.
   const agree = (all: Element[], here: string) =>
-    (location.pathname === here) === all.some((e) => e.checkVisibility());
+    (location.pathname === here) === all.some((e) => e.getClientRects().length > 0);
   if (!(await title.evaluateAll(agree, path)))
     problems.push(`${path} ${at}: a page slow to come shows under the address of this one`);
 
@@ -782,8 +784,10 @@ async function unfold(browser: Browser, link: string, from: string) {
 }
 
 const map = await (await fetch(`${SITE}/sitemap.xml`)).text();
-const paths = [...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1] as string).pathname);
-if (!paths.length) throw new Error(`${SITE}/sitemap.xml lists no page`);
+const listed = [...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1] as string).pathname);
+if (!listed.length) throw new Error(`${SITE}/sitemap.xml lists no page`);
+// The docs of an earlier version are kept out of it.
+const paths = [...listed, ...(await olders()).flatMap((v) => [...v.pages.keys()])];
 // A session whose Playwright has another version than its browser gives the browser's path.
 const executablePath = process.env.CHROMIUM;
 const browser = await chromium.launch({ executablePath });
@@ -808,6 +812,10 @@ const walks = await Promise.allSettled([
   guide(browser),
   kept(browser),
   client(browser, SITE).then((found) => problems.push(...found)),
+  addresses(SITE).then((found) => problems.push(...found)),
+  ...[PHONE, SCREEN].map((size) =>
+    versions({ browser, site: SITE, size, look }).then((found) => problems.push(...found)),
+  ),
 ]);
 for (const w of walks) if (w.status === "rejected") problems.push(`a walk stopped: ${w.reason.stack}`);
 const folded: [link: string, from: string][] = [];

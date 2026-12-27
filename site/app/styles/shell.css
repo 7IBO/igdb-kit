@@ -30,12 +30,25 @@
 .top .ver {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   height: 32px;
   margin-left: -8px;
   padding: 0 8px;
+  border: 0;
   border-radius: 8px;
+  background: none;
   font-size: 12px;
+  /* One width for v0.14.0 and v0.13: the sections after it stay where they are from one to the other. */
+  min-width: 75px;
+  font-variant-numeric: tabular-nums;
   color: var(--tx3);
+}
+.top .ver[aria-expanded="true"] {
+  background: var(--s3);
+  color: var(--tx);
+}
+.top .ver[data-older] {
+  color: var(--warn);
 }
 @media (hover: hover) {
   .top .ver:hover {
@@ -315,6 +328,17 @@
 .as-md {
   display: inline-flex;
   flex: none;
+}
+/* Over a page of an earlier version: which one, and the way to the latest. */
+.older {
+  margin-bottom: 20px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--s1);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--tx2);
 }
 .crumbs.flat {
   margin: 0;

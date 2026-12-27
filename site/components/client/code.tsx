@@ -10,10 +10,10 @@ import { searchNote } from "@/lib/query";
 import { LANGUAGE, TOKEN } from "@/lib/way";
 import { HeavyNote, useWeight } from "./heavy";
 import { Check, Copy, Lines, Play } from "./icons";
-import { PageLink } from "./page-link";
 import { Seg } from "./seg";
 import { TABS, type Tab, useQ } from "./store";
 import { useTip } from "./tip";
+import { VersionLink } from "./version-link";
 
 const Code = ({ of, lang }: { of: string; lang: InkLang }) => (
   <pre className="code">
@@ -21,7 +21,9 @@ const Code = ({ of, lang }: { of: string; lang: InkLang }) => (
     <code dangerouslySetInnerHTML={{ __html: hanging(of, lang) }} />
   </pre>
 );
-const LinkTo = ({ to: { href, text } }: { to: typeof TOKEN }) => <PageLink href={href}>{text}</PageLink>;
+const LinkTo = ({ to: { href, text } }: { to: typeof TOKEN }) => (
+  <VersionLink href={href}>{text}</VersionLink>
+);
 
 export function CodePanel() {
   const { s, field, constOf, run: go, blocked, busy, tab, setTab, lastRun } = useQ();

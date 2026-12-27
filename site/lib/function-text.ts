@@ -1,6 +1,6 @@
 // The text of a page of functions, for the page itself and for its Markdown.
 import { code, list, split, told } from "../../packages/igdb-kit/scripts/functions/tsdoc";
-import { BOTH_WAYS, type Reading } from "./both-ways";
+import { BOTH_WAYS, type Pair, type Reading } from "./both-ways";
 import { escaped, folded, sentence } from "./details";
 import { callable, type Entry, keyOf, type Member, summary, topicModules } from "./functions";
 import { groupOf, topicOf } from "./topics";
@@ -313,4 +313,55 @@ export async function topicText(slug: string, forPage: boolean, taught = new Map
   const read = topic.read.flatMap((at) => taught.get(`/guides/${at}`) ?? []);
   const guides = read.length ? `\n\nIn the guides: ${list(read.map((g) => `[${g.title}](${g.href})`))}.` : "";
   return `# ${topic.title}\n\n${topic.lead}${imported}${guides}\n\n${parts.join("\n\n")}\n`;
+}
+
+/** The cells of a table's line, a bar in one written `\\|`. */
+const cells = (line: string) =>
+  line
+    .slice(1, -1)
+    .split(/(?<!\\)\|/)
+    .map((c) => c.trim().replace(/\\\|/g, "|"));
+const bare = (code: string) => code.replace(/^`|`$/g, "");
+/** A line of the table under an example: "`first_release_date` as a date", what it gives, and why. */
+const readingOf = (line: string) => {
+  const [first = "", gives = "", note = ""] = cells(line);
+  const [, of = "", as] = /^`([^`]+)`(?: (.+))?$/.exec(first) ?? [];
+  return { code: of, as, gives, note };
+};
+
+/**
+ * A page of functions kept as Markdown, drawn as today's: the call under a
+ * name, the lists of options and of keys, and under an example what its row
+ * says both ways. `pairs` holds those, by the name its code is given.
+ */
+export function asPage(md: string) {
+  const pairs = new Map<string, Pair>();
+  const text = md
+    .replace(
+      /^(## .+\n\n(?:From `.+`\.\n\n)?)```ts\n(.+)\n```$/gm,
+      (_, head: string, call: string) => head + PAGE.call(call),
+    )
+    .replace(/^\| ([A-Za-z]+) \|( Type \|)? \|\n\|[|-]+\|\n((?:\|.*\|\n?)+)/gm, (_, head, typed, lines) => {
+      const rows = lines.trim().split("\n").map(cells);
+      const of = rows.map(([name = "", ...rest]: string[]) => ({
+        name: bare(name),
+        type: typed ? bare(rest[0] ?? "") : "",
+        doc: rest.at(-1) ?? "",
+      }));
+      // Two lists under one function are each called by what they are passed as.
+      return `${PAGE.rows(head, of, of.length, /^[a-z]/.test(head))}\n`;
+    })
+    .replace(
+      /^```ts\n((?:(?!```)[\s\S])+)\n```\n\n\| (.+) \| Gives \| \|\n\|[|-]+\|\n(.+)\n(.+)$/gm,
+      (_, example: string, of: string, field: string, call: string) => {
+        const name = `pair-${pairs.size}`;
+        pairs.set(name, { of, field: readingOf(field), call: readingOf(call) });
+        return `\`\`\`ts ${name}\n${example}\n\`\`\``;
+      },
+    )
+    .replace(
+      /^\*\*Select its fields\*\* with `\.\.\.(\w+)/gm,
+      (line, name: string) => PAGE.anchor(name) + line,
+    );
+  return { text, pairs };
 }

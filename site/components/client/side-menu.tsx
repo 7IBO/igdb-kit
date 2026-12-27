@@ -5,6 +5,7 @@ import { DRAWER } from "@/lib/phone";
 import { showLine } from "@/lib/show-line";
 import { Clear } from "./clear";
 import { PageLink } from "./page-link";
+import { useReading } from "./reading";
 import { searchFor } from "./search";
 import { Sections } from "./sections";
 
@@ -26,6 +27,8 @@ const tops = new Map<string, number>();
  */
 export function SideMenu({ kind, parts }: { kind: string; parts: SidePart[] }) {
   const path = usePathname();
+  // The menus of the reference and of a wrong address are the latest docs': their lines lead to the version being read.
+  const { hrefOf } = useReading();
   const menu = useRef<HTMLElement>(null);
   const box = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
@@ -89,18 +92,21 @@ export function SideMenu({ kind, parts }: { kind: string; parts: SidePart[] }) {
 
   const kept = (links: SideLink[]) =>
     links.filter((l) => !word || `${l.label} ${l.also ?? ""}`.toLowerCase().includes(word));
-  const line = (l: SideLink, again?: boolean) => (
-    <PageLink
-      key={l.href}
-      href={l.href}
-      aria-current={l.href === path && !again ? "page" : undefined}
-      onNavigate={() => {
-        chosen.current = l.href;
-      }}
-    >
-      {l.label}
-    </PageLink>
-  );
+  const line = (l: SideLink, again?: boolean) => {
+    const href = hrefOf(l.href);
+    return (
+      <PageLink
+        key={l.href}
+        href={href}
+        aria-current={href === path && !again ? "page" : undefined}
+        onNavigate={() => {
+          chosen.current = href;
+        }}
+      >
+        {l.label}
+      </PageLink>
+    );
+  };
   const none = !parts.some((p) => !p.again && [p, ...(p.groups ?? [])].some((g) => kept(g.links).length));
   return (
     <aside className="side" aria-label="Pages" ref={menu} data-filtering={word ? "" : undefined}>
