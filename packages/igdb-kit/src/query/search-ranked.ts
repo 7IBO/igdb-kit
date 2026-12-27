@@ -5,20 +5,21 @@ import type { SearchHit } from "./search-all";
 import { byOtherNames, readIndex } from "./search-index";
 import type { SearchKind } from "./search-kinds";
 import {
+  type Answers,
+  answersTo,
+  beforeAnd,
   EXACT,
   holdsInOrder,
   holdsInOrderAnyAccent,
   holdsWords,
   isWord,
-  matcher,
   sent,
+  type Typed,
 } from "./search-words";
 
 /** The options of `searchAll()` once checked, with their defaults. */
-export interface Search {
+export interface Search extends Typed {
   term: string;
-  /** The words of the term, at least one. */
-  words: readonly string[];
   kinds: readonly SearchKind[];
   select: Partial<Record<SearchKind, readonly string[]>>;
   limit: number;
@@ -75,7 +76,7 @@ interface TitleRow {
 interface Kind {
   endpoint: Table;
   /** The rows to read, all of a small table when there is no filter. */
-  where?: (words: readonly string[]) => string;
+  where?: (words: readonly string[], and?: string) => string;
   /** The field to read the best known first by. */
   sort?: string;
   /** What is read to rank a row, beside its name. */
@@ -108,7 +109,7 @@ export const KINDS: Readonly<Record<SearchKind, Kind>> = {
   character: {
     endpoint: "characters",
     // IGDB takes no filter on the text of `akas`: the 240 characters that have some are all read.
-    where: (words) => `(${holdsWords(words)}) | akas != null`,
+    where: (words, and) => `(${holdsWords(words, and)}) | akas != null`,
     sort: "mug_shot",
     rankedBy: ["akas", "mug_shot", "games.total_rating_count"],
     // IGDB leaves most games of the best known out, and has a picture of them: 460 characters.
@@ -164,7 +165,7 @@ export async function ranked(
   execute: ExecuteOptions,
   index?: QueryOf<"search">,
 ): Promise<SearchHit[]> {
-  const { words, kinds, select, limit, where, whereOfRows, whereLeftOut, alternativeTitles } = search;
+  const { words, and, kinds, select, limit, where, whereOfRows, whereLeftOut, alternativeTitles } = search;
   const rowsRead = search.rows ?? MAX_LIMIT;
   const batch = { ...execute, batch: execute.batch ?? true };
   // Titles and IGDB's index can hold games that `where.game` refuses: the hits are read again with it.
@@ -177,11 +178,11 @@ export async function ranked(
     return [...new Set([...asked, ...KINDS[kind].rankedBy])];
   };
 
+  const before = beforeAnd(words);
+
   const found = new Map<string, Found>();
-  const answers = matcher(words, search.whole);
-  /** Keeps a row for one of its names, or for a better one. */
-  const keep = (kind: SearchKind, row: Row, name: string | undefined, penalty = 0, otherName?: string) => {
-    const worth = name === undefined ? undefined : answers(name);
+  /** Keeps a row for what one of its names is worth, or a better one. */
+  const keep = (kind: SearchKind, row: Row, worth: number | undefined, penalty = 0, otherName?: string) => {
     if (worth === undefined) return false;
     const key = `${kind} ${row.id}`;
     const score = Math.log(1 + KINDS[kind].fame(row)) + worth + penalty;
@@ -189,9 +190,13 @@ export async function ranked(
       found.set(key, { kind, row, score, exact: worth >= EXACT, otherName });
     return true;
   };
+  const comparisons = answersTo(search, search.whole);
   const add = (kind: SearchKind, row: Row, otherNames: readonly (string | undefined)[]) => {
-    const byName = keep(kind, row, row.name);
-    for (const name of otherNames) keep(kind, row, name, OTHER_NAME, byName ? undefined : name?.trim());
+    for (const answers of comparisons) {
+      const byName = keep(kind, row, answers(row.name));
+      for (const name of otherNames)
+        keep(kind, row, answers(name), OTHER_NAME, byName ? undefined : name?.trim());
+    }
   };
 
   const table = <T>(name: Table) => endpoints[name] as Query<Table, unknown> as Query<Table, T>;
@@ -213,7 +218,7 @@ export async function ranked(
           for (const row of rows) add(kind, row, otherNames?.(row) ?? []);
         };
       };
-      if (kind !== "game") return [rows(holds?.(words))];
+      if (kind !== "game") return [rows(holds?.(before, and))];
 
       const titles = async (from: Table, ...filters: string[]) => {
         const state = {
@@ -225,34 +230,37 @@ export async function ranked(
           for (const { name, game } of rows) if (game) add("game", game, [name]); // none on the title of a deleted game
         };
       };
+      // The words before an "and" can be in too many names: those that hold it are read apart.
+      const texts = before === words ? [words] : [before, words];
       return [
-        rows(holdsWords(words)),
+        ...texts.map((text) => rows(holdsWords(text, and))),
         // One word can be in more than 500 names, and the game it names past the best known of them.
         ...(words.length === 1 ? [rows(isWord(words[0] as string))] : []),
         ...(alternativeTitles
           ? [
-              titles("alternative_names", holdsInOrder(words)),
+              ...texts.map((text) => titles("alternative_names", holdsInOrder(text, and))),
               // Those of the games people know, that the others could hide.
               titles(
                 "alternative_names",
-                holdsInOrderAnyAccent(words),
+                holdsInOrderAnyAccent(before, and),
                 `game.total_rating_count >= ${KNOWN}`,
               ),
-              titles("game_localizations", holdsInOrderAnyAccent(words)),
+              titles("game_localizations", holdsInOrderAnyAccent(before, and)),
             ]
           : []),
       ];
     }),
   );
   for (const keepAll of reads) keepAll();
-  if (index && found.size === 0 && words.length > 1 && alternativeTitles) {
+  if (index && found.size === 0 && before.length > 1 && alternativeTitles) {
     // No name holds every word, but those of one game may together: "zelda botw".
-    const typed = { ...search, term: sent(words).join(" ") };
+    const answers = comparisons.at(-1) as Answers;
+    const typed = { ...search, term: sent(before).join(" ") };
     const rows = await readIndex(index, typed, fieldsOf, rowsRead, execute).catch(noIndex);
     for (const indexed of rows) {
       const { kind, row, name, otherNames = "" } = indexed;
       const others = byOtherNames(answers, indexed);
-      keep(kind, row, `${name} ${otherNames}`, others === undefined ? 0 : OTHER_NAME, others);
+      keep(kind, row, answers(`${name} ${otherNames}`), others === undefined ? 0 : OTHER_NAME, others);
     }
   }
 

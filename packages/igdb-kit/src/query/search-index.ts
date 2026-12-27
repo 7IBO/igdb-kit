@@ -4,7 +4,7 @@ import type { ExecuteOptions, Query } from "./query";
 import type { SearchHit } from "./search-all";
 import type { SearchKind } from "./search-kinds";
 import type { Row, Search } from "./search-ranked";
-import { matcher } from "./search-words";
+import { type Answers, beforeAnd, matcher } from "./search-words";
 
 type IndexRow = { id: number; name?: string; alternative_name?: string } & Partial<Record<SearchKind, Row>>;
 
@@ -47,10 +47,7 @@ export async function readIndex(
 }
 
 /** @internal The other names of a row that answer the term, when its name does not. */
-export const byOtherNames = (
-  answers: (name: string) => number | undefined,
-  { row, name, otherNames }: Indexed,
-): string | undefined =>
+export const byOtherNames = (answers: Answers, { row, name, otherNames }: Indexed): string | undefined =>
   answers(row.name ?? name) === undefined && otherNames !== undefined && answers(otherNames) !== undefined
     ? otherNames
     : undefined;
@@ -68,7 +65,7 @@ export async function inIGDBsOrder(
     );
   const fieldsOf = (kind: SearchKind) => ["name", ...(select[kind] ?? [])];
   const rows = await readIndex(endpoint, search, fieldsOf, limit, execute);
-  const answers = matcher(words);
+  const answers = matcher(beforeAnd(words));
   return rows.map((indexed) => {
     const { kind, row, name, otherNames } = indexed;
     return {

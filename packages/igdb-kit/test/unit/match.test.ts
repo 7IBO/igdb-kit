@@ -168,6 +168,8 @@ describe("games.match()", () => {
     expect(await igdb.games.match({ name: "Dark Souls III - Season Pass" })).toEqual([]);
     // Nobody is typing a store's title: its last letter is not the start of "Wild".
     expect(await igdb.games.match({ name: "The Witcher: W", minScore: 0 })).toEqual([]);
+    expect(await igdb.games.match({ name: "Sam an", minScore: 0 })).toEqual([]);
+    expect(calls.at(-1)?.body).not.toContain('&"');
     // Part of a title in another language.
     expect(summary(await igdb.games.match({ name: "Dziki Gon" }))).toEqual([
       { id: 8, score: 0.776, matched: "alternative_name", title: "Wiedźmin 3: Dziki Gon" },
