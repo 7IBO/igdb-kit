@@ -5,11 +5,13 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { markdownPages } from "./markdown";
 import { functionGroups, guideGroups, olderText } from "./md";
 import { type Older, olderParams, olders, readOlder, versions } from "./older";
 import { find } from "./search";
 import { olderEntries } from "./search-index";
-import { inVersion, type Version, versionOf } from "./versions";
+import { isFile } from "./site";
+import { inVersion, isShared, sameIn, type Version, versionOf } from "./versions";
 
 const out = await mkdtemp(path.join(tmpdir(), "docs-"));
 afterAll(() => rm(out, { recursive: true }));
@@ -22,6 +24,14 @@ async function today() {
 const kept = await olders();
 const every = [...kept, await today()];
 
+/** What a reader sees of a piece of HTML. */
+const plainOf = (html = "") =>
+  html
+    .replace(/<[^>]+>/g, "")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&amp;", "&");
 /** Its pages as HTML, and the parts of each that an address can lead to. */
 async function drawn(v: Older) {
   const pages = [...v.pages.values()].map(async (p) => [p.path, await olderText(v, p)] as const);
@@ -55,6 +65,8 @@ test("a function, an operator and a section of an earlier version are where its 
     expect(to.filter((href) => leads(v.base + href.replace(/^\/(?=#|$)/, "")))).toEqual([]);
     // IGDB's tables are the latest docs' alone. In the guides on the raw API, a word such as `genres` names one.
     expect(html.get(`${v.base}/guides/raw-api`)).toContain(' href="/reference/genres"');
+    // Named as a file, a page's Markdown stays one.
+    expect(html.get(`${v.base}/guides/mcp`)).toContain(` href="${v.base}/guides/releases.md"`);
   }
 });
 
@@ -75,13 +87,21 @@ test("a page of functions kept as Markdown gets its calls, its lists and what it
     const lists = count(md, /^\| \w+ \|(?: Type \|)? \|$/gm);
     expect(lists).toBeGreaterThan(80);
     expect(count(text, /<dl class="opts"/g)).toBe(lists);
+    // Two under one function are each called by what they are passed as.
+    const named = count(md, /^\| [a-z]\w* \|(?: Type \|)? \|$/gm);
+    expect(named).toBeGreaterThan(1);
+    expect(count(text, /<p class="opts-of">/g)).toBe(named);
     const typed = [...md.matchAll(/^\| \w+ \| Type \| \|\n.+\n((?:\|.+\n?)+)/gm)].map(
       ([, rows = ""]) => rows,
     );
     expect(count(text, /class="ty"/g)).toBe(count(typed.join(""), /^\| `[^`]+` \| `/gm));
-    const pairs = count(md, /^\| .+ \| Gives \| \|$/gm);
-    expect(pairs).toBeGreaterThan(8);
-    expect(count(text, /class="both"/g)).toBe(pairs);
+    // IGDB's field first, then the call.
+    const said = [...md.matchAll(/^\| .+ \| Gives \| \|\n.+\n\| `([^`]+)`.*\n\| `([^`]+)`/gm)];
+    expect(said.length).toBeGreaterThan(8);
+    const both = text.matchAll(/<div class="both">.*?<dt><code>(.*?)<\/code>.*?<dt><code>(.*?)<\/code>/gs);
+    expect([...both].map(([, field, call]) => [plainOf(field), plainOf(call)])).toEqual(
+      said.map(([, field, call]) => [field, call]),
+    );
     expect(text).not.toMatch(/<th\b[^>]*><\/th>/);
   }
 });
@@ -92,7 +112,7 @@ test("a command that installs or runs an earlier version names it", async () => 
       guideGroups(v.guides),
       functionGroups(v.functions.flatMap((g) => g.topics)),
     ]);
-    const lines = lists.flat().flatMap((g) => g.lines.map((l) => l.html));
+    const lines = lists.flat().flatMap((g) => g.lines.map((l) => plainOf(l.html)));
     const text = [...[...v.pages.values()].map((p) => p.text), ...lines].join("\n");
     expect(text).toContain(`npm install igdb-kit@${v.minor}`);
     expect(text).toContain(`"igdb-kit@${v.minor}", "mcp"`);
@@ -139,13 +159,38 @@ test("another version opens the page being read, or its first one when it has no
     ["/guides/queries", `${at}/guides/queries`],
     ["/functions/releases", `${at}/functions/releases`],
   ] as const) {
-    expect(inVersion(before, page, two)).toBe(there);
-    expect(inVersion(latest, there, two)).toBe(page);
+    for (const part of ["", "#a-part"]) {
+      expect(inVersion(before, page + part, two)).toBe(there + part);
+      expect(inVersion(latest, there + part, two)).toBe(page + part);
+    }
     expect([versionOf(page, two), versionOf(there, two)]).toEqual([latest, before]);
   }
-  for (const page of ["/reference/games", "/changelog", "/guides/compared"])
+  for (const page of ["/reference/games", "/changelog", "/guides/compared", "/guides/compared#a-part"])
     expect(inVersion(before, page, two)).toBe(at);
   expect(inVersion(latest, "/guides/compared", two)).toBe("/guides/compared");
+  expect(sameIn(before, "/guides/compared", two)).toBeUndefined();
   // An address that only starts like it is no page of that version.
   expect(versionOf(`${at}0/guides`, two)).toBe(latest);
+});
+
+test("the reference, the changelog and the legal pages are of no version: their reader stays on their own", async () => {
+  const all = await versions();
+  const paths = [...(await markdownPages()).map((p) => p.path), "/not-a-page"];
+  const reference = paths.filter((page) => page.startsWith("/reference"));
+  expect(paths.filter((page) => isShared(page, all))).toEqual([
+    ...reference,
+    "/changelog",
+    "/legal",
+    "/privacy",
+    "/not-a-page",
+  ]);
+  // An address says its version, even when no page is there.
+  for (const v of kept) expect(isShared(`${v.base}/not-a-page`, all)).toBe(false);
+});
+
+test("a link to a file is told from one to a page of a version, and from an address to write to", () => {
+  expect(
+    ["/igdb.md", "/v0.13/guides/queries.md#dates", "/openapi.json?v=1"].filter((x) => !isFile(x)),
+  ).toEqual([]);
+  expect(["/v0.13", "/v0.13/guides", "/guides#v0.13.0", "mailto:hello@7ibo.dev"].filter(isFile)).toEqual([]);
 });

@@ -23,16 +23,18 @@ export const versionOf = (path: string, all: Version[]) =>
 /** A page's address less its version. */
 export const pageOf = (path: string, all: Version[]) => path.slice(versionOf(path, all).base.length) || "/";
 
-/** Told once for every version: IGDB has one that is live. Who comes from a version's docs is still reading that one. */
-export const isShared = (path: string) => /^\/reference\b/.test(path);
+/** What a version tells for itself. IGDB's tables, which are live, the changelog and the legal pages are told once for all. */
+const isOwn = (page: string) => /^\/(?:$|guides\b|functions\b)/.test(page);
 
-/** The address of the same page in another version, when that one has it. */
-export function sameIn(to: Version, path: string, all: Version[]) {
+/** Of no version: who comes there from the docs of one is still reading that one. */
+export const isShared = (path: string, all: Version[]) => !versionOf(path, all).base && !isOwn(path);
+
+/** The address of the same page, and of the same part of it, in another version, when that one has the page. */
+export function sameIn(to: Version, address: string, all: Version[]) {
+  const [path = "", part = ""] = address.split(/(?=#)/);
   const page = pageOf(path, all);
-  // The reference, the changelog and the legal pages are the latest docs' alone.
-  const everywhere = /^\/(?:$|guides\b|functions\b)/.test(page);
-  if (everywhere ? to.lacks.includes(page) : to.base) return;
-  return page === "/" ? to.base || "/" : to.base + page;
+  if (isOwn(page) ? to.lacks.includes(page) : to.base) return;
+  return (page === "/" ? to.base || "/" : to.base + page) + part;
 }
 
 /** The same page in another version, or its first one when it has not got it. */

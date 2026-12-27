@@ -34,7 +34,11 @@ export function Versions({ path }: { path: string }) {
       </PageLink>
     );
   const { row, label } = { ...menu, ...(phone && sheet) };
-  const line = cn(row, "hover:bg-accent focus-visible:outline-solid focus-visible:-outline-offset-2");
+  // The page keeps 72 px clear at its top, and the first line is at 54: the focus it takes moved the page.
+  const line = cn(
+    row,
+    "-scroll-mt-5 hover:bg-accent focus-visible:outline-solid focus-visible:-outline-offset-2",
+  );
   const close = () => setOpen(false);
   const read = (v: Version) => {
     choose(v);
@@ -49,7 +53,7 @@ export function Versions({ path }: { path: string }) {
       <PopoverContent title="Version of the docs" className="w-48">
         <div className={phone ? "px-2 py-1" : "p-1"}>
           {offered.map((v) => {
-            const same = now.lost ? undefined : sameIn(v, path, all);
+            const same = now.lost ? undefined : v === at ? path : sameIn(v, path, all);
             return (
               <PageLink
                 key={v.minor}

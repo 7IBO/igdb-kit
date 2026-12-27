@@ -1,6 +1,7 @@
 import { sections } from "@/lib/md";
 import { Prose } from "./client/prose";
 import { FoldedToc, type Section, Toc } from "./client/toc";
+import { VersionProse } from "./client/version-link";
 import { PageTop } from "./page-top";
 
 /** A page of text: crumbs and its Markdown above it, its sections beside it. */
@@ -40,6 +41,8 @@ export function Doc({
     ...(lead && { lead }),
     ...(covers && { covers }),
   }));
+  // The changelog tells of the latest docs: its text leads there, whatever the version being read.
+  const Text = path.startsWith("/reference") ? VersionProse : Prose;
   return (
     <div className="doc">
       <div>
@@ -47,12 +50,12 @@ export function Doc({
         {note}
         {folds ? (
           <>
-            <Prose html={html.slice(0, cut)} />
+            <Text html={html.slice(0, cut)} />
             <FoldedToc label={tocLabel} of={lines} />
-            <Prose html={html.slice(cut)} />
+            <Text html={html.slice(cut)} />
           </>
         ) : (
-          <Prose html={html} />
+          <Text html={html} />
         )}
         {children}
         {foot}

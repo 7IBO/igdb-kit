@@ -1,7 +1,7 @@
-import type { Browser, Page } from "playwright";
+import type { Browser, Locator, Page } from "playwright";
 import { versions as offered, olders } from "../lib/older";
 import { mdPath } from "../lib/site";
-import { nameOf, pageOf, type Version } from "../lib/versions";
+import { isShared, nameOf, pageOf, sameIn, type Version } from "../lib/versions";
 
 type Check = {
   browser: Browser;
@@ -69,29 +69,37 @@ const frame = () => [
     document.querySelector(marked)?.getAttribute("href"),
   ),
 ];
+/** How the header shows the version: its colour, and where the sections start after it. */
+const header = () => ({
+  colour: getComputedStyle(document.querySelector(".top .ver") as Element).color,
+  sections: document.querySelector(".top nav")?.getBoundingClientRect().left,
+});
 
 /**
  * What is wrong between the docs of an earlier version and the latest. Its
- * reader stays on it: its search, the reference and a wrong address lead back
- * to its own pages. Once the header offers it, the menu opens each version on
- * the part being read, or on its first page when it has not got that page.
+ * reader stays on it: its search, a wrong address and the pages told once for
+ * every version lead back to its own. Once the header offers it, the menu opens
+ * each version on the part being read, or on its first page when it has not got
+ * that page.
  */
 export async function versions({ browser, site, size, look }: Check): Promise<string[]> {
   const problems: string[] = [];
   const all = await offered();
   const [latest, ...before] = all as [Version, ...Version[]];
   // The one kept before the next version is out is in no menu yet.
-  const older = before.find((v) => !v.early) ?? before[0];
+  const shown = all.filter((v) => !v.early);
+  const older = shown[1] ?? before[0];
   if (!older) return problems;
   const page = await browser.newPage({ ...size, reducedMotion: "reduce" });
-  const where = `the versions at ${size.viewport.width} px`;
-  page.on("pageerror", (e) => problems.push(`${where}: ${page.url()} throws ${e.message}`));
+  const wrong = (what: string) => problems.push(`the versions at ${size.viewport.width} px${what}`);
+  page.on("pageerror", (e) => wrong(`: ${page.url()} throws ${e.message}`));
   const opens = (address: string) => page.goto(site + address, { waitUntil: "networkidle" });
   /** Where a click leads, and that what stands around the page is of the version being read. */
   const arrives = async (how: string, to: string, at: Version) => {
     const [path = ""] = to.split("#");
-    const section = /^\/(functions|reference)\b/.exec(pageOf(path, all))?.[1] ?? "guides";
-    const own = section === "reference" ? "" : at.base;
+    const section = /^\/(functions|reference|changelog)\b/.exec(pageOf(path, all))?.[1] ?? "guides";
+    const own = isShared(path, all) ? "" : at.base;
+    // In the menu, the sections lead to the reference as a whole.
     const right = JSON.stringify([to, nameOf(at), at.base || "/", `${own}/${section}`, path]);
     let said = "";
     for (let n = 0; said !== right && n < 50; n++) {
@@ -99,13 +107,29 @@ export async function versions({ browser, site, size, look }: Check): Promise<st
       // From the page of a wrong address, Next.js loads the next one whole: there is no page for a moment.
       said = JSON.stringify(await page.evaluate(frame).catch(() => null));
     }
-    if (said !== right) problems.push(`${where}, ${how}: ${said}, not ${right}`);
+    if (said !== right) wrong(`, ${how}: ${said}, not ${right}`);
+  };
+  /** Presses where it stands: Playwright's own click first brings what is under the header to the middle of the page. */
+  const press = async (what: Locator) => {
+    let box = await what.boundingBox();
+    for (let n = 0, was = ""; n < 40 && was !== JSON.stringify(box); n++) {
+      was = JSON.stringify(box);
+      await page.waitForTimeout(50);
+      box = await what.boundingBox();
+    }
+    if (box) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   };
   /** One of the four sections: in the bar, or in the menu where it has no room for them. */
   const section = async (name: string) => {
     const menu = page.getByRole("button", { name: "Menu", exact: true });
     if (await menu.isVisible()) await menu.click();
     await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name }).click();
+  };
+  /** The reference, on its first page or on its first table: the header has room for the shorter way. */
+  const reference = async () => {
+    await section("API reference");
+    await page.waitForURL(`${site}/reference**`);
+    return new URL(page.url()).pathname;
   };
 
   const { base } = older;
@@ -115,34 +139,71 @@ export async function versions({ browser, site, size, look }: Check): Promise<st
   await page.locator(".dlg input").fill("releaseDate");
   await page.locator(`.dlg a[href="${base}${found}"]`).first().click();
   await arrives("its search", base + found, older);
+  const own = await page.evaluate(header);
   await page.locator(".older a").first().click();
   await arrives("its way to the latest", "/functions/releases", latest);
+  const now = await page.evaluate(header);
+  if (own.colour === now.colour) wrong(": its number has the colour of the latest's");
+  if (own.sections !== now.sections) wrong(`: the sections go from ${now.sections} to ${own.sections} px`);
 
   await opens(`${base}/guides/queries`);
-  await section("API reference");
-  await page.waitForURL(`${site}/reference**`);
-  await arrives("the reference", new URL(page.url()).pathname, older);
+  await arrives("the reference", await reference(), older);
+  for (const to of ["/reference/games", "/reference/enums"]) {
+    await page.locator(`.side a[href="${to}"]`).first().dispatchEvent("click");
+    await arrives(`its way to ${to}`, to, older);
+    const links = await page
+      .locator("main a")
+      .evaluateAll((of) => of.map((a) => a.getAttribute("href") ?? ""));
+    const out = links.find((href) => (sameIn(older, href, all) ?? href) !== href);
+    if (out) wrong(`: ${to} leads to the latest docs for ${out}`);
+  }
+  await section("Changelog");
+  await arrives("the changelog", "/changelog", older);
   await section("Functions");
-  await arrives("back from the reference", `${base}/functions`, older);
+  await arrives("back from the changelog", `${base}/functions`, older);
   await opens(`${base}/guides/migratin`);
   await page.locator(".lost li a").first().click();
   await arrives("a wrong address", `${base}/guides/migrating`, older);
 
-  if (await page.locator("button.ver").count())
-    for (const [from, name, to, at] of [
-      [base + found, "Latest", found, latest],
-      ["/guides/queries#filtering", nameOf(older), `${base}/guides/queries#filtering`, older],
-      ["/reference/games", nameOf(older), base, older],
-    ] as const) {
-      await opens(from);
-      await page.locator(".top .ver").click();
-      const menu = page.getByRole("dialog");
-      await menu.waitFor();
-      await look(page, `${where}, open`);
-      await menu.getByRole("link", { name }).click();
-      await menu.waitFor({ state: "detached" });
-      await arrives(`${name} from ${from}`, to, at);
-    }
+  const button = page.locator("button.ver");
+  const lines = [...shown.map((v) => `v${v.minor}${v.base ? "" : "Latest"}`), "Changelog"].join(", ");
+  const offers = (await button.count()) > 0;
+  if (offers !== shown.length > 1) wrong(`: the header ${offers ? "has a" : "has no"} menu for ${lines}`);
+  /** Chooses a version in the menu: nothing moves as it opens, nor when the page chosen is the one being read. */
+  const choose = async (name: string, to: string, at: Version) => {
+    const where = () => page.evaluate(() => ({ from: location.pathname + location.hash, top: scrollY }));
+    const { from, top } = await where();
+    await press(button);
+    // Open once it has the focus, which can move the page.
+    const menu = page.locator("[role=dialog]:focus-within");
+    await menu.waitFor();
+    const open = await where();
+    if (open.top !== top) wrong(`: the menu moves ${from} from ${top} to ${open.top} px`);
+    const has = (await menu.getByRole("link").allTextContents()).join(", ");
+    if (has !== lines) wrong(`: the menu has ${has}, not ${lines}`);
+    await look(page, `the versions at ${size.viewport.width} px, open`);
+    await press(menu.getByRole("link", { name }));
+    await menu.waitFor({ state: "detached" });
+    await arrives(`${name} from ${from}`, to, at);
+    if (to !== from) return;
+    await page.waitForTimeout(300);
+    const end = await where();
+    if (end.top !== top) wrong(`: ${name} moves ${from} from ${top} to ${end.top} px`);
+  };
+  if (offers && shown.length > 1) {
+    await opens(base + found);
+    await choose("Latest", found, latest);
+    await opens("/guides/queries#filtering");
+    await choose(nameOf(older), `${base}/guides/queries#filtering`, older);
+    await opens("/reference/games");
+    await choose(nameOf(older), base, older);
+    // Told once for both, the reference stays where it is.
+    const table = await reference();
+    await arrives("the reference", table, older);
+    await page.evaluate(() => scrollTo(0, 400));
+    await choose(nameOf(older), table, older);
+    await choose("Latest", table, latest);
+  }
   await page.close();
   return problems;
 }

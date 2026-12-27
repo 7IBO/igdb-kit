@@ -7,7 +7,7 @@ type Reading = {
   all: Version[];
   /** The version being read. */
   at: Version;
-  /** Reads another one, on a page that is for all of them. */
+  /** Reads another one, on a page that is told once for all. */
   choose: (version: Version) => void;
   /** The same page in the version being read, when it has it. */
   hrefOf: (href: string) => string;
@@ -16,14 +16,14 @@ const Context = createContext<Reading | null>(null);
 
 const never = () => () => {};
 /**
- * The version being read, for the header and the menus. The address says it,
- * except on the reference, which is one for all: its reader stays on the
- * version they came from, or a look at a table would take them out of it. It is
- * kept in memory: a page opened alone is on the latest.
+ * The version being read, for the header, the menus and the links of the
+ * reference. The address says it, except on the pages told once for all: their
+ * reader stays on the version they came from, or a look at a table would take
+ * them out of it. It is kept in memory: such a page opened alone is on the latest.
  */
 export function ReadingProvider({ all, children }: { all: Version[]; children: React.ReactNode }) {
   const path = usePathname();
-  const own = isShared(path) ? undefined : versionOf(path, all).base;
+  const own = isShared(path, all) ? undefined : versionOf(path, all).base;
   // A wrong address gets a page written at build, for no address: the header says there what was written, then its own.
   const said = useSyncExternalStore(
     never,

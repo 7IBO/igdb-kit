@@ -38,7 +38,8 @@
   border-radius: 8px;
   background: none;
   font-size: 12px;
-  /* The sections after it stay where they are from a version to another. */
+  /* One width for v0.14.0 and v0.13: the sections after it stay where they are from one to the other. */
+  min-width: 75px;
   font-variant-numeric: tabular-nums;
   color: var(--tx3);
 }

@@ -73,9 +73,10 @@ for (const page of all.filter((p) => kept(p.path))) {
   await writeFile(file, page.path === "/guides" ? listed(text) : text);
 }
 
+const commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 const index = {
   version: KIT.version,
-  commit: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+  commit,
   guides: grouped(await guides()).map((g) => ({
     label: g.label,
     pages: g.guides
@@ -102,4 +103,4 @@ const index = {
   names: Object.fromEntries(await functionPages()),
 };
 await writeFile(path.join(out, "index.json"), `${JSON.stringify(index, null, 2)}\n`);
-console.log(`${out}: the docs of ${KIT.version}`);
+console.log(`${out}: the docs of ${KIT.version}, as commit ${commit.slice(0, 7)} has them`);

@@ -1,6 +1,7 @@
 import { Breaks } from "@/components/breaks";
 import { PageLink } from "@/components/client/page-link";
 import type { EnumOf, Opening } from "@/components/client/store";
+import { VersionLink } from "@/components/client/version-link";
 import { LinkedFrom } from "@/components/linked-from";
 import { PageTop } from "@/components/page-top";
 import { Playground } from "@/components/playground";
@@ -91,9 +92,9 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
                 <ul>
                   {adds.slice(0, 4).map((a) => (
                     <li key={a.code}>
-                      <PageLink href={a.href ?? guideHref(a.guide)}>
+                      <VersionLink href={a.href ?? guideHref(a.guide)}>
                         <code className="mono">{a.code}</code>
-                      </PageLink>{" "}
+                      </VersionLink>{" "}
                       {a.text}
                     </li>
                   ))}
@@ -105,17 +106,17 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
                     {adds.slice(4).map((a, i) => (
                       <span key={a.code}>
                         {i ? ", " : ""}
-                        <PageLink href={a.href ?? guideHref(a.guide)} title={a.text}>
+                        <VersionLink href={a.href ?? guideHref(a.guide)} title={a.text}>
                           <code className="mono">{a.code}</code>
-                        </PageLink>
+                        </VersionLink>
                       </span>
                     ))}
                     .
                   </p>
                 )}
-                <PageLink className="adds-all" href="/guides/compared">
+                <VersionLink className="adds-all" href="/guides/compared">
                   igdb-kit, fetch and the other clients, side by side
-                </PageLink>
+                </VersionLink>
               </section>
             )
           }
@@ -142,7 +143,7 @@ export default async function Page({ params }: { params: Promise<{ endpoint: str
                     {read.map((x, i) => (
                       <span key={x.href}>
                         {i ? ", " : ""}
-                        <PageLink href={x.href}>{x.title}</PageLink>
+                        <VersionLink href={x.href}>{x.title}</VersionLink>
                       </span>
                     ))}
                   </span>
