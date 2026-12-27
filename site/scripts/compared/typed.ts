@@ -47,21 +47,25 @@ export const plainly = (name: string) =>
     .trim();
 
 /**
- * What most would write first, by its name in the table: IGDB's own search, the
- * most rated of its rows first. It runs like the codes of the page.
+ * What most would write first, by its name in the table: IGDB's own search. It
+ * runs like the codes of the page, and ranks its rows as they do.
  */
 export const OWN = {
-  name: "IGDB's own search",
-  code: `
-const search = async (typed) => {
+  name: "IGDB's search",
+  code: String.raw`
+async function search(typed) {
   const res = await fetch("https://api.igdb.com/v4/games", {
     method: "POST",
-    headers: { "Client-ID": process.env.TWITCH_CLIENT_ID, Authorization: "Bearer " + process.env.IGDB_TOKEN },
-    body: "search " + JSON.stringify(typed) + "; fields name, total_rating_count, cover.image_id; " +
-      "where version_parent = null & game_type = (0,8,9); limit 50;",
+    headers: {
+      "Client-ID": process.env.TWITCH_CLIENT_ID,
+      Authorization: "Bearer " + process.env.IGDB_TOKEN,
+    },
+    body: "search " + JSON.stringify(typed.trim()) + "; fields name, total_rating_count, cover.image_id; " +
+      "where version_parent = null & game_type = (0,8,9); limit 500;",
   });
-  const games = await res.json();
-  games.sort((a, b) => (b.total_rating_count ?? 0) - (a.total_rating_count ?? 0));
-  return games.slice(0, 8);
-};`,
+  const plain = (name = "") => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const rank = ({ name, total_rating_count = 0 }) =>
+    total_rating_count + (plain(name) === plain(typed) ? 1e6 : 0);
+  return (await res.json()).sort((a, b) => rank(b) - rank(a)).slice(0, 8);
+}`,
 };

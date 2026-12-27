@@ -31,7 +31,7 @@ export const rowsOf = (md: string) =>
 export type Range = [least: number, most: number];
 /** How many of all of them. */
 export type Share = [had: number, of: number];
-/** The names that give their game first, and the others with the first game of their list, none where it is empty. */
+/** The names that give their game first, and the others with the game that comes first, none in an empty list. */
 export type Typed = { first: Share; missed: Record<string, string | null> };
 /** What a code sent and gave, once run. */
 export type Measured = {
@@ -111,9 +111,9 @@ export function figures(runs: Record<string, Measured> = {}): string[][] {
       ...(refused && { Refused: range(refused) }),
       ...(covers && { Covers: range(covers) }),
       ...Object.fromEntries(calls.map((n, i) => [["First call", "Second call", "Two at once"][i], sent(n)])),
-      ...(short && { "First, typed short": short.first.join(" of ") }),
-      ...(whole && { "First, typed whole": whole.first.join(" of ") }),
-      ...(listed && { "In the list, while typing": percent(listed), "One search": seconds(ms, 2) }),
+      ...(short && { [`First, of ${short.first[1]} typed short`]: `${short.first[0]}` }),
+      ...(whole && { [`First, of ${whole.first[1]} typed whole`]: `${whole.first[0]}` }),
+      ...(listed && { "In the list, at each letter": percent(listed), "One search": seconds(ms, 2) }),
       ...(ids !== undefined && { "Ids to look up": `${ids}` }),
     };
   });

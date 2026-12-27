@@ -106,13 +106,17 @@ test("a search box is asked twenty short names letter by letter, and a hundred w
 
 test("the page says what the searches by hand miss, and what igdb-kit takes for it", () => {
   const { "igdb-kit": kit, fetch: filter, [OWN.name]: own } = box;
-  says(compared, `${OWN.name} takes whole words: \`porta\` gives it Porta Nubi.`);
+  says(compared, "IGDB's own `search` takes whole words: `porta` gives it Porta Nubi.");
   expect(own?.drawn?.find(({ typed }) => typed === "porta")?.name).toBe("Porta Nubi");
-  says(compared, "it keeps Portal 2 before Portal");
-  expect(filter?.short?.missed.portal).toBe("Portal 2");
-  says(compared, "it has nothing for `marvels spider man`");
-  expect(filter?.whole?.missed["marvels spider man"]).toBeNull();
+  says(compared, "it loses names typed without their apostrophe, or with their Roman numeral");
+  const lost = filter?.whole?.missed ?? {};
+  expect(Object.keys(lost).filter((name) => !/['’]|\b[IVX]+\b/.test(name))).toEqual([]);
+  says(compared, "it has nothing for `marvels spider man`, nor for `grand theft auto iii`");
+  for (const name of ["Marvel's Spider-Man", "Grand Theft Auto III"]) expect(lost[name]).toBeNull();
+  says(compared, "`searchAll()` has neither gap.");
   expect([kit?.short?.missed, kit?.whole?.missed]).toEqual([{}, {}]);
+  says(compared, "IGDB's own `search` found [the hundred](#a-search-as-you-type)");
+  expect(own?.whole?.missed).toEqual({});
   says(compared, "hence a tenth of a second more");
   expect(Math.round(((kit?.ms ?? 0) - (filter?.ms ?? 0)) / 100)).toBe(1);
 });
@@ -120,8 +124,8 @@ test("the page says what the searches by hand miss, and what igdb-kit takes for 
 test("the second figure draws the first game that each way lists at each letter", () => {
   const drawn = Object.entries(box).map(([way, { drawn = [] }]) => ({ way, drawn }));
   const [kit, filter, client, own] = drawn;
-  expect(client?.drawn).toEqual(filter?.drawn);
-  const lines = [kit, { ...filter, way: "fetch and igdb-api-node" }, own];
+  expect([filter?.drawn, client?.drawn]).toEqual([kit?.drawn, kit?.drawn]);
+  const lines = [{ ...kit, way: "igdb-kit, fetch and igdb-api-node" }, own];
   for (const has of [true, false]) {
     const [, ...lists] = figure("<!-- typing -->", () => has)?.split("<table") ?? [];
     expect(lists).toHaveLength(lines.length);
@@ -146,6 +150,15 @@ test("the second figure draws the first game that each way lists at each letter"
     expect.arrayContaining(drawn.flatMap((way) => way.drawn.flatMap(({ cover }) => cover ?? []))),
   );
   says(compared, "|\n\n<!-- typing -->\n");
+});
+
+test("IGDB's own search ranks its rows like the codes of the page", () => {
+  const ways = needs.find(({ need }) => need === "A search as you type")?.ways ?? [];
+  const ranks = (code = "") =>
+    /const plain = [\s\S]*? : 0\);\n/.exec(code.replaceAll(": Game) =>", ") =>"))?.[0];
+  const [, ...hand] = [...ways.map(({ code }) => code), OWN.code].map(ranks);
+  expect(hand[0]).toContain("plain(name) === plain(typed)");
+  expect(hand).toEqual([hand[0], hand[0], hand[0]]);
 });
 
 test("the first need takes the same time each way: no code adds a tenth of a second to IGDB's own", () => {

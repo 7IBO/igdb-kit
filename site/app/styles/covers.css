@@ -44,7 +44,7 @@
 /* What a search box lists first while a name is typed: a list for each way, a column for each step. */
 .typing {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(0, 280px));
   gap: 0 24px;
 }
 .typing figcaption {
@@ -77,8 +77,5 @@
 @media (max-width: 640px) {
   .shelf {
     grid-template-columns: repeat(10, 1fr);
-  }
-  .typing {
-    grid-template-columns: minmax(0, 280px);
   }
 }

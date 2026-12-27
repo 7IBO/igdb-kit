@@ -118,8 +118,8 @@ const games = await Promise.allSettled(ids.map(cover));
 | | Requests | Refused | Covers |
 |---|---|---|---|
 | **igdb-kit** | 1 | 0 | 20 |
-| **fetch** | 20 | 6 to 7 | 13 to 14 |
-| **igdb-api-node** | 20 | 6 to 7 | 13 to 14 |
+| **fetch** | 20 | 4 to 8 | 12 to 16 |
+| **igdb-api-node** | 20 | 4 to 8 | 12 to 16 |
 
 <!-- covers -->
 
@@ -167,10 +167,14 @@ async function search(typed: string) {
   });
   if (!res.ok) throw new Error(`IGDB answered ${res.status}`);
   const rows = (await res.json()) as { game: Game }[];
-  // A game has a row for each of its names. The best known first
-  const games = [...new Map(rows.map(({ game }) => [game.id, game])).values()];
-  games.sort((a, b) => (b.total_rating_count ?? 0) - (a.total_rating_count ?? 0));
-  return games.slice(0, 8);
+  // The name typed whole first, whatever its signs, then the best known
+  const plain = (name = "") => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const rank = ({ name, total_rating_count = 0 }: Game) =>
+    total_rating_count + (plain(name) === plain(typed) ? 1e6 : 0);
+  return rows
+    .map(({ game }) => game)
+    .sort((a, b) => rank(b) - rank(a))
+    .slice(0, 8);
 }
 ```
 
@@ -189,25 +193,29 @@ async function search(typed) {
     ])
     .limit(500)
     .request("/search");
-  // A game has a row for each of its names. The best known first
-  const games = [...new Map(data.map(({ game }) => [game.id, game])).values()];
-  games.sort((a, b) => (b.total_rating_count ?? 0) - (a.total_rating_count ?? 0));
-  return games.slice(0, 8);
+  // The name typed whole first, whatever its signs, then the best known
+  const plain = (name = "") => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const rank = ({ name, total_rating_count = 0 }) =>
+    total_rating_count + (plain(name) === plain(typed) ? 1e6 : 0);
+  return data
+    .map(({ game }) => game)
+    .sort((a, b) => rank(b) - rank(a))
+    .slice(0, 8);
 }
 ```
 
-Each search takes one request, whichever way. Typed short: twenty well-known games by the name people give them, such as "gta 5", at each letter from the third on. Typed whole: the hundred best known, in small letters, without accents or signs. The last line is IGDB's own `search`, in the place of the filter.
+Each search takes one request, whichever way. Twenty well-known games were typed by the short name people give them, such as "gta 5", letter by letter from the third. The hundred best known were typed whole, in small letters, without accents or signs. The last line is IGDB's own `search`, in the place of the filter.
 
-| | First, typed short | First, typed whole | In the list, while typing | One search |
+| | First, of 20 typed short | First, of 100 typed whole | In the list, at each letter | One search |
 |---|---|---|---|---|
-| **igdb-kit** | 20 of 20 | 100 of 100 | 100% | 0.27 s |
-| **fetch** | 17 of 20 | 86 of 100 | 100% | 0.17 s |
-| **igdb-api-node** | 17 of 20 | 86 of 100 | 100% | 0.17 s |
-| **IGDB's own search** | 17 of 20 | 92 of 100 | 39% | 0.17 s |
+| **igdb-kit** | 20 | 100 | 100% | 0.27 s |
+| **fetch** | 19 | 95 | 100% | 0.17 s |
+| **igdb-api-node** | 19 | 95 | 100% | 0.17 s |
+| **IGDB's search** | 19 | 100 | 40% | 0.17 s |
 
 <!-- typing -->
 
-IGDB's own search takes whole words: `porta` gives it Porta Nubi. The filter by hand follows each letter, but it keeps Portal 2 before Portal, and a sign left out can lose the game: it has nothing for `marvels spider man`. `searchAll()` puts the exact name first and does without the signs. It reads three tables in its one request, hence a tenth of a second more. Whichever way, [wait until the typing stops](finding-games.md#in-your-app): IGDB takes four requests a second for your whole app.
+IGDB's own `search` takes whole words: `porta` gives it Porta Nubi. The filter follows each letter, but it loses names typed without their apostrophe, or with their Roman numeral: it has nothing for `marvels spider man`, nor for `grand theft auto iii`. `searchAll()` has neither gap. It reads three tables in its one request, hence a tenth of a second more. Whichever way, [wait until the typing stops](finding-games.md#in-your-app): IGDB takes four requests a second for your whole app.
 
 ## The same list on every page
 
@@ -301,10 +309,10 @@ Five other clients of npm with a version since 2025, each used as its README sho
 |---|---|---|---|---|
 | igdb-kit | 0.14.0 | 10 of 13 | 20, with 1 request in 0.2 s | 52 KB |
 | [@liry24/igdb](https://www.npmjs.com/package/@liry24/igdb) | 4.5.2, Dec 2026 | 8 of 13 | 20, with 20 requests in 4.2 s | 8 KB |
-| [@phalcode/ts-igdb-client](https://www.npmjs.com/package/@phalcode/ts-igdb-client) | 1.0.31, Jun 2026 | 7 of 13 | 13 to 14, with 20 requests in 0.2 s | 74 KB |
+| [@phalcode/ts-igdb-client](https://www.npmjs.com/package/@phalcode/ts-igdb-client) | 1.0.31, Jun 2026 | 7 of 13 | 12 to 16, with 20 requests in 0.2 s | 74 KB |
 | [@api-wrappers/igdb-wrapper](https://www.npmjs.com/package/@api-wrappers/igdb-wrapper) | 1.1.1, Aug 2026 | 5 of 13 | 20, with 20 requests in 4.9 s | 10 KB |
-| [@carlosnc/igdb-sdk](https://www.npmjs.com/package/@carlosnc/igdb-sdk) | 0.1.1, May 2026 | 4 of 13 | 20, with 35 requests in 2.1 s | 3 KB |
-| [igdb-api-node](https://www.npmjs.com/package/igdb-api-node) | 6.0.5, Feb 2025 | 0 of 13 | 13 to 14, with 20 requests in 0.2 s | 85 KB |
+| [@carlosnc/igdb-sdk](https://www.npmjs.com/package/@carlosnc/igdb-sdk) | 0.1.1, May 2026 | 4 of 13 | 20, with 34 to 36 requests in 2.2 s | 3 KB |
+| [igdb-api-node](https://www.npmjs.com/package/igdb-api-node) | 6.0.5, Feb 2025 | 0 of 13 | 12 to 16, with 20 requests in 0.2 s | 85 KB |
 
 The two slowest keep to IGDB's four requests a second. Four of the five can also put several queries in one request, when you write it that way.
 
@@ -314,6 +322,7 @@ The two slowest keep to IGDB's four requests a second. Four of the five can also
 
 - **One or two queries that never change**: the same request and the same rows, in about the same time.
 - **All the ids at hand**: one query gives the twenty covers.
+- **Names sent whole**, on Enter: IGDB's own `search` found [the hundred](#a-search-as-you-type), once the exact name was put first by hand.
 - **Another language than JavaScript**: [The raw API](raw-api.md) has the requests to send.
 
 ## What it asks of you

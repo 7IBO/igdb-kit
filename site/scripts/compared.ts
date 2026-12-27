@@ -90,13 +90,15 @@ const typed = ids.map((id) => {
     throw new Error(`scripts/compared/typed.ts does not say what people type to find the game ${id}`);
   return { id, text, steps: stepsOf(text) };
 });
-/** The hundred best known, by their whole names. */
+/** The names of the hundred best known, each typed whole. */
 const best = await ask(
   "games",
   "fields name; where version_parent = null & game_type = (0,8,9); sort total_rating_count desc; limit 100;",
 );
-const wholeNames = ((await best.json()) as { name: string }[]).map(({ name }) => plainly(name));
-const texts = [...new Set([...typed.flatMap(({ steps }) => steps), ...stepsOf(DRAWN), ...wholeNames])];
+const hundred = ((await best.json()) as { name: string }[]).map(({ name }) => name);
+const texts = [
+  ...new Set([...typed.flatMap(({ steps }) => steps), ...stepsOf(DRAWN), ...hundred.map(plainly)]),
+];
 
 /** Whether the last run may have sent more than IGDB takes. */
 let burst = true;
@@ -275,10 +277,10 @@ async function covers(way: string, code: string) {
 /** Where a search box puts the games that people look for: `lists` is what it gives for each of the texts. */
 function placed(lists: Listed[][]): Pick<Measured, "short" | "whole" | "listed" | "drawn"> {
   const given = (text: string) => lists[texts.indexOf(text)] ?? [];
-  const first = (names: string[], right: (top: Listed, text: string, i: number) => boolean): Typed => {
-    const missed = names.flatMap((text, i) => {
-      const [top] = given(text);
-      return top && right(top, text, i) ? [] : [[text, top?.name ?? null]];
+  const first = (names: string[], right: (top: Listed, i: number) => boolean): Typed => {
+    const missed = names.flatMap((name, i) => {
+      const [top] = given(plainly(name));
+      return top && right(top, i) ? [] : [[name, top?.name ?? null]];
     });
     return { first: [names.length - missed.length, names.length], missed: Object.fromEntries(missed) };
   };
@@ -288,10 +290,10 @@ function placed(lists: Listed[][]): Pick<Measured, "short" | "whole" | "listed" 
   return {
     short: first(
       typed.map(({ text }) => text),
-      (top, _, i) => top.id === ids[i],
+      (top, i) => top.id === ids[i],
     ),
     // Two games can have one name, such as a remake and its first version.
-    whole: first(wholeNames, (top, text) => plainly(top.name ?? "") === text),
+    whole: first(hundred, (top, i) => plainly(top.name ?? "") === plainly(hundred[i] ?? "")),
     listed: [steps.filter(Boolean).length, steps.length],
     drawn: stepsOf(DRAWN).map((text) => {
       const [{ name, cover } = {} as Listed] = given(text);

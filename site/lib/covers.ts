@@ -6,9 +6,10 @@ import record from "../data/compared.json";
 import { escaped } from "./details";
 
 const { twenty, needs } = record;
+type Step = { typed: string; name?: string; cover?: string };
 /** The first game that each way lists while a name is typed. */
 const steps = Object.entries(needs["A search as you type"].runs).map(
-  ([way, { drawn }]) => [way, drawn as { typed: string; name?: string; cover?: string }[]] as const,
+  ([way, { drawn }]) => [way, drawn as Step[]] as const,
 );
 /** The covers that both figures draw, by the ids of their pictures. */
 export const PICTURES = [
@@ -33,17 +34,22 @@ function covers(has: typeof kept) {
   return `<figure class="covers">${shelves.join("")}<figcaption>One run of each code. igdb-kit put the twenty queries in one request. fetch and igdb-api-node each sent twenty at once. IGDB allows four a second and refuses some past that: the dashed frames. Covers from IGDB.com.</figcaption></figure>`;
 }
 
-/** What each way lists first at each step of a typing. Two ways that list the same share a line. */
+const named = new Intl.ListFormat("en-GB");
+/** What each way lists first at each step of a typing. Ways that list the same share a line. */
 function typing(has: typeof kept) {
-  const lines = Map.groupBy(steps, ([, drawn]) => JSON.stringify(drawn));
-  const lists = [...lines.values()].map((same) => {
-    const [[, drawn] = ["", []]] = same;
+  const lines = new Map<string, string[]>();
+  for (const [way, drawn] of steps) {
+    const key = JSON.stringify(drawn);
+    lines.set(key, [...(lines.get(key) ?? []), way]);
+  }
+  const lists = [...lines].map(([key, ways]) => {
+    const drawn: Step[] = JSON.parse(key);
     const typed = drawn.map((step) => `<th scope="col">${step.typed}</th>`);
     const first = drawn.map(({ name = "nothing", cover: id }) => {
       const said = escaped(name).replace(/"/g, "&quot;");
       return id ? cover(id, has(id), said) : `<span class="none">${said}</span>`;
     });
-    return `<table class="typed"><caption><b>${same.map(([way]) => way).join(" and ")}</b></caption><thead><tr>${typed.join("")}</tr></thead><tbody><tr>${first.map((game) => `<td>${game}</td>`).join("")}</tr></tbody></table>`;
+    return `<table class="typed"><caption><b>${named.format(ways)}</b></caption><thead><tr>${typed.join("")}</tr></thead><tbody><tr>${first.map((game) => `<td>${game}</td>`).join("")}</tr></tbody></table>`;
   });
   return `<figure class="covers typing">${lists.join("")}<figcaption>The first game of the list, from the third letter on. Covers from IGDB.com.</figcaption></figure>`;
 }
