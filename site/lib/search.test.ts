@@ -1,6 +1,7 @@
 // The search asked with the words a developer types, over the real pages: a
 // name comes before the texts that say it, and a phrase or a typo still finds.
 import { expect, test } from "bun:test";
+import kit from "../../packages/igdb-kit/package.json";
 import { find, type Item, SAID } from "./search";
 import { entries, pages } from "./search-index";
 
@@ -200,8 +201,23 @@ test("the questions of someone who arrives have their answer first", () => {
     ["the image is small", "imageUrl()"],
     ["description of a game", "games.summary"],
     ["webhook not received", "Webhooks"],
+    ["search box", "A search box"],
+    ["search as you type", "A search box"],
   ])
     expect([text, names(text)[0]]).toEqual([text, first]);
+});
+
+test("a part of igdb-kit seen in an import leads to the guide that tells of it", () => {
+  const parts = Object.keys(kit.exports).filter((part) => /^\.\/[a-z]\w*$/.test(part));
+  expect(parts.length).toBeGreaterThan(6);
+  for (const part of parts) {
+    const [first] = find(pool, `igdb-kit${part.slice(1)}`).list;
+    expect([part, first?.kind, first?.title === "Conventions"]).toEqual([
+      part,
+      expect.stringMatching(/^(Guide|Section|Start)$/),
+      false,
+    ]);
+  }
 });
 
 test("every answer written by hand is a title of the docs", () => {

@@ -12,17 +12,24 @@ import {
   type Ran,
   rowsOf,
 } from "../scripts/compared/tables.ts";
+import { DRAWN, OWN, plainly, stepsOf, TYPED } from "../scripts/compared/typed.ts";
 import { codeErrors } from "../scripts/guide-app.ts";
-import { COVERS, covers } from "./covers";
+import { figure, PICTURES } from "./covers";
 import { guideText } from "./guides";
 import { writtenWith } from "./ways";
 
-const [compared, typescript] = await Promise.all([guideText("compared"), guideText("typescript")]);
+const [compared, typescript, production] = (await Promise.all(
+  ["compared", "typescript", "production"].map((slug) => guideText(slug)),
+)) as [string, string, string];
 const needs = needsOf(compared);
 const { thirteen } = record;
 const ran = record as unknown as Ran;
 const WORDS = "none one two three four five six seven eight nine ten eleven".split(" ");
 const Words = (n: number) => WORDS[n]?.replace(/^./, (first) => first.toUpperCase());
+const sent = (n: number) => `${WORDS[n]} request${n > 1 ? "s" : ""}`;
+/** Whether a page has a sentence: a failure shows the sentence alone, not the page. */
+const says = (page: string, sentence: string) =>
+  expect([sentence, page.includes(sentence)]).toEqual([sentence, true]);
 
 test("the codes of the page are those that ran", () => {
   const codes = Object.entries(ran.needs).map(([need, { codes }]) => [need, codes]);
@@ -30,8 +37,8 @@ test("the codes of the page are those that ran", () => {
 });
 
 test("the table under each need holds what its codes sent and gave", () => {
-  for (const need of needs) expect(need.rows).toEqual(figures(need, ran.needs[need.need]?.runs ?? {}));
-  expect(compared).toContain(`Each code ran ${WORDS[ran.times]} times.`);
+  for (const need of needs) expect(need.rows).toEqual(figures(ran.needs[need.need]?.runs));
+  says(compared, `Each code ran ${WORDS[ran.times]} times.`);
 });
 
 test("the figure draws the covers of a run that the table counts", () => {
@@ -39,11 +46,11 @@ test("the figure draws the covers of a run that the table counts", () => {
   const { runs } = ran.needs["Twenty covers at once"] ?? { runs: {} };
   // As a build draws it with the pictures, then without them.
   const drawn = [true, false].map((has) =>
-    covers(() => has)
-      .split("<p>")
+    figure("<!-- covers -->", () => has)
+      ?.split("<p>")
       .slice(1),
   );
-  expect([ran.twenty.length, ...drawn.map(({ length }) => length)]).toEqual([20, ways.length, ways.length]);
+  expect([ran.twenty.length, ...drawn.map((all) => all?.length)]).toEqual([20, ways.length, ways.length]);
   const lost = new Set<string>();
   for (const [i, { name }] of ways.entries()) {
     const { covers: [least, most] = [0, 0], missing = [] } = runs[name] ?? {};
@@ -70,10 +77,75 @@ test("the figure draws the covers of a run that the table counts", () => {
   for (const { requests, refused: [least, most] = [0, 0], covers: came } of others)
     expect([requests, least > 0, came]).toEqual([[20, 20], true, [20 - most, 20 - least]]);
   const names = others.map(({ name }) => name).join(" and ");
-  expect(covers()).toContain(
-    `igdb-kit put the twenty queries in ${WORDS[few]} requests. ${names} each sent twenty at once.`,
+  says(
+    figure("<!-- covers -->") ?? "",
+    `igdb-kit put the twenty queries in ${sent(few)}. ${names} each sent twenty at once.`,
   );
-  expect(compared).toContain(`| ${rows.at(-1)?.join(" | ")} |\n\n${COVERS}\n`);
+  says(compared, `| ${rows.at(-1)?.join(" | ")} |\n\n<!-- covers -->\n`);
+});
+
+const box = ran.needs["A search as you type"]?.runs ?? {};
+test("a search box is asked twenty short names letter by letter, and a hundred whole ones", () => {
+  expect(ran.typed.filter((text) => !Object.values(TYPED).includes(text))).toEqual([]);
+  const steps = ran.typed.flatMap(stepsOf).length;
+  for (const [way, { requests, short, whole, listed }] of Object.entries(box)) {
+    expect([way, requests, listed?.[1]]).toEqual([way, [1, 1], steps]);
+    expect([way, short?.first[1], whole?.first[1]]).toEqual([way, 20, 100]);
+  }
+  says(compared, "Each search takes one request, whichever way.");
+  expect([stepsOf("red dead 2"), stepsOf("gta")]).toEqual([
+    ["red", "red d", "red de", "red dea", "red dead", "red dead 2"],
+    ["gta"],
+  ]);
+  expect(["Marvel's Spider-Man", "Pokémon Épée", "Uncharted 4: A Thief’s End"].map(plainly)).toEqual([
+    "marvels spider man",
+    "pokemon epee",
+    "uncharted 4 a thiefs end",
+  ]);
+});
+
+test("the page says what the searches by hand miss, and what igdb-kit takes for it", () => {
+  const { "igdb-kit": kit, fetch: filter, [OWN.name]: own } = box;
+  says(compared, `${OWN.name} takes whole words: \`porta\` gives it Porta Nubi.`);
+  expect(own?.drawn?.find(({ typed }) => typed === "porta")?.name).toBe("Porta Nubi");
+  says(compared, "it keeps Portal 2 before Portal");
+  expect(filter?.short?.missed.portal).toBe("Portal 2");
+  says(compared, "it has nothing for `marvels spider man`");
+  expect(filter?.whole?.missed["marvels spider man"]).toBeNull();
+  expect([kit?.short?.missed, kit?.whole?.missed]).toEqual([{}, {}]);
+  says(compared, "hence a tenth of a second more");
+  expect(Math.round(((kit?.ms ?? 0) - (filter?.ms ?? 0)) / 100)).toBe(1);
+});
+
+test("the second figure draws the first game that each way lists at each letter", () => {
+  const drawn = Object.entries(box).map(([way, { drawn = [] }]) => ({ way, drawn }));
+  const [kit, filter, client, own] = drawn;
+  expect(client?.drawn).toEqual(filter?.drawn);
+  const lines = [kit, { ...filter, way: "fetch and igdb-api-node" }, own];
+  for (const has of [true, false]) {
+    const [, ...lists] = figure("<!-- typing -->", () => has)?.split("<table") ?? [];
+    expect(lists).toHaveLength(lines.length);
+    for (const [i, line] of lines.entries()) {
+      const list = lists[i] ?? "";
+      says(list, `<caption><b>${line?.way}</b></caption>`);
+      expect([...list.matchAll(/<th scope="col">([^<]*)</g)].map(([, typed]) => typed)).toEqual(
+        stepsOf(DRAWN),
+      );
+      const cells = [...list.matchAll(/<td><span(?: class="(\w+)")?>(.*?)<\/span><\/td>/g)];
+      expect(cells.map(([, plain = "", inside = ""]) => [plain, inside])).toEqual(
+        (line?.drawn ?? []).map(({ name, cover }) => [
+          cover ? (has ? "" : "plain") : "none",
+          expect.stringContaining(
+            cover && has ? `src="/covers/${cover}.jpg" alt="${name}"` : (name ?? "nothing"),
+          ),
+        ]),
+      );
+    }
+  }
+  expect(PICTURES).toEqual(
+    expect.arrayContaining(drawn.flatMap((way) => way.drawn.flatMap(({ cover }) => cover ?? []))),
+  );
+  says(compared, "|\n\n<!-- typing -->\n");
 });
 
 test("the first need takes the same time each way: no code adds a tenth of a second to IGDB's own", () => {
@@ -90,7 +162,8 @@ test("the lines of a cache by hand are counted", () => {
   const [kit = "", fetch = ""] = needs.at(-1)?.ways.map(({ code }) => code) ?? [];
   const [asks = ""] = /^async function ask[\s\S]*?^}$/m.exec(fetch) ?? [];
   expect(linesOf(kit)).toBe(1);
-  expect(compared).toContain(
+  says(
+    compared,
     `One line with igdb-kit. With \`fetch\`, ${linesOf(fetch)}, of which ${linesOf(fetch) - linesOf(asks)} for the cache`,
   );
 });
@@ -103,10 +176,9 @@ test("the other packages stand as they ran, at their version", () => {
     marks,
   );
   expect(record.mistakes).toBe(markOf(MISTAKES));
-  expect(compared).toContain(`- **To load**: ${ran.packages["igdb-kit"]?.weight} KB compressed`);
   const slow = Object.values(ran.packages).filter(({ ms }) => ms > 3_900);
   for (const { requests, covers } of slow) expect([...requests, ...covers]).toEqual([20, 20, 20, 20]);
-  expect(compared).toContain(`The ${WORDS[slow.length]} slowest keep to IGDB's four requests a second.`);
+  says(compared, `The ${WORDS[slow.length]} slowest keep to IGDB's four requests a second.`);
 });
 
 test("the page says which of the other packages give every cover, and in how long", () => {
@@ -115,13 +187,24 @@ test("the page says which of the other packages give every cover, and in how lon
   const [least, most] = [Math.min, Math.max].map(
     (of) => WORDS[Math.round(of(...all.map(({ ms }) => ms)) / 1000)],
   );
-  expect(compared).toContain(
+  says(
+    compared,
     `${Words(all.length)} of the ${WORDS[Object.keys(others).length]} [other packages](#the-other-packages) give the twenty too, in ${least} to ${most} seconds: igdb-kit takes ${((kit?.ms ?? 0) / 1000).toFixed(1)}.`,
   );
 });
 
+test("the pages say what igdb-kit weighs", () => {
+  const { client, browser, imageUrl, game } = ran.loads;
+  says(
+    compared,
+    `- **To load**: ${ran.packages["igdb-kit"]?.weight} KB compressed, on your server. In a browser, the client of [\`igdb-kit/browser\`](production.md#from-the-browser) takes ${Math.round(browser)} KB to start, \`imageUrl()\` alone less than ${Math.ceil(imageUrl)} KB, and all the functions of [A game page](display.md) less than ${Math.ceil(game / 5) * 5} KB.`,
+  );
+  const [few, many] = [browser, client].map((size) => Math.round(size / 10) * 10);
+  says(production, `about ${few} KB compressed, instead of ${many}.`);
+});
+
 test("both pages say the day it was", () => {
-  for (const page of [compared, typescript]) expect(page).toContain(` on ${dayOf(ran)}.`);
+  for (const page of [compared, typescript]) says(page, ` on ${dayOf(ran)}.`);
 });
 
 test("a code by hand compiles in a server of Node.js too, where an answer is unknown", () => {
@@ -133,7 +216,7 @@ const igdb = createIGDB({ clientId: "", clientSecret: "" });
 const ids: number[] = [];
 export { and, GameType, Genre, ids, igdb, Platform };\n`;
   const files = new Map(codes.map((code, i) => [`${i}.ts`, open + code]));
-  expect(files.size).toBe(8);
+  expect(files.size).toBe(10);
   for (const browser of [true, false]) expect(codeErrors(files, { browser })).toEqual([]);
 }, 60_000);
 
@@ -167,30 +250,24 @@ test("the page counts them right", () => {
   const count = (of: (one: (typeof thirteen)[number]) => boolean) => thirteen.filter(of).length;
   const underlined = WORDS[count((m) => !!m.editor)];
   const stopped = WORDS[count((m) => !m.editor && !m.requests)];
-  expect(typescript).toContain(
-    `The editor underlines ${underlined} of them, and igdb-kit stops ${stopped} more`,
-  );
+  says(typescript, `The editor underlines ${underlined} of them, and igdb-kit stops ${stopped} more`);
   const silent = WORDS[count((m) => m.igdb.startsWith("200 "))];
-  expect(typescript).toContain(`${silent} get an answer without an error`);
-  // In JavaScript: IGDB refuses the first that leaves, and answers the two others.
+  says(typescript, `${silent} get an answer without an error`);
+  // In JavaScript: the one that leaves gets an empty list.
   const left = thirteen.filter((m) => m.requests);
-  expect(left.map((m) => [m.what, m.igdb.startsWith("200 ")])).toEqual([
-    ["a number written as a text", false],
-    ["the wrong operator on a list", true],
-    ["a wrong id", true],
-  ]);
+  expect(left.map((m) => [m.what, m.igdb])).toEqual([["a wrong id", "200 []"]]);
   const [stop, pass] = [count((m) => !m.requests && !!m.says), count((m) => !m.requests && !m.says)];
-  expect(typescript).toContain(
-    `${Words(stop)} of the thirteen stop there. ${Words(left.length)} still leave: `,
+  says(
+    typescript,
+    `${Words(stop)} of the thirteen stop there. One still leaves: an id that no platform has, which gets no game and no error. The last ${WORDS[pass]} show in the answer: `,
   );
-  expect(typescript).toContain(`The last ${WORDS[pass]} show in the answer: `);
 });
 
 test("a wrong field in JavaScript: igdb-kit says which before it asks, igdb-api-node after", () => {
   const [field, , replaced] = thirteen;
   expect([field?.requests, replaced?.requests, record.misspelled.requests]).toEqual([0, 0, 1]);
   for (const said of [field?.says, record.misspelled.says])
-    expect(compared).toContain(`\`${said?.replace(/: .*/, "")}\``);
+    says(compared, `\`${said?.replace(/: .*/, "")}\``);
   expect(record.misspelled.why).toBe("Invalid field name: 'naem'");
-  expect(typescript).toContain(`// ${replaced?.says}\n`);
+  for (const { says: said } of [field, replaced].filter((m) => !!m)) says(typescript, `// ${said}\n`);
 });

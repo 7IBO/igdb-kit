@@ -6,6 +6,8 @@ import path from "node:path";
 const { TWITCH_CLIENT_ID: clientId, TWITCH_CLIENT_SECRET: secret, ...rest } = process.env;
 /** This machine's own settings, a proxy or a certificate, and not the key: what npm takes. */
 export const settings = rest;
+/** igdb-kit as npm installs it: from npm, or from the package of a version to come, KIT=igdb-kit-1.2.3.tgz. */
+export const kitFrom = (npm: string) => (rest.KIT ? path.resolve(rest.KIT) : npm);
 /** What Node.js loads before the program: `--import`, and the relay's address in `RELAY`. */
 export const HOOK = path.join(import.meta.dir, "to-relay.ts");
 

@@ -1,6 +1,6 @@
 # igdb-kit, fetch and the other clients
 
-The same needs, written each way and run on IGDB on 25 December 2026. For one or two queries that never change, [`fetch` is enough](#when-fetch-is-enough).
+The same needs, written each way and run on IGDB on 27 December 2026. For one or two queries that never change, [`fetch` is enough](#when-fetch-is-enough).
 
 igdb-api-node is IGDB's own client for Node.js. igdb-kit is neither made nor endorsed by IGDB. The codes leave out the imports, the client that [Getting started](getting-started.md) creates, and [the token](raw-api.md#get-a-token) that the two others need.
 
@@ -117,13 +117,97 @@ const games = await Promise.allSettled(ids.map(cover));
 
 | | Requests | Refused | Covers |
 |---|---|---|---|
-| **igdb-kit** | 2 | 0 | 20 |
-| **fetch** | 20 | 5 to 8 | 12 to 15 |
-| **igdb-api-node** | 20 | 5 to 8 | 12 to 15 |
+| **igdb-kit** | 1 | 0 | 20 |
+| **fetch** | 20 | 6 to 7 | 13 to 14 |
+| **igdb-api-node** | 20 | 6 to 7 | 13 to 14 |
 
 <!-- covers -->
 
-igdb-kit puts the queries started together in one request, ten at a time. By hand, gather the twenty ids first and ask for them in one query. Each code ran three times. What IGDB refuses changes from one run to the next, not with the client: those that send twenty requests at once share one range. Three of the five [other packages](#the-other-packages) give the twenty too, in two to five seconds: igdb-kit takes 0.2.
+igdb-kit gathers the queries started together: these twenty left as one, for twenty ids. By hand, gather the ids first and ask for them in one query. Each code ran three times. What IGDB refuses changes from one run to the next, not with the client: those that send twenty requests at once share one range. Three of the five [other packages](#the-other-packages) give the twenty too, in two to five seconds: igdb-kit takes 0.2.
+
+## A search as you type
+
+People type "gta 5" or "red dead 2", and the list follows. A list of eight games:
+
+```ts
+// With igdb-kit
+const search = (typed: string) =>
+  igdb.searchAll(typed, {
+    kinds: ["game"],
+    limit: 8,
+    select: { game: ["cover.image_id"] },
+  });
+```
+
+```ts
+// With fetch
+type Game = {
+  id: number;
+  name?: string;
+  total_rating_count?: number;
+  cover?: { image_id?: string };
+};
+
+async function search(typed: string) {
+  // % stands for whatever is between two words
+  const text = `*${JSON.stringify(typed.trim().replaceAll(" ", "%"))}*`;
+  const res = await fetch("https://api.igdb.com/v4/search", {
+    method: "POST",
+    headers: {
+      "Client-ID": process.env.TWITCH_CLIENT_ID ?? "",
+      Authorization: `Bearer ${process.env.IGDB_TOKEN}`,
+    },
+    body: `
+      fields game.name, game.total_rating_count, game.cover.image_id;
+      where (name ~ ${text} | alternative_name ~ ${text})
+        & game.version_parent = null & game.game_type = (0,8,9)
+        & (game.total_rating_count > 0 | game.hypes > 0);
+      limit 500;
+    `,
+  });
+  if (!res.ok) throw new Error(`IGDB answered ${res.status}`);
+  const rows = (await res.json()) as { game: Game }[];
+  // A game has a row for each of its names. The best known first
+  const games = [...new Map(rows.map(({ game }) => [game.id, game])).values()];
+  games.sort((a, b) => (b.total_rating_count ?? 0) - (a.total_rating_count ?? 0));
+  return games.slice(0, 8);
+}
+```
+
+```js
+// With igdb-api-node
+async function search(typed) {
+  // % stands for whatever is between two words
+  const text = `*${JSON.stringify(typed.trim().replaceAll(" ", "%"))}*`;
+  const { data } = await igdb()
+    .fields(["game.name", "game.total_rating_count", "game.cover.image_id"])
+    .where([
+      `(name ~ ${text} | alternative_name ~ ${text})`,
+      "game.version_parent = null",
+      "game.game_type = (0,8,9)",
+      "(game.total_rating_count > 0 | game.hypes > 0)",
+    ])
+    .limit(500)
+    .request("/search");
+  // A game has a row for each of its names. The best known first
+  const games = [...new Map(data.map(({ game }) => [game.id, game])).values()];
+  games.sort((a, b) => (b.total_rating_count ?? 0) - (a.total_rating_count ?? 0));
+  return games.slice(0, 8);
+}
+```
+
+Each search takes one request, whichever way. Typed short: twenty well-known games by the name people give them, such as "gta 5", at each letter from the third on. Typed whole: the hundred best known, in small letters, without accents or signs. The last line is IGDB's own `search`, in the place of the filter.
+
+| | First, typed short | First, typed whole | In the list, while typing | One search |
+|---|---|---|---|---|
+| **igdb-kit** | 20 of 20 | 100 of 100 | 100% | 0.27 s |
+| **fetch** | 17 of 20 | 86 of 100 | 100% | 0.17 s |
+| **igdb-api-node** | 17 of 20 | 86 of 100 | 100% | 0.17 s |
+| **IGDB's own search** | 17 of 20 | 92 of 100 | 39% | 0.17 s |
+
+<!-- typing -->
+
+IGDB's own search takes whole words: `porta` gives it Porta Nubi. The filter by hand follows each letter, but it keeps Portal 2 before Portal, and a sign left out can lose the game: it has nothing for `marvels spider man`. `searchAll()` puts the exact name first and does without the signs. It reads three tables in its one request, hence a tenth of a second more. Whichever way, [wait until the typing stops](finding-games.md#in-your-app): IGDB takes four requests a second for your whole app.
 
 ## The same list on every page
 
@@ -131,7 +215,7 @@ IGDB keeps nothing between two calls: the list of genres, which hardly changes, 
 
 ```ts
 // With igdb-kit
-const genres = () => igdb.genres.select("name").limit(500).cache(86_400_000); // a day
+const genres = () => igdb.genres.select("name").limit(500).cache(); // for a day
 ```
 
 ```ts
@@ -189,7 +273,7 @@ One line with igdb-kit. With `fetch`, 23, of which 11 for the cache: it fits aro
 |---|---|---|---|
 | Rows | With the type of [the fields you select](queries.md#selecting-fields) | Without a type: you bring it, and nothing holds it to the query | The same, in `data` |
 | One game | The game, or `null` | A list with one row, or none | The same, in `data` |
-| A misspelled field | Your editor underlines it. In JavaScript, `Unknown field "naem" on Game`, and no request | Status 400, and why in the body | `Request failed with status code 400`, and why in its response |
+| A misspelled field | Your editor underlines it. In JavaScript, `Unknown field "naem" on Game. Did you mean "name"?`, and no request | Status 400, and why in the body | `Request failed with status code 400`, and why in its response |
 | Too many requests | They wait their turn. After a refusal they leave again, for 30 seconds | Status 429 | An error, with status 429 |
 
 ## What else igdb-kit does
@@ -199,7 +283,6 @@ One line with igdb-kit. With `fetch`, 23, of which 11 for the cache: it fits aro
 | A token | Ask Twitch, keep it two months, ask again after a 401 | Done, and shared by several servers [with Redis](production.md#several-servers) |
 | Data in the browser | A route of your server, since the key is secret | [`igdb-kit/proxy`](production.md#from-the-browser) |
 | Every row, past the first 500 | Page after page, each from the last id of the one before | [`iterate()`](queries.md#reading-results) |
-| A search box | Leave out the mods, put the known games first, and look in the titles of other languages | [`searchAll()`](finding-games.md#a-search-box) |
 | The games of a Steam library | A query on `external_games`, 500 ids at a time | [`findByExternalIds()`](finding-games.md#ids-from-a-store) |
 | A game from its title in a store | Take off “PS5 Version”, search, then compare the titles | [`match()`](finding-games.md#a-title-alone), with a score |
 | Its DLCs, editions and series | Two queries in one request, then a place for each game | [`family()`](linked-data.md#dlcs-editions-and-series) |
@@ -216,12 +299,12 @@ Five other clients of npm with a version since 2025, each used as its README sho
 
 | Package | Version | Mistakes seen | Twenty covers | Weight |
 |---|---|---|---|---|
-| igdb-kit | 0.13.1, Dec 2026 | 10 of 13 | 20, with 2 requests in 0.2 s | 37 KB |
+| igdb-kit | 0.14.0 | 10 of 13 | 20, with 1 request in 0.2 s | 52 KB |
 | [@liry24/igdb](https://www.npmjs.com/package/@liry24/igdb) | 4.5.2, Dec 2026 | 8 of 13 | 20, with 20 requests in 4.2 s | 8 KB |
-| [@phalcode/ts-igdb-client](https://www.npmjs.com/package/@phalcode/ts-igdb-client) | 1.0.31, Jun 2026 | 7 of 13 | 12 to 15, with 20 requests in 0.2 s | 74 KB |
+| [@phalcode/ts-igdb-client](https://www.npmjs.com/package/@phalcode/ts-igdb-client) | 1.0.31, Jun 2026 | 7 of 13 | 13 to 14, with 20 requests in 0.2 s | 74 KB |
 | [@api-wrappers/igdb-wrapper](https://www.npmjs.com/package/@api-wrappers/igdb-wrapper) | 1.1.1, Aug 2026 | 5 of 13 | 20, with 20 requests in 4.9 s | 10 KB |
-| [@carlosnc/igdb-sdk](https://www.npmjs.com/package/@carlosnc/igdb-sdk) | 0.1.1, May 2026 | 4 of 13 | 20, with 32 to 36 requests in 2.1 s | 3 KB |
-| [igdb-api-node](https://www.npmjs.com/package/igdb-api-node) | 6.0.5, Feb 2025 | 0 of 13 | 12 to 15, with 20 requests in 0.2 s | 85 KB |
+| [@carlosnc/igdb-sdk](https://www.npmjs.com/package/@carlosnc/igdb-sdk) | 0.1.1, May 2026 | 4 of 13 | 20, with 35 requests in 2.1 s | 3 KB |
+| [igdb-api-node](https://www.npmjs.com/package/igdb-api-node) | 6.0.5, Feb 2025 | 0 of 13 | 13 to 14, with 20 requests in 0.2 s | 85 KB |
 
 The two slowest keep to IGDB's four requests a second. Four of the five can also put several queries in one request, when you write it that way.
 
@@ -236,7 +319,7 @@ The two slowest keep to IGDB's four requests a second. Four of the five can also
 ## What it asks of you
 
 - **To install**: Node.js 20 or later, Bun or Cloudflare Workers. No other package comes with it, and its license is MIT.
-- **To load**: 37 KB compressed, on your server. In a browser, `imageUrl()` alone takes less than 1 KB, and all the functions of [A game page](display.md) less than 20 KB.
+- **To load**: 52 KB compressed, on your server. In a browser, the client of [`igdb-kit/browser`](production.md#from-the-browser) takes 30 KB to start, `imageUrl()` alone less than 1 KB, and all the functions of [A game page](display.md) less than 25 KB.
 - **To update**: igdb-kit is young, on npm since October 2026. Until its version 1.0, a new 0.x can change the API: the [changelog](https://igdb-kit.7ibo.dev/changelog) says how.
 - **To leave**: `toApicalypse()` gives the text of a query, for the raw API. Only replace a name given to `named()`, `developedBy()` or `publishedBy()` by its id: IGDB is slow to filter on a name. `igdb.raw()` does the reverse, and sends yours as it is.
 

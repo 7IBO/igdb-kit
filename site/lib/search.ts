@@ -131,6 +131,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["What it asks of you", "Terms"],
   ],
   [["chatgpt", "claude", "cursor", "copilot", "ai", "llm", "llms.txt", "agents.md"], ["With an AI"]],
+  [["igdb-kit/mcp"], ["In your own server", "With an AI"]],
   [["migrate", "migration"], ["Moving to igdb-kit"]],
   [["apicalypse", "query language", "query syntax"], ["Apicalypse"]],
   [
@@ -145,7 +146,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
   [["upgrade", "breaking changes", "release notes", "what's new", "versions"], ["Changelog"]],
   // Running
   [
-    ["cors", "browser", "frontend", "client side"],
+    ["cors", "browser", "frontend", "client side", "igdb-kit/browser", "igdb-kit/proxy"],
     ["From the browser", "igdbProxy()"],
   ],
   [["vercel"], ["Next.js", "Serverless"]],
@@ -160,7 +161,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
   ],
   [["deploy", "hosting", "production", "go live", "launch"], ["In production"]],
   [
-    ["redis", "several servers", "cluster"],
+    ["redis", "several servers", "cluster", "igdb-kit/redis"],
     ["Several servers", "redisLimiter()"],
   ],
   [["logs", "logging", "monitoring", "metrics", "alert"], ["What to watch"]],
@@ -189,9 +190,10 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["What was deleted", "removed()"],
   ],
   [
-    ["create table", "database schema", "columns", "prisma", "drizzle"],
+    ["create table", "database schema", "columns", "prisma", "drizzle", "igdb-kit/schema"],
     ["Create the tables", "endpointSchema()"],
   ],
+  [["igdb-kit/webhooks"], ["Webhooks"]],
   // Errors
   [
     ["400", "syntax error", "bad request"],
@@ -283,7 +285,15 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["Enums", "label()"],
   ],
   [
-    ["autocomplete", "search bar", "typeahead", "fuzzy search", "search by name", "exact name"],
+    [
+      "autocomplete",
+      "search bar",
+      "typeahead",
+      "search as you type",
+      "fuzzy search",
+      "search by name",
+      "exact name",
+    ],
     ["A search box", "searchAll()"],
   ],
   [
@@ -296,6 +306,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
   ],
   [["without dlc", "exclude dlc", "only games", "mods"], ["mainGames()"]],
   // Showing
+  [["igdb-kit/game"], ["A game page"]],
   [
     ["upcoming", "upcoming games", "new releases", "next releases", "coming soon", "new games", "calendar"],
     ["Release calendar", "releases()"],
@@ -337,7 +348,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["games.summary", "games.storyline"],
   ],
   [
-    ["translation", "translate", "i18n", "localization"],
+    ["translation", "translate", "i18n", "localization", "igdb-kit/i18n"],
     ["Languages", "label()", "localizedName()"],
   ],
   [

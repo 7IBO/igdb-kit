@@ -29,7 +29,7 @@ import {
   type Ran,
   written,
 } from "./frameworks/apps.ts";
-import { HOOK, openRelay, settings } from "./relay.ts";
+import { HOOK, kitFrom, openRelay, settings } from "./relay.ts";
 
 const GAME = { slug: "the-witcher-3-wild-hunt", name: "The Witcher 3: Wild Hunt" };
 /** Ten visitors who come together, each for another game. */
@@ -225,7 +225,7 @@ for (const [name, app] of Object.entries(APPS)) {
     writeFileSync(path.join(dir, file), text);
   }
   const quiet = "--ignore-scripts --no-audit --no-fund --loglevel=error";
-  await run(dir, `npm install ${quiet} igdb-kit ${app.packages.join(" ")}`, settings);
+  await run(dir, `npm install ${quiet} ${kitFrom("igdb-kit")} ${app.packages.join(" ")}`, settings);
   await run(dir, app.types, known(dir));
   await visit(app, dir, app.dev, {}, HERE, app.inBrowser?.port);
   if (app.build) {

@@ -1,0 +1,67 @@
+/**
+ * What someone types to find a game, by its id: small letters, no sign, and the
+ * short name that people give it. Those of the twenty games with the most
+ * ratings on IGDB, and of the next ones, which can join them.
+ */
+export const TYPED: Record<number, string> = {
+  1020: "gta 5",
+  1942: "witcher 3",
+  72: "portal 2",
+  472: "skyrim",
+  732: "gta san andreas",
+  71: "portal",
+  25076: "red dead 2",
+  19560: "god of war",
+  1009: "last of us",
+  233: "half life 2",
+  127: "assassins creed 2",
+  20: "bioshock",
+  733: "gta vice city",
+  7346: "breath of the wild",
+  231: "half life",
+  74: "mass effect 2",
+  501: "arkham city",
+  7331: "uncharted 4",
+  538: "bioshock infinite",
+  500: "arkham asylum",
+  434: "red dead redemption",
+  73: "mass effect",
+  11156: "horizon zero dawn",
+};
+
+/** The texts that a search box sees while one is typed, from the third letter. A space that ends one says nothing. */
+export const stepsOf = (typed: string) => [
+  ...new Set(Array.from({ length: typed.length - 2 }, (_, i) => typed.slice(0, i + 3).trimEnd())),
+];
+
+/** The one whose steps the page draws. */
+export const DRAWN = "portal";
+
+/** A name as it is typed whole: small letters, without its accents nor its signs. */
+export const plainly = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f'’]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/**
+ * What most would write first, by its name in the table: IGDB's own search, the
+ * most rated of its rows first. It runs like the codes of the page.
+ */
+export const OWN = {
+  name: "IGDB's own search",
+  code: `
+const search = async (typed) => {
+  const res = await fetch("https://api.igdb.com/v4/games", {
+    method: "POST",
+    headers: { "Client-ID": process.env.TWITCH_CLIENT_ID, Authorization: "Bearer " + process.env.IGDB_TOKEN },
+    body: "search " + JSON.stringify(typed) + "; fields name, total_rating_count, cover.image_id; " +
+      "where version_parent = null & game_type = (0,8,9); limit 50;",
+  });
+  const games = await res.json();
+  games.sort((a, b) => (b.total_rating_count ?? 0) - (a.total_rating_count ?? 0));
+  return games.slice(0, 8);
+};`,
+};

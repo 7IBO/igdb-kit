@@ -8,7 +8,7 @@ import tables from "../../packages/igdb-kit/codegen/reference-tables.json";
 import { functions } from "../../packages/igdb-kit/scripts/functions/read.ts";
 import { createLabels, en } from "../../packages/igdb-kit/src/i18n/index.ts";
 import { imageUrl } from "../../packages/igdb-kit/src/images.ts";
-import { twenty } from "../data/compared.json";
+import { PICTURES } from "../lib/covers.ts";
 import { ordered } from "../lib/order.ts";
 import { allEndpoints, USED } from "../lib/schema.ts";
 import { az, rowLabel } from "../lib/tables.ts";
@@ -99,7 +99,7 @@ await writeFile(`${pub}npm.json`, JSON.stringify(time));
 // without its picture full and plain: IGDB's pictures never stop a build.
 await mkdir(`${pub}covers`, { recursive: true });
 const plain = await Promise.all(
-  twenty.map(async (id) => {
+  PICTURES.map(async (id) => {
     const file = `${pub}covers/${id}.jpg`;
     if (existsSync(file)) return false;
     const picture = await fetch(imageUrl(id, "cover_small"), { signal: AbortSignal.timeout(5000) })
@@ -111,7 +111,7 @@ const plain = await Promise.all(
 );
 if (plain.includes(true))
   console.warn(
-    `${plain.filter(Boolean).length} of the ${twenty.length} covers are drawn without their picture`,
+    `${plain.filter(Boolean).length} of the ${PICTURES.length} covers are drawn without their picture`,
   );
 
 const fns = functions();

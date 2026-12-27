@@ -46,7 +46,7 @@ export const MISTAKES: { what: string; path: string; body: string; meant?: strin
 
 export const PACKAGES: Record<string, Package> = {
   "igdb-kit": {
-    version: "0.13.1",
+    version: "0.14.0",
     open: `import { and, createIGDB, GameType, Genre, Platform } from "igdb-kit";
 const igdb = createIGDB({ clientId: "relay", clientSecret: "relay" });`,
     rows: `const [game] = await igdb.games.select("name", "cover.image_id").limit(1);
