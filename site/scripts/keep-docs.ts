@@ -2,8 +2,8 @@
  * Keeps the docs of the version this checkout holds, for those who stay on it:
  * the text of each page, in Markdown, under older/<its minor>. The site draws
  * them as its own (lib/older.ts), so they follow its look, and nothing of this
- * version's code stays with them. `bun run keep` writes them, before the first
- * change that calls for a new minor (CONTRIBUTING.md, Keeping a version's docs).
+ * version's code stays with them. When to run it, and on which commit:
+ * CONTRIBUTING.md, Keeping a version's docs.
  */
 import { execFileSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";

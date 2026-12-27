@@ -42,8 +42,10 @@ export type Older = {
 
 export const minorOf = (version: string) => version.split(".").slice(0, 2).join(".");
 
-async function read(minor: string): Promise<Older> {
-  const index = JSON.parse(await readFile(path.join(OLDER, minor, "index.json"), "utf8")) as Index;
+/** The docs kept in a folder: older/0.13. */
+export async function readOlder(folder: string): Promise<Older> {
+  const index = JSON.parse(await readFile(path.join(folder, "index.json"), "utf8")) as Index;
+  const minor = minorOf(index.version);
   const base = `/v${minor}`;
   const at = <T extends { path: string }>(page: T) => ({
     ...page,
@@ -58,7 +60,7 @@ async function read(minor: string): Promise<Older> {
   const kept = new Set(own.map((p) => p.path));
   const pages = await Promise.all(
     own.map(async ({ path: page, title, lead }) => {
-      const file = await readFile(path.join(OLDER, minor, mdPath(page)), "utf8");
+      const file = await readFile(path.join(folder, mdPath(page)), "utf8");
       // A page that is not kept is the latest docs' alone: a link to it leads there.
       const text = file.replace(/\]\((\/[^)#\s]*)/g, (link, to) =>
         kept.has(to) ? `](${at({ path: to }).path}` : link,
@@ -90,7 +92,11 @@ let all: Promise<Older[]> | undefined;
 /** Every version kept, the last one first. */
 export function olders() {
   all ??= readdir(OLDER).then((found) =>
-    Promise.all(found.sort((a, b) => b.localeCompare(a, "en", { numeric: true })).map(read)),
+    Promise.all(
+      found
+        .sort((a, b) => b.localeCompare(a, "en", { numeric: true }))
+        .map((minor) => readOlder(path.join(OLDER, minor))),
+    ),
   );
   return all;
 }

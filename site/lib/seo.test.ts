@@ -59,7 +59,9 @@ test("every page has its share image beside it", () => {
   const app = `${import.meta.dir}/../app`;
   const beside = (name: string) =>
     [...new Glob(`**/${name}.tsx`).scanSync(app)].map((f) => f.replace(`${name}.tsx`, "")).sort();
-  expect(beside("opengraph-image")).toEqual(beside("page"));
+  // Those of an earlier version state none: they share the image of their folder.
+  const own = beside("page").filter((at) => !at.startsWith("[version]/"));
+  expect(beside("opengraph-image")).toEqual([...own, "[version]/"].sort());
 });
 
 test("every guide is described, and none that is gone", async () => {

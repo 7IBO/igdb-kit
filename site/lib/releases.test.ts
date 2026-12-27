@@ -4,7 +4,9 @@ import { expect, test } from "bun:test";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { changelog, changelogText } from "./changelog";
+import { minorOf, olders } from "./older";
 import { BROUGHT } from "./releases";
+import { KIT } from "./schema";
 
 /** The minor version that the pending changesets lead to, if one asks for it. */
 async function nextMinor() {
@@ -29,6 +31,15 @@ test("the changelog's menu says what each version brought, and its text which on
   const text = await changelogText();
   expect(text).toMatch(/^## 0\.8\.0 \((.+, )?breaking changes\)$/m);
   expect(text.replace(/`[^`]*`/g, "")).not.toMatch(/<\w/);
+});
+
+test("the docs of a version are kept as soon as a change calls for the next one", async () => {
+  const kept = (await olders()).map((v) => v.minor);
+  // Later they would tell of a version that nobody has: CONTRIBUTING.md, Keeping a version's docs.
+  if (await nextMinor()) expect(kept[0]).toBe(minorOf(KIT.version));
+  expect(new Set(kept).size).toBe(kept.length);
+  // The header offers the last ones alone.
+  expect(kept.length).toBeLessThan(4);
 });
 
 test("each change is a line that opens on its details, marked when it breaks code", async () => {

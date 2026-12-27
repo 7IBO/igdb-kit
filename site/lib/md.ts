@@ -291,14 +291,19 @@ export const guide = async (slug: string) =>
   render(await guideText(slug), { at: guidePath(slug), endpoints: ON_ENDPOINTS.includes(slug) });
 
 /** A page of an earlier version, as it was. Nothing runs in it: the answer would be the latest library's. */
-export const olderText = ({ names: pages }: Older, { path, text }: Pick<OlderPage, "path" | "text">) =>
-  render(asPage(text), {
+export async function olderText({ base, names, pages }: Older, { path, text }: OlderPage) {
+  const html = await render(asPage(text), {
     at: path,
-    pages,
+    pages: names,
     names: path.includes("/functions/"),
     example: () => undefined,
     endpoints: ON_ENDPOINTS.some((slug) => path.endsWith(`/${slug}`)),
   });
+  // Over a code, the renderer says where to get a token: that version's docs do too.
+  return html.replace(/ href="(\/[^"#]+)/g, (link, to) =>
+    pages.has(base + to) ? ` href="${base}${to}` : link,
+  );
+}
 
 /** One sentence of Markdown, for a line of a list. */
 export const inline = async (md: string, pages?: Map<string, string>) =>
