@@ -15,10 +15,10 @@ An assistant without your project reads them here:
 
 | Address | What it holds |
 |---|---|
-| [llms.txt](/llms.txt) | The rules to know first, ten common tasks, and where the guides, the functions and the endpoints are |
-| Any page, with `.md` after its address | The same page in Markdown, such as [guides/releases.md](/guides/releases) |
-| [llms-full.txt](/llms-full.txt) | Every guide in one file |
-| [functions.md](/functions) | Every function of igdb-kit in a line, by what it is for |
+| [llms.txt](/llms.txt) of the latest docs | The rules to know first, ten common tasks, and where the guides, the functions and the endpoints are |
+| Any page, with `.md` after its address | The same page in Markdown, such as [guides/releases.md](/guides/releases.md) |
+| [llms-full.txt](/llms-full.txt) of the latest docs | Every guide in one file |
+| [functions.md](/functions.md) | Every function of igdb-kit in a line, by what it is for |
 | [igdb.md](/igdb.md) | IGDB's API without igdb-kit: how to write a query, each endpoint with its fields, the ids of the fixed values |
 | [openapi.json](/openapi.json) | IGDB's API in OpenAPI 3.1, for Postman or a client generator |
 
@@ -26,12 +26,12 @@ An assistant without your project reads them here:
 
 ## To read IGDB: the MCP server
 
-`npx igdb-kit mcp` gives an assistant IGDB's data over [MCP](https://modelcontextprotocol.io), with your own Twitch key. It only reads.
+`npx igdb-kit@0.13 mcp` gives an assistant IGDB's data over [MCP](https://modelcontextprotocol.io), with your own Twitch key. It only reads.
 
 In Claude Code, `--scope user` makes it available in every project:
 
 ```sh
-claude mcp add igdb --scope user --env TWITCH_CLIENT_ID=… --env TWITCH_CLIENT_SECRET=… -- npx -y igdb-kit mcp
+claude mcp add igdb --scope user --env TWITCH_CLIENT_ID=… --env TWITCH_CLIENT_SECRET=… -- npx -y igdb-kit@0.13 mcp
 ```
 
 Claude Desktop (Settings, Developer, Edit Config), Cursor (`~/.cursor/mcp.json`) and most others take this block:
@@ -41,7 +41,7 @@ Claude Desktop (Settings, Developer, Edit Config), Cursor (`~/.cursor/mcp.json`)
   "mcpServers": {
     "igdb": {
       "command": "npx",
-      "args": ["-y", "igdb-kit", "mcp"],
+      "args": ["-y", "igdb-kit@0.13", "mcp"],
       "env": { "TWITCH_CLIENT_ID": "…", "TWITCH_CLIENT_SECRET": "…" }
     }
   }

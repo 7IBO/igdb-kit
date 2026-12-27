@@ -67,9 +67,10 @@ export function Search({ items, base, onOpen }: { items: Item[]; base: string; o
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [active, setActive] = useState(0);
-  // Null until the rest of the index is read, or once it could not be.
-  const [more, setMore] = useState<Item[] | null>(null);
-  const [lost, setLost] = useState(false);
+  // The rest of each version's index, by what its addresses start with: null once it could not be read.
+  const [read, setRead] = useState<Record<string, Item[] | null | undefined>>({});
+  const more = read[base];
+  const lost = more === null;
   const input = useRef<HTMLInputElement>(null);
   const phone = usePhone();
   const close = useCallback(() => {
@@ -91,8 +92,8 @@ export function Search({ items, base, onOpen }: { items: Item[]; base: string; o
     if (to?.pathname === location.pathname) setTimeout(() => toPart(to));
   };
   const load = useCallback(() => {
-    setLost(false);
-    indexOf(base).then((all) => (all ? setMore(all) : setLost(true)));
+    setRead((of) => (of[base] === null ? { ...of, [base]: undefined } : of));
+    indexOf(base).then((all) => setRead((of) => ({ ...of, [base]: all })));
   }, [base]);
   useEffect(() => {
     if (open) load();
@@ -224,7 +225,7 @@ export function Search({ items, base, onOpen }: { items: Item[]; base: string; o
                       Try again
                     </button>
                   </p>
-                ) : !more && marks.length ? (
+                ) : !more && (marks.length || !items.length) ? (
                   <p className="empty">Loading the functions, the fields and the values</p>
                 ) : held.length === 0 ? (
                   <p className="empty">

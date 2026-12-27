@@ -57,16 +57,19 @@ The page Frameworks gives the code of eight apps. `bun scripts/frameworks.ts`, i
 
 ### Keeping a version's docs
 
-Who stays on a version keeps its docs: the number in the header opens a menu, and those of 0.13 are under `/v0.13`. `site/older` holds the text of their guides and of their pages of functions, in Markdown, and the site draws them as its own: they follow its look, and nothing runs in them, since Try it has the latest igdb-kit. Search engines are told to leave them out. The reference is the latest docs' alone, because IGDB has one version, and so is the comparison with the other packages, whose figures are run again with each version.
+Who stays on a version keeps its docs: the number in the header opens a menu, and those of 0.13 are under `/v0.13`. `site/older` holds the text of their guides and of their pages of functions, in Markdown, and the site draws them as its own: they follow its look. They show igdb-kit's code alone, with every part open: no Try it, which runs the latest igdb-kit, no fetch or Apicalypse tab, no figure under `cache()`. Search engines are told to leave them out. The reference is the latest docs' alone, because IGDB has one version: whoever opens it from the docs of 0.13 goes back to those. So is the comparison with the other packages, whose figures are run again with each version.
 
-The first `minor` changeset after a release makes the docs online those of an earlier version, so its pull request keeps them: the site's tests ask for it. `GET /api/health` says the commit they were built from. In a checkout of that commit, once `bun install` has run in it and in its `site/`:
+The first `minor` or `major` changeset after a release makes the docs online those of an earlier version, so its pull request keeps them: the site's tests ask for it. `GET /api/health` says the commit they were built from:
 
 ```sh
-cd site
+git worktree add <folder> <that commit>
+cd <folder> && bun install && cd site && bun install
 bun run keep <your branch>/site/older   # writes 0.14/ there
 ```
 
-The header offers them once the next version is out; until then their pages have their address, and `check` reads them. It offers three earlier versions at most. When a fourth comes, the oldest goes: delete its folder, and add to `site/next.config.ts` a permanent redirect from its addresses to the same pages of the latest docs. A test names a link of theirs that a change of the latest docs breaks: correct it in `site/older`.
+`keep` refuses a checkout that holds changesets, whose docs tell of what is not out. In the commands that install or run igdb-kit, it writes the version.
+
+The header offers them once the next version is out; until then their pages have their address, and `check` reads them. It offers three earlier versions at most. When a fourth comes, the oldest goes: delete its folder, and add its number to `site/lib/retired.ts`, which leads its addresses to the same pages of the latest docs. A test names a link of theirs that a change of the latest docs breaks: correct it in `site/older`.
 
 ### Deploying it
 

@@ -5,7 +5,7 @@ IGDB is Twitch's video game database: almost 400,000 games with their dates, cov
 ## Install
 
 ```sh
-npm install igdb-kit
+npm install igdb-kit@0.13
 ```
 
 It has no dependency and runs on Node.js 20 or later, on Bun and on [Cloudflare Workers](/guides/frameworks#cloudflare-workers). You also need a key, which is free: the client id and secret of a Twitch application, since IGDB belongs to Twitch. [Get one](/guides/raw-api#get-a-key) in five minutes.

@@ -58,7 +58,7 @@ const answer = await mcp.handle({
 });
 ```
 
-`npx igdb-kit mcp` runs it over stdio.
+`npx igdb-kit@0.13 mcp` runs it over stdio.
 
 | Option | Type | |
 |---|---|---|

@@ -88,10 +88,9 @@ export async function Frame({
   older?: Older;
   children: React.ReactNode;
 }) {
-  const base = older?.base ?? "";
   return (
     <div className="lay">
-      <SideMenu kind={kind + base} base={base} parts={await partsOf(kind, older)} />
+      <SideMenu kind={kind + (older?.base ?? "")} parts={await partsOf(kind, older)} />
       <div className="page">
         {children}
         <footer className="foot">

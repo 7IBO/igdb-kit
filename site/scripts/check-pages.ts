@@ -11,7 +11,7 @@ import { type Browser, chromium, type Page } from "playwright";
 import { olders } from "../lib/older";
 import { WAY } from "../lib/way";
 import { client } from "./check-client";
-import { versions } from "./check-versions";
+import { addresses, versions } from "./check-versions";
 
 const SITE = process.argv[2] ?? "http://localhost:3000";
 const PHONE = { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true };
@@ -812,6 +812,7 @@ const walks = await Promise.allSettled([
   guide(browser),
   kept(browser),
   client(browser, SITE).then((found) => problems.push(...found)),
+  addresses(SITE).then((found) => problems.push(...found)),
   ...[PHONE, SCREEN].map((size) =>
     versions({ browser, site: SITE, size, look }).then((found) => problems.push(...found)),
   ),

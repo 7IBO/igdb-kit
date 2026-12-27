@@ -29,7 +29,7 @@ import { leadOf } from "./seo";
 import { article, singular } from "./singular";
 import { isFile, mdPath, SITE } from "./site";
 import { TOPICS } from "./topics";
-import { inVersion, type Version } from "./versions";
+import { sameIn, type Version } from "./versions";
 import { constants } from "./written";
 
 const GITHUB = "https://github.com/7IBO/igdb-kit/blob/main/packages/igdb-kit/";
@@ -63,8 +63,10 @@ const abroad = (md: string) =>
     .join("");
 
 /** Under each title, the way to the other pages: an assistant is often given one address alone. */
-const signed = (md: string, from = "igdb-kit, a typed client for the IGDB API.") =>
-  abroad(md).replace(/^(# .+)\n/, `$1\n\n> From the docs of ${from} All pages: ${SITE}/llms.txt\n`);
+const signed = (
+  md: string,
+  from = `igdb-kit, a typed client for the IGDB API. All pages: ${SITE}/llms.txt`,
+) => abroad(md).replace(/^(# .+)\n/, `$1\n\n> From the docs of ${from}\n`);
 
 const cell = (t: string) => t.replace(/\s*\n\s*/g, " ").replace(/(?<!\\)\|/g, "\\|");
 
@@ -191,21 +193,19 @@ type Page = {
   older?: boolean;
 };
 
-/** The pages of the versions before this one. Each says where the latest docs tell the same. */
+/** The pages of the versions before this one. Each says where the others are, and where the latest docs tell the same. */
 async function olderPages(): Promise<Page[]> {
   const all = await versions();
   const [latest] = all as [Version];
-  return (await olders()).flatMap((v) =>
-    [...v.pages.values()].map((p) => ({
-      path: p.path,
-      older: true,
-      text: async () =>
-        signed(
-          p.text,
-          `igdb-kit ${v.minor}, an earlier version. In the latest: ${SITE}${mdPath(inVersion(latest, p.path, all))}.`,
-        ),
-    })),
-  );
+  const at = (page: string) => SITE + mdPath(page);
+  return (await olders()).flatMap((v) => {
+    const from = `igdb-kit ${v.minor}, an earlier version. All its pages: ${at(`${v.base}/guides`)} and ${at(`${v.base}/functions`)}.`;
+    return [...v.pages.values()].map((p) => {
+      const same = sameIn(latest, p.path, all);
+      const now = same ? `The same page in the latest docs: ${at(same)}` : `The latest docs: ${at("/")}`;
+      return { path: p.path, older: true, text: async () => signed(p.text, `${from} ${now}`) };
+    });
+  });
 }
 
 /** Every page that has a Markdown form, by its address on the site. */
@@ -252,7 +252,7 @@ ${topics.join("\n")}
 ${files.trimEnd()}
 - [openapi.json](/openapi.json): IGDB's API in OpenAPI 3.1, for Postman or a client generator
 - [llms-full.txt](/llms-full.txt): every guide in one file
-${before.map((v) => `- [The docs of igdb-kit ${v.number}](${v.base}): for a project that stays on it\n`).join("")}`);
+${before.map((v) => `- [The docs of igdb-kit ${v.minor}](${v.base}): for a project that stays on it\n`).join("")}`);
 }
 
 /** igdb.md: the package's own, with whole links. */

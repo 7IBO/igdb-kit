@@ -9,7 +9,7 @@ import { answer, CHECKED_MS, docsKeyTaken, REFUSED_MS, runClient } from "./kit-c
 import { CACHED, KEPT } from "./ways";
 
 const env = { ...process.env };
-const NAMES = ["CLIENT_ID", "CLIENT_SECRET", "TWITCH_CLIENT_ID"];
+const NAMES = ["CLIENT_ID", "CLIENT_SECRET", "TWITCH_CLIENT_ID", "VERCEL_GIT_COMMIT_SHA"];
 /** The tokens asked of Twitch, whether it refuses the key, and how long IGDB takes to answer. */
 let tokens = 0;
 let refused = false;
@@ -230,8 +230,9 @@ test("a query too long, or that names too many values, is refused before it runs
   expect((await send("no query")).status).toBe(400);
 });
 
-test("a probe is told that Twitch refuses the docs key, and of nothing else", async () => {
+test("a probe is told that Twitch refuses the docs key, the commit online, and nothing else", async () => {
   let at = Date.now();
+  process.env.VERCEL_GIT_COMMIT_SHA = "60d5e30";
   /** Asked once what was told before is too old. */
   const next = () => {
     at += CHECKED_MS;
@@ -247,13 +248,15 @@ test("a probe is told that Twitch refuses the docs key, and of nothing else", as
   [status, refused] = [401, true];
   expect(await next()).toBe(false);
   const said = await health();
-  expect([said.status, await said.json()]).toEqual([503, { ok: false }]);
+  expect([said.status, await said.text()]).toEqual([503, '{"ok":false,"commit":"60d5e30"}']);
   // Asked again sooner than a good answer.
   [status, refused] = [200, false];
   expect(await docsKeyTaken(at + REFUSED_MS - 1)).toBe(false);
   at += REFUSED_MS;
   expect(await docsKeyTaken(at)).toBe(true);
-  expect((await health()).status).toBe(200);
+  // Our probe looks for the text "ok":true, as it is here.
+  const well = await health();
+  expect([well.status, await well.text()]).toEqual([200, '{"ok":true,"commit":"60d5e30"}']);
   delete process.env.CLIENT_ID;
   delete process.env.TWITCH_CLIENT_ID;
   expect(await next()).toBe(false);

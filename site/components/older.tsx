@@ -38,7 +38,7 @@ export async function OlderPage(at: At) {
     at.page.length > 1 || !section
       ? undefined
       : section === "guides"
-        ? await guideGroups(older.guides)
+        ? await guideGroups(older.guides, older.names)
         : await functionGroups(topics, older.names);
   const all = await versions();
   const [latest] = all as [Version];

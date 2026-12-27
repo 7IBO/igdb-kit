@@ -5,6 +5,7 @@ import { apart } from "@/lib/search";
 // What a wrong address gets: the closest pages to what was typed (a table
 // misspelt, a guide renamed), then the search.
 import { PageLink } from "./page-link";
+import { useReading } from "./reading";
 import { searchFor } from "./search";
 
 export function Lost({ pages }: { pages: { title: string; path: string }[] }) {
@@ -12,6 +13,7 @@ export function Lost({ pages }: { pages: { title: string; path: string }[] }) {
   // itself is known in the browser only, and read any sooner React threw the
   // whole page away to draw it again.
   const typed = usePathname() ?? "";
+  const { hrefOf } = useReading();
   const [path, setPath] = useState("");
   useEffect(() => setPath(typed), [typed]);
   const last = path.split("/").filter(Boolean).pop()?.toLowerCase() ?? "";
@@ -34,7 +36,7 @@ export function Lost({ pages }: { pages: { title: string; path: string }[] }) {
           <ul>
             {near.map((p) => (
               <li key={p.path}>
-                <PageLink href={`${p.path}`}>{p.title}</PageLink>
+                <PageLink href={hrefOf(p.path)}>{p.title}</PageLink>
               </li>
             ))}
           </ul>
@@ -44,7 +46,7 @@ export function Lost({ pages }: { pages: { title: string; path: string }[] }) {
         <button type="button" className="link-btn" onClick={() => searchFor(last.replace(/[-_]/g, " "))}>
           Search the docs{last && <> for “{last.replace(/[-_]/g, " ")}”</>}
         </button>
-        , or start from <PageLink href="/guides/queries">Queries</PageLink> or the{" "}
+        , or start from <PageLink href={hrefOf("/guides/queries")}>Queries</PageLink> or the{" "}
         <PageLink href="/reference">list of every endpoint</PageLink>.
       </p>
     </div>

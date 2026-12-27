@@ -46,6 +46,9 @@
   background: var(--s3);
   color: var(--tx);
 }
+.top .ver[data-older] {
+  color: var(--warn);
+}
 @media (hover: hover) {
   .top .ver:hover {
     background: var(--s3);

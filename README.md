@@ -108,7 +108,7 @@ game.genres?.map((genre) => label("genres", genre, "fr"));    // ["Jeu de rôle 
 
 ## Documentation
 
-On the web at [igdb-kit.7ibo.dev](https://igdb-kit.7ibo.dev), for the version on npm. The package holds the same guides in `docs/`, for the version you installed.
+On the web at [igdb-kit.7ibo.dev](https://igdb-kit.7ibo.dev), for the version on npm; its header leads to the docs of the ones before. The package holds the same guides in `docs/`, for the version you installed.
 
 | Page | Covers |
 |---|---|

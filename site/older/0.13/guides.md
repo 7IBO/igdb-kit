@@ -8,7 +8,7 @@
 - [Frameworks](/guides/frameworks): a page for a game in Nuxt, SvelteKit, Astro, React Router, Hono, Express, Cloudflare Workers and React with Vite: where the key goes, and the file that asks IGDB
 - [The raw API](/guides/raw-api): IGDB without igdb-kit, from the key to the errors, in any language
 - [Apicalypse](/guides/apicalypse): the language of IGDB's queries, its parts and its filters beside igdb-kit's
-- [With an AI](/guides/mcp): a line for `AGENTS.md`, the docs in Markdown, and `npx igdb-kit mcp`, IGDB's data for an assistant
+- [With an AI](/guides/mcp): a line for `AGENTS.md`, the docs in Markdown, and `npx igdb-kit@0.13 mcp`, IGDB's data for an assistant
 
 ## Build
 

@@ -3,6 +3,7 @@ import { exampleErrors } from "../../packages/igdb-kit/scripts/functions/example
 import { packageFile, slugOf } from "./guides";
 import { igdbText, llmsFullText, llmsText, markdownPages } from "./markdown";
 import { render } from "./md";
+import { olders } from "./older";
 import { mdPath, SITE } from "./site";
 
 const pages = await Promise.all(
@@ -21,11 +22,15 @@ const prose = (md: string) =>
   md.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, (c) => c.replace(/[[\]()]/g, "_"));
 const heads = (md: string) => new Set([...prose(md).matchAll(/^#+ (.+)$/gm)].map(([, h = ""]) => slugOf(h)));
 
-test("every page has its Markdown, under one title and the way to the others", () => {
+test("every page has its Markdown, under one title and the way to the others", async () => {
   expect(pages.length).toBeGreaterThan(125);
+  const before = await olders();
   for (const [at, md] of pages) {
     expect([at, prose(md).match(/^# /gm)?.length]).toEqual([at, 1]);
-    expect([at, md.includes(`${SITE}/llms.txt`)]).toEqual([at, true]);
+    // llms.txt lists the latest docs: a page of an earlier version leads to the lists of its own.
+    const own = before.find((v) => at.replace(/\.md$/, "/").startsWith(`${v.base}/`));
+    const others = own ? `${SITE}${own.base}/functions.md` : `${SITE}/llms.txt`;
+    expect([at, md.split("\n")[2]]).toEqual([at, expect.stringContaining(others)]);
   }
 });
 

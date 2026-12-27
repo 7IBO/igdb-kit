@@ -1,5 +1,5 @@
 import { Marked, type Token, type Tokens } from "marked";
-import { BOTH_WAYS } from "./both-ways";
+import { BOTH_WAYS, type Pair } from "./both-ways";
 import { breaks, inCode } from "./breaks";
 import { annotate, codeBlock, highlighter, inked, writtenBlock } from "./code-block";
 import { COVERS, covers } from "./covers";
@@ -96,6 +96,8 @@ type Rendering = {
   names?: boolean;
   /** The demo that runs an example. */
   example?: (code: string) => string | undefined;
+  /** What stands under an example, by the name after the language of its code. */
+  pairs?: ReadonlyMap<string, Pair>;
   /** Links the endpoints named by one word too: `platforms` is a field or an option in most texts. */
   endpoints?: boolean;
 };
@@ -103,7 +105,14 @@ type Rendering = {
 /** Markdown to HTML, code highlighted at build, links to other guides kept inside the site. */
 export async function render(
   md: string,
-  { at = "", pages: own, names = false, example = demoFor, endpoints = false }: Rendering = {},
+  {
+    at = "",
+    pages: own,
+    names = false,
+    example = demoFor,
+    pairs = BOTH_WAYS,
+    endpoints = false,
+  }: Rendering = {},
 ) {
   const h = await highlighter();
   const pages = own ?? (await functionPages());
@@ -148,7 +157,7 @@ export async function render(
       code({ text, lang = "", ways }: Codes) {
         if (ways) return writtenBlock(h, ways);
         const [language, name = ""] = lang.split(" ");
-        return codeBlock(h, text, language, example, BOTH_WAYS.get(name));
+        return codeBlock(h, text, language, example, pairs.get(name));
       },
       codespan({ text: raw, plain, defined, table: named, alone }: Code) {
         // Inline code is text: <img src> or QueryOf<"x"> must show, not render.
@@ -291,12 +300,15 @@ export const guide = async (slug: string) =>
   render(await guideText(slug), { at: guidePath(slug), endpoints: ON_ENDPOINTS.includes(slug) });
 
 /** A page of an earlier version, as it was. Nothing runs in it: the answer would be the latest library's. */
-export async function olderText({ base, names, pages }: Older, { path, text }: OlderPage) {
-  const html = await render(asPage(text), {
+export async function olderText({ base, names, pages }: Older, { path, text: md }: OlderPage) {
+  const functions = path.includes("/functions/");
+  const { text, pairs } = functions ? asPage(md) : { text: md, pairs: undefined };
+  const html = await render(text, {
     at: path,
     pages: names,
-    names: path.includes("/functions/"),
+    names: functions,
     example: () => undefined,
+    pairs,
     endpoints: ON_ENDPOINTS.some((slug) => path.endsWith(`/${slug}`)),
   });
   // Over a code, the renderer says where to get a token: that version's docs do too.
@@ -310,7 +322,10 @@ export const inline = async (md: string, pages?: Map<string, string>) =>
   (await render(md, { pages })).replace(/^<p>|<\/p>\s*$/g, "");
 
 /** The guides by what they help to do, each with what it holds. */
-export const guideGroups = (of: { label: string; guides: Pick<Guide, "path" | "title" | "lead">[] }[]) =>
+export const guideGroups = (
+  of: { label: string; guides: Pick<Guide, "path" | "title" | "lead">[] }[],
+  names?: Map<string, string>,
+) =>
   Promise.all(
     of.map(async (g) => ({
       id: slugOf(g.label),
@@ -320,7 +335,7 @@ export const guideGroups = (of: { label: string; guides: Pick<Guide, "path" | "t
           href: x.path,
           title: x.title,
           // After a colon in llms.txt, a sentence of its own here.
-          html: (await inline(x.lead)).replace(/^[a-z]/, (c) => c.toUpperCase()),
+          html: (await inline(x.lead, names)).replace(/^[a-z]/, (c) => c.toUpperCase()),
         })),
       ),
     })),

@@ -38,7 +38,7 @@
         {
           "path": "/guides/mcp",
           "title": "With an AI",
-          "lead": "a line for `AGENTS.md`, the docs in Markdown, and `npx igdb-kit mcp`, IGDB's data for an assistant"
+          "lead": "a line for `AGENTS.md`, the docs in Markdown, and `npx igdb-kit@0.13 mcp`, IGDB's data for an assistant"
         }
       ]
     },

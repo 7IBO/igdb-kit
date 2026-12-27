@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { NextConfig } from "next";
+import { leadsOn, RETIRED } from "./lib/retired";
 
 const root = path.resolve(import.meta.dirname, "..");
 
@@ -57,13 +58,15 @@ const config: NextConfig = {
   redirects: async () => [
     { source: "/guides/getting-started.md", destination: "/index.md", permanent: true },
     { source: "/guides/getting-started", destination: "/", permanent: true },
+    ...RETIRED.flatMap(leadsOn),
   ],
   rewrites: async () => ({
     beforeFiles: [
       { source: "/", has, destination: "/md/index" },
       { source: `/:section(${SECTIONS})`, has, destination: "/md/:section" },
       { source: `/:section(${SECTIONS})/:page([\\w-]+)`, has, destination: "/md/:section/:page" },
-      { source: `${OLDER}/:page*`, has, destination: "/md/:version/:page*" },
+      // An address that ends in .md is Markdown already: the rules after the files take it.
+      { source: `${OLDER}/:page([\\w-]+)*`, has, destination: "/md/:version/:page*" },
     ],
     // After the files: igdb.md is one of them.
     afterFiles: [

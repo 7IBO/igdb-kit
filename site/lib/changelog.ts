@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { folded, sentence } from "./details";
 import { render } from "./md";
+import { versions } from "./older";
 import { BROUGHT, CHANGELOG_FILE, releaseDates } from "./releases";
 
 const day = new Intl.DateTimeFormat("en-GB", {
@@ -17,12 +18,12 @@ const BREAKS = /\bBreaking(?: changes?)?(?:, in types only)?:/;
 async function read() {
   const raw = await readFile(CHANGELOG_FILE, "utf8");
   const dates = await releaseDates();
-  const versions = raw
+  const released = raw
     .split(/^## (?=\d)/m)
     .slice(1)
     .map((text) => ({ version: text.slice(0, text.search(/\s/)), breaks: BREAKS.test(text) }));
-  const minors = new Map<string, typeof versions>();
-  for (const x of versions) {
+  const minors = new Map<string, typeof released>();
+  for (const x of released) {
     const minor = x.version.split(".").slice(0, 2).join(".");
     minors.set(minor, [...(minors.get(minor) ?? []), x]);
   }
@@ -30,14 +31,24 @@ async function read() {
     const at = all.find((x) => x.breaks);
     return at ? [`[${minor}](#v${at.version})`] : [];
   });
+  // Under the last fix of each: who runs no script has no menu in the header.
+  const docs = new Map(
+    (await versions())
+      .filter((v) => v.base && !v.early)
+      .map((v) => [
+        minors.get(v.minor)?.[0]?.version,
+        `[The docs of ${v.minor}](${v.base}), for a project that stays on it.`,
+      ]),
+  );
   const intro = `Breaking changes came in ${new Intl.ListFormat("en-GB").format(broke)}. Before 1.0, they come in a minor version, never in a patch.`;
   return {
     // No ids of commits: they say nothing to a reader.
     text: raw
       .replace(/^# .+$/m, broke.length ? `# Changelog\n\n${intro}` : "# Changelog")
-      .replace(/^- [0-9a-f]{7}: /gm, "- "),
+      .replace(/^- [0-9a-f]{7}: /gm, "- ")
+      .replace(/^## (\d+\.\d+\.\d+)$/gm, (title, v) => [title, docs.get(v)].filter(Boolean).join("\n\n")),
     dateOf: (version: string) => dates[version] && day.format(new Date(dates[version])),
-    breaks: new Set(versions.filter((x) => x.breaks).map((x) => x.version)),
+    breaks: new Set(released.filter((x) => x.breaks).map((x) => x.version)),
     minors,
   };
 }

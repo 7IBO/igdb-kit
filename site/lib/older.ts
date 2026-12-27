@@ -63,7 +63,7 @@ export async function readOlder(folder: string): Promise<Older> {
       const file = await readFile(path.join(folder, mdPath(page)), "utf8");
       // A page that is not kept is the latest docs' alone: a link to it leads there.
       const text = file.replace(/\]\((\/[^)#\s]*)/g, (link, to) =>
-        kept.has(to) ? `](${at({ path: to }).path}` : link,
+        kept.has(to.replace(/\.md$/, "")) ? `](${at({ path: to }).path}` : link,
       );
       return at({ path: page, title, lead, text });
     }),
@@ -88,15 +88,14 @@ export async function readOlder(folder: string): Promise<Older> {
   };
 }
 
+/** Orders versions: 0.13, then 0.9. */
+export const newestFirst = (a: string, b: string) => b.localeCompare(a, "en", { numeric: true });
+
 let all: Promise<Older[]> | undefined;
 /** Every version kept, the last one first. */
 export function olders() {
   all ??= readdir(OLDER).then((found) =>
-    Promise.all(
-      found
-        .sort((a, b) => b.localeCompare(a, "en", { numeric: true }))
-        .map((minor) => readOlder(path.join(OLDER, minor))),
-    ),
+    Promise.all(found.sort(newestFirst).map((minor) => readOlder(path.join(OLDER, minor)))),
   );
   return all;
 }
@@ -129,10 +128,12 @@ export async function versions(): Promise<Version[]> {
   ];
   const has = [latest, ...before.map((v) => [...v.pages.keys()].map((p) => p.slice(v.base.length) || "/"))];
   const every = [...new Set(has.flat())];
-  return [{ version: KIT.version, minor: "", base: "" }, ...before].map(({ version, minor, base }, i) => ({
+  const now = minorOf(KIT.version);
+  return [{ version: KIT.version, minor: now, base: "" }, ...before].map(({ version, minor, base }, i) => ({
     number: version,
+    minor,
     base,
     lacks: every.filter((page) => !has[i]?.includes(page)),
-    ...(minor === minorOf(KIT.version) && { early: true }),
+    ...(base !== "" && minor === now && { early: true }),
   }));
 }
