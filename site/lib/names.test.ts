@@ -253,7 +253,7 @@ test("the games and the series that hold a text inside a word come after those o
   const ask = async (text: string) =>
     (await names(`endpoint=collections&like=${text}`, relationalFake({ collections, games }))).rows;
   expect(idsOf(await ask("vania"))).toEqual([4, 1]);
-  // The search leaves out "and", and takes "an" for another word.
+  // "jak-an" is in the address of the others too.
   const jak = await ask("jak an");
   expect([jak.length, jak[0]]).toEqual([MOST_NAMES, { id: 3, name: "Jak and Daxter" }]);
 });

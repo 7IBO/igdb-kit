@@ -5,6 +5,7 @@ import type { SearchHit } from "./search-all";
 import { byOtherNames, readIndex } from "./search-index";
 import type { SearchKind } from "./search-kinds";
 import {
+  beforeAnd,
   EXACT,
   holdsInOrder,
   holdsInOrderAnyAccent,
@@ -75,7 +76,7 @@ interface TitleRow {
 interface Kind {
   endpoint: Table;
   /** The rows to read, all of a small table when there is no filter. */
-  where?: (words: readonly string[]) => string;
+  where?: (words: readonly string[], whole?: boolean) => string;
   /** The field to read the best known first by. */
   sort?: string;
   /** What is read to rank a row, beside its name. */
@@ -108,7 +109,7 @@ export const KINDS: Readonly<Record<SearchKind, Kind>> = {
   character: {
     endpoint: "characters",
     // IGDB takes no filter on the text of `akas`: the 240 characters that have some are all read.
-    where: (words) => `(${holdsWords(words)}) | akas != null`,
+    where: (words, whole) => `(${holdsWords(words, whole)}) | akas != null`,
     sort: "mug_shot",
     rankedBy: ["akas", "mug_shot", "games.total_rating_count"],
     // IGDB leaves most games of the best known out, and has a picture of them: 460 characters.
@@ -164,7 +165,7 @@ export async function ranked(
   execute: ExecuteOptions,
   index?: QueryOf<"search">,
 ): Promise<SearchHit[]> {
-  const { words, kinds, select, limit, where, whereOfRows, whereLeftOut, alternativeTitles } = search;
+  const { words, whole, kinds, select, limit, where, whereOfRows, whereLeftOut, alternativeTitles } = search;
   const rowsRead = search.rows ?? MAX_LIMIT;
   const batch = { ...execute, batch: execute.batch ?? true };
   // Titles and IGDB's index can hold games that `where.game` refuses: the hits are read again with it.
@@ -177,8 +178,10 @@ export async function ranked(
     return [...new Set([...asked, ...KINDS[kind].rankedBy])];
   };
 
+  const before = beforeAnd(words);
+
   const found = new Map<string, Found>();
-  const answers = matcher(words, search.whole);
+  const answers = matcher(words, whole);
   /** Keeps a row for one of its names, or for a better one. */
   const keep = (kind: SearchKind, row: Row, name: string | undefined, penalty = 0, otherName?: string) => {
     const worth = name === undefined ? undefined : answers(name);
@@ -213,7 +216,7 @@ export async function ranked(
           for (const row of rows) add(kind, row, otherNames?.(row) ?? []);
         };
       };
-      if (kind !== "game") return [rows(holds?.(words))];
+      if (kind !== "game") return [rows(holds?.(before, whole))];
 
       const titles = async (from: Table, ...filters: string[]) => {
         const state = {
@@ -226,28 +229,30 @@ export async function ranked(
         };
       };
       return [
-        rows(holdsWords(words)),
+        rows(holdsWords(before, whole)),
         // One word can be in more than 500 names, and the game it names past the best known of them.
         ...(words.length === 1 ? [rows(isWord(words[0] as string))] : []),
+        // So can those before an "and", and the names to find are those that hold it.
+        ...(before === words ? [] : [rows(holdsWords(words, whole))]),
         ...(alternativeTitles
           ? [
-              titles("alternative_names", holdsInOrder(words)),
+              titles("alternative_names", holdsInOrder(words, whole)),
               // Those of the games people know, that the others could hide.
               titles(
                 "alternative_names",
-                holdsInOrderAnyAccent(words),
+                holdsInOrderAnyAccent(before, whole),
                 `game.total_rating_count >= ${KNOWN}`,
               ),
-              titles("game_localizations", holdsInOrderAnyAccent(words)),
+              titles("game_localizations", holdsInOrderAnyAccent(before, whole)),
             ]
           : []),
       ];
     }),
   );
   for (const keepAll of reads) keepAll();
-  if (index && found.size === 0 && words.length > 1 && alternativeTitles) {
+  if (index && found.size === 0 && before.length > 1 && alternativeTitles) {
     // No name holds every word, but those of one game may together: "zelda botw".
-    const typed = { ...search, term: sent(words).join(" ") };
+    const typed = { ...search, term: sent(before).join(" ") };
     const rows = await readIndex(index, typed, fieldsOf, rowsRead, execute).catch(noIndex);
     for (const indexed of rows) {
       const { kind, row, name, otherNames = "" } = indexed;

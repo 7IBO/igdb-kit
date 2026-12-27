@@ -180,8 +180,8 @@ export function relationalFake(tables: Record<string, Row[]>) {
         .replace(/([\w.]+) (>=|<=|>|<) (-?[\d.]+)/g, 'V(r,"$1").some((v) => v $2 $3)')
         .replace(/([\w.]+) != null/g, '(V(r,"$1").length > 0)')
         .replace(/([\w.]+) = null/g, '(V(r,"$1").length === 0)')
-        .replaceAll("&", "&&")
-        .replaceAll("|", "||");
+        // Not the "&" of a text looked for.
+        .replace(/"(?:[^"\\]|\\.)*"|[&|]/g, (part) => (part === "&" || part === "|" ? part + part : part));
       const has = (row: Row, field: string, wanted: unknown[]) =>
         values(row, field).some((v) => wanted.includes(v));
       /** `stars` is where the `*` stand: "" on neither side, "**" on both; `before` whether one is before. */

@@ -162,7 +162,7 @@ export async function searchAll(
     for (const path of paths) validatePath(endpointEntity(KINDS[kind].endpoint), path, false);
   }
   const games = where?.game && endpoints.games.where(where.game);
-  const words = wordsOf(term);
+  const words = wordsOf(term, true);
   if (words.length === 0) return [];
 
   const products = [
