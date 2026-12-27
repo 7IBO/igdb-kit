@@ -61,14 +61,28 @@ export async function GET(request: Request) {
       ...(isImage ? { size: sizeIn(r) } : {}),
     }));
   };
-  /** The games or the series that answer the text. */
+  const named = (rows: { id: number; name?: string }[]) => rows.filter((r): r is Named => Boolean(r.name));
+  /** The games or the series that answer the text, then those that hold it inside a word: "vania". */
   const searched = async (kind: "game" | "collection") => {
     const all = { gameTypes: "all", includeEditions: true } as const;
     const hits = await igdb.searchAll(like, { kinds: [kind], limit: MOST_NAMES, ...all });
-    return typedFirst(
-      hits.map(({ id, name }) => ({ id, name })),
-      like,
+    const holding = () =>
+      kind === "collection"
+        ? igdb.collections
+            .select("name")
+            .where((c) => c.name.contains(like))
+            .limit(READ)
+        : // Minecraft before the hundreds of games named after it.
+          igdb.games
+            .select("name")
+            .where((g) => g.name.contains(like))
+            .sort("total_rating_count", "desc")
+            .limit(READ);
+    const others = hits.length < MOST_NAMES ? await holding() : [];
+    const rows = new Map(
+      [...hits, ...closest(named(others), like)].map(({ id, name }) => [id, { id, name }]),
     );
+    return typedFirst([...rows.values()], like).slice(0, MOST_NAMES);
   };
   /** The rows whose name holds the text, or their address, which has no accent. */
   const held = async () => {
@@ -81,8 +95,7 @@ export async function GET(request: Request) {
     // Those that start with it are few, and come whole.
     const rows = (await Promise.all([find("startsWith"), find("contains")])).flat();
     const once = new Map(rows.map((r) => [r.id, r]));
-    const named = [...once.values()].filter((r): r is Named => Boolean(r.name));
-    return closest(named, like).slice(0, MOST_NAMES);
+    return closest(named([...once.values()]), like).slice(0, MOST_NAMES);
   };
   return inTime(async () => {
     try {

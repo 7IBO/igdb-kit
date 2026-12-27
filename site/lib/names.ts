@@ -32,21 +32,25 @@ const PLAIN: Record<string, string> = { ł: "l", ø: "o", đ: "d", ı: "i", ß: 
  * for IGDB, stands for each, and where a reader may have left an apostrophe out.
  */
 export function inSlugs(text: string): string | undefined {
-  const t = fold(text.replace(/[™®©]/g, "").replace(/[’‘`´]/g, "'"))
+  // Folded, a "´" would be the space under its accent.
+  const t = fold(text.replace(/[™®©]/g, "").replaceAll("´", "'"))
     .replace(/[łøđıßæ]/g, (letter) => PLAIN[letter] ?? letter)
     .replace(/(?<=\S )and(?= |$)/g, "&")
-    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")
-    // Not in the last word: "gas" would be in mega-soccer.
+    .replace(/^[^\p{L}\p{N}]+/u, "")
+    // A sign after a space parts two words, the second still to be typed: "rocky and".
+    .replace(/[^\p{L}\p{N}]+$/u, (end) => (end.startsWith(" ") ? " &" : ""))
+    // Not in the last word: "games" would be in game-studio.
     .replace(/(?<=\w{3})s(?= )|(?<=\w\wn)t(?= )/g, "'$&");
   // A letter an address has not: without it, the rest would be in too many.
   if (/[^a-z0-9]/.test(t.replace(/[^\p{L}\p{N}]/gu, ""))) return undefined;
-  // The word of a sign, alone, is in the address of every "Inc.".
-  if (new RegExp(`^${SIGN}$`).test(t)) return undefined;
   const slug = t.replace(/[^a-z0-9]+/g, (between) =>
     /^[ -]+$/.test(between) ? "-" : between.includes(" ") ? "-%" : "%",
   );
-  // IGDB looks up three letters in a row. Without them it reads the whole table.
-  return /[a-z0-9]{3}/.test(slug) ? slug : undefined;
+  // The word of a sign, alone, is in the address of every name with that sign.
+  if (new RegExp(`^${SIGN}-?$`).test(slug.replaceAll("%", ""))) return undefined;
+  // What a "%" stands for is in too many rows without three letters in a row beside it.
+  const enough = slug.includes("%") ? /[a-z0-9]{3}/.test(slug) : slug.replaceAll("-", "").length >= ENOUGH;
+  return enough ? slug : undefined;
 }
 
 /** 2 for a name exactly as typed, but for its capitals, 1 when an accent parts them, else 0. */
@@ -54,19 +58,27 @@ const asTyped = (name: string, text: string) =>
   name.toLowerCase() === text.trim().toLowerCase() ? 2 : fold(name) === fold(text) ? 1 : 0;
 
 const NOWHERE = 4;
+/** The same name with "&" and with "and". */
+const inWords = (text: string) => fold(text.replace(/ ?& ?/g, " and "));
+/** An address that stops between two words: "rocky and". */
+const unfinished = (slug: string | undefined) => slug?.endsWith("%") === true;
 /**
  * How close a row is: its name as typed, then the start of its name, the start
  * of a word, inside one. Its address is read the same, half a place after.
  */
 function placeOf(text: string) {
-  const w = fold(text);
-  const slug = inSlugs(text)?.replaceAll("-%", `-(?:${SIGN}-)*`).replaceAll("%", `(?:-(?:${SIGN}-)*)?`);
+  const w = inWords(text);
+  const asked = inSlugs(text);
+  // The address of Rocky Horror holds "rocky and", its sign left out: only names tell.
+  const slug = unfinished(asked)
+    ? undefined
+    : asked?.replaceAll("-%", `-(?:${SIGN}-)*`).replaceAll("%", `(?:-(?:${SIGN}-)*)?`);
   // A second row of one name has a number after its address: eidos-montreal--1.
-  const places = slug
-    ? [`^${slug}(?:--\\d+)?$`, `^${slug}`, `-${slug}`, slug].map((place) => new RegExp(place))
-    : [];
+  // A text that ends on a sign is no whole address: "canal+" is not Canal.
+  const whole = /[\p{L}\p{N}]$/u.test(text.trim()) ? `^${slug}(?:--\\d+)?$` : "(?!)";
+  const places = slug ? [whole, `^${slug}`, `-${slug}`, slug].map((place) => new RegExp(place)) : [];
   return (row: Named) => {
-    const n = fold(row.name);
+    const n = inWords(row.name);
     const start = n.startsWith(w) ? 1 : n.includes(` ${w}`) ? 2 : n.includes(w) ? 3 : NOWHERE;
     const inName = -asTyped(row.name, text) || start;
     const inSlug = places.findIndex((place) => place.test(row.slug ?? ""));
@@ -148,7 +160,7 @@ export function within(
     if (!rows || rows.length >= MOST_NAMES) continue;
     // "assassins c" is assassin-s-c too, which "assassins" did not ask for.
     const asked = inSlugs(start);
-    if (!slug || (asked && slug.startsWith(asked))) return closest(rows, text);
+    if (!slug || (asked && !unfinished(asked) && slug.startsWith(asked))) return closest(rows, text);
   }
   return undefined;
 }

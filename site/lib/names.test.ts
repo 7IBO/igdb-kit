@@ -38,12 +38,17 @@ const companies = [
   { id: 32631, name: "Eidos Montreal", slug: "eidos-montreal--1" },
   { id: 35122, name: "Eidos-Montréal", slug: "eidos-montreal--2" },
   { id: 59515, name: "Canal 3", slug: "canal-3" },
+  { id: 90001, name: "Canal", slug: "canal" },
+  { id: 90002, name: "NG:DEV.TEAM", slug: "ng-dev-dot-team" },
 ];
 const franchises = [
   { id: 43, name: "Dungeons & Dragons", slug: "dungeons-dragons" },
   { id: 48, name: "Fast & Furious", slug: "fast-furious" },
   { id: 857, name: "Tom Clancy’s", slug: "tom-clancys" },
   { id: 2818, name: "The Fast and the Furious", slug: "the-fast-and-the-furious" },
+  { id: 2900, name: "Rocky", slug: "rocky" },
+  { id: 2901, name: "Rocky Horror", slug: "rocky-horror" },
+  { id: 2902, name: "Rocky and Bullwinkle", slug: "rocky-and-bullwinkle" },
 ];
 const idsOf = (rows: Named[] | undefined) => rows?.map((r) => r.id);
 
@@ -52,8 +57,9 @@ test("a row is found by its address too, after the names that hold the text", ()
   expect(idsOf(closest(companies, "eidos montreal"))).toEqual([32631, 27, 35122]);
   expect(idsOf(closest(companies, "Eidos-Montréal"))).toEqual([35122, 27, 32631]);
   expect(idsOf(closest(companies, "canal+ multimedia"))).toEqual([29039, 1041]);
-  // Canal 3 has no plus: it starts the same once the sign is off.
-  expect(idsOf(closest(companies.toReversed(), "canal+"))).toEqual([29039, 1041, 59515]);
+  // Canal has no plus: its address starts the same once the sign is off.
+  expect(idsOf(closest(companies.toReversed(), "canal+"))).toEqual([29039, 1041, 90001, 59515]);
+  expect(idsOf(closest(companies, "ng-dev.team"))).toEqual([90002]);
   expect(idsOf(closest(companies, "canal plus"))).toEqual([1041, 29039]);
   expect(idsOf(closest(companies, "montreal"))).toEqual([27, 32631, 35122]);
   // The address of a second row of one name ends on a number.
@@ -70,6 +76,29 @@ test("a row is found by its address too, after the names that hold the text", ()
   expect(idsOf(closest(skies, "mans sky"))).toEqual([2, 1]);
 });
 
+test("a sign is a word in some addresses, and is left out of others", () => {
+  for (const [name, slug] of [
+    ["Sam & Max", "sam-and-max"],
+    ["Hacker.exe", "hacker-dot-exe"],
+    ["Run=Dim", "run-equals-dim"],
+    ["Taito GM R&D Sect. #2", "taito-gm-r-and-d-sect-number-2"],
+    ["Orange100%@Aitsuki", "orange100-percent-at-aitsuki"],
+    ["Rosario + Vampire", "rosario-plus-vampire"],
+    ["Fate/Extra", "fate-slash-extra"],
+    ["Chibi * Devi!", "chibi-star-devi"],
+  ] as const)
+    expect([name, idsOf(closest([{ id: 1, name: "", slug }], name))]).toEqual([name, [1]]);
+  const trip = [
+    { id: 7268, name: "Akiba's Trip: Undead & Undressed", slug: "akiba-s-trip-undead-undressed" },
+  ];
+  expect(idsOf(closest(trip, "akibas trip undead and undressed"))).toEqual([7268]);
+});
+
+test('a text that stops at its "and" keeps the names that have it', () => {
+  for (const text of ["rocky and", "rocky &"]) expect(idsOf(closest(franchises, text))).toEqual([2902]);
+  for (const text of ["dungeons and", "Dungeons &"]) expect(idsOf(closest(franchises, text))).toEqual([43]);
+});
+
 test("a search keeps its order, but for the name as typed", () => {
   const named = (names: string[]) => names.map((name, id) => ({ id, name }));
   const wars = named(["Star Wars: Battlefront II", "Star Wars Battlefront", "Star Wars Battlefront II"]);
@@ -82,6 +111,7 @@ test("a longer text keeps the names IGDB would answer with", () => {
     ["companies:eid", companies.filter((r) => r.slug.startsWith("eid"))],
     ["franchises:dungeons a", franchises.slice(0, 1)],
     ["franchises:assassins", []],
+    ["franchises:rocky and", franchises.slice(-1)],
   ]);
   expect(idsOf(within("companies", "eidos m", answers))).toEqual([27, 32631, 35122]);
   expect(idsOf(within("companies", "eidos-montréal", answers))).toEqual([35122, 27, 32631]);
@@ -89,6 +119,11 @@ test("a longer text keeps the names IGDB would answer with", () => {
   // Asked again when it can be in rows the shorter text did not ask for: "and" for a sign, an apostrophe.
   expect(within("franchises", "dungeons and dragons", answers)).toBeUndefined();
   expect(within("franchises", "assassins c", answers)).toBeUndefined();
+  // The names alone answered "rocky and".
+  expect(within("franchises", "rocky and b", answers)).toBeUndefined();
+  answers.set("franchises:rocky", franchises.slice(-3));
+  expect(idsOf(within("franchises", "rocky and", answers))).toEqual([2902]);
+  expect(idsOf(within("franchises", "rocky and b", answers))).toEqual([2902]);
 });
 
 test("a text is looked for in the addresses of rows, as IGDB writes them", () => {
@@ -98,6 +133,7 @@ test("a text is looked for in the addresses of rows, as IGDB writes them", () =>
     "włatcy móch": "wlatcy-moch",
     "assassin’s c": "assassin%s-c",
     "assassin´s c": "assassin%s-c",
+    "assassin‘s c": "assassin%s-c",
     "assassins c": "assassin%s-c",
     "dont starve": "don%t-starve",
     "brothers in arms hells highway": "brother%s-in-arm%s-hell%s-highway",
@@ -105,12 +141,19 @@ test("a text is looked for in the addresses of rows, as IGDB writes them", () =>
     "dungeons and dragons": "dungeon%s-%dragons",
     "canal+ multimedia": "canal-%multimedia",
     "fate/stay night": "fate%stay-night",
+    "yu gi oh!": "yu-gi-oh",
+    "k on": "k-on",
+    "land of the dead": "land-of-the-dead",
+    "and yet it moves": "and-yet-it-moves",
+    // The second word is still to come.
+    "rocky and": "rocky-%",
+    "rocky &": "rocky-%",
     // The last word can still be typed.
     gas: "gas",
   };
   for (const [text, slug] of Object.entries(looked)) expect([text, inSlugs(text)]).toEqual([text, slug]);
   // Too short once bare, a letter that no address has, the word of a sign: it would be in too many.
-  for (const text of ["c++", "ポケモン snap", "!!!", "plus"])
+  for (const text of ["c++", "a b", "a.b.c", "at & t", "ポケモン snap", "!!!", "plus", "plus &"])
     expect([text, inSlugs(text)]).toEqual([text, undefined]);
 });
 
@@ -122,6 +165,11 @@ async function names(query: string, igdb: ReturnType<typeof mockFetch>) {
   const headers = { "x-igdb-client-id": `names ${visitors++}`, "x-igdb-client-secret": "secret" };
   const request = new Request(`https://docs.test/api/names?${query}`, { headers });
   const answer = await GET(request).finally(() => network.mockRestore());
+  // An error is never kept for the next visitors.
+  expect([query, answer.headers.get("cache-control")?.includes("s-maxage=86400") ?? false]).toEqual([
+    query,
+    answer.ok,
+  ]);
   return {
     status: answer.status,
     rows: (await answer.json()) as Named[],
@@ -172,14 +220,62 @@ test("the games and the series come from igdb-kit's search, every kind of game i
     { id: 3, name: "Star Wars Battlefront II: Maps", game_type: dlc, total_rating_count: 2 },
     { id: 4, name: "Star Wars Battlefront II: Gold", game_type: expanded, version_parent: 1 },
   ];
-  const found = await names("endpoint=games&like=star wars battlefront ii", relationalFake({ games }));
+  const tables = {
+    games,
+    themes: [{ id: 9, name: "Star Wars Battlefront II", slug: "star-wars-battlefront-ii" }],
+    alternative_names: [1, 3, 4].map((game) => ({ id: game, name: `SWBF2 ${game}`, game })),
+  };
+  const found = await names("endpoint=games&like=star wars battlefront ii", relationalFake(tables));
   expect([idsOf(found.rows)?.[0], idsOf(found.rows)?.toSorted()]).toEqual([2, [1, 2, 3, 4]]);
+  // By the names they have elsewhere.
+  const known = await names("endpoint=games&like=swbf2", relationalFake(tables));
+  expect(idsOf(known.rows)?.toSorted()).toEqual([1, 3, 4]);
   const collections = [{ id: 7, name: "Assassin's Creed", games: [1] }];
   const series = await names(
     "endpoint=collections&like=assassins creed",
     relationalFake({ collections, games }),
   );
   expect(series.rows).toEqual([{ id: 7, name: "Assassin's Creed" }]);
+});
+
+test("the games and the series that hold a text inside a word come after those of the search", async () => {
+  const collections = [
+    { id: 1, name: "Castlevania", games: [1] },
+    { id: 2, name: "Blackjak Anthology", games: [1] },
+    { id: 3, name: "Jak and Daxter", games: [1] },
+    { id: 4, name: "Vania's Way", games: [1] },
+  ];
+  const games = [{ id: 1, name: "A game", game_type: 0 }];
+  const ask = async (text: string) =>
+    (await names(`endpoint=collections&like=${text}`, relationalFake({ collections, games }))).rows;
+  expect(idsOf(await ask("vania"))).toEqual([4, 1]);
+  // The search leaves out "and", and takes "an" for another word.
+  expect(await ask("jak an")).toEqual([
+    { id: 3, name: "Jak and Daxter" },
+    { id: 2, name: "Blackjak Anthology" },
+  ]);
+});
+
+test("the docs server sends as many games as the form lists, in one request when the search finds them", async () => {
+  const called = (name: string, from: number) =>
+    Array.from({ length: 40 }, (_, i) => ({
+      id: from + i,
+      name: `${name} ${i}`,
+      game_type: 0,
+      total_rating_count: 100 - i,
+    }));
+  const known = { id: 99, name: "Super Mario 1", game_type: 0, total_rating_count: 5000 };
+  const games = [...called("Mario", 1), ...called("Supermario", 41), known].reverse();
+  const ask = (text: string) => names(`endpoint=games&like=${text}`, relationalFake({ games }));
+  const { rows, asked } = await ask("mario 1");
+  // After the name as typed, in the order of the search: how known they are.
+  expect(idsOf(rows)?.slice(0, 3)).toEqual([2, 99, 11]);
+  expect(idsOf(rows)?.at(-1)).toBeGreaterThan(41);
+  expect(asked.match(/api\.igdb\.com/g)).toHaveLength(2);
+  const full = await ask("mario");
+  expect([full.rows.length, full.asked.match(/api\.igdb\.com/g)?.length]).toEqual([MOST_NAMES, 1]);
+  // Inside a word, the best known first.
+  expect(idsOf((await ask("permario")).rows)).toEqual(Array.from({ length: MOST_NAMES }, (_, i) => 41 + i));
 });
 
 test("the docs server names the rows of an answer, one with no name included", async () => {
@@ -194,6 +290,12 @@ test("the docs server names the rows of an answer, one with no name included", a
 test("the docs server says what it cannot read", async () => {
   const refused = () => mockFetch(() => apicalypseError(400, "Syntax Error"));
   expect((await names("endpoint=companies&like=nintendo", refused())).status).toBe(502);
-  for (const query of ["endpoint=nothing&like=nin", "endpoint=covers&like=co1", "endpoint=companies"])
+  const tooLong = `endpoint=companies&like=${"nintendo".repeat(11)}`;
+  for (const query of [
+    "endpoint=nothing&like=nin",
+    "endpoint=covers&like=co1",
+    "endpoint=companies",
+    tooLong,
+  ])
     expect([query, (await names(query, refused())).status]).toEqual([query, 400]);
 });
