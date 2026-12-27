@@ -182,11 +182,13 @@ describe("the names that answer a typed text", () => {
       ["ghosts and", ["Ghosts 'N Goblins", "Super Ghosts'n Goblins", "Ghosts Nest"]],
       ["hide and seek and", ["Hide and Seek & Run", "Run & Seek & Hide", "Hide and Seek"]],
       ["d&", ["D&D Lords of Waterdeep", "Robot R & D", "Dandelion"]],
+      ["alex and", ["Alex & Friends", "Alex Kidd", "Alexander"]],
       ["and", ["And"]],
       ["hyper a", ["Hyperactive Ninja"]],
       // A space too many, or too few.
       ["fire boy an", ["Fireboy & Watergirl", "The Fireboy & Fire Boys"]],
       ["fire boy and", ["Fireboy & Watergirl", "Fire Boy", "Fireboy Watergirl Kiss"]],
+      ["sa m and", ["Sam & Max", "Sam Max"]],
       ["spiderman a", ["Spider-Man and Venom"]],
       ["spiderman and", ["Spider-Man and Venom", "Spider-Man", "Spider-Man 2"]],
       ["abbaye des morts", ["L'Abbaye des Morts"]],
@@ -211,6 +213,7 @@ describe("the names that answer a typed text", () => {
   test("not a name that only has its letters", () => {
     for (const [text, name] of [
       ["i t", "It"],
+      ["i t s", "Its Time"],
       ["chrono c", "Chrono Trigger"], // "c" is not the start of the "chrono" already found
       ["star stars", "Star Wars"],
       ["x men wolverine", "Wolverine of Men"],
@@ -223,6 +226,9 @@ describe("the names that answer a typed text", () => {
       // The "and" of another place of the name.
       ["tom an", "Jerry and Tom"],
       ["the an", "Ori and the Blind Forest"],
+      ["yet an", "And Yet It Moves"],
+      ["s a", "Gods & Kings"],
+      ["s and", "Gods & Kings"],
       ["might and magic a", "Might & Magic III"],
       ["mario and an", "Mario & Luigi"],
       ["vitamin an", "Vitamin N"],
@@ -246,6 +252,8 @@ describe("the names that answer a typed text", () => {
     // A name without the "and" is worth what it was before it was typed, less 10.
     expect(worth("tom and", "Tomb Raider")).toBe(-9.5);
     expect(worth("s and", "Sand Land")).toBe(-9.5);
+    expect(worth("d and", "Dandy & Randy")).toBe(-9.5);
+    expect(worth("isl and", "Goofy and Max: Pirate Island")).toBe(-10.5);
     expect(worth("tom a", "Tomahawk")).toBe(0.5); // not known yet to be an "and"
   });
 });

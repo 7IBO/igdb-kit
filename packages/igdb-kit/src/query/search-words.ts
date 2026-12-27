@@ -278,15 +278,7 @@ export function matcher(words: readonly string[], whole = false, and?: string): 
     }));
     // The longest first: "star" leaves "stars" to "stars".
     each.sort((a, b) => b.word.length - a.word.length);
-    const unspaced = all.join("");
-    const letters = and === "and" ? unspaced.length - and.length : unspaced.length;
-    asked.set(text, {
-      text,
-      whole,
-      unspaced: letters > LOOKED_UP || /\d/.test(unspaced) ? unspaced : undefined,
-      words: each,
-      end: all.slice(-2).join(""),
-    });
+    asked.set(text, { text, whole, unspaced: all.join(""), words: each, before: endsOf(all.slice(0, -1)) });
   };
   for (const text of [
     typed.replace(/['’]/g, ""),
@@ -307,13 +299,15 @@ export function matcher(words: readonly string[], whole = false, and?: string): 
     const without = readings(compared);
     const withAnd = and ? readingsWithAnd(compared) : [];
     let best: number | undefined;
+    const keep = (worth: number | undefined) => {
+      if (worth !== undefined && (best === undefined || worth > best)) best = worth;
+    };
     for (const text of asked.values()) {
+      // "alex and" is not the start of "Alexander".
+      for (const read of without) keep(worthOf(read, text, and !== "and"));
       // An "and" counts after the word it is typed after: "the an" is not for "Ori and the Blind Forest".
-      const after = withAnd.filter((read) => read.replace(/ /g, "").includes(text.end));
-      for (const read of [...without, ...after]) {
-        const worth = worthOf(read, text);
-        if (worth !== undefined && (best === undefined || worth > best)) best = worth;
-      }
+      for (const { read, before } of withAnd)
+        if (before.some((end) => text.before.includes(end))) keep(worthOf(read, text));
     }
     return best;
   };
@@ -324,15 +318,14 @@ interface Asked {
   text: string;
   /** Whether its last word is whole, and not one being typed. */
   whole: boolean;
-  /**
-   * The text without its spaces, when it has letters enough: "kh 2" is "KH2", but "i t" is not "It",
-   * nor "d and" the start of "Dandelion".
-   */
-  unspaced: string | undefined;
+  unspaced: string;
   words: readonly { word: string; whole: boolean }[];
-  /** Its last two words, without a space: "fire boy and" is for "Fireboy & Watergirl" too. */
-  end: string;
+  /** What it ends on before its last word. */
+  before: readonly string[];
 }
+
+/** The ends of a text, without spaces: "fire boy and" is for "Fireboy & Watergirl" too. */
+const endsOf = (words: readonly string[]) => words.map((_, i) => words.slice(i).join(""));
 
 /**
  * A name without its "and", its apostrophes left out, then as spaces: "l'étrange" is "letrange" or
@@ -346,13 +339,14 @@ const readings = (name: string): Set<string> =>
     }),
   );
 
-/** The same up to an "and" that is kept, each in turn when the name has several. */
-const readingsWithAnd = (name: string): string[] =>
+/** The same with one "and" kept, each in turn when the name has several, and what is before it. */
+const readingsWithAnd = (name: string): { read: string; before: string[] }[] =>
   [...name.matchAll(AND)].flatMap(({ 0: and, index }) => {
     const after = wordsIn(name.slice(index + and.length));
-    return wordsIn(name.slice(0, index)).map((before, i) =>
-      [...withoutAnd(before), "and", ...(after[i] ?? [])].join(" "),
-    );
+    return wordsIn(name.slice(0, index)).map((words, i) => {
+      const before = withoutAnd(words);
+      return { read: [...before, "and", ...(after[i] ?? [])].join(" "), before: endsOf(before) };
+    });
   });
 
 /** An "and" as names write it: "Black & White", "Ghosts 'n Goblins", "Rock n' Roll", "Rock'n'Roll". */
@@ -365,16 +359,18 @@ const withoutAnd = (words: readonly string[]) => words.filter((word) => word !==
 
 const lastWord = (text: string) => text.slice(text.lastIndexOf(" ") + 1);
 
-function worthOf(name: string, { text, whole, unspaced, words }: Asked): number | undefined {
+function worthOf(name: string, { text, whole, unspaced, words }: Asked, joined = true): number | undefined {
   if (name === text) return WORTH.exact;
   const spaced = ` ${name} `;
   if (spaced.startsWith(` ${text} `)) return WORTH.starts;
   // Japanese and Chinese have no spaces: the text stands anywhere.
   if (spaced.includes(` ${text} `) || (otherScript(text) && name.includes(text))) return WORTH.holds;
   const nameUnspaced = name.replace(/ /g, "");
-  if (nameUnspaced === unspaced) return WORTH.exactUnspaced;
+  // "kh 2" is "KH2", but "i t" is not "It".
+  const long = joined && (unspaced.length > LOOKED_UP || /\d/.test(unspaced));
+  if (long && nameUnspaced === unspaced) return WORTH.exactUnspaced;
   if (!whole) {
-    if (spaced.startsWith(` ${text}`) || (unspaced && nameUnspaced.startsWith(unspaced)))
+    if (spaced.startsWith(` ${text}`) || (long && nameUnspaced.startsWith(unspaced)))
       return WORTH.startsUnfinished;
     if (spaced.includes(` ${text}`)) return WORTH.holdsUnfinished;
   }
