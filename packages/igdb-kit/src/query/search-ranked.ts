@@ -230,15 +230,15 @@ export async function ranked(
           for (const { name, game } of rows) if (game) add("game", game, [name]); // none on the title of a deleted game
         };
       };
+      // The words before an "and" can be in too many names: those that hold it are read apart.
+      const texts = before === words ? [words] : [before, words];
       return [
-        rows(holdsWords(before, and)),
+        ...texts.map((text) => rows(holdsWords(text, and))),
         // One word can be in more than 500 names, and the game it names past the best known of them.
         ...(words.length === 1 ? [rows(isWord(words[0] as string))] : []),
-        // The words before an "and" can be in more than 500 names too: those that hold it are read apart.
-        ...(before === words ? [] : [rows(holdsWords(words, and))]),
         ...(alternativeTitles
           ? [
-              titles("alternative_names", holdsInOrder(words, and)),
+              ...texts.map((text) => titles("alternative_names", holdsInOrder(text, and))),
               // Those of the games people know, that the others could hide.
               titles(
                 "alternative_names",
