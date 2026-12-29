@@ -2,15 +2,19 @@
 // its apps again, opens them, and writes their versions and the day.
 import { expect, test } from "bun:test";
 import ran from "../data/frameworks.json";
-import { APPS, commonOf, filesOf, markOfApp, written } from "../scripts/frameworks/apps.ts";
+import { APPS, commonOf, filesOf, markOfApp, textOf, written } from "../scripts/frameworks/apps.ts";
 import { codeErrors } from "../scripts/guide-app.ts";
 import { clientOn, kitScope, pretend, run } from "../scripts/hand-run.ts";
 import { guideText } from "./guides";
 
 const md = await guideText("frameworks");
+/** Each app by its name, with the guide that holds its files. */
+const apps = await Promise.all(
+  Object.entries(APPS).map(async ([name, app]) => ({ name, app, text: await textOf(app) })),
+);
 /** The file for IGDB of each app, by its path. */
 const kits = Object.fromEntries(
-  Object.entries(APPS).map(([name, app]) => [`${name}/${app.kit}`, filesOf(md, app)[app.kit] ?? ""]),
+  apps.map(({ name, app, text }) => [`${name}/${app.kit}`, filesOf(text, app)[app.kit] ?? ""]),
 );
 /** Where a framework keeps the key: it is not installed here. */
 const KEPT = `declare module "cloudflare:workers" {
@@ -25,7 +29,7 @@ declare module "astro:env/server" {
 
 test("each app ran as the page writes it", () => {
   // One that differs is to run again: `bun scripts/frameworks.ts` and its name.
-  const marks = Object.entries(APPS).map(([name, app]) => [name, markOfApp(md, app)]);
+  const marks = apps.map(({ name, app, text }) => [name, markOfApp(text, app)]);
   expect(Object.entries(ran).map(([name, { mark }]) => [name, mark])).toEqual(marks);
 });
 

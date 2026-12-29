@@ -42,6 +42,8 @@ export async function releasesOf(month: string) {
 import { notFound } from "next/navigation";
 import { releasesOf } from "@/lib/releases";
 
+export const generateStaticParams = () => [{ month: "2027-01" }];
+
 export default async function Page({ params }: PageProps<"/releases/[month]">) {
   const { month } = await params;
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) notFound();
@@ -62,7 +64,7 @@ export default async function Page({ params }: PageProps<"/releases/[month]">) {
 }
 ```
 
-Sometimes IGDB knows the month and not the day: `release.day` is then `null`, and the page needs a place for these games. Put a `loading.tsx` beside it, as for [the page of a game](nextjs.md#the-page).
+Sometimes IGDB knows the month and not the day: `release.day` is then `null`, and the page needs a place for these games. The options of `next.config.ts`, `generateStaticParams`, and the `loading.tsx` to put beside this page are explained with [the page of a game](nextjs.md#a-game-asked-once-a-day).
 
 For one line per game instead, [`formatReleaseDate()`](display.md#the-date) writes the date as far as IGDB knows it: “Jan 7, 2027”, “Jan 2027” or “Q1 2027”.
 

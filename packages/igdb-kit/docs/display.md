@@ -156,4 +156,4 @@ Every function, by what it is for, is in [Functions](../functions.md). The ones 
 
 - [Languages](languages.md): the title, the genres and the regions in the visitor's language
 - [Linked data](linked-data.md): the covers and the playtimes of a list of games, without a request for each
-- [Next.js](nextjs.md): this page in an app, asked to IGDB once a day
+- [Next.js](nextjs.md) or [another framework](frameworks.md): where this code goes in an app, and how IGDB is asked once a day for each game

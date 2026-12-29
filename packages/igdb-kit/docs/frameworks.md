@@ -1,9 +1,10 @@
 # Frameworks
 
-The query is the same in every framework. What changes is where the key is read, and which file asks IGDB. Start from your framework's own starter, or from an empty folder with Hono and Express, and add the files below. Each app was run with them, in development and once built, on 27 December 2026. [Next.js](nextjs.md) has a guide of its own.
+The query is the same in every framework. What changes is where the key is read, and which file asks IGDB. Next.js has [a guide of its own](nextjs.md), for its cache, which keeps the whole page.
 
 | Framework | Key read from | IGDB asked in |
 |---|---|---|
+| [Next.js](nextjs.md) 16.5 | `process.env` | the page, a server component |
 | [Nuxt](#nuxt) 4.7 | `process.env` | a route of `server/api` |
 | [SvelteKit](#sveltekit) 3.7 | `$app/env/private` | `load`, in `+page.server.ts` |
 | [Astro](#astro) 7.5 | `astro:env/server` | the page |
@@ -12,6 +13,8 @@ The query is the same in every framework. What changes is where the key is read,
 | [Express](#express) 5.3 | `process.env` | the route |
 | [Cloudflare Workers](#cloudflare-workers) | `cloudflare:workers` | the route, with a client of its own |
 | [React with Vite](#react-with-vite) 8.4 | `process.env`, on your server | the component, through your server |
+
+For the others, add the files below to the framework's starter, or to an empty folder with Hono and Express. They are in TypeScript: [what your editor checks](typescript.md). Each app was run, in development and once built, on 29 December 2026.
 
 ## The same file everywhere
 
@@ -42,7 +45,7 @@ export async function getGame(slug: string) {
     .where((g) => g.slug.eq(slug))
     .cache() // for a day
     .first();
-  return game && { ...game, cover: imageUrl(game.cover?.image_id, "cover_big") };
+  return game && { ...game, coverUrl: imageUrl(game.cover?.image_id, "cover_big") };
 }
 ```
 
@@ -73,7 +76,7 @@ if (error.value) throw createError({ status: error.value.status, fatal: true });
 
 <template>
   <main v-if="game">
-    <img v-if="game.cover" :src="game.cover" alt="" width="264" height="352" />
+    <img v-if="game.coverUrl" :src="game.coverUrl" alt="" width="264" height="352" />
     <h1>{{ game.name }}</h1>
     <p>{{ game.summary }}</p>
   </main>
@@ -125,7 +128,7 @@ export async function load({ params }) {
   const { data } = $props();
 </script>
 
-<img src={data.game.cover} alt="" width="264" height="352" />
+<img src={data.game.coverUrl} alt="" width="264" height="352" />
 <h1>{data.game.name}</h1>
 <p>{data.game.summary}</p>
 ```
@@ -172,7 +175,7 @@ export const prerender = false;
 const game = await getGame(Astro.params.slug!);
 if (!game) return new Response(null, { status: 404 });
 ---
-<img src={game.cover} alt="" width="264" height="352" />
+<img src={game.coverUrl} alt="" width="264" height="352" />
 <h1>{game.name}</h1>
 <p>{game.summary}</p>
 ```
@@ -198,7 +201,7 @@ export async function loader({ params }: Route.LoaderArgs) {
 export default function Game({ loaderData: game }: Route.ComponentProps) {
   return (
     <main>
-      <img src={game.cover} alt="" width={264} height={352} />
+      <img src={game.coverUrl} alt="" width={264} height={352} />
       <h1>{game.name}</h1>
       <p>{game.summary}</p>
     </main>
@@ -284,7 +287,7 @@ export async function getGame(igdb: ReturnType<typeof openIGDB>, slug: string) {
     .where((g) => g.slug.eq(slug))
     .cache() // for a day
     .first();
-  return game && { ...game, cover: imageUrl(game.cover?.image_id, "cover_big") };
+  return game && { ...game, coverUrl: imageUrl(game.cover?.image_id, "cover_big") };
 }
 ```
 
