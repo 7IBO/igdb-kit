@@ -485,11 +485,11 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * first. A search goes alone, whatever this says.
    */
   private rowsByIds(ids: readonly number[]): RowsByIds | undefined {
-    const { fields, exclude, where, lookups } = this.state;
+    const { fields, exclude, where, written, lookups } = this.state;
     if (lookups?.length) return undefined;
     return {
       ids,
-      like: [this.endpoint, fields, exclude, where].join("\n"),
+      like: [this.endpoint, fields, exclude, where, written].join("\n"),
       request: (ids) => this.pageByIds(ids),
     };
   }

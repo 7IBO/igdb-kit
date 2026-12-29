@@ -35,9 +35,10 @@ export interface TransportHooks {
   /**
    * A request ended, with a response or an error, or a response came from the cache: for logs and
    * metrics. Called once per try, `attempt` counting them from 1. `status` is 0 when no answer came,
-   * and `blocks` is the number of queries in a multiquery. When IGDB fails twice on a query (500), or
-   * takes too long for a page of igdb-kit's own, the next try asks for one row of its endpoint, to
-   * tell a fault of the query from an IGDB that is down. An error thrown here is ignored.
+   * and `blocks` is the number of queries in a multiquery. When IGDB fails twice (500) on a multiquery
+   * or on a filter written as a text, or takes too long for a page of igdb-kit's own, the next try
+   * asks for one row of its endpoint, to tell a fault of the query from an IGDB that is down. An error
+   * thrown here is ignored.
    */
   onRequest?: (info: RequestLog) => void;
   /**

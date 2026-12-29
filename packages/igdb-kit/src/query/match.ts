@@ -169,7 +169,7 @@ export async function matchGames<R>(
     return new Query<EndpointName, T>(runner, endpoint, {
       ...state,
       where,
-      written,
+      written: filter !== undefined && written,
       limit: CANDIDATES,
       inPages: true,
       cacheTtlMs,

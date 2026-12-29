@@ -11,7 +11,7 @@ const REFUSED_AFTER = 6;
 
 /**
  * That third at most, in milliseconds. A proxy with a long budget of its own then refuses the query
- * within the 45 seconds a browser waits for it: past them, the browser would ask again.
+ * within the 45 seconds a browser waits for it: past them, the browser would never know why.
  */
 const LONGEST_DOUBT = 30_000;
 

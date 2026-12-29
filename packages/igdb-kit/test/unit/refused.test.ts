@@ -192,6 +192,40 @@ describe("a query that IGDB fails on each time", () => {
       ]);
     }
   });
+
+  test("is not refused for a text that it does not hold", async () => {
+    // Two relations away, a filter goes with the games alone: the rows that lead to them leave it out.
+    const row = { id: 1, game: 1942, uid: "292030", external_game_source: 1 };
+    const { fetch } = mockFetch((call) =>
+      call.body.includes("country = 392") || call.body === "limit 1;"
+        ? Response.json([row])
+        : apicalypseError(500, "Internal Server Error", "Unexpected Server Error"),
+    );
+    const { games } = testClient(fetch, { retryTimeoutMs: undefined });
+    const text = games.select("name").where("involved_companies.company.country = 392");
+    for (const method of ["releases", "findByExternalIds", "match"]) {
+      const error = (await thrownBy((GAMES[method] as [Call])[0](text))) as Error;
+      expect([method, error?.name]).toEqual([method, "NetworkError"]);
+    }
+  });
+
+  test("is judged apart from the same one, written as a text, that leaves at the same moment", async () => {
+    const { fetch } = mockFetch((call) =>
+      call.body === "limit 1;"
+        ? Response.json([{ id: 1 }])
+        : apicalypseError(500, "Internal Server Error", "Unexpected Server Error"),
+    );
+    const { games } = testClient(fetch, { retryTimeoutMs: undefined });
+    const [text, built] = [games.where("platforms = (167)"), games.where((g) => g.platforms.any(167))];
+    expect(text.toApicalypse()).toBe(built.toApicalypse());
+    for (const pair of [
+      [text, built],
+      [text.findByIds([1942, 1020]), built.findByIds([1942, 1020])],
+    ]) {
+      const errors = (await Promise.all(pair.map(thrownBy))) as Error[];
+      expect(errors.map((error) => error?.name)).toEqual(["QueryError", "NetworkError"]);
+    }
+  });
 });
 
 describe("no call that gives a promise throws", () => {
