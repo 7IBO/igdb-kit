@@ -3,8 +3,9 @@ import { type IGDBError, NetworkError, QueryError } from "./errors";
 import { DOWN_OR_WRONG, failsAlone } from "./util";
 
 /**
- * How many times in a row IGDB must fail on a query before the query is at fault. With the pauses in
- * between, it takes about ten seconds: a part of IGDB, such as its search, can be down for a few.
+ * How many times in a row IGDB must fail on a query before the query is at fault, a third of the retry
+ * budget being spent too: a part of IGDB, such as its search, can be down for a while, and a caller
+ * who gives more time can wait for it. By default that makes ten seconds, about what the six take.
  */
 const REFUSED_AFTER = 6;
 
@@ -58,17 +59,19 @@ export class Fault {
   /** IGDB failed on the last row asked too. */
   private down = false;
 
+  /** `budget` is how long the request is retried, in milliseconds. */
   constructor(
     private readonly path: string,
+    private readonly budget: number,
     private readonly options: FaultOptions,
   ) {}
 
   /**
    * IGDB failed on the request, or on the row asked in its place. True when it was too long to build
-   * the page: one row is asked for, whatever is left of the retry budget. Throws once the query is at
-   * fault, `inTime` being whether some is left.
+   * the page: one row is asked for, whatever is `left` of the retry budget. Throws once the query is
+   * at fault, while some is.
    */
-  failed(failure: IGDBError, inTime: boolean): boolean {
+  failed(failure: IGDBError, left: number): boolean {
     if (this.doubt) {
       // Once IGDB is back, the page will be as long to build: one row is asked for until then.
       if (this.tooLong(this.doubt)) return false;
@@ -82,13 +85,16 @@ export class Fault {
       return true;
     }
     const { proven, refusedAfter } = this.options;
-    if (proven || (this.down && refusedAfter === undefined)) return false;
+    const multiquery = refusedAfter !== undefined;
+    if (proven || (this.down && !multiquery)) return false;
     if (!isOwn(failure)) {
       this.failures = 0;
       return false;
     }
     this.failures++;
-    if (inTime && this.failures >= (refusedAfter ?? REFUSED_AFTER))
+    // To cut a multiquery refuses none of its queries: it does not wait.
+    const waited = multiquery || left <= (this.budget * 2) / 3;
+    if (left > 0 && waited && this.failures >= (refusedAfter ?? REFUSED_AFTER))
       throw new QueryError(`Invalid query on ${this.path}: ${failsAlone(failure.details)}`, failure);
     // The first failure is most often a passing one.
     if (this.failures > 1) this.doubt = failure;

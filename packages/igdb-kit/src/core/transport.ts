@@ -118,7 +118,7 @@ export interface TransportOptions {
   baseUrl?: string | undefined;
   /**
    * How long a request is retried, counted from its first failure. Time waiting for a request slot
-   * does not count, nor for a token that comes.
+   * does not count, nor for a token that comes. A query that is refused is after a third of it.
    * @defaultValue `30_000`
    */
   retryTimeoutMs?: number | undefined;
@@ -215,7 +215,7 @@ export class Transport {
     const timeoutMs = this.options.attemptTimeoutMs ?? ATTEMPT_TIMEOUT_MS;
     const endpoint = page?.endpoint ?? (contentType === "text/plain" ? endpointOf(path, body) : undefined);
     const oneRow = /\bsearch\s+"/.test(body ?? "") ? ONE_FOUND : ONE_ROW;
-    const fault = new Fault(path, endpoint ? options : { proven: true });
+    const fault = new Fault(path, budget, endpoint ? options : { proven: true });
     // Set at the first failure, and pushed back by the time retries wait for a token and a slot.
     let deadline: number | undefined;
     let renewedToken = false;
@@ -233,7 +233,7 @@ export class Transport {
       deadline ??= Date.now() + budget;
       // Neither Twitch nor a limit reached says anything of the query.
       const judged = !how.twitch && !(failure instanceof RateLimitError);
-      const tooLong = judged && fault.failed(failure, Date.now() < deadline);
+      const tooLong = judged && fault.failed(failure, deadline - Date.now());
       if (how.over && !tooLong) return false;
       // One row is asked for soon, however many tries came before.
       if (tooLong) pauses = 0;

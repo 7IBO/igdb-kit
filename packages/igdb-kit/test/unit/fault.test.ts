@@ -20,9 +20,16 @@ type Outcome = keyof typeof failures | "answered";
 /** What IGDB does with a try: the query, or one row, the `i`th of the request. */
 type Igdb = (row: boolean, i: number) => Outcome;
 
-/** The first fifty tries of a request, as the transport makes them: one row while there is a doubt. */
-function play(igdb: Igdb, options: FaultOptions = {}, inTime = true) {
-  const fault = new Fault("games", options);
+/** The usual retry budget, and what is left of it once a third is spent. */
+const BUDGET = 30_000;
+const LATE = 20_000;
+
+/**
+ * The first fifty tries of a request, as the transport makes them: one row while there is a doubt.
+ * `left` is what is left of the retry budget at each.
+ */
+function play(igdb: Igdb, options: FaultOptions = {}, left: (i: number) => number = () => LATE) {
+  const fault = new Fault("games", BUDGET, options);
   const tries: ("query" | "row")[] = [];
   const outcomes: Outcome[] = [];
   try {
@@ -31,7 +38,7 @@ function play(igdb: Igdb, options: FaultOptions = {}, inTime = true) {
       const outcome = igdb(row, i);
       tries.push(row ? "row" : "query");
       outcomes.push(outcome);
-      if (outcome !== "answered") fault.failed(failures[outcome], inTime);
+      if (outcome !== "answered") fault.failed(failures[outcome], left(i));
       else if (row) fault.answered();
       else break;
     }
@@ -57,11 +64,19 @@ describe("whose fault a 500 of IGDB's is", () => {
     );
   });
 
-  test("a multiquery that its caller cuts in halves is given fewer tries", () => {
-    const batch = play(wrong, { refusedAfter: 3 });
+  test("the query's only once a third of the retry budget is spent, however many failures it takes", () => {
+    const { tries, end } = play(wrong, {}, (i) => BUDGET - i * 500);
+    expect(end).toBeInstanceOf(QueryError);
+    // The last try is the first one made after 10 seconds.
+    expect(tries).toHaveLength(22);
+    expect(play(wrong, {}, () => LATE + 1).end).toBeUndefined();
+  });
+
+  test("a multiquery that its caller cuts in halves is given fewer tries, and cut at once", () => {
+    const batch = play(wrong, { refusedAfter: 3 }, () => BUDGET);
     expect(batch.tries.join(" ")).toBe("query query row query");
     expect(batch.end).toBeInstanceOf(QueryError);
-    const half = play(wrong, { refusedAfter: 1 });
+    const half = play(wrong, { refusedAfter: 1 }, () => BUDGET);
     expect(half.tries).toEqual(["query"]);
     expect(half.end).toBeInstanceOf(QueryError);
   });
@@ -108,7 +123,7 @@ describe("whose fault a 500 of IGDB's is", () => {
   });
 
   test("nobody's once no time is left: the error names both causes", () => {
-    const { end, fault } = play(wrong, {}, false);
+    const { end, fault } = play(wrong, {}, () => 0);
     expect(end).toBeUndefined();
     const undecided = fault.undecided(own);
     expect(undecided).toBeInstanceOf(NetworkError);
@@ -130,10 +145,10 @@ describe("whose fault a 500 of IGDB's is", () => {
     expect(end).toBeInstanceOf(PageTimeoutError);
     expect((end as Error).message).toBe(failures.slow.message);
     // One row is asked for, whatever is left of the time.
-    expect(new Fault("games", { page }).failed(failures.slow, false)).toBe(true);
-    expect(new Fault("games", { page, proven: true }).failed(failures.slow, true)).toBe(true);
-    expect(new Fault("games", { page }).failed(own, true)).toBe(false);
-    expect(new Fault("games", {}).failed(failures.slow, true)).toBe(false);
+    expect(new Fault("games", BUDGET, { page }).failed(failures.slow, 0)).toBe(true);
+    expect(new Fault("games", BUDGET, { page, proven: true }).failed(failures.slow, LATE)).toBe(true);
+    expect(new Fault("games", BUDGET, { page }).failed(own, LATE)).toBe(false);
+    expect(new Fault("games", BUDGET, {}).failed(failures.slow, LATE)).toBe(false);
   });
 
   test("in any order, a query is refused after so many in a row, never once one row has failed", () => {

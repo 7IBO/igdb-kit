@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, type Mock, spyOn, test } from "bun:test";
 import {
   AuthError,
   createIGDB,
@@ -497,6 +497,13 @@ describe("browser client through igdbProxy", () => {
 
 describe("a query that IGDB fails on each time, through igdbProxy", () => {
   fastPauses();
+  let random: Mock<() => number>;
+  beforeAll(() => {
+    random = spyOn(Math, "random").mockReturnValue(0.6); // five pauses of 12 seconds in all
+  });
+  afterAll(() => {
+    random.mockRestore();
+  });
 
   test("a query that IGDB fails on is refused in the browser too, with the reason, and alone", async () => {
     const api = mockFetch((call) => {
@@ -505,7 +512,7 @@ describe("a query that IGDB fails on each time, through igdbProxy", () => {
         ? apicalypseError(500, "Internal Server Error", "Unexpected Server Error")
         : Response.json([{ id: 9 }]);
     });
-    // The usual 30 seconds: five growing pauses can add up to more than a test's 5.
+    // The usual 30 seconds: a query is refused after ten.
     const { browser, browserCalls } = setup({}, { api, server: { retryTimeoutMs: undefined } });
     const wrong = browser.games.where('platforms = ("167")');
     const [error, ...others] = await Promise.all([

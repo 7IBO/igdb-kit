@@ -67,16 +67,31 @@ export const endpointTimedOut = () =>
 /** What is asked when igdb-kit wonders whether IGDB is down: one row of the same table. */
 export const isProbe = (call: Call) => call.body === "limit 1;";
 
-/** In this block, the pauses pass twenty times faster: a query is refused after several seconds of them. */
+/**
+ * In this block, the pauses take a few milliseconds and the clock moves on by the whole of them: a
+ * query is refused after ten seconds or more.
+ */
 export function fastPauses() {
   const { setTimeout: real } = globalThis;
-  let spy: Mock<typeof setTimeout>;
+  const { now } = Date;
+  let skipped = 0;
+  const mocks: Pick<Mock<() => void>, "mockRestore">[] = [];
   beforeAll(() => {
-    spy = spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, ms = 0) =>
-      real(run, ms / 20)) as typeof setTimeout);
+    const wait = (run: () => void, ms = 0) =>
+      real(
+        () => {
+          skipped += ms;
+          run();
+        },
+        Math.min(ms / 20, 5),
+      );
+    mocks.push(
+      spyOn(Date, "now").mockImplementation(() => now() + skipped),
+      spyOn(globalThis, "setTimeout").mockImplementation(wait as typeof setTimeout),
+    );
   });
   afterAll(() => {
-    spy.mockRestore();
+    for (const mock of mocks) mock.mockRestore();
   });
 }
 

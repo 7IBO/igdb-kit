@@ -250,10 +250,12 @@ const inTurn = (...answers: (() => Response | Promise<Response>)[]) =>
 
 describe("when IGDB fails on a query with a 500 of its own", () => {
   fastPauses();
+  /** A third of it is five pauses of 100 ms, what comes before the sixth failure here. */
+  const retryTimeoutMs = 1_500;
 
   test("the query is refused at its sixth failure in a row, IGDB answering one row in between", async () => {
     const mock = mockFetch((call) => (isProbe(call) ? oneRow() : failed()));
-    const error = await wrong(testClient(mock.fetch)).catch((e) => e);
+    const error = await wrong(testClient(mock.fetch, { retryTimeoutMs })).catch((e) => e);
     expect(error).toBeInstanceOf(QueryError);
     expect(said(error)).toBe(`Invalid query on games: ${REASON}`);
     expect(error).toMatchObject({
@@ -267,7 +269,7 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
   });
 
   test("the pauses grow, so that a part of IGDB has ten seconds or so to come back", async () => {
-    random.mockReturnValue(0.5);
+    random.mockReturnValue(0.52);
     try {
       const pauses: number[] = [];
       const hooks = { onRetry: ({ delayMs }: { delayMs: number }) => pauses.push(delayMs) };
@@ -275,10 +277,29 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
         testClient(mock.fetch, { hooks, retryTimeoutMs: undefined });
       const never = mockFetch((call) => (isProbe(call) ? oneRow() : failed()));
       await expect(wrong(client(never)).execute()).rejects.toBeInstanceOf(QueryError);
-      expect(pauses).toEqual([400, 700, 1_300, 2_500, 4_900]);
+      expect(pauses.map(Math.round)).toEqual([412, 724, 1_348, 2_596, 5_092]);
       // Its search alone is down for a while.
       const back = inTurn(failed, failed, oneRow, failed, oneRow, failed, oneRow, failed, oneRow, found);
       expect(await wrong(client(back))).toEqual([{ id: 7, name: "Found" }]);
+    } finally {
+      random.mockReturnValue(0);
+    }
+  });
+
+  test("a longer retry budget gives it longer: a third of it", async () => {
+    random.mockReturnValue(0.5);
+    try {
+      const minutes = 60_000;
+      const start = Date.now();
+      const backAfter = (ms: number) =>
+        mockFetch((call) => (isProbe(call) ? oneRow() : Date.now() < start + ms ? failed() : found()));
+      const patient = (mock: { fetch: typeof fetch }) =>
+        testClient(mock.fetch, { retryTimeoutMs: 5 * minutes });
+      expect(await wrong(patient(backAfter(1.5 * minutes)))).toEqual([{ id: 7, name: "Found" }]);
+      const asked = Date.now();
+      const never = wrong(patient(backAfter(Number.POSITIVE_INFINITY)));
+      await expect(never.execute()).rejects.toBeInstanceOf(QueryError);
+      expect((Date.now() - asked) / minutes).toBeWithin(100 / 60, 2);
     } finally {
       random.mockReturnValue(0);
     }
@@ -322,7 +343,7 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
         String(url).startsWith("https://id.twitch.tv") && statuses.shift() === 503
           ? new Response("", { status: 503 })
           : mock.fetch(url, init)) as typeof mock.fetch;
-      await expect(wrong(testClient(fetch)).execute()).rejects.toBeInstanceOf(QueryError);
+      await expect(wrong(testClient(fetch, { retryTimeoutMs })).execute()).rejects.toBeInstanceOf(QueryError);
       expect(statuses).toEqual([]);
       expect(sent(mock.calls)).toBe("query query row row query row query row query row query");
     }
@@ -330,7 +351,7 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
 
   test("a query fails like any other while IGDB fails on all of them", async () => {
     const mock = mockFetch(failed);
-    const error = await wrong(testClient(mock.fetch, { retryTimeoutMs: 350 })).catch((e) => e);
+    const error = await wrong(testClient(mock.fetch, { retryTimeoutMs: 550 })).catch((e) => e);
     expect(error).toBeInstanceOf(NetworkError);
     expect(error).toMatchObject({ status: 500, timedOut: false, endpoint: "games" });
     expect(said(error)).toBe(FAILED);
@@ -360,7 +381,7 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
       late(Response.json({ message: "Try later" })),
     ]) {
       const mock = inTurn(failed, failed, row, failed);
-      const error = await wrong(testClient(mock.fetch, { retryTimeoutMs: 140 })).catch((e) => e);
+      const error = await wrong(testClient(mock.fetch, { retryTimeoutMs: 290 })).catch((e) => e);
       expect(error).toBeInstanceOf(NetworkError);
       expect(said(error)).toBe(FAILED);
       expect(sent(mock.calls)).toBe("query query row");
@@ -377,14 +398,14 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
 
   test("a count asks for one row of its table", async () => {
     const mock = mockFetch((call) => (isProbe(call) ? oneRow() : failed()));
-    const count = testClient(mock.fetch).games.where("rating = (80,90)").count();
+    const count = testClient(mock.fetch, { retryTimeoutMs }).games.where("rating = (80,90)").count();
     await expect((async () => await count)()).rejects.toThrow(`Invalid query on games/count: ${REASON}`);
     expect(paths(mock.calls).slice(0, 3)).toEqual(["games/count", "games/count", "games"]);
   });
 
   test("a search is compared with another search, which can be down alone", async () => {
     const mock = mockFetch((call) => (call.body.includes("search") ? failed() : oneRow()));
-    const zelda = testClient(mock.fetch, { retryTimeoutMs: 350 }).games.search("zelda").limit(3);
+    const zelda = testClient(mock.fetch, { retryTimeoutMs: 550 }).games.search("zelda").limit(3);
     const error = await zelda.catch((e) => e);
     expect(error).toBeInstanceOf(NetworkError);
     expect(said(error)).toBe(FAILED);
@@ -403,7 +424,7 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
       if (isProbe(call)) return (rowAnswers.shift() ?? oneRow)();
       return call.body.includes('("167")') ? failed() : Response.json(idsIn(call).map((id) => ({ id })));
     });
-    const igdb = testClient(mock.fetch, { batchWindowMs: 400, retryTimeoutMs: undefined });
+    const igdb = testClient(mock.fetch, { batchWindowMs: 400, retryTimeoutMs });
     let left = 0;
     const [error, ...rows] = await Promise.all([
       wrong(igdb).catch((e) => e),
@@ -441,7 +462,7 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
       if (isProbe(call)) return oneRow();
       return call.body.includes('("167")') ? failed() : Response.json([{ id: 501 }]);
     });
-    const igdb = testClient(mock.fetch, { batchWindowMs: 400 });
+    const igdb = testClient(mock.fetch, { batchWindowMs: 400, retryTimeoutMs });
     const page = igdb.games.where("id > 500").with({ proven: true });
     const [error, rows] = await Promise.all([wrong(igdb).catch((e) => e), page]);
     expect(said(error)).toBe(`Invalid query on games: ${REASON}`);
@@ -452,7 +473,7 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
   test("a multiquery written by hand is given six too: nobody cuts it in halves", async () => {
     const mock = mockFetch(oneRow, failed);
     const body = 'query games "a" { fields name; where platforms = ("167"); };';
-    await expect(testClient(mock.fetch).raw("multiquery", body)).rejects.toThrow(
+    await expect(testClient(mock.fetch, { retryTimeoutMs }).raw("multiquery", body)).rejects.toThrow(
       `Invalid query on multiquery: ${REASON}`,
     );
     expect(sent(mock.calls)).toBe("query query row query row query row query row query");
@@ -460,7 +481,9 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
 
   test("a page of igdb-kit's own is refused whole, not read in halves", async () => {
     const mock = mockFetch((call) => (isProbe(call) ? oneRow() : failed()));
-    const pages = testClient(mock.fetch).games.where('tags = ("1")').findByIds(range(1, 400));
+    const pages = testClient(mock.fetch, { retryTimeoutMs })
+      .games.where('tags = ("1")')
+      .findByIds(range(1, 400));
     await expect(pages.execute()).rejects.toBeInstanceOf(QueryError);
     expect(mock.calls.filter((call) => !isProbe(call)).map((call) => idsIn(call).length)).toEqual(
       Array.from({ length: 6 }, () => 400),
@@ -500,7 +523,7 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
         return isProbe(call) ? oneRow() : failed();
       });
       const never = async () => {
-        for await (const _ of read(testClient(first.fetch)));
+        for await (const _ of read(testClient(first.fetch, { retryTimeoutMs })));
       };
       await expect(never()).rejects.toBeInstanceOf(QueryError);
     }
