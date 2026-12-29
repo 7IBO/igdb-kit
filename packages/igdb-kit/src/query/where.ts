@@ -693,15 +693,19 @@ export interface GameFilters {
   /**
    * Games that several people can play together, from `multiplayer_modes`, where every condition
    * holds for one row: `playableTogether({ platforms: Platform.NintendoSwitch, players: 4, mode:
-   * "local" })` is four players on one Switch, competitive or co-op. A row without a platform
-   * applies to every platform. Few games have multiplayer data, so a game left out is not
+   * "local" })` is four players on one Switch, competitive or co-op. A row that names no platform
+   * counts for those the game is on. Few games have multiplayer data, so a game left out is not
    * single-player for sure.
    *
    * ```ts
    * const party = await igdb.games
    *   .select("name")
    *   .where((g) =>
-   *     g.playableTogether({ platforms: Platform.NintendoSwitch, players: 4 }),
+   *     g.playableTogether({
+   *       platforms: Platform.NintendoSwitch,
+   *       players: 4,
+   *       mode: "local",
+   *     }),
    *   );
    * ```
    */
@@ -720,7 +724,7 @@ export interface MainGamesOptions {
 }
 
 export interface PlayableTogetherOptions {
-  /** `Platform` id, or several: rows of these platforms, and rows that apply to every platform. */
+  /** `Platform` id, or several. A row that names no platform counts for those the game is on. */
   platforms?: IdsOf<Platform> | undefined;
   /** At least this many players. @defaultValue `2` */
   players?: number | undefined;
@@ -840,8 +844,10 @@ const gameFilters: Record<keyof GameFilters, (...args: never[]) => Condition> = 
     ];
     const parts = [any.length === 1 ? (any[0] as string) : `(${any.join(" | ")})`];
     if (options.platforms !== undefined) {
-      const platforms = typeof options.platforms === "number" ? [options.platforms] : options.platforms;
-      parts.unshift(`(${m}platform = ${ids(platforms, "platform")} | ${m}platform = null)`);
+      const given = typeof options.platforms === "number" ? [options.platforms] : options.platforms;
+      const platforms = ids(given, "platform");
+      // One row in six names no platform: it says nothing of one that the game is not on.
+      parts.unshift(`(${m}platform = ${platforms} | (${m}platform = null & platforms = ${platforms}))`);
     }
     return new Condition(parts.join(" & "), parts.length > 1);
   },

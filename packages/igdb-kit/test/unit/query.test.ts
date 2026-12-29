@@ -242,10 +242,10 @@ describe("game filters", () => {
     expect(
       w((g) => g.playableTogether({ platforms: Platform.NintendoSwitch, players: 4, mode: "local" })),
     ).toBe(
-      `where (${m}platform = (130) | ${m}platform = null) & (${m}offlinemax >= 4 | ${m}offlinecoopmax >= 4);`,
+      `where (${m}platform = (130) | (${m}platform = null & platforms = (130))) & (${m}offlinemax >= 4 | ${m}offlinecoopmax >= 4);`,
     );
     expect(w((g) => g.playableTogether({ coop: true, mode: "online", platforms: [6, 48] }))).toBe(
-      `where (${m}platform = (6,48) | ${m}platform = null) & (${m}onlinecoop = true | ${m}onlinecoopmax >= 2);`,
+      `where (${m}platform = (6,48) | (${m}platform = null & platforms = (6,48))) & (${m}onlinecoop = true | ${m}onlinecoopmax >= 2);`,
     );
     expect(w((g) => g.playableTogether({ coop: true, players: 3, mode: "local" }))).toBe(
       `where ${m}offlinecoopmax >= 3;`,
