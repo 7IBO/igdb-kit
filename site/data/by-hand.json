@@ -537,11 +537,11 @@
     "own": "one by one"
   },
   "fn-multiplayer": {
-    "key": "065fbf750772",
+    "key": "e5d520badd5e",
     "sent": [
       {
         "path": "games",
-        "body": "fields multiplayer_modes.*;\nwhere id = 1121;\nlimit 1;"
+        "body": "fields multiplayer_modes.*, platforms;\nwhere id = 1121;\nlimit 1;"
       }
     ],
     "own": "one by one"

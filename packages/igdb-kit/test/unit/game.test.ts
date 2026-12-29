@@ -1486,12 +1486,27 @@ describe("multiplayer()", () => {
     ]);
   });
 
-  test("one platform, else the row for every platform", () => {
+  test("one platform: its row, else the one that names none", () => {
     expect(multiplayer(fixtures.watchDogs, Platform.XboxOne)?.onlineMax).toBe(8);
     expect(multiplayer(fixtures.watchDogs, Platform.PlayStation4)?.platform).toBeNull();
     expect(multiplayer(fixtures.pong, Platform.PCMicrosoftWindows)).toMatchObject({ offlineMax: 2 });
     expect(multiplayer(fixtures.witcher3, Platform.PCMicrosoftWindows)).toBeNull();
     expect(multiplayer(fixtures.witcher3)).toEqual([]);
+  });
+
+  test("a row that names no platform counts for those of the game alone", () => {
+    const { platforms, ...unknown } = fixtures.pong;
+    expect(multiplayer(fixtures.pong, Platform.NintendoSwitch)).toBeNull();
+    expect(multiplayer({ ...unknown, platforms: [] }, Platform.PCMicrosoftWindows)).toBeNull();
+    expect(multiplayer(unknown)).toHaveLength(1);
+    // Read with their names, the platforms are objects.
+    const named = { ...unknown, platforms: platforms?.map((id) => ({ id, name: "" })) ?? [] };
+    expect(multiplayer(named, Platform.PCMicrosoftWindows)).toMatchObject({ offlineMax: 2 });
+    expect(multiplayer(named, Platform.NintendoSwitch)).toBeNull();
+    // A row that names a platform is IGDB's own word, whatever the game lists.
+    const elsewhere = { ...fixtures.watchDogs, platforms: [Platform.PlayStation4] };
+    expect(multiplayer(elsewhere, Platform.XboxOne)?.onlineMax).toBe(8);
+    expect(multiplayer(elsewhere, Platform.PlayStation3)).toBeNull();
   });
 });
 
@@ -1973,7 +1988,7 @@ describe("field lists", () => {
       "game_localizations.cover.image_id",
     ]);
     expect(alternativeNameFields()).toEqual(["alternative_names.name", "alternative_names.comment"]);
-    expect(multiplayerFields()).toHaveLength(11);
+    expect(multiplayerFields()).toHaveLength(12);
     expect(multiplayerFields()).toContain("multiplayer_modes.campaigncoop");
     expect(bestImageFields()).toEqual([
       "cover.image_id",

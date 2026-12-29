@@ -254,6 +254,8 @@ describe("game filters", () => {
     // @ts-expect-error not a mode
     expect(() => w((g) => g.playableTogether({ mode: "lan" }))).toThrow(/local or online/);
     expect(() => w((g) => g.playableTogether({ platforms: [] }))).toThrow(/at least one value/);
+    // @ts-expect-error a name, from JavaScript
+    expect(() => w((g) => g.playableTogether({ platforms: "Switch" }))).toThrow(/the text "Switch"/);
   });
 
   test("eq on text ignores case with caseSensitive: false", () => {

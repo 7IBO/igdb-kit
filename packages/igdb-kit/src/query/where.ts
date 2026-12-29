@@ -844,8 +844,8 @@ const gameFilters: Record<keyof GameFilters, (...args: never[]) => Condition> = 
     ];
     const parts = [any.length === 1 ? (any[0] as string) : `(${any.join(" | ")})`];
     if (options.platforms !== undefined) {
-      const given = typeof options.platforms === "number" ? [options.platforms] : options.platforms;
-      const platforms = ids(given, "platform");
+      const given = options.platforms ?? [];
+      const platforms = ids(typeof given === "object" ? given : [given], "platform");
       // One row in six names no platform: it says nothing of one that the game is not on.
       parts.unshift(`(${m}platform = ${platforms} | (${m}platform = null & platforms = ${platforms}))`);
     }
