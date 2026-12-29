@@ -2,8 +2,6 @@
 
 The query is the same in every framework. What changes is where the key is read, and which file asks IGDB. Next.js has [a guide of its own](nextjs.md), for its cache, which keeps the whole page.
 
-For the others, add the files below to the framework's starter, or to an empty folder with Hono and Express. They are in TypeScript: [what your editor checks](typescript.md). Each app was run, in development and once built, on 29 December 2026.
-
 | Framework | Key read from | IGDB asked in |
 |---|---|---|
 | [Next.js](nextjs.md) 16.5 | `process.env` | the page, a server component |
@@ -15,6 +13,8 @@ For the others, add the files below to the framework's starter, or to an empty f
 | [Express](#express) 5.3 | `process.env` | the route |
 | [Cloudflare Workers](#cloudflare-workers) | `cloudflare:workers` | the route, with a client of its own |
 | [React with Vite](#react-with-vite) 8.4 | `process.env`, on your server | the component, through your server |
+
+For the others, add the files below to the framework's starter, or to an empty folder with Hono and Express. They are in TypeScript: [what your editor checks](typescript.md). Each app was run, in development and once built, on 29 December 2026.
 
 ## The same file everywhere
 
