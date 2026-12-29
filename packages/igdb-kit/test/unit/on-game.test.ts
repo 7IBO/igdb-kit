@@ -97,6 +97,7 @@ describe("onGame()", () => {
       (g) => g.mainGames(),
       (g) => and(g.genres.slug.notIn("a", "b"), g.parent_game.rating.ne(80), g.parent_game.genres.none(12)),
       (g) => or(g.developedBy(70, 37), g.supportsLanguage(Language.French, "audio"), g.playableTogether()),
+      (g) => g.playableTogether({ platforms: [48, 6], players: 4 }),
       (g) => g.releasedIn({ platforms: 167, regions: 5, statuses: [6, null], from: "2026-01-01" }),
     ];
     for (const filter of filters) {

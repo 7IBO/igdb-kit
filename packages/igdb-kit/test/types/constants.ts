@@ -357,6 +357,7 @@ const read = () =>
       "age_ratings.organization",
       "age_ratings.rating_category",
       "multiplayer_modes.*",
+      "platforms",
       "external_games.external_game_source",
       "external_games.uid",
     )
