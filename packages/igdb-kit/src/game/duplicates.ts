@@ -241,9 +241,15 @@ export function duplicateCandidates<G extends { id: number }>(
   for (const { kind, name } of prepared)
     named.set(`${kind} ${name}`, (named.get(`${kind} ${name}`) ?? 0) + 1);
   // By their names: a game entered twice, and once more under another one, is no collection.
+  const collections = new Map<string, boolean>();
   const isCollection = (store: string) => {
-    const members = groups.get(`s ${store}`);
-    return typeof members === "object" && new Set(members.map((index) => prepared[index]?.name)).size > 2;
+    let known = collections.get(store);
+    if (known === undefined) {
+      const members = groups.get(`s ${store}`);
+      known = typeof members === "object" && new Set(members.map((index) => prepared[index]?.name)).size > 2;
+      collections.set(store, known);
+    }
+    return known;
   };
   const seen = new Set<number>();
   const pairs: DuplicateCandidate<G>[] = [];
