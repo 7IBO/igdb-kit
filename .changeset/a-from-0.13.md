@@ -13,6 +13,7 @@ Another answer, with no error:
 - `match()`: once a game scores 0.9, only the games with that very title come.
 - A filter on the `id` of a relation, such as `g.genres.id.eq(5)` or `g.cover.id.isNull()`: it filters, where it gave every game.
 - `releasedIn()` without a platform, a region or a date, such as `g.releasedIn({})`: it leaves out the games with no release date.
+- `playableTogether()` with `platforms`: it leaves out the games that are not on one of them.
 - `cache()` on a ranking, `releases()`, `findByExternalIds()` or `match()`: it keeps all that they read. Pass the longest time you accept to show an old ranking or an old date.
 
 Another error:
