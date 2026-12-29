@@ -31,8 +31,9 @@ export interface FaultOptions {
   /** The request is a page, read again in smaller ones. */
   page?: HalvablePage | undefined;
   /**
-   * How many failures in a row put the query at fault. Default 6. Given for a multiquery alone, which
-   * is then sent again in halves: 3, and 1 for each half.
+   * How many failures in a row put the query at fault. Given for a multiquery alone, which is then
+   * sent again in halves: 3, and 1 for each half.
+   * @defaultValue `6`
    */
   refusedAfter?: number | undefined;
   /** IGDB has answered this query for other rows: no failure is its fault. */

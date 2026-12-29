@@ -26,9 +26,10 @@ export function split(more: string[]) {
     return i > 0 && said > NOTES;
   });
   if (at < 0) at = more.length;
-  // A few words more are not worth a click, and an example stays with the sentence that opens it.
+  // A few words more are not worth a click, and an example or a list stays with the sentence that opens it.
   if (more.slice(at).reduce((n, x) => n + wordsIn(x), 0) < 25) at = more.length;
-  if (more[at]?.startsWith("```")) at--;
+  const next = more[at];
+  if (next && (next.startsWith("```") || more[at - 1]?.endsWith(":"))) at--;
   return { notes: more.slice(0, at), rest: more.slice(at) };
 }
 export const flat = (t: string) => t.replace(/\s+/g, " ").trim();

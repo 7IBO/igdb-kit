@@ -128,7 +128,7 @@ export class View<R, W extends ViewLinks> implements Promise<ViewRow<R, W>[]> {
    */
   async *iterate(
     options: ExecuteOptions & {
-      /** Games read at a time, 1 to 500. Default 500. */
+      /** Games read at a time, 1 to 500. @defaultValue `500` */
       pageSize?: number;
     } = {},
   ): AsyncGenerator<ViewRow<R, W>, void, undefined> {

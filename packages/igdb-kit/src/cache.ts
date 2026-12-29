@@ -13,12 +13,13 @@ export interface CacheStore {
 }
 
 export interface MemoryCacheOptions {
-  /** Entries kept at most; the least recently used go first. Default 1000. */
+  /** Entries kept at most; the least recently used go first. @defaultValue `1000` */
   maxEntries?: number | undefined;
   /**
    * Size of the entries kept at most, counted as the length of their key and JSON (about bytes);
-   * the least recently used go first. A response above a quarter of it is not kept, so that one
-   * large page does not push out everything else. Default 50,000,000.
+   * the least recently used go first. A response above a quarter of it is not kept, so that one large
+   * page does not push out everything else.
+   * @defaultValue `50_000_000`
    */
   maxBytes?: number | undefined;
 }

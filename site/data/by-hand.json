@@ -537,11 +537,11 @@
     "own": "one by one"
   },
   "fn-multiplayer": {
-    "key": "065fbf750772",
+    "key": "e5d520badd5e",
     "sent": [
       {
         "path": "games",
-        "body": "fields multiplayer_modes.*;\nwhere id = 1121;\nlimit 1;"
+        "body": "fields multiplayer_modes.*, platforms;\nwhere id = 1121;\nlimit 1;"
       }
     ],
     "own": "one by one"
@@ -775,12 +775,12 @@
     ]
   },
   "fn-GameFilters.playableTogether": {
-    "key": "13739dbcdad0",
+    "key": "1b5d370d951d",
     "gives": "list",
     "sent": [
       {
         "path": "games",
-        "body": "fields name;\nwhere (multiplayer_modes.platform = (130) | multiplayer_modes.platform = null) & (multiplayer_modes.offlinemax >= 4 | multiplayer_modes.offlinecoopmax >= 4 | multiplayer_modes.onlinemax >= 4 | multiplayer_modes.onlinecoopmax >= 4);"
+        "body": "fields name;\nwhere (multiplayer_modes.platform = (130) | (multiplayer_modes.platform = null & platforms = (130))) & (multiplayer_modes.offlinemax >= 4 | multiplayer_modes.offlinecoopmax >= 4);"
       }
     ]
   },
@@ -847,12 +847,12 @@
     ]
   },
   "fn-Query.search": {
-    "key": "88a8dd353c0a",
+    "key": "3dcb3dade11a",
     "gives": "list",
     "sent": [
       {
         "path": "games",
-        "body": "fields name;\nsearch \"elden ring\";\nlimit 2;"
+        "body": "fields name;\nsearch \"zelda\";\nlimit 2;"
       }
     ]
   },

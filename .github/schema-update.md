@@ -84,11 +84,11 @@ the session has no working credentials, rely on the report in the pull request's
 - Push once, with every fix: the push runs CI (about ten jobs, the integration tests and the docs site included). The
   pull request opened by the workflow has no run of its own, so this push is what makes it mergeable.
 
-## 4. Merge, then ask for the release
+## 4. Merge, then release
 
 - Merge (squash) once CI is green on the last push, both reviews are answered, and the branch has no
-  conflict with main. A breaking change waits for Thibault's written go before the merge. The bot's
-  title says what IGDB changed, "(to fix)" included: before the merge, retitle it
+  conflict with main. A breaking change says in its changeset what to write instead. The bot's title
+  says what IGDB changed, "(to fix)" included: before the merge, retitle it
   `chore(schema): <what the pull request does>`, which becomes the squash commit (a PATCH of the
   title alone adds nothing to the body).
 - The pull request cannot be merged the same day (waiting on a decision, red CI): next Monday's run
@@ -96,9 +96,10 @@ the session has no working credentials, rely on the report in the pull request's
   fixes, the reviews and any note. Push the branch as `fix/schema-<date>` (it holds the regenerated
   files and the fixes), open a pull request from it with the reviews and the note in its body, and
   close "Update IGDB schema" with a link to it.
-- Do not publish. Merging "Version packages" publishes to npm, which cannot be undone, and it carries
-  every pending changeset. Leave it open and ask Thibault for the release: a Linear issue in French
-  with the label "Thibault", which names the version and lists what it holds.
+- Merging "Version packages" publishes to npm, which cannot be undone, and it carries every pending
+  changeset. Merge it when they are worth a version and none of Thibault's remarks on it is open, as
+  CLAUDE.md says ("A version is published without asking Thibault"): checked first, then the docs
+  online. Otherwise leave it open.
 - Something you cannot decide alone (a new feature worth a design, a breaking change that apps of
   Thibault must follow, an IGDB change with a deadline): open a Linear issue in French and leave the
   work in a `fix/schema-<date>` pull request as above, with a clear note in its body, instead of

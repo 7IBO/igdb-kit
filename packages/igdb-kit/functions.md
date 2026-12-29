@@ -22,7 +22,7 @@ Every endpoint of the client is a query. Each method gives a new query and chang
 
 - `select()`: Fields to return, as paths.
 - `exclude()`: Leaves selected fields out of the response, at any depth.
-- `where()`: Filters with a typed builder (`g => g.rating.gte(80)`) or a raw Apicalypse condition.
+- `where()`: Filters with a typed builder (`(g) => g.rating.gte(80)`) or a raw Apicalypse condition.
 - `search()`: Full-text search, on searchable endpoints only and never with `sort()`.
 - `sort()`: Sorts on one scalar field of this endpoint.
 - `limit()`: Number of results, 0 to 500.
@@ -47,7 +47,7 @@ What ends a query on any endpoint. `await` alone gives the rows, 10 by default.
 - `findByGames()`: The rows that point to each of these games, such as their `release_dates`, `websites`, `game_time_to_beats` or `characters`, as a map from game id to rows.
 - `count()`: Number of rows matching the `where` (and `search`).
 - `withCount()`: The page and the total number of matches in one call (from the `x-count` header).
-- `iterate()`: Iterates over every match with an id cursor (`where id > last; sort id asc`), `pageSize` (1 to 500, default 500) at a time, fewer when the selected rows are heavy.
+- `iterate()`: Iterates over every match with an id cursor (`where id > last; sort id asc`).
 - `sync()`: Every match, page by page, to copy an endpoint into your own storage.
 - `removed()`: The ids among these that IGDB no longer has, each with the reason and the replacement when IGDB gives them.
 
@@ -81,7 +81,7 @@ What `where((g) => …)` can say. Each field offers the operators of its type, a
 - `mainGames()`: Full games, as a catalog lists them.
 - `developedBy()`: Games one of these companies developed (`involved_companies` with `developer`).
 - `publishedBy()`: Games one of these companies published, regional publishers included.
-- `releasedIn()`: Games with a release date matching every option at once.
+- `releasedIn()`: Games with a release date that matches every option at once, such as a platform and a month.
 - `supportsLanguage()`: Games in a language.
 - `playableTogether()`: Games that several people can play together, from `multiplayer_modes`, where every condition holds for one row.
 - `MAIN_GAME_TYPES`: The game types of full games.
@@ -171,7 +171,7 @@ How long a game takes, with how many players, and the versions of a console. Fro
 - `timeToBeat()`, with `timeToBeatFields()`: The playtime to show from a `game_time_to_beats` row.
 - `playtimes()`: The three averages of a `game_time_to_beats` row, for a page that shows them side by side.
 - `formatPlaytime()`: A playtime in seconds as a localized duration.
-- `multiplayer()`, with `multiplayerFields()`: Multiplayer support per platform from `multiplayer_modes`, which few games have.
+- `multiplayer()`, with `multiplayerFields()`: Multiplayer support from `multiplayer_modes`.
 - `platformVersions()`, with `platformVersionFields()`: The versions of a platform (PlayStation 4, Slim, Pro; Switch, Lite, OLED) with their release dates, earliest first, undated last.
 
 ### Related games

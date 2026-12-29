@@ -10,7 +10,7 @@ How well a name answers the text and how known the game is count together: “so
 
 A common word such as “super” took four requests, and takes one. A second one leaves when no name holds every word (“zelda botw”), and one more for a heavy selection: a `*`, the games of a series, or fields that cross more than five relations in all (two for `involved_companies.company.name`). On thirty common texts, the median answer takes 0.30 second where it took 0.20, and the slowest 0.48 where it took 0.92.
 
-`where: { game: … }` takes `mainGames()`, `developedBy()` and `supportsLanguage()` too. `maxRows` is deprecated and does nothing.
+`where: { game: … }` takes `g.mainGames()`, `g.developedBy()` and `g.supportsLanguage()` too. `maxRows` is deprecated and does nothing.
 
 Breaking changes:
 

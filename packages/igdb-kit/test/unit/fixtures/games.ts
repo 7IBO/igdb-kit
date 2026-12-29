@@ -41,7 +41,8 @@ export type Full =
   | "language_supports.language.locale"
   | "language_supports.language.native_name"
   | "language_supports.language_support_type"
-  | "multiplayer_modes.*";
+  | "multiplayer_modes.*"
+  | "platforms";
 
 export const witcher3: FullGame = {
   id: 1942,
@@ -240,6 +241,7 @@ export const witcher3: FullGame = {
     },
   ],
   name: "The Witcher 3: Wild Hunt",
+  platforms: [169, 48, 508, 6, 167, 49, 130],
   release_dates: [
     {
       id: 974208,
@@ -986,6 +988,7 @@ export const watchDogs: FullGame = {
     },
   ],
   name: "Watch Dogs",
+  platforms: [170, 9, 48, 6, 41, 12, 49],
 };
 
 export const pong: FullGame = {
@@ -1003,6 +1006,7 @@ export const pong: FullGame = {
     },
   ],
   name: "Pong",
+  platforms: [52, 6, 377, 55],
   release_dates: [
     {
       id: 835675,

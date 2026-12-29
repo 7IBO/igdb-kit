@@ -52,6 +52,15 @@ function entry(symbol: ts.Symbol, name: string, from: string, of?: string): Entr
       return { ...base, kind: "const", params: [], returns: written(first.type) };
     return undefined;
   }
+  // Said by the body alone when there are overloads. A name, DAY_MS, is told in words by the comment.
+  const byDefault = (label: string) => {
+    const value = calls
+      .flatMap((c) => [...c.parameters])
+      .find((p) => p.name.getText() === label && p.initializer)?.initializer;
+    return value && (ts.isLiteralExpression(value) || /^(true|false)$/.test(value.getText()))
+      ? value.getText()
+      : undefined;
+  };
   // The overloads are what a reader can call, never the body under them.
   const open = calls.length > 1 ? calls.filter((c) => !(c as ts.FunctionDeclaration).body) : calls;
   const params = new Map<string, Param>();
@@ -69,6 +78,10 @@ function entry(symbol: ts.Symbol, name: string, from: string, of?: string): Entr
       if (said) {
         if (said.type === "string" && p.type && ts.isFunctionTypeNode(p.type))
           said.from = p.type.parameters.map((q) => q.name.getText());
+        // What one overload lets out can be left out: raw() without withCount.
+        const also = said.members && p.type && members(checker.getTypeFromTypeNode(p.type));
+        for (const m of said.members ?? [])
+          m.optional ||= Boolean(also?.find((x) => x.name === m.name)?.optional);
         continue;
       }
       const type = p.type && checker.getTypeFromTypeNode(p.type);
@@ -79,6 +92,7 @@ function entry(symbol: ts.Symbol, name: string, from: string, of?: string): Entr
           Boolean(p.questionToken || p.initializer) ||
           open.some((c) => !c.parameters.some((q) => q.name.getText() === p.name.getText())),
         type: written(p.type),
+        byDefault: byDefault(label),
         members: members(type),
         values: type && choices(type),
       });
@@ -94,6 +108,8 @@ function entry(symbol: ts.Symbol, name: string, from: string, of?: string): Entr
   const longest = (long.find(keys) ?? [...long].reverse().find((c) => core(c.type)) ?? long[0]) as Call;
   const result = longest.type && resolved(longest.type);
   const gives = core(result);
+  // With fewer arguments, another answer: multiplayer(game) gives every row.
+  const short = open.filter((c) => c.parameters.length < most).map((c) => named(c.type && resolved(c.type)));
   const awaited = longest.type && ts.isTypeReferenceNode(longest.type) ? longest.type.typeName.getText() : "";
   const picked =
     longest.type && ts.isTypeReferenceNode(longest.type) && awaited === "Selection"
@@ -104,7 +120,7 @@ function entry(symbol: ts.Symbol, name: string, from: string, of?: string): Entr
     kind: of ? "method" : "function",
     params: [...params.values()],
     returns: written(result),
-    returnsName: named(result),
+    returnsName: [...new Set([...short, named(result)])].join(" | "),
     awaited: ["Promise", "Task"].includes(awaited),
     gives: gives && members(checker.getTypeFromTypeNode(gives)),
     givesName: gives && ts.isTypeReferenceNode(gives) ? gives.typeName.getText() : undefined,

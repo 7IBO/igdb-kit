@@ -3,7 +3,10 @@ import type { Selection } from "../links/selection";
 import type { IdOf } from "../query/ids";
 import { idOf, positive, type Ref, type Requires } from "./select";
 
-/** Fields of `multiplayer_modes` that {@link multiplayer} reads (`multiplayer_modes.*` covers them). */
+/**
+ * Fields that {@link multiplayer} reads (`multiplayer_modes.*` covers all but `platforms`, which it
+ * reads when it is given a platform).
+ */
 export type MultiplayerFields =
   | "multiplayer_modes.platform"
   | "multiplayer_modes.onlinemax"
@@ -15,7 +18,8 @@ export type MultiplayerFields =
   | "multiplayer_modes.lancoop"
   | "multiplayer_modes.splitscreen"
   | "multiplayer_modes.dropin"
-  | "multiplayer_modes.campaigncoop";
+  | "multiplayer_modes.campaigncoop"
+  | "platforms";
 
 /** The fields {@link multiplayer} reads, to spread into `select()`. */
 export function multiplayerFields(): Selection<"games", MultiplayerFields> {
@@ -31,6 +35,7 @@ export function multiplayerFields(): Selection<"games", MultiplayerFields> {
     "multiplayer_modes.splitscreen",
     "multiplayer_modes.dropin",
     "multiplayer_modes.campaigncoop",
+    "platforms",
   ] as const);
 }
 
@@ -51,6 +56,7 @@ interface MultiplayerModeRow {
 /** A game whose selection lets {@link multiplayer} work. */
 export interface MultiplayerInput {
   multiplayer_modes?: readonly MultiplayerModeRow[] | undefined;
+  platforms?: readonly Ref[] | undefined;
 }
 
 /**
@@ -59,7 +65,7 @@ export interface MultiplayerInput {
  * or not filled in.
  */
 export interface Multiplayer {
-  /** `Platform` id; `null` for a row that applies to every platform. */
+  /** `Platform` id; `null` for a row that names none, which counts for the platforms of the game. */
   platform: number | null;
   /** Most players in online multiplayer. */
   onlineMax: number | null;
@@ -84,18 +90,20 @@ export interface Multiplayer {
 }
 
 /**
- * Multiplayer support per platform from `multiplayer_modes`, which few games have: an empty list
- * means unknown, not single-player. With a platform, its row, else the row that applies to every
- * platform, else null.
+ * Multiplayer support from `multiplayer_modes`: every row that the game has, or the one of a
+ * platform. Few games have a row: an empty list means unknown, not single-player. A platform gets the
+ * row that names it, else the one that names none if the game is on that platform, else `null`.
  *
  * ```ts
  * const game = await igdb.games
- *   .select("multiplayer_modes.*")
+ *   .select("multiplayer_modes.*", "platforms")
  *   .findByIdOrThrow(1121); // Watch Dogs
  * multiplayer(game, Platform.XboxOne); // { onlineMax: 8, onlineCoop: true, onlineCoopMax: null, ... }
  * ```
  */
-export function multiplayer<G extends object>(game: G & Requires<G, MultiplayerFields>): Multiplayer[];
+export function multiplayer<G extends object>(
+  game: G & Requires<G, Exclude<MultiplayerFields, "platforms">>,
+): Multiplayer[];
 export function multiplayer<G extends object>(
   game: G & Requires<G, MultiplayerFields>,
   platform: IdOf<Platform>,
@@ -103,7 +111,11 @@ export function multiplayer<G extends object>(
 export function multiplayer(game: MultiplayerInput, platform?: number): Multiplayer[] | Multiplayer | null {
   const modes = (game.multiplayer_modes ?? []).map(toMultiplayer);
   if (platform === undefined) return modes;
-  return modes.find((m) => m.platform === platform) ?? modes.find((m) => m.platform === null) ?? null;
+  const named = modes.find((m) => m.platform === platform);
+  if (named) return named;
+  // A row without a platform says nothing of one that the game is not on.
+  const isOnIt = game.platforms?.some((p) => idOf(p) === platform);
+  return (isOnIt && modes.find((m) => m.platform === null)) || null;
 }
 
 function toMultiplayer(row: MultiplayerModeRow): Multiplayer {

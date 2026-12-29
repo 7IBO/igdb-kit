@@ -1,4 +1,5 @@
 import { QueryError } from "../core/errors";
+import type { Priority } from "../core/limiter";
 import { chunk, shown } from "../core/util";
 import { type EndpointName, PopularityType } from "../generated/schema";
 import type { IdsOf } from "./ids";
@@ -28,15 +29,16 @@ export type PopularityWeights = Readonly<Partial<Record<number, number>>>;
 
 export interface WeightedPopularOptions {
   /**
-   * Stop after reading this many rows of each type, even if the ranking is not settled. Default
-   * 5000; a deeper page reads at least the rows up to it. It does not apply when a `where` matches
-   * 10,000 games or fewer and their own rows are read instead.
+   * Stop after reading this many rows of each type, even if the ranking is not settled. For a page
+   * deeper than that, the rows up to its place are read all the same. It does not apply when a `where`
+   * matches 10,000 games or fewer and their own rows are read instead.
+   * @defaultValue `5000`
    */
   maxRows?: number;
   /**
    * When a type stops at `maxRows` before the ranking is settled, so that a game not read could
-   * still enter the page: `"partial"` (default) returns the best games found, `"throw"` throws a
-   * `QueryError`.
+   * still enter the page: `"partial"` returns the best games found, `"throw"` throws a `QueryError`.
+   * @defaultValue `"partial"`
    */
   incomplete?: "partial" | "throw";
 }
@@ -83,6 +85,11 @@ export interface PopularitySnapshotOptions extends ExecuteOptions {
    * every row.
    */
   limit?: number | undefined;
+  /**
+   * Its requests wait behind the `interactive` ones.
+   * @defaultValue `"background"`
+   */
+  priority?: Priority | undefined;
 }
 
 /** The rows popularity helpers read. */

@@ -828,6 +828,10 @@ ageRating(descriptorIds, 2);
 localizedName(await igdb.games.select("name", "alternative_names.name").findByIdOrThrow(1), "ja");
 // @ts-expect-error multiplayer_modes is not expanded
 multiplayer(await igdb.games.select("multiplayer_modes").findByIdOrThrow(1));
+const modesOnly = await igdb.games.select("multiplayer_modes.*").findByIdOrThrow(1);
+multiplayer(modesOnly)[0]?.onlineMax;
+// @ts-expect-error a platform is asked for, and platforms is not selected
+multiplayer(modesOnly, 6);
 
 const localized = await igdb.games
   .select(

@@ -68,7 +68,7 @@ const SETS: Record<string, Record<string, FieldSet>> = {
     },
     multiplayer_modes: {
       call: "multiplayerFields()",
-      gives: "modes and players, the platform by id",
+      gives: "modes and players, with the platform by id, and the game's platforms",
       reader: "multiplayer()",
       reads: "gives those of one platform",
       paths: multiplayerFields(),

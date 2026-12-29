@@ -120,6 +120,11 @@
   font: 13px var(--font-geist-mono);
   color: var(--tx3);
 }
+/* It says what its line does, as the name of a field does in the same form. */
+.qf-l .hv-k {
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+}
 .qf-c {
   display: flex;
   flex-direction: column;

@@ -19,7 +19,7 @@ A game has no field for its playtime: `game_time_to_beats` has one for the game.
 ```ts
 const times = await igdb.game_time_to_beats
   .select("normally")
-  .findByGames([1942, 1020]);
+  .findByGames([1942, 1020]); // The Witcher 3, Grand Theft Auto V
 
 times.get(1942); // [{ id: 432, normally }], normally in seconds: about 72 hours
 ```

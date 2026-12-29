@@ -1031,6 +1031,23 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
       rows: igdb.multiplayer_modes
         .where("(platform = 130 | platform = null) & (offlinemax >= 4 | offlinecoopmax >= 4)")
         .count(),
+      // On another console, by the game's own list, and with no row that names the Switch.
+      elsewhere: igdb.games
+        .where((g) =>
+          and(
+            g.playableTogether({ platforms: Platform.NintendoSwitch, players: 4, mode: "local" }),
+            g.platforms.none(Platform.NintendoSwitch),
+          ),
+        )
+        .count(),
+      named130: igdb.games
+        .where((g) =>
+          and(
+            g.multiplayer_modes.platform.eq(Platform.NintendoSwitch),
+            g.platforms.none(Platform.NintendoSwitch),
+          ),
+        )
+        .count(),
     });
     expect(counts.named).toBe(counts.ids);
     expect(counts.rpgNamed).toBe(counts.rpg);
@@ -1040,6 +1057,7 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
     // Every condition holds on one row, so there are never more games than matching rows.
     expect(counts.together).toBeGreaterThan(100);
     expect(counts.together).toBeLessThanOrEqual(counts.rows);
+    expect(counts.elsewhere).toBeLessThanOrEqual(counts.named130);
     const witcher3 = await igdb.games
       .select("name")
       .where((g) => g.name.eq("the witcher 3: wild hunt", { caseSensitive: false }))

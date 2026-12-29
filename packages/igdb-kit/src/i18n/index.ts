@@ -46,7 +46,7 @@ type Texts = Partial<Record<string, Partial<Record<number, string>>>>;
  * const { label, entries } = createLabels([fr, ja]);
  * label("genres", Genre.RolePlayingRPG, "fr-FR"); // "Jeu de rôle (RPG)"
  * game.genres.map((genre) => label("genres", genre, locale)); // ids or rows
- * entries("themes", "ja"); // [{ id: 1, label: "アクション" }, ...]
+ * entries("themes", "fr"); // [{ id: 1, label: "Action" }, …], the options of a filter
  * ```
  */
 export function createLabels(dictionaries: readonly LabelDictionary[] = []): Labels {

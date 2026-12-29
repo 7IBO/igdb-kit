@@ -13,6 +13,8 @@ Another answer, with no error:
 - `match()`: once a game scores 0.9, only the games with that very title come.
 - A filter on the `id` of a relation, such as `g.genres.id.eq(5)` or `g.cover.id.isNull()`: it filters, where it gave every game.
 - `releasedIn()` without a platform, a region or a date, such as `g.releasedIn({})`: it leaves out the games with no release date.
+- `playableTogether()` with `platforms`: a row of `multiplayer_modes` that names no platform counts for those of its game, where it counted for all.
+- `multiplayer(game, platform)`: the same. It reads `platforms`, so add it to the `select()`. TypeScript asks for it. In JavaScript nothing does, and a row that names no platform gives `null`.
 - `cache()` on a ranking, `releases()`, `findByExternalIds()` or `match()`: it keeps all that they read. Pass the longest time you accept to show an old ranking or an old date.
 
 Another error:

@@ -76,7 +76,10 @@ export interface TokenProviderOptions {
   accessToken?: string | undefined;
   store?: TokenStore | undefined;
   fetch?: Fetch | undefined;
-  /** Renew in the background when less than this share of the lifetime is left. Default 0.05 (~3 days). */
+  /**
+   * Renew in the background when less than this share of the lifetime is left: about 3 days.
+   * @defaultValue `0.05`
+   */
   refreshThreshold?: number | undefined;
   onTokenRefresh?: ((info: { expiresAt: number }) => void) | undefined;
   /** Twitch refused the credentials. */

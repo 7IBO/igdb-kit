@@ -59,7 +59,7 @@ return 0`;
 export interface RedisTokenStoreOptions {
   /** The Twitch client id: one token per app. */
   clientId: string;
-  /** Key prefix. Default `igdb-kit`. */
+  /** Key prefix. @defaultValue `"igdb-kit"` */
   prefix?: string | undefined;
 }
 
@@ -104,7 +104,7 @@ export function redisTokenStore(client: RedisLike, options: RedisTokenStoreOptio
 }
 
 export interface RedisCacheOptions {
-  /** Key prefix. Default `igdb-kit`. */
+  /** Key prefix. @defaultValue `"igdb-kit"` */
   prefix?: string | undefined;
 }
 
@@ -182,21 +182,22 @@ return rate`;
 export interface RedisLimiterOptions {
   /** The Twitch client id: IGDB counts the quota per client id. */
   clientId: string;
-  /** Key prefix. Default `igdb-kit`. */
+  /** Key prefix. @defaultValue `"igdb-kit"` */
   prefix?: string | undefined;
-  /** Request starts per sliding second, across all processes. IGDB allows 4. */
+  /** Request starts per sliding second, across all processes. IGDB allows 4. @defaultValue `4` */
   requestsPerSecond?: number | undefined;
-  /** Requests in flight at once, across all processes. IGDB allows 8. */
+  /** Requests in flight at once, across all processes. IGDB allows 8. @defaultValue `8` */
   maxConcurrent?: number | undefined;
   /** Requests waiting in this process beyond this are rejected with `QueueFullError`. Default: unbounded. */
   maxQueueSize?: number | undefined;
-  /** Pause applied to every process after a 429, before jitter. Default 1000 ms. */
+  /** Pause applied to every process after a 429, before jitter. @defaultValue `1000` */
   rateLimitPauseMs?: number | undefined;
-  /** Delay between two +1 steps when recovering the rate after a 429. Default 2000 ms. */
+  /** Delay between two +1 steps when recovering the rate after a 429. @defaultValue `2000` */
   recoveryStepMs?: number | undefined;
   /**
    * How long a slot counts as in flight if its process dies before releasing it. Must exceed the
-   * longest request. Default 60 s.
+   * longest request.
+   * @defaultValue `60_000`
    */
   leaseMs?: number | undefined;
 }

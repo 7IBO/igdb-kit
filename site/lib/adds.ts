@@ -124,8 +124,8 @@ const BY: Record<string, Add[]> = {
   ],
   platforms: [
     {
-      code: 'named("PS5")',
-      text: "Games by platform, by its name.",
+      code: "named()",
+      text: "The games of a platform, by its name, such as “PS5”.",
       guide: G.named,
     },
   ],
@@ -142,8 +142,8 @@ const BY: Record<string, Add[]> = {
       href: rowsHref({ table: "games", field: "platforms.platform_family", list: false }, 1),
     },
   ],
-  genres: [{ code: 'named("RPG")', text: "Games by genre, by its name.", guide: G.named }],
-  themes: [{ code: 'named("Horror")', text: "Games by theme, by its name.", guide: G.named }],
+  genres: [{ code: "named()", text: "Games by genre, by its name: “RPG”.", guide: G.named }],
+  themes: [{ code: "named()", text: "Games by theme, by its name: “Horror”.", guide: G.named }],
   artworks: [{ code: "bestImage()", text: "The game's hero image, else its cover.", guide: G.images }],
   logos: [{ code: "bestLogo()", text: "The logo for a dark or a light page.", guide: G.images }],
   game_localizations: [

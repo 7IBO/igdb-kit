@@ -4,7 +4,7 @@ name: Verify a workflow's pull request
 # own until someone approves their runs. The workflow that opens one calls this right after: it runs
 # ci.yml, every job of it, on the pull request's head and reports the result as the `ci` check, the one main's
 # ruleset requires, under the GitHub Actions app like any other run. Merging then needs no click
-# beyond the merge itself, which stays Thibault's word for a release.
+# beyond the merge itself.
 on:
   workflow_call:
     inputs:

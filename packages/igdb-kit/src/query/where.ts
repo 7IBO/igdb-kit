@@ -216,6 +216,12 @@ export interface TimestampFilter extends NullFilter {
 }
 
 interface TextOptions {
+  /** @defaultValue `true` */
+  caseSensitive?: boolean;
+}
+
+interface PartOptions {
+  /** @defaultValue `false` */
   caseSensitive?: boolean;
 }
 
@@ -224,7 +230,7 @@ export interface StringFilter extends NullFilter {
    * `field = "value"`, or `field ~ "value"` (the whole value, ignoring case) with `caseSensitive:
    * false`. On a `checksum`, which IGDB compares in full only, `field = ("value")`.
    */
-  eq(value: string, options?: { caseSensitive?: boolean }): Condition;
+  eq(value: string, options?: TextOptions): Condition;
   /**
    * `field != "value"`: is another text, capitals counting, or none.
    *
@@ -236,12 +242,12 @@ export interface StringFilter extends NullFilter {
   in(...values: string[]): Condition;
   /** `field != ("a", "b")`: is none of these texts, capitals counting, or is empty. */
   notIn(...values: string[]): Condition;
-  /** `field ~ "value"*` (case-insensitive unless `caseSensitive`). */
-  startsWith(value: string, options?: { caseSensitive?: boolean }): Condition;
-  /** `field ~ *"value"` (case-insensitive unless `caseSensitive`). */
-  endsWith(value: string, options?: { caseSensitive?: boolean }): Condition;
-  /** `field ~ *"value"*` (case-insensitive unless `caseSensitive`). */
-  contains(value: string, options?: { caseSensitive?: boolean }): Condition;
+  /** `field ~ "value"*`, whatever the capitals; `field = "value"*` with `caseSensitive`. */
+  startsWith(value: string, options?: PartOptions): Condition;
+  /** `field ~ *"value"`, whatever the capitals; `field = *"value"` with `caseSensitive`. */
+  endsWith(value: string, options?: PartOptions): Condition;
+  /** `field ~ *"value"*`, whatever the capitals; `field = *"value"*` with `caseSensitive`. */
+  contains(value: string, options?: PartOptions): Condition;
 }
 
 export interface BooleanFilter extends NullFilter {
@@ -316,7 +322,7 @@ type FieldFilter<T> = [T] extends [readonly (infer U)[]]
 type IdFilterOf<E> = [E] extends [{ readonly [constantsKey]?: number }] ? IdFilter<IdOf<E>> : NumberFilter;
 
 /**
- * The argument of `where(e => ...)`. Each field exposes the filters valid for its type; a relation can
+ * The argument of `where((e) => …)`. Each field exposes the filters valid for its type; a relation can
  * be filtered by id or by one of its own fields (`g.platforms.name.eq("PC")`). Filtering three levels
  * deep makes IGDB time out: resolve the id first instead.
  */
@@ -535,7 +541,7 @@ function filterOps(path: string, field: Field): Record<string, (...args: never[]
           )
         : c(`${sign} ${list(values, "(", ")")}`);
     };
-  const text = (op: string, before: string, after: string) => (value: string, o?: TextOptions) =>
+  const text = (op: string, before: string, after: string) => (value: string, o?: PartOptions) =>
     c(`${o?.caseSensitive ? "=" : "~"} ${before}${literal(one(op, value))}${after}`);
   return {
     isNull: () => c("= null"),
@@ -595,23 +601,23 @@ export interface ReleasedInOptions extends ReleaseFilter {
 }
 
 /**
- * Filters made for games, on the root of `where(g => ...)`. IGDB matches every condition on one array
+ * Filters made for games, on the root of `where((g) => …)`. IGDB matches every condition on one array
  * of relations (`involved_companies`, `release_dates`) against the same entry, in the whole `where`:
- * `developedBy(908)` only matches games where company 908 is itself a developer. The flip side is that
- * two such filters joined with `and` must hold for one entry: `and(g.developedBy(908), g.publishedBy(50))`
- * matches no game unless one company entry is both, and
- * `and(g.releasedIn({ platforms: 48 }), g.releasedIn({ platforms: 6 }))` matches none. Run two queries
- * instead. `or` works as expected.
+ * `developedBy("FromSoftware")` only matches games that FromSoftware itself developed. The flip side
+ * is that two such filters joined with `and` must hold for one entry:
+ * `and(g.developedBy("FromSoftware"), g.publishedBy("Bandai Namco Entertainment"))` asks for one
+ * company that is both, `and(g.releasedIn({ platforms: 48 }), g.releasedIn({ platforms: 6 }))` for one
+ * date on two platforms, and neither matches a game. Run two queries instead. `or` works as expected.
  */
 export interface GameFilters {
   /**
    * Games one of these companies developed (`involved_companies` with `developer`). Pass company ids,
-   * or whole company names, whatever the capitals and accents: `developedBy("CD Projekt RED")`.
-   * "Ubisoft" is not "Ubisoft Montreal". Ids and names can't be mixed in one call.
+   * or whole company names, whatever their capitals and accents: `developedBy("fromsoftware")` finds
+   * the same games. "Ubisoft" is not "Ubisoft Montreal". Ids and names can't be mixed in one call.
    *
    * Names are looked up in `companies` before the query is sent (one request, cached for a day), and
-   * the query filters on their ids: IGDB takes up to 25 seconds to filter by the name of a large
-   * company. A name that no company has throws a `NotFoundError`, which suggests the closest ones.
+   * the query filters on their ids: by the name of a large company, IGDB can work for 27 seconds and
+   * give up. A name that no company has throws a `NotFoundError`, which suggests the closest ones.
    *
    * ```ts
    * await igdb.games
@@ -637,10 +643,10 @@ export interface GameFilters {
    */
   publishedBy(...companies: number[] | string[]): Condition;
   /**
-   * Games with a release date matching every option at once: `releasedIn({ platforms:
-   * Platform.PlayStation5, regions: ReleaseDateRegion.Europe, from: "2026-01-01" })`. Unlike
-   * `g.platforms.any()`, which lists every announced platform (cancelled ones included), it looks at
-   * actual release dates and, unless `statuses` says otherwise, leaves out cancelled and offline ones.
+   * Games with a release date that matches every option at once, such as a platform and a month.
+   * Unlike `g.platforms.any()`, which lists every announced platform (cancelled ones included), it
+   * looks at actual release dates and, unless `statuses` says otherwise, leaves out cancelled and
+   * offline ones.
    *
    * ```ts
    * const january = {
@@ -665,7 +671,7 @@ export interface GameFilters {
    * // over 8,000
    * ```
    *
-   * `kind` keeps one kind of support: `supportsLanguage("fr", "audio")` gives the games with a
+   * `kind` keeps one kind of support: `g.supportsLanguage("fr", "audio")` gives the games with a
    * French voice-over. Like the other filters made for games it holds for one `language_supports`
    * row: `and(g.supportsLanguage("fr", "audio"), g.supportsLanguage("fr", "subtitles"))` matches no
    * game.
@@ -692,15 +698,19 @@ export interface GameFilters {
   /**
    * Games that several people can play together, from `multiplayer_modes`, where every condition
    * holds for one row: `playableTogether({ platforms: Platform.NintendoSwitch, players: 4, mode:
-   * "local" })` is four players on one Switch, competitive or co-op. A row without a platform
-   * applies to every platform. Few games have multiplayer data, so a game left out is not
+   * "local" })` is four players on one Switch, competitive or co-op. A row that names no platform
+   * counts for those the game is on. Few games have multiplayer data, so a game left out is not
    * single-player for sure.
    *
    * ```ts
    * const party = await igdb.games
    *   .select("name")
    *   .where((g) =>
-   *     g.playableTogether({ platforms: Platform.NintendoSwitch, players: 4 }),
+   *     g.playableTogether({
+   *       platforms: Platform.NintendoSwitch,
+   *       players: 4,
+   *       mode: "local",
+   *     }),
    *   );
    * ```
    */
@@ -708,24 +718,27 @@ export interface GameFilters {
 }
 
 export interface MainGamesOptions {
-  /** Keep games without a release date. Default true. */
+  /** Keep games without a release date. @defaultValue `true` */
   includeUndated?: boolean | undefined;
-  /** Keep games with the Erotic theme. Default false. */
+  /** Keep games with the Erotic theme. @defaultValue `false` */
   includeAdult?: boolean | undefined;
-  /** Keep editions (`version_parent`): Gold, Deluxe, GOTY editions. Default false. */
+  /** Keep editions (`version_parent`): Gold, Deluxe, GOTY editions. @defaultValue `false` */
   includeEditions?: boolean | undefined;
-  /** Only games with a cover. Default false. */
+  /** Only games with a cover. @defaultValue `false` */
   requireCover?: boolean | undefined;
 }
 
 export interface PlayableTogetherOptions {
-  /** `Platform` id, or several: rows of these platforms, and rows that apply to every platform. */
+  /** `Platform` id, or several. A row that names no platform counts for those the game is on. */
   platforms?: IdsOf<Platform> | undefined;
-  /** At least this many players. Default 2. */
+  /** At least this many players. @defaultValue `2` */
   players?: number | undefined;
-  /** `"local"`: on one machine (split screen, shared screen). `"online"`. Default either. */
+  /** `"local"`: on one machine (split screen, shared screen). `"online"`. Default: either. */
   mode?: "local" | "online" | undefined;
-  /** Co-op only, from IGDB's co-op flags and co-op player counts. Default false: co-op or competitive. */
+  /**
+   * Co-op only, from IGDB's co-op flags and co-op player counts. Without it, co-op or competitive.
+   * @defaultValue `false`
+   */
   coop?: boolean | undefined;
 }
 
@@ -738,7 +751,7 @@ const supportTypes: Record<LanguageSupportKind, number> = {
   interface: LanguageSupportType.Interface,
 };
 
-/** The argument of `where(e => ...)` on an endpoint: its fields, plus {@link GameFilters} on `games`. */
+/** The argument of `where((e) => …)` on an endpoint: its fields, plus {@link GameFilters} on `games`. */
 export type WhereRoot<N extends EndpointName> = WhereFields<Endpoints[N]> &
   (N extends "games" ? GameFilters : unknown);
 
@@ -836,8 +849,10 @@ const gameFilters: Record<keyof GameFilters, (...args: never[]) => Condition> = 
     ];
     const parts = [any.length === 1 ? (any[0] as string) : `(${any.join(" | ")})`];
     if (options.platforms !== undefined) {
-      const platforms = typeof options.platforms === "number" ? [options.platforms] : options.platforms;
-      parts.unshift(`(${m}platform = ${ids(platforms, "platform")} | ${m}platform = null)`);
+      const given = options.platforms ?? [];
+      const platforms = ids(typeof given === "object" ? given : [given], "platform");
+      // One row in six names no platform: it says nothing of one that the game is not on.
+      parts.unshift(`(${m}platform = ${platforms} | (${m}platform = null & platforms = ${platforms}))`);
     }
     return new Condition(parts.join(" & "), parts.length > 1);
   },
@@ -896,7 +911,7 @@ function noFilter(path: string, instead: string): Record<string, (...args: never
 }
 
 /**
- * Builds the proxy passed to `where(e => ...)`, validating each field against the schema. `from` says
+ * Builds the proxy passed to `where((e) => …)`, validating each field against the schema. `from` says
  * whose field the relation at `path` is, and if it points to several rows.
  */
 export function whereProxy(
