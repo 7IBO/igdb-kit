@@ -179,7 +179,7 @@ export async function heldIn(endpoint: string): Promise<Record<string, Held>> {
 /** What the page of the enums says before their list, on the site and in its Markdown. */
 export const ENUMS_INTRO = `# Enums
 
-IGDB stores a genre, a platform or a status as a number. igdb-kit names each one: \`Genre.Adventure\` is 31, typed, with no request to look it up.
+IGDB stores a genre, a platform or a status as a number. igdb-kit names each one: \`Genre.RolePlayingRPG\` is 12, typed, with no request to look it up.
 
 \`\`\`ts
 import { Platform } from "igdb-kit";
@@ -187,5 +187,5 @@ import { Platform } from "igdb-kit";
 await igdb.games.select("name").where((g) => g.platforms.any(Platform.PlayStation5));
 \`\`\`
 
-To show one in the visitor's language, [\`label("genres", 31, "fr")\`](/functions/languages#label) gives “Aventure”.
+To show one in the visitor's language, \`label("genres", Genre.RolePlayingRPG, "fr-FR")\` gives “Jeu de rôle (RPG)”.
 `;

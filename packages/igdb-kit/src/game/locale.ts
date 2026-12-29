@@ -104,9 +104,9 @@ const americas = /* @__PURE__ */ new Set(
  * call it for their `locale` option.
  *
  * ```ts
- * resolveLocale("fr-CA");
- * // { locale: "fr-CA", language: "fr", script: "Latn", country: "CA", releaseRegion: 2,
- * //   localizationRegions: [], ageRatingOrganizations: [1, 2], languages: [12] }
+ * resolveLocale("de-DE");
+ * // { locale: "de-DE", language: "de", script: "Latn", country: "DE", releaseRegion: 1,
+ * //   localizationRegions: [4], ageRatingOrganizations: [4, 2, 1], languages: [27] }
  * ```
  */
 export function resolveLocale(locale: Locale): ResolvedLocale {

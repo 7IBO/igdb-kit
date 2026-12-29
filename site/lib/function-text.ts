@@ -11,24 +11,27 @@ const plainType = (t: string) =>
 /** Only the types that say something in a call: not `game: G & Requires<…>`. */
 const KNOWN = /^(number|string|boolean|Locale|Date|"|\(|DateInput|EndpointName|ImageSize)/;
 
-/** The call as a reader types it: releaseDate(game, { region?, locale? }). */
+/** What can be left out ends in "?", or shows what it is then, as TypeScript writes it: limit = 10. */
+const asked = (m: Pick<Member, "name" | "optional" | "byDefault">, type = "") =>
+  m.byDefault ? `${m.name}${type} = ${m.byDefault}` : `${m.name}${m.optional ? "?" : ""}${type}`;
+
+/** The call as a reader types it: releaseDate(game, { platform?, fallback = true }). */
 function signature(e: Entry, typed = true) {
   if (!callable(e)) return e.name;
   const args = e.params.map((p) => {
     const name = `${p.rest ? "..." : ""}${p.name}`;
     if (p.from) return `(${p.from.join(", ")}) => ${name}`;
     const keys = p.members?.filter((m) => !m.other);
-    if (keys && keys.length <= 6)
-      return `{ ${keys.map((m) => `${m.name}${m.optional ? "?" : ""}`).join(", ")} }`;
+    if (keys && keys.length <= 6) return `{ ${keys.map((m) => asked(m)).join(", ")} }`;
     const type = typed && !p.members && plainType(p.type) && KNOWN.test(p.type) ? `: ${p.type}` : "";
-    return `${name}${p.optional ? "?" : ""}${type}`;
+    return asked({ ...p, name }, type);
   });
   return `${e.name}(${args.join(", ")})`;
 }
 const cell = (t: string) => t.replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|");
 
-/** A row of options, of keys or of operators: a name, its type, what it is. */
-type Row = { name: string; type: string; doc: string };
+/** A row of options, of keys or of operators: a name, its type, what it is when left out, what it is. */
+type Row = { name: string; type: string; byDefault?: string | undefined; doc: string };
 /** What most callers set of a long list of options. The others are folded under them. */
 export const MAIN: Record<string, string[]> = {
   createIGDB: [
@@ -72,7 +75,7 @@ const PAGE: Writer = {
       `<dl class="opts" aria-label="${head}">\n${rows
         .map(
           (r) =>
-            `<div><dt><code>${escaped(r.name)}</code>${r.type ? ` <span class="ty">${typeHtml(r.type)}</span>` : ""}</dt><dd>\n\n${r.doc}\n\n</dd></div>`,
+            `<div><dt>${nameHtml(r)}${r.type ? ` <span class="ty">${typeHtml(r.type)}</span>` : ""}</dt><dd>\n\n${r.doc}\n\n</dd></div>`,
         )
         .join("\n")}\n</dl>`;
     const rest = of.slice(open);
@@ -111,13 +114,21 @@ const TEXT: Writer = {
   anchor: () => "",
   rows: (head, of) => {
     const typed = of.some((r) => r.type);
+    const set = of.some((r) => r.byDefault);
+    const coded = (t = "") => t && code(cell(t));
     const line = (r: Row) =>
-      `| ${[code(cell(r.name)), ...(typed ? [r.type && code(cell(r.type))] : []), cell(r.doc)].join(" | ")} |`;
-    return `| ${head} |${typed ? " Type |" : ""} |\n|---|${typed ? "---|" : ""}---|\n${of.map(line).join("\n")}`;
+      `| ${[coded(r.name), ...(typed ? [coded(r.type)] : []), ...(set ? [coded(r.byDefault)] : []), cell(r.doc)].join(" | ")} |`;
+    const heads = [head, ...(typed ? ["Type"] : []), ...(set ? ["Default"] : []), ""];
+    return `| ${heads.join(" | ")}|\n|${"---|".repeat(heads.length)}\n${of.map(line).join("\n")}`;
   },
   fold: (_, blocks, text) => [text, ...blocks].filter(Boolean).join("\n\n"),
   last: (of) => of.map(({ e, blocks }) => `## ${nameOf(e)}\n\n${blocks.join("\n\n")}`).join("\n\n"),
 };
+/** The name of an option, and what it is when it is left out: limit = 10. */
+const nameHtml = ({ name, byDefault }: Row) =>
+  byDefault
+    ? `<code>${escaped(name.replace(/\?$/, ""))} <span class="by">= ${escaped(byDefault)}</span></code>`
+    : `<code>${escaped(name)}</code>`;
 /** A union goes to the next line between two of its types, and "}" never alone. */
 const typeHtml = (t: string) =>
   t
@@ -138,8 +149,11 @@ const plain = (type: string) =>
 const rowOf = (m: Member): Row => ({
   name: `${m.name}${m.optional || m.other ? "?" : ""}`,
   type: plain(m.type),
+  byDefault: m.byDefault,
   doc: [m.doc.split("\n\n```")[0], m.values && `${oneOf(m.values)}.`].filter(Boolean).join(" "),
 });
+/** An option as a page says it: with another default, the same text is another option. */
+const saidOf = (m: Member) => m.doc && `${m.doc}\n${m.byDefault ?? ""}`;
 const oneOf = (values: string[]) => `One of ${values.map((v) => code(`"${v}"`)).join(", ")}`;
 
 /** What a call gives, in words when its type is a class a reader never names. */
@@ -209,14 +223,14 @@ function section(
     if (!p.members?.length) continue;
     const several = e.params.filter((x) => x.members?.length).length > 1;
     // releasesByPlatform() takes the options of releaseDate(): said, not repeated.
-    const from = seen.find((x) => p.members?.every((m) => x.has.get(m.name) === m.doc && m.doc));
+    const from = seen.find((x) => p.members?.every((m) => m.doc && x.has.get(m.name) === saidOf(m)));
     if (from && p.members.length > 1) {
       const names = p.members.map((m) => code(m.name));
       out.push(`${list(names)} are those of ${code(`${from.of}()`)}.`);
     } else {
-      seen.push({ of: e.name, has: new Map(p.members.map((m) => [m.name, m.doc])) });
+      seen.push({ of: e.name, has: new Map(p.members.map((m) => [m.name, saidOf(m)])) });
       // signal, priority and batch come back under ten methods, 94 words each time.
-      const shared = p.members.filter((m) => e.name !== "execute" && said.common.get(m.name) === m.doc);
+      const shared = p.members.filter((m) => e.name !== "execute" && said.common.get(m.name) === saidOf(m));
       const own = p.members.filter((m) => !shared.includes(m));
       const main = MAIN[e.name];
       const place = (m: Member) => (main?.includes(m.name) ? main.indexOf(m.name) : 99);
@@ -287,7 +301,7 @@ export async function topicText(slug: string, forPage: boolean, taught = new Map
     gives: new Map(),
     values: new Map(),
     options: [],
-    common: new Map(runs.map((m) => [m.name, m.doc])),
+    common: new Map(runs.map((m) => [m.name, saidOf(m)])),
   };
   const parts = open.map((item) => {
     const [main = item, ...fields] = item.split(" ");
@@ -341,16 +355,20 @@ export function asPage(md: string) {
       /^(## .+\n\n(?:From `.+`\.\n\n)?)```ts\n(.+)\n```$/gm,
       (_, head: string, call: string) => head + PAGE.call(call),
     )
-    .replace(/^\| ([A-Za-z]+) \|( Type \|)? \|\n\|[|-]+\|\n((?:\|.*\|\n?)+)/gm, (_, head, typed, lines) => {
-      const rows = lines.trim().split("\n").map(cells);
-      const of = rows.map(([name = "", ...rest]: string[]) => ({
-        name: bare(name),
-        type: typed ? bare(rest[0] ?? "") : "",
-        doc: rest.at(-1) ?? "",
-      }));
-      // Two lists under one function are each called by what they are passed as.
-      return `${PAGE.rows(head, of, of.length, /^[a-z]/.test(head))}\n`;
-    })
+    .replace(
+      /^\| ([A-Za-z]+) \|( Type \|)?( Default \|)? \|\n\|[|-]+\|\n((?:\|.*\|\n?)+)/gm,
+      (_, head, typed, set, lines) => {
+        const rows = lines.trim().split("\n").map(cells);
+        const of = rows.map(([name = "", ...rest]: string[]) => ({
+          name: bare(name),
+          type: typed ? bare(rest[0] ?? "") : "",
+          byDefault: set ? bare(rest[typed ? 1 : 0] ?? "") : undefined,
+          doc: rest.at(-1) ?? "",
+        }));
+        // Two lists under one function are each called by what they are passed as.
+        return `${PAGE.rows(head, of, of.length, /^[a-z]/.test(head))}\n`;
+      },
+    )
     .replace(
       /^```ts\n((?:(?!```)[\s\S])+)\n```\n\n\| (.+) \| Gives \| \|\n\|[|-]+\|\n(.+)\n(.+)$/gm,
       (_, example: string, of: string, field: string, call: string) => {

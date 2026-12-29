@@ -140,7 +140,7 @@ export interface WikipediaLink {
 export interface WikipediaLinkOptions {
   /** The visitor's locale: `"fr-FR"` for the French article. */
   locale: Locale;
-  /** Fall back on the English article. Default true. */
+  /** Fall back on the English article. @defaultValue `true` */
   english?: boolean | undefined;
 }
 

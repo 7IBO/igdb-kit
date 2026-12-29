@@ -16,17 +16,17 @@ export interface Limiter {
 }
 
 export interface LocalLimiterOptions {
-  /** Request starts per sliding second. IGDB allows 4. */
+  /** Request starts per sliding second. IGDB allows 4. @defaultValue `4` */
   requestsPerSecond?: number | undefined;
-  /** Requests in flight at once. IGDB allows 8. */
+  /** Requests in flight at once. IGDB allows 8. @defaultValue `8` */
   maxConcurrent?: number | undefined;
   /** Waiting requests beyond this are rejected with `QueueFullError`. Default: unbounded. */
   maxQueueSize?: number | undefined;
-  /** Pause applied to the whole queue after a 429, before jitter. Default 1000 ms. */
+  /** Pause applied to the whole queue after a 429, before jitter. @defaultValue `1000` */
   rateLimitPauseMs?: number | undefined;
-  /** Delay between two +1 steps when recovering the rate after a 429. Default 2000 ms. */
+  /** Delay between two +1 steps when recovering the rate after a 429. @defaultValue `2000` */
   recoveryStepMs?: number | undefined;
-  /** The clock, in milliseconds: for tests. Default `Date.now`. */
+  /** The clock, in milliseconds: for tests. @defaultValue `Date.now` */
   now?: (() => number) | undefined;
 }
 

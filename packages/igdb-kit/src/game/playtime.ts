@@ -38,15 +38,14 @@ export interface Playtime {
 }
 
 export interface TimeToBeatOptions {
-  /** Kinds to try, in order. Default `["normally", "hastily", "completely"]`. */
+  /** Kinds to try, in order. @defaultValue `["normally", "hastily", "completely"]` */
   prefer?: readonly PlaytimeKind[] | undefined;
 }
 
 /**
- * The playtime to show from a `game_time_to_beats` row: the first kind of `prefer` that IGDB has
- * (default `normally`, then `hastily`, then `completely`). Null without a row, as for most games, or
- * without any time in it. The three averages come from different submissions, so `hastily` can
- * exceed `normally`.
+ * The playtime to show from a `game_time_to_beats` row: the first kind of `prefer` that IGDB has.
+ * Null without a row, as for most games, or without any time in it. The three averages come from
+ * different submissions, so `hastily` can exceed `normally`.
  *
  * ```ts
  * const row = await igdb.game_time_to_beats
@@ -117,7 +116,7 @@ export function playtimes(row: TimeToBeatInput | null | undefined): Playtimes | 
 export interface FormatPlaytimeOptions {
   /** BCP 47 locale for `Intl.NumberFormat`. Default: the runtime's. */
   locale?: Locale | readonly Locale[] | undefined;
-  /** `short` (default): "71 hr"; `narrow`: "71h"; `long`: "71 hours". */
+  /** `short`: "71 hr"; `narrow`: "71h"; `long`: "71 hours". @defaultValue `"short"` */
   unitDisplay?: "short" | "narrow" | "long" | undefined;
 }
 

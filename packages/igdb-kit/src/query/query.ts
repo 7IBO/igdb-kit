@@ -81,8 +81,8 @@ export interface ExecuteOptions {
    */
   signal?: AbortSignal | undefined;
   /**
-   * `background` requests wait behind `interactive` ones. Default `interactive`, except `sync()`,
-   * which reads in the background.
+   * `background` requests wait behind `interactive` ones.
+   * @defaultValue `"interactive"`
    */
   priority?: Priority | undefined;
   /**
@@ -106,11 +106,11 @@ export interface QueryRequest {
   fields: readonly string[];
   /** Expected number of rows (the `limit`, 10 by default; 0 for a count). */
   limit: number;
-  /** Most rows the response can hold: the `limit`, 10 by default (0 for a count). */
+  /** Most rows the response can hold: the `limit`, 10 when none is given, 0 for a count. */
   maxRows?: number | undefined;
   /** How long to cache the response: set by `cache()`, else the client's `cacheTtlMs`. 0 disables. */
   cacheTtlMs?: number | undefined;
-  /** Company names in `body` that the client turns into ids before sending (`developedBy("Nintendo")`). */
+  /** Company names in `body` (`developedBy("FromSoftware")`), turned into ids before it is sent. */
   lookups?: readonly NameLookup[] | undefined;
   /**
    * One of igdb-kit's own pages, read again in halves when it takes too long to build: the rows or
@@ -166,15 +166,17 @@ export interface QueryRunner {
 
 export interface PopularOptions {
   /**
-   * Stop after reading this many popularity rows when a `where` leaves most games out. Default
-   * 5000; a deeper page reads at least the rows up to it. It does not apply when the `where`
-   * matches 10,000 games or fewer: every row the page needs is read, further in the ranking or among
-   * the rows of these games.
+   * Stop after reading this many popularity rows when a `where` leaves most games out. For a page
+   * deeper than that, the rows up to its place are read all the same. It does not apply when the
+   * `where` matches 10,000 games or fewer: every row the page needs is read, further in the ranking
+   * or among the rows of these games.
+   * @defaultValue `5000`
    */
   maxRows?: number;
   /**
-   * When reading stops at `maxRows` with fewer games than the page needs: `"partial"` (default)
-   * returns the games found, `"throw"` throws a `QueryError` that says how many it found.
+   * When reading stops at `maxRows` with fewer games than the page needs: `"partial"` returns the
+   * games found, `"throw"` throws a `QueryError` that says how many it found.
+   * @defaultValue `"partial"`
    */
   incomplete?: "partial" | "throw";
 }
@@ -210,11 +212,15 @@ export interface QueryState {
 
 export interface SyncOptions extends ExecuteOptions {
   /**
-   * Pages requested or waiting to be read at once. Default 40, which automatic batching sends as a
-   * few multiqueries; fewer when pages are heavy, so that about 64 MB of pages are held.
+   * Pages requested or waiting to be read at once, which automatic batching sends as a few
+   * multiqueries. Fewer when pages are heavy, so that about 64 MB of pages are held.
+   * @defaultValue `40`
    */
   concurrency?: number | undefined;
-  /** Up to this many matches, pages are read one after another with an id cursor. Default 0. */
+  /**
+   * Up to this many matches, pages are read one after another with an id cursor. 0 for never.
+   * @defaultValue `0`
+   */
   cursorThreshold?: number | undefined;
   /**
    * Reads only the rows with these ids, one id or several, such as the covers of the games that
@@ -222,6 +228,11 @@ export interface SyncOptions extends ExecuteOptions {
    * `cursorThreshold` does not.
    */
   ids?: number | readonly number[] | undefined;
+  /**
+   * Its pages wait behind the `interactive` queries.
+   * @defaultValue `"background"`
+   */
+  priority?: Priority | undefined;
 }
 
 /**
@@ -279,7 +290,7 @@ export abstract class Executable<T> implements Promise<T> {
   }
 
   /**
-   * The Apicalypse body this query sends. Company names (`developedBy("Nintendo")`) show as name
+   * The Apicalypse body this query sends. Company names (`developedBy("FromSoftware")`) show as name
    * filters, which IGDB accepts; the client looks them up and sends their ids instead.
    *
    * ```ts
@@ -556,9 +567,9 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   }
 
   /**
-   * Filters with a typed builder (`g => g.rating.gte(80)`) or a raw Apicalypse condition. On `games`,
-   * the builder also has filters of its own: `g.developedBy(908)`, `g.publishedBy(50)`,
-   * `g.releasedIn({...})`. Called again, it adds its condition to the first.
+   * Filters with a typed builder (`(g) => g.rating.gte(80)`) or a raw Apicalypse condition. On `games`,
+   * the builder also has filters of its own, such as `g.mainGames()` and
+   * `g.developedBy("FromSoftware")`. Called again, it adds its condition to the first.
    *
    * ```ts
    * await igdb.games
@@ -567,10 +578,11 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    * // [{ id: 119171, name: "Baldur's Gate III" }]
    * ```
    *
-   * Conditions on one relation hold for a single row: `and(g.developedBy(908), g.publishedBy(50))`
-   * asks for one company that is both, and matches nothing. A condition two relations away
-   * (`involved_companies.company.name`) can take IGDB 27 seconds, after which it gives up: look the
-   * id up first, as `named()` and `developedBy()` do.
+   * Conditions on one relation hold for a single row:
+   * `and(g.developedBy("FromSoftware"), g.publishedBy("Bandai Namco Entertainment"))` asks for one
+   * company that is both. It finds nothing, not even Dark Souls, which has a row for each. A
+   * condition two relations away (`involved_companies.company.name`) can take IGDB 27 seconds, after
+   * which it gives up: look the id up first, as `named()` and `developedBy()` do.
    *
    * IGDB refuses three filters in every form, so igdb-kit refuses them before the request: a
    * decimal, on the ratings too (`g.rating.gte(89.5)`: filter on 89, then compare the rows);
@@ -655,8 +667,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    *   them: filter on the relation itself, `g.involved_companies.company.named("Nintendo")`.
    *
    * ```ts
-   * await igdb.games.select("name").search("elden ring").limit(2);
-   * // [{ id: 325591, name: "Elden Ring Nightreign" }, { id: 119133, name: "Elden Ring" }]
+   * await igdb.games.select("name").search("zelda").limit(2);
+   * // [{ id: 1022, name: "The Legend of Zelda" }, { id: 1025, name: "Zelda II: …" }]
    * ```
    */
   search(
@@ -890,9 +902,9 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
 
   /**
    * The field of this query's rows that points to games, for a view (`with`) and `findByGames()`,
-   * when it is not the endpoint's own `game` field: `igdb.games.select("name", "version_title")
-   * .linkedBy("version_parent")` lists a game's editions, `linkedBy("parent_game")` its DLCs, mods
-   * and other children, `linkedBy("bundles")` the content of a bundle.
+   * when it is not the endpoint's own `game` field. On `igdb.games`, `linkedBy("version_parent")`
+   * lists a game's editions, `linkedBy("parent_game")` its DLCs, mods and other children,
+   * `linkedBy("bundles")` the content of a bundle.
    *
    * ```ts
    * const page = igdb.defineView("games", {
@@ -988,9 +1000,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   }
 
   /**
-   * Iterates over every match with an id cursor (`where id > last; sort id asc`), `pageSize` (1 to
-   * 500, default 500) at a time, fewer when the selected rows are heavy. Stable even if rows are
-   * added meanwhile, and fast at any depth unlike `offset`.
+   * Iterates over every match with an id cursor (`where id > last; sort id asc`): stable even if rows
+   * are added meanwhile, and fast at any depth unlike `offset`.
    *
    * ```ts
    * const ps5 = igdb.games
@@ -1006,7 +1017,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    */
   async *iterate(
     options: ExecuteOptions & {
-      /** Rows read at a time, 1 to 500. Default 500, fewer when they are heavy. */
+      /** Rows read at a time, 1 to 500. Fewer are read when they are heavy. @defaultValue `500` */
       pageSize?: number;
     } = {},
   ): AsyncGenerator<R, void, undefined> {
@@ -1476,7 +1487,7 @@ export class GameLinkedQuery<N extends GameLinkedEndpoint, R = { id: number }> e
    * ```ts
    * const dates = await igdb.release_dates
    *   .select("date", "platform.name")
-   *   .findByGames([1942, 1020]);
+   *   .findByGames([1942, 1020]); // The Witcher 3, Grand Theft Auto V
    * dates.get(1942)?.[0];
    * // { id: 974206, date: 1611792000, platform: { id: 130, name: "Nintendo Switch" } }
    * ```

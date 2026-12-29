@@ -19,7 +19,7 @@ IGDB writes in English. The other languages are spread over several endpoints: t
 |---|---|
 | By a title in another language | `igdb.searchAll("ウィッチャー")` |
 | By a genre typed in the visitor's language | `createIGDB({ …, labels: [fr] })`, then `g.genres.named("Jeu de rôle")` |
-| With a French voice-over | `g.supportsLanguage("fr-FR", "audio")` |
+| With a French voice-over | `g.supportsLanguage("fr", "audio")` |
 
 The locale is the browser's `navigator.language`, or the first language of the `Accept-Language` header on a server.
 

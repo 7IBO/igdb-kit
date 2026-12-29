@@ -30,7 +30,7 @@ export interface WebhookRoute {
 export interface WebhookRouterOptions {
   /** The secret the webhooks were registered with. */
   secret: string;
-  /** Largest delivery body read, in bytes, as in `webhookHandler`. Default 1 MB. */
+  /** Largest delivery body read, in bytes, as in `webhookHandler`. @defaultValue `1_048_576` */
   maxBodyBytes?: number | undefined;
   /**
    * Called for a verified delivery no `.on()` handles, the place to log webhooks still registered

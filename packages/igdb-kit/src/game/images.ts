@@ -85,9 +85,10 @@ export interface BestImage {
 
 export interface BestImageOptions<C extends object = CoverRow> {
   /**
-   * `"cover"` (default): the box art, else an artwork that is a cover, then key art or another
-   * artwork, then a screenshot. `"background"`: a landscape artwork (key art without logo first),
-   * then a screenshot, then the cover. Logos, icons and infographics are never picked.
+   * `"cover"`: the box art, else an artwork that is a cover, then key art or another artwork, then
+   * a screenshot. `"background"`: a landscape artwork (key art without logo first), then a
+   * screenshot, then the cover. Logos, icons and infographics are never picked.
+   * @defaultValue `"cover"`
    */
   prefer?: "cover" | "background" | undefined;
   /**

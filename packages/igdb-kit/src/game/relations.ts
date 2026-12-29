@@ -223,9 +223,10 @@ export function relatedGames<G extends object>(game: G & Requires<G, RelatedGame
 
 export interface GroupByParentOptions {
   /**
-   * The relations that put a game in its parent's group. Default `["edition", "port"]`: the Gold and
+   * The relations that put a game in its parent's group. `"edition"` and `"port"` are the Gold and
    * GOTY editions and the ports of a game, which a catalog shows as one entry. Add `"remaster"`,
    * `"expanded_game"`, `"dlc"`... to group those too.
+   * @defaultValue `["edition", "port"]`
    */
   relations?: readonly ParentRelation[] | undefined;
 }
@@ -255,7 +256,7 @@ export interface GroupedGames<G> {
  * ```ts
  * const games = await igdb.games
  *   .select("name", "game_type", "parent_game", "version_parent", "version_title")
- *   .where((g) => g.developedBy(1012))
+ *   .where((g) => g.developedBy(1012)) // FromSoftware
  *   .limit(500);
  * const { groups } = groupByParent(games);
  * groups.map((g) => `${g.game.name} (${g.members.length} editions and ports)`);

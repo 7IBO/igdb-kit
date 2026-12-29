@@ -84,14 +84,14 @@ test("a page of functions kept as Markdown gets its calls, its lists and what it
     expect(calls).toBeGreaterThan(100);
     expect(count(text, /class="call"/g)).toBe(calls);
     // The head of a list names no more than its first column.
-    const lists = count(md, /^\| \w+ \|(?: Type \|)? \|$/gm);
+    const lists = count(md, /^\| \w+ \|(?: Type \|)?(?: Default \|)? \|$/gm);
     expect(lists).toBeGreaterThan(80);
     expect(count(text, /<dl class="opts"/g)).toBe(lists);
     // Two under one function are each called by what they are passed as.
-    const named = count(md, /^\| [a-z]\w* \|(?: Type \|)? \|$/gm);
+    const named = count(md, /^\| [a-z]\w* \|(?: Type \|)?(?: Default \|)? \|$/gm);
     expect(named).toBeGreaterThan(1);
     expect(count(text, /<p class="opts-of">/g)).toBe(named);
-    const typed = [...md.matchAll(/^\| \w+ \| Type \| \|\n.+\n((?:\|.+\n?)+)/gm)].map(
+    const typed = [...md.matchAll(/^\| \w+ \| Type \|(?: Default \|)? \|\n.+\n((?:\|.+\n?)+)/gm)].map(
       ([, rows = ""]) => rows,
     );
     expect(count(text, /class="ty"/g)).toBe(count(typed.join(""), /^\| `[^`]+` \| `/gm));

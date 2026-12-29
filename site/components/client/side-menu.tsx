@@ -111,7 +111,7 @@ export function SideMenu({ kind, parts }: { kind: string; parts: SidePart[] }) {
   return (
     <aside className="side" aria-label="Pages" ref={menu} data-filtering={word ? "" : undefined}>
       <div className="side-top">
-        <Sections className="side-nav" reference="/reference" />
+        <Sections inMenu reference="/reference" />
         <div className="filter-box">
           <input
             ref={box}

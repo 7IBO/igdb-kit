@@ -50,9 +50,14 @@ export const choose = (select: string[], choice: string | readonly string[]) =>
       ? select.filter((p) => !choice.includes(p))
       : addFields(select, choice);
 
-/** igdb-kit's field lists the query holds whole. */
+/**
+ * igdb-kit's field lists the query holds whole. The field of the row itself that a list reads too
+ * (platforms, for multiplayerFields()) can come from another one: platforms.name.
+ */
 export const setsIn = (s: QueryState) =>
-  setsOf(s.endpoint).filter((x) => x.paths.every((p) => s.select.includes(p)));
+  setsOf(s.endpoint).filter((x) =>
+    x.paths.every((p) => s.select.includes(p) || (!p.includes(".") && broughtBy(s.select, p) !== null)),
+  );
 
 /** The fields as the form shows them: a list igdb-kit ships is one pill, as it is one word of the code. */
 export function pills(s: QueryState): { label: string; paths: readonly string[]; gives?: string }[] {

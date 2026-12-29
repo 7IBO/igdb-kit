@@ -12,9 +12,9 @@ export interface FormatReleaseDateOptions {
   /** BCP 47 locale: `"fr-FR"`, `"ja"`. */
   locale: Locale;
   /**
-   * `"medium"` (default): "Nov 19, 2026", "Nov 2026" in `en-US`. `"long"`: "November 19, 2026",
-   * "November 2026". `"short"`: "11/19/26", "11/2026". Quarters, years and TBD are the same in
-   * every style.
+   * `"medium"`: "Nov 19, 2026", "Nov 2026" in `en-US`. `"long"`: "November 19, 2026", "November
+   * 2026". `"short"`: "11/19/26", "11/2026". Quarters, years and TBD are the same in every style.
+   * @defaultValue `"medium"`
    */
   dateStyle?: "long" | "medium" | "short" | undefined;
   /** Your own texts, for a language igdb-kit has none for (English is the fallback). */
@@ -217,7 +217,10 @@ const igdbLocales: Record<string, number> = {
 };
 
 export interface LanguageNameOptions {
-  /** The language's name in itself ("Deutsch", "日本語") rather than in `locale`. */
+  /**
+   * The language's name in itself ("Deutsch", "日本語") rather than in `locale`.
+   * @defaultValue `false`
+   */
   native?: boolean | undefined;
 }
 

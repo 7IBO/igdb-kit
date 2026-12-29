@@ -15,11 +15,11 @@ export type ImageSize =
   | "1080p"; // 1920x1080 at most, fit center
 
 export interface ImageUrlOptions {
-  /** Twice the pixels, for high-density screens. */
+  /** Twice the pixels, for high-density screens. @defaultValue `false` */
   retina?: boolean | undefined;
   /**
-   * Default `jpg`, which paints the transparent parts of a logo or an icon black: ask for `webp` or
-   * `png` there.
+   * `jpg` paints the transparent parts of a logo or an icon black: ask for `webp` or `png` there.
+   * @defaultValue `"jpg"`
    */
   format?: "jpg" | "png" | "webp" | undefined;
 }
@@ -40,10 +40,10 @@ const IGDB_URL = /^(?:https?:)?\/\/images\.igdb\.com\/igdb\/image\/upload\/t_[^/
  * // "https://…/t_cover_big_2x/coaarl.webp"
  * ```
  *
- * The sizes, in pixels, `thumb` by default:
+ * The sizes, in pixels:
  *
- * - the whole image, inside `cover_small` 90x128, `cover_big` 264x374, `logo_med` 284x160,
- *   `720p` 1280x720 or `1080p` 1920x1080: a usual cover is 264x352 in `cover_big`;
+ * - the whole image, inside `cover_small` 90x128, `cover_big` 264x374 (a usual cover is 264x352),
+ *   `logo_med` 284x160, `720p` 1280x720 or `1080p` 1920x1080;
  * - cut to fill `micro` 40x40, `thumb` 90x90, `screenshot_med` 555x312, `screenshot_big` 940x529
  *   or `screenshot_huge` 1280x720.
  */

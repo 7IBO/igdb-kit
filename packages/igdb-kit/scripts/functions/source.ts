@@ -43,7 +43,13 @@ export function doc(symbol: ts.Symbol, at?: ts.Declaration) {
   const parts = at
     ? ts.getJSDocCommentsAndTags(at).filter(ts.isJSDoc).at(-1)
     : symbol.declarations?.flatMap((d) => ts.getJSDocCommentsAndTags(d).filter(ts.isJSDoc)).at(0);
-  if (!parts) return { text: "", internal: false, deprecated: undefined as string | undefined };
+  if (!parts)
+    return {
+      text: "",
+      internal: false,
+      deprecated: undefined as string | undefined,
+      byDefault: undefined as string | undefined,
+    };
   const words = (c?: string | ts.NodeArray<ts.JSDocComment>) =>
     typeof c === "string"
       ? c
@@ -63,10 +69,12 @@ export function doc(symbol: ts.Symbol, at?: ts.Declaration) {
           .join("");
   const tag = (name: string) => parts.tags?.find((t) => t.tagName.text === name);
   const gone = tag("deprecated");
+  const value = tag("defaultValue");
   return {
     text: words(parts.comment).trim(),
     internal: Boolean(tag("internal")),
     deprecated: gone ? flat(words(gone.comment)) : undefined,
+    byDefault: value ? flat(words(value.comment)).replace(/^`|`$/g, "") : undefined,
   };
 }
 
