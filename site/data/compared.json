@@ -470,7 +470,7 @@
         9,
         10
       ],
-      "weight": 52,
+      "weight": 53,
       "requests": [
         1,
         1
@@ -615,8 +615,8 @@
     }
   },
   "loads": {
-    "client": 52,
-    "browser": 29.7,
+    "client": 52.5,
+    "browser": 30.3,
     "imageUrl": 0.3,
     "game": 22.3
   },
