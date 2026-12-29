@@ -74,7 +74,7 @@ export interface EnsureWebhooksOptions<N extends EndpointName> {
   secret: string;
   /** Each of these endpoints with each of `operations`. Give `endpoints` or `routes`, not both. */
   endpoints?: readonly N[] | undefined;
-  /** Default: create, update and delete. With `endpoints` only. */
+  /** What to register for, with `endpoints` only. @defaultValue `["create", "update", "delete"]` */
   operations?: readonly WebhookOperation[] | undefined;
   /** The endpoint and operation pairs to register, such as a `webhookRouter()`'s `routes`. */
   routes?: readonly { readonly endpoint: N; readonly operation: WebhookOperation }[] | undefined;

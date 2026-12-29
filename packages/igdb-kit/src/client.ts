@@ -54,16 +54,18 @@ interface CommonClientOptions extends BatcherOptions {
    */
   limiter?: Limiter | LocalLimiterOptions | undefined;
   /**
-   * How long a request is retried after a 429, a 5xx or a network error, from IGDB or from Twitch for
-   * its token, counted from its first failure; time waiting for a request slot does not count.
-   * Default 30 s. Through `proxyUrl`, what the client of the server has given up on is not retried.
+   * How long a request is retried after a 429, a 5xx or a network error, from IGDB or from Twitch
+   * for its token, counted from its first failure; time waiting for a request slot does not count.
+   * Through `proxyUrl`, what the client of the server has given up on is not retried.
+   * @defaultValue `30_000`
    */
   retryTimeoutMs?: number | undefined;
   /**
-   * Timeout of one HTTP attempt, reading the response included. Default 45 s: IGDB gives up on a
-   * query after 29 s, and a large response takes time to download. When nothing answers at all, a
-   * request then fails after about 90 s, or 45 through `proxyUrl`, where an attempt that gets no
-   * answer in time is not sent again. Twitch has 10 s at most to give a token.
+   * Timeout of one HTTP attempt, reading the response included: IGDB gives up on a query after
+   * 29 s, and a large response takes time to download. When nothing answers at all, a request fails
+   * after about 90 s with the default, or 45 through `proxyUrl`, where an attempt that gets no answer
+   * in time is not sent again. Twitch has 10 s at most to give a token.
+   * @defaultValue `45_000`
    */
   attemptTimeoutMs?: number | undefined;
   /**
@@ -111,9 +113,12 @@ export interface IGDBServerClientOptions extends CommonClientOptions {
    * renewed before it expires or after a 401, whose request is then sent again once.
    */
   tokenStore?: TokenStore | undefined;
-  /** IGDB's address. Default `https://api.igdb.com/v4`. */
+  /** IGDB's address. @defaultValue `"https://api.igdb.com/v4"` */
   baseUrl?: string | undefined;
-  /** Allow running in a browser. Your client secret would be exposed: use `proxyUrl` instead. */
+  /**
+   * Allow running in a browser. Your client secret would be exposed: use `proxyUrl` instead.
+   * @defaultValue `false`
+   */
   dangerouslyAllowBrowser?: boolean | undefined;
   proxyUrl?: undefined;
 }
@@ -381,7 +386,7 @@ export function makeClient(
     run: async (request: QueryRequest, runOptions?: ExecuteOptions): Promise<RawResponse> => {
       await transport.answered();
       let sent = request;
-      // Company names (`developedBy("Nintendo")`) become ids first: their cache and batch keys are the ids.
+      // Company names (`developedBy("FromSoftware")`) become ids first: their cache and batch keys are the ids.
       if (request.lookups?.length) {
         const { resolveLookups } =
           runner.part("lookups") ?? (await runner.load("lookups", runOptions?.signal));

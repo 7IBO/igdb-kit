@@ -18,7 +18,7 @@ export interface MatchInput {
   platforms?: IdOf<Platform> | string | readonly (IdOf<Platform> | string)[] | undefined;
   /** The year it came out, on `platforms` when given. Games released in another year score lower. */
   year?: number | undefined;
-  /** Lowest score returned, 0 to 1. Default 0.5. */
+  /** Lowest score returned, 0 to 1. @defaultValue `0.5` */
   minScore?: number | undefined;
 }
 

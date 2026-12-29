@@ -42,28 +42,32 @@ export interface BatcherOptions {
   /**
    * Groups the queries started at the same time into multiqueries, 10 at most in each. Those for
    * rows by id (`findById()`, `findByIds()`) with the same fields and `where` become one query first.
-   * Default true. A query IGDB refuses fails alone: its batch is cut to find it. Identical queries
-   * in flight are sent once. `search()` and `withCount()` always go alone.
+   * A query IGDB refuses fails alone: its batch is cut to find it. Identical queries in flight are
+   * sent once. `search()` and `withCount()` always go alone.
+   * @defaultValue `true`
    */
   autoBatch?: boolean | undefined;
-  /** How long to wait for more queries before sending a batch. Default 2 ms. */
+  /** How long to wait for more queries before sending a batch. @defaultValue `2` */
   batchWindowMs?: number | undefined;
   /**
-   * Target size of one multiquery response, and of the pages `findByIds()`, `iterate()` and
-   * `sync()` read. Default 4 MB, as IGDB rejects responses above 10 MB (413) after seconds spent
-   * building them. A game with its media, companies, release dates and websites weighs about 20 KB:
-   * a page holds about 200 of them.
+   * Target size, in bytes, of one multiquery response and of the pages `findByIds()`, `iterate()`
+   * and `sync()` read. IGDB rejects responses above 10 MB (413), after seconds spent building them. A
+   * game with its media, companies, release dates and websites weighs about 20 KB: 4 MB hold about
+   * 200 of them.
+   * @defaultValue `4_000_000`
    */
   maxBatchBytes?: number | undefined;
   /**
-   * Largest multiquery body, in bytes: a batch is cut before it. Default 32,000, IGDB's limit, or
-   * 16,384 through `proxyUrl`, the default `maxBodyBytes` of `igdbProxy` (raise both together).
+   * Largest multiquery body, in bytes: a batch is cut before it. 32,000 is IGDB's limit. Through
+   * `proxyUrl` the default is 16,384, as for the `maxBodyBytes` of `igdbProxy`: raise both together.
+   * @defaultValue `32_000`
    */
   maxBodyBytes?: number | undefined;
   /**
-   * Send queries together as multiqueries, automatically or through `batch()`. Default true. `false`
-   * sends every query alone, for a proxy made with `igdbProxy({ multiquery: false })`; without it,
-   * the client does so after the proxy's first refusal.
+   * Send queries together as multiqueries, automatically or through `batch()`. `false` sends every
+   * query alone, for a proxy made with `igdbProxy({ multiquery: false })`; without it, the client
+   * does so after the proxy's first refusal.
+   * @defaultValue `true`
    */
   multiquery?: boolean | undefined;
 }

@@ -32,12 +32,12 @@ export interface GameRating {
 }
 
 export interface RatingOptions<S extends RatingSource = RatingSource> {
-  /** The sources to try, in order. Default `["total"]`. */
+  /** The sources to try, in order. @defaultValue `["total"]` */
   prefer?: readonly S[] | undefined;
   /**
    * The fewest votes or reviews a rating needs to be shown, for every source or per source:
-   * `{ critics: 3, users: 20 }`. Default 1; below 1 counts as 1. Throws a `TypeError` when not a
-   * finite number.
+   * `{ critics: 3, users: 20 }`. Below 1 counts as 1. Throws a `TypeError` when not a finite number.
+   * @defaultValue `1`
    */
   minCount?: number | Partial<Record<NoInfer<S>, number>> | undefined;
 }

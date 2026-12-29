@@ -38,7 +38,7 @@ export interface Playtime {
 }
 
 export interface TimeToBeatOptions {
-  /** Kinds to try, in order. Default `["normally", "hastily", "completely"]`. */
+  /** Kinds to try, in order. @defaultValue `["normally", "hastily", "completely"]` */
   prefer?: readonly PlaytimeKind[] | undefined;
 }
 
@@ -117,7 +117,7 @@ export function playtimes(row: TimeToBeatInput | null | undefined): Playtimes | 
 export interface FormatPlaytimeOptions {
   /** BCP 47 locale for `Intl.NumberFormat`. Default: the runtime's. */
   locale?: Locale | readonly Locale[] | undefined;
-  /** `short` (default): "71 hr"; `narrow`: "71h"; `long`: "71 hours". */
+  /** `short`: "71 hr"; `narrow`: "71h"; `long`: "71 hours". @defaultValue `"short"` */
   unitDisplay?: "short" | "narrow" | "long" | undefined;
 }
 

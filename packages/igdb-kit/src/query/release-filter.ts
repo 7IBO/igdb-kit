@@ -16,7 +16,7 @@ export interface ReleaseFilter {
    * dates out of four) count as releases in every region unless `includeWorldwide` is false.
    */
   regions?: IdsOf<ReleaseDateRegion> | undefined;
-  /** With `regions`, also count worldwide releases. Default true. */
+  /** With `regions`, also count worldwide releases. @defaultValue `true` */
   includeWorldwide?: boolean | undefined;
   /**
    * Only releases with these statuses: `ReleaseDateStatus` ids, `null` standing for "no status", which

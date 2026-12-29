@@ -123,7 +123,7 @@ select.ctl {
   border-radius: 8px;
   background: var(--s3);
 }
-.seg button {
+.seg > :is(button, a) {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -139,17 +139,19 @@ select.ctl {
   white-space: nowrap;
   line-height: 1;
 }
-.seg button span {
+.seg > :is(button, a) > span {
   transform: translateY(0.5px);
 }
-.seg button[aria-checked="true"] {
+.seg > :is([aria-checked="true"], [aria-current]) {
   background: var(--sel);
   color: var(--tx);
+}
+.seg > [aria-checked="true"] {
   cursor: default;
 }
 /* A thin line between two that are not chosen, which else read as one
    sentence: the chosen one has its box, and needs none. */
-.seg button + button::after {
+.seg > * + *::after {
   content: "";
   position: absolute;
   left: -1px;
@@ -157,17 +159,17 @@ select.ctl {
   height: 14px;
   background: var(--line2);
 }
-.seg button[aria-checked="true"]::after,
-.seg button[aria-checked="true"] + button::after {
+.seg > :is([aria-checked="true"], [aria-current])::after,
+.seg > :is([aria-checked="true"], [aria-current]) + *::after {
   content: none;
 }
 @media (hover: hover) {
-  .seg button:hover:not([aria-checked="true"]):not(:disabled) {
+  .seg > :hover:not([aria-checked="true"], [aria-current], :disabled) {
     color: var(--tx);
     background: var(--s4);
   }
-  .seg button:hover::after,
-  .seg button:hover + button::after {
+  .seg > :hover::after,
+  .seg > :hover + *::after {
     content: none;
   }
 }
@@ -177,7 +179,7 @@ select.ctl {
   print-color-adjust: exact;
 }
 @media (forced-colors: active) {
-  .seg button[aria-checked="true"] {
+  .seg > :is([aria-checked="true"], [aria-current]) {
     background: Highlight;
     color: HighlightText;
     forced-color-adjust: none;
@@ -548,12 +550,14 @@ select.ctl {
      property alone, so that a rule that sets it places the whole area. */
   button,
   [role="tab"],
-  .top a {
+  .top a,
+  .side-nav a {
     position: relative;
   }
   button::before,
   [role="tab"]::before,
-  .top a::before {
+  .top a::before,
+  .side-nav a::before {
     content: "";
     position: absolute;
     inset: min(0px, (100% - 44px) / 2);

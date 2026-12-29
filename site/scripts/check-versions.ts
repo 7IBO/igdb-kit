@@ -1,7 +1,7 @@
 import type { Browser, Locator, Page } from "playwright";
 import { versions as offered, olders } from "../lib/older";
 import { mdPath } from "../lib/site";
-import { isShared, nameOf, pageOf, sameIn, type Version } from "../lib/versions";
+import { nameOf, pageOf, sameIn, type Version } from "../lib/versions";
 
 type Check = {
   browser: Browser;
@@ -97,9 +97,9 @@ export async function versions({ browser, site, size, look }: Check): Promise<st
   /** Where a click leads, and that what stands around the page is of the version being read. */
   const arrives = async (how: string, to: string, at: Version) => {
     const [path = ""] = to.split("#");
-    const section = /^\/(functions|reference|changelog)\b/.exec(pageOf(path, all))?.[1] ?? "guides";
-    const own = isShared(path, all) ? "" : at.base;
-    // In the menu, the sections lead to the reference as a whole.
+    // The three sections of the menu: the changelog is a line of the guides, and the reference is led to as a whole.
+    const section = /^\/(functions|reference)\b/.exec(pageOf(path, all))?.[1] ?? "guides";
+    const own = section === "reference" ? "" : at.base;
     const right = JSON.stringify([to, nameOf(at), at.base || "/", `${own}/${section}`, path]);
     let said = "";
     for (let n = 0; said !== right && n < 50; n++) {
@@ -119,11 +119,20 @@ export async function versions({ browser, site, size, look }: Check): Promise<st
     }
     if (box) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   };
-  /** One of the four sections: in the bar, or in the menu where it has no room for them. */
+  /** One of the sections: in the bar, or in the menu where a phone's bar has no room for them. */
   const section = async (name: string) => {
     const menu = page.getByRole("button", { name: "Menu", exact: true });
+    const sections = page.getByRole("navigation", { name: "Sections" });
     if (await menu.isVisible()) await menu.click();
-    await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name }).click();
+    await sections.waitFor();
+    const link = sections.getByRole("link", { name });
+    if (await link.count()) return link.click();
+    // On a phone the changelog is a line of the guides' list.
+    await sections.getByRole("link", { name: "Guides" }).click();
+    await page.waitForURL("**/guides");
+    await sections.waitFor({ state: "hidden" });
+    await menu.click();
+    await page.locator('.side a[href="/changelog"]').click();
   };
   /** The reference, on its first page or on its first table: the header has room for the shorter way. */
   const reference = async () => {

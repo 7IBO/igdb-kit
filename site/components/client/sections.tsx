@@ -9,25 +9,28 @@ const sectionOf = (path: string) =>
   path === "" || path === "/" ? "guides" : /^\/(guides|functions|reference|changelog)\b/.exec(path)?.[1];
 
 /**
- * The four sections: in the bar, and at the top of the menu where a phone's
- * bar has no room for them. The guides and the functions are those of the
- * version being read; the reference and the changelog are the same for all.
+ * The sections: in the bar, and at the top of the menu where a phone's bar has
+ * no room for them. Three fit there: the changelog is a line of the guides'
+ * list, which its own page opens the menu on. The guides and the functions are
+ * those of the version being read; the reference and the changelog are the
+ * same for all.
  */
-export function Sections({ reference, className }: { reference: string; className?: string }) {
+export function Sections({ reference, inMenu }: { reference: string; inMenu?: boolean }) {
   const { all, at: version } = useReading();
   const { base } = version;
-  const at = sectionOf(pageOf(usePathname() ?? "", all));
-  const link = (section: string, href: string, label: string) => (
-    <PageLink href={href} aria-current={at === section ? "page" : undefined}>
+  const section = sectionOf(pageOf(usePathname() ?? "", all));
+  const at = inMenu && section === "changelog" ? "guides" : section;
+  const link = (to: string, href: string, label: string) => (
+    <PageLink href={href} aria-current={at === to ? "page" : undefined}>
       {label}
     </PageLink>
   );
   return (
-    <nav className={className} aria-label="Sections">
+    <nav className={inMenu ? "seg side-nav" : undefined} aria-label="Sections">
       {link("guides", `${base}/guides`, "Guides")}
       {link("functions", `${base}/functions`, "Functions")}
       {link("reference", reference, "API reference")}
-      {link("changelog", "/changelog", "Changelog")}
+      {!inMenu && link("changelog", "/changelog", "Changelog")}
     </nav>
   );
 }

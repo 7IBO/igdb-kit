@@ -12,7 +12,7 @@
   scroll-padding: 56px 0 8px;
 }
 /* The menu keeps its place from a page to the next, so its first line may be far: the filter
-   stays over the list, and with it the four sections where the bar has no room for them. */
+   stays over the list, and with it the sections where the bar has no room for them. */
 .side-top {
   position: sticky;
   z-index: 1;
@@ -93,17 +93,22 @@
 @media (max-width: 760px) {
   .side-nav {
     display: flex;
-    gap: 4px;
+    height: 44px;
     margin-bottom: 12px;
   }
   .side {
-    scroll-padding-top: 108px;
+    scroll-padding-top: 112px;
   }
+  /* The width is shared around the names, which are not as long as one another. */
   .side .side-nav a {
     flex: 1 1 auto;
     justify-content: center;
-    height: 40px;
-    white-space: nowrap;
+    height: 36px;
+    padding: 0 4px;
+    border-radius: 4px;
+  }
+  .side .side-nav a[aria-current] {
+    background: var(--sel);
   }
   .filter-box kbd {
     display: none;

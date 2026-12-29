@@ -108,6 +108,7 @@ export function members(type: ts.Type | undefined, deep = 0, own?: ts.Node): Mem
         type: returns ? written(d.type, deep) : written(node, deep),
         doc: about.text,
         ...(forms[0]?.some((q) => q.name === p.name) ? {} : { other: true }),
+        ...(about.byDefault ? { byDefault: about.byDefault } : {}),
         ...(about.deprecated ? { deprecated: about.deprecated } : {}),
         ...(values ? { values } : {}),
         ...(calls ? { calls } : {}),
@@ -208,6 +209,12 @@ export function written(node: ts.TypeNode | undefined, deep = 0): string {
     const inside = deep < 1 && !CALLED.has(name) ? members(type, deep + 1) : undefined;
     if (inside && inside.length <= 8) return `{ ${inside.map((m) => m.name).join(", ")} }`;
     return name;
+  }
+  // { fetch(url): Answer }["fetch"], a function that may take less than it is given: how it is called.
+  if (ts.isIndexedAccessTypeNode(node) && ts.isTypeLiteralNode(node.objectType)) {
+    const [call] = node.objectType.members;
+    if (call && ts.isMethodSignature(call))
+      return `(${call.parameters.map((p) => p.name.getText() + (p.questionToken ? "?" : "")).join(", ")}) => ${call.type?.getText()}`;
   }
   if (ts.isTypeLiteralNode(node)) {
     const inside = members(checker.getTypeFromTypeNode(node), deep + 1);

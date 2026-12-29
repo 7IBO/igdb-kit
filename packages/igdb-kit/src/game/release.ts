@@ -119,7 +119,10 @@ export interface ReleaseDateOptions {
    * or cancelled last.
    */
   statuses?: IdsOf<ReleaseDateStatus, null> | "all" | undefined;
-  /** Use another region when neither the requested one nor worldwide has a row. Default true. */
+  /**
+   * Use another region when neither the requested one nor worldwide has a row.
+   * @defaultValue `true`
+   */
   fallback?: boolean | undefined;
 }
 

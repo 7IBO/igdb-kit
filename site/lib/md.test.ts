@@ -16,6 +16,13 @@ test("a name leads to its page once in each part", async () => {
   ]);
 });
 
+test("the link of a call is on its name: its page has a value of its own", async () => {
+  const link = (href: string, name: string) => `<a class="fn" href="/functions/${href}">${name}</a>`;
+  expect(await render('`developedBy("Nintendo")`, then `igdb.batch()`')).toContain(
+    `${link("conditions#developedBy", "developedBy")}("Nintendo")</code>, then <code class="nb">igdb.${link("client#batch", "batch()")}</code>`,
+  );
+});
+
 test("a line of code, an option and a list of names keep no link", async () => {
   const said = [
     '`.where((g) => g.rating.gt(80))` then `.select("*").exclude("summary")`',
@@ -49,6 +56,9 @@ test('under "Endpoint", one word is an endpoint', async () => {
 test("no page sends its reader to the part they are reading", async () => {
   const lost: string[] = [];
   const read = (at: string, html: string) => {
+    // Nor to another value than the one it names.
+    for (const [, name = ""] of html.matchAll(/<a class="fn" href="\/functions\/[^"]+">(.*?)<\/a>/g))
+      if (/\((?!\))/.test(name)) lost.push(`${at}: ${name}`);
     for (const part of html.split(/(?=<h[23] )/)) {
       const here = `${at}#${/^<h[23] id="([^"]+)"/.exec(part)?.[1] ?? ""}`;
       const names = [...part.matchAll(/<a class="fn" href="([^"]+)"/g)].map(([, href = ""]) => href);

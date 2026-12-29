@@ -110,8 +110,8 @@ export interface WebhookHandlerOptions<N extends EndpointName> {
   /** Called for each verified delivery. IGDB retries when this throws (the handler answers 500). */
   onEvent: (event: WebhookEvent<N>) => unknown;
   /**
-   * Largest delivery body read, in bytes; a larger one is answered 413. Default 1 MB (a row
-   * weighs a few KB).
+   * Largest delivery body read, in bytes; a larger one is answered 413. A row weighs a few KB.
+   * @defaultValue `1_048_576`
    */
   maxBodyBytes?: number | undefined;
 }

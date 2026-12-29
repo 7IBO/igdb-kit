@@ -118,12 +118,14 @@ export interface TransportOptions {
   baseUrl?: string | undefined;
   /**
    * How long a request is retried, counted from its first failure. Time waiting for a request slot
-   * does not count, nor for a token that comes. Default 30 s.
+   * does not count, nor for a token that comes.
+   * @defaultValue `30_000`
    */
   retryTimeoutMs?: number | undefined;
   /**
-   * Timeout of a single HTTP attempt, reading the response included. Default 45 s: IGDB gives up
-   * after 29 s, and the rest leaves time to download a large response.
+   * Timeout of a single HTTP attempt, reading the response included: IGDB gives up after 29 s, and
+   * the rest leaves time to download a large response.
+   * @defaultValue `45_000`
    */
   attemptTimeoutMs?: number | undefined;
   hooks?: TransportHooks | undefined;

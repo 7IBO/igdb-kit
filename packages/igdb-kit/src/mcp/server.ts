@@ -29,7 +29,8 @@ export interface McpServerOptions {
   version: string;
   /**
    * How long get_game and query keep an answer in the client's cache; the client's own `cacheTtlMs`
-   * covers the other tools. Default 10 minutes, 0 for none.
+   * covers the other tools. 0 for none.
+   * @defaultValue `600_000`
    */
   cacheTtlMs?: number | undefined;
 }

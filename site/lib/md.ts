@@ -85,6 +85,10 @@ function underTabs(tokens: Token[]) {
   return out;
 }
 
+/** A call's name in its code, with its brackets when nothing stands between them. */
+const nameIn = (name: string) =>
+  new RegExp(`${[...name].join("(?:<wbr>)?").replace(".", "\\.")}(?:\\(\\))?(?=[(<])`);
+
 const textOf = (html: string) => html.replace(/<[^>]+>/g, "");
 /** The characters that a reader sees: an apostrophe, written `&#39;`, is one. */
 const lengthOf = (html: string) => textOf(html).replace(/&#?\w+;/g, "&").length;
@@ -123,10 +127,13 @@ export async function render(
   // A name leads to its page once in each part, where it comes first: linked
   // each time, a paragraph has up to 38 links.
   let led = new Set<string>();
-  const once = (href: string, code: string) => {
+  const once = (href: string, code: string, call?: string) => {
     if (inLink || led.has(href)) return code;
     led.add(href);
-    return `<a class="fn" href="${href}">${code}</a>`;
+    const link = (text: string) => `<a class="fn" href="${href}">${text}</a>`;
+    // `developedBy("Ubisoft")` opens the page of developedBy(), whose example is another studio:
+    // the link is on the name, not on what this text gives it.
+    return call ? code.replace(nameIn(call), link) : link(code);
   };
   const marked = new Marked({
     hooks: { processAllTokens: underTabs },
@@ -170,12 +177,13 @@ export async function render(
         const shown = inCode(text);
         if (plain) return shown;
         // releaseDate(…), .withCount(), igdb.batch(…), g.mainGames(): its page.
-        const page = pages.get((CALL.exec(text) ?? ((alone && CELL.exec(text)) || []))[1] ?? "");
+        const call = (CALL.exec(text) ?? ((alone && CELL.exec(text)) || []))[1] ?? "";
+        const page = pages.get(call);
         if (page && defined) {
           led.add(page);
           return `<a data-def class="fn" href="${page}">${shown}</a>`;
         }
-        if (page) return once(page, shown);
+        if (page) return once(page, shown, call);
         const [, name = "", key] = /^([A-Z]\w+)(?:\.(\w+))?$/.exec(text) ?? [];
         const own = enums.get(name);
         // A text can name a value to say that it does not exist: `Platform.PS5`.

@@ -52,6 +52,15 @@ function entry(symbol: ts.Symbol, name: string, from: string, of?: string): Entr
       return { ...base, kind: "const", params: [], returns: written(first.type) };
     return undefined;
   }
+  // Said by the body alone when there are overloads. A name, DAY_MS, is told in words by the comment.
+  const byDefault = (label: string) => {
+    const value = calls
+      .flatMap((c) => [...c.parameters])
+      .find((p) => p.name.getText() === label && p.initializer)?.initializer;
+    return value && (ts.isLiteralExpression(value) || /^(true|false)$/.test(value.getText()))
+      ? value.getText()
+      : undefined;
+  };
   // The overloads are what a reader can call, never the body under them.
   const open = calls.length > 1 ? calls.filter((c) => !(c as ts.FunctionDeclaration).body) : calls;
   const params = new Map<string, Param>();
@@ -79,6 +88,7 @@ function entry(symbol: ts.Symbol, name: string, from: string, of?: string): Entr
           Boolean(p.questionToken || p.initializer) ||
           open.some((c) => !c.parameters.some((q) => q.name.getText() === p.name.getText())),
         type: written(p.type),
+        byDefault: byDefault(label),
         members: members(type),
         values: type && choices(type),
       });

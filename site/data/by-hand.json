@@ -847,12 +847,12 @@
     ]
   },
   "fn-Query.search": {
-    "key": "88a8dd353c0a",
+    "key": "3dcb3dade11a",
     "gives": "list",
     "sent": [
       {
         "path": "games",
-        "body": "fields name;\nsearch \"elden ring\";\nlimit 2;"
+        "body": "fields name;\nsearch \"zelda\";\nlimit 2;"
       }
     ]
   },

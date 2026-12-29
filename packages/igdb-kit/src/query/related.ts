@@ -46,10 +46,11 @@ export interface SeriesGame<R> {
 export interface SeriesOptions {
   /**
    * Also the games of its sub-series and story arcs, at every depth (`collection_relations`, read
-   * once and cached for a day). Default false.
+   * once and cached for a day).
+   * @defaultValue `false`
    */
   subseries?: boolean | undefined;
-  /** Keep spin-offs: spin-off members and, with `subseries`, spin-off series. Default true. */
+  /** Keep spin-offs: spin-off members and, with `subseries`, spin-off series. @defaultValue `true` */
   spinoffs?: boolean | undefined;
 }
 
@@ -69,9 +70,12 @@ export interface CatalogGame<R> {
 }
 
 export interface CatalogOptions {
-  /** The roles that put a game in the catalog. Default all four. */
+  /** The roles that put a game in the catalog. Default: all four. */
   roles?: readonly CompanyRole[] | undefined;
-  /** Also the games of its subsidiaries, at every depth (`companies.parent`). Default false. */
+  /**
+   * Also the games of its subsidiaries, at every depth (`companies.parent`).
+   * @defaultValue `false`
+   */
   includeSubsidiaries?: boolean | undefined;
 }
 

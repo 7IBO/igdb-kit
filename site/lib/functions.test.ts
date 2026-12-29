@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { appErrors, appFiles } from "../scripts/guide-app.ts";
-import { topicText } from "./function-text";
+import { asPage, topicText } from "./function-text";
 import { guides, guideText, taught } from "./guides";
 import { functionTopic } from "./md";
 import { TOPICS } from "./topics";
@@ -42,6 +42,32 @@ test("a page says where each of its functions is imported from, the few of anoth
   expect(await topicText("stores", false)).toContain(
     "Imported from `igdb-kit`, but `redisCache()`, `redisTokenStore()`, `redisLimiter()`, `RedisLimiter` and `redisCommand()` from `igdb-kit/redis`.",
   );
+});
+
+test("an option has its default beside its name, and in the Markdown that a kept page is drawn from", async () => {
+  const names = (page: string) => [...page.matchAll(/<div><dt>(.*?)<\/dt>/gs)].map(([, name = ""]) => name);
+  let defaults = 0;
+  for (const t of TOPICS.flatMap((g) => g.topics)) {
+    const own = names(await topicText(t.slug, true));
+    expect(names(asPage(await topicText(t.slug, false)).text)).toEqual(own);
+    defaults += own.filter((name) => name.includes('<span class="by">= ')).length;
+  }
+  expect(defaults).toBeGreaterThan(60);
+  const said = names(await topicText("releases", true)).join("\n");
+  expect(said).toContain('<code>fallback <span class="by">= true</span></code>');
+  expect(said).toContain("<code>locale?</code>");
+  expect(await topicText("query", true)).toContain(
+    '<code>sort(field, direction: "asc" | "desc" = "asc")</code>',
+  );
+});
+
+test("a sentence that announces a list has it under it, before the options and what a click shows", async () => {
+  for (const t of TOPICS.flatMap((g) => g.topics)) {
+    const announced = (await topicText(t.slug, true)).matchAll(
+      /^(?!\*\*Returns\*\*).*:\n\n<(?:dl|details)\b/gm,
+    );
+    expect([...announced].map(([line]) => line)).toEqual([]);
+  }
 });
 
 test("where() shows the function it takes, not the text it takes too", async () => {

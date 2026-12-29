@@ -99,8 +99,8 @@ igdb-kit asks IGDB for the id, keeps it for a day, and filters on it. The name i
 | `g.mainGames()` | full games, and expansions such as Blood and Wine: no DLC, mod, bundle or edition, no erotic game, and none that is cancelled, offline or only a rumor |
 | `g.developedBy("FromSoftware")` | the games of a studio, by its whole name or its id |
 | `g.publishedBy("Nintendo")` | the games of a publisher |
-| `g.releasedIn({ platforms: Platform.NintendoSwitch, from: "2026-01-01" })` | those released on a platform, in a region, between two dates |
-| `g.supportsLanguage("fr-FR", "audio")` | those with French voices |
+| `g.releasedIn({ platforms: Platform.PlayStation5, from: "2026-01-01" })` | those released on a platform, in a region, between two dates |
+| `g.supportsLanguage("fr", "audio")` | those with French voices |
 | `g.playableTogether({ players: 4, mode: "local" })` | those four people play on one screen |
 
 ### Dates
@@ -120,7 +120,7 @@ const dates = upcoming.map((r) => r.date && toDate(r.date));
 
 ### Traps
 
-- **Two conditions on the same relation hold for one row.** `and(g.developedBy(908), g.publishedBy(50))` looks for one company that did both, and finds nothing. Send two queries.
+- **Two conditions on the same relation hold for one row.** `and(g.developedBy("FromSoftware"), g.publishedBy("Bandai Namco Entertainment"))` looks for one company that did both. It leaves out Dark Souls, which has one for each: send two queries, and keep the games they share.
 - **A name two relations away is slow.** A filter on `involved_companies.company.name` took from 2 to 27 seconds, when IGDB gives up. `developedBy()` and `named()` look the id up first, then filter on it.
 - **After a relation, `ne()` looks for one that differs.** `g.genres.slug.ne("shooter")` keeps a shooter that has a second genre. To leave shooters out, write `g.genres.none(Genre.Shooter)`.
 - **IGDB filters on whole numbers.** `g.rating.gte(89.5)` is refused: filter on 89, then compare the rows.

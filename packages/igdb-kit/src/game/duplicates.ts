@@ -106,14 +106,16 @@ export interface DuplicateCandidate<G> {
 
 export interface DuplicateOptions {
   /**
-   * Lowest score returned, 0 to 1. Default 0.7: a name needs the same year, or a platform and a
-   * developer, or a store id.
+   * Lowest score returned, 0 to 1. At 0.7, a shared name also needs the same year, or a platform
+   * and a developer, or a store id.
+   * @defaultValue `0.7`
    */
   minScore?: number | undefined;
   /**
-   * Games sharing one name or store id above this count are left out of that group, since a
-   * name such as "Tetris" or "Snake" names many games: default 50. Their other groups still count.
-   * The time a group takes grows with the square of its size.
+   * Games sharing one name or store id above this count are left out of that group, since a name
+   * such as "Tetris" or "Snake" names many games. Their other groups still count. The time a group
+   * takes grows with the square of its size.
+   * @defaultValue `50`
    */
   maxGroup?: number | undefined;
   /**

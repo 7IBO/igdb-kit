@@ -48,8 +48,8 @@ export interface BestLogoOptions {
    */
   on?: "dark" | "light" | undefined;
   /**
-   * Also pick a historical logo when the game has no current one. IGDB does not say a historical
-   * logo's colors, so the default is `true` without `on` and `false` with it.
+   * Also pick a historical logo when the game has no current one. Default: true without `on`, false
+   * with it, since IGDB does not say a historical logo's colors.
    */
   includeHistorical?: boolean | undefined;
 }

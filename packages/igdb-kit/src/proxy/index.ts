@@ -24,20 +24,23 @@ export interface ProxyOptions {
    */
   endpoints?: readonly EndpointName[] | ((endpoint: EndpointName) => boolean) | undefined;
   /**
-   * Highest `limit` accepted in a query. Default 500, IGDB's own maximum. Below, a `limit()` above it
-   * is refused, and the methods that read more rows on their own, such as `findByIds()`,
-   * `searchAll()` or a filter by name, read them in pages of this size: same answer, more queries.
+   * Highest `limit` accepted in a query: 500 is IGDB's own maximum. Below, a `limit()` above it is
+   * refused, and the methods that read more rows on their own, such as `findByIds()`, `searchAll()`
+   * or a filter by name, read them in pages of this size: same answer, more queries.
+   * @defaultValue `500`
    */
   maxLimit?: number | undefined;
   /**
-   * Allow multiqueries, which the client sends when it batches. Default true. When false, the browser
-   * client sends its queries one by one after the first refused multiquery, or from the start with
+   * Allow multiqueries, which the client sends when it batches. When false, the browser client
+   * sends its queries one by one after the first refused multiquery, or from the start with
    * `createIGDB({ proxyUrl, multiquery: false })`.
+   * @defaultValue `true`
    */
   multiquery?: boolean | undefined;
   /**
    * Largest request body accepted, in bytes. A larger one is answered 413 as soon as it passes the
-   * limit, which the browser client splits its batches on. Default 16 KB.
+   * limit, which the browser client splits its batches on.
+   * @defaultValue `16_384`
    */
   maxBodyBytes?: number | undefined;
   /**

@@ -597,17 +597,18 @@ export interface ReleasedInOptions extends ReleaseFilter {
 /**
  * Filters made for games, on the root of `where(g => ...)`. IGDB matches every condition on one array
  * of relations (`involved_companies`, `release_dates`) against the same entry, in the whole `where`:
- * `developedBy(908)` only matches games where company 908 is itself a developer. The flip side is that
- * two such filters joined with `and` must hold for one entry: `and(g.developedBy(908), g.publishedBy(50))`
- * matches no game unless one company entry is both, and
+ * `developedBy("FromSoftware")` only matches games that FromSoftware itself developed. The flip side
+ * is that two such filters joined with `and` must hold for one entry:
+ * `and(g.developedBy("FromSoftware"), g.publishedBy("Bandai Namco Entertainment"))` matches no game
+ * unless one company did both, and
  * `and(g.releasedIn({ platforms: 48 }), g.releasedIn({ platforms: 6 }))` matches none. Run two queries
  * instead. `or` works as expected.
  */
 export interface GameFilters {
   /**
    * Games one of these companies developed (`involved_companies` with `developer`). Pass company ids,
-   * or whole company names, whatever the capitals and accents: `developedBy("CD Projekt RED")`.
-   * "Ubisoft" is not "Ubisoft Montreal". Ids and names can't be mixed in one call.
+   * or whole company names, whatever their capitals and accents: `developedBy("fromsoftware")` finds
+   * the same games. "Ubisoft" is not "Ubisoft Montreal". Ids and names can't be mixed in one call.
    *
    * Names are looked up in `companies` before the query is sent (one request, cached for a day), and
    * the query filters on their ids: IGDB takes up to 25 seconds to filter by the name of a large
@@ -708,24 +709,27 @@ export interface GameFilters {
 }
 
 export interface MainGamesOptions {
-  /** Keep games without a release date. Default true. */
+  /** Keep games without a release date. @defaultValue `true` */
   includeUndated?: boolean | undefined;
-  /** Keep games with the Erotic theme. Default false. */
+  /** Keep games with the Erotic theme. @defaultValue `false` */
   includeAdult?: boolean | undefined;
-  /** Keep editions (`version_parent`): Gold, Deluxe, GOTY editions. Default false. */
+  /** Keep editions (`version_parent`): Gold, Deluxe, GOTY editions. @defaultValue `false` */
   includeEditions?: boolean | undefined;
-  /** Only games with a cover. Default false. */
+  /** Only games with a cover. @defaultValue `false` */
   requireCover?: boolean | undefined;
 }
 
 export interface PlayableTogetherOptions {
   /** `Platform` id, or several: rows of these platforms, and rows that apply to every platform. */
   platforms?: IdsOf<Platform> | undefined;
-  /** At least this many players. Default 2. */
+  /** At least this many players. @defaultValue `2` */
   players?: number | undefined;
-  /** `"local"`: on one machine (split screen, shared screen). `"online"`. Default either. */
+  /** `"local"`: on one machine (split screen, shared screen). `"online"`. Default: either. */
   mode?: "local" | "online" | undefined;
-  /** Co-op only, from IGDB's co-op flags and co-op player counts. Default false: co-op or competitive. */
+  /**
+   * Co-op only, from IGDB's co-op flags and co-op player counts. Without it, co-op or competitive.
+   * @defaultValue `false`
+   */
   coop?: boolean | undefined;
 }
 

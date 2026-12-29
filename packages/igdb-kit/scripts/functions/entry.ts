@@ -8,6 +8,8 @@ export type Member = {
   optional: boolean;
   type: string;
   doc: string;
+  /** What it is when it is left out, as code: 10, "asc". A behaviour is said in `doc`. */
+  byDefault?: string | undefined;
   deprecated?: string | undefined;
   /** Only in another form of the object than its first: `proxyUrl`, beside `clientId`. */
   other?: boolean | undefined;
@@ -21,6 +23,8 @@ export type Param = {
   optional: boolean;
   rest: boolean;
   type: string;
+  /** What it is when it is left out: sort(field, direction = "asc"). */
+  byDefault?: string | undefined;
   /** The parameters of the function that builds it, when it is a text or such a function: where((fields) => condition). */
   from?: string[] | undefined;
   members?: Member[] | undefined;

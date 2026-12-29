@@ -62,25 +62,30 @@ export type SearchHit<
 export interface SearchAllOptions {
   /** Kinds to return. Default: all of them. */
   kinds?: readonly SearchKind[] | undefined;
-  /** Number of hits, 1 to 500. Default 10. */
+  /** Number of hits, 1 to 500. @defaultValue `10` */
   limit?: number | undefined;
   /**
-   * Game types to keep, one id or several, or `"all"`. Default {@link MAIN_GAME_TYPES}, which leaves
-   * out mods, DLCs and the like, and keeps expansions. Fan games are main games in IGDB and cannot be
-   * told apart.
+   * Game types to keep, one id or several, or `"all"`. {@link MAIN_GAME_TYPES} leaves out mods,
+   * DLCs and the like, and keeps expansions. Fan games are main games in IGDB and cannot be told
+   * apart.
+   * @defaultValue `MAIN_GAME_TYPES`
    */
   gameTypes?: IdsOf<GameType> | "all" | undefined;
-  /** Also keep editions of a game (`version_parent` set, such as a "Complete Edition"). Default false. */
+  /**
+   * Also keep editions of a game (`version_parent` set, such as a "Complete Edition").
+   * @defaultValue `false`
+   */
   includeEditions?: boolean | undefined;
   /** Filters the games, as `igdb.games.where()` does: `{ game: (g) => g.platforms.named("Switch") }`. */
   where?: { game?: ((game: WhereRoot<"games">) => Condition) | undefined } | undefined;
   /**
-   * `relevance` (default) ranks by how well a name answers the term and by how known the row is,
-   * together: a game by its ratings and the people who wait for it. A name equal to the term comes
-   * first, unless others are much better known: "souls" gives Dark Souls III before Souls. `igdb`
-   * keeps the order of IGDB's `search` endpoint, which finds no unfinished word: the rows added last
-   * first (last week's mods before the original), or its own text score once the games are filtered.
-   * It can return fewer than `limit` hits, as IGDB still lists rows it deleted.
+   * `relevance` ranks by how well a name answers the term and by how known the row is, together: a
+   * game by its ratings and the people who wait for it. A name equal to the term comes first, unless
+   * others are much better known: "souls" gives Dark Souls III before Souls. `igdb` keeps the order
+   * of IGDB's `search` endpoint, which finds no unfinished word: the rows added last first (last
+   * week's mods before the original), or its own text score once the games are filtered. It can
+   * return fewer than `limit` hits, as IGDB still lists rows it deleted.
+   * @defaultValue `"relevance"`
    */
   order?: "relevance" | "igdb" | undefined;
   /**
@@ -89,8 +94,9 @@ export interface SearchAllOptions {
    */
   maxRows?: number | undefined;
   /**
-   * `false` finds games by their name alone, not by their alternative and localized titles ("GTA 5",
-   * "Wiedźmin 3", "ウィッチャー"). Default true; `"auto"`, the default before 0.14, is the same.
+   * `false` finds games by their name alone, not by their alternative and localized titles
+   * ("GTA 5", "Wiedźmin 3", "ウィッチャー"). `"auto"`, the default before 0.14, is the same as `true`.
+   * @defaultValue `true`
    */
   alternativeTitles?: boolean | "auto" | undefined;
 }

@@ -21,9 +21,12 @@ const ROW_HELP: Record<string, [what: string, code: [string, string][]]> = {
     "Whole words to look for, the best match first. searchAll() goes further: words being typed, every language, no mods.",
     both('.search("zelda")', 'search "zelda";'),
   ],
-  sort: ["The order of the rows.", both('.sort("rating", "desc")', "sort rating desc;")],
-  limit: ["How many rows, 500 at most.", both(".limit(10)", "limit 10;")],
-  offset: ["How many rows to skip first.", both(".offset(20)", "offset 20;")],
+  sort: [
+    "The order of the rows. Without it, IGDB gives them in no set order.",
+    both('.sort("rating", "desc")', "sort rating desc;"),
+  ],
+  limit: ["How many rows, 500 at most. Without it, 10.", both(".limit(10)", "limit 10;")],
+  offset: ["How many rows to skip first. Without it, none.", both(".offset(20)", "offset 20;")],
   returns: [
     "What the call gives back.",
     [

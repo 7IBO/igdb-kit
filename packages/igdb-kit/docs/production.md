@@ -6,7 +6,7 @@ One server with one client needs no more than [the first query](getting-started.
 
 - **The key stays on the server.** Nothing that holds `clientSecret` goes to the browser ([From the browser](#from-the-browser)).
 - **The app has one client.** It holds the token and the queue: import the same one everywhere. On [Cloudflare Workers](frameworks.md#cloudflare-workers), each request makes its own.
-- **A visitor does not wait for half a minute.** When IGDB fails, igdb-kit sends the request again for 30 seconds, and when it does not answer at all, for 90. For pages, `createIGDB({ retryTimeoutMs: 5000, attemptTimeoutMs: 5000 })` gives up within about 10. [Through a proxy](#from-the-browser), give both options to the browser's client as well: a query then gives up within 5 seconds, your server's queue included. A long list, or a batch with a query that IGDB fails on, can take 10 to 15: igdb-kit asks for it again in smaller parts.
+- **A visitor does not wait half a minute.** When IGDB fails, igdb-kit asks again for 30 seconds, and for 90 when no answer comes at all. For pages, `createIGDB({ retryTimeoutMs: 5000, attemptTimeoutMs: 5000 })` gives up within 10 seconds, or 15 for a long list. [Through a proxy](#from-the-browser), give both options to the browser's client too: it then gives up within 5.
 - **Answers are kept.** A game changes little: ask for it once a day ([Keep an answer](client.md#keep-an-answer)).
 - **You know when the key stops working** ([What to watch](#what-to-watch)).
 - **IGDB agrees.** For a commercial project, write to partner@igdb.com first, and say on your site that the data comes from IGDB.com ([Terms](raw-api.md#terms)).
@@ -86,7 +86,7 @@ import { createIGDB } from "igdb-kit/browser";
 export const igdb = createIGDB({ proxyUrl: "/api/igdb" });
 ```
 
-`igdb-kit/browser` gives the same client with less code to start: about 30 KB minified and compressed, instead of 50. Only `createIGDB()` comes from it: `imageUrl()` and `Platform` stay in `igdb-kit`. The rest of the code comes when a page first needs it, for `match()`, `searchAll()`, `popular()` and most methods that send several requests, or for a name in a filter, `developedBy("Nintendo")`. It can be gone when your site changed after the page was opened: the call then throws a `NetworkError`, and a reload cures it.
+`igdb-kit/browser` gives the same client with less code to start: about 30 KB minified and compressed, instead of 50. Only `createIGDB()` comes from it: `imageUrl()` and `Platform` stay in `igdb-kit`. The rest of the code comes when a page first needs it, for `match()`, `searchAll()`, `popular()` and most methods that send several requests, or for a name in a filter, `developedBy("FromSoftware")`. It can be gone when your site changed after the page was opened: the call then throws a `NetworkError`, and a reload cures it.
 
 This takes a build in several files. Vite, webpack and Next.js make one by themselves, esbuild and `bun build` with `--splitting`. A site built in one file, or a service worker, keeps `igdb-kit`.
 
