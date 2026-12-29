@@ -86,7 +86,7 @@ Your editor lists the operators of a field after its dot. All of them are in [Co
 `Platform.PlayStation5` or `Genre.Adventure`: igdb-kit names IGDB's fixed values ([Enums](../functions.md#enums)). For the others (companies, franchises, keywords), or for a name that a visitor typed, there is `named()`:
 
 ```ts
-igdb.games.where((g) => g.platforms.named("PS5", "Switch"));
+igdb.games.where((g) => g.platforms.named("PS5", "Nintendo Switch"));
 igdb.games.where((g) => g.franchises.named("The Witcher"));
 ```
 
@@ -120,7 +120,7 @@ const dates = upcoming.map((r) => r.date && toDate(r.date));
 
 ### Traps
 
-- **Two conditions on the same relation hold for one row.** `and(g.developedBy("FromSoftware"), g.publishedBy("Bandai Namco Entertainment"))` looks for one company that did both. It leaves out Dark Souls, which has one for each: send two queries, and keep the games they share.
+- **Two conditions on the same relation hold for one row.** `and(g.developedBy("FromSoftware"), g.publishedBy("Bandai Namco Entertainment"))` looks for one company that is both. It finds nothing, not even Dark Souls, which has a row for each: send two queries, and keep the games they share.
 - **A name two relations away is slow.** A filter on `involved_companies.company.name` took from 2 to 27 seconds, when IGDB gives up. `developedBy()` and `named()` look the id up first, then filter on it.
 - **After a relation, `ne()` looks for one that differs.** `g.genres.slug.ne("shooter")` keeps a shooter that has a second genre. To leave shooters out, write `g.genres.none(Genre.Shooter)`.
 - **IGDB filters on whole numbers.** `g.rating.gte(89.5)` is refused: filter on 89, then compare the rows.

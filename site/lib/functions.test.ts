@@ -59,6 +59,13 @@ test("an option has its default beside its name, and in the Markdown that a kept
   expect(await topicText("query", true)).toContain(
     '<code>sort(field, direction: "asc" | "desc" = "asc")</code>',
   );
+  // The call says those of the options too, and one is never read as HTML.
+  expect(await topicText("images", true)).toContain('size = "thumb", { retina = false, format = "jpg" })');
+  const kept =
+    '| Option | Type | Default | |\n|---|---|---|---|\n| `join` | `string` | `"<br>"` | Between two. |';
+  expect(names(asPage(kept).text)).toEqual([
+    '<code>join <span class="by">= "&lt;br>"</span></code> <span class="ty"><span>string</span></span>',
+  ]);
 });
 
 test("a sentence that announces a list has it under it, before the options and what a click shows", async () => {

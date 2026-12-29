@@ -22,7 +22,7 @@ const ROW_HELP: Record<string, [what: string, code: [string, string][]]> = {
     both('.search("zelda")', 'search "zelda";'),
   ],
   sort: [
-    "The order of the rows. Without it, IGDB gives them in no set order.",
+    "The order of the rows. Without it, a search gives the best match first, and any other query no set order.",
     both('.sort("rating", "desc")', "sort rating desc;"),
   ],
   limit: ["How many rows, 500 at most. Without it, 10.", both(".limit(10)", "limit 10;")],

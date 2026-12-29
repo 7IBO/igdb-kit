@@ -43,10 +43,9 @@ export interface TimeToBeatOptions {
 }
 
 /**
- * The playtime to show from a `game_time_to_beats` row: the first kind of `prefer` that IGDB has
- * (default `normally`, then `hastily`, then `completely`). Null without a row, as for most games, or
- * without any time in it. The three averages come from different submissions, so `hastily` can
- * exceed `normally`.
+ * The playtime to show from a `game_time_to_beats` row: the first kind of `prefer` that IGDB has.
+ * Null without a row, as for most games, or without any time in it. The three averages come from
+ * different submissions, so `hastily` can exceed `normally`.
  *
  * ```ts
  * const row = await igdb.game_time_to_beats

@@ -101,7 +101,8 @@ export interface GameRelease<R = ReleaseDateRow> extends ReleaseDetails {
 export interface ReleaseDateOptions {
   /**
    * `ReleaseDateRegion` id. Rows of that region come first, then worldwide ones, unless the
-   * region's date is a later port's.
+   * region's date is a later port's. Default: the region of `locale`. Without either, the earliest
+   * date is taken, whatever its region.
    */
   region?: IdOf<ReleaseDateRegion> | undefined;
   /**

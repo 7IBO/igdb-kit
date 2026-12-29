@@ -152,6 +152,8 @@ const rowOf = (m: Member): Row => ({
   byDefault: m.byDefault,
   doc: [m.doc.split("\n\n```")[0], m.values && `${oneOf(m.values)}.`].filter(Boolean).join(" "),
 });
+/** An option as a page says it: with another default, the same text is another option. */
+const saidOf = (m: Member) => m.doc && `${m.doc}\n${m.byDefault ?? ""}`;
 const oneOf = (values: string[]) => `One of ${values.map((v) => code(`"${v}"`)).join(", ")}`;
 
 /** What a call gives, in words when its type is a class a reader never names. */
@@ -221,14 +223,14 @@ function section(
     if (!p.members?.length) continue;
     const several = e.params.filter((x) => x.members?.length).length > 1;
     // releasesByPlatform() takes the options of releaseDate(): said, not repeated.
-    const from = seen.find((x) => p.members?.every((m) => x.has.get(m.name) === m.doc && m.doc));
+    const from = seen.find((x) => p.members?.every((m) => m.doc && x.has.get(m.name) === saidOf(m)));
     if (from && p.members.length > 1) {
       const names = p.members.map((m) => code(m.name));
       out.push(`${list(names)} are those of ${code(`${from.of}()`)}.`);
     } else {
-      seen.push({ of: e.name, has: new Map(p.members.map((m) => [m.name, m.doc])) });
+      seen.push({ of: e.name, has: new Map(p.members.map((m) => [m.name, saidOf(m)])) });
       // signal, priority and batch come back under ten methods, 94 words each time.
-      const shared = p.members.filter((m) => e.name !== "execute" && said.common.get(m.name) === m.doc);
+      const shared = p.members.filter((m) => e.name !== "execute" && said.common.get(m.name) === saidOf(m));
       const own = p.members.filter((m) => !shared.includes(m));
       const main = MAIN[e.name];
       const place = (m: Member) => (main?.includes(m.name) ? main.indexOf(m.name) : 99);
@@ -299,7 +301,7 @@ export async function topicText(slug: string, forPage: boolean, taught = new Map
     gives: new Map(),
     values: new Map(),
     options: [],
-    common: new Map(runs.map((m) => [m.name, m.doc])),
+    common: new Map(runs.map((m) => [m.name, saidOf(m)])),
   };
   const parts = open.map((item) => {
     const [main = item, ...fields] = item.split(" ");

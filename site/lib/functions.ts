@@ -24,9 +24,13 @@ export function listed(part = "") {
   return topic ? `/functions/${topic.slug}` : part === "enums" ? "/reference/enums" : "/functions";
 }
 
-/** Where each function and method is described: `releaseDate` → /functions/releases#releaseDate. */
+/**
+ * Where each function and method is described: `releaseDate` → /functions/releases#releaseDate.
+ * g.supportsLanguage() filters the games and supportsLanguage() reads one: the name alone is the function's.
+ */
 export async function functionPages() {
   const all = await exported();
+  const alone = new Set(allTopics.flatMap((t) => t.items.flatMap((i) => i.split(" "))));
   const out = new Map<string, string>();
   const put = (name: string, href: string) => {
     if (!out.has(name)) out.set(name, href);
@@ -36,8 +40,12 @@ export async function functionPages() {
       for (const one of item.split(" ")) {
         const href = `/functions/${t.slug}#${idOf(one)}`;
         if (one.endsWith(".*")) for (const e of all.filter((x) => `${x.of}.*` === one)) put(e.name, href);
-        // get(), list() and delete() say nothing alone: igdb.webhooks.get().
-        else put(one.replace(/^Webhooks\./, "webhooks.").replace(/^[A-Z]\w*\./, ""), href);
+        else {
+          // get(), list() and delete() say nothing alone: igdb.webhooks.get().
+          const name = one.replace(/^Webhooks\./, "webhooks.").replace(/^[A-Z]\w*\./, "");
+          if (one.startsWith("GameFilters.")) put(`g.${name}`, href);
+          if (one === name || !alone.has(name)) put(name, href);
+        }
       }
   return out;
 }

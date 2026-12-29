@@ -19,8 +19,8 @@ export interface ReleaseFilter {
   /** With `regions`, also count worldwide releases. @defaultValue `true` */
   includeWorldwide?: boolean | undefined;
   /**
-   * Only releases with these statuses: `ReleaseDateStatus` ids, `null` standing for "no status", which
-   * most dates have. Default: every status except Offline and Cancelled, and no status.
+   * Only releases with these statuses: `ReleaseDateStatus` ids, and `null` for the dates without a
+   * status, half of them. Default: all but Offline and Cancelled, the dates without a status included.
    */
   statuses?: IdsOf<ReleaseDateStatus, null> | undefined;
   /** Released on or after this date: a `Date`, a `"YYYY-MM-DD"` string or Unix seconds. */

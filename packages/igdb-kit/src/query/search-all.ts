@@ -113,7 +113,10 @@ export type SearchAll = <
   term: string,
   options?: SearchAllOptions & {
     kinds?: readonly K[] | undefined;
-    /** Fields to return for each kind, as paths relative to it: `{ game: ["name", "cover.image_id"] }`. */
+    /**
+     * Fields to return for each kind, as paths relative to it: `{ game: ["cover.image_id"] }`. Default:
+     * the `name` alone, which every hit has.
+     */
     select?: {
       game?: readonly FieldPath<Game, PG>[];
       character?: readonly FieldPath<Character, PC>[];

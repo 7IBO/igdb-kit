@@ -90,9 +90,9 @@ export interface Multiplayer {
 }
 
 /**
- * Multiplayer support per platform from `multiplayer_modes`, which few games have: an empty list
- * means unknown, not single-player. With a platform: its row, else the row that names none if the
- * game is on that platform, else `null`.
+ * Multiplayer support from `multiplayer_modes`, as a list with a row for each platform. Few games
+ * have one: an empty list means unknown, not single-player. With a platform, its row alone, else the
+ * row that names none if the game is on that platform, else `null`.
  *
  * ```ts
  * const game = await igdb.games

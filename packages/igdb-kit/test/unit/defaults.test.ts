@@ -69,7 +69,9 @@ const values = said.filter((s) => s.value);
 
 test("a default said beside an option's name is the one the code gives", () => {
   const READ_BY_HAND = [
-    // Its file gives the one of sync(), "background", which the option's text says.
+    // eq() has the other one in the same file.
+    "PartOptions.caseSensitive",
+    // Its file gives the one of sync(), another option: batcher.ts gives this one.
     "ExecuteOptions.priority",
     // Compared, options.prefer === "background", which gives nothing.
     "BestImageOptions.prefer",
@@ -83,6 +85,18 @@ test("a default said beside an option's name is the one the code gives", () => {
     return !(here.length ? here : all).some((g) => worth(g.value) === worth(s.value));
   });
   expect(wrong.map((s) => s.option)).toEqual(READ_BY_HAND);
+  // An option that one function alone has is given the same wherever the code gives it a value.
+  const other = values.filter(
+    (s) =>
+      said.filter((o) => o.name === s.name).length === 1 &&
+      given.some((g) => g.name === s.name && worth(g.value) !== worth(s.value)),
+  );
+  expect(other.map((s) => s.option)).toEqual([
+    // sync() has a step that it can take at once, `now`.
+    "LocalLimiterOptions.now",
+    // An address left out is an empty text for the message that asks for it.
+    "IGDBServerClientOptions.baseUrl",
+  ]);
   expect(values.length).toBeGreaterThan(60);
 });
 

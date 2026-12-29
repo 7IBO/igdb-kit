@@ -93,13 +93,15 @@
 @media (max-width: 760px) {
   .side-nav {
     display: flex;
-    height: 44px;
+    flex-wrap: wrap;
+    height: auto;
     margin-bottom: 12px;
   }
   .side {
     scroll-padding-top: 112px;
   }
-  /* The width is shared around the names, which are not as long as one another. */
+  /* The width is shared around the names, which are not as long as one another: in a
+     text twice as large, they take a second line. */
   .side .side-nav a {
     flex: 1 1 auto;
     justify-content: center;

@@ -18,10 +18,12 @@ const sectionOf = (path: string) =>
 export function Sections({ reference, inMenu }: { reference: string; inMenu?: boolean }) {
   const { all, at: version } = useReading();
   const { base } = version;
-  const section = sectionOf(pageOf(usePathname() ?? "", all));
+  const path = usePathname() ?? "";
+  const section = sectionOf(pageOf(path, all));
   const at = inMenu && section === "changelog" ? "guides" : section;
+  // A page of the section is another one than the page the section opens on.
   const link = (to: string, href: string, label: string) => (
-    <PageLink href={href} aria-current={at === to ? "page" : undefined}>
+    <PageLink href={href} aria-current={at === to ? (path === href ? "page" : "true") : undefined}>
       {label}
     </PageLink>
   );

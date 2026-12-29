@@ -125,7 +125,7 @@ const BY: Record<string, Add[]> = {
   platforms: [
     {
       code: "named()",
-      text: "Games by platform, by its name: “PS5”.",
+      text: "The games of a platform, by its name, such as “PS5”.",
       guide: G.named,
     },
   ],

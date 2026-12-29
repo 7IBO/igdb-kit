@@ -216,6 +216,12 @@ export interface TimestampFilter extends NullFilter {
 }
 
 interface TextOptions {
+  /** @defaultValue `true` */
+  caseSensitive?: boolean;
+}
+
+interface PartOptions {
+  /** @defaultValue `false` */
   caseSensitive?: boolean;
 }
 
@@ -224,7 +230,7 @@ export interface StringFilter extends NullFilter {
    * `field = "value"`, or `field ~ "value"` (the whole value, ignoring case) with `caseSensitive:
    * false`. On a `checksum`, which IGDB compares in full only, `field = ("value")`.
    */
-  eq(value: string, options?: { caseSensitive?: boolean }): Condition;
+  eq(value: string, options?: TextOptions): Condition;
   /**
    * `field != "value"`: is another text, capitals counting, or none.
    *
@@ -236,12 +242,12 @@ export interface StringFilter extends NullFilter {
   in(...values: string[]): Condition;
   /** `field != ("a", "b")`: is none of these texts, capitals counting, or is empty. */
   notIn(...values: string[]): Condition;
-  /** `field ~ "value"*` (case-insensitive unless `caseSensitive`). */
-  startsWith(value: string, options?: { caseSensitive?: boolean }): Condition;
-  /** `field ~ *"value"` (case-insensitive unless `caseSensitive`). */
-  endsWith(value: string, options?: { caseSensitive?: boolean }): Condition;
-  /** `field ~ *"value"*` (case-insensitive unless `caseSensitive`). */
-  contains(value: string, options?: { caseSensitive?: boolean }): Condition;
+  /** `field ~ "value"*`, or `field = "value"*` with `caseSensitive`. */
+  startsWith(value: string, options?: PartOptions): Condition;
+  /** `field ~ *"value"`, or `field = *"value"` with `caseSensitive`. */
+  endsWith(value: string, options?: PartOptions): Condition;
+  /** `field ~ *"value"*`, or `field = *"value"*` with `caseSensitive`. */
+  contains(value: string, options?: PartOptions): Condition;
 }
 
 export interface BooleanFilter extends NullFilter {
@@ -535,7 +541,7 @@ function filterOps(path: string, field: Field): Record<string, (...args: never[]
           )
         : c(`${sign} ${list(values, "(", ")")}`);
     };
-  const text = (op: string, before: string, after: string) => (value: string, o?: TextOptions) =>
+  const text = (op: string, before: string, after: string) => (value: string, o?: PartOptions) =>
     c(`${o?.caseSensitive ? "=" : "~"} ${before}${literal(one(op, value))}${after}`);
   return {
     isNull: () => c("= null"),
@@ -599,10 +605,9 @@ export interface ReleasedInOptions extends ReleaseFilter {
  * of relations (`involved_companies`, `release_dates`) against the same entry, in the whole `where`:
  * `developedBy("FromSoftware")` only matches games that FromSoftware itself developed. The flip side
  * is that two such filters joined with `and` must hold for one entry:
- * `and(g.developedBy("FromSoftware"), g.publishedBy("Bandai Namco Entertainment"))` matches no game
- * unless one company did both, and
- * `and(g.releasedIn({ platforms: 48 }), g.releasedIn({ platforms: 6 }))` matches none. Run two queries
- * instead. `or` works as expected.
+ * `and(g.developedBy("FromSoftware"), g.publishedBy("Bandai Namco Entertainment"))` asks for one
+ * company that is both, `and(g.releasedIn({ platforms: 48 }), g.releasedIn({ platforms: 6 }))` for one
+ * date on two platforms, and neither matches a game. Run two queries instead. `or` works as expected.
  */
 export interface GameFilters {
   /**
@@ -611,8 +616,8 @@ export interface GameFilters {
    * the same games. "Ubisoft" is not "Ubisoft Montreal". Ids and names can't be mixed in one call.
    *
    * Names are looked up in `companies` before the query is sent (one request, cached for a day), and
-   * the query filters on their ids: IGDB takes up to 25 seconds to filter by the name of a large
-   * company. A name that no company has throws a `NotFoundError`, which suggests the closest ones.
+   * the query filters on their ids: by the name of a large company, IGDB can work for 27 seconds and
+   * give up. A name that no company has throws a `NotFoundError`, which suggests the closest ones.
    *
    * ```ts
    * await igdb.games
@@ -638,10 +643,10 @@ export interface GameFilters {
    */
   publishedBy(...companies: number[] | string[]): Condition;
   /**
-   * Games with a release date matching every option at once: `releasedIn({ platforms:
-   * Platform.PlayStation5, regions: ReleaseDateRegion.Europe, from: "2026-01-01" })`. Unlike
-   * `g.platforms.any()`, which lists every announced platform (cancelled ones included), it looks at
-   * actual release dates and, unless `statuses` says otherwise, leaves out cancelled and offline ones.
+   * Games with a release date that matches every option at once, such as a platform and a month.
+   * Unlike `g.platforms.any()`, which lists every announced platform (cancelled ones included), it
+   * looks at actual release dates and, unless `statuses` says otherwise, leaves out cancelled and
+   * offline ones.
    *
    * ```ts
    * const january = {
@@ -666,7 +671,7 @@ export interface GameFilters {
    * // over 8,000
    * ```
    *
-   * `kind` keeps one kind of support: `supportsLanguage("fr", "audio")` gives the games with a
+   * `kind` keeps one kind of support: `g.supportsLanguage("fr", "audio")` gives the games with a
    * French voice-over. Like the other filters made for games it holds for one `language_supports`
    * row: `and(g.supportsLanguage("fr", "audio"), g.supportsLanguage("fr", "subtitles"))` matches no
    * game.

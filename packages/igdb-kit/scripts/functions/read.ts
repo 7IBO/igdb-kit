@@ -78,6 +78,10 @@ function entry(symbol: ts.Symbol, name: string, from: string, of?: string): Entr
       if (said) {
         if (said.type === "string" && p.type && ts.isFunctionTypeNode(p.type))
           said.from = p.type.parameters.map((q) => q.name.getText());
+        // What one overload lets out can be left out: raw() without withCount.
+        const also = said.members && p.type && members(checker.getTypeFromTypeNode(p.type));
+        for (const m of said.members ?? [])
+          m.optional ||= Boolean(also?.find((x) => x.name === m.name)?.optional);
         continue;
       }
       const type = p.type && checker.getTypeFromTypeNode(p.type);

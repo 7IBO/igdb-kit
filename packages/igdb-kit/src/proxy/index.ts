@@ -24,9 +24,9 @@ export interface ProxyOptions {
    */
   endpoints?: readonly EndpointName[] | ((endpoint: EndpointName) => boolean) | undefined;
   /**
-   * Highest `limit` accepted in a query: 500 is IGDB's own maximum. Below, a `limit()` above it is
-   * refused, and the methods that read more rows on their own, such as `findByIds()`, `searchAll()`
-   * or a filter by name, read them in pages of this size: same answer, more queries.
+   * Highest `limit` accepted in a query; 500 is IGDB's own. With a lower one, a query that asks for
+   * more is refused, and the methods that read many rows on their own, such as `findByIds()`,
+   * `searchAll()` or a filter by name, read them in pages of this size: same answer, more queries.
    * @defaultValue `500`
    */
   maxLimit?: number | undefined;

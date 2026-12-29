@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
+import { addsOf } from "./adds";
+import { ENUMS_INTRO } from "./enums";
 import { guideOrder, guidePath, guideText } from "./guides";
 import { functionTopic, guide, render } from "./md";
+import { allEndpoints } from "./schema";
 import { TOPICS } from "./topics";
 
 const linked = (html: string) => [...html.matchAll(/<a[^>]*href="([^"]+)"/g)].map(([, href = ""]) => href);
@@ -21,6 +24,34 @@ test("the link of a call is on its name: its page has a value of its own", async
   expect(await render('`developedBy("Nintendo")`, then `igdb.batch()`')).toContain(
     `${link("conditions#developedBy", "developedBy")}("Nintendo")</code>, then <code class="nb">igdb.${link("client#batch", "batch()")}</code>`,
   );
+  // A name that can break on a phone is still one.
+  expect(await render('`multiplayerFields("multiplayer_modes")`')).toContain(
+    `${link("play#multiplayerFields", "multiplayer<wbr>Fields")}(`,
+  );
+});
+
+test("a filter and a function of one name each have their page", async () => {
+  const html = await render('`g.supportsLanguage("fr", "audio")`, `supportsLanguage(game, "fr")`');
+  expect(linked(html)).toEqual([
+    "/functions/conditions#supportsLanguage",
+    "/functions/languages#supportsLanguage",
+  ]);
+  expect(linked(await render("`mainGames()`, `g.mainGames()`"))).toEqual(["/functions/conditions#mainGames"]);
+});
+
+test("a call keeps what an option is by default beside its name, unless it is long", async () => {
+  const whole = async (call: string) => {
+    const html = await render(`<p class="call"><code>${call}</code></p>`);
+    return [...html.matchAll(/<span class="nb">(.*?<\/span>)<\/span>/g)].map(([, one = ""]) =>
+      one.replace(/<[^>]+>/g, ""),
+    );
+  };
+  expect(await whole('imageUrl(id, size = "thumb", { retina = false, on? })')).toEqual([
+    'size = "thumb"',
+    "retina = false",
+  ]);
+  expect(await whole('sort(field, direction: "asc" | "desc" = "asc")')).toEqual(['= "asc"']);
+  expect(await whole('of(kinds = "a value that no phone holds")')).toEqual([]);
 });
 
 test("a line of code, an option and a list of names keep no link", async () => {
@@ -68,6 +99,9 @@ test("no page sends its reader to the part they are reading", async () => {
   };
   for (const g of guideOrder) read(guidePath(g), await guide(g));
   for (const t of TOPICS.flatMap((g) => g.topics)) read(`/functions/${t.slug}`, await functionTopic(t.slug));
+  read("/reference/enums", await render(ENUMS_INTRO));
+  for (const e of allEndpoints)
+    for (const { code } of addsOf(e)) if (/\((?!\))/.test(code)) lost.push(`/reference/${e}: ${code}`);
   expect(lost).toEqual([]);
 }, 20_000);
 

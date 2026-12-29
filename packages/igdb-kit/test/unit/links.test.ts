@@ -489,6 +489,17 @@ describe("defineView()", () => {
     expect((await view(igdb).first())?.id).toBe(10);
   });
 
+  test("a list sorts as a query does, first to last unless told", async () => {
+    const mock = fakeIgdb(tables);
+    const igdb = testClient(mock.fetch);
+    await view(igdb).sort("name").limit(1);
+    await view(igdb).sort("rating", "desc").limit(1);
+    expect(mock.calls.filter((c) => c.url.endsWith("/games")).map((c) => c.body)).toEqual([
+      "fields name; sort name asc; limit 1;",
+      "fields name; sort rating desc; limit 1;",
+    ]);
+  });
+
   test("iterate() reads every game in id order, then the links of each page at once", async () => {
     const mock = fakeIgdb(tables);
     const igdb = testClient(mock.fetch);

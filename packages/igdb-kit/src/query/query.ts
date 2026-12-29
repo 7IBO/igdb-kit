@@ -81,8 +81,7 @@ export interface ExecuteOptions {
    */
   signal?: AbortSignal | undefined;
   /**
-   * `background` requests wait behind `interactive` ones. `sync()` and `popularitySnapshot()` read
-   * in the background unless told otherwise.
+   * `background` requests wait behind `interactive` ones.
    * @defaultValue `"interactive"`
    */
   priority?: Priority | undefined;
@@ -167,9 +166,10 @@ export interface QueryRunner {
 
 export interface PopularOptions {
   /**
-   * Stop after reading this many popularity rows when a `where` leaves most games out; a deeper
-   * page reads at least the rows up to it. It does not apply when the `where` matches 10,000 games or
-   * fewer: every row the page needs is read, further in the ranking or among the rows of these games.
+   * Stop after reading this many popularity rows when a `where` leaves most games out. For a page
+   * deeper than that, the rows up to its place are read all the same. It does not apply when the
+   * `where` matches 10,000 games or fewer: every row the page needs is read, further in the ranking
+   * or among the rows of these games.
    * @defaultValue `5000`
    */
   maxRows?: number;
@@ -218,7 +218,7 @@ export interface SyncOptions extends ExecuteOptions {
    */
   concurrency?: number | undefined;
   /**
-   * Up to this many matches, pages are read one after another with an id cursor.
+   * Up to this many matches, pages are read one after another with an id cursor. 0 for never.
    * @defaultValue `0`
    */
   cursorThreshold?: number | undefined;
@@ -228,6 +228,11 @@ export interface SyncOptions extends ExecuteOptions {
    * `cursorThreshold` does not.
    */
   ids?: number | readonly number[] | undefined;
+  /**
+   * Its pages wait behind the `interactive` queries.
+   * @defaultValue `"background"`
+   */
+  priority?: Priority | undefined;
 }
 
 /**
@@ -575,9 +580,9 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    *
    * Conditions on one relation hold for a single row:
    * `and(g.developedBy("FromSoftware"), g.publishedBy("Bandai Namco Entertainment"))` asks for one
-   * company that did both, and leaves out Dark Souls, which has one for each. A condition two
-   * relations away (`involved_companies.company.name`) can take IGDB 27 seconds, after which it gives
-   * up: look the id up first, as `named()` and `developedBy()` do.
+   * company that is both. It finds nothing, not even Dark Souls, which has a row for each. A
+   * condition two relations away (`involved_companies.company.name`) can take IGDB 27 seconds, after
+   * which it gives up: look the id up first, as `named()` and `developedBy()` do.
    *
    * IGDB refuses three filters in every form, so igdb-kit refuses them before the request: a
    * decimal, on the ratings too (`g.rating.gte(89.5)`: filter on 89, then compare the rows);
@@ -995,9 +1000,8 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   }
 
   /**
-   * Iterates over every match with an id cursor (`where id > last; sort id asc`), `pageSize` (1 to
-   * 500, default 500) at a time, fewer when the selected rows are heavy. Stable even if rows are
-   * added meanwhile, and fast at any depth unlike `offset`.
+   * Iterates over every match with an id cursor (`where id > last; sort id asc`): stable even if rows
+   * are added meanwhile, and fast at any depth unlike `offset`.
    *
    * ```ts
    * const ps5 = igdb.games
@@ -1013,7 +1017,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
    */
   async *iterate(
     options: ExecuteOptions & {
-      /** Rows read at a time, 1 to 500: fewer when they are heavy. @defaultValue `500` */
+      /** Rows read at a time, 1 to 500. Fewer are read when they are heavy. @defaultValue `500` */
       pageSize?: number;
     } = {},
   ): AsyncGenerator<R, void, undefined> {

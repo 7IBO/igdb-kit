@@ -97,8 +97,9 @@ the session has no working credentials, rely on the report in the pull request's
   files and the fixes), open a pull request from it with the reviews and the note in its body, and
   close "Update IGDB schema" with a link to it.
 - Merging "Version packages" publishes to npm, which cannot be undone, and it carries every pending
-  changeset. Merge it when they are worth a version, as CLAUDE.md says ("A version is published without
-  asking Thibault"): checked first, then the docs online. Otherwise leave it open.
+  changeset. Merge it when they are worth a version and none of Thibault's remarks on it is open, as
+  CLAUDE.md says ("A version is published without asking Thibault"): checked first, then the docs
+  online. Otherwise leave it open.
 - Something you cannot decide alone (a new feature worth a design, a breaking change that apps of
   Thibault must follow, an IGDB change with a deadline): open a Linear issue in French and leave the
   work in a `fix/schema-<date>` pull request as above, with a clear note in its body, instead of
