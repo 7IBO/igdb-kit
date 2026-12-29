@@ -1,6 +1,6 @@
 # Next.js
 
-A page for each game, rendered on the server, that asks IGDB once a day. The code is for the App Router of Next.js 16.
+A page for each game, rendered on the server and kept for a day: IGDB is asked once, whatever the number of visits. The code is for the App Router of Next.js 16.
 
 ## The key
 
@@ -12,7 +12,7 @@ TWITCH_CLIENT_ID=…
 TWITCH_CLIENT_SECRET=…
 ```
 
-Never start these names with `NEXT_PUBLIC_`: Next.js would send them to the browser.
+That file is for your computer: online, give both names to your host, for the build too. Never start them with `NEXT_PUBLIC_`: Next.js would send them to the browser.
 
 ## One client for the app
 
@@ -44,17 +44,16 @@ export async function getGame(slug: string) {
     .select("name", "summary", "cover.image_id")
     .where((g) => g.slug.eq(slug))
     .first();
-  return game && { ...game, cover: imageUrl(game.cover?.image_id, "cover_big") };
+  return game && { ...game, coverUrl: imageUrl(game.cover?.image_id, "cover_big") };
 }
 ```
 
 The slug is the end of the game's address on igdb.com, such as `the-witcher-3-wild-hunt`.
 
-`"use cache"` works with `cacheComponents: true` in `next.config.ts`, which `create-next-app` writes. An older app leaves these two lines out, and exports two others from the page:
+`"use cache"` works with `cacheComponents: true` in `next.config.ts`, which `create-next-app` writes. An older app without it leaves out `"use cache"` and `cacheLife("days")`, and exports one line from the page below:
 
 ```ts
 export const revalidate = 86400; // in seconds, a day
-export const generateStaticParams = () => []; // each page is rendered at its first visit
 ```
 
 ## The page
@@ -65,6 +64,8 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getGame } from "@/lib/games";
 
+export const generateStaticParams = () => [{ slug: "the-witcher-3-wild-hunt" }];
+
 export default async function Page({ params }: PageProps<"/games/[slug]">) {
   const { slug } = await params;
   const game = await getGame(slug);
@@ -72,9 +73,9 @@ export default async function Page({ params }: PageProps<"/games/[slug]">) {
 
   return (
     <main>
-      {game.cover && (
+      {game.coverUrl && (
         <Image
-          src={game.cover}
+          src={game.coverUrl}
           alt=""
           width={264}
           height={352}
@@ -96,7 +97,13 @@ export default function Loading() {
 }
 ```
 
+The build asks IGDB for the game that `generateStaticParams` names, and stops if IGDB fails. That line also makes Next.js keep the page of every other game, from its first visit. Without it, `"use cache"` keeps the answer alone, in the memory of one server: on a serverless host such as Vercel, it is soon gone.
+
+`loading.tsx` shows at that first visit, while IGDB is asked. With `cacheComponents`, the status is sent with it: a game that does not exist answers 200 that time, with `noindex`, then 404.
+
 `unoptimized` keeps IGDB's file, which is already at the right size: Next.js does not resize it again, and `next.config.ts` needs no image domain. `loading="eager"` asks for the cover at once, as it is at the top of the page.
+
+To show more, add fields to the `select()` of `lib/games.ts`, and call the functions of [A game page](display.md) in the page.
 
 ## An answer that must be fresh
 
@@ -131,5 +138,5 @@ export default function Page() {
 
 - [A game page](display.md): the date for the visitor's country, the stores, the age rating, the best image
 - [Finding games](finding-games.md): a search box, with `searchAll()` in a route of your app
-- [In production, serverless](production.md#serverless): on Vercel, one token for every instance
+- [In production](production.md): how long a visitor waits when IGDB fails, and [on Vercel](production.md#serverless), one token for every instance
 - [Frameworks](frameworks.md): the same in Nuxt, SvelteKit, Astro and others

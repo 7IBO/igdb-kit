@@ -52,8 +52,8 @@ const games = await igdb.games
 - [igdb-kit, fetch and the other clients](docs/compared.md): the same needs with igdb-kit, `fetch` and IGDB's own client, run and counted; the other packages, and when `fetch` is enough
 - [Moving to igdb-kit](docs/migrating.md): from fetch, igdb-api-node or apicalypse, one query at a time, with steps for an assistant doing the move
 - [With an AI](docs/mcp.md): a line for `AGENTS.md`, the docs in Markdown, and `npx igdb-kit mcp`, IGDB's data for an assistant
-- [Next.js](docs/nextjs.md): one page per game on the server, asked once a day: the key, the client, the cache, the cover
-- [Frameworks](docs/frameworks.md): a page for a game in Nuxt, SvelteKit, Astro, React Router, Hono, Express, Cloudflare Workers and React with Vite: where the key goes, and the file that asks IGDB
+- [Next.js](docs/nextjs.md): a page for each game, asked once a day: the key, one client, the cache, the cover
+- [Frameworks](docs/frameworks.md): the same page in Nuxt, SvelteKit, Astro, React Router, Hono, Express, Cloudflare Workers and React with Vite: where the key goes, and the file that asks IGDB
 - [TypeScript](docs/typescript.md): the type of an answer, and thirteen mistakes with what the editor says and what IGDB answers
 - [A game page](docs/display.md): one query to a page, with its date, studios, stores, score, images and logo
 - [Finding games](docs/finding-games.md): a search box, ids from a store, a title alone

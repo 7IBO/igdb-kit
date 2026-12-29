@@ -1,15 +1,16 @@
-// The apps of the page "Frameworks", made from its own codes and run:
+// The apps of the page "Frameworks" and the one of the guide "Next.js", made
+// from the codes that a reader copies, and run:
 //
 //   TWITCH_CLIENT_ID=… TWITCH_CLIENT_SECRET=… bun scripts/frameworks.ts [names]
 //
 // Each app, or those named, goes in a folder of its own, with the latest
 // version of its framework and none of its install scripts. Its types are
-// checked, then a browser opens it: in development, with a key in `.env`, then
-// once built, with the one of the host. Neither is a key of Twitch: a relay on
-// this machine holds the true one, which a package made to look for it in the
-// programs of this user would still find. The versions and the day go in
-// data/frameworks.json and in the page. lib/frameworks.test.ts says when an
-// app is to be run again.
+// checked, then a browser opens it: in development, with a key where the reader
+// keeps it, then once built, with the one of the host. Neither is a key of
+// Twitch: a relay on this machine holds the true one, which a package made to
+// look for it in the programs of this user would still find. The versions and
+// the day go in data/frameworks.json and in the page. lib/frameworks.test.ts
+// says when an app is to be run again.
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -122,8 +123,12 @@ async function open(url: string) {
   return { page, wrong, json: /json/.test(res?.headers()["content-type"] ?? "") };
 }
 
+/** The slug that IGDB gives to a game of `TEN`, from its name. */
+const slugOf = (name?: string | null) => name?.toLowerCase().replaceAll(" ", "-");
+
 /** Starts an app, visits it, then stops all that it started. `key` is the one it is to ask with. */
-async function visit({ says }: App, dir: string, command: string, env: Env, key: typeof HERE, port = PORT) {
+async function visit(app: App, dir: string, command: string, env: Env, key: typeof HERE, port = PORT) {
+  const { says, links, keeps } = app;
   const site = `http://localhost:${port}`;
   const to = (slug: string) => `${site}/games/${slug}`;
   const up = () =>
@@ -159,20 +164,19 @@ async function visit({ says }: App, dir: string, command: string, env: Env, key:
     const status = async (slug: string) => (await fetch(to(slug))).status;
     const reads = async (slug: string, text: string) =>
       (await open(to(slug))).page.getByText(text).first().waitFor();
-    /** From a link of its home, where the browser makes the next page: that page shows the error. */
-    const follow = async (slug: string, error: RegExp) => {
-      const { page } = await open(site);
+    /** From a link, where the browser makes the next page: that page shows the error. */
+    const follow = async (slug: string, error: RegExp | string) => {
+      if (!links) return;
+      const { page } = await open(site + links);
       await page.waitForLoadState("networkidle");
-      const link = page.locator(`a[href="/games/${slug}"]`);
-      if (!(await link.count())) return;
       await page.evaluate(() => Object.assign(window, { same: true }));
-      await link.click();
+      await page.locator(`a[href="/games/${slug}"]`).click();
       await page.getByText(error).first().waitFor();
       if (!(await page.evaluate(() => "same" in window))) throw new Error("The link loads its page anew");
     };
     if (says) await reads(NONE, says.none);
     else if ((await status(NONE)) !== 404) throw new Error("No 404 for a game that does not exist");
-    await follow(NONE, /404/);
+    await follow(NONE, says?.none ?? /404/);
 
     // The file keeps its answer for the next visitor.
     const before = relay.seen.length;
@@ -187,17 +191,28 @@ async function visit({ says }: App, dir: string, command: string, env: Env, key:
       const text = await res.text();
       return (/<h1.*?>([^<]+)/.exec(text) ?? /"name":"([^"]+)/.exec(text))?.[1];
     };
-    const ten = new Set(await Promise.all(TEN.map(read)));
-    if (ten.size < TEN.length || ten.has(undefined)) throw new Error(`Ten at once: ${[...ten]}`);
+    const ten = await Promise.all(TEN.map(read));
+    const other = TEN.findIndex((slug, i) => slugOf(ten[i]) !== slug);
+    if (other >= 0) throw new Error(`Ten at once: ${ten[other]} for ${TEN[other]}`);
     // Ten clients of a Worker may go over IGDB's four a second: igdb-kit asks again.
     const wrong = relay.seen.find((status) => ![200, 429].includes(status));
     if (wrong) throw new Error(`IGDB answered ${wrong}`);
+    // The answer alone would stay in the memory of one server. A page is written just after its first visit.
+    if (keeps && command === app.start) {
+      const [header, value] = keeps;
+      const kept = async (slug: string) => (await fetch(to(slug))).headers.get(header) === value;
+      const until = Date.now() + 5_000;
+      while (!(await Promise.all(TEN.map(kept))).every(Boolean)) {
+        if (Date.now() > until) throw new Error("It does not keep its pages");
+        await Bun.sleep(200);
+      }
+    }
 
     // An IGDB that fails is no game that does not exist.
     relay.refuses = true;
     if (says) await reads(LATE, says.failed);
     else if ([200, 404].includes(await status(LATE))) throw new Error("A failure of IGDB is not told as one");
-    await follow(LATE, /403|500|error/i);
+    await follow(LATE, says?.failed ?? /403|500|error/i);
   } catch (error) {
     throw new Error(`${command}: ${error}\n${said()}`);
   } finally {
@@ -238,6 +253,8 @@ for (const [name, app] of Object.entries(APPS)) {
   await visit(app, dir, app.dev, {}, HERE, app.port);
   if (app.build) {
     const [command, folder] = app.build;
+    // Next.js asks IGDB for a page at the build too, and the last visit ended on an IGDB that refuses.
+    relay.reset();
     await run(dir, command, known(dir));
     const built = [
       ...new Bun.Glob("**/*").scanSync({ cwd: path.join(dir, folder), dot: true, absolute: true }),

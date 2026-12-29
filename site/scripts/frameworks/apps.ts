@@ -7,7 +7,7 @@ import { markOf } from "../compared/packages.ts";
 import { dayOf } from "../compared/tables.ts";
 
 export type App = {
-  /** Its part of the page. */
+  /** Its part of the page, or its line of the table alone. */
   title: string;
   /** The guide that holds all its files, when it has one of its own. */
   guide?: string;
@@ -16,17 +16,21 @@ export type App = {
   /** What is installed beside igdb-kit. The page says the version of the first, unless it is no framework. */
   packages: string[];
   unversioned?: true;
-  /** The files that the page leaves to the starter. Its home links to two games where the browser makes the next page. */
+  /** The files that the page leaves to the starter. */
   starter: Record<string, string>;
+  /** Where the starter links to two games, when the browser makes the next page by itself: to `NONE`, and to `LATE`. */
+  links?: string;
   types: string;
-  /** With the key in `.env`. */
+  /** With the key in the file where the reader keeps it. */
   dev: string;
   /** The command, and the folder it writes for the host. */
   build?: [command: string, folder: string];
-  /** As online, where the host gives the key and there is no `.env`. */
+  /** As online, where the host gives the key and that file is not. */
   start: string;
   /** Its page is sent before IGDB has answered, with the status of a page that is found: it says itself what went wrong. */
   says?: { none: string; failed: string };
+  /** The header, and its value, of a page that is kept whole after its first visit. */
+  keeps?: [header: string, value: string];
   /** Where its pages are in development, when the browser makes them. */
   port?: number;
 };
@@ -82,18 +86,24 @@ export const APPS: Record<string, App> = {
       "app/layout.tsx": `export default ({ children }: { children: React.ReactNode }) => (
   <html lang="en"><body>{children}</body></html>
 );`,
+      // The home is the guide's own, and asks IGDB. No prefetch: it would have the late page made while IGDB answers.
+      "app/links/page.tsx": `import Link from "next/link";
+const To = ({ slug }: { slug: string }) => <Link href={"/games/" + slug} prefetch={false}>{slug}</Link>;
+export default () => <p><To slug="${NONE}" /> <To slug="${LATE}" /></p>;`,
       "tsconfig.json": json({
         include: ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
         exclude: ["node_modules"],
         compilerOptions: { ...IN_BROWSER, types: ["node"], paths: { "@/*": ["./*"] } },
       }),
     },
+    links: "/links",
     types: "next typegen && tsc",
     dev: "next dev",
     // What it wrote in development stays on the reader's computer.
     build: ["rm -rf .next && next build", ".next"],
     start: "next start",
     says: { none: "This page could not be found.", failed: "This page couldn’t load" },
+    keeps: ["x-nextjs-cache", "HIT"],
   },
   nuxt: {
     title: "Nuxt",
@@ -112,6 +122,7 @@ export const APPS: Record<string, App> = {
         })),
       }),
     },
+    links: "/",
     types: "nuxt typecheck",
     dev: "nuxt dev",
     build: ["nuxt build", ".output"],
@@ -144,6 +155,7 @@ export default defineConfig({ plugins: [sveltekit({ adapter: adapter() })] });`,
         '<!doctype html><html lang="en"><head>%sveltekit.head%</head><body>%sveltekit.body%</body></html>',
       "src/routes/+page.svelte": `<a href="/games/${NONE}">none</a> <a href="/games/${LATE}">late</a>`,
     },
+    links: "/",
     types: "svelte-kit sync && svelte-check",
     dev: "vite dev --port 3000",
     build: ["vite build", "build"],
@@ -198,6 +210,7 @@ export default () => <p><Link to="/games/${NONE}">none</Link> <Link to="/games/$
         },
       }),
     },
+    links: "/",
     types: "react-router typegen && tsc",
     dev: "react-router dev --port 3000",
     build: ["react-router build", "build"],
@@ -281,10 +294,14 @@ await startWorker({
 
 /** The files of a text, by their path. */
 function filesIn(text: string): Record<string, string> {
-  const files = [...text.matchAll(/^```\w+\n([\s\S]*?)^```$/gm)].flatMap(
-    ([, code = ""]) => fileOf(code) ?? [],
-  );
-  return Object.fromEntries(files.map(({ file, code }) => [file, code]));
+  const files: Record<string, string> = {};
+  for (const [, block = ""] of text.matchAll(/^```\w+\n([\s\S]*?)^```$/gm)) {
+    const found = fileOf(block);
+    if (!found) continue;
+    if (found.file in files) throw new Error(`Two codes for ${found.file}`);
+    files[found.file] = found.code;
+  }
+  return files;
 }
 /** The files of a part of the page. */
 const partOf = (md: string, title: string) =>

@@ -199,7 +199,7 @@ export const GUIDE: Record<string, { title: string; description: string }> = {
   frameworks: {
     title: "IGDB in Nuxt, SvelteKit, Astro, React",
     description:
-      "Show an IGDB game in Nuxt, SvelteKit, Astro, React Router, Hono, Express, Cloudflare Workers or React with Vite: where the Twitch key goes, and the code.",
+      "Show an IGDB game in Next.js, Nuxt, SvelteKit, Astro, React Router, Hono, Express, Cloudflare Workers or React with Vite: where the key goes, and the code.",
   },
   languages: {
     title: "IGDB game titles in other languages",

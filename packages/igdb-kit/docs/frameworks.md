@@ -1,6 +1,8 @@
 # Frameworks
 
-The query is the same in every framework. What changes is where the key is read, and which file asks IGDB. Next.js has a guide of its own. For the others, add the files below to the framework's starter, or to an empty folder with Hono and Express. Each app was run, in development and once built, on 27 December 2026.
+The query is the same in every framework. What changes is where the key is read, and which file asks IGDB. Next.js has [a guide of its own](nextjs.md), for its cache, which keeps the whole page.
+
+For the others, add the files below to the framework's starter, or to an empty folder with Hono and Express. They are in TypeScript: [what your editor checks](typescript.md). Each app was run, in development and once built, on 29 December 2026.
 
 | Framework | Key read from | IGDB asked in |
 |---|---|---|
@@ -43,7 +45,7 @@ export async function getGame(slug: string) {
     .where((g) => g.slug.eq(slug))
     .cache() // for a day
     .first();
-  return game && { ...game, cover: imageUrl(game.cover?.image_id, "cover_big") };
+  return game && { ...game, coverUrl: imageUrl(game.cover?.image_id, "cover_big") };
 }
 ```
 
@@ -74,7 +76,7 @@ if (error.value) throw createError({ status: error.value.status, fatal: true });
 
 <template>
   <main v-if="game">
-    <img v-if="game.cover" :src="game.cover" alt="" width="264" height="352" />
+    <img v-if="game.coverUrl" :src="game.coverUrl" alt="" width="264" height="352" />
     <h1>{{ game.name }}</h1>
     <p>{{ game.summary }}</p>
   </main>
@@ -126,7 +128,7 @@ export async function load({ params }) {
   const { data } = $props();
 </script>
 
-<img src={data.game.cover} alt="" width="264" height="352" />
+<img src={data.game.coverUrl} alt="" width="264" height="352" />
 <h1>{data.game.name}</h1>
 <p>{data.game.summary}</p>
 ```
@@ -173,7 +175,7 @@ export const prerender = false;
 const game = await getGame(Astro.params.slug!);
 if (!game) return new Response(null, { status: 404 });
 ---
-<img src={game.cover} alt="" width="264" height="352" />
+<img src={game.coverUrl} alt="" width="264" height="352" />
 <h1>{game.name}</h1>
 <p>{game.summary}</p>
 ```
@@ -199,7 +201,7 @@ export async function loader({ params }: Route.LoaderArgs) {
 export default function Game({ loaderData: game }: Route.ComponentProps) {
   return (
     <main>
-      <img src={game.cover} alt="" width={264} height={352} />
+      <img src={game.coverUrl} alt="" width={264} height={352} />
       <h1>{game.name}</h1>
       <p>{game.summary}</p>
     </main>
@@ -285,7 +287,7 @@ export async function getGame(igdb: ReturnType<typeof openIGDB>, slug: string) {
     .where((g) => g.slug.eq(slug))
     .cache() // for a day
     .first();
-  return game && { ...game, cover: imageUrl(game.cover?.image_id, "cover_big") };
+  return game && { ...game, coverUrl: imageUrl(game.cover?.image_id, "cover_big") };
 }
 ```
 

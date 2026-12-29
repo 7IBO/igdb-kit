@@ -117,7 +117,7 @@ On the web at [igdb-kit.7ibo.dev](https://igdb-kit.7ibo.dev), for the version on
 | [Moving to igdb-kit](https://igdb-kit.7ibo.dev/guides/migrating) | From fetch, igdb-api-node or apicalypse, one query at a time; steps for an AI assistant doing the move |
 | [With an AI](https://igdb-kit.7ibo.dev/guides/mcp) | A line for `AGENTS.md`, the docs in Markdown, and `npx igdb-kit mcp`, IGDB's data for an assistant |
 | [Next.js](https://igdb-kit.7ibo.dev/guides/nextjs) | A page for each game: the key, one client, a cache of a day, the cover |
-| [Frameworks](https://igdb-kit.7ibo.dev/guides/frameworks) | A page for a game in Nuxt, SvelteKit, Astro, React Router, Hono, Express, Cloudflare Workers and React with Vite: where the key goes, and the file that asks |
+| [Frameworks](https://igdb-kit.7ibo.dev/guides/frameworks) | The same page in Nuxt, SvelteKit, Astro, React Router, Hono, Express, Cloudflare Workers and React with Vite: where the key goes, and the file that asks |
 | [TypeScript](https://igdb-kit.7ibo.dev/guides/typescript) | The type of an answer, and thirteen mistakes with what your editor says and what IGDB answers |
 | [A game page](https://igdb-kit.7ibo.dev/guides/display) | One query and the functions of `igdb-kit/game`: the date, studios, stores, score, images and logo to show |
 | [Finding games](https://igdb-kit.7ibo.dev/guides/finding-games) | A search box with `searchAll()`, ids from a store with `findByExternalIds()`, a title alone with `match()` |
