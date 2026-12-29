@@ -2,9 +2,9 @@
 "igdb-kit": minor
 ---
 
-In a page, `igdb-kit/browser` starts with 28 KB of code, where 0.13 had 34, and `igdb-kit` alone now has 49.
+In a page, `igdb-kit/browser` starts with 29 KB of code, where 0.13 had 34, and `igdb-kit` alone now has 49.
 
-Only `createIGDB({ proxyUrl })` comes from `igdb-kit/browser`. Keep `igdb-kit` for `imageUrl()`, `Platform` and the rest, and on your server. The code of `match()`, `searchAll()`, `popular()`, `releases()` and most methods that send several requests then comes at their first call, 1 to 13 KB, and so does the code for a name in a filter, `developedBy("Nintendo")`.
+Only `createIGDB({ proxyUrl })` comes from `igdb-kit/browser`. Keep `igdb-kit` for `imageUrl()`, `Platform` and the rest, and on your server. The code of `match()`, `searchAll()`, `popular()`, `releases()` and most methods that send several requests then comes at their first call, 1 to 13 KB, and so does the code for a name in a filter, `developedBy("FromSoftware")`.
 
 A page that keeps `igdb-kit` works as before, and has all the code from the start. The sizes are those of Vite 8, compressed.
 

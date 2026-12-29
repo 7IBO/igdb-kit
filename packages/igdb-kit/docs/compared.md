@@ -333,7 +333,7 @@ Five other clients of npm with a version since 2025, each used as its README sho
 
 | Package | Version | Mistakes seen | Twenty covers | Weight |
 |---|---|---|---|---|
-| igdb-kit | 0.14.0 | 10 of 13 | 20, with 1 request in 0.2 s | 52 KB |
+| igdb-kit | 0.14.0 | 10 of 13 | 20, with 1 request in 0.2 s | 53 KB |
 | [@liry24/igdb](https://www.npmjs.com/package/@liry24/igdb) | 4.5.2, Dec 2026 | 8 of 13 | 20, with 20 requests in 4.2 s | 8 KB |
 | [@phalcode/ts-igdb-client](https://www.npmjs.com/package/@phalcode/ts-igdb-client) | 1.0.31, Jun 2026 | 7 of 13 | 12 to 16, with 20 requests in 0.2 s | 74 KB |
 | [@api-wrappers/igdb-wrapper](https://www.npmjs.com/package/@api-wrappers/igdb-wrapper) | 1.1.1, Aug 2026 | 5 of 13 | 20, with 20 requests in 4.9 s | 10 KB |
@@ -354,7 +354,7 @@ The two slowest keep to IGDB's four requests a second. Four of the five can also
 ## What it asks of you
 
 - **To install**: Node.js 20 or later, Bun or Cloudflare Workers. No other package comes with it, and its license is MIT.
-- **To load**: 52 KB minified and compressed, on your server. In a browser, the client of [`igdb-kit/browser`](production.md#from-the-browser) takes 30 KB to start, `imageUrl()` alone less than 1 KB, and all the functions of [A game page](display.md) less than 25 KB.
+- **To load**: 53 KB minified and compressed, on your server. In a browser, the client of [`igdb-kit/browser`](production.md#from-the-browser) takes 30 KB to start, `imageUrl()` alone less than 1 KB, and all the functions of [A game page](display.md) less than 25 KB.
 - **To update**: igdb-kit is young, on npm since October 2026. Until its version 1.0, a new 0.x can change the API: the [changelog](https://igdb-kit.7ibo.dev/changelog) says how.
 - **To leave**: `toApicalypse()` gives the text of a query, for the raw API. Only replace a name given to `named()`, `developedBy()` or `publishedBy()` by its id: IGDB is slow to filter on a name. `igdb.raw()` does the reverse, and sends yours as it is.
 
