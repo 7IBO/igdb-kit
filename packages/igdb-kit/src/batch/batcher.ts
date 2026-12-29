@@ -234,7 +234,7 @@ export class Batcher {
     if (options.signal?.aborted) return Promise.reject(options.signal.reason);
     if (this.aboveMaxRows(request)) return this.inPages(request, options);
     const batchable = this.multiquery && (options.batch ?? this.autoBatch) && !request.hasSearch;
-    const key = `${batchable ? "batch" : "direct"}\n${request.path}\n${request.body}`;
+    const key = [batchable, request.written, request.path, request.body].join("\n");
     const pending = this.pendingByKey.get(key);
     if (pending && options.priority !== "background") pending.priority = "interactive";
 
@@ -508,7 +508,7 @@ export class Batcher {
       response = await this.send(request.path, request.body, {
         ...options,
         page: pageOf([request]),
-        proven: request.proven,
+        proven: request.proven || !request.written,
       });
     } catch (error) {
       if (error instanceof PayloadTooLargeError && error.message.startsWith("Response")) {

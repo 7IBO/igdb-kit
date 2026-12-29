@@ -56,7 +56,7 @@ async function gamesByUid<R>(
   await Promise.all(
     chunk(uids, UIDS).map(async (some) => {
       const page = products
-        .where(`uid = (${some.map(literal).join(",")})`)
+        .narrow(`uid = (${some.map(literal).join(",")})`)
         .with({ expectedRows: some.length * 1.5 });
       for await (const { uid, game } of page.iterate(execute)) {
         if (uid === undefined || game === undefined) continue;

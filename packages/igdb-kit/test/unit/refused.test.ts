@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { GameLinkedQuery, GamesQuery, PopularityType, Query, QueryError } from "../../src";
 import type { WhereRoot } from "../../src/query/where";
-import { mockFetch, testClient } from "./helpers";
+import { apicalypseError, fastPauses, mockFetch, testClient } from "./helpers";
 
 const never = undefined as never;
 const setup = () => {
@@ -23,6 +23,7 @@ const INNER = new Set([
     "entity",
     "state",
     "with",
+    "narrow",
     "checked",
     "later",
     "made",
@@ -41,7 +42,7 @@ type Call = (games: Games) => PromiseLike<unknown>;
 const QUERY: Record<string, [right: Call, wrong?: Call]> = {
   select: [(q) => q.select("name"), (q) => q.select(never)],
   exclude: [(q) => q.exclude("name" as never), (q) => q.exclude(never)],
-  where: [(q) => q.where("id = 1"), (q) => q.where(never)],
+  where: [(q) => q.where((g) => g.id.eq(1942)), (q) => q.where(never)],
   sort: [(q) => q.sort("name"), (q) => q.sort(never)],
   search: [(q) => q.search("zelda"), (q) => q.search(never)],
   limit: [(q) => q.limit(5), (q) => q.limit(501)],
@@ -161,6 +162,68 @@ describe("a query that was refused", () => {
       // Awaited through a promise, which calls then() with nothing of this file on the stack.
       const error = (await Promise.resolve(query).catch((error: unknown) => error)) as Error;
       expect(error.stack).toContain("refused.test.ts");
+    }
+  });
+});
+
+describe("a query that IGDB fails on each time", () => {
+  fastPauses();
+
+  test("is refused when it is written as a text, whatever the method, and never when it is built", async () => {
+    // One that IGDB cannot read and a part of IGDB that is down give the same error.
+    const row = { id: 1, game: 1942, game_id: 1942, uid: "292030", external_game_source: 1, value: 1 };
+    const { fetch } = mockFetch((call) =>
+      call.body.includes("platforms = (167")
+        ? apicalypseError(500, "Internal Server Error", "Unexpected Server Error")
+        : Response.json([row]),
+    );
+    const games = testClient(fetch, { retryTimeoutMs: undefined }).games.select("name", "slug");
+    // `removed()` looks for ids alone, whatever the filter, and the three others take none.
+    const { removed: _, family: __, series: ___, catalog: ____, ...methods } = { ...QUERY, ...GAMES };
+    for (const [call] of Object.values(methods)) {
+      const text = await thrownBy(call(games.where("platforms = (167)")));
+      const built = await thrownBy(call(games.where((g) => g.platforms.any(167, 48))));
+      expect([String(call), (text as Error)?.message, (built as Error)?.message]).toEqual([
+        String(call),
+        expect.stringMatching(/^Invalid query on .*IGDB answers others and fails on this one each time/),
+        expect.stringMatching(
+          /^IGDB server error 500 on \S+: Internal Server Error: Unexpected Server Error$/,
+        ),
+      ]);
+    }
+  });
+
+  test("is not refused for a text that it does not hold", async () => {
+    // Two relations away, a filter goes with the games alone: the rows that lead to them leave it out.
+    const row = { id: 1, game: 1942, uid: "292030", external_game_source: 1 };
+    const { fetch } = mockFetch((call) =>
+      call.body.includes("country = 392") || call.body === "limit 1;"
+        ? Response.json([row])
+        : apicalypseError(500, "Internal Server Error", "Unexpected Server Error"),
+    );
+    const { games } = testClient(fetch, { retryTimeoutMs: undefined });
+    const text = games.select("name").where("involved_companies.company.country = 392");
+    for (const method of ["releases", "findByExternalIds", "match"]) {
+      const error = (await thrownBy((GAMES[method] as [Call])[0](text))) as Error;
+      expect([method, error?.name]).toEqual([method, "NetworkError"]);
+    }
+  });
+
+  test("is judged apart from the same one, written as a text, that leaves at the same moment", async () => {
+    const { fetch } = mockFetch((call) =>
+      call.body === "limit 1;"
+        ? Response.json([{ id: 1 }])
+        : apicalypseError(500, "Internal Server Error", "Unexpected Server Error"),
+    );
+    const { games } = testClient(fetch, { retryTimeoutMs: undefined });
+    const [text, built] = [games.where("platforms = (167)"), games.where((g) => g.platforms.any(167))];
+    expect(text.toApicalypse()).toBe(built.toApicalypse());
+    for (const pair of [
+      [text, built],
+      [text.findByIds([1942, 1020]), built.findByIds([1942, 1020])],
+    ]) {
+      const errors = (await Promise.all(pair.map(thrownBy))) as Error[];
+      expect(errors.map((error) => error?.name)).toEqual(["QueryError", "NetworkError"]);
     }
   });
 });

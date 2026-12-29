@@ -54,7 +54,7 @@ export class IGDBError extends Error {
 
 /**
  * The query was rejected: invalid field, syntax error, `limit` above 500, too many multiquery blocks.
- * Also one that IGDB fails on each time with a 500 while it answers others.
+ * Also a filter written as a text that IGDB fails on each time with a 500 while it answers others.
  */
 export class QueryError extends IGDBError {
   override name = "QueryError";

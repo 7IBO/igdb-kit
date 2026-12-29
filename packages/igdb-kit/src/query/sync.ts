@@ -76,7 +76,7 @@ export async function* pagesOfMatches<R>(
       try {
         const skip = segment.start - segment.anchor.position - 1;
         const page = query
-          .where(`id > ${segment.anchor.id}`)
+          .narrow(`id > ${segment.anchor.id}`)
           .limit(segment.size)
           .with({ halvable: segment.size, proven: ends.length > 0 });
         const rows = await (skip > 0 ? page.offset(skip) : page).execute(
@@ -174,7 +174,7 @@ export async function* pagesOfMatches<R>(
         // A page that skipped rows and starts past the last one yielded: matches changed since its
         // offset was planned, so the rows in between are read again.
         if (start !== undefined && start > last && skipped) {
-          const gap = query.where(`id < ${start}`).cursorPages({ ...execute, pageSize: cap, after: last });
+          const gap = query.narrow(`id < ${start}`).cursorPages({ ...execute, pageSize: cap, after: last });
           for await (const page of gap) {
             last = (page[page.length - 1] as { id: number }).id;
             yield page;

@@ -86,6 +86,26 @@ describe("a field that holds several values", () => {
 });
 
 describe("a wrong value", () => {
+  test("too large for a list of numbers is refused: IGDB answers it as it does when it is down", () => {
+    const wide = (path: string, value: string) => `${path} holds numbers of 32 bits, got ${value}`;
+    for (const op of ["any", "all", "none", "exactly"]) {
+      expect(where((g: Any) => g.tags[op](2_147_483_648))).toBe(wide("tags", "2147483648"));
+      expect(where((g: Any) => g.tags[op](1, -9_999_999_999))).toBe(wide("tags", "-9999999999"));
+      expect(where((g: Any) => g.tags[op](10_000_000_000n))).toBe(wide("tags", "10000000000"));
+      expect(where((r: Any) => r.countries[op](1e15), "external_games")).toBe(
+        wide("countries", "1000000000000000"),
+      );
+      expect(where((r: Any) => r.game.tags[op](1e15), "release_dates")).toBe(
+        wide("game.tags", "1000000000000000"),
+      );
+    }
+    expect(where((g: Any) => g.tags.any(2_147_483_647, 1))).toBe("where tags = (2147483647,1);");
+    // Elsewhere IGDB says so itself, or finds no row.
+    expect(where((g: Any) => g.genres.any(9_999_999_999))).toBe("where genres = (9999999999);");
+    expect(where((g: Any) => g.id.in(9_999_999_999))).toBe("where id = (9999999999);");
+    expect(where((g: Any) => g.hypes.gt(9_999_999_999))).toBe("where hypes > 9999999999;");
+  });
+
   test("is named with its field", () => {
     const cases: [(g: Any) => unknown, string][] = [
       [(g) => g.rating.gte(undefined), "rating.gte() takes a number, got undefined"],

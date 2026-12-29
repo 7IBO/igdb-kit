@@ -20,9 +20,12 @@ type Outcome = keyof typeof failures | "answered";
 /** What IGDB does with a try: the query, or one row, the `i`th of the request. */
 type Igdb = (row: boolean, i: number) => Outcome;
 
+/** The usual retry budget, and a pace at which six failures of a query take a third of it. */
+const USUAL = { budget: 30_000, every: 1_200 };
+
 /** The first fifty tries of a request, as the transport makes them: one row while there is a doubt. */
-function play(igdb: Igdb, options: FaultOptions = {}, inTime = true) {
-  const fault = new Fault("games", options);
+function play(igdb: Igdb, options: FaultOptions = {}, { budget, every } = USUAL) {
+  const fault = new Fault("games", budget, options);
   const tries: ("query" | "row")[] = [];
   const outcomes: Outcome[] = [];
   try {
@@ -31,7 +34,7 @@ function play(igdb: Igdb, options: FaultOptions = {}, inTime = true) {
       const outcome = igdb(row, i);
       tries.push(row ? "row" : "query");
       outcomes.push(outcome);
-      if (outcome !== "answered") fault.failed(failures[outcome], inTime);
+      if (outcome !== "answered") fault.failed(failures[outcome], i * every);
       else if (row) fault.answered();
       else break;
     }
@@ -53,15 +56,45 @@ describe("whose fault a 500 of IGDB's is", () => {
     expect(end).toMatchObject({ status: 500, details: own.details });
     expect((end as Error).message).toBe(
       "Invalid query on games: IGDB answers others and fails on this one each time (500 Unexpected Server Error). " +
-        "Look for a text in a list of numbers, or a list on a decimal field",
+        "Look for a text in a list of numbers, a list on a decimal field, or a tag above 2147483647",
     );
   });
 
-  test("a multiquery that its caller cuts in halves is given fewer tries", () => {
-    const batch = play(wrong, { refusedAfter: 3 });
+  test("the query's only after a third of the retry budget, however many failures it takes", () => {
+    const { tries, end } = play(wrong, {}, { budget: 30_000, every: 500 });
+    expect(end).toBeInstanceOf(QueryError);
+    // The last try is the first one of the query made after 10 seconds.
+    expect(tries).toHaveLength(22);
+    expect(play(wrong, {}, { budget: 30_000, every: 200 }).end).toBeUndefined();
+  });
+
+  test("the query's after thirty seconds at most, however long the retry budget", () => {
+    for (const budget of [90_000, 300_000, Number.POSITIVE_INFINITY]) {
+      const { tries, end } = play(wrong, {}, { budget, every: 1_000 });
+      expect(end).toBeInstanceOf(QueryError);
+      expect(tries).toHaveLength(32);
+    }
+  });
+
+  test("what IGDB took to fail another way is no time given to the query", () => {
+    // Down for 10 seconds, then for the query alone.
+    for (const before of ["down", "gateway", "slow"] as const) {
+      const { tries, end } = play(
+        (row, i) => (i < 20 ? before : wrong(row, i)),
+        {},
+        { budget: 30_000, every: 500 },
+      );
+      expect(end).toBeInstanceOf(QueryError);
+      expect(tries).toHaveLength(42);
+    }
+  });
+
+  test("a multiquery that its caller cuts in halves is given fewer tries, and cut at once", () => {
+    const atOnce = { budget: 30_000, every: 0 };
+    const batch = play(wrong, { refusedAfter: 3 }, atOnce);
     expect(batch.tries.join(" ")).toBe("query query row query");
     expect(batch.end).toBeInstanceOf(QueryError);
-    const half = play(wrong, { refusedAfter: 1 });
+    const half = play(wrong, { refusedAfter: 1 }, atOnce);
     expect(half.tries).toEqual(["query"]);
     expect(half.end).toBeInstanceOf(QueryError);
   });
@@ -100,7 +133,7 @@ describe("whose fault a 500 of IGDB's is", () => {
     }
   });
 
-  test("never the query's when IGDB has answered it for other rows", () => {
+  test("never the query's when IGDB can read it", () => {
     const { tries, end, fault } = play(wrong, { proven: true });
     expect(new Set(tries)).toEqual(new Set(["query"]));
     expect(end).toBeUndefined();
@@ -108,14 +141,14 @@ describe("whose fault a 500 of IGDB's is", () => {
   });
 
   test("nobody's once no time is left: the error names both causes", () => {
-    const { end, fault } = play(wrong, {}, false);
+    const { end, fault } = play(wrong, {}, { budget: 30_000, every: 30_000 });
     expect(end).toBeUndefined();
     const undecided = fault.undecided(own);
     expect(undecided).toBeInstanceOf(NetworkError);
     expect(undecided).toMatchObject({ status: 500, details: own.details });
     expect(undecided.message).toBe(
       `${own.message}. IGDB is down, or the query holds a value it cannot read: a text in a list of numbers, ` +
-        "or a list on a decimal field",
+        "a list on a decimal field, or a tag above 2147483647",
     );
     // Only for a 500 of IGDB's own.
     expect(fault.undecided(failures.gateway)).toBe(failures.gateway);
@@ -129,11 +162,12 @@ describe("whose fault a 500 of IGDB's is", () => {
     expect(tries).toEqual(["query", "query", "row", "row", "row", "row"]);
     expect(end).toBeInstanceOf(PageTimeoutError);
     expect((end as Error).message).toBe(failures.slow.message);
-    // One row is asked for, whatever is left of the time.
-    expect(new Fault("games", { page }).failed(failures.slow, false)).toBe(true);
-    expect(new Fault("games", { page, proven: true }).failed(failures.slow, true)).toBe(true);
-    expect(new Fault("games", { page }).failed(own, true)).toBe(false);
-    expect(new Fault("games", {}).failed(failures.slow, true)).toBe(false);
+    // One row is asked for, whatever time was spent.
+    const { budget } = USUAL;
+    expect(new Fault("games", budget, { page }).failed(failures.slow, budget)).toBe(true);
+    expect(new Fault("games", budget, { page, proven: true }).failed(failures.slow, 0)).toBe(true);
+    expect(new Fault("games", budget, { page }).failed(own, 0)).toBe(false);
+    expect(new Fault("games", budget, {}).failed(failures.slow, 0)).toBe(false);
   });
 
   test("in any order, a query is refused after so many in a row, never once one row has failed", () => {
@@ -150,6 +184,7 @@ describe("whose fault a 500 of IGDB's is", () => {
       const { tries, outcomes, end } = play(
         (row, i) => (random() < 0.85 ? wrong(row, i) : (others[Math.floor(random() * 4)] as Outcome)),
         { refusedAfter },
+        { budget: Number.POSITIVE_INFINITY, every: 10_000 },
       );
       const rowFailed = outcomes
         .map((outcome, i) => tries[i] === "row" && outcome !== "answered")

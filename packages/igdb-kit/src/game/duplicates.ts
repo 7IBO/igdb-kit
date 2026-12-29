@@ -95,7 +95,8 @@ export interface DuplicateCandidate<G> {
   /**
    * 0 to 1. A shared name, an alternative name or a store id gives most of it; the same year, a
    * platform and a developer in common raise it; years two or more apart, other products of one
-   * store and other developers lower it. A name three games or more share counts for less.
+   * store and other developers lower it. A name three games or more share counts for less, and the
+   * page of a collection, an id that games of three names share, counts beside a name only.
    */
   score: number;
   /** What the two games have in common. */
@@ -174,8 +175,8 @@ interface Prepared<G> {
  * ```
  *
  * No request: pass the games read with `duplicateFields()`. Duplicates lie far apart in IGDB, so
- * read the whole catalogue with `sync()`. Checked by hand, every pair at 0.85 or more was one game,
- * and about half of those between 0.7 and 0.85.
+ * read the whole catalogue with `sync()`. Checked by hand, nine pairs in ten were one game at 0.85
+ * or more, and eight in ten between 0.7 and 0.85.
  *
  * Every full game, about 650 pages of 500:
  *
@@ -192,7 +193,8 @@ interface Prepared<G> {
  * On 380,000 games it takes about 10 seconds and 1 to 2 GB of memory; without `websites` and
  * `alternative_names`, about half. Two games pair up when they share a name (compared as
  * `games.match()` does), a name once the edition label is left out, an alternative name, or a store
- * id. A port entered as a game of its own comes out too.
+ * id. An id that games of three names share, among those passed, is most often the page of a
+ * collection: it pairs none of them by itself. A port entered as a game of its own comes out too.
  *
  * Left out: editions, DLCs, bundles and other content; a remake or remaster next to its original;
  * two of them with different originals, or on other platforms; ports tied to their game
@@ -238,6 +240,17 @@ export function duplicateCandidates<G extends { id: number }>(
   const named = new Map<string, number>();
   for (const { kind, name } of prepared)
     named.set(`${kind} ${name}`, (named.get(`${kind} ${name}`) ?? 0) + 1);
+  // By their names: a game entered twice, and once more under another one, is no collection.
+  const collections = new Map<string, boolean>();
+  const isCollection = (store: string) => {
+    let known = collections.get(store);
+    if (known === undefined) {
+      const members = groups.get(`s ${store}`);
+      known = typeof members === "object" && new Set(members.map((index) => prepared[index]?.name)).size > 2;
+      collections.set(store, known);
+    }
+    return known;
+  };
   const seen = new Set<number>();
   const pairs: DuplicateCandidate<G>[] = [];
   for (const members of groups.values()) {
@@ -251,7 +264,7 @@ export function duplicateCandidates<G extends { id: number }>(
         const key = x * 2 ** 26 + y;
         if (seen.has(key)) continue;
         seen.add(key);
-        const pair = compare(a, b, (named.get(`${a.kind} ${a.name}`) ?? 0) > 2);
+        const pair = compare(a, b, (named.get(`${a.kind} ${a.name}`) ?? 0) > 2, isCollection);
         if (pair && pair.score >= minScore) pairs.push(pair);
       }
     }
@@ -313,7 +326,12 @@ function prepare<G extends { id: number }>(game: G): Prepared<G> | null {
   };
 }
 
-function compare<G>(a: Prepared<G>, b: Prepared<G>, common: boolean): DuplicateCandidate<G> | null {
+function compare<G>(
+  a: Prepared<G>,
+  b: Prepared<G>,
+  common: boolean,
+  isCollection: (store: string) => boolean,
+): DuplicateCandidate<G> | null {
   if (a.id === b.id || a.kind !== b.kind || a.linked.includes(b.id) || b.linked.includes(a.id)) return null;
   // Two remakes or remasters of different games, or of one game on other platforms (the NES and the
   // Game Boy Tetris), are not one game.
@@ -338,7 +356,9 @@ function compare<G>(a: Prepared<G>, b: Prepared<G>, common: boolean): DuplicateC
     reasons.push("alternative_name");
     score = 0.4;
   }
-  if (shares(a.stores, b.stores)) {
+  const stores = a.stores.filter((store) => b.stores.includes(store));
+  if (stores.length > 0) {
+    if (score === 0 && stores.every(isCollection)) return null;
     reasons.push("store_id");
     score = score === 0 ? 0.6 : score + 0.3;
   } else if (shares(storesOf(a.stores), storesOf(b.stores))) {

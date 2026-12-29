@@ -35,9 +35,10 @@ export interface TransportHooks {
   /**
    * A request ended, with a response or an error, or a response came from the cache: for logs and
    * metrics. Called once per try, `attempt` counting them from 1. `status` is 0 when no answer came,
-   * and `blocks` is the number of queries in a multiquery. When IGDB fails twice on a query (500), or
-   * takes too long for a page of igdb-kit's own, the next try asks for one row of its endpoint, to
-   * tell a fault of the query from an IGDB that is down. An error thrown here is ignored.
+   * and `blocks` is the number of queries in a multiquery. When IGDB fails twice (500) on a multiquery
+   * or on a filter written as a text, or takes too long for a page of igdb-kit's own, the next try
+   * asks for one row of its endpoint, to tell a fault of the query from an IGDB that is down. An error
+   * thrown here is ignored.
    */
   onRequest?: (info: RequestLog) => void;
   /**
@@ -118,7 +119,8 @@ export interface TransportOptions {
   baseUrl?: string | undefined;
   /**
    * How long a request is retried, counted from its first failure. Time waiting for a request slot
-   * does not count, nor for a token that comes.
+   * does not count, nor for a token that comes. A query written as a text can be refused sooner: see
+   * {@link Fault}.
    * @defaultValue `30_000`
    */
   retryTimeoutMs?: number | undefined;
@@ -215,9 +217,13 @@ export class Transport {
     const timeoutMs = this.options.attemptTimeoutMs ?? ATTEMPT_TIMEOUT_MS;
     const endpoint = page?.endpoint ?? (contentType === "text/plain" ? endpointOf(path, body) : undefined);
     const oneRow = /\bsearch\s+"/.test(body ?? "") ? ONE_FOUND : ONE_ROW;
-    const fault = new Fault(path, endpoint ? options : { proven: true });
+    const fault = new Fault(path, budget, endpoint ? options : { proven: true });
     // Set at the first failure, and pushed back by the time retries wait for a token and a slot.
-    let deadline: number | undefined;
+    let since: number | undefined;
+    const spent = () => {
+      since ??= Date.now();
+      return Date.now() - since;
+    };
     let renewedToken = false;
     let pauses = 0;
 
@@ -230,10 +236,9 @@ export class Transport {
       failure: IGDBError,
       how: { reason?: unknown; twitch?: boolean; over?: boolean } = {},
     ): Promise<boolean> => {
-      deadline ??= Date.now() + budget;
       // Neither Twitch nor a limit reached says anything of the query.
       const judged = !how.twitch && !(failure instanceof RateLimitError);
-      const tooLong = judged && fault.failed(failure, Date.now() < deadline);
+      const tooLong = judged && fault.failed(failure, spent());
       if (how.over && !tooLong) return false;
       // One row is asked for soon, however many tries came before.
       if (tooLong) pauses = 0;
@@ -241,7 +246,7 @@ export class Transport {
       // The requests that wait for a token share the pause between its tries.
       const shared = how.twitch ? this.options.tokens?.pauseMs : undefined;
       const delayMs = shared || backoffDelay(pauses, 300, 10_000) + 100;
-      if (Date.now() + delayMs >= (tooLong ? Number.POSITIVE_INFINITY : deadline)) return false;
+      if (!tooLong && spent() + delayMs >= budget) return false;
       this.options.hooks?.onRetry?.({
         path,
         attempt: attempt + 1,
@@ -282,8 +287,8 @@ export class Transport {
         });
         release = await this.options.limiter.acquire({ signal, priority });
         started = Date.now();
-        if (deadline !== undefined) deadline += started - queued;
-        const late = fault.doubt !== undefined && started > (deadline ?? started);
+        if (since !== undefined) since += started - queued;
+        const late = fault.doubt !== undefined && spent() > budget;
         timeout = AbortSignal.timeout(late ? Math.min(ONE_ROW_MS, timeoutMs) : timeoutMs);
         const res = await fetchFn(`${this.baseUrl}/${sent.path}`, {
           method,

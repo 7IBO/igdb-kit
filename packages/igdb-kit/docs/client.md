@@ -67,11 +67,11 @@ try {
 
 A wrong query ends there too, before any request: its `QueryError` has no `status` and no `query`. Writing one never throws, so a `try` around the `await`, or one `.catch()`, gets every error.
 
-Too many requests, a failure of IGDB's servers or of the network: igdb-kit sends the request again for 30 seconds, then throws. The other errors reach you at once, except for a filter that IGDB fails on each time: igdb-kit takes 10 to 20 seconds to make sure that IGDB is not down.
+Too many requests, a failure of IGDB's servers or of the network: igdb-kit sends the request again for 30 seconds, then throws. The other errors reach you at once, except for a filter written as a text that IGDB fails on each time: igdb-kit gives IGDB 10 to 20 seconds to come back, and up to 40 when you raise `retryTimeoutMs`. Every query that comes through [`igdbProxy()`](production.md#from-the-browser) is such a text.
 
 | Error | When |
 |---|---|
-| `QueryError` | The query is wrong: a `limit` above 500, a field that does not exist, a filter that IGDB fails on each time |
+| `QueryError` | The query is wrong: a `limit` above 500, a field that does not exist, a filter written as a text that IGDB fails on each time |
 | `NotFoundError` | `findByIdOrThrow()` found nothing, or no row has the name given to `named()`: `suggestions` lists the closest |
 | `AuthError` | Your key is missing, or Twitch or IGDB refuses it |
 | `TierError` | Your key does not open this endpoint |

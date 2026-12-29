@@ -141,7 +141,7 @@ export async function matchGames<R>(
 
   const readings = readingsOf(name);
   if (readings.length === 0) return []; // "™"
-  const { fields, exclude, cacheTtlMs } = query.state;
+  const { fields, exclude, written, cacheTtlMs } = query.state;
   const batch = { ...execute, batch: execute.batch ?? true };
   const { where } = await idsOfNames(query, runner, execute);
   // In brackets: it may be an "or".
@@ -169,6 +169,7 @@ export async function matchGames<R>(
     return new Query<EndpointName, T>(runner, endpoint, {
       ...state,
       where,
+      written: filter !== undefined && written,
       limit: CANDIDATES,
       inPages: true,
       cacheTtlMs,
