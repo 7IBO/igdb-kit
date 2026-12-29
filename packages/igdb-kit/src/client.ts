@@ -388,16 +388,21 @@ export function makeClient(
           runner.part("lookups") ?? (await runner.load("lookups", runOptions?.signal));
         sent = await resolveLookups(request, runner, runOptions);
       }
-      const response = await cached(
-        sent.path,
-        sent.body,
-        sent.cacheTtlMs ?? options.cacheTtlMs ?? 0,
-        runOptions?.signal,
-        () => batcher.run(sent, runOptions),
+      const asked = (response: RawResponse) => {
+        if (sent.kind === "list") asAsked(response.data, sent.fields);
+        return response;
+      };
+      // Before the cache, which `igdbProxy` and the MCP server read as it is, and after it: an older
+      // igdb-kit wrote the answers there as they came.
+      return asked(
+        await cached(
+          sent.path,
+          sent.body,
+          sent.cacheTtlMs ?? options.cacheTtlMs ?? 0,
+          runOptions?.signal,
+          async () => asked(await batcher.run(sent, runOptions)),
+        ),
       );
-      // After the cache, which can hold an answer that an older igdb-kit wrote as it came.
-      if (sent.kind === "list") asAsked(response.data, sent.fields);
-      return response;
     },
     pageSize: (endpoint, fields) => {
       const rowBytes = batcher.sizes.rowBytes(endpoint, fields);

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { memoryCache } from "../../src";
 import { cacheKey, serializeResponse } from "../../src/cache";
+import { igdbProxy } from "../../src/proxy";
 import { mockFetch, testClient } from "./helpers";
 
 const NAMED = {
@@ -71,6 +72,41 @@ describe("a relation asked for as ids", () => {
         involved_companies: [{ id: 35923, developer: true, company: 38, game: 1121 }],
       },
     ]);
+  });
+
+  test("gives ids in every row and by every method, with each path asked for in a relation", async () => {
+    const pc = { id: 6, name: "PC (Microsoft Windows)" };
+    const rows = (cover: unknown, inside: unknown) =>
+      [1942, 1121].map((id) => ({ id, cover, dlcs: [{ id: 13166, cover: inside, platforms: [pc] }] }));
+    const mock = mockFetch((call) =>
+      Response.json(
+        call.url.endsWith("/companies") ? [{ id: 908, name: "CD Projekt RED" }] : rows({ id: 5 }, { id: 7 }),
+        { headers: { "x-count": "2" } },
+      ),
+    );
+    const { games } = testClient(mock.fetch);
+    const query = games.select("cover", "dlcs.cover", "dlcs.platforms.name");
+    const asked = rows(5, 7);
+    expect<unknown>(await query).toEqual(asked);
+    expect<unknown>(await games.select("dlcs.platforms.name", "dlcs.cover", "cover")).toEqual(asked);
+    expect<unknown>(await query.findByIds([1942, 1121])).toEqual(asked);
+    expect<unknown>((await query.withCount()).data).toEqual(asked);
+    expect<unknown>(await query.search("witcher")).toEqual(asked);
+    expect<unknown>(await query.where((g) => g.developedBy("CD Projekt RED"))).toEqual(asked);
+  });
+
+  test("gives ids to who reads the cache as it is, a proxy for example", async () => {
+    const mock = mockFetch((call) => Response.json([call.body.includes("platforms.name") ? NAMED : BESIDE]));
+    const igdb = testClient(mock.fetch, { cacheTtlMs: 60_000, batchWindowMs: 50 });
+    const game = igdb.games.where((g) => g.id.eq(1121));
+    const ids = game.select("platforms", "cover", "game_type");
+    await Promise.all([game.select("platforms.name"), ids]);
+    const { body } = ids.toRequest();
+    const answer = await igdbProxy({ igdb, cacheTtlMs: 60_000 })(
+      new Request("https://app.example/api/igdb/games", { method: "POST", body }),
+    );
+    expect(await answer.json()).toEqual([{ id: 1121, game_type: 0, cover: 125924, platforms: [6, 48] }]);
+    expect(mock.calls).toHaveLength(1);
   });
 
   test("gives ids from a cache where another version of igdb-kit wrote the answer as it came", async () => {

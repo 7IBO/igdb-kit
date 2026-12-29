@@ -182,7 +182,8 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
     const [named, ids, own] = await Promise.all([
       witcher.select("platforms.name", "game_type.type").firstOrThrow(),
       witcher.select("platforms", "game_type").firstOrThrow(),
-      igdb.games.select("platforms", "dlcs.platforms.name").findByIds([1942, 13166]),
+      // Watch Dogs and one of its DLCs.
+      igdb.games.select("platforms", "dlcs.platforms.name").findByIds([1121, 17473]),
     ]);
     expect<unknown>(ids).toEqual({
       id: 1942,
