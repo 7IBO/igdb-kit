@@ -22,7 +22,7 @@ Every endpoint of the client is a query. Each method gives a new query and chang
 
 - `select()`: Fields to return, as paths.
 - `exclude()`: Leaves selected fields out of the response, at any depth.
-- `where()`: Filters with a typed builder (`g => g.rating.gte(80)`) or a raw Apicalypse condition.
+- `where()`: Filters with a typed builder (`(g) => g.rating.gte(80)`) or a raw Apicalypse condition.
 - `search()`: Full-text search, on searchable endpoints only and never with `sort()`.
 - `sort()`: Sorts on one scalar field of this endpoint.
 - `limit()`: Number of results, 0 to 500.

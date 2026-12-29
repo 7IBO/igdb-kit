@@ -316,7 +316,7 @@ type FieldFilter<T> = [T] extends [readonly (infer U)[]]
 type IdFilterOf<E> = [E] extends [{ readonly [constantsKey]?: number }] ? IdFilter<IdOf<E>> : NumberFilter;
 
 /**
- * The argument of `where(e => ...)`. Each field exposes the filters valid for its type; a relation can
+ * The argument of `where((e) => …)`. Each field exposes the filters valid for its type; a relation can
  * be filtered by id or by one of its own fields (`g.platforms.name.eq("PC")`). Filtering three levels
  * deep makes IGDB time out: resolve the id first instead.
  */
@@ -595,7 +595,7 @@ export interface ReleasedInOptions extends ReleaseFilter {
 }
 
 /**
- * Filters made for games, on the root of `where(g => ...)`. IGDB matches every condition on one array
+ * Filters made for games, on the root of `where((g) => …)`. IGDB matches every condition on one array
  * of relations (`involved_companies`, `release_dates`) against the same entry, in the whole `where`:
  * `developedBy("FromSoftware")` only matches games that FromSoftware itself developed. The flip side
  * is that two such filters joined with `and` must hold for one entry:
@@ -742,7 +742,7 @@ const supportTypes: Record<LanguageSupportKind, number> = {
   interface: LanguageSupportType.Interface,
 };
 
-/** The argument of `where(e => ...)` on an endpoint: its fields, plus {@link GameFilters} on `games`. */
+/** The argument of `where((e) => …)` on an endpoint: its fields, plus {@link GameFilters} on `games`. */
 export type WhereRoot<N extends EndpointName> = WhereFields<Endpoints[N]> &
   (N extends "games" ? GameFilters : unknown);
 
@@ -900,7 +900,7 @@ function noFilter(path: string, instead: string): Record<string, (...args: never
 }
 
 /**
- * Builds the proxy passed to `where(e => ...)`, validating each field against the schema. `from` says
+ * Builds the proxy passed to `where((e) => …)`, validating each field against the schema. `from` says
  * whose field the relation at `path` is, and if it points to several rows.
  */
 export function whereProxy(

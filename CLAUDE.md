@@ -34,11 +34,18 @@ which read the guides, the README, the changesets and the comments too.
   `src/generated`.
 - **A change users notice carries a changeset** (`bunx changeset`): it
   writes the CHANGELOG line and the next version. Docs and CI alone do not.
-- **Publishing waits for Thibault.** Merging the « Version packages » pull
-  request publishes to npm, which cannot be undone: it waits for his
-  written go. Merging anything else publishes nothing. `release.yml`
-  runs the whole CI on main first and publishes only when it is green;
-  the npm credential lives in a job that runs no repository code.
+- **A version is published without asking Thibault** (his standing go of
+  27/12), once his remarks on it are corrected and the version is checked.
+  Merging the « Version packages » pull request publishes to npm, which
+  cannot be undone, so before it: two agents that wrote none of the
+  version read it whole (for a patch, the reviews of its pull requests
+  are enough), the release is rehearsed in a worktree (`changeset
+  version`, the build, `bun run check` on the docs), and CI is green on
+  the pull request's last commit. The docs go online right after
+  ([CONTRIBUTING.md](CONTRIBUTING.md), Deploying it), and he is told what
+  went out. Merging anything else publishes nothing. `release.yml` runs
+  the whole CI on main first and publishes only when it is green; the npm
+  credential lives in a job that runs no repository code.
 - **Versions are grouped**: the « Version packages » pull request
   gathers every pending changeset, so it is merged when a set of changes
   is worth a release, not after each pull request, except for an urgent

@@ -562,7 +562,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   }
 
   /**
-   * Filters with a typed builder (`g => g.rating.gte(80)`) or a raw Apicalypse condition. On `games`,
+   * Filters with a typed builder (`(g) => g.rating.gte(80)`) or a raw Apicalypse condition. On `games`,
    * the builder also has filters of its own, such as `g.mainGames()` and
    * `g.developedBy("FromSoftware")`. Called again, it adds its condition to the first.
    *
