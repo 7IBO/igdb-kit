@@ -1,5 +1,305 @@
 # igdb-kit
 
+## 0.14.0
+
+### Minor Changes
+
+- e3c6d7d: What to change in code written for 0.13, the changes that give no error first.
+  
+  Breaking changes:
+  
+  Another answer, with no error:
+  
+  - `companies(game)` after `companyFields()`: `developers` is `[{ id: 908, name: "CD Projekt RED" }]`, where it was `[908]`. `franchisesOf(game)` after `franchiseFields()`: `main` is `{ id: 452, name: "The Witcher" }`, where it was `452`. `/company/${developer}` becomes `/company/${developer.id}`, and TypeScript does not underline it. With fields in the parentheses, `companyFields("name")`, nothing changes.
+  - `searchAll()`: other games, the best known ones first. `ne()` and `notIn()` in `where.game` keep the games whose field is empty, `alternativeTitles: false` finds a game by its own name alone, and only a hit found by another of its names has an `alternative_name`.
+  - `match()`: once a game scores 0.9, only the games with that very title come.
+  - A filter on the `id` of a relation, such as `g.genres.id.eq(5)` or `g.cover.id.isNull()`: it filters, where it gave every game.
+  - `releasedIn()` without a platform, a region or a date, such as `g.releasedIn({})`: it leaves out the games with no release date.
+  - `playableTogether()` with `platforms`: a row of `multiplayer_modes` that names no platform counts for those of its game, where it counted for all.
+  - `multiplayer(game, platform)`: the same. It reads `platforms`, so add it to the `select()`. TypeScript asks for it. In JavaScript nothing does, and a row that names no platform gives `null`.
+  - `cache()` on a ranking, `releases()`, `findByExternalIds()` or `match()`: it keeps all that they read. Pass the longest time you accept to show an old ranking or an old date.
+  
+  Another error:
+  
+  - A wrong query fails when it is awaited: put the `await` inside the `try`.
+  - A value that IGDB refused, such as `slug.eq(undefined)`, no longer reaches it. The `QueryError` has no `status`, where it had IGDB's 400: a server that answers with `error.status`, as Express does on its own, answers 500 until you choose 400 yourself.
+  - When IGDB is down, always a `NetworkError`, where it was sometimes a `QueryError`. `igdbProxy()` then answers 503, where it answered 500 or 502, and so it does when IGDB refuses your key.
+  - `developedBy("")` and `publishedBy("")`: a `QueryError`, where it was a `NotFoundError`.
+  
+  An error, where there was an answer:
+  
+  - A name with a `%`, such as `developedBy("Ubisoft%")`, or a name that 500 rows have, such as `g.videos.named("Trailer")`. The entry on `named()` below has the code to write instead.
+  - `g.genres.eq(5)`, `ne()`, `gt()` and the like on a field of several values, and `ne()`, `notIn()`, `gt()` and the like on its `id`. Write `any()`, `none()` or `exactly()`.
+  - Numbers written as texts in a list, `any(["6", "48"])`, and `search(undefined)`.
+  - `releases()` with a company that IGDB does not know, when no game comes out in that period: the list was empty.
+  - `searchAll()` with `order: "igdb"` and a `where.game` that goes two relations away.
+  - `searchAll()` behind `igdbProxy({ endpoints })`: it reads other endpoints than before.
+  - `createIGDB({ clientId: "", clientSecret })`. In a test, give it any text.
+  
+  Only the types change for enums: one of another table no longer compiles, nor does your own where igdb-kit has one.
+  
+  Each change has its details below.
+- 60d5e30: In a page, `igdb-kit/browser` starts with 29 KB of code, where 0.13 had 34, and `igdb-kit` alone now has 49.
+  
+  Only `createIGDB({ proxyUrl })` comes from `igdb-kit/browser`. Keep `igdb-kit` for `imageUrl()`, `Platform` and the rest, and on your server. The code of `match()`, `searchAll()`, `popular()`, `releases()` and most methods that send several requests then comes at their first call, 1 to 13 KB, and so does the code for a name in a filter, `developedBy("FromSoftware")`.
+  
+  A page that keeps `igdb-kit` works as before, and has all the code from the start. The sizes are those of Vite 8, compressed.
+  
+  On a server that does not bundle its packages, igdb-kit is now 31 files: Node.js takes 35 to 55 ms to load it when it starts, where it took 15 to 25.
+  
+  `igdb-kit/browser` needs a build in several files. Vite, webpack and Turbopack make one by themselves, esbuild and `bun build` with `--splitting`. A site built in one file, a service worker or a web worker of Vite 7 keeps `igdb-kit`.
+  
+  A page left open while a new version of your site goes online can ask for a file that is gone. igdb-kit asks for it a few times, then the call throws a `NetworkError` that says to reload the page. The first call of such a method can also send one request more: the other queries of that moment do not wait long for its code.
+- dc9fab5: `cache()` keeps an answer for a day, and `match()` takes a title alone.
+  
+  `igdb.genres.select("name").cache()` threw without a duration, and `match("Dark Souls III")` without an object. The longer forms stay: `cache(3600_000)` keeps an answer for an hour, and `match({ name, platforms, year })` tells apart the games that share a title.
+- 0c9c559: `cache()` keeps the whole answer of `popular()`, `weightedPopular()`, `releases()` and `findByExternalIds()`.
+  
+  It kept their games only: the ranking, the release dates and the store products were asked again each time. They now age with the games: `cache(7 * 86_400_000).popular(PopularityType.IGDBPlaying)` keeps the same ranking for a week. With heavy fields, the second call can still ask for the games once more: igdb-kit has just learned what they weigh, and reads fewer at a time.
+  
+  Breaking changes:
+  
+  - A ranking or a release date can be as old as the time given to `cache()`, where it was read again at each call. Pass the longest you accept.
+- 0c9c559: `releases()` and `findByExternalIds()` take one request where they took two or more, and `releases()` gives a whole year of one publisher.
+  
+  IGDB now filters the release dates and the store products by their game, and sends the game with each one. A month on PlayStation 5 is one request, and the games rated 80 or more of a month, with all their fields, are two, where they were twelve. The games still come in a second request when their fields are heavy, with an `exclude()`, and when the `where` goes two relations away, as `g.involved_companies.company.country` does, or is longer than 2,000 characters.
+  
+  `maxRows` counts the dates of the games that match, and no longer every date of the window: `publishedBy("Nintendo")` over 2025 reads 56 dates, where it threw at 47,000. Only a `where` that goes two relations away, or that long, still counts them all.
+  
+  A store id with several products gives the first game that passes the `where`: it was missing when the first product's game did not.
+  
+  Breaking changes:
+  
+  - `releases()` with a company that IGDB does not know gives a `NotFoundError` whatever the window. The list was empty when no game came out in it.
+- 2941ab1: `named()` and `developedBy()` find a name whatever its accents, and suggest the closest one when it has a typing mistake.
+  
+  `developedBy("Eidos Montreal")` counts 51 games, where it counted 1: IGDB holds this studio twice, with the accent and without. `g.collections.named("pokemon")` finds the 112 games of Pokémon, where it found none.
+  
+  A wrong name gets the closest ones, even when it is only the first word of a longer one: `No company named "Betesda". Did you mean "Bethesda Softworks" or "Bethesda Game Studios"?`. A typing mistake got none before. Of several wrong names, each has its own, five at most, and `suggestions` holds them all.
+  
+  A field gets one too: `Unknown field "naem" on Game. Did you mean "name"?`.
+  
+  Breaking changes:
+  
+  - `developedBy("Ubisoft%")` gives a `NotFoundError`. `%` and `_` stood there for any characters, by accident. Ask for the companies, then for their games:
+  
+    ```ts
+    const studios = await igdb.companies
+      .select("name")
+      .where((c) => c.name.startsWith("Ubisoft"))
+      .limit(500);
+    const ids = studios.map((studio) => studio.id);
+    const games = await igdb.games.select("name").where((g) => g.developedBy(...ids));
+    ```
+  
+  - A name that 500 rows or more have gives a `QueryError`, where only the first 500 counted: `g.videos.named("Trailer")` gave 482 games of 64,778. Compare the text: `g.videos.name.eq("Trailer", { caseSensitive: false })`.
+  - `developedBy("")` and `publishedBy("")` give a `QueryError`, where they gave a `NotFoundError`.
+- dc9fab5: The types refuse an enum of another table, such as `Genre.Shooter` in a filter on platforms.
+  
+  `Genre.Shooter` is 5, and so is `Platform.Wii`: `g.platforms.any(Genre.Shooter)` gave the games on Wii. `Region.Europe` is 4, New Zealand's number in `ReleaseDateRegion`: `releasedIn({ regions: Region.Europe })` read New Zealand's dates. Neither compiles now. The same goes for `findById()`, the functions of `igdb-kit/game` and the labels of `igdb-kit/i18n`.
+  
+  A number still goes everywhere, such as the id of a row, or of one that IGDB added since. Nothing changes when the code runs.
+  
+  Not checked: the id of a table without constants, such as a game's or a company's; the ids given to `sync()`; the keys of `weightedPopular()`; `gt()`, `gte()`, `lt()` and `lte()`; a list that also holds a value typed `number`, as in `platforms: [id, Genre.Shooter]`; and a list written inside the filter of an `id`, as in `p.id.in(...[5, Genre.Shooter])`.
+  
+  `PlatformId`, `GenreId` and the like are the types of these ids, for your own functions. `PlatformId` takes a constant of `Platform` or a value typed `number`, and `IdOf<Platform>` any number written in the code too.
+  
+  A list of constants takes a value typed `number`: `[GameType.DLC, GameType.Season].includes(type)` compiles, where TypeScript refused `type`.
+  
+  Breaking changes, in types only:
+  
+  - An enum of another table no longer compiles for an id that has its own, such as a platform's or a region's. The message names the table: `IdOf<Platform>` takes `Platform.PlayStation5`.
+  - Neither does an enum of your own there. Use igdb-kit's, or `Number(Mine.PS5)`.
+  - A `switch` that mixes numbers and constants is no longer seen as complete, such as one over `167 | 169` with `Platform.PlayStation5` and `Platform.XboxSeriesXS` as its cases, or the other way round. Use constants on both sides: their type is `PlatformId.PlayStation5 | PlatformId.XboxSeriesXS`.
+  - A function of your own that takes two ids of one type, `<T extends number>(a: T, b: T)`, refuses a constant beside a number written in the code. Say the type: `pick<number>(Platform.PlayStation5, 6)`.
+  - Two versions of igdb-kit in one project may refuse each other's constants. Keep one, or pass `Number(Platform.PlayStation5)`.
+- 0c9c559: Several `findById()` started together become one query: a page of sixty cards takes one request, where it took six.
+  
+  Each card of a page asks for its own game: igdb-kit already put ten of these queries in a request, and now asks for all the ids at once, up to 500. Sixty light cards came in 0.1 second, where they took 1.1. It joins the queries on one endpoint with the same fields and the same `where`, and each caller gets its own row, or `null`. `findByIds()` calls join too. When they take too long together, the cards are asked for again ten at a time.
+  
+  A query with `search()` or `named()`, `multiquery: false` and a request alone with `batch: false` go as before.
+  
+  `findById()` with an id above 2,147,483,647, which IGDB refuses, gives `null`.
+- b97386c: `match()` finds more games by their store title, takes the wrong one half as often, and asks IGDB half as much.
+  
+  Of 660 titles from six stores, 630 lead to their game, where 567 did, and 8 to another one, where 18 did. A title is read as a store writes it: “It Takes Two - Digital Version”, “Minecraft for Windows 10”, “Forza Horizon 5 Édition Standard”, two names in one (“Resident Evil 5 / Biohazard 5”), a year (“DOOM (2016)”, “God of War (2005) - Gold Edition”), or accents left out (“Pokemon Ecarlate”).
+  
+  From a score of 0.9 on, the title is the game's: 596 of the 660 are right, and 3 wrong. The 0.95 that the guide gave until now still works, with five games fewer.
+  
+  A title takes one request, a second one when no game reaches 0.9, and one more when the query selects a field that it does not compare, such as a cover. A `where` is asked with the title, where it took a request of its own. Titles asked for at the same time share them: sixty take 22 requests and 6 seconds, where they took 109 and 28. `cache()` keeps everything a title asks for: the same title a second time took one more request, and takes none.
+  
+  Breaking changes:
+  
+  - Once a game reaches 0.9, only the games with that very title come: `match({ name: "Hitman" })` gives the two called Hitman, where it gave five. To let a person choose, use `searchAll()`; for the editions of a game, ask `family()`.
+- dc9fab5: A missing key says so as the client is created, and a refused one says where to look.
+  
+  A client without its `clientId` was created all the same, and each query then failed on Twitch's `invalid client`. It throws an `AuthError` at once, as it did without a secret, and says what is missing and how to get it. So does a key that is no text, such as a promise that is not awaited.
+  
+  A key that Twitch refuses comes with Twitch's own words, `Twitch refused the key (403, invalid client secret)`, and the page to compare it with. A refused `accessToken` says that it has expired, or belongs to another `clientId`. When a proxy or a firewall answers in Twitch's place, the message says that instead of blaming the key.
+  
+  Spaces and line breaks around a key are left out. A key read from a file often ends with one, and Twitch refused it.
+  
+  Breaking changes:
+  
+  - `createIGDB({ clientId: "", clientSecret })` throws. In a test that never reaches Twitch, give it any text.
+- dc9fab5: `companyFields()` and `franchiseFields()` bring the names of the companies and of the franchises, where they brought their ids.
+  
+  igdb-kit names a genre or a language from its id, and has no list of companies to do so. `companies(game).developers` now gives `[{ id: 908, name: "CD Projekt RED" }]`, where it gave `[908]`. The fields you name come instead of the name, as before: `companyFields("name", "logo.image_id")`.
+  
+  `searchAll()` with `companyFields()` now sends two requests, one for the hits, then one for their companies.
+  
+  Breaking changes:
+  
+  - After `companyFields()` or `franchiseFields()` without a field, `companies()` and `franchisesOf()` give objects: read their `id`. TypeScript does not underline one in a text, such as `/company/${developer}`. For the ids alone, select the fields themselves: `"involved_companies.company"` and its roles, or `"franchise"` and `"franchises"`.
+- 6d43b17: `playableTogether()` and `multiplayer()` no longer give a game players on a platform it never came out on.
+  
+  One row of `multiplayer_modes` in six names no platform. It was read as true on every one: four players on a Switch gave 2,155 games, Donkey Kong 64 among them. Such a row now counts for the platforms of its game alone, and the filter gives 536.
+  
+  Breaking changes:
+  
+  - `g.playableTogether({ platforms })` gives fewer games. A game whose row names no platform, and that has none itself, is left out too.
+  - `multiplayer(game, platform)` reads `platforms`: add it to the `select()`, or write `...multiplayerFields()`, which holds it. The answer is `null` for a platform that neither a row nor the game names.
+- dc9fab5: A query is typed as a promise, for what expects one, such as the `queryFn` of TanStack Query.
+  
+  With `queryFn: () => igdb.games.select("name").first()`, `data` is typed as the game. It was typed as the query, and needed an `async` function around it. A view is a promise too.
+  
+  Nothing changes when the code runs: a query sends nothing before it is awaited, and is sent again each time.
+- 5429d1c: A query that IGDB fails on is refused in 10 to 20 seconds, and the queries sent with it are answered.
+  
+  A text in a list of numbers, `where platforms = ("167")`, gets the same 500 as when IGDB is down. igdb-kit sent it again for 27 seconds, and the queries grouped with it failed too. Among ten, the nine others are now answered in about 3 seconds. Finding the wrong one takes about 20 requests, twice as many as before.
+  
+  After such a 500, igdb-kit asks for one row of the same table. If the row comes and the query still fails, six times in a row, the query is at fault: it throws a `QueryError` that says so, a 400 through `igdbProxy()`. Otherwise IGDB is down, and igdb-kit tries again until `retryTimeoutMs`.
+  
+  The methods of a field refuse such a value before it leaves: this is for `where()` written as a text, and for `raw()`.
+  
+  Breaking changes:
+  
+  - While IGDB answered 500 to every query, yours threw a `QueryError`; it now throws a `NetworkError`, as for IGDB's other failures. So does a query that IGDB fails on when `retryTimeoutMs` is too short for the six tries, which can take 20 seconds: its message names both causes. Where your code handles an outage, look for a `NetworkError`.
+- 0c9c559: `popular()` and `weightedPopular()` with a `where` read less: the twenty most awaited games take four requests, where they took six.
+  
+  The matching games are counted with the first request, and the pages of the ranking read next are as many as the first one calls for. When 500 games match or fewer, two requests are enough, or three when their fields are heavy: such games are read once they are ranked, and only those of the page.
+  
+  The rankings are the same, but for games with equal values: they now come in the order of their ids.
+- e3c6d7d: A wrong query rejects when you await it, instead of throwing as you write it: one `.catch()` gets every error.
+  
+  `igdb.games.limit(Number(size)).then(show).catch(fail)` threw before its `.catch()` was attached when `size` was not a number, which can stop a server. The same went for a wrong field, sort or id. Nothing is sent, as before. In a `batch()`, a wrong field, value, sort or limit stops the other queries too.
+  
+  Breaking changes:
+  
+  - Put the `await` inside the `try`: a wrong query now fails there. `toApicalypse()`, `defineView()` and `defineSelection()`, which give no promise, still throw at once.
+- 2941ab1: `releasedIn()` without a platform, a region or a date leaves out the games that have no release date.
+  
+  For IGDB, a game with no release date has an empty status too, which is what `releasedIn()` asks for by default.
+  
+  Breaking changes:
+  
+  - `g.releasedIn({})` gave 395,900 games, 62,200 of them with no date: it now gives the others. To keep them too, write `or(g.releasedIn({}), g.release_dates.isNull())`. The same goes for a `releasedIn()` that has `statuses` alone, with `null` among them.
+- b97386c: `searchAll()` finds what is being typed, puts the games people look for first, and takes one request.
+  
+  It reads the names themselves. It asked IGDB's `search` before, which waits for whole words, gives the rows added last, and lacks some titles in other languages. “cyberpu” now finds Cyberpunk 2077, and “witcher3”, “dont starve” and “pokemon ecarlate” find their games, where they found nothing. Of 99 known games typed up to 60% of their name, 93 are in the first five hits, where 55 were.
+  
+  How well a name answers the text and how known the game is count together: “souls” gives Dark Souls III before the games called Souls. `order: "igdb"` keeps IGDB's own order and its own words.
+  
+  A common word such as “super” took four requests, and takes one. A second one leaves when no name holds every word (“zelda botw”), and one more for a heavy selection: a `*`, the games of a series, or fields that cross more than five relations in all (two for `involved_companies.company.name`). On thirty common texts, the median answer takes 0.30 second where it took 0.20, and the slowest 0.48 where it took 0.92.
+  
+  `where: { game: … }` takes `g.mainGames()`, `g.developedBy()` and `g.supportsLanguage()` too. `maxRows` is deprecated and does nothing.
+  
+  Breaking changes:
+  
+  - The list is another one, in another order: “zelda” gave Zelda, Zelda II and Zelda: The Wand of Gamelon first, and now gives Breath of the Wild, Ocarina of Time and A Link to the Past. No option gives the former order back.
+  - Only a hit found by another of its names has an `alternative_name`. With `order: "igdb"`, every hit that has other names keeps it.
+  - `alternativeTitles: false` finds a game by its own name alone: “gta 5” no longer finds Grand Theft Auto V. Remove it if you had it to save a request: the other titles are read in the same one.
+  - `ne()` and `notIn()` in `where.game` keep the games whose field is empty, as they do in `igdb.games.where()`.
+  - `order: "igdb"` refuses a `where.game` that reaches two relations away, such as `g.involved_companies.company.country`: IGDB found few of its games, or none. Leave `order` out.
+  - Behind `igdbProxy({ endpoints })`, let through `games`, `alternative_names`, `game_localizations` and `search`, and for the other kinds `characters`, `collections`, `platforms` and `themes`. Leave `maxLimit` out: under 500, a text takes several requests.
+- 5429d1c: Through `igdbProxy()`, the browser gives up as soon as your server has, instead of starting again.
+  
+  When IGDB was down, your server tried for 30 seconds, then the browser asked it again: a visitor waited about 75 seconds, for 26 requests to IGDB. They now wait 27, for 10. When IGDB did not answer at all, they waited 90 seconds, and now wait 45. The browser still tries again when it cannot connect to your server, or gets a page of your host's in its place. It no longer does after 45 seconds without an answer.
+  
+  To give up sooner, give `retryTimeoutMs` and `attemptTimeoutMs` to both clients: with 5 seconds each, a query gives up within 5 seconds. A long list, or a batch with a query that IGDB fails on, can take 10 to 15: igdb-kit asks for it again in smaller parts.
+  
+  When your server gives up on a long page of `findByIds()`, `iterate()` or `sync()` because IGDB takes too long to build it, the browser now asks for it in two halves. It used to fail.
+  
+  The failures of the proxy itself now have the status 503: [Cloudflare puts its own page in place of a 502](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502-504/), so the browser could not read why it failed. When Twitch refused your key, for one, it tried again for 27 seconds, then gave no reason.
+  
+  What IGDB did not write, such as the page of a server in between, no longer reaches the browser: the proxy says what happened in its own words, an `authorize()` that throws included.
+  
+  Both ends need this version: with an older one on either side, most waits stay as they were.
+  
+  Breaking changes:
+  
+  - `igdbProxy()` answered 502 when it could not reach IGDB, or when IGDB or Twitch refused its key; it now answers 503. Change the alerts and the code that look for a 502.
+- 2941ab1: A wrong filter is refused before it is sent, and the error says what to write instead.
+  
+  TypeScript refuses most of them as you write: this is for JavaScript, and for a value that comes from a form or an address.
+  
+  - `g.rating.gte("90")` says `rating.gte() takes a number, got the text "90"`, where IGDB said `Syntax Error`.
+  - `g.platforms.any("167")` says `platforms.any() takes ids of platforms, got the text "167": pass a number`. IGDB answers it with an error 500, so it was sent again for 30 seconds.
+  - `g.platforms.contains("Play")` says `platforms holds ids: use platforms.name.contains()`.
+  - A function given to `where()` that forgets its `return` says so, and `sort("rating", "DESC")` says that it takes `"desc"`.
+  
+  A filter on the `id` of a relation goes on the relation itself. IGDB ignores `genres.id = (5)`, with no error, and gives every game: `g.genres.id.in(5)` now sends `genres = (5)`.
+  
+  In JavaScript, several values can come in a list: `select(["name", "cover"])`, `and([a, b])`, `named(["RPG", "Shooter"])`. A number is a text where the field holds one: `uid.eq(730)` finds a Steam id, which IGDB refused.
+  
+  Breaking changes:
+  
+  - `g.genres.id.eq(5)`, `g.cover.id.isNull()` and the other filters on the `id` of a relation now filter. They gave every row, or an error on `g.involved_companies.company.id`.
+  - On the `id` of a relation to several rows, such as `genres`, `ne()`, `notIn()`, `gt()`, `gte()`, `lt()`, `lte()` and `between()` are refused, where they left nothing out. To leave a genre out, use `g.genres.none(5)`.
+  - `g.genres.eq(5)`, and `ne()`, `gt()`, `gte()`, `lt()`, `lte()` and `between()` on a field that holds several values are refused. The types never had them. IGDB reads `genres = 5` as this genre and no other: use `any()`, `none()` or `exactly()`.
+  - `g.platforms.any(["6", "48"])` is refused, where such a list passed by accident. Write `any(...ids.map(Number))`.
+  - `search(undefined)` is refused, where it searched for nothing and gave every row. Leave the call out.
+  - The `QueryError` of a value that IGDB refused has no `status`, since nothing is sent: it had IGDB's 400. A server that answers with `error.status` has to choose 400 itself for a `QueryError`.
+
+### Patch Changes
+
+- 60d5e30: `cache()` works in a page opened over http, where it threw: a phone that opens the site of your computer, for example.
+  
+  A browser gives such a page no `crypto.subtle`, except on localhost. igdb-kit makes the keys of its cache with it, so `cache()`, `expand()` and a name in a filter threw `Cannot read properties of undefined`.
+- 0c9c559: When IGDB is down, long lists fail as soon as any other query, and stop multiplying the requests.
+  
+  `findByIds()`, `iterate()`, `sync()`, `findByExternalIds()` and `findByGames()` read again in halves a page that takes too long. When IGDB did not answer at all, each half waited in turn: 500 games asked for by id took 225 seconds and 23 requests to fail. They now take 90 seconds and 2 requests, as any query does.
+  
+  After a page that times out, igdb-kit asks for one row. If it gets it, the page is too heavy, and is read in halves as before: from 100 rows when IGDB said nothing within `attemptTimeoutMs`, whatever its size when it said that it gave up. If not, IGDB is down, and the call fails once `retryTimeoutMs` has passed.
+- 60d5e30: Installing igdb-kit takes half the space: 2.7 MB instead of 5.1.
+  
+  The package no longer holds the source maps of its own code, which only served to debug igdb-kit itself, nor a second copy of that code for `npx igdb-kit mcp`.
+  
+  A page that takes one function of `igdb-kit/game` gets less code too with Vite 8 or esbuild, which kept 3 KB of tables that it does not read. `releaseDate()` alone takes 2.6 KB, compressed, instead of 5.8.
+- 8b134ec: `select("platforms")` always gives ids, even when another query sent with it reads the platforms' names.
+  
+  Two parts of a page ask for the same game: one with `select("platforms.name")`, the other with `select("platforms")`. igdb-kit sends both in one multiquery, and IGDB then answers `[{ id: 6 }]` to the second, where its type says `[6]`: `platforms.includes(6)` was false, with no error.
+  
+  Every relation had it, `cover` and `game_type` too, and so did a query that reads one in two places: `select("platforms", "dlcs.platforms.name")`, when its rows hold a game and one of its DLCs. They all give what their type says. `raw()` still gives the answer as IGDB writes it.
+- 0c9c559: An answer that is not a list of rows, nor a count for `count()`, throws an `IGDBError`, and no cache keeps it.
+  
+  A gateway between your server and IGDB can say 200 with a message of its own. `findById()` then gave `null`, `count()` gave `undefined`, or the query failed later on `Cannot read properties of undefined`. `cache()` and the `cacheTtlMs` of `igdbProxy()` then gave that message again until it expired.
+- dc9fab5: Several fields in one text, or a direction beside its field, say how to write them apart.
+  
+  `select("name, rating")` and `sort("rating desc")` are how Apicalypse says it, and igdb-kit answered `Unknown field "name, rating" on Game`. The first now says `"name, rating" holds several fields: write each in its own quotes, "name", "rating"`, and the second `sort() takes one field, then its direction: sort("rating", "desc")`.
+  
+  An id alone where a list goes says so: `findByIds(5)` gives `findByIds() takes a list of ids, got 5`, where it gave `ids.map is not a function`.
+- e3c6d7d: Two identical queries sent at the same time each get rows of their own, where they got the same ones.
+  
+  They still share one request. On a server that answers two visitors at once, what your code wrote on a row for the first, such as “already in your list”, was on the row of the second too. The first caller gets the rows as they came, and every other one a copy: about 1 ms for 500 games with the fields of a card.
+- 5429d1c: A relative `proxyUrl` used on a server fails at once and says why, instead of after 27 seconds.
+  
+  `createIGDB({ proxyUrl: "/api/igdb" })` works in a page, which completes the address. In a component that Next.js also renders on the server, nothing does. The error now says to give the whole address there, or to use a client that holds the key.
+  
+  An address without its `https://` or its host fails at once too, in a page as on a server: `api.igdb.com/v4` as `baseUrl`, `localhost:3000/api` or `https://` as `proxyUrl`.
+- 2941ab1: Behind `igdbProxy({ maxLimit: 50 })`, the functions that read 500 rows at a time read them in pages, and no longer fail.
+  
+  `findByIds()`, `iterate()`, `named()`, `expand()`, `releases()`, `searchAll()` and most of the others ask for more rows than they show you. The proxy refused them: `limit 500 is above this proxy's maximum of 50`. The client now learns the maximum from the first refusal, and gives the same answer in more requests.
+  
+  `igdb.games.limit(100)` is still refused: ask for 50, then for the next ones with `offset(50)`.
+- 5429d1c: A Twitch that does not answer holds a query for 42 seconds, no longer for 84.
+  
+  `retryTimeoutMs` and `attemptTimeoutMs` now hold for the token as for the query. They did not: with 5 seconds each, a visitor who came while Twitch was silent still waited 84 seconds, and now waits 10. Twitch has 10 seconds to answer, or `attemptTimeoutMs` when it is shorter.
+  
+  The queries that wait for a token share each try and the pause after it, which is 3 seconds at most: they leave soon after Twitch works again. Servers that share a token store read it again after each pause, and use the token that one of them got.
+  
+  `hooks.onRetry` is now called at each failed try of the token: about three times as often while Twitch is down.
+
 ## 0.13.1
 
 ### Patch Changes
