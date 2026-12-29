@@ -108,6 +108,8 @@ function entry(symbol: ts.Symbol, name: string, from: string, of?: string): Entr
   const longest = (long.find(keys) ?? [...long].reverse().find((c) => core(c.type)) ?? long[0]) as Call;
   const result = longest.type && resolved(longest.type);
   const gives = core(result);
+  // With fewer arguments, another answer: multiplayer(game) gives every row.
+  const short = open.filter((c) => c.parameters.length < most).map((c) => named(c.type && resolved(c.type)));
   const awaited = longest.type && ts.isTypeReferenceNode(longest.type) ? longest.type.typeName.getText() : "";
   const picked =
     longest.type && ts.isTypeReferenceNode(longest.type) && awaited === "Selection"
@@ -118,7 +120,7 @@ function entry(symbol: ts.Symbol, name: string, from: string, of?: string): Entr
     kind: of ? "method" : "function",
     params: [...params.values()],
     returns: written(result),
-    returnsName: named(result),
+    returnsName: [...new Set([...short, named(result)])].join(" | "),
     awaited: ["Promise", "Task"].includes(awaited),
     gives: gives && members(checker.getTypeFromTypeNode(gives)),
     givesName: gives && ts.isTypeReferenceNode(gives) ? gives.typeName.getText() : undefined,

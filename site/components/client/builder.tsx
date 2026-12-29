@@ -31,7 +31,7 @@ export function QueryCard() {
   /** A line's name, which says what the line does. */
   const name = (row: string) => (
     <div className="qf-l">
-      <span className="hv-k" {...hov(rowHelp(row))}>
+      <span className="hv-k" {...hov(rowHelp(row, s.endpoint))}>
         {row}
       </span>
     </div>

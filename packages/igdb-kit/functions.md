@@ -171,7 +171,7 @@ How long a game takes, with how many players, and the versions of a console. Fro
 - `timeToBeat()`, with `timeToBeatFields()`: The playtime to show from a `game_time_to_beats` row.
 - `playtimes()`: The three averages of a `game_time_to_beats` row, for a page that shows them side by side.
 - `formatPlaytime()`: A playtime in seconds as a localized duration.
-- `multiplayer()`, with `multiplayerFields()`: Multiplayer support from `multiplayer_modes`, as a list with a row for each platform.
+- `multiplayer()`, with `multiplayerFields()`: Multiplayer support from `multiplayer_modes`.
 - `platformVersions()`, with `platformVersionFields()`: The versions of a platform (PlayStation 4, Slim, Pro; Switch, Lite, OLED) with their release dates, earliest first, undated last.
 
 ### Related games

@@ -242,11 +242,11 @@ export interface StringFilter extends NullFilter {
   in(...values: string[]): Condition;
   /** `field != ("a", "b")`: is none of these texts, capitals counting, or is empty. */
   notIn(...values: string[]): Condition;
-  /** `field ~ "value"*`, or `field = "value"*` with `caseSensitive`. */
+  /** `field ~ "value"*`, whatever the capitals; `field = "value"*` with `caseSensitive`. */
   startsWith(value: string, options?: PartOptions): Condition;
-  /** `field ~ *"value"`, or `field = *"value"` with `caseSensitive`. */
+  /** `field ~ *"value"`, whatever the capitals; `field = *"value"` with `caseSensitive`. */
   endsWith(value: string, options?: PartOptions): Condition;
-  /** `field ~ *"value"*`, or `field = *"value"*` with `caseSensitive`. */
+  /** `field ~ *"value"*`, whatever the capitals; `field = *"value"*` with `caseSensitive`. */
   contains(value: string, options?: PartOptions): Condition;
 }
 

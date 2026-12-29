@@ -88,7 +88,7 @@ test("no page sends its reader to the part they are reading", async () => {
   const lost: string[] = [];
   const read = (at: string, html: string) => {
     // Nor to another value than the one it names.
-    for (const [, name = ""] of html.matchAll(/<a class="fn" href="\/functions\/[^"]+">(.*?)<\/a>/g))
+    for (const [, name = ""] of html.matchAll(/<a [^>]*href="\/functions\/[^"]+"[^>]*>(.*?)<\/a>/g))
       if (/\((?!\))/.test(name)) lost.push(`${at}: ${name}`);
     for (const part of html.split(/(?=<h[23] )/)) {
       const here = `${at}#${/^<h[23] id="([^"]+)"/.exec(part)?.[1] ?? ""}`;

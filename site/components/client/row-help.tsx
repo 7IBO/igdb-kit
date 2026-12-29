@@ -37,11 +37,12 @@ const ROW_HELP: Record<string, [what: string, code: [string, string][]]> = {
     ],
   ],
 };
-export const rowHelp = (k: string) => {
+export const rowHelp = (k: string, endpoint: string) => {
   const [what, code] = ROW_HELP[k] ?? ["", []];
   return (
     <>
-      {what}
+      {/* On its endpoint of that name, IGDB gives a search the rows added last. */}
+      {endpoint === "search" ? what.replace("the best match first", "the highest id first") : what}
       <Snippet of={code} />
     </>
   );

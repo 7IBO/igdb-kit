@@ -26,12 +26,13 @@ const SHORTCUTS: Record<string, [string, string[]][]> = {
   ],
 };
 
-/** What the pill of an igdb-kit list holds: its fields, each by its name under the link. */
+/** What the pill of an igdb-kit list holds: its fields, those of the link by their name under it. */
 function Listed({ gives, paths, link }: { gives: string; paths: readonly string[]; link: string }) {
+  const names = paths.map((p) => (p.startsWith(`${link}.`) ? p.slice(link.length + 1) : p));
   return (
     <>
       {gives.replace(/^./, (c) => c.toUpperCase())}
-      <span className="mono mt-1.5 block">{paths.map((p) => p.slice(link.length + 1)).join(", ")}</span>
+      <span className="mono mt-1.5 block">{names.join(", ")}</span>
       <span className="tip-k mt-1.5 block">Click to choose other fields of {link}.</span>
     </>
   );

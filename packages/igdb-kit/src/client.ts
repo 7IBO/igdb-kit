@@ -61,10 +61,11 @@ interface CommonClientOptions extends BatcherOptions {
    */
   retryTimeoutMs?: number | undefined;
   /**
-   * Timeout of one HTTP attempt, reading the response included. The default leaves IGDB the half
-   * minute after which it gives up on a query, and time to read a large answer. When nothing answers
-   * at all, a request fails after about 90 s with the default, or 45 through `proxyUrl`, where an
-   * attempt that gets no answer in time is not sent again. Twitch has 10 s at most to give a token.
+   * Timeout of one HTTP attempt, reading the response included. IGDB can work on a query for half a
+   * minute before it gives up, and a large answer takes time to read: the default leaves room for
+   * both. When nothing answers at all, a request fails after about 90 s with the default, or 45
+   * through `proxyUrl`, where an attempt that gets no answer in time is not sent again. Twitch has
+   * 10 s at most to give a token.
    * @defaultValue `45_000`
    */
   attemptTimeoutMs?: number | undefined;
