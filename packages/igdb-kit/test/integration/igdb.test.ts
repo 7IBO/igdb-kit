@@ -177,6 +177,23 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
     expect(ps5?.name).toBe("PlayStation 5");
   });
 
+  test("a relation asked for as ids gives ids, though another path or query reads its fields", async () => {
+    const witcher = igdb.games.where((g) => g.id.eq(1942));
+    const [named, ids, own] = await Promise.all([
+      witcher.select("platforms.name", "game_type.type").firstOrThrow(),
+      witcher.select("platforms", "game_type").firstOrThrow(),
+      // Watch Dogs and one of its DLCs.
+      igdb.games.select("platforms", "dlcs.platforms.name").findByIds([1121, 17473]),
+    ]);
+    expect<unknown>(ids).toEqual({
+      id: 1942,
+      platforms: named.platforms?.map((platform) => platform.id),
+      game_type: named.game_type?.id,
+    });
+    expect(own.flatMap((game) => game.platforms ?? []).every(Number.isInteger)).toBe(true);
+    expect(own[0]?.dlcs?.[0]?.platforms?.[0]?.name).toBeString();
+  });
+
   test("batch() runs tasks with queries, and their first requests share one multiquery", async () => {
     const counted = countingClient();
     const { games, dates, ps5 } = await counted.igdb.batch({

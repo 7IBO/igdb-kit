@@ -35,6 +35,7 @@ import {
   type RawResponse,
 } from "./query/query";
 import type { SearchAll, SearchAllOptions } from "./query/search-all";
+import { asAsked } from "./query/shape";
 import { Task } from "./query/task";
 import type { FieldPath, SelectResult } from "./query/types";
 import { Webhooks } from "./webhooks/api";
@@ -353,6 +354,7 @@ export function makeClient(
     ttlMs: number,
     signal: AbortSignal | undefined,
     send: () => Promise<RawResponse>,
+    read = (response: RawResponse) => response,
   ): Promise<RawResponse> => {
     if (ttlMs <= 0) return send();
     cache ??= memoryCache();
@@ -372,7 +374,7 @@ export function makeClient(
         blocks: blocksOf(path, body),
         cached: true,
       });
-      return response;
+      return read(response);
     }
     const sent = await send();
     if (!isAnswer(path, sent.data)) return sent;
@@ -393,12 +395,19 @@ export function makeClient(
           runner.part("lookups") ?? (await runner.load("lookups", runOptions?.signal));
         sent = await resolveLookups(request, runner, runOptions);
       }
+      const asked = (response: RawResponse) => {
+        if (sent.kind === "list") asAsked(response.data, sent.fields);
+        return response;
+      };
+      // On its way to the cache, which `igdbProxy` and the MCP server read as it is. On its way back too:
+      // they write there what IGDB answered, as an older igdb-kit did.
       return cached(
         sent.path,
         sent.body,
         sent.cacheTtlMs ?? options.cacheTtlMs ?? 0,
         runOptions?.signal,
-        () => batcher.run(sent, runOptions),
+        async () => asked(await batcher.run(sent, runOptions)),
+        asked,
       );
     },
     pageSize: (endpoint, fields) => {

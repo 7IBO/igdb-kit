@@ -33,6 +33,8 @@ game?.cover?.image_id; // string | undefined
 
 Every field but `id` can be missing, since IGDB leaves out what it does not know: hence the `?`. [Selecting fields](queries.md#selecting-fields) shows the type of each kind of field.
 
+When a condition chooses between `platforms` and `platforms.name`, write one query for each: in a single `select()`, the type always says rows, never ids.
+
 ## Thirteen mistakes
 
 Easy to make, and tried on 27 December 2026. The editor underlines ten of them, and igdb-kit stops two more before they leave. Sent to IGDB all the same, as `fetch` does, six get an answer without an error: the page is wrong or breaks, and nothing says why.
