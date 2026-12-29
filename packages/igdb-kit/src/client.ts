@@ -35,6 +35,7 @@ import {
   type RawResponse,
 } from "./query/query";
 import type { SearchAll, SearchAllOptions } from "./query/search-all";
+import { asAsked } from "./query/shape";
 import { Task } from "./query/task";
 import type { FieldPath, SelectResult } from "./query/types";
 import { Webhooks } from "./webhooks/api";
@@ -387,13 +388,16 @@ export function makeClient(
           runner.part("lookups") ?? (await runner.load("lookups", runOptions?.signal));
         sent = await resolveLookups(request, runner, runOptions);
       }
-      return cached(
+      const response = await cached(
         sent.path,
         sent.body,
         sent.cacheTtlMs ?? options.cacheTtlMs ?? 0,
         runOptions?.signal,
         () => batcher.run(sent, runOptions),
       );
+      // After the cache, which can hold an answer that an older igdb-kit wrote as it came.
+      if (sent.kind === "list") asAsked(response.data, sent.fields);
+      return response;
     },
     pageSize: (endpoint, fields) => {
       const rowBytes = batcher.sizes.rowBytes(endpoint, fields);
