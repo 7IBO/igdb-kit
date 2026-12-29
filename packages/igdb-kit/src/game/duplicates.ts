@@ -95,8 +95,8 @@ export interface DuplicateCandidate<G> {
   /**
    * 0 to 1. A shared name, an alternative name or a store id gives most of it; the same year, a
    * platform and a developer in common raise it; years two or more apart, other products of one
-   * store and other developers lower it. A name three games or more share counts for less, and a
-   * store id three games or more share counts beside a name only.
+   * store and other developers lower it. A name three games or more share counts for less, and the
+   * page of a collection, an id that games of three names share, counts beside a name only.
    */
   score: number;
   /** What the two games have in common. */
@@ -193,8 +193,8 @@ interface Prepared<G> {
  * On 380,000 games it takes about 10 seconds and 1 to 2 GB of memory; without `websites` and
  * `alternative_names`, about half. Two games pair up when they share a name (compared as
  * `games.match()` does), a name once the edition label is left out, an alternative name, or a store
- * id. An id that three games or more share is most often the page of a collection: it pairs none of
- * them by itself. A port entered as a game of its own comes out too.
+ * id. An id that games of three names share, among those passed, is most often the page of a
+ * collection: it pairs none of them by itself. A port entered as a game of its own comes out too.
  *
  * Left out: editions, DLCs, bundles and other content; a remake or remaster next to its original;
  * two of them with different originals, or on other platforms; ports tied to their game
@@ -240,10 +240,10 @@ export function duplicateCandidates<G extends { id: number }>(
   const named = new Map<string, number>();
   for (const { kind, name } of prepared)
     named.set(`${kind} ${name}`, (named.get(`${kind} ${name}`) ?? 0) + 1);
-  // Of any kind: a game and its two expansions on one page of Steam are three games.
+  // By their names: a game entered twice, and once more under another one, is no collection.
   const isCollection = (store: string) => {
     const members = groups.get(`s ${store}`);
-    return typeof members === "object" && members.length > 2;
+    return typeof members === "object" && new Set(members.map((index) => prepared[index]?.name)).size > 2;
   };
   const seen = new Set<number>();
   const pairs: DuplicateCandidate<G>[] = [];

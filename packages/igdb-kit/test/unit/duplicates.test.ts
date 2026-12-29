@@ -112,7 +112,7 @@ describe("duplicateCandidates()", () => {
     expect(pairs[0]?.score).toBe(0.8);
   });
 
-  test("a store id three games share is the page of a collection: it pairs none by itself", () => {
+  test("a store id that games of three names share is the page of a collection: it pairs none by itself", () => {
     const at = { first_release_date: y(1990), platforms: [6] };
     const steam = (...apps: number[]) => ({
       ...at,
@@ -129,6 +129,31 @@ describe("duplicateCandidates()", () => {
     const [a, b] = [game(1, "Contra", steam(1, 2)), game(2, "Gryzor", steam(1, 2))];
     const pairs = duplicateCandidates([a, b, game(3, "Haunted Castle", steam(1))], { minScore: 0 });
     expect(ids(pairs)).toEqual([[1, 2]]);
+    // Whatever pairs are asked for, and however large the page: other names can still bring two together.
+    const known = { ...steam(1), alternative_names: [{ name: "Konami Classics" }] };
+    const page = [game(1, "Contra", known), game(2, "Super C", known), game(3, "Haunted Castle", steam(1))];
+    for (const options of [{}, { only: [3] }, { only: [1] }, { maxGroup: 2 }])
+      expect(duplicateCandidates(page, { minScore: 0, ...options })).toEqual([]);
+  });
+
+  test("a game entered twice, and once more under another name, is no collection", () => {
+    const at = { first_release_date: y(2023), platforms: [6] };
+    const steam = { ...at, websites: [{ url: "https://store.steampowered.com/app/2478580/" }] };
+    const pairs = duplicateCandidates([
+      game(1, "The Void Equation", steam),
+      game(2, "The Void Equation", steam),
+      game(3, "Kokuu no Houteishiki", steam),
+    ]);
+    expect(pairs.map(({ reasons }) => reasons)).toEqual([
+      ["name", "store_id", "year", "platforms"],
+      ["store_id", "year", "platforms"],
+      ["store_id", "year", "platforms"],
+    ]);
+    expect(ids(pairs)).toEqual([
+      [1, 2],
+      [1, 3],
+      [2, 3],
+    ]);
   });
 
   test("beside a name, the page of a collection counts like any other", () => {
@@ -150,6 +175,15 @@ describe("duplicateCandidates()", () => {
       [1, 2],
       [3, 4],
     ]);
+    // A name that counts for less included.
+    const three = [game(1, "Contra", steam), game(2, "Contra", steam), game(3, "Contra", steam)];
+    const others = [game(4, "Super C", steam), game(5, "Haunted Castle", steam)];
+    expect(
+      duplicateCandidates([...three, ...others], { minScore: 0 }).map(({ score, conflicts }) => [
+        score,
+        ...conflicts,
+      ]),
+    ).toEqual(Array.from({ length: 3 }, () => [0.6, "common_name"]));
   });
 
   test("leaves out editions, content, remakes next to their original and linked games", () => {
