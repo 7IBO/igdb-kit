@@ -66,13 +66,17 @@ test("the exact name comes first, whatever IGDB's order", () => {
   ]);
 });
 
+/** multiplayer() reads the platforms of the game too: a row that names none counts for them. */
+const beside = (link: string, path: string) => link === "multiplayer_modes" && path === "platforms";
+
 test("every list is made of fields IGDB has, at any depth", () => {
   const wrong: string[] = [];
   for (const e of allEndpoints)
     for (const f of fields(e)) {
       const set = f.endpoint && setOf(e, f.name);
       if (!set) continue;
-      for (const p of set.paths) if (!fieldOf(e, p) || !p.startsWith(`${f.name}.`)) wrong.push(`${e}: ${p}`);
+      for (const p of set.paths)
+        if (!fieldOf(e, p) || !(p.startsWith(`${f.name}.`) || beside(f.name, p))) wrong.push(`${e}: ${p}`);
       const deep = setOf(e, f.name, "a.b.");
       expect([deep?.call, deep?.paths[0]]).toEqual([undefined, `a.b.${set.paths[0]}`]);
     }
