@@ -87,7 +87,7 @@ describe("a field that holds several values", () => {
 
 describe("a wrong value", () => {
   test("too large for a list of numbers is refused: IGDB answers it as it does when it is down", () => {
-    const wide = (path: string, value: string) => `${path} holds numbers up to 2147483647, got ${value}`;
+    const wide = (path: string, value: string) => `${path} holds numbers of 32 bits, got ${value}`;
     for (const op of ["any", "all", "none", "exactly"]) {
       expect(where((g: Any) => g.tags[op](2_147_483_648))).toBe(wide("tags", "2147483648"));
       expect(where((g: Any) => g.tags[op](1, -9_999_999_999))).toBe(wide("tags", "-9999999999"));

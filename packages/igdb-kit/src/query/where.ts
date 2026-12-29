@@ -444,7 +444,7 @@ function checked(path: string, field: Field) {
       );
     // Past 32 bits, a number in a list of tags is a 500, as when IGDB is down.
     if (field.several && field.kind === "number" && Math.abs(Number(value)) > LARGEST_NUMBER)
-      throw new QueryError(`${path} holds numbers up to ${LARGEST_NUMBER}, got ${value}`);
+      throw new QueryError(`${path} holds numbers of 32 bits, got ${value}`);
     return whole(path, value as Value);
   };
   const one = (op: string, value: Value) => check(op, value, single) as Value;

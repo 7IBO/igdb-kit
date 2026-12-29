@@ -240,7 +240,7 @@ const wrong = (igdb: IGDBClient) => igdb.games.select("name").where('platforms =
 const said = (error: unknown) => (error as Error).message;
 const REASON =
   "IGDB answers others and fails on this one each time (500 Unexpected Server Error). " +
-  "Look for a text in a list of numbers, or a list on a decimal field";
+  "Look for a text in a list of numbers, a list on a decimal field, or a tag above 2147483647";
 const FAILED = "IGDB server error 500 on games: Internal Server Error: Unexpected Server Error";
 /** What left, in order: the query, or one row of its table. */
 const sent = (calls: Call[]) => calls.map((call) => (isProbe(call) ? "row" : "query")).join(" ");
@@ -431,8 +431,8 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
       const error = await wrong(testClient(mock.fetch, { retryTimeoutMs })).catch((e) => e);
       expect(error).toBeInstanceOf(NetworkError);
       expect(said(error)).toBe(
-        `${FAILED}. IGDB is down, or the query holds a value it cannot read: a text in a list of numbers, or a ` +
-          "list on a decimal field",
+        `${FAILED}. IGDB is down, or the query holds a value it cannot read: a text in a list of numbers, a list ` +
+          "on a decimal field, or a tag above 2147483647",
       );
     }
   });

@@ -90,7 +90,7 @@ export const PROXY_TIMED_OUT = "proxy_timed_out";
 export const TOO_LONG = "Endpoint request timed out";
 
 /** The values that IGDB fails on with a 500, which gives no reason. */
-const UNREADABLE = "a text in a list of numbers, or a list on a decimal field";
+const UNREADABLE = "a text in a list of numbers, a list on a decimal field, or a tag above 2147483647";
 
 /** What a query is refused for when IGDB fails on it each time and not on others. */
 export const failsAlone = (details: readonly { title: string; cause?: string }[]): string =>

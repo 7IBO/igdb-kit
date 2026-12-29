@@ -524,7 +524,7 @@ describe("a query that IGDB fails on each time, through igdbProxy", () => {
     expect((error as QueryError).status).toBe(400);
     expect((error as QueryError).message).toBe(
       "Invalid query on games: IGDB answers others and fails on this one each time (500 Unexpected Server " +
-        "Error). Look for a text in a list of numbers, or a list on a decimal field",
+        "Error). Look for a text in a list of numbers, a list on a decimal field, or a tag above 2147483647",
     );
     expect(others).toEqual([[{ id: 9 }], [{ id: 9 }]]);
     // The three together, two and one, then one and one. One row is the server's to ask for.
@@ -634,8 +634,8 @@ describe("igdbProxy requests", () => {
     const limit = "Your request body exceeds the maximum allowed size of 32KB.";
     const tooLarge = { title: "Request Too Large", status: 413, cause: limit };
     const undecided =
-      "IGDB is down, or the query holds a value it cannot read: a text in a list of numbers, or a list on a " +
-      "decimal field";
+      "IGDB is down, or the query holds a value it cannot read: a text in a list of numbers, a list on a " +
+      "decimal field, or a tag above 2147483647";
     for (const [igdb, status, body] of [
       [down(503), 503, unreached],
       [down(504), 503, unreached],

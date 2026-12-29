@@ -56,7 +56,7 @@ describe("whose fault a 500 of IGDB's is", () => {
     expect(end).toMatchObject({ status: 500, details: own.details });
     expect((end as Error).message).toBe(
       "Invalid query on games: IGDB answers others and fails on this one each time (500 Unexpected Server Error). " +
-        "Look for a text in a list of numbers, or a list on a decimal field",
+        "Look for a text in a list of numbers, a list on a decimal field, or a tag above 2147483647",
     );
   });
 
@@ -148,7 +148,7 @@ describe("whose fault a 500 of IGDB's is", () => {
     expect(undecided).toMatchObject({ status: 500, details: own.details });
     expect(undecided.message).toBe(
       `${own.message}. IGDB is down, or the query holds a value it cannot read: a text in a list of numbers, ` +
-        "or a list on a decimal field",
+        "a list on a decimal field, or a tag above 2147483647",
     );
     // Only for a 500 of IGDB's own.
     expect(fault.undecided(failures.gateway)).toBe(failures.gateway);
