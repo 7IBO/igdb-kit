@@ -31,7 +31,7 @@ export type App = {
   start: string;
   /** Its page is sent before IGDB has answered, with the status of a page that is found: it says itself what went wrong. */
   says?: { none: string; failed: string };
-  /** What that page shows until then, when a server sends it. */
+  /** What that page holds for a visitor who waits, when a server sends it. */
   waits?: string;
   /** What the headers of a page hold once it is kept whole, after its first visit. */
   keeps?: Record<string, string>;

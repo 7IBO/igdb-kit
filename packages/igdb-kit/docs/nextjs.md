@@ -1,6 +1,6 @@
 # Next.js
 
-A page for each game, rendered on the server and kept for a day: IGDB is asked once, whatever the number of visits. The code is for the App Router of Next.js 16.
+A page for each game, rendered on the server and kept for a day: IGDB is asked once, whatever the number of visits. The code is for the App Router of Next.js 16.3 or later.
 
 ## The key
 
@@ -50,7 +50,7 @@ export async function getGame(slug: string) {
 
 The slug is the end of the game's address on igdb.com, such as `the-witcher-3-wild-hunt`.
 
-`"use cache"` needs two options, which `create-next-app` writes:
+The page is kept with two options, which `create-next-app` writes:
 
 ```ts
 // next.config.ts
@@ -115,7 +115,7 @@ With `cacheComponents`, the first visitor sees `loading.tsx` at once, while IGDB
 
 `unoptimized` keeps IGDB's file, which is already at the right size: Next.js does not resize it again, and `next.config.ts` needs no image domain. `loading="eager"` asks for the cover at once, as it is at the top of the page.
 
-To show more, add fields to the `select()` of `lib/games.ts`, and call the functions of [A game page](display.md) in the page. If it reads the visitor's language from `headers()`, Next.js makes it again at each visit: `"use cache"` still keeps the answer, and an older app adds `.cache()` to the query.
+To show more, add fields to the `select()` of `lib/games.ts`, and call the functions of [A game page](display.md) in the page. A page that reads the visitor's language from `headers()` is made again at each visit: `"use cache"` still keeps the answer, and an older app adds `.cache()` to the query.
 
 ## An answer that must be fresh
 

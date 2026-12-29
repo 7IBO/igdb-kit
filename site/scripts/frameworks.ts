@@ -177,7 +177,7 @@ async function visit(app: App, dir: string, command: string, env: Env, key: type
       if (!(await page.evaluate(() => "same" in window))) throw new Error("The link loads its page anew");
     };
     if (waits && !(await (await fetch(to(NONE))).text()).includes(waits))
-      throw new Error("Nothing shows while IGDB is asked");
+      throw new Error(`Nothing says "${waits}"`);
     if (says) await reads(NONE, says.none);
     else if ((await status(NONE)) !== 404) throw new Error("No 404 for a game that does not exist");
     await follow(NONE, says?.none ?? /404/);
