@@ -3,11 +3,17 @@ import { type IGDBError, NetworkError, QueryError } from "./errors";
 import { DOWN_OR_WRONG, failsAlone } from "./util";
 
 /**
- * How many times in a row IGDB must fail on a query before the query is at fault, a third of the retry
- * budget being spent too: a part of IGDB, such as its search, can be down for a while, and a caller
- * who gives more time can wait for it. By default that makes ten seconds, about what the six take.
+ * How many times in a row IGDB must fail on a query before the query is at fault. It must fail for a
+ * third of the retry budget too: a part of IGDB, such as its search, can be down for a while. By
+ * default that makes ten seconds, about what the six take.
  */
 const REFUSED_AFTER = 6;
+
+/**
+ * That third at most, in milliseconds. A proxy with a long budget of its own then refuses the query
+ * within the 45 seconds a browser waits for it: past them, the browser would ask again.
+ */
+const LONGEST_DOUBT = 30_000;
 
 /** @internal A page that its caller reads again in smaller ones after a {@link PageTimeoutError}. */
 export interface HalvablePage {
@@ -37,7 +43,7 @@ export interface FaultOptions {
    * @defaultValue `6`
    */
   refusedAfter?: number | undefined;
-  /** IGDB has answered this query for other rows: no failure is its fault. */
+  /** IGDB can read this query: no failure is its fault. */
   proven?: boolean | undefined;
 }
 
@@ -50,12 +56,15 @@ export interface FaultOptions {
  * the query is sent again, then refused after a few more failures. If it does not, IGDB is down: from
  * then on, a 500 is no longer held against the query. A multiquery only starts its count again: one of
  * its queries can be at fault all the same, and to cut it refuses none.
+ *
+ * Only a query written as a text is judged: the methods of a field refuse what IGDB cannot read.
  */
 export class Fault {
   /** The failure that can be the request's own, while the next try asks for one row. */
   doubt: NetworkError | undefined;
-  /** How many times in a row IGDB has failed on the query with a 500 of its own. */
+  /** How many times in a row IGDB has failed on the query with a 500 of its own, and since when. */
   private failures = 0;
+  private since = 0;
   /** IGDB failed on the last row asked too. */
   private down = false;
 
@@ -67,11 +76,11 @@ export class Fault {
   ) {}
 
   /**
-   * IGDB failed on the request, or on the row asked in its place. True when it was too long to build
-   * the page: one row is asked for, whatever is `left` of the retry budget. Throws once the query is
-   * at fault, while some is.
+   * IGDB failed on the request, or on the row asked in its place, once this much of the retry budget
+   * was `spent`. True when it was too long to build the page: one row is asked for, even past the
+   * budget. Throws once the query is at fault, within the budget.
    */
-  failed(failure: IGDBError, left: number): boolean {
+  failed(failure: IGDBError, spent: number): boolean {
     if (this.doubt) {
       // Once IGDB is back, the page will be as long to build: one row is asked for until then.
       if (this.tooLong(this.doubt)) return false;
@@ -91,10 +100,10 @@ export class Fault {
       this.failures = 0;
       return false;
     }
-    this.failures++;
+    if (this.failures++ === 0) this.since = spent;
     // To cut a multiquery refuses none of its queries: it does not wait.
-    const waited = multiquery || left <= (this.budget * 2) / 3;
-    if (left > 0 && waited && this.failures >= (refusedAfter ?? REFUSED_AFTER))
+    const waited = multiquery || spent - this.since >= Math.min(this.budget / 3, LONGEST_DOUBT);
+    if (spent < this.budget && waited && this.failures >= (refusedAfter ?? REFUSED_AFTER))
       throw new QueryError(`Invalid query on ${this.path}: ${failsAlone(failure.details)}`, failure);
     // The first failure is most often a passing one.
     if (this.failures > 1) this.doubt = failure;

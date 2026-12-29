@@ -69,28 +69,33 @@ export const isProbe = (call: Call) => call.body === "limit 1;";
 
 /**
  * In this block, the pauses take a few milliseconds and the clock moves on by the whole of them: a
- * query is refused after ten seconds or more.
+ * query is refused after ten seconds or more. The block ends once no query is left in a pause: those
+ * of a call that has already failed would move the clock of the next block.
  */
 export function fastPauses() {
   const { setTimeout: real } = globalThis;
   const { now } = Date;
   let skipped = 0;
+  let last = 0;
   const mocks: Pick<Mock<() => void>, "mockRestore">[] = [];
   beforeAll(() => {
-    const wait = (run: () => void, ms = 0) =>
-      real(
+    const wait = (run: () => void, ms = 0) => {
+      last = now();
+      return real(
         () => {
           skipped += ms;
           run();
         },
         Math.min(ms / 20, 5),
       );
+    };
     mocks.push(
       spyOn(Date, "now").mockImplementation(() => now() + skipped),
       spyOn(globalThis, "setTimeout").mockImplementation(wait as typeof setTimeout),
     );
   });
-  afterAll(() => {
+  afterAll(async () => {
+    while (now() - last < 50) await new Promise((resolve) => real(resolve, 10));
     for (const mock of mocks) mock.mockRestore();
   });
 }

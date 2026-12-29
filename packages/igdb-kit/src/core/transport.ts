@@ -118,7 +118,8 @@ export interface TransportOptions {
   baseUrl?: string | undefined;
   /**
    * How long a request is retried, counted from its first failure. Time waiting for a request slot
-   * does not count, nor for a token that comes. A query that is refused is after a third of it.
+   * does not count, nor for a token that comes. A query written as a text can be refused sooner: see
+   * {@link Fault}.
    * @defaultValue `30_000`
    */
   retryTimeoutMs?: number | undefined;
@@ -217,7 +218,11 @@ export class Transport {
     const oneRow = /\bsearch\s+"/.test(body ?? "") ? ONE_FOUND : ONE_ROW;
     const fault = new Fault(path, budget, endpoint ? options : { proven: true });
     // Set at the first failure, and pushed back by the time retries wait for a token and a slot.
-    let deadline: number | undefined;
+    let since: number | undefined;
+    const spent = () => {
+      since ??= Date.now();
+      return Date.now() - since;
+    };
     let renewedToken = false;
     let pauses = 0;
 
@@ -230,10 +235,9 @@ export class Transport {
       failure: IGDBError,
       how: { reason?: unknown; twitch?: boolean; over?: boolean } = {},
     ): Promise<boolean> => {
-      deadline ??= Date.now() + budget;
       // Neither Twitch nor a limit reached says anything of the query.
       const judged = !how.twitch && !(failure instanceof RateLimitError);
-      const tooLong = judged && fault.failed(failure, deadline - Date.now());
+      const tooLong = judged && fault.failed(failure, spent());
       if (how.over && !tooLong) return false;
       // One row is asked for soon, however many tries came before.
       if (tooLong) pauses = 0;
@@ -241,7 +245,7 @@ export class Transport {
       // The requests that wait for a token share the pause between its tries.
       const shared = how.twitch ? this.options.tokens?.pauseMs : undefined;
       const delayMs = shared || backoffDelay(pauses, 300, 10_000) + 100;
-      if (Date.now() + delayMs >= (tooLong ? Number.POSITIVE_INFINITY : deadline)) return false;
+      if (!tooLong && spent() + delayMs >= budget) return false;
       this.options.hooks?.onRetry?.({
         path,
         attempt: attempt + 1,
@@ -282,8 +286,8 @@ export class Transport {
         });
         release = await this.options.limiter.acquire({ signal, priority });
         started = Date.now();
-        if (deadline !== undefined) deadline += started - queued;
-        const late = fault.doubt !== undefined && started > (deadline ?? started);
+        if (since !== undefined) since += started - queued;
+        const late = fault.doubt !== undefined && spent() > budget;
         timeout = AbortSignal.timeout(late ? Math.min(ONE_ROW_MS, timeoutMs) : timeoutMs);
         const res = await fetchFn(`${this.baseUrl}/${sent.path}`, {
           method,

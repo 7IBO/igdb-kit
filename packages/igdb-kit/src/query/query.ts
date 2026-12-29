@@ -119,6 +119,8 @@ export interface QueryRequest {
   halvable?: number | undefined;
   /** A page after others of the same query: an error of IGDB's that lasts is not the query's fault. */
   proven?: boolean | undefined;
+  /** Its `where` has a text of the caller's, sent unchecked: IGDB may be unable to read it. */
+  written?: boolean | undefined;
   /** Rows asked for by their ids: the queries that differ by these ids alone can be sent as one. */
   byIds?: RowsByIds | undefined;
   /**
@@ -204,6 +206,8 @@ export interface QueryState {
   halvable?: number | undefined;
   /** A page after others of the same query, which IGDB can read (see `QueryRequest`). */
   proven?: boolean | undefined;
+  /** Its `where` has a text of the caller's (see `QueryRequest`). */
+  written?: boolean | undefined;
   /** Its `limit` is igdb-kit's own, as that of a `halvable` page is (see `QueryRequest`). */
   inPages?: boolean | undefined;
   /** What a method of the query refused, the first time: the query rejects with it once it runs. */
@@ -463,14 +467,14 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
     // IGDB refuses a number this large, which no row has, except in a list.
     const value = toId(id) > LARGEST_NUMBER ? `(${id})` : id;
     return {
-      ...query.where(`id = ${value}`).limit(1).toRequest(),
+      ...query.narrow(`id = ${value}`).limit(1).toRequest(),
       byIds: query.rowsByIds([id]),
     };
   }
 
   /** The request of a page of `findByIds()`. */
   private pageByIds(ids: readonly number[]): QueryRequest {
-    return this.where(`id = (${ids.join(",")})`)
+    return this.narrow(`id = (${ids.join(",")})`)
       .limit(ids.length)
       .with({ halvable: ids.length })
       .toRequest();
@@ -597,20 +601,20 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
   where(condition: string | ((fields: WhereRoot<N>) => Condition)): this;
   where(condition: string | ((fields: WhereRoot<N>) => Condition)): this {
     return this.made(() => {
-      if (typeof condition !== "string" && typeof condition !== "function")
+      if (typeof condition === "string")
+        return condition.trim() === "" ? this : this.narrow(condition).with({ written: true });
+      if (typeof condition !== "function")
         throw new QueryError(`where() takes a function or a text, got ${shown(condition)}`);
-      if (typeof condition === "string" && condition.trim() === "") return this;
-      const built =
-        typeof condition === "string" ? undefined : condition(whereProxy(this.entity) as WhereRoot<N>);
-      if (typeof condition === "function" && !isCondition(built))
-        throw new QueryError(notACondition(built), { endpoint: this.endpoint });
-      const text = built?.text ?? (condition as string);
-      const where = this.state.where ? `(${this.state.where}) & (${text})` : text;
-      const lookups = built?.lookups.length
-        ? [...(this.state.lookups ?? []), ...built.lookups]
-        : this.state.lookups;
-      return this.with({ where, lookups });
+      const built = condition(whereProxy(this.entity) as WhereRoot<N>);
+      if (!isCondition(built)) throw new QueryError(notACondition(built), { endpoint: this.endpoint });
+      return this.narrow(built.text, built.lookups);
     });
+  }
+
+  /** @internal Adds a condition that IGDB can read, such as igdb-kit's own: `where()` doubts a text. */
+  narrow(text: string, lookups: readonly NameLookup[] = []): this {
+    const { where, lookups: others = [] } = this.state;
+    return this.with({ where: where ? `(${where}) & (${text})` : text, lookups: [...others, ...lookups] });
   }
 
   /**
@@ -1100,7 +1104,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
       if (!(entities[this.entity] && "updated_at" in (entities[this.entity] as object))) {
         throw new QueryError(`${this.endpoint} has no updated_at field: sync it without since`);
       }
-      query = query.where(`updated_at >= ${dateSeconds(options.since, "since")}`);
+      query = query.narrow(`updated_at >= ${dateSeconds(options.since, "since")}`);
     }
     const read = (some: readonly number[], proven: boolean) => query.with({ proven }).readIds(some, execute);
     yield* laterPages(this.runner, "sync", execute.signal, [ids], ({ pagesByIds, pagesOfMatches }, ids) =>
@@ -1148,7 +1152,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
       let page: R[];
       try {
         page = await base
-          .where(`id > ${last}`)
+          .narrow(`id > ${last}`)
           .limit(size)
           .with({ halvable: size, proven: last >= 0 })
           .execute(execute);
@@ -1181,6 +1185,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
       lookups,
       halvable,
       proven,
+      written,
       inPages,
     } = this.state;
     const lines: string[] = [];
@@ -1215,6 +1220,7 @@ export class Query<N extends EndpointName, R = { id: number }> extends Executabl
       ...(lookups?.length ? { lookups } : {}),
       ...(halvable !== undefined && halvable > 1 && kind === "list" ? { halvable } : {}),
       ...(proven ? { proven } : {}),
+      ...(written ? { written } : {}),
       ...(inPages || halvable !== undefined ? { inPages: true } : {}),
     };
   }

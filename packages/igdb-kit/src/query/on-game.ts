@@ -117,14 +117,14 @@ export function rowsOfGames<T>(
   rows: Query<EndpointName, T>,
   games: Pick<Query<"games", unknown>, "state" | "pageRows">,
 ): RowsOfGames<T> {
-  const { fields, exclude, where, search, cacheTtlMs } = games.state;
-  const mine = rows.with({ cacheTtlMs });
+  const { fields, exclude, where, written, search, cacheTtlMs } = games.state;
+  const mine = rows.with({ cacheTtlMs, written });
   // Beside a `search`, IGDB reads the same filter another way.
   if (search !== undefined) return { rows: mine, withGames: undefined };
   const filter = where && where.length <= LONGEST ? onGame(where) : undefined;
   if (where && (filter === undefined || filter.length > LONGEST)) return { rows: mine, withGames: undefined };
 
-  const kept = filter === undefined ? mine : mine.where(filter);
+  const kept = filter === undefined ? mine : mine.narrow(filter);
   const own = (fields.length > 0 ? fields : ["id"]).map((field) => `game.${field}`);
   if (exclude?.length || games.pageRows() < MAX_LIMIT || own.join().length > LONGEST)
     return { rows: kept, withGames: undefined };

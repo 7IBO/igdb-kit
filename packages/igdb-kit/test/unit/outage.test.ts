@@ -4,6 +4,7 @@ import {
   ExternalGameSource,
   type IGDBClient,
   IGDBError,
+  type Limiter,
   NetworkError,
   QueryError,
   RateLimitError,
@@ -230,6 +231,7 @@ describe("when IGDB is up but too slow for a page", () => {
   });
 });
 
+const MINUTE = 60_000;
 const failed = () => apicalypseError(500, "Internal Server Error", "Unexpected Server Error");
 const oneRow = () => Response.json([{ id: 1 }]);
 const found = () => Response.json([{ id: 7, name: "Found" }]);
@@ -247,6 +249,18 @@ const inTurn = (...answers: (() => Response | Promise<Response>)[]) =>
   mockFetch(() =>
     (answers.length > 1 ? (answers.shift() as () => Response) : (answers[0] as () => Response))(),
   );
+/** IGDB giving `all` to everything until `from`, then a 500 to all but one row until `to`. */
+const partlyDown = (from: number, to: number, all = () => new Response("", { status: 502 })) => {
+  const start = Date.now();
+  return mockFetch((call) => {
+    const since = Date.now() - start;
+    if (since < from) return all();
+    if (isProbe(call)) return oneRow();
+    if (since < to) return failed();
+    if (call.url.endsWith("/count")) return Response.json({ count: 1 });
+    return idsIn(call).length > 1 ? Response.json(idsIn(call).map((id) => ({ id }))) : found();
+  });
+};
 
 describe("when IGDB fails on a query with a 500 of its own", () => {
   fastPauses();
@@ -286,23 +300,76 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
     }
   });
 
-  test("a longer retry budget gives it longer: a third of it", async () => {
+  test("a longer retry budget gives it longer, and answers before a browser leaves its proxy", async () => {
     random.mockReturnValue(0.5);
     try {
-      const minutes = 60_000;
-      const start = Date.now();
-      const backAfter = (ms: number) =>
-        mockFetch((call) => (isProbe(call) ? oneRow() : Date.now() < start + ms ? failed() : found()));
-      const patient = (mock: { fetch: typeof fetch }) =>
-        testClient(mock.fetch, { retryTimeoutMs: 5 * minutes });
-      expect(await wrong(patient(backAfter(1.5 * minutes)))).toEqual([{ id: 7, name: "Found" }]);
-      const asked = Date.now();
-      const never = wrong(patient(backAfter(Number.POSITIVE_INFINITY)));
-      await expect(never.execute()).rejects.toBeInstanceOf(QueryError);
-      expect((Date.now() - asked) / minutes).toBeWithin(100 / 60, 2);
+      for (const retryTimeoutMs of [2 * MINUTE, 5 * MINUTE, Number.POSITIVE_INFINITY]) {
+        const patient = (mock: { fetch: typeof fetch }) => testClient(mock.fetch, { retryTimeoutMs });
+        expect(await wrong(patient(partlyDown(0, 25_000)))).toEqual([{ id: 7, name: "Found" }]);
+        const asked = Date.now();
+        const never = wrong(patient(partlyDown(0, Number.POSITIVE_INFINITY)));
+        await expect(never.execute()).rejects.toBeInstanceOf(QueryError);
+        expect(Date.now() - asked).toBeWithin(30_000, 45_000);
+      }
     } finally {
       random.mockReturnValue(0);
     }
+  });
+
+  test("what comes before the first of these failures is no time given to the query", async () => {
+    // Six failures take 13 seconds.
+    random.mockReturnValue(0.25);
+    try {
+      const wait = () => apicalypseError(429, "Too Many Requests");
+      for (const all of [undefined, wait]) {
+        const mock = partlyDown(100_000, 125_000, all);
+        const patient = testClient(mock.fetch, { retryTimeoutMs: 5 * MINUTE });
+        expect(await wrong(patient)).toEqual([{ id: 7, name: "Found" }]);
+        expect(mock.calls.filter(isProbe).length).toBeGreaterThan(5);
+      }
+    } finally {
+      random.mockReturnValue(0);
+    }
+  });
+
+  test("a query of the methods is never the one at fault: they refuse what IGDB cannot read", async () => {
+    random.mockReturnValue(0.5);
+    try {
+      const readings: Record<string, (igdb: IGDBClient) => Promise<unknown>> = {
+        "a list": async (igdb) => igdb.games.where((g) => g.rating.gte(80)).limit(3),
+        "a search": async (igdb) => igdb.games.search("zelda").limit(3),
+        "a count": async (igdb) => igdb.games.where((g) => g.rating.gte(80)).count(),
+        "one by its id": async (igdb) => igdb.games.findById(7),
+        "many by their ids": async (igdb) => igdb.games.findByIds(range(1, 400)),
+        "igdb-kit's own filters": async (igdb) =>
+          igdb.games.findByExternalIds(ExternalGameSource.Steam, ["1"]),
+        "a long reading": async (igdb) => {
+          for await (const row of igdb.games.where((g) => g.rating.gte(80)).iterate()) return row;
+        },
+      };
+      for (const [name, read] of Object.entries(readings)) {
+        // A part of IGDB is down for all the budget but five seconds.
+        const back = partlyDown(0, 4 * MINUTE + 55_000);
+        const row = await read(testClient(back.fetch, { retryTimeoutMs: 5 * MINUTE })).then(() => "answered");
+        expect([name, row, back.calls.filter(isProbe).length]).toEqual([name, "answered", 0]);
+      }
+    } finally {
+      random.mockReturnValue(0);
+    }
+  });
+
+  test("the time a try waits for its request slot is not given to the query, nor taken from it", async () => {
+    const limiter: Limiter = {
+      acquire: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20_000));
+        return () => {};
+      },
+      reportRateLimited: () => {},
+    };
+    const mock = mockFetch((call) => (isProbe(call) ? oneRow() : failed()));
+    const error = await wrong(testClient(mock.fetch, { limiter, retryTimeoutMs })).catch((e) => e);
+    expect(error).toBeInstanceOf(QueryError);
+    expect(sent(mock.calls)).toBe("query query row query row query row query row query");
   });
 
   test("one row that fails too is an outage: the query is sent again until IGDB is back", async () => {
@@ -405,16 +472,16 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
 
   test("a search is compared with another search, which can be down alone", async () => {
     const mock = mockFetch((call) => (call.body.includes("search") ? failed() : oneRow()));
-    const zelda = testClient(mock.fetch, { retryTimeoutMs: 550 }).games.search("zelda").limit(3);
+    const zelda = testClient(mock.fetch, { retryTimeoutMs: 550 }).games.search("zelda").where("id > 1");
     const error = await zelda.catch((e) => e);
     expect(error).toBeInstanceOf(NetworkError);
     expect(said(error)).toBe(FAILED);
     expect(mock.calls.filter(isProbe)).toHaveLength(0);
     expect(mock.calls.map((call) => call.body).slice(0, 4)).toEqual([
-      'search "zelda"; limit 3;',
-      'search "zelda"; limit 3;',
+      'search "zelda"; where id > 1;',
+      'search "zelda"; where id > 1;',
       'search "mario"; limit 1;',
-      'search "zelda"; limit 3;',
+      'search "zelda"; where id > 1;',
     ]);
   });
 
@@ -454,6 +521,31 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
     for (const fails of [failed, down]) {
       const { blocks } = await together(fails);
       expect(blocks).toEqual([8, 8, 8, 8, 8, 4, 2, 1, 1, 1, 1, 1, 1]);
+    }
+  });
+
+  test("a batch makes none of its queries wait for the one whose table is down", async () => {
+    random.mockReturnValue(0.25);
+    try {
+      const start = Date.now();
+      const mock = mockFetch((call) => {
+        const down = call.url.endsWith("/platforms") && !isProbe(call) && Date.now() < start + 20_000;
+        return down ? failed() : oneRow();
+      });
+      const igdb = testClient(mock.fetch, { batchWindowMs: 400, retryTimeoutMs: 5 * MINUTE });
+      const answered = async (query: PromiseLike<unknown>) => {
+        expect(await query).toEqual([{ id: 1 }]);
+        return Date.now() - start;
+      };
+      const [platforms, ...others] = await Promise.all([
+        answered(igdb.platforms.where((p) => p.generation.eq(8))),
+        ...range(1, 7).map((id) => answered(igdb.genres.where((g) => g.id.gte(id)))),
+      ]);
+      expect(paths(mock.calls)[0]).toBe("multiquery");
+      expect(Math.max(...others)).toBeLessThan(3_000);
+      expect(platforms).toBeWithin(20_000, 25_000);
+    } finally {
+      random.mockReturnValue(0);
     }
   });
 
@@ -499,10 +591,12 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
       const ids = listed.length > 0 ? listed : range(Math.max(1, Number(after) + 1), 1_200);
       return ids.slice(Number(offset), Number(offset) + Number(limit)).map((id) => ({ id }));
     };
+    // Of a filter written as a text, which only the first page can prove right.
+    const games = (igdb: IGDBClient) => igdb.games.where("game_type = 0");
     const readings: Record<string, (igdb: IGDBClient) => AsyncIterable<{ id: number }[] | { id: number }>> = {
-      "iterate()": (igdb) => igdb.games.iterate(),
-      "sync()": (igdb) => igdb.games.sync(),
-      "sync({ ids })": (igdb) => igdb.games.sync({ ids: range(1, 1_200) }),
+      "iterate()": (igdb) => games(igdb).iterate(),
+      "sync()": (igdb) => games(igdb).sync(),
+      "sync({ ids })": (igdb) => games(igdb).sync({ ids: range(1, 1_200) }),
     };
     for (const read of Object.values(readings)) {
       let failures = 0;

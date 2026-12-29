@@ -157,8 +157,8 @@ async function releaseCalendar<R>(
     precision,
     match,
   });
-  const dates = releaseDates.rows.where(where);
-  let withGames = releaseDates.withGames?.where(where);
+  const dates = releaseDates.rows.narrow(where);
+  let withGames = releaseDates.withGames?.narrow(where);
   const readPage = async (index: number) => {
     const page = { limit: PAGE, offset: index * PAGE || undefined };
     if (withGames !== undefined) {

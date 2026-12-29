@@ -158,7 +158,7 @@ export async function gameFamily<R>(
   const shared = { cacheTtlMs: state.cacheTtlMs };
 
   const [found, bundled, editions, children, contents, members] = await Promise.all([
-    select(root).where(`id = ${id}`).limit(1).execute(batched),
+    select(root).narrow(`id = ${id}`).limit(1).execute(batched),
     new Query<EndpointName, { bundles?: Row[] }>(runner, "games", {
       ...shared,
       fields: bundle.fields,

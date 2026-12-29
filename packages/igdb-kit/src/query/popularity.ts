@@ -345,7 +345,7 @@ async function ownRows(
   const pages = await Promise.all(
     chunk(ids, PAGE).map((some) =>
       rows
-        .where(`game_id = (${some.join(",")})`)
+        .narrow(`game_id = (${some.join(",")})`)
         .limit(Math.min(wanted, PAGE))
         .execute(execute),
     ),
@@ -397,7 +397,7 @@ export async function weightedPopular<R>(
   if (page.limit === 0) return [];
 
   const read = (type: number, offset: number, size: number) =>
-    primitives.where(`popularity_type = ${type}`).limit(size).offset(offset).execute(execute);
+    primitives.narrow(`popularity_type = ${type}`).limit(size).offset(offset).execute(execute);
   const typeList = types.join(",");
   // Each game has one row per type at most: these games never fill a page, which would call for another.
   const lookupSize = Math.max(1, Math.floor((PAGE - 1) / types.length));
@@ -408,7 +408,7 @@ export async function weightedPopular<R>(
         const rows: PopularityRow[] = [];
         const ofGames = primitives
           .with({ sort: undefined })
-          .where(`game_id = (${ids.join(",")}) & popularity_type = (${typeList})`);
+          .narrow(`game_id = (${ids.join(",")}) & popularity_type = (${typeList})`);
         for await (const row of ofGames.iterate({ ...execute, pageSize: PAGE })) rows.push(row);
         return rows;
       }),
@@ -557,7 +557,7 @@ export async function* popularitySnapshot(
     fields: ["game_id", "popularity_type", "value", "calculated_at", "external_popularity_source"],
     sort: { field: "value", direction: "desc" },
   });
-  const ofType = (type: number) => primitives.where(`popularity_type = ${type}`);
+  const ofType = (type: number) => primitives.narrow(`popularity_type = ${type}`);
   const counts =
     limit === undefined
       ? Promise.all(unique.map((type) => ofType(type).count().execute(execute)))
@@ -579,7 +579,7 @@ export async function* popularitySnapshot(
     // Rows added since the count come after the last id read.
     const last = all[all.length - 1];
     if (limit === undefined && last !== undefined && pages[pages.length - 1]?.length === PAGE) {
-      for await (const row of query.where(`id > ${last.id}`).iterate({ ...execute, pageSize: PAGE }))
+      for await (const row of query.narrow(`id > ${last.id}`).iterate({ ...execute, pageSize: PAGE }))
         all.push(row);
     }
     return all;

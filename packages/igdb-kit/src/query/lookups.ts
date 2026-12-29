@@ -286,11 +286,11 @@ async function byName(
     const pattern = whateverAccents(name);
     const all = [`name ~ ${literal(name)}`, ...slug];
     if (pattern !== undefined && pattern !== name.toLowerCase()) all.push(`name ~ ${literal(pattern)}`);
-    let rows = await query.where(all.join(" | ")).execute(send);
+    let rows = await query.narrow(all.join(" | ")).execute(send);
     if (rows.length < MAX_LIMIT) return rows;
     // Rows are missing: too many names fit the pattern, or fit "100%", which `~` reads as one.
     const exact = [`name ${/[%_]/.test(name) ? "=" : "~"} ${literal(name)}`, ...slug];
-    rows = await query.where(exact.join(" | ")).execute(send);
+    rows = await query.narrow(exact.join(" | ")).execute(send);
     if (rows.length < MAX_LIMIT) return rows;
     const quoted = JSON.stringify(name);
     throw new QueryError(
@@ -331,7 +331,7 @@ async function byName(
     if (wanted.length > COMPARED) return [];
     // Apart, so that the 500 rows of one do not hide those of another.
     const filters = [`name ~ *${literal(name)}*`, halves(name), ...oneMistake(name)];
-    const rows = await Promise.all(filters.map((filter) => wide.where(filter).execute(send))).catch(
+    const rows = await Promise.all(filters.map((filter) => wide.narrow(filter).execute(send))).catch(
       (error: unknown) => {
         // The name is wrong all the same: say so without a suggestion.
         if (send.signal?.aborted) throw error;

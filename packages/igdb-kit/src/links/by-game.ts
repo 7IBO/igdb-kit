@@ -103,7 +103,7 @@ export async function findByLink<R>(
   const keep = (page: Row[]) => {
     for (const row of page) found.set(row.id, row);
   };
-  const filtered = (chunk: number[]) => base.where(`${link} = (${chunk.join(",")})`);
+  const filtered = (chunk: number[]) => base.narrow(`${link} = (${chunk.join(",")})`);
   /** The rest of one game's rows, after `after`, in pages that halve while IGDB finds them too heavy. */
   const readOn = async (chunk: number[], after: number, pageSize: number, execute: ExecuteOptions) => {
     for await (const page of filtered(chunk).cursorPages({ ...execute, after, pageSize }))
@@ -121,7 +121,7 @@ export async function findByLink<R>(
     let counted: number | undefined;
     try {
       const page = await filtered(chunk)
-        .where("id > -1")
+        .narrow("id > -1")
         .limit(rows)
         .with({ expectedRows: Math.min(rows, chunk.length * 4), halvable })
         .rowsAndTotal(half ? alone : options);

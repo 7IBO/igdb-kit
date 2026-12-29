@@ -508,7 +508,7 @@ export class Batcher {
       response = await this.send(request.path, request.body, {
         ...options,
         page: pageOf([request]),
-        proven: request.proven,
+        proven: request.proven || !request.written,
       });
     } catch (error) {
       if (error instanceof PayloadTooLargeError && error.message.startsWith("Response")) {

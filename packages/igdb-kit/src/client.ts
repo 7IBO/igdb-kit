@@ -57,8 +57,9 @@ interface CommonClientOptions extends BatcherOptions {
   /**
    * How long a request is retried after a 429, a 5xx or a network error, from IGDB or from Twitch
    * for its token, counted from its first failure; time waiting for a request slot does not count.
-   * A query that IGDB fails on each time, while it answers others, is refused after a third of it.
-   * Through `proxyUrl`, what the client of the server has given up on is not retried.
+   * A filter written as a text is refused sooner, once IGDB has failed on it six times in a row, for
+   * a third of this time or 30 seconds, and answered others in between. Through `proxyUrl`, what the
+   * client of the server has given up on is not retried.
    * @defaultValue `30_000`
    */
   retryTimeoutMs?: number | undefined;
