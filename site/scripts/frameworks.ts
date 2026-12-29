@@ -128,7 +128,7 @@ const slugOf = (name?: string | null) => name?.toLowerCase().replaceAll(" ", "-"
 
 /** Starts an app, visits it, then stops all that it started. `key` is the one it is to ask with. */
 async function visit(app: App, dir: string, command: string, env: Env, key: typeof HERE, port = PORT) {
-  const { says, links, keeps } = app;
+  const { home, says, waits, links, keeps } = app;
   const site = `http://localhost:${port}`;
   const to = (slug: string) => `${site}/games/${slug}`;
   const up = () =>
@@ -156,6 +156,8 @@ async function visit(app: App, dir: string, command: string, env: Env, key: type
     // Its scripts have run, and said what is wrong.
     await game.page.waitForLoadState("networkidle");
     if (game.wrong.length) throw new Error(`In the console: ${game.wrong.join("\n")}`);
+    // The page of the game may come from the build, which asked with the same key.
+    if (home) await (await open(site)).page.locator(home).first().waitFor();
     // Not said here: another secret on this machine would be a true one.
     if (`${[...relay.ids]} ${[...relay.secrets]}` !== `${key.id} ${key.secret}`)
       throw new Error(`Its key is not the one of ${key.id}`);
@@ -174,6 +176,8 @@ async function visit(app: App, dir: string, command: string, env: Env, key: type
       await page.getByText(error).first().waitFor();
       if (!(await page.evaluate(() => "same" in window))) throw new Error("The link loads its page anew");
     };
+    if (waits && !(await (await fetch(to(NONE))).text()).includes(waits))
+      throw new Error("Nothing shows while IGDB is asked");
     if (says) await reads(NONE, says.none);
     else if ((await status(NONE)) !== 404) throw new Error("No 404 for a game that does not exist");
     await follow(NONE, says?.none ?? /404/);
@@ -199,11 +203,14 @@ async function visit(app: App, dir: string, command: string, env: Env, key: type
     if (wrong) throw new Error(`IGDB answered ${wrong}`);
     // The answer alone would stay in the memory of one server. A page is written just after its first visit.
     if (keeps && command === app.start) {
-      const [header, value] = keeps;
-      const kept = async (slug: string) => (await fetch(to(slug))).headers.get(header) === value;
+      const kept = async (slug: string) => {
+        const { status, headers } = await fetch(to(slug));
+        const holds = Object.entries(keeps).every(([name, value]) => headers.get(name)?.includes(value));
+        return status === (slug === NONE ? 404 : 200) && holds;
+      };
       const until = Date.now() + 5_000;
-      while (!(await Promise.all(TEN.map(kept))).every(Boolean)) {
-        if (Date.now() > until) throw new Error("It does not keep its pages");
+      while (!(await Promise.all([...TEN, NONE].map(kept))).every(Boolean)) {
+        if (Date.now() > until) throw new Error("It does not keep its pages for a day");
         await Bun.sleep(200);
       }
     }

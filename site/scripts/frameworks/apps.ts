@@ -18,6 +18,8 @@ export type App = {
   unversioned?: true;
   /** The files that the page leaves to the starter. */
   starter: Record<string, string>;
+  /** What its home shows once IGDB has answered, when the guide gives that page too. */
+  home?: string;
   /** Where the starter links to two games, when the browser makes the next page by itself: to `NONE`, and to `LATE`. */
   links?: string;
   types: string;
@@ -29,8 +31,10 @@ export type App = {
   start: string;
   /** Its page is sent before IGDB has answered, with the status of a page that is found: it says itself what went wrong. */
   says?: { none: string; failed: string };
-  /** The header, and its value, of a page that is kept whole after its first visit. */
-  keeps?: [header: string, value: string];
+  /** What that page shows until then, when a server sends it. */
+  waits?: string;
+  /** What the headers of a page hold once it is kept whole, after its first visit. */
+  keeps?: Record<string, string>;
   /** Where its pages are in development, when the browser makes them. */
   port?: number;
 };
@@ -81,8 +85,6 @@ export const APPS: Record<string, App> = {
     kit: "lib/igdb.ts",
     packages: ["next", ...REACT, ...TYPED],
     starter: {
-      // The two options that create-next-app turns on.
-      "next.config.ts": "export default { cacheComponents: true, partialPrefetching: true };",
       "app/layout.tsx": `export default ({ children }: { children: React.ReactNode }) => (
   <html lang="en"><body>{children}</body></html>
 );`,
@@ -96,6 +98,7 @@ export default () => <p><To slug="${NONE}" /> <To slug="${LATE}" /></p>;`,
         compilerOptions: { ...IN_BROWSER, types: ["node"], paths: { "@/*": ["./*"] } },
       }),
     },
+    home: "li",
     links: "/links",
     types: "next typegen && tsc",
     dev: "next dev",
@@ -103,7 +106,8 @@ export default () => <p><To slug="${NONE}" /> <To slug="${LATE}" /></p>;`,
     build: ["rm -rf .next && next build", ".next"],
     start: "next start",
     says: { none: "This page could not be found.", failed: "This page couldn’t load" },
-    keeps: ["x-nextjs-cache", "HIT"],
+    waits: "Loading…",
+    keeps: { "x-nextjs-cache": "HIT", "cache-control": "s-maxage=86400" },
   },
   nuxt: {
     title: "Nuxt",

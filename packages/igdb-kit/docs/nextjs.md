@@ -50,7 +50,19 @@ export async function getGame(slug: string) {
 
 The slug is the end of the game's address on igdb.com, such as `the-witcher-3-wild-hunt`.
 
-`"use cache"` works with `cacheComponents: true` in `next.config.ts`, which `create-next-app` writes. An older app without it leaves out `"use cache"` and `cacheLife("days")`, and exports one line from the page below:
+`"use cache"` needs two options, which `create-next-app` writes:
+
+```ts
+// next.config.ts
+import type { NextConfig } from "next";
+
+export default {
+  cacheComponents: true,
+  partialPrefetching: true, // without it, the answer is kept, but not the page
+} satisfies NextConfig;
+```
+
+An older app without them leaves out `"use cache"` and `cacheLife("days")`, and exports one line from the page below:
 
 ```ts
 export const revalidate = 86400; // in seconds, a day
@@ -99,11 +111,11 @@ export default function Loading() {
 
 The build asks IGDB for the game that `generateStaticParams` names, and stops if IGDB fails. That line also makes Next.js keep the page of every other game, from its first visit. Without it, `"use cache"` keeps the answer alone, in the memory of one server: on a serverless host such as Vercel, it is soon gone.
 
-`loading.tsx` shows at that first visit, while IGDB is asked. With `cacheComponents`, the status is sent with it: a game that does not exist answers 200 that time, with `noindex`, then 404.
+With `cacheComponents`, the first visitor sees `loading.tsx` at once, while IGDB is asked. The status is already sent by then: a game that does not exist answers 200 that time, with `noindex`, then 404.
 
 `unoptimized` keeps IGDB's file, which is already at the right size: Next.js does not resize it again, and `next.config.ts` needs no image domain. `loading="eager"` asks for the cover at once, as it is at the top of the page.
 
-To show more, add fields to the `select()` of `lib/games.ts`, and call the functions of [A game page](display.md) in the page.
+To show more, add fields to the `select()` of `lib/games.ts`, and call the functions of [A game page](display.md) in the page. If it reads the visitor's language from `headers()`, Next.js makes it again at each visit: `"use cache"` still keeps the answer, and an older app adds `.cache()` to the query.
 
 ## An answer that must be fresh
 
