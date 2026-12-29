@@ -28,6 +28,7 @@ import {
   markOfApp,
   NONE,
   type Ran,
+  textOf,
   written,
 } from "./frameworks/apps.ts";
 import { HOOK, kitFrom, openRelay, settings } from "./relay.ts";
@@ -49,7 +50,6 @@ const recorded = (): Promise<Record<string, Ran>> =>
   Bun.file(RECORD)
     .json()
     .catch(() => ({}));
-const md = await guideText("frameworks");
 const names = process.argv.slice(2);
 const unknown = names.find((name) => !APPS[name]);
 if (unknown) throw new Error(`No app is named ${unknown}: ${Object.keys(APPS).join(", ")}`);
@@ -81,6 +81,7 @@ const known = (dir: string): Env => ({
   TMPDIR: at,
   PORT: `${PORT}`,
   CI: "1",
+  NEXT_TELEMETRY_DISABLED: "1",
   NUXT_TELEMETRY_DISABLED: "1",
   ASTRO_TELEMETRY_DISABLED: "1",
   WRANGLER_SEND_METRICS: "false",
@@ -122,14 +123,7 @@ async function open(url: string) {
 }
 
 /** Starts an app, visits it, then stops all that it started. `key` is the one it is to ask with. */
-async function visit(
-  { inBrowser }: App,
-  dir: string,
-  command: string,
-  env: Env,
-  key: typeof HERE,
-  port = PORT,
-) {
+async function visit({ says }: App, dir: string, command: string, env: Env, key: typeof HERE, port = PORT) {
   const site = `http://localhost:${port}`;
   const to = (slug: string) => `${site}/games/${slug}`;
   const up = () =>
@@ -139,6 +133,8 @@ async function visit(
       () => false,
     );
   if (await up()) throw new Error(`Something else answers at ${site}`);
+  // Before the first visit, which is the one of `up()`: a home that asks IGDB takes its token there.
+  relay.reset();
   const { child, said } = start(dir, command, { ...known(dir), ...env });
   try {
     const until = Date.now() + 60_000;
@@ -146,7 +142,6 @@ async function visit(
       if (child.exitCode !== null || Date.now() > until) throw new Error("It does not start");
       await Bun.sleep(200);
     }
-    relay.reset();
     const game = await open(to(GAME.slug));
     await game.page.getByText(GAME.name).first().waitFor();
     const cover = game.json
@@ -160,9 +155,10 @@ async function visit(
     if (`${[...relay.ids]} ${[...relay.secrets]}` !== `${key.id} ${key.secret}`)
       throw new Error(`Its key is not the one of ${key.id}`);
 
-    // Without a game, a page made on the server is read by its status, and one made in the browser by its text.
+    // Without a game, a page that waits for IGDB is read by its status, and the others by their text.
     const status = async (slug: string) => (await fetch(to(slug))).status;
-    const says = async (slug: string, text: string) => (await open(to(slug))).page.getByText(text).waitFor();
+    const reads = async (slug: string, text: string) =>
+      (await open(to(slug))).page.getByText(text).first().waitFor();
     /** From a link of its home, where the browser makes the next page: that page shows the error. */
     const follow = async (slug: string, error: RegExp) => {
       const { page } = await open(site);
@@ -174,7 +170,7 @@ async function visit(
       await page.getByText(error).first().waitFor();
       if (!(await page.evaluate(() => "same" in window))) throw new Error("The link loads its page anew");
     };
-    if (inBrowser) await says(NONE, inBrowser.none);
+    if (says) await reads(NONE, says.none);
     else if ((await status(NONE)) !== 404) throw new Error("No 404 for a game that does not exist");
     await follow(NONE, /404/);
 
@@ -184,7 +180,7 @@ async function visit(
     if (relay.seen.length > before) throw new Error("It asks IGDB again for the same game");
 
     const read = async (slug: string) => {
-      if (inBrowser) return (await open(to(slug))).page.locator("h1").textContent();
+      if (says) return (await open(to(slug))).page.locator("h1").textContent();
       const res = await fetch(to(slug));
       if (!res.ok) throw new Error(`Ten at once: ${res.status} for ${slug}`);
       // Its name alone: a page holds its own address too.
@@ -199,7 +195,7 @@ async function visit(
 
     // An IGDB that fails is no game that does not exist.
     relay.refuses = true;
-    if (inBrowser) await says(LATE, inBrowser.failed);
+    if (says) await reads(LATE, says.failed);
     else if ([200, 404].includes(await status(LATE))) throw new Error("A failure of IGDB is not told as one");
     await follow(LATE, /403|500|error/i);
   } catch (error) {
@@ -216,12 +212,16 @@ const kit = PACKAGES["igdb-kit"]?.version;
 for (const [name, app] of Object.entries(APPS)) {
   if (names.length && !names.includes(name)) continue;
   const dir = path.join(at, name);
-  const { ".env": env = "", ...files } = filesOf(md, app);
+  const md = await textOf(app);
+  const files = filesOf(md, app);
+  /** Where the reader keeps the key: `.env`, or `.env.local`. */
+  const own = Object.keys(files).find((file) => file.startsWith(".env")) ?? ".env";
+  const env = files[own] ?? "";
   const whole = {
     "package.json": '{ "private": true, "type": "module" }',
-    ".env": keyed(env, HERE.id, HERE.secret),
     ...app.starter,
     ...files,
+    [own]: keyed(env, HERE.id, HERE.secret),
   };
   for (const [file, text] of Object.entries(whole)) {
     mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
@@ -235,7 +235,7 @@ for (const [name, app] of Object.entries(APPS)) {
   if (version("igdb-kit") !== kit)
     throw new Error(`${from} is ${version("igdb-kit")}: scripts/compared/packages.ts says ${kit}`);
   await run(dir, app.types, known(dir));
-  await visit(app, dir, app.dev, {}, HERE, app.inBrowser?.port);
+  await visit(app, dir, app.dev, {}, HERE, app.port);
   if (app.build) {
     const [command, folder] = app.build;
     await run(dir, command, known(dir));
@@ -246,7 +246,7 @@ for (const [name, app] of Object.entries(APPS)) {
     if (leak || !built.length)
       throw new Error(`${name}: ${leak ? `${leak} holds the secret` : "nothing is built"}`);
   }
-  rmSync(path.join(dir, ".env"));
+  rmSync(path.join(dir, own));
   const lines = keyed(env, HOST.id, HOST.secret).trim().split("\n");
   await visit(app, dir, app.start, Object.fromEntries(lines.map((line) => line.split("="))), HOST);
 

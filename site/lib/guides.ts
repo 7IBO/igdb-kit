@@ -12,25 +12,15 @@ export const packageFile = (name: string) => readFile(`${PKG}/${name}`, "utf8");
 
 /** By what a reader came to do. A new guide takes its place here: lib/seo.test.ts asks for it. */
 const GROUPS = [
-  {
-    label: "Start",
-    slugs: [
-      "getting-started",
-      "compared",
-      "typescript",
-      "nextjs",
-      "frameworks",
-      "raw-api",
-      "apicalypse",
-      "mcp",
-    ],
-  },
+  { label: "Start", slugs: ["getting-started", "compared", "migrating", "mcp"] },
+  { label: "In your app", slugs: ["nextjs", "frameworks", "typescript"] },
   {
     label: "Build",
     slugs: ["display", "finding-games", "playstation", "releases", "popularity", "languages"],
   },
   { label: "Data", slugs: ["queries", "linked-data", "local-copy"] },
-  { label: "Run", slugs: ["client", "production", "migrating", "conventions"] },
+  { label: "Run", slugs: ["client", "production", "conventions"] },
+  { label: "IGDB's API", slugs: ["raw-api", "apicalypse"] },
 ];
 export const guideOrder = GROUPS.flatMap((g) => g.slugs);
 

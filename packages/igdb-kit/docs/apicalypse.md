@@ -91,5 +91,5 @@ igdb-kit does it by itself: [queries started together](client.md#send-queries-to
 
 ## Next
 
-- [The raw API](raw-api.md): a key, a token, a first request, then queries ready to copy.
-- [Queries](queries.md): the same in full with igdb-kit.
+- [The raw API](raw-api.md): a key, a token, a first request, then queries ready to copy
+- [Queries](queries.md): the same in full with igdb-kit

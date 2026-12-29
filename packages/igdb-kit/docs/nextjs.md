@@ -33,23 +33,18 @@ Import this one everywhere: it holds the token and the rate limit. On [Cloudflar
 
 ```ts
 // lib/games.ts
-import { companyFields, releaseDateFields } from "igdb-kit/game";
+import { imageUrl } from "igdb-kit";
 import { cacheLife } from "next/cache";
 import { igdb } from "./igdb";
 
 export async function getGame(slug: string) {
   "use cache";
   cacheLife("days");
-  return igdb.games
-    .select(
-      "name",
-      "summary",
-      "cover.image_id",
-      ...companyFields(),
-      ...releaseDateFields(),
-    )
+  const game = await igdb.games
+    .select("name", "summary", "cover.image_id")
     .where((g) => g.slug.eq(slug))
     .first();
+  return game && { ...game, cover: imageUrl(game.cover?.image_id, "cover_big") };
 }
 ```
 
@@ -66,8 +61,6 @@ export const generateStaticParams = () => []; // each page is rendered at its fi
 
 ```tsx
 // app/games/[slug]/page.tsx
-import { imageUrl } from "igdb-kit";
-import { companies, formatReleaseDate, releaseDate } from "igdb-kit/game";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getGame } from "@/lib/games";
@@ -77,14 +70,19 @@ export default async function Page({ params }: PageProps<"/games/[slug]">) {
   const game = await getGame(slug);
   if (!game) notFound();
 
-  const cover = imageUrl(game.cover?.image_id, "cover_big");
-  const release = releaseDate(game, { locale: "en-US" });
   return (
     <main>
-      {cover && <Image src={cover} alt="" width={264} height={352} unoptimized />}
+      {game.cover && (
+        <Image
+          src={game.cover}
+          alt=""
+          width={264}
+          height={352}
+          loading="eager"
+          unoptimized
+        />
+      )}
       <h1>{game.name}</h1>
-      <p>{companies(game).developers.map((studio) => studio.name).join(", ")}</p>
-      {release && <p>{formatReleaseDate(release, { locale: "en-US" })}</p>}
       <p>{game.summary}</p>
     </main>
   );
@@ -98,7 +96,7 @@ export default function Loading() {
 }
 ```
 
-`unoptimized` keeps IGDB's file, which is already at the right size: Next.js does not resize it again, and `next.config.ts` needs no image domain.
+`unoptimized` keeps IGDB's file, which is already at the right size: Next.js does not resize it again, and `next.config.ts` needs no image domain. `loading="eager"` asks for the cover at once, as it is at the top of the page.
 
 ## An answer that must be fresh
 

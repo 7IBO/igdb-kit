@@ -1,9 +1,10 @@
 # Frameworks
 
-The query is the same in every framework. What changes is where the key is read, and which file asks IGDB. Start from your framework's own starter, or from an empty folder with Hono and Express, and add the files below. Each app was run with them, in development and once built, on 27 December 2026. [Next.js](nextjs.md) has a guide of its own.
+The query is the same in every framework. What changes is where the key is read, and which file asks IGDB. Next.js has a guide of its own. For the others, add the files below to the framework's starter, or to an empty folder with Hono and Express. Each app was run, in development and once built, on 27 December 2026.
 
 | Framework | Key read from | IGDB asked in |
 |---|---|---|
+| [Next.js](nextjs.md) 16.5 | `process.env` | the page, a server component |
 | [Nuxt](#nuxt) 4.7 | `process.env` | a route of `server/api` |
 | [SvelteKit](#sveltekit) 3.7 | `$app/env/private` | `load`, in `+page.server.ts` |
 | [Astro](#astro) 7.5 | `astro:env/server` | the page |

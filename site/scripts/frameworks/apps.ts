@@ -1,13 +1,16 @@
-// The apps of the page "Frameworks": which of its codes each one takes, what
-// the framework's own starter puts around them, and how it runs. A command
-// finds the programs that the app installed.
+// The apps of the page "Frameworks": which codes each one takes, of that page
+// or of a guide of its own, what the framework's own starter puts around them,
+// and how it runs. A command finds the programs that the app installed.
 import { fileOf } from "../../lib/code-block.ts";
+import { guideText } from "../../lib/guides.ts";
 import { markOf } from "../compared/packages.ts";
 import { dayOf } from "../compared/tables.ts";
 
 export type App = {
   /** Its part of the page. */
   title: string;
+  /** The guide that holds all its files, when it has one of its own. */
+  guide?: string;
   /** Where "The same file everywhere" goes. */
   kit: string;
   /** What is installed beside igdb-kit. The page says the version of the first, unless it is no framework. */
@@ -22,8 +25,10 @@ export type App = {
   build?: [command: string, folder: string];
   /** As online, where the host gives the key and there is no `.env`. */
   start: string;
-  /** Its pages are made in the browser, at this port in development: they say themselves what went wrong. */
-  inBrowser?: { port: number; none: string; failed: string };
+  /** Its page is sent before IGDB has answered, with the status of a page that is found: it says itself what went wrong. */
+  says?: { none: string; failed: string };
+  /** Where its pages are in development, when the browser makes them. */
+  port?: number;
 };
 
 /** A slug that no game has, and one that is asked for once IGDB fails. */
@@ -66,6 +71,30 @@ const SERVER = {
 };
 
 export const APPS: Record<string, App> = {
+  nextjs: {
+    title: "Next.js",
+    guide: "nextjs",
+    kit: "lib/igdb.ts",
+    packages: ["next", ...REACT, ...TYPED],
+    starter: {
+      // The two options that create-next-app turns on.
+      "next.config.ts": "export default { cacheComponents: true, partialPrefetching: true };",
+      "app/layout.tsx": `export default ({ children }: { children: React.ReactNode }) => (
+  <html lang="en"><body>{children}</body></html>
+);`,
+      "tsconfig.json": json({
+        include: ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
+        exclude: ["node_modules"],
+        compilerOptions: { ...IN_BROWSER, types: ["node"], paths: { "@/*": ["./*"] } },
+      }),
+    },
+    types: "next typegen && tsc",
+    dev: "next dev",
+    // What it wrote in development stays on the reader's computer.
+    build: ["rm -rf .next && next build", ".next"],
+    start: "next start",
+    says: { none: "This page could not be found.", failed: "This page couldn’t load" },
+  },
   nuxt: {
     title: "Nuxt",
     kit: "server/utils/igdb.ts",
@@ -245,26 +274,32 @@ await startWorker({
     dev: "node --env-file=.env server.ts & vite",
     build: ["vite build", "dist"],
     start: "node server.ts",
-    inBrowser: { port: 5173, none: "No game has this name.", failed: "The game could not be loaded." },
+    says: { none: "No game has this name.", failed: "The game could not be loaded." },
+    port: 5173,
   },
 };
 
-/** The files of a part of the page, by their path. */
-function partOf(md: string, title: string): Record<string, string> {
-  const part = md.split(/^## /m).find((text) => text.startsWith(`${title}\n`)) ?? "";
-  const files = [...part.matchAll(/^```\w+\n([\s\S]*?)^```$/gm)].flatMap(
-    ([, text = ""]) => fileOf(text) ?? [],
+/** The files of a text, by their path. */
+function filesIn(text: string): Record<string, string> {
+  const files = [...text.matchAll(/^```\w+\n([\s\S]*?)^```$/gm)].flatMap(
+    ([, code = ""]) => fileOf(code) ?? [],
   );
   return Object.fromEntries(files.map(({ file, code }) => [file, code]));
 }
+/** The files of a part of the page. */
+const partOf = (md: string, title: string) =>
+  filesIn(md.split(/^## /m).find((text) => text.startsWith(`${title}\n`)) ?? "");
 /** What the page gives to every framework: the names of the key in `.env`, and the file for IGDB. */
 export function commonOf(md: string) {
   const { ".env": env = "", "igdb.ts": kit = "" } = partOf(md, "The same file everywhere");
   return { env, kit };
 }
 
-/** The files that a reader of the page writes. A framework gives that for IGDB whole, or its first lines alone. */
-export function filesOf(md: string, { title, kit }: App): Record<string, string> {
+/** The guide that a reader of an app has open. */
+export const textOf = ({ guide = "frameworks" }: App) => guideText(guide);
+/** The files that this reader writes. A framework gives that for IGDB whole, or its first lines alone. */
+export function filesOf(md: string, { title, kit, guide }: App): Record<string, string> {
+  if (guide) return filesIn(md);
   const own = partOf(md, title);
   const common = commonOf(md);
   const asks = common.kit.indexOf("export async function");
@@ -272,7 +307,7 @@ export function filesOf(md: string, { title, kit }: App): Record<string, string>
   const whole = start.includes("getGame(");
   return { ".env": common.env, ...own, [kit]: whole ? start : start + common.kit.slice(asks) };
 }
-/** The page's `.env`, with a key in the place of its `…`. */
+/** A guide's `.env`, with a key in the place of its `…`. */
 export const keyed = (env: string, id: string, secret: string) => env.replace("…", id).replace("…", secret);
 
 /** What data/frameworks.json keeps of an app: the day it ran, on which versions, and what it was. */
@@ -292,7 +327,7 @@ export function written(md: string, ran: Record<string, Ran>) {
   for (const [name, { version }] of Object.entries(ran)) {
     const { title, unversioned } = APPS[name] as App;
     if (unversioned) continue;
-    const row = new RegExp(`^(\\| \\[${title}\\]\\(#[\\w-]+\\)) \\d+\\.\\d+ `, "m");
+    const row = new RegExp(`^(\\| \\[${title}\\]\\([#\\w.-]+\\)) \\d+\\.\\d+ `, "m");
     write(row, `$1 ${version.split(".", 2).join(".")} `);
   }
   return page;

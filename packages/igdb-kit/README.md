@@ -114,12 +114,11 @@ On the web at [igdb-kit.7ibo.dev](https://igdb-kit.7ibo.dev), for the version on
 |---|---|
 | [Getting started](https://igdb-kit.7ibo.dev) | Install, the first query and its answer, and where to go next |
 | [igdb-kit, fetch and the other clients](https://igdb-kit.7ibo.dev/guides/compared) | The same needs with igdb-kit, `fetch` and IGDB's own client, run on IGDB and counted; the other packages, and when `fetch` is enough |
-| [TypeScript](https://igdb-kit.7ibo.dev/guides/typescript) | The type of an answer, and thirteen mistakes with what your editor says and what IGDB answers |
+| [Moving to igdb-kit](https://igdb-kit.7ibo.dev/guides/migrating) | From fetch, igdb-api-node or apicalypse, one query at a time; steps for an AI assistant doing the move |
+| [With an AI](https://igdb-kit.7ibo.dev/guides/mcp) | A line for `AGENTS.md`, the docs in Markdown, and `npx igdb-kit mcp`, IGDB's data for an assistant |
 | [Next.js](https://igdb-kit.7ibo.dev/guides/nextjs) | A page for each game: the key, one client, a cache of a day, the cover |
 | [Frameworks](https://igdb-kit.7ibo.dev/guides/frameworks) | A page for a game in Nuxt, SvelteKit, Astro, React Router, Hono, Express, Cloudflare Workers and React with Vite: where the key goes, and the file that asks |
-| [The raw API](https://igdb-kit.7ibo.dev/guides/raw-api) | IGDB without igdb-kit, in any language: key, token, queries, images, limits and errors, with curl and Python |
-| [Apicalypse](https://igdb-kit.7ibo.dev/guides/apicalypse) | The language of IGDB's queries: its parts and its filters, beside igdb-kit's |
-| [With an AI](https://igdb-kit.7ibo.dev/guides/mcp) | A line for `AGENTS.md`, the docs in Markdown, and `npx igdb-kit mcp`, IGDB's data for an assistant |
+| [TypeScript](https://igdb-kit.7ibo.dev/guides/typescript) | The type of an answer, and thirteen mistakes with what your editor says and what IGDB answers |
 | [A game page](https://igdb-kit.7ibo.dev/guides/display) | One query and the functions of `igdb-kit/game`: the date, studios, stores, score, images and logo to show |
 | [Finding games](https://igdb-kit.7ibo.dev/guides/finding-games) | A search box with `searchAll()`, ids from a store with `findByExternalIds()`, a title alone with `match()` |
 | [PlayStation ids](https://igdb-kit.7ibo.dev/guides/playstation) | From a concept or a title id (PPSA, CUSA) to the game |
@@ -131,8 +130,9 @@ On the web at [igdb-kit.7ibo.dev](https://igdb-kit.7ibo.dev), for the version on
 | [Local copy](https://igdb-kit.7ibo.dev/guides/local-copy) | `sync()`, webhooks, `removed()`, `igdb-kit/schema` |
 | [Limits, errors and cache](https://igdb-kit.7ibo.dev/guides/client) | What IGDB allows and how igdb-kit keeps to it, `batch()`, `cache()`, each error and its cause |
 | [In production](https://igdb-kit.7ibo.dev/guides/production) | Several servers with Redis, serverless functions, a proxy for the browser, logs and alerts |
-| [Moving to igdb-kit](https://igdb-kit.7ibo.dev/guides/migrating) | From fetch, igdb-api-node or apicalypse, one query at a time; steps for an AI assistant doing the move |
 | [Conventions](https://igdb-kit.7ibo.dev/guides/conventions) | The naming, laziness, options, dates and missing values rules the whole API follows |
+| [The raw API](https://igdb-kit.7ibo.dev/guides/raw-api) | IGDB without igdb-kit, in any language: key, token, queries, images, limits and errors, with curl and Python |
+| [Apicalypse](https://igdb-kit.7ibo.dev/guides/apicalypse) | The language of IGDB's queries: its parts and its filters, beside igdb-kit's |
 | [API reference](https://igdb-kit.7ibo.dev/reference) | All 91 endpoints, each with its fields, their types and queries to run in the page |
 | [Enums](https://igdb-kit.7ibo.dev/reference/enums) | The enums igdb-kit has for IGDB's fixed values, such as `Platform` or `Genre`, each leading to its values and their ids |
 | [Functions](https://igdb-kit.7ibo.dev/functions) | Every function in a line, by what it is for |
