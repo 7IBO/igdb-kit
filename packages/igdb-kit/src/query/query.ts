@@ -33,6 +33,7 @@ import type { ExcludePath, ExcludeResult, FieldPath, ScalarKeys, SelectResult } 
 import {
   type Condition,
   isCondition,
+  LARGEST_NUMBER,
   type NameLookup,
   throwIfRemoved,
   type WhereRoot,
@@ -43,8 +44,6 @@ import {
 export const MAX_LIMIT = 500;
 /** IGDB rejects request bodies above 32,000 bytes (413), although its message says 32KB. */
 export const MAX_BODY_BYTES = 32_000;
-/** The largest number IGDB compares an `id` with. In a list, it accepts any. */
-const LARGEST_NUMBER = 2_147_483_647;
 
 /**
  * @internal A page failed for its size: IGDB refuses its response, above 10 MB (413), or takes too

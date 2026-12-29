@@ -25,6 +25,9 @@ import { type ReleaseFilter, releaseFilterParts } from "./release-filter";
 import { NOT_RELEASED_STATUSES } from "./release-period";
 import type { TimestampKeys } from "./types";
 
+/** @internal The largest number that IGDB compares a field with. In a list of ids, it accepts any. */
+export const LARGEST_NUMBER = 2_147_483_647;
+
 type Scalar = string | number | boolean;
 type Value = Scalar | Date;
 
@@ -439,6 +442,9 @@ function checked(path: string, field: Field) {
       throw new QueryError(
         `${path}.${op}() takes ${takes}${of}, got ${shown(value)}${instead(path, field, op, value)}`,
       );
+    // Past 32 bits, a number in a list of tags is a 500, as when IGDB is down.
+    if (field.several && field.kind === "number" && Math.abs(Number(value)) > LARGEST_NUMBER)
+      throw new QueryError(`${path} holds numbers up to ${LARGEST_NUMBER}, got ${value}`);
     return whole(path, value as Value);
   };
   const one = (op: string, value: Value) => check(op, value, single) as Value;
