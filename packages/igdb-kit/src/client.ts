@@ -354,6 +354,7 @@ export function makeClient(
     ttlMs: number,
     signal: AbortSignal | undefined,
     send: () => Promise<RawResponse>,
+    read = (response: RawResponse) => response,
   ): Promise<RawResponse> => {
     if (ttlMs <= 0) return send();
     cache ??= memoryCache();
@@ -373,7 +374,7 @@ export function makeClient(
         blocks: blocksOf(path, body),
         cached: true,
       });
-      return response;
+      return read(response);
     }
     const sent = await send();
     if (!isAnswer(path, sent.data)) return sent;
@@ -398,16 +399,15 @@ export function makeClient(
         if (sent.kind === "list") asAsked(response.data, sent.fields);
         return response;
       };
-      // Before the cache, which `igdbProxy` and the MCP server read as it is, and after it: an older
-      // igdb-kit wrote the answers there as they came.
-      return asked(
-        await cached(
-          sent.path,
-          sent.body,
-          sent.cacheTtlMs ?? options.cacheTtlMs ?? 0,
-          runOptions?.signal,
-          async () => asked(await batcher.run(sent, runOptions)),
-        ),
+      // On its way to the cache, which `igdbProxy` and the MCP server read as it is. On its way back too:
+      // they write there what IGDB answered, as an older igdb-kit did.
+      return cached(
+        sent.path,
+        sent.body,
+        sent.cacheTtlMs ?? options.cacheTtlMs ?? 0,
+        runOptions?.signal,
+        async () => asked(await batcher.run(sent, runOptions)),
+        asked,
       );
     },
     pageSize: (endpoint, fields) => {

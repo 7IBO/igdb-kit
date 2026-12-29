@@ -126,6 +126,7 @@ describe("a relation asked for as ids", () => {
     ];
     const { igdb } = igdbOf((body) => (body.includes("raw") ? [BESIDE] : odd));
     expect<unknown>(await igdb.games.select("*")).toEqual(odd);
+    expect<unknown>(await igdb.games.select("cover.url")).toEqual(odd);
     expect(await igdb.raw<unknown>("games", "raw")).toEqual([BESIDE]);
   });
 });
