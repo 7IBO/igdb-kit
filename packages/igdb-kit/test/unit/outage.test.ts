@@ -155,6 +155,7 @@ describe("when IGDB is up but too slow for a page", () => {
 
   test("one row is waited for 5 seconds at most once the retry budget is spent", async () => {
     const timeout = spyOn(AbortSignal, "timeout");
+    const clock = spyOn(Date, "now").mockReturnValue(Date.now());
     for (const [retryTimeoutMs, attemptTimeoutMs, wait] of [
       [30_000, 45_000, 45_000],
       [0, 45_000, 5_000],
@@ -173,6 +174,30 @@ describe("when IGDB is up but too slow for a page", () => {
       ]);
     }
     timeout.mockRestore();
+    clock.mockRestore();
+  });
+
+  test("a page that times out long past the budget leaves one row its 5 seconds", async () => {
+    let now = Date.now();
+    const clock = spyOn(Date, "now").mockImplementation(() => now);
+    const soon = AbortSignal.timeout.bind(AbortSignal);
+    const timeout = spyOn(AbortSignal, "timeout").mockImplementation(() => soon(1));
+    let tries = 0;
+    const mock = games((call) => {
+      if (tries++ === 0) return new Response("", { status: 503 });
+      now += 45_000;
+      return noAnswer(call);
+    });
+    try {
+      const igdb = testClient(mock.fetch, { retryTimeoutMs: 30_000 });
+      expect(await igdb.games.findByIds(range(1, 200))).toHaveLength(200);
+      // The token, the page twice, one row, then the page in halves.
+      const waits = timeout.mock.calls.map(([ms]) => ms);
+      expect(waits).toEqual([10_000, 45_000, 45_000, 5_000, 45_000, 45_000]);
+    } finally {
+      timeout.mockRestore();
+      clock.mockRestore();
+    }
   });
 
   test("the request for one row is reported as such", async () => {
@@ -486,11 +511,14 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
   });
 
   /** A wrong query and seven good ones, sent together to an IGDB that gives these answers for one row. */
-  const together = async (...rowAnswers: (() => Response)[]) => {
+  const together = async (
+    rowAnswers: (() => Response)[] = [],
+    heavy?: (call: Call) => Response | undefined,
+  ) => {
     const mock = mockFetch((call) => {
       if (isProbe(call)) return (rowAnswers.shift() ?? oneRow)();
       return call.body.includes('("167")') ? failed() : Response.json(idsIn(call).map((id) => ({ id })));
-    });
+    }, heavy);
     const igdb = testClient(mock.fetch, { batchWindowMs: 400, retryTimeoutMs });
     let left = 0;
     const [error, ...rows] = await Promise.all([
@@ -519,9 +547,17 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
   test("one row that fails delays the cut of a batch, and loses none of its good queries", async () => {
     const down = () => Response.json({ message: "Service Unavailable" }, { status: 503 });
     for (const fails of [failed, down]) {
-      const { blocks } = await together(fails);
+      const { blocks } = await together([fails]);
       expect(blocks).toEqual([8, 8, 8, 8, 8, 4, 2, 1, 1, 1, 1, 1, 1]);
     }
+  });
+
+  test("a half that is then too heavy still knows that IGDB fails on it: its own are cut at once", async () => {
+    const heavy = ({ body }: Call) =>
+      body.includes('("167")') && body.split("\n").length === 4
+        ? apicalypseError(413, "Payload Too Large", "Response exceeds 10MB limit.")
+        : undefined;
+    expect((await together([], heavy)).blocks).toEqual([8, 8, 8, 4, 2, 1, 1, 1, 1, 1, 1]);
   });
 
   test("a batch makes none of its queries wait for the one whose table is down", async () => {

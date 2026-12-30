@@ -259,6 +259,18 @@ test("a query of a visitor that IGDB refuses is their answer, and nobody else is
   status = 400;
   const no = await send(query(["7"], "genres", "any"));
   expect([no.status, await no.json()]).toMatchObject([200, { error: { name: "QueryError", status: 400 } }]);
+  // IGDB's firewall refuses it with the 403 of a refused key: the page would say that the docs key is lost.
+  status = 200;
+  const answers = network.getMockImplementation() as typeof fetch;
+  network.mockImplementation((async (url: string, init?: RequestInit) =>
+    `${init?.body}`.includes("<svg>")
+      ? Response.json({ message: "Forbidden" }, { status: 403 })
+      : answers(url, init)) as typeof fetch);
+  const attack = await send(query(["<svg>"], "name", "contains"));
+  expect([attack.status, await attack.json()]).toMatchObject([
+    200,
+    { error: { name: "QueryError", status: 403, query: true, message: expect.stringMatching(/firewall/) } },
+  ]);
   expect(log.mock.calls).toEqual([]);
   log.mockRestore();
 });

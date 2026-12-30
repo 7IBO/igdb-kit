@@ -17,13 +17,14 @@ const files: { [K in keyof Parts]: PartFile<Parts[K]> } = {
   removed: new PartFile(() => import("./query/removed")),
   searchAll: new PartFile(() => import("./query/search-all")),
   sync: new PartFile(() => import("./query/sync")),
+  webhooks: new PartFile(() => import("./webhooks/api")),
 };
 
 /**
  * Creates the client of a page: the one of `igdb-kit` with `proxyUrl`, which starts with less code.
- * The code of most methods that send several requests (`match()`, `searchAll()`, `popular()`…), and of
- * the names in a filter (`developedBy("FromSoftware")`), comes at the first call. When it cannot be
- * downloaded, that call throws a `NetworkError`.
+ * The code of most methods that send several requests (`match()`, `searchAll()`, `popular()`…), of the
+ * names in a filter (`developedBy("FromSoftware")`) and of `webhooks` comes at the first call. When it
+ * cannot be downloaded, that call throws a `NetworkError`.
  *
  * ```ts
  * import { createIGDB } from "igdb-kit/browser";
