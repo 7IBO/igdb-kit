@@ -1,0 +1,53 @@
+# A throwaway: what a job cut by its time limit gives to the jobs that need it.
+# On its own branch, never merged.
+name: Probe
+on:
+  push:
+    branches: [thibaultfayardpro/thi-3140-cut-job]
+permissions: {}
+jobs:
+  cut:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: sleep 200
+  left-out:
+    runs-on: ubuntu-latest
+    if: ${{ false }}
+    timeout-minutes: 1
+    steps:
+      - run: echo never
+  plain:
+    needs: cut
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: echo ran
+  not-cancelled:
+    needs: cut
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: echo "cut gave ${{ needs.cut.result }}"
+  named-results:
+    needs: cut
+    if: ${{ !cancelled() && (needs.cut.result == 'success' || needs.cut.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: echo ran
+  no-status-function:
+    needs: left-out
+    if: ${{ needs.left-out.result == 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: echo ran
+  with-status-function:
+    needs: left-out
+    if: ${{ !cancelled() && needs.left-out.result == 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: echo ran
