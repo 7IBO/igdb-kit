@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { glide } from "@/lib/motion";
 import { type Answer, ask, Failure, traceOf } from "@/lib/relay";
-import { plural, requests } from "@/lib/summary";
+import { opensOn, plural, requests } from "@/lib/summary";
 import { chosenWay } from "@/lib/way";
 import { Facts, Sheet } from "../breaks";
 import { KeyOffer } from "./answer-states";
@@ -66,8 +66,12 @@ function Out({ a, of, way }: { a: Answer; of?: string; way?: string }) {
     <>
       {el}
       {listed ? (
-        // The last one first, under the names of them all.
-        <SentList sent={a.sent} open={open ?? a.sent.length - 1} onOpen={(i) => setOpen(i ?? -1)} />
+        // The one that says how it ended first, under the names of them all.
+        <SentList
+          sent={a.sent}
+          open={open ?? opensOn(a.sent, Boolean(a.error))}
+          onOpen={(i) => setOpen(i ?? -1)}
+        />
       ) : a.error && !alone ? (
         <div className="px-4 py-3 text-destructive">{wrong(a)}</div>
       ) : (

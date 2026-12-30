@@ -35,19 +35,20 @@ const WORDS = new Set(
     disturbed do docs double-quoted due eacces eai_again econnrefused econnreset eisdir either
     element emfile empty end endpoint enoent enospc enotfound eperm epipe error escaped etimedout
     exceeded expected expecting expression extends extensible factory failed fetch field file files
-    filter find first for forbidden from function getaddrinfo got group handler has header headers
-    how igdb igdb-kit illegal imported in incompatible index initial initialization input instance
-    instantiated intermediate invalid invariant invoked is it iterable iterator its json key know
-    language left length like line literal load loaded locked look malformed many maximum may memory
-    method missing mix module must name new no non-whitespace not null number object of on once only
-    open operation operator option or order other out outside own package parse permission position
-    primitive promise promises properties property prototype proxy purpose query quotes range read
-    readablestream reading received receiver redefine reduce refused refuses regular rejected
-    request required reset response return returned route scope second sent serialize server set
-    setting should side size socket space specified stack starting state stream string structure
-    such supported surround symbol syntax tag target terminated test that the they this tier time
-    timed timeout to token too twitch type types undefined unexpected unknown unsupported
-    unterminated unusable url use used valid value variable was were with without write`.split(/\s+/),
+    filter find firewall first for forbidden from function gave getaddrinfo got group handler has
+    header headers how igdb igdb-kit illegal imported in incompatible index initial initialization
+    input instance instantiated intermediate invalid invariant invoked is it iterable iterator its
+    json key know language left length like line literal load loaded locked look malformed many
+    maximum may memory method missing mix module must name new no non-whitespace not null number
+    object of on once only open operation operator option or order other out outside own package
+    parse permission position primitive promise promises properties property prototype proxy purpose
+    query quotes range read readablestream reading received receiver redefine reduce refused refuses
+    regular rejected request required reset response return returned route row scope second sent
+    serialize server set setting should side size socket space specified stack starting state stream
+    string structure such supported surround symbol syntax tag target tell terminated test that the
+    then they this tier time timed timeout to token too twitch type types undefined unexpected
+    unknown unsupported unterminated unusable url use used valid value variable was were whether
+    with without write`.split(/\s+/),
 );
 
 /** A message without the words that no engine writes: any of those could be a visitor's. */

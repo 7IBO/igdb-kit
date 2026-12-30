@@ -110,7 +110,11 @@ test("a message keeps the words of an engine, and loses every other", () => {
       "Twitch refused the key (403, invalid client … it with …",
     ],
     ["Authentication failed on games: Authorization Failure", "Authentication failed on …"],
-    ["Forbidden on games/count: Forbidden", "Forbidden on …: Forbidden"],
+    [
+      "Forbidden on games: Forbidden. IGDB then gave no row to tell whether it refuses the key or the query",
+      "Forbidden on …: Forbidden. IGDB then gave no row to tell whether it refuses the key or the query",
+    ],
+    ["A firewall refuses this query: it takes texts", "A firewall refuses this query: it …"],
     ["", ""],
   ];
   for (const [message, kept] of reads) expect(inKnownWords(message)).toBe(kept);

@@ -36,3 +36,12 @@ export function answered(e: Exchange) {
   const more = e.total !== null && e.total > e.rows;
   return [more ? `${count(e.rows)} of ${plural(e.total as number, "row")}` : plural(e.rows, "row"), how];
 }
+
+/**
+ * The request whose answer IGDB's view opens on: the last. When the run ended in an error, the last one IGDB
+ * refused, since igdb-kit may then have asked for one row, to see whether the key still works.
+ */
+export function opensOn(sent: readonly Exchange[], failed: boolean): number {
+  const refused = failed ? sent.map((e) => e.status >= 400).lastIndexOf(true) : -1;
+  return refused < 0 ? sent.length - 1 : refused;
+}

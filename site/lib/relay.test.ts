@@ -47,6 +47,14 @@ test("a key Twitch refuses is said, whose ever it is", async () => {
   expect(await failure(error("AuthError"), true)).toEqual([expect.stringContaining("your key"), "key"]);
 });
 
+test("a query that IGDB refuses is an answer, and says nothing of the key", async () => {
+  const firewall = { name: "QueryError", message: "Why.", status: 403, query: true };
+  for (const own of [false, true])
+    expect(await failure({ ...error("QueryError"), error: firewall }, own)).toMatchObject({
+      error: firewall,
+    });
+});
+
 test("a query too heavy is offered lighter", async () => {
   expect(await failure(refused(504))).toEqual(["Why.", "lighter"]);
   expect(await failure(error("PayloadTooLargeError"))).toEqual([expect.stringContaining("10 MB"), "lighter"]);

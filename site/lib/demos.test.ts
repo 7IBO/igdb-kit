@@ -29,7 +29,7 @@ const NOT_RUN: [why: string, held: RegExp][] = [
   ["it reads a list to its end", /\biterate\(\)/],
   ["it builds the client", /createIGDB\(/],
   ["it takes an id, or a type, of the reader's", /findById\(id\)|raw<Game\[\]>/],
-  ["it shows an error", /catch \(error\)/],
+  ["it shows an error", /catch ?\(\(?error\)/],
   ["it shows a filter, and asks for nothing", /^igdb\.games\.where\([^\n]*;\nigdb\.games\.where\([^\n]*;\n$/],
   ["it shows what an address holds", /parseStoreUrl\(/],
 ];

@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
 import { absent, emptyReason, rowsSummary } from "@/lib/answer";
-import { requests } from "@/lib/summary";
+import { opensOn, requests } from "@/lib/summary";
 import { AnswerFoot } from "./answer-foot";
 import { useLinkCard } from "./answer-link";
 import { KeyOffer, KitErrorView, Missing, Skeleton } from "./answer-states";
@@ -23,7 +23,7 @@ export function ResponsePanel() {
   // The request whose answer the raw view shows, when igdb-kit sent several.
   const [open, setOpen] = useState<number | null>(null);
   const { res, at, failed, waits, place, hold } = useRun(panel, (r) => {
-    setOpen(r.sent.length - 1);
+    setOpen(opensOn(r.sent, Boolean(r.kitError)));
     setView("json");
   });
   const heavy = failed?.offer === "lighter";
@@ -44,9 +44,10 @@ export function ResponsePanel() {
     () => (res && !res.kitError && at.returns !== "count" ? absent(at, res.data, field) : []),
     [res, at, field],
   );
-  // How the shown answer went: igdb-kit's error in its view, the last
-  // request's status in the raw one (403 for a table of a paid tier).
-  const status = raw ? (sent.at(-1)?.status ?? 200) : kitErr ? (kitErr.status ?? 400) : 200;
+  // How the shown answer went: igdb-kit's error in its view, the status of
+  // the request that says it in the raw one (403 for a table of a paid tier).
+  const told = sent[opensOn(sent, Boolean(res?.kitError))];
+  const status = raw ? (told?.status ?? 200) : kitErr ? (kitErr.status ?? 400) : 200;
   // The answer stays on screen while the query runs again: emptied for the
   // 200 ms IGDB takes, the page jumps and the reader loses their place.
   const filling = busy && res !== null && !res.kitError;

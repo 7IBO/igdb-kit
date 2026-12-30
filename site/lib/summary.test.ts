@@ -4,7 +4,7 @@ import { memoryCache } from "../../packages/igdb-kit/src/index.ts";
 import { type Exchange, ExchangeMemo, replayingCache, trim } from "./exchanges";
 import { checkState } from "./query";
 import { fill, SAME_ROWS } from "./same-rows";
-import { answered, kb, requests } from "./summary";
+import { answered, kb, opensOn, requests } from "./summary";
 
 const call = (cached: boolean) => ({ cached });
 
@@ -42,6 +42,19 @@ test("a request's answer is said once: the total only when IGDB holds more", () 
   expect(answered({ ...e, grouped: true })).toEqual(["2 rows", "in the multiquery"]);
   expect(answered({ ...exchange({ count: 442 }), path: "games/count" })).toEqual(["count 442", "10 ms"]);
   expect(answered({ ...exchange(null), status: 403 })).toEqual(["403", "10 ms"]);
+});
+
+test("IGDB's view opens on the last request, or on the one IGDB refused when the run ended so", () => {
+  const [row, refused] = [exchange([{ id: 1 }]), { ...exchange({ message: "Forbidden" }), status: 403 }];
+  expect(opensOn([row, row], false)).toBe(1);
+  // igdb-kit then asked for one row: the key works.
+  expect(opensOn([refused, row], true)).toBe(0);
+  expect(opensOn([row, refused, refused, row], true)).toBe(2);
+  // A request that failed, then was sent again.
+  expect(opensOn([{ ...refused, status: 429 }, row], false)).toBe(1);
+  // No game has the name asked for: IGDB refused nothing.
+  expect(opensOn([row, row], true)).toBe(1);
+  expect(opensOn([], true)).toBe(-1);
 });
 
 const rows = (n: number) => Array.from({ length: n }, (_, id) => ({ id }));
