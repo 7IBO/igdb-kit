@@ -1,13 +1,15 @@
 // Keeps one GitHub release per version of each package in sync with its CHANGELOG.md: the release is
 // tagged `<name>@<version>` on the commit that set that version in package.json, and its notes are
-// made from the version's changelog section (release-notes.ts). Missing releases are created (oldest
-// first, so the newest stays "Latest") and edited notes are updated. Run by release.yml on each push to
-// main, once the publish job is done; needs GH_TOKEN and the full git history. `--dry-run` reads the
-// releases and prints what it would do, without changing any. A release that fails does not stop the
-// others.
+// made from the version's changelog section (release-notes.ts). Missing releases are created for the
+// versions that npm serves (oldest first, so the newest stays "Latest") and edited notes are updated.
+// Run by release.yml on each push to main, once the publish job is done; needs GH_TOKEN and the full git
+// history. PUBLISHED names the `<name>@<version>` that the run has just published, which npm is given
+// time to serve. `--dry-run` reads the releases and prints what it would do, without changing any. A
+// release that fails does not stop the others.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { askNpm, JUST_PUBLISHED_MS } from "./npm";
 import { lf, releasesOf } from "./release-notes";
 
 const dryRun = process.argv.includes("--dry-run");
@@ -82,9 +84,9 @@ for (const entry of readdirSync("packages")) {
   const manifest = readFileSync(join(dir, "package.json"), "utf8");
   if (JSON.parse(manifest).private) continue;
   const releases = releasesOf(manifest, readFileSync(changelogPath, "utf8"));
-  const latest = releases.filter((r) => !r.version.includes("-")).at(-1)?.version;
+  const newest = releases.findLastIndex((r) => existing.has(r.tag) && !r.version.includes("-"));
 
-  for (const { version, tag, title, body } of releases) {
+  for (const [index, { version, tag, title, body }] of releases.entries()) {
     const current = existing.get(tag);
     if (current !== undefined) {
       if (current.trim() === body) continue;
@@ -98,6 +100,19 @@ for (const entry of readdirSync("packages")) {
     const commit = commitOf(dir, version);
     if (!commit) {
       console.warn(`Skipping ${tag}: no commit sets version ${version} in ${dir}/package.json`);
+      continue;
+    }
+    const published = tag === process.env.PUBLISHED;
+    const answer = await askNpm(tag, published ? JUST_PUBLISHED_MS : 0);
+    if (answer === 404 && !published) {
+      const how = "If its publication failed, start that job again, before the next version.";
+      console.log(`::warning::${tag} has no release: npm does not have it. ${how}`);
+      continue;
+    }
+    if (answer !== 200) {
+      const minutes = JUST_PUBLISHED_MS / 60_000;
+      const what = published ? `has not served it for ${minutes} minutes` : "does not say whether it has it";
+      report(tag, commit, `npm ${what} (${answer}). Start this job again, not the whole run.`);
       continue;
     }
     console.log(`Creating ${tag} on ${commit.slice(0, 7)}`);
@@ -116,11 +131,12 @@ for (const entry of readdirSync("packages")) {
         "--notes-file",
         "-",
         ...(version.includes("-") ? ["--prerelease"] : []),
-        `--latest=${version === latest}`,
+        `--latest=${index > newest && !version.includes("-")}`,
       ],
       body,
     );
-    if (error) report(tag, commit, error);
+    // Another run can make it while this one waits for npm.
+    if (error && !/already.exists/i.test(error)) report(tag, commit, error);
   }
 }
 
