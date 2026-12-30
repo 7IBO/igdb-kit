@@ -85,7 +85,10 @@ test("only a query the builder writes is read", () => {
     { ...ok, select: "name" },
     { ...ok, limit: -1 },
     { ...ok, returns: "all" },
+    { ...ok, returns: ["list"] },
     { ...ok, where: [{ field: "name", op: "drop", values: [] }] },
+    { ...ok, where: [{ field: "name", op: ["eq"], values: [] }] },
+    { ...ok, where: [{ field: "name", op: { toString: 1 }, values: [] }] },
     { ...ok, where: [{ field: "name", op: "eq", values: [{}] }] },
   ])
     expect(checkState(bad)).toBeNull();

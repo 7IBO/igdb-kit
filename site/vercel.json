@@ -5,5 +5,15 @@
   "regions": ["fra1"],
   "fluid": true,
   "git": { "deploymentEnabled": false },
-  "functions": { "app/api/**/*": { "maxDuration": 20 } }
+  "functions": {
+    "app/api/**/*": { "maxDuration": 20 },
+    "app/jobs/console/route.ts": {
+      "maxDuration": 20,
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "console-ping": { "schedule": "23 10 * * *", "timezone": "UTC", "function": "jobs/console" },
+    "console-test": { "schedule": "40 10 30 12 *", "timezone": "UTC", "function": "jobs/console" }
+  }
 }

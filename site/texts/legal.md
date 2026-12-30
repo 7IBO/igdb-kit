@@ -19,7 +19,7 @@ The code of igdb-kit and of these docs, and their own texts, are under the [MIT 
 
 ## IGDB and Twitch
 
-igdb-kit is not made or endorsed by IGDB or Twitch. The games, covers and logos that an answer shows come from [IGDB.com](https://www.igdb.com). They belong to their owners, as do the names and trademarks written here.
+igdb-kit is not made or endorsed by IGDB or Twitch. The games that these docs show, with their covers and logos, come from [IGDB.com](https://www.igdb.com). They belong to their owners, as do the names and trademarks written here.
 
 ## Personal data
 

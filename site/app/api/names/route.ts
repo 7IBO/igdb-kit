@@ -2,8 +2,9 @@
 // hold a text being typed. Kept apart from the runs of Try it, so that
 // reading an answer never uses up the visitor's own runs.
 
+import { report } from "@/lib/console-errors";
 import { sizeIn } from "@/lib/images";
-import { inTime, refuse, runClient } from "@/lib/kit-client";
+import { inTime, ownKey, refuse, runClient } from "@/lib/kit-client";
 import { kitQuery } from "@/lib/kit-run";
 import { mainField, mainFields } from "@/lib/links";
 import { closest, inSlugs, MOST_NAMES, type Named, SEARCHED, typedFirst } from "@/lib/names";
@@ -12,6 +13,8 @@ import { or } from "../../../../packages/igdb-kit/src/index.ts";
 
 /** As many as the card of an id shows. */
 const MOST_IDS = 30;
+/** IGDB fails on a number past 32 bits, which is the id of no row. */
+const isId = (x: string) => /^\d+$/.test(x) && Number(x) < 2 ** 31;
 /** Read of IGDB, then ranked here: it sends the 48 companies that hold "nintendo" in no order. */
 const READ = 500;
 /** Names hardly change: one visitor's answer serves the next ones for a day, with no request to IGDB. */
@@ -24,7 +27,7 @@ export async function GET(request: Request) {
   const q = new URL(request.url).searchParams;
   const endpoint = q.get("endpoint") ?? "";
   const like = q.get("like")?.trim() ?? "";
-  const ids = (q.get("ids") ?? "").split(",").filter((x) => /^\d+$/.test(x));
+  const ids = (q.get("ids") ?? "").split(",").filter(isId);
   // The field that names them can depend on the relation they were met through.
   const main = q.get("field") ?? mainField(endpoint);
   if (
@@ -102,7 +105,9 @@ export async function GET(request: Request) {
       const kind = SEARCHED.get(endpoint);
       const rows = await (!like ? byId() : kind ? searched(kind) : held());
       return Response.json(rows, { headers: KEEP });
-    } catch {
+    } catch (e) {
+      const failed = { ours: true, typed: Boolean(like), ownKey: Boolean(ownKey(request)) };
+      await report(e, { route: "/api/names", method: "GET" }, failed);
       return refuse(502, "Not read", "IGDB did not answer.");
     }
   });

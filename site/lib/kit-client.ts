@@ -2,15 +2,18 @@
 // reference pages' queries both run on them.
 import { createHash } from "node:crypto";
 import {
+  AuthError,
   type CacheStore,
   createIGDB,
   type IGDBClient,
   LocalLimiter,
   memoryCache,
   memoryTokenStore,
+  QueueFullError,
   type RequestLog,
   type TokenStore,
 } from "../../packages/igdb-kit/src/index.ts";
+import { report } from "./console-errors";
 import { capturingFetch, type Exchange, ExchangeMemo, replayingCache, trim } from "./exchanges";
 import { fromElsewhere, MOST, visitorOf, waitOf } from "./visitors";
 
@@ -22,7 +25,7 @@ const docsKey = () => ({
 });
 
 /** The visitor's own key, when the page sends one whole. */
-function ownKey(request: Request) {
+export function ownKey(request: Request) {
   const id = request.headers.get("x-igdb-client-id");
   const secret = request.headers.get("x-igdb-client-secret");
   return id && secret ? { id, secret } : undefined;
@@ -113,9 +116,12 @@ export const inTime = (run: () => Promise<Response>) =>
 export const refuse = (status: number, title: string, cause: string, headers?: HeadersInit) =>
   Response.json([{ title, status, cause }], { status, headers });
 
+/** What a visitor reads of their key, when igdb-kit or Twitch does not take it. */
+export const KEY_REFUSED = "This key is refused: check the Client ID and the client secret.";
+
 /**
  * The client of a run, on the visitor's key or the docs key, or the answer
- * that refuses it (another website, no key, too many runs).
+ * that refuses it (another website, no key, a key badly pasted, too many runs).
  */
 export function runClient(
   request: Request,
@@ -139,7 +145,13 @@ export function runClient(
       { "retry-after": String(wait) },
     );
   }
-  return clientFor({ id, secret, own: Boolean(mine) }, run);
+  try {
+    return clientFor({ id, secret, own: Boolean(mine) }, run);
+  } catch (e) {
+    // A character that no key has, such as a tab. In the docs key, their author has to be told.
+    if (mine && e instanceof AuthError) return refuse(401, "Key refused", KEY_REFUSED);
+    throw e;
+  }
 }
 
 /** How long an answer on the docs key holds: asking again and again cannot spend it. */
@@ -231,23 +243,30 @@ async function once(example: string, ask: () => Promise<Response>) {
 
 /**
  * One Try it: what the run returns, with the requests igdb-kit made for it
- * and what IGDB answered, or its error. The run of an `example` starts from
- * an empty cache, so that its requests are those its code costs. `inOrder`
- * sets the requests as the page shows them. `refused` is called when igdb-kit
- * threw before it sent anything.
+ * and what IGDB answered, or its error. `route` and `path` say where an error
+ * comes from (console-errors), and `ours` that the docs wrote the query. The
+ * run of an `example` starts from an empty cache, so that its requests are
+ * those its code costs. `inOrder` sets the requests as the page shows them.
+ * `refused` is called when igdb-kit threw before it sent anything.
  */
 export async function answer(
   request: Request,
   run: (igdb: IGDBClient) => Promise<unknown>,
   {
+    route,
+    path,
+    ours = false,
     example,
     inOrder = (sent) => sent,
     refused,
   }: {
+    route: string;
+    path?: string;
+    ours?: boolean;
     example?: string;
     inOrder?: (sent: Exchange[]) => Exchange[];
     refused?: (igdb: IGDBClient) => Promise<void>;
-  } = {},
+  },
 ): Promise<Response> {
   const log: RequestLog[] = [];
   const sent: Exchange[] = [];
@@ -266,11 +285,9 @@ export async function answer(
           ms: Math.round(performance.now() - t0),
         });
       } catch (e) {
-        const name = (e as { name?: string } | null)?.name;
-        if (name === "QueueFullError")
+        if (e instanceof QueueFullError)
           return refuse(503, "Busy", "Many queries are waiting for their turn. Try again in a moment.");
-        // Seen by nobody else: the page offers each visitor to use their own key.
-        if (name === "AuthError" && onDocsKey) console.error("Twitch refuses the docs key.");
+        await report(e, { route, path, method: request.method }, { ours, ownKey: !onDocsKey });
         const before = refused ? sent.length === 0 : undefined;
         if (before) await refused?.(igdb);
         return kitError(e, log, trim(inOrder(sent), null), before);
