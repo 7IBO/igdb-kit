@@ -486,11 +486,14 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
   });
 
   /** A wrong query and seven good ones, sent together to an IGDB that gives these answers for one row. */
-  const together = async (...rowAnswers: (() => Response)[]) => {
+  const together = async (
+    rowAnswers: (() => Response)[] = [],
+    heavy?: (call: Call) => Response | undefined,
+  ) => {
     const mock = mockFetch((call) => {
       if (isProbe(call)) return (rowAnswers.shift() ?? oneRow)();
       return call.body.includes('("167")') ? failed() : Response.json(idsIn(call).map((id) => ({ id })));
-    });
+    }, heavy);
     const igdb = testClient(mock.fetch, { batchWindowMs: 400, retryTimeoutMs });
     let left = 0;
     const [error, ...rows] = await Promise.all([
@@ -519,9 +522,17 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
   test("one row that fails delays the cut of a batch, and loses none of its good queries", async () => {
     const down = () => Response.json({ message: "Service Unavailable" }, { status: 503 });
     for (const fails of [failed, down]) {
-      const { blocks } = await together(fails);
+      const { blocks } = await together([fails]);
       expect(blocks).toEqual([8, 8, 8, 8, 8, 4, 2, 1, 1, 1, 1, 1, 1]);
     }
+  });
+
+  test("a half that is then too heavy still knows that IGDB fails on it: its own are cut at once", async () => {
+    const heavy = ({ body }: Call) =>
+      body.includes('("167")') && body.split("\n").length === 4
+        ? apicalypseError(413, "Payload Too Large", "Response exceeds 10MB limit.")
+        : undefined;
+    expect((await together([], heavy)).blocks).toEqual([8, 8, 8, 4, 2, 1, 1, 1, 1, 1, 1]);
   });
 
   test("a batch makes none of its queries wait for the one whose table is down", async () => {

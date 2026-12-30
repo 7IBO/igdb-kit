@@ -1,6 +1,12 @@
-import { describe, expect, test } from "bun:test";
-import { AuthError, NetworkError, QueryError, RateLimitError } from "../../src";
-import { Fault, type FaultOptions, PageTimeoutError } from "../../src/core/fault";
+import { describe, expect, spyOn, test } from "bun:test";
+import { AuthError, NetworkError, QueryError, QueryTimeoutError, RateLimitError } from "../../src";
+import {
+  Fault,
+  type FaultOptions,
+  givesNoReason,
+  type KeyState,
+  PageTimeoutError,
+} from "../../src/core/fault";
 
 const own = new NetworkError(
   "IGDB server error 500 on games: Internal Server Error: Unexpected Server Error",
@@ -24,9 +30,12 @@ type Igdb = (row: boolean, i: number) => Outcome;
 /** The usual retry budget, and a pace at which six failures of a query take a third of it. */
 const USUAL = { budget: 30_000, every: 1_200 };
 
+/** A client of which nothing is known yet. */
+const fresh = (): KeyState => ({ worksUntil: 0 });
+
 /** The first fifty tries of a request, as the transport makes them: one row while there is a doubt. */
-function play(igdb: Igdb, options: FaultOptions = {}, { budget, every } = USUAL) {
-  const fault = new Fault("games", budget, options);
+function play(igdb: Igdb, options: FaultOptions = {}, { budget, every } = USUAL, key = fresh()) {
+  const fault = new Fault("games", budget, options, key);
   const tries: ("query" | "row")[] = [];
   const outcomes: Outcome[] = [];
   try {
@@ -108,7 +117,7 @@ describe("whose fault a 500 of IGDB's is", () => {
       expect(tries.slice(0, 5)).toEqual(["query", "query", "row", "query", "query"]);
       expect(tries.filter((sent) => sent === "row")).toHaveLength(1);
       expect(end).toBeUndefined();
-      expect(fault.undecided(own)).toBe(own);
+      expect(fault.undecided(own, undefined)).toBe(own);
     }
   });
 
@@ -119,12 +128,12 @@ describe("whose fault a 500 of IGDB's is", () => {
       });
       expect(tries.join(" ")).toBe("query query row query query row query");
       expect(end).toBeInstanceOf(QueryError);
-      expect(fault.undecided(own).message).toContain("IGDB is down, or the query holds a value");
+      expect(fault.undecided(own, undefined).message).toContain("IGDB is down, or the query holds a value");
     }
     // As long as one row fails, the outage is IGDB's.
     const { end, fault } = play((isRow) => (isRow ? "down" : "own"), { refusedAfter: 3 });
     expect(end).toBeUndefined();
-    expect(fault.undecided(own)).toBe(own);
+    expect(fault.undecided(own, undefined)).toBe(own);
   });
 
   test("another failure in between starts the count again", () => {
@@ -140,13 +149,13 @@ describe("whose fault a 500 of IGDB's is", () => {
     const { tries, end, fault } = play(wrong, { proven: true });
     expect(new Set(tries)).toEqual(new Set(["query"]));
     expect(end).toBeUndefined();
-    expect(fault.undecided(own)).toBe(own);
+    expect(fault.undecided(own, undefined)).toBe(own);
   });
 
   test("nobody's once no time is left: the error names both causes", () => {
     const { end, fault } = play(wrong, {}, { budget: 30_000, every: 30_000 });
     expect(end).toBeUndefined();
-    const undecided = fault.undecided(own);
+    const undecided = fault.undecided(own, undefined);
     expect(undecided).toBeInstanceOf(NetworkError);
     expect(undecided).toMatchObject({ status: 500, details: own.details });
     expect(undecided.message).toBe(
@@ -154,8 +163,8 @@ describe("whose fault a 500 of IGDB's is", () => {
         "a list on a decimal field, or a tag above 2147483647",
     );
     // Only for a 500 of IGDB's own.
-    expect(fault.undecided(failures.gateway)).toBe(failures.gateway);
-    expect(fault.undecided(new RateLimitError("Rate limited"))).toBeInstanceOf(RateLimitError);
+    expect(fault.undecided(failures.gateway, undefined)).toBe(failures.gateway);
+    expect(fault.undecided(new RateLimitError("Rate limited"), undefined)).toBeInstanceOf(RateLimitError);
   });
 
   test("a page too long to build is left to its caller once one row is answered", () => {
@@ -165,12 +174,16 @@ describe("whose fault a 500 of IGDB's is", () => {
     expect(tries).toEqual(["query", "query", "row", "row", "row", "row"]);
     expect(end).toBeInstanceOf(PageTimeoutError);
     expect((end as Error).message).toBe(failures.slow.message);
+    // As long as it fails too, the outage is IGDB's.
+    const never = play((row) => (row ? "own" : "slow"), { page });
+    expect(never.fault.undecided(own, failures.slow)).toBe(own);
     // One row is asked for, whatever time was spent.
     const { budget } = USUAL;
-    expect(new Fault("games", budget, { page }).failed(failures.slow, budget)).toBe(true);
-    expect(new Fault("games", budget, { page, proven: true }).failed(failures.slow, 0)).toBe(true);
-    expect(new Fault("games", budget, { page }).failed(own, 0)).toBe(false);
-    expect(new Fault("games", budget, {}).failed(failures.slow, 0)).toBe(false);
+    const fault = (options: FaultOptions) => new Fault("games", budget, options, fresh());
+    expect(fault({ page }).failed(failures.slow, budget)).toBe(true);
+    expect(fault({ page, proven: true }).failed(failures.slow, 0)).toBe(true);
+    expect(fault({ page }).failed(own, 0)).toBe(false);
+    expect(fault({}).failed(failures.slow, 0)).toBe(false);
   });
 
   test("in any order, a query is refused after so many in a row, never once one row has failed", () => {
@@ -227,10 +240,49 @@ describe("whose fault a 403 without a reason is", () => {
     }
   });
 
-  test("the query's at once for half of a multiquery: one row has come for the whole", () => {
-    const { tries, end } = play(refused, { refusedAfter: 1 });
-    expect(tries).toEqual(["query"]);
-    expect(end).toMatchObject({ name: "QueryError", message: said });
+  test("the query's at once for ten seconds after one row has come for another of the same client", () => {
+    let now = 1_000_000;
+    const clock = spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      const key = fresh();
+      const triesOf = (igdb: Igdb, options: FaultOptions = {}) => {
+        const { tries, end } = play(igdb, options, USUAL, key);
+        expect(end).toMatchObject({ name: "QueryError", message: said });
+        return tries;
+      };
+      expect(triesOf(refused)).toEqual(["query", "row"]);
+      // Whatever these are: a multiquery, half of one, a page. None of them makes the ten seconds longer.
+      for (const [after, options] of [
+        [0, {}],
+        [4_000, { refusedAfter: 3 }],
+        [8_000, { refusedAfter: 1 }],
+        [9_999, { page }],
+      ] as const) {
+        now = 1_000_000 + after;
+        expect(triesOf(refused, options)).toEqual(["query"]);
+      }
+      now = 1_010_000;
+      expect(triesOf(refused)).toEqual(["query", "row"]);
+      // The key of another client can be refused meanwhile.
+      expect(play(() => "forbidden").end).toBe(refusal);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  test("nobody's when what the row gets tells nothing: an error that can be tried again says both", () => {
+    const slow = new QueryTimeoutError("IGDB timed out on games: Request Timeout", { status: 408 });
+    const { fault } = play((row) => (row ? "down" : "forbidden"));
+    const undecided = fault.undecided(slow, refusal);
+    expect(undecided).toBeInstanceOf(NetworkError);
+    expect(undecided).toMatchObject({
+      status: 408,
+      message:
+        "Forbidden on games: Forbidden. IGDB then gave no row to tell whether it refuses the key " +
+        "or the query",
+    });
+    // A failure of IGDB's says it all.
+    expect(fault.undecided(failures.down, refusal)).toBe(failures.down);
   });
 
   test("nobody's while IGDB fails on the row: it is asked for until it comes, and the outage is IGDB's", () => {
@@ -241,7 +293,7 @@ describe("whose fault a 403 without a reason is", () => {
         expect(back.end).toMatchObject({ name: "QueryError", message: said });
         const never = play((isRow) => (isRow ? row : "forbidden"), options);
         expect(never.end).toBeUndefined();
-        expect(never.fault.undecided(failures[row])).toBe(failures[row]);
+        expect(never.fault.undecided(failures[row], refusal)).toBe(failures[row]);
       }
   });
 
@@ -263,5 +315,11 @@ describe("whose fault a 403 without a reason is", () => {
       expect(tries.at(-1)).toBe("row");
       expect(end).toBe(refusal);
     }
+  });
+
+  test("is told from its body in no time, however long that is", () => {
+    const start = performance.now();
+    expect(givesNoReason(`${" ".repeat(100_000)}Sign in to search`)).toBe(false);
+    expect(performance.now() - start).toBeLessThan(1_000);
   });
 });

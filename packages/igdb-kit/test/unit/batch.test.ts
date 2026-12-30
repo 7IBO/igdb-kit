@@ -149,15 +149,18 @@ describe("automatic batching", () => {
     expect((results[2] as PromiseRejectedResult).reason).toBeInstanceOf(QueryError);
   });
 
-  describe("once cut for an invalid block", () => {
+  describe("once cut for a block that is refused", () => {
     fastPauses();
 
-    test("the other half is sent again whole after one failure of IGDB's", async () => {
+    test.each([
+      ["as invalid", () => apicalypseError(400, "Invalid Field", "Invalid field name: 'x'")],
+      ["by a firewall", () => Response.json({ message: "Forbidden" }, { status: 403 })],
+    ])("%s, the other half is sent again whole after one failure of IGDB's", async (_, refused) => {
       let failures = 0;
       const mock = mockFetch(
         ({ body }) =>
           body.includes("id = 1;")
-            ? apicalypseError(400, "Invalid Field", "Invalid field name: 'x'")
+            ? refused()
             : Response.json([{ id: Number(body.match(/id = (\d+)/)?.[1]) }]),
         ({ body }) =>
           body.includes("id = 1;") || failures++ > 0
@@ -167,7 +170,8 @@ describe("automatic batching", () => {
       const igdb = testClient(mock.fetch);
       const results = await Promise.allSettled([1, 2, 3, 4].map((id) => game(igdb, id).execute()));
       expect(results.map((r) => r.status)).toEqual(["rejected", "fulfilled", "fulfilled", "fulfilled"]);
-      expect(mock.calls.map((c) => `${c.url.split("/").pop()} ${c.body.match(/id = \d+/g)}`).sort()).toEqual([
+      const queries = mock.calls.filter(({ body }) => body !== "limit 1;");
+      expect(queries.map((c) => `${c.url.split("/").pop()} ${c.body.match(/id = \d+/g)}`).sort()).toEqual([
         "games id = 1",
         "games id = 2",
         "multiquery id = 1,id = 2",

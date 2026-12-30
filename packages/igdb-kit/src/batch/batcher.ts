@@ -1,8 +1,8 @@
 import { IGDBError, type NetworkError, PayloadTooLargeError, QueryError, TierError } from "../core/errors";
-import { type HalvablePage, PageTimeoutError } from "../core/fault";
+import { AFTER_A_REFUSAL_MS, byFirewall, type HalvablePage, PageTimeoutError } from "../core/fault";
 import type { Priority } from "../core/limiter";
 import type { SendOptions } from "../core/transport";
-import { chunk, FIREWALL, isAnswer, LIMIT_REFUSED, MULTIQUERY_REFUSED, TOO_LONG } from "../core/util";
+import { chunk, isAnswer, LIMIT_REFUSED, MULTIQUERY_REFUSED, TOO_LONG } from "../core/util";
 import type { EndpointName } from "../generated/schema";
 import {
   type ExecuteOptions,
@@ -37,6 +37,12 @@ const TIMEOUT_HALVING_SIZE = 100;
  * left alone is judged as any other.
  */
 const CUT_AFTER = 3;
+
+/** What every text that the firewall was seen to refuse holds: `<`, `=`, `/`, `\`, or one written `%3c`. */
+const ODD = /[<=/\\]|%(?:3[cd]|2[ef]|5c)/i;
+
+/** Whether the firewall could refuse this query. A guess, that decides which queries go together only. */
+const isOdd = (entry: Entry) => entry.request.body.match(/"[^"]*"/g)?.some((text) => ODD.test(text));
 
 export interface BatcherOptions {
   /**
@@ -218,6 +224,8 @@ export class Batcher {
   /** Queries about to join the batch, and the windows it has waited for them. */
   private held = 0;
   private waited = 0;
+  /** Until when the odd queries go apart. */
+  private apartUntil = 0;
 
   constructor(
     private readonly transport: Send,
@@ -261,13 +269,14 @@ export class Batcher {
     });
   }
 
-  /** Sends a body, and learns from a refusal how many rows are accepted at once. */
+  /** Sends a body, and learns from a refusal how many rows are accepted at once, or what goes apart. */
   private async send(...sent: Parameters<Send>): Promise<RawResponse> {
     try {
       return await this.transport(...sent);
     } catch (error) {
       const accepted = limitRefused(error);
       if (accepted !== undefined) this.maxRows = Math.max(1, accepted);
+      if (byFirewall(error)) this.apartUntil = Date.now() + AFTER_A_REFUSAL_MS;
       throw error;
     }
   }
@@ -411,15 +420,22 @@ export class Batcher {
   }
 
   private sendAll(entries: Entry[]): void {
+    const refused = Date.now() < this.apartUntil;
+    const apart = (entry: Entry) => refused && isOdd(entry);
     let groups: Entry[][];
     try {
-      groups = this.group(this.joinByIds(entries));
+      groups = this.group(this.joinByIds(entries.filter((entry) => !apart(entry))));
     } catch (error) {
       // A timer calls this: what it threw would stop the process and leave the queries pending.
       for (const entry of entries) fail(entry, error);
       return;
     }
     for (const group of groups) this.start(group);
+    // Each alone, once the queries of others have gone.
+    for (const entry of entries.filter(apart)) {
+      entry.priority = "background";
+      this.start([entry]);
+    }
   }
 
   private start(group: Entry[]): void {
@@ -577,7 +593,7 @@ export class Batcher {
     return groups;
   }
 
-  /** `failing`: these queries are half of a multiquery that IGDB fails on, or forbids, each time. */
+  /** `failing`: these queries are half of a multiquery that IGDB fails on each time. */
   private async sendGroup(entries: Entry[], failing = false): Promise<void> {
     // Queries every caller has aborted are not sent.
     const group = entries.filter((entry) => !entry.signal.aborted);
@@ -620,7 +636,11 @@ export class Batcher {
         await this.sendGroup(this.withinMaxRows(group, error), failing);
         return;
       }
-      const forbidden = error instanceof QueryError && error.message.endsWith(FIREWALL);
+      const forbidden = byFirewall(error);
+      if (forbidden && group.some(isOdd)) {
+        this.sendAll(group);
+        return;
+      }
       const splittable =
         forbidden ||
         error instanceof PayloadTooLargeError ||
@@ -633,7 +653,7 @@ export class Batcher {
       // Isolate the faulty block (400, 403, 500) or shrink the response (413): retry each half.
       const middle = Math.ceil(group.length / 2);
       const halves = [group.slice(0, middle), group.slice(middle)];
-      failing ||= forbidden || error.status === 500;
+      failing ||= error.status === 500;
       await Promise.all(halves.map((half) => this.sendGroup(half, failing)));
       return;
     }

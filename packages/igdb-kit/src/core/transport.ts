@@ -8,7 +8,7 @@ import {
   NetworkError,
   RateLimitError,
 } from "./errors";
-import { Fault, type FaultOptions } from "./fault";
+import { Fault, type FaultOptions, givesNoReason, type KeyState } from "./fault";
 import type { Limiter } from "./limiter";
 import { backoffDelay, PROXY_GAVE_UP, PROXY_TIMED_OUT, quoted, sleep } from "./util";
 
@@ -38,7 +38,8 @@ export interface TransportHooks {
    * and `blocks` is the number of queries in a multiquery. When IGDB fails twice (500) on a multiquery
    * or on a filter written as a text, or takes too long for a page of igdb-kit's own, the next try
    * asks for one row of its endpoint, to tell a fault of the query from an IGDB that is down. After a
-   * 403 without a reason too, to tell it from a refused key. An error thrown here is ignored.
+   * 403 without a reason too, to tell it from a refused key: once in ten seconds while the key works.
+   * An error thrown here is ignored.
    */
   onRequest?: (info: RequestLog) => void;
   /**
@@ -52,8 +53,8 @@ export interface TransportHooks {
   onRateLimited?: (info: { path: string }) => void;
   /**
    * The credentials were refused, which no retry fixes: the one to alert on. Twitch refused the
-   * client id or secret, or IGDB answered 401, or 403 to one row too (a token refused after its
-   * renewal, a fixed `accessToken`, a proxy's own credentials).
+   * client id or secret, or IGDB answered 401 or 403 (a token refused after its renewal, a fixed
+   * `accessToken`, a proxy's own credentials). A text that IGDB's firewall refuses does not call it.
    * `expiresAt` says when requests start to fail, as long as the token in use still works, and is
    * `null` when they fail now. Called once per token request Twitch refuses, in each process, and
    * once per request IGDB refuses, until the credentials are fixed: group the alerts. Through a
@@ -159,6 +160,7 @@ const RETRYABLE = new Set([429, 500, 502, 503, 504]);
 export class Transport {
   private readonly fetchFn: Fetch;
   private readonly baseUrl: string;
+  private readonly key: KeyState = { worksUntil: 0 };
 
   constructor(private readonly options: TransportOptions) {
     this.fetchFn = options.fetch ?? globalThis.fetch;
@@ -217,7 +219,7 @@ export class Transport {
     const timeoutMs = this.options.attemptTimeoutMs ?? ATTEMPT_TIMEOUT_MS;
     const endpoint = page?.endpoint ?? (contentType === "text/plain" ? endpointOf(path, body) : undefined);
     const oneRow = /\bsearch\s+"/.test(body ?? "") ? ONE_FOUND : ONE_ROW;
-    const fault = new Fault(path, budget, endpoint ? options : { proven: true });
+    const fault = new Fault(path, budget, endpoint ? options : { proven: true }, this.key);
     // Set at the first failure, and pushed back by the time retries wait for a token and a slot.
     let since: number | undefined;
     const spent = () => {
@@ -285,10 +287,12 @@ export class Transport {
         token = await this.options.tokens?.getToken(signal).catch((error: unknown) => {
           throw forRequest(error, path, body);
         });
-        release = await this.options.limiter.acquire({ signal, priority });
+        // Behind the texts refused by the hundred, the row that tells whose fault it is would never come.
+        const first = fault.doubt?.status === 403;
+        release = await this.options.limiter.acquire({ signal, priority: first ? "interactive" : priority });
         started = Date.now();
         if (since !== undefined) since += started - queued;
-        const late = fault.doubt !== undefined && spent() > budget;
+        const late = fault.doubt !== undefined && spent() >= budget;
         timeout = AbortSignal.timeout(late ? Math.min(ONE_ROW_MS, timeoutMs) : timeoutMs);
         const res = await fetchFn(`${this.baseUrl}/${sent.path}`, {
           method,
@@ -377,7 +381,7 @@ export class Transport {
       // A proxy's 503 for its own refused credentials is one too: retrying will not help.
       if (error instanceof AuthError) {
         // A firewall answers so to a text that it takes for an attack: one row tells, asked at once.
-        if (status === 403 && endpoint && fault.forbidden(error)) continue;
+        if (status === 403 && endpoint && givesNoReason(text) && fault.forbidden(error)) continue;
         reportAuthError(this.options.hooks?.onAuthError, { path: sent.path, error, expiresAt: null });
         throw error;
       }
@@ -399,8 +403,7 @@ export class Transport {
               query: body,
               cause: error,
             })
-          : // Of one row, a 408 would tell the caller that the query is too slow.
-            fault.undecided(doubt && !(error instanceof NetworkError) ? doubt : error);
+          : fault.undecided(error, doubt);
       }
     }
   }

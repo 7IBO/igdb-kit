@@ -80,7 +80,22 @@ Too many requests, a failure of IGDB's servers or of the network: igdb-kit sends
 | `RateLimitError` | IGDB still answers 429 after 30 seconds |
 | `NetworkError` | IGDB or Twitch still fails after 30 seconds, or a page could not download the rest of [`igdb-kit/browser`](production.md#from-the-browser) |
 
-IGDB's firewall takes a text such as `<svg>`, `onclick=` or `../` for an attack. When a visitor types one, the query throws a `QueryError` whose `status` is 403: show no result. The queries sent with it are answered. [`searchAll()`](finding-games.md#a-search-box) is never refused: it sends the words only.
+IGDB's firewall takes a text such as `<svg>`, `onclick=` or `../` for an attack. When a visitor types one, its query throws a `QueryError` that says so, and the queries sent with it are answered. Show no result, with a `.catch()` on the query that holds the text:
+
+```ts
+import { QueryError } from "igdb-kit";
+
+const gamesNamed = (typed: string) =>
+  igdb.games
+    .select("name")
+    .where((g) => g.name.contains(typed))
+    .catch((error) => {
+      if (error instanceof QueryError && error.message.includes("firewall")) return [];
+      throw error;
+    });
+```
+
+[`searchAll()`](finding-games.md#a-search-box) sends the words of a text without these signs, except with `order: "igdb"`, which sends it as typed.
 
 To give up sooner, pass a signal. The query then rejects with the signal's own error, here a `TimeoutError`:
 

@@ -100,9 +100,17 @@ export const failsAlone = (details: readonly { title: string; cause?: string }[]
 /** What is added to such a 500 when the time to try again ends before anyone can tell. */
 export const DOWN_OR_WRONG = `IGDB is down, or the query holds a value it cannot read: ${UNREADABLE}`;
 
+/**
+ * How the reason below starts. A page reads these words in the answer of a server that can have
+ * another version of igdb-kit: they never change.
+ */
+export const FIREWALLED = "A firewall refuses this query";
+
 /** What a query is refused for when it gets a 403 that gives no reason, and one row does not. */
-export const FIREWALL =
-  'A firewall refuses this query: it takes texts such as "<svg>", "onclick=" or "../" for an attack';
+export const FIREWALL = `${FIREWALLED}: it takes texts such as "<svg>", "onclick=" or "../" for an attack`;
+
+/** What is added to such a 403 when no row came in time to tell. */
+export const KEY_OR_QUERY = "IGDB then gave no row to tell whether it refuses the key or the query";
 
 /** A text as an error quotes it: its first 100 letters. */
 export const quoted = (text: string): string =>
