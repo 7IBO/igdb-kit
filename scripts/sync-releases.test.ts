@@ -16,10 +16,12 @@ test("npm is asked for a version until it serves it, or until the time is over",
     now += Number(ms);
   });
   const npm = spyOn(globalThis, "fetch");
+  const limit = spyOn(AbortSignal, "timeout");
   /** What `askNpm()` gives when npm answers this in turn, then the last one for good: after how many requests and seconds. */
   const asked = async (answers: (number | Error)[], patienceMs?: number, spec = "igdb-kit@0.2.0") => {
     now = 0;
     npm.mockClear();
+    limit.mockClear();
     npm.mockImplementation((async () => {
       if (asleep) throw new Error("asked before the end of the pause");
       const answer = answers.length > 1 ? answers.shift() : answers[0];
@@ -34,15 +36,15 @@ test("npm is asked for a version until it serves it, or until the time is over",
     expect(npm.mock.lastCall?.[0]).toBe("https://registry.npmjs.org/@scope/kit/0.2.0");
     expect(await asked([404])).toEqual([404, 1, 0]);
     expect(await asked([503])).toEqual([503, 1, 0]);
-    expect(await asked([404, 503, new Error("reset"), 302, 200], JUST_PUBLISHED_MS)).toEqual([200, 5, 60]);
+    const unclear = [404, 503, new Error("reset"), 302, 204, 200];
+    expect(await asked(unclear, JUST_PUBLISHED_MS)).toEqual([200, 6, 75]);
     // Each request has its own ten seconds, and is not led to another page.
-    const inits = npm.mock.calls.map(([, init]) => init as RequestInit);
-    expect(new Set(inits.map(({ signal }) => signal)).size).toBe(5);
-    expect(inits.every(({ redirect }) => redirect === "manual")).toBe(true);
+    expect(limit.mock.calls).toEqual(Array(6).fill([10_000]));
+    expect(npm.mock.calls.every(([, init]) => (init as RequestInit).redirect === "manual")).toBe(true);
     expect(await asked([404], JUST_PUBLISHED_MS)).toEqual([404, 33, 480]);
     expect(await asked([new Error("reset")], 20_000)).toEqual(["reset", 3, 20]);
   } finally {
-    for (const mock of [clock, sleep, npm]) mock.mockRestore();
+    for (const mock of [clock, sleep, npm, limit]) mock.mockRestore();
   }
 });
 
@@ -91,7 +93,7 @@ if [ -n "$GH_FAILS" ]; then echo "$GH_FAILS" >&2; exit 1; fi
 `;
   writeFileSync(join(root, "bin/gh"), gh);
   chmodSync(join(root, "bin/gh"), 0o755);
-  return { root, commits };
+  return { root, commits, git };
 }
 
 // npm answers what NPM says of a version, "0.2.0:503" or "0.2.0:200+60" after a minute, and 404 for any
@@ -114,8 +116,9 @@ globalThis.fetch = async (url) => {
 
 interface Run {
   npm: string;
-  /** The version that has its release. */
+  /** The version that has its release, and what that release says. */
   known?: string;
+  notes?: string;
   /** The version that the run has just published. */
   published?: string;
   /** What `gh` answers to a creation that it refuses. */
@@ -124,7 +127,15 @@ interface Run {
 }
 
 /** Runs the script in a repository: what it asked of `gh`, what it printed, and how it ended. */
-function sync({ root }: { root: string }, { npm, known = "0.1.0", published, refused = "", args = [] }: Run) {
+function sync({ root }: { root: string }, options: Run) {
+  const {
+    npm,
+    known = "0.1.0",
+    notes = `The text of ${known}.`,
+    published,
+    refused = "",
+    args = [],
+  } = options;
   const log = join(mkdtempSync(join(root, "run-")), "gh.log");
   const { stdout, stderr, exitCode } = Bun.spawnSync(
     [process.execPath, "--preload", join(box, "npm.ts"), join(import.meta.dir, "sync-releases.ts"), ...args],
@@ -135,14 +146,14 @@ function sync({ root }: { root: string }, { npm, known = "0.1.0", published, ref
         PATH: `${join(root, "bin")}${delimiter}${process.env.PATH}`,
         GITHUB_REPOSITORY: "7IBO/igdb-kit",
         GH_LOG: log,
-        GH_KNOWS: JSON.stringify([`igdb-kit@${known}`, `The text of ${known}.`]),
+        GH_KNOWS: JSON.stringify([`igdb-kit@${known}`, notes]),
         GH_FAILS: refused,
         NPM: npm,
         PUBLISHED: published ? `igdb-kit@${published}` : "",
       },
     },
   );
-  // Only a crash writes there.
+  // Each version here has its commit: only a crash writes there.
   expect(stderr.toString()).toBe("");
   const asked = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [];
   return { asked, said: stdout.toString().trim().split("\n"), exitCode };
@@ -209,10 +220,26 @@ test.skipIf(process.platform === "win32")("only a version newer than each releas
   expect(sync(repo, { npm: "0.2.0:200", known: "0.3.0-next.0" }).asked[0]).toEndWith("--latest=true");
 });
 
-test.skipIf(process.platform === "win32")("a release that another run has just made is no failure", () => {
+test.skipIf(process.platform === "win32")("what GitHub refuses fails the job, with two exceptions", () => {
   const repo = repository("0.1.0", "0.2.0");
-  const npm = "0.2.0:200";
-  const twice = "HTTP 422: Validation Failed\nRelease.tag_name already exists";
-  expect(sync(repo, { npm, refused: twice }).exitCode).toBe(0);
-  expect(sync(repo, { npm, refused: "HTTP 500" }).exitCode).toBe(1);
+  const refused = (error: string) => {
+    const { said, exitCode } = sync(repo, { npm: "0.2.0:200", refused: error });
+    return [said.at(-1)?.split(" ")[0], exitCode];
+  };
+  expect(refused("HTTP 500")).toEqual(["::error::igdb-kit@0.2.0:", 1]);
+  // Another run made it while this one waited for npm.
+  expect(refused("HTTP 422: Validation Failed\nRelease.tag_name already exists")).toEqual(["Creating", 0]);
+  // The token of the workflow cannot always tag an older commit.
+  const denied = "HTTP 403: Resource not accessible by integration";
+  expect(refused(denied)).toEqual(["::warning::igdb-kit@0.2.0", 0]);
+  repo.git("checkout", "-q", String(repo.commits["0.2.0"]));
+  expect(refused(denied)).toEqual(["::error::igdb-kit@0.2.0:", 1]);
+});
+
+test.skipIf(process.platform === "win32")("a release whose text has changed is written again", () => {
+  expect(sync(repository("0.1.0"), { npm: "", notes: "An older text." })).toEqual({
+    asked: ["release edit igdb-kit@0.1.0 --repo 7IBO/igdb-kit --notes-file -", "The text of 0.1.0."],
+    said: ["Updating the notes of igdb-kit@0.1.0"],
+    exitCode: 0,
+  });
 });

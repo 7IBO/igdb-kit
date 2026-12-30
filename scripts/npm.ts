@@ -1,4 +1,4 @@
-// Whether npm serves a version. `npm publish` ends two to five minutes before the registry serves what it
+// Whether npm serves a version. `npm publish` ends one to five minutes before the registry serves what it
 // was given. A version whose publication failed is in the changelog all the same, and npm has it only
 // once a later run publishes it.
 
