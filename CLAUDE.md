@@ -40,7 +40,8 @@ which read the guides, the README, the changesets and the comments too.
   cannot be undone, so before it: two agents that wrote none of the
   version read it whole (for a patch, the reviews of its pull requests
   are enough), the release is rehearsed in a worktree (`changeset
-  version`, the build, `bun run check` on the docs), and CI is green on
+  version`, the build, `bun run check` on the docs), its GitHub release
+  is read (`bun scripts/release-notes.ts` prints it), and CI is green on
   the pull request's last commit. The docs go online right after
   ([CONTRIBUTING.md](CONTRIBUTING.md), Deploying it), and he is told what
   went out. Merging anything else publishes nothing. `release.yml` runs

@@ -65,12 +65,15 @@ the session has no working credentials, rely on the report in the pull request's
   writes; read it back after each edit.
 - Add a changeset by hand (`bunx changeset` waits for answers): a file `.changeset/<name>.md` with
   `"igdb-kit": patch` between two `---` lines, then the user-facing change, as in the other files of
-  `.changeset/`. `patch` for new fields and rows, `minor` with a "Breaking changes" list when a public
-  type narrows or loses a field (igdb-kit is in 0.x). The first `minor` after a release also adds the
-  version's few words to `BROUGHT` in `site/lib/releases.ts`, and keeps the docs of the version online
-  (CONTRIBUTING.md, "Keeping a version's docs"). A pull request that changes nothing users see
-  (a section IGDB moved on its docs page) gets an empty changeset instead: `bunx changeset --empty`.
-  Either way there is a commit to push.
+  `.changeset/`. `patch` for new fields and rows. `minor` when code has to change (igdb-kit is in
+  0.x), with the lists that CONTRIBUTING.md says how to write: `Breaking changes, it throws:` for a
+  field or an endpoint that leaves the types, since igdb-kit also refuses it when the code runs,
+  `Breaking changes, in types only:` for a type that narrows, `Deprecated:` for a field that stays,
+  tagged `@deprecated`. The first `minor` after a release also adds the version's few words to
+  `BROUGHT` in `site/lib/releases.ts`, and keeps the docs of the version online (CONTRIBUTING.md,
+  "Keeping a version's docs"). A pull request that changes nothing users see (a section IGDB moved on
+  its docs page) gets an empty changeset instead: `bunx changeset --empty`. Either way there is a
+  commit to push.
 - The docs site shows a few rows of IGDB beside what igdb-kit makes of them. Read them again with the
   Twitch credentials (`cd site && bun install --frozen-lockfile && bun scripts/both-ways.ts`): its
   test, below, names each pair whose words no longer hold. Correct them in `site/lib/both-ways.ts`.
@@ -98,8 +101,8 @@ the session has no working credentials, rely on the report in the pull request's
   close "Update IGDB schema" with a link to it.
 - Merging "Version packages" publishes to npm, which cannot be undone, and it carries every pending
   changeset. Merge it when they are worth a version and none of Thibault's remarks on it is open, as
-  CLAUDE.md says ("A version is published without asking Thibault"): checked first, then the docs
-  online. Otherwise leave it open.
+  CLAUDE.md says ("A version is published without asking Thibault"): checked first, its release read
+  (`bun scripts/release-notes.ts`), then the docs online. Otherwise leave it open.
 - Something you cannot decide alone (a new feature worth a design, a breaking change that apps of
   Thibault must follow, an IGDB change with a deadline): open a Linear issue in French and leave the
   work in a `fix/schema-<date>` pull request as above, with a clear note in its body, instead of

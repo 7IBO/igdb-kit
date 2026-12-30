@@ -4,7 +4,8 @@ import { expect, test } from "bun:test";
 import { readdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { changelog, changelogText } from "./changelog";
+import { GROUPS } from "../../scripts/release-notes";
+import { BREAKS, changelog, changelogText } from "./changelog";
 import { llmsText } from "./markdown";
 import { minorOf, newestFirst, olders, versions } from "./older";
 import { BROUGHT } from "./releases";
@@ -102,6 +103,8 @@ test("each change is a line that opens on its details, marked when it breaks cod
   expect(page).not.toMatch(/>\s*- |```/);
   const breaking = /<h2 id="v0\.7\.0">[\s\S]*?(?=<h2)/.exec(page)?.[0] ?? "";
   expect(breaking).toMatch(/<b class="breaks">Breaking<\/b><\/span><\/summary>/);
+  // A changeset says how the change shows.
+  for (const title of Object.keys(GROUPS)) expect(`A change.\n\n${title}:\n\n- One.`).toMatch(BREAKS);
   // The kind of a change is said only in a version that has two.
   expect(breaking).not.toContain('class="kind"');
   expect(/<h2 id="v0\.8\.0">[\s\S]*?(?=<h2)/.exec(page)?.[0].match(/class="kind"/g)?.length).toBe(2);

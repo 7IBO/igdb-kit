@@ -20,7 +20,21 @@ A function's comment is its documentation: its first sentence is its line in `fu
 
 A method that sends several requests keeps its code in a file of its own, named in `Parts` and run by `later()` (`packages/igdb-kit/src/query/parts.ts`): `igdb-kit` holds them all, and `igdb-kit/browser` downloads one at its first call. What a page starts with has a limit, in `test/unit/browser.test.ts`.
 
-A change that users will notice comes with a changeset (`bunx changeset`), which writes its line in the changelog and sets the next version. It opens on one sentence of about 20 words that says what changes for the reader, with no link nor bold in it, then an empty line, then the details, with a "Breaking changes:" list when code has to change. The docs site and the GitHub releases show the sentence first; a test checks it. The first `minor` changeset after a release also adds what the version brings, in two to five words, to `BROUGHT` in `site/lib/releases.ts`: the changelog's menu shows it, and the site's tests ask for it. It also [keeps the docs](#keeping-a-versions-docs) of the version it makes way for.
+A change that users will notice comes with a changeset (`bunx changeset`), which writes its line in the changelog and sets the next version. It opens on one sentence of about 20 words that says what changes for the reader, with no link nor bold in it, then an empty line, then the details. The docs site shows that sentence first, and a GitHub release shows it alone; a test checks it. The first `minor` changeset after a release also adds what the version brings, in two to five words, to `BROUGHT` in `site/lib/releases.ts`: the changelog's menu shows it, and the site's tests ask for it. It also [keeps the docs](#keeping-a-versions-docs) of the version it makes way for.
+
+When code has to change, the changeset ends on one list or more, each under the line that says how the change shows to someone who runs no type check:
+
+| Line | What the reader sees |
+|---|---|
+| `Breaking changes, no error:` | another answer, and nothing that says so: a default that changed, an option that no longer does anything |
+| `Breaking changes, another error:` | an error where there was one already, of another class, with another `status` or at another moment |
+| `Breaking changes, it throws:` | an error where the call worked: a field or a method that is gone, a version of Node.js no longer supported |
+| `Breaking changes, in types only:` | nothing when the code runs: TypeScript alone refuses it |
+| `Deprecated:` | nothing yet: the next minor version can take it away |
+
+When two lines fit, the first one counts. A call that only gives what the docs said already is fixed, not broken: it stays a `patch`, with no list.
+
+An item starts between backticks with what one would search code for, the call or, without one, a name such as `engines.node` or `NetworkError`, then says in whole sentences what it does now, what it did before, and what to write instead, with what to import: "`cache()` on a ranking: it now keeps the ranking too. Before, it asked for the ranking each time. To ask for both each time, leave `cache()` out." What belongs to an item, such as an example, is indented by two spaces. Nothing follows these lists but another of them: a test refuses the rest, which the release would lose. Each item stands on its own, and no changeset sums up the others: a version's GitHub release gathers these lists from all its changesets, in this order, before what is new and what is fixed (`scripts/release-notes.ts`). `bun scripts/release-notes.ts` prints the release that "Version packages" prepares, as GitHub has it: read it before the merge.
 
 The weekly "Update IGDB schema" pull request is finished the same day by following [`.github/schema-update.md`](.github/schema-update.md).
 
@@ -92,5 +106,5 @@ The site describes the version of the package on npm, so it goes out with it: on
 The way back:
 
 - A page or Try it is broken: roll back to the previous deployment in Vercel. Nothing is built, it takes a few seconds. The fixed deployment is then promoted by hand, or the domain stays on the old one.
-- The docs must close: in Vercel, Deployment Protection goes from all but the custom domains to all deployments. To have search engines drop the pages as well, deploy with `OPEN` at `false` (`site/lib/site.ts`) first, and close once they have read it. The README, on npm and on GitHub, links to the docs: once they are closed, its links end on Vercel's sign-in page.
+- The docs must close: in Vercel, Deployment Protection goes from all but the custom domains to all deployments. To have search engines drop the pages as well, deploy with `OPEN` at `false` (`site/lib/site.ts`) first, and close once they have read it. The README, on npm and on GitHub, links to the docs, and each release since 0.14.2 sends there for its details: once they are closed, these links end on Vercel's sign-in page.
 - A version on npm stays: a fix is the next version. Until it is there, `npm dist-tag add igdb-kit@<the one before> latest` gives new installs the version before, and `npm deprecate igdb-kit@<this one> "<why>"` warns whoever installs it. Both take the npm account of the owner.

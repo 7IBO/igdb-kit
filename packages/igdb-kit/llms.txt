@@ -46,6 +46,10 @@ const games = await igdb.games
 - Titles, genres and dates in the visitor's language: `localizedName(game, "ja-JP")`, `label("genres", Genre.Adventure, "fr")`. [Languages](docs/languages.md)
 - A copy of IGDB in a database: `for await (const page of igdb.games.select("name").sync())`. [Local copy](docs/local-copy.md)
 
+## Moving to a newer version
+
+Install it and run the type check, then read its [CHANGELOG](CHANGELOG.md) from the version you leave up to the new one. A change that can ask for other code has a list under a line that starts with "Breaking changes": search the code for each call named there, those said to give no error first, since no type check shows them. Up to 0.14, some changes are only told in the text, after "Behavior change:" or not, so read each one whole. Replace what a "Deprecated:" list names. Then run the type check again, and the tests.
+
 ## Guides
 
 - [Getting started](docs/getting-started.md): install, the first query and its answer, where to go next

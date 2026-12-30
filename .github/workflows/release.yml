@@ -2,7 +2,7 @@ name: Release
 
 # On main, once the whole CI is green: opens a "Version packages" PR from pending changesets. Merging
 # that PR publishes to npm with provenance, through npm trusted publishing (no token stored in the
-# repository), then syncs the GitHub releases with the CHANGELOG.md sections: one per version.
+# repository), then makes the GitHub releases from the CHANGELOG.md sections: one per version.
 on:
   push:
     branches: [main]
