@@ -8,6 +8,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { JUST_PUBLISHED_MS, onNpm } from "./npm";
 import { lf, releasesOf } from "./release-notes";
 
 const dryRun = process.argv.includes("--dry-run");
@@ -80,14 +81,15 @@ for (const entry of readdirSync("packages")) {
   const changelogPath = join(dir, "CHANGELOG.md");
   if (!existsSync(changelogPath)) continue;
   const manifest = readFileSync(join(dir, "package.json"), "utf8");
-  if (JSON.parse(manifest).private) continue;
+  const { private: isPrivate, version: current } = JSON.parse(manifest);
+  if (isPrivate) continue;
   const releases = releasesOf(manifest, readFileSync(changelogPath, "utf8"));
   const latest = releases.filter((r) => !r.version.includes("-")).at(-1)?.version;
 
   for (const { version, tag, title, body } of releases) {
-    const current = existing.get(tag);
-    if (current !== undefined) {
-      if (current.trim() === body) continue;
+    const online = existing.get(tag);
+    if (online !== undefined) {
+      if (online.trim() === body) continue;
       console.log(`Updating the notes of ${tag}`);
       const error = dryRun
         ? undefined
@@ -98,6 +100,18 @@ for (const entry of readdirSync("packages")) {
     const commit = commitOf(dir, version);
     if (!commit) {
       console.warn(`Skipping ${tag}: no commit sets version ${version} in ${dir}/package.json`);
+      continue;
+    }
+    // What this run has just published is set by an older commit when a first publication had failed.
+    const patienceMs = version === current && process.env.PUBLISHED === "true" ? JUST_PUBLISHED_MS : 0;
+    try {
+      if (!(await onNpm(tag, patienceMs))) {
+        if (patienceMs > 0) report(tag, commit, "npm does not serve it, five minutes after its publication");
+        else console.log(`::warning::${tag} is not on npm: its release waits until it is`);
+        continue;
+      }
+    } catch (error) {
+      report(tag, commit, (error as Error).message);
       continue;
     }
     console.log(`Creating ${tag} on ${commit.slice(0, 7)}`);
