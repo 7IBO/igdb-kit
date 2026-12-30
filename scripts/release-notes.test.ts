@@ -158,6 +158,7 @@ test("the releases already out keep their text, and the next ones have this form
   expect(later.map(({ body }) => body)).toEqual(
     versions.map((version) => releaseNotes({ version, notes: next }, docs)),
   );
+  expect(() => releasesOf(from(root))).toThrow("No CHANGELOG.md");
 });
 
 test("the release job installs nothing, and the notes need nothing installed", () => {

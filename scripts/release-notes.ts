@@ -149,8 +149,13 @@ export const from =
  * in `releases/<version>.md` was written by hand, and says that.
  */
 export function releasesOf(read: Read): Release[] {
-  const { name, homepage } = JSON.parse(read("package.json") ?? "{}") as { name: string; homepage: string };
-  return sections(read("CHANGELOG.md") ?? "")
+  const needed = (file: string) => {
+    const text = read(file);
+    if (text === undefined) throw new Error(`No ${file} to make the releases from`);
+    return text;
+  };
+  const { name, homepage } = JSON.parse(needed("package.json")) as { name: string; homepage: string };
+  return sections(needed("CHANGELOG.md"))
     .sort((a, b) => compareVersions(a.version, b.version))
     .map((section) => {
       const { version, notes } = section;
