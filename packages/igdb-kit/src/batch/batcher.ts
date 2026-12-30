@@ -191,7 +191,7 @@ export class SizeEstimator {
  * IGDB fails a whole multiquery when one block is invalid (400, without naming it), when it cannot
  * run one (500) and when the response exceeds 10 MB (413). These, and a 403 for a block outside the
  * API tier, are handled by splitting the batch in two and retrying each half, so only the faulty query
- * rejects. A text that a firewall refuses (403) is looked for in the queries that could hold it alone.
+ * rejects. A text that a firewall refuses (403) is looked for only in the queries that could hold it.
  * When pages of igdb-kit's own make it too long to build, they fail, for their callers to read them in
  * halves, and the other blocks are sent again.
  * Queries using `search` are always sent alone: one search block makes IGDB return an empty multiquery.

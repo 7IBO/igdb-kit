@@ -348,11 +348,11 @@ describe("a text that IGDB's firewall refuses", () => {
         wait(1_000);
         return isRow(body) ? new Response("", { status: 503 }) : (answers.shift() ?? forbidden)();
       });
-      const { igdb } = setup(mock.fetch, { retryTimeoutMs: 3_000 });
+      const { igdb } = setup(mock.fetch, { retryTimeoutMs: 2_000 });
       expect(await thrownBy(named(igdb, "<svg>"))).toMatchObject({
         message: expect.stringContaining(untold),
       });
-      expect(sent(mock.calls)).toEqual(["games", "games", "row of games", "row of games"]);
+      expect(sent(mock.calls)).toEqual(["games", "games", "row of games"]);
     });
 
     const failing = () => apicalypseError(500, "Internal Server Error", "Unexpected Server Error");
@@ -640,6 +640,8 @@ describe("queries sent together, one of them refused by the firewall", () => {
     for (const piece of ['"', '\\"', '"\\', "\\", '" ', '"a\\"'])
       for (const read of [isOdd, hasSign]) read(`where name = "${piece.repeat(200_000)}`);
     expect(performance.now() - start).toBeLessThan(1_000);
+    // A text that does not end is read too: the firewall refuses it before IGDB does.
+    expect([isOdd('where name = "<svg>'), hasSign('where name = "AC/DC\\')]).toEqual([true, true]);
   });
 
   test("is found in halves when nothing gives it away: one row for them all, then after the others", async () => {

@@ -155,6 +155,7 @@ describe("when IGDB is up but too slow for a page", () => {
 
   test("one row is waited for 5 seconds at most once the retry budget is spent", async () => {
     const timeout = spyOn(AbortSignal, "timeout");
+    const clock = spyOn(Date, "now").mockReturnValue(Date.now());
     for (const [retryTimeoutMs, attemptTimeoutMs, wait] of [
       [30_000, 45_000, 45_000],
       [0, 45_000, 5_000],
@@ -173,6 +174,7 @@ describe("when IGDB is up but too slow for a page", () => {
       ]);
     }
     timeout.mockRestore();
+    clock.mockRestore();
   });
 
   test("the request for one row is reported as such", async () => {
