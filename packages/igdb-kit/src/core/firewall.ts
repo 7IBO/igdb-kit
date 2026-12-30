@@ -21,15 +21,24 @@ const REMEMBERED_MS = 10_000;
 const recent = (at: number) => Math.abs(Date.now() - at) < REMEMBERED_MS;
 
 /**
- * What nearly all the texts that the firewall was seen to refuse hold, and next to no name of a game: a
- * sign of HTML, also written `%3c` or `&lt;`, a path or an address of a server, a command.
+ * What the texts that the firewall was seen to refuse hold, and next to no name of a game: a sign of
+ * HTML, also written `%3c` or `&lt;`, a backslash, a path or an address of a server, a command, Java.
  */
 const ODD =
-  /[<=\\]|\.\.\/|\/(?:etc|bin)\/|:\/\/\d|&(?:#|\w+;)|%(?:25)?(?:3c|2[ef]|5c)|%u00|javascript:|\$(?:\{|home|path|pwd)|[;&|]\s*\w+ -\w/i;
+  /[<=]|\\(?!")|\.\.\/|\/(?:etc|bin)\/|:\/\/\d|&(?:#|\w+;)|%(?:25)?(?:3c|2[ef]|5c)|%u00|\bon\w+%3d|javascript:|\$(?:\{|home|path|pwd)|[;&|]\s*\w+ -\w|java\.|classloader/i;
+
+/** What any other would hold at least: a sign that words do not. igdb-kit itself writes `%` between them. */
+const SIGN = /[^\p{L}\p{M}\p{N}\s"'!?,%_\\-]/u;
+
+/** Whether one of the texts of a query, read with its escapes, holds this. */
+const holds = (sign: RegExp, body: string): boolean =>
+  body.match(/"(?:\\.|[^"\\])*(?:"|\\?$)/gs)?.some((text) => sign.test(text)) ?? false;
 
 /** @internal Whether the firewall could refuse this query. A guess: it never refuses one itself. */
-export const isOdd = (body: string): boolean =>
-  body.match(/"[^"]*"/g)?.some((text) => ODD.test(text)) ?? false;
+export const isOdd = (body: string): boolean => holds(ODD, body);
+
+/** @internal Whether it could be the one refused, when none of those sent together is odd. */
+export const hasSign = (body: string): boolean => holds(SIGN, body);
 
 /** @internal Whether a firewall refused the query, as this client found or as `igdbProxy()` says. */
 export const byFirewall = (error: unknown): boolean =>
@@ -48,11 +57,11 @@ export const givesNoReason = (body: string): boolean =>
  * then tells which it is.
  */
 export class Firewall {
-  /** What that row tells, while it is on its way: nothing when the key works, else the failure. */
-  private row: Promise<unknown> | undefined;
+  /** What each row on its way tells: nothing when the key works, else the failure. */
+  private readonly rows = new Map<string, Promise<unknown>>();
   /** When a row last told that the key works, and when a query was last refused. */
-  private workedAt = 0;
-  private refusedAt = 0;
+  private workedAt = Number.NEGATIVE_INFINITY;
+  private refusedAt = Number.NEGATIVE_INFINITY;
 
   /**
    * Whether this query goes alone, and after the others: it looks like one refused a moment ago. The
@@ -64,32 +73,37 @@ export class Firewall {
 
   /**
    * What a query fails with after such a 403, or after what `igdbProxy()` says of one: a `QueryError`
-   * once a row has come, an `AuthError` when the row is refused too. Every query refused meanwhile
-   * waits for the same row.
+   * once a row has come, an `AuthError` when the row is refused too. The queries refused meanwhile wait
+   * for the same `row`, unless theirs is another: IGDB's search, or one table, can be down alone.
    */
   async judge(
     refusal: IGDBError,
+    row: string,
     askRow: () => Promise<RawResponse>,
     signal: AbortSignal | undefined,
   ): Promise<IGDBError> {
     this.refusedAt = Date.now();
     if (byFirewall(refusal)) return refusal;
     if (!recent(this.workedAt)) {
-      this.row ??= askRow()
-        .then(
-          ({ data }) => (Array.isArray(data) ? undefined : data),
-          // A key that gets a refusal of another kind has been read.
-          (error) => (error instanceof QueryError || error instanceof TierError ? undefined : error),
-        )
-        .then((failure) => {
-          this.row = undefined;
-          if (failure === undefined) this.workedAt = Date.now();
-          return failure;
-        });
-      const failure = await orAborted(this.row, signal);
-      if (failure instanceof AuthError) return refusal;
-      if (failure !== undefined)
-        return new NetworkError(`${refusal.message}. ${KEY_OR_QUERY}`, { ...refusal, cause: failure });
+      let asked = this.rows.get(row);
+      if (!asked) {
+        asked = askRow()
+          .then(
+            ({ data }) => (Array.isArray(data) ? undefined : data),
+            // A key that gets a refusal of another kind has been read.
+            (error) => (error instanceof QueryError || error instanceof TierError ? undefined : error),
+          )
+          .then((failure) => {
+            this.rows.delete(row);
+            if (failure === undefined) this.workedAt = Date.now();
+            return failure;
+          });
+        this.rows.set(row, asked);
+      }
+      const cause = await orAborted(asked, signal);
+      if (cause instanceof AuthError) return new AuthError(refusal.message, { ...refusal, cause });
+      if (cause !== undefined)
+        return new NetworkError(`${refusal.message}. ${KEY_OR_QUERY}`, { ...refusal, cause });
     }
     return new QueryError(`${refusal.message}. ${FIREWALL}`, refusal);
   }

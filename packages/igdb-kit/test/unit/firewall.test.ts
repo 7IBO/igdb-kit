@@ -12,7 +12,7 @@ import {
   QueryError,
   type RequestLog,
 } from "../../src";
-import { givesNoReason } from "../../src/core/firewall";
+import { givesNoReason, hasSign, isOdd } from "../../src/core/firewall";
 import { igdbProxy, type ProxyOptions } from "../../src/proxy";
 import { apicalypseError, type Call, fastPauses, mockFetch, noAnswer, testClient } from "./helpers";
 
@@ -224,28 +224,6 @@ describe("a text that IGDB's firewall refuses", () => {
     expect(sent(mock.calls)).toEqual([...Array(4).fill("games"), "row of games"]);
   });
 
-  test("a silent row is waited for no longer than five seconds without any retry", async () => {
-    const soon = AbortSignal.timeout.bind(AbortSignal);
-    const timeout = spyOn(AbortSignal, "timeout");
-    try {
-      for (const [retryTimeoutMs, waited] of [
-        [0, 5_000],
-        [30_000, 45_000],
-      ]) {
-        timeout.mockClear();
-        await thrownBy(named(setup(guarded().fetch, { retryTimeoutMs }).igdb, "<svg>"));
-        // The query, then the row. The token asks for no time of its own here.
-        expect(timeout.mock.calls.map(([ms]) => ms).slice(-2)).toEqual([45_000, waited as number]);
-      }
-      timeout.mockImplementation(() => soon(1));
-      expect(
-        await thrownBy(named(setup(guarded(noAnswer).fetch, { retryTimeoutMs: 0 }).igdb, "<svg>")),
-      ).toMatchObject({ cause: { message: "Request to games timed out after 5000 ms" } });
-    } finally {
-      timeout.mockRestore();
-    }
-  });
-
   test("so it is when the row is refused with a reason: the key was read", async () => {
     for (const refusal of [
       () => apicalypseError(403, "Forbidden", "Not available in your API tier"),
@@ -264,6 +242,55 @@ describe("a text that IGDB's firewall refuses", () => {
 
   describe("while IGDB is hard to reach", () => {
     fastPauses();
+
+    test("a row with no answer is asked for again after five seconds: the others wait for it too", async () => {
+      const soon = AbortSignal.timeout.bind(AbortSignal);
+      const timeout = spyOn(AbortSignal, "timeout").mockImplementation((ms) => soon(ms === 5_000 ? 1 : ms));
+      try {
+        const rows = [noAnswer, noAnswer];
+        const mock = guarded((call) => (rows.shift() ?? oneRow)(call));
+        const { igdb } = setup(mock.fetch, { retryTimeoutMs: undefined });
+        const ends = await Promise.all(["<svg>", "a", "b"].map((text) => thrownBy(named(igdb, text))));
+        expect(ends).toEqual([expect.any(QueryError), "nothing", "nothing"]);
+        expect(sent(mock.calls)).toEqual([
+          "multiquery",
+          ...Array(3).fill("row of games"),
+          ...["multiquery", "games"],
+        ]);
+        const once = setup(guarded(noAnswer).fetch, { retryTimeoutMs: 0 }).igdb;
+        expect(await thrownBy(named(once, "<svg>"))).toMatchObject({
+          name: "NetworkError",
+          cause: { timedOut: true, message: "Request to games timed out after 5000 ms" },
+        });
+      } finally {
+        timeout.mockRestore();
+      }
+    });
+
+    test("its search can be down alone, or one table: a row of another tells for the others", async () => {
+      const down = () => new Response("", { status: 503 });
+      const mock = guarded(({ url, body }) =>
+        body.startsWith("search") || url.endsWith("/companies") ? down() : oneRow(),
+      );
+      const { igdb } = setup(mock.fetch, { retryTimeoutMs: 3_000 });
+      const refused = [
+        igdb.games.search("<svg>").limit(5),
+        igdb.raw("companies", 'where name = "../";'),
+        ...["onclick=1", "a", "b"].map((text) => named(igdb, text)),
+      ];
+      const ends = await Promise.all(refused.map(thrownBy));
+      const untoldYet = expect.objectContaining({ name: "NetworkError", cause: expect.any(NetworkError) });
+      expect(ends).toEqual([untoldYet, untoldYet, expect.any(QueryError), "nothing", "nothing"]);
+    });
+
+    test("a row that failed says nothing of the key: the next query refused asks for its own", async () => {
+      const rows = [() => new Response("", { status: 503 }), oneRow];
+      const mock = guarded(() => (rows.shift() ?? oneRow)());
+      const { igdb } = setup(mock.fetch, { retryTimeoutMs: 0 });
+      expect(await thrownBy(named(igdb, "<svg>"))).toBeInstanceOf(NetworkError);
+      expect(await thrownBy(named(igdb, "../"))).toBeInstanceOf(QueryError);
+      expect(sent(mock.calls)).toEqual(["games", "row of games", "games", "row of games"]);
+    });
 
     test("stays so: one row is asked for until it comes", async () => {
       const outages: Record<string, () => Response | Promise<Response>> = {
@@ -441,6 +468,8 @@ describe("a key that IGDB refuses with a 403", () => {
       status: 403,
       endpoint: "games",
       query: mock.calls[0]?.body,
+      // What the row was refused for can say more.
+      cause: { name: "AuthError", query: "limit 1;" },
     });
     expect(sent(mock.calls)).toEqual(["games", "row of games"]);
     expect(alerts).toEqual([{ path: "games", error: expect.any(AuthError), expiresAt: null }]);
@@ -448,16 +477,25 @@ describe("a key that IGDB refuses with a 403", () => {
     expect(retries()).toBe(0);
   });
 
-  test("fails all the queries refused meanwhile, with one alert", async () => {
+  test("fails all the queries refused meanwhile, with one alert for each table", async () => {
     const mock = mockFetch(forbidden);
     const { igdb, alerts } = setup(mock.fetch, { autoBatch: false });
-    const errors = await Promise.all(["a", "b", "c"].map((text) => thrownBy(named(igdb, text))));
-    for (const error of errors) expect(error).toBeInstanceOf(AuthError);
-    expect(sent(mock.calls)).toEqual(["games", "games", "games", "row of games"]);
-    expect(alerts).toHaveLength(1);
+    const queries = [...["a", "b", "c"].map((text) => named(igdb, text)), igdb.companies.where("id = 1")];
+    for (const error of await Promise.all(queries.map(thrownBy))) expect(error).toBeInstanceOf(AuthError);
+    const tables = ["games", "games", "games", "companies"];
+    expect(sent(mock.calls)).toEqual([...tables, "row of games", "row of companies"]);
+    expect(alerts.map(({ path }) => path)).toEqual(["games", "companies"]);
     // The next one asks again: the key can have been fixed.
     expect(await thrownBy(named(igdb, "d"))).toBeInstanceOf(AuthError);
-    expect(sent(mock.calls.slice(4))).toEqual(["games", "row of games"]);
+    expect(sent(mock.calls.slice(6))).toEqual(["games", "row of games"]);
+  });
+
+  test("is known too on a device whose clock starts in 1970", async () => {
+    clock = spyOn(Date, "now").mockReturnValue(5_000);
+    const { heard, limiter } = listening();
+    const { igdb } = setup(mockFetch(forbidden).fetch, { limiter });
+    expect(await thrownBy(named(igdb, "I <3 pixels"))).toBeInstanceOf(AuthError);
+    expect(heard).toEqual(["interactive", "interactive"]);
   });
 
   test("so is a token of one's own, for a query as for a text that the firewall refuses", async () => {
@@ -541,20 +579,21 @@ describe("queries sent together, one of them refused by the firewall", () => {
     expect(blocksOf(calls[2])).toEqual(["a", "b"]);
   });
 
-  test("what looks like one: nearly all that it was seen to refuse, and next to no name of a game", async () => {
+  test("what looks like one: all that it was seen to refuse, and next to no name of a game", async () => {
     // Each was sent to IGDB on 30 December 2026, which refused these…
     const odd = [
       ..."<script> </script> <svg <svg/onload onclick= style=x javascript:alert(1) $HOME /bin/sh".split(" "),
       ..."%3cscript %253Csvg %u003cscript &lt;svg&gt; &#60;svg&#62; onclick&#61;".split(" "),
       ..."../ ..\\\\ %2e%2e%2f ..%2f /etc/passwd http://127.0.0.1".split(" "),
       ...["; ls -la", "| ls -la", "&& ls -la", "<!DOCTYPE x", 'say \\"<svg>\\"', `$${"{jndi:ldap:x}"}`],
+      ...["onclick%3dx", "java.lang.Runtime", "class.module.classLoader"],
     ];
     // …and accepted those, or the names that igdb-kit writes with "%".
     const plain = [
       ...["Fate/stay night", "AC/DC Live", ".hack//G.U.", "https://store.steampowered.com/app/1245620/"],
       ...["Steins;Gate", "NieR:Automata", "D&D Online", "Ratchet & Clank - A Crack in Time", "$1 Ride"],
       ...["Doom (2016)", "100% Orange Juice", "super%mario%3d%world", "final%fantasy%25th", "a > b"],
-      ...["What Remains of Edith Finch?", 'say \\"hi'],
+      ...["What Remains of Edith Finch?", 'say \\"hi\\"'],
     ];
     const mock = guarded(oneRow, /sesame/);
     const { igdb } = setup(mock.fetch);
@@ -563,9 +602,44 @@ describe("queries sent together, one of them refused by the firewall", () => {
     for (const text of [...odd, ...plain]) {
       mock.calls.length = 0;
       await Promise.all([ask(`name = "${text}" & id != 3`), ask("id = 1"), ask("id = 2")]);
-      const apart = odd.includes(text) || text.includes("\\");
+      const apart = odd.includes(text);
       expect([text, sent(mock.calls)]).toEqual([text, apart ? ["multiquery", "games"] : ["multiquery"]]);
     }
+  });
+
+  test("is looked for among those that hold a sign when it is not odd: the others go again at once", async () => {
+    const { heard, limiter } = listening();
+    const mock = guarded(oneRow, /open\.sesame/);
+    const { igdb } = setup(mock.fetch, { limiter });
+    const texts = ["Doom (2016)", "zelda", "open.sesame", "final%fantasy%x", "Xbox Series X|S"];
+    const ends = await Promise.all(texts.map((text) => thrownBy(named(igdb, text))));
+    expect(ends).toEqual(texts.map((text) => (text === "open.sesame" ? expect.any(QueryError) : "nothing")));
+    expect(mock.calls.map((call, i) => [heard[i], sent([call])[0], ...blocksOf(call)])).toEqual([
+      ["interactive", "multiquery", ...texts],
+      ["interactive", "row of games"],
+      ["interactive", "multiquery", "zelda", "final%fantasy%x"],
+      ["background", "multiquery", "Doom (2016)", "open.sesame"],
+      ["background", "games", "Xbox Series X|S"],
+      ["background", "games", "Doom (2016)"],
+      ["background", "games", "open.sesame"],
+    ]);
+  });
+
+  test("a sign: more than words and the `%` that igdb-kit writes between them", () => {
+    const words = ["zelda", "Pokémon", "Poke\u0301mon", "ゼルダ", "เกม", "switch-2", "ps5", "mario%3d%land"];
+    const signs = ["AC/DC", "NieR:Automata", "Doom (2016)", "Mr. X", "X|S", "$1", "a & b"];
+    for (const text of [...words, 'Who\'s \\"That\\"?!'])
+      expect([text, hasSign(`name = "${text}";`)]).toEqual([text, false]);
+    for (const text of signs) expect([text, hasSign(`name = "a" & name = "${text}";`)]).toEqual([text, true]);
+    // The signs of the query itself are none.
+    expect(hasSign("fields *; where id = (1,2) & rating > 80.5;")).toBe(false);
+  });
+
+  test("a long query is read in no time, however its quotes stand", () => {
+    const start = performance.now();
+    for (const piece of ['"', '\\"', '"\\', "\\", '" ', '"a\\"'])
+      for (const read of [isOdd, hasSign]) read(`where name = "${piece.repeat(200_000)}`);
+    expect(performance.now() - start).toBeLessThan(1_000);
   });
 
   test("is found in halves when nothing gives it away: one row for them all, then after the others", async () => {

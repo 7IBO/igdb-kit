@@ -39,8 +39,8 @@ export interface TransportHooks {
    * and `blocks` is the number of queries in a multiquery. When IGDB fails twice (500) on a multiquery
    * or on a filter written as a text, or takes too long for a page of igdb-kit's own, the next try
    * asks for one row of its endpoint, to tell a fault of the query from an IGDB that is down. After a
-   * 403 without a reason too, to tell it from a refused key: once in ten seconds while the key works.
-   * An error thrown here is ignored.
+   * 403 without a reason too, to tell it from a refused key; then no more for ten seconds, if the key
+   * works. An error thrown here is ignored.
    */
   onRequest?: (info: RequestLog) => void;
   /**
@@ -57,8 +57,8 @@ export interface TransportHooks {
    * client id or secret, or IGDB answered 401 or 403 (a token refused after its renewal, a fixed
    * `accessToken`, a proxy's own credentials). A text that IGDB's firewall refuses does not call it.
    * `expiresAt` says when requests start to fail, as long as the token in use still works, and is
-   * `null` when they fail now. Called once per token request Twitch refuses, in each process, and
-   * once per request IGDB refuses, until the credentials are fixed: group the alerts. Through a
+   * `null` when they fail now. Called once per token request Twitch refuses, in each process, and at
+   * most once per request IGDB refuses, until the credentials are fixed: group the alerts. Through a
    * proxy, alert from the server, since each visitor's browser hears it too. What it throws or
    * rejects is ignored.
    */
@@ -150,7 +150,7 @@ export const ONE_FOUND = 'search "mario"; limit 1;';
 /** @internal The default of `attemptTimeoutMs`. */
 export const ATTEMPT_TIMEOUT_MS = 45_000;
 
-/** How long one row is waited for once the retry budget is spent. */
+/** How long one row is waited for: at each try after a 403, else once the retry budget is spent. */
 const ONE_ROW_MS = 5_000;
 
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
@@ -299,7 +299,7 @@ export class Transport {
         });
         started = Date.now();
         if (since !== undefined) since += started - queued;
-        if ((row || fault.doubt) && spent() >= budget) waitMs = Math.min(ONE_ROW_MS, timeoutMs);
+        if (row || (fault.doubt && spent() >= budget)) waitMs = Math.min(ONE_ROW_MS, timeoutMs);
         timeout = AbortSignal.timeout(waitMs);
         const res = await fetchFn(`${this.baseUrl}/${sent.path}`, {
           method,
@@ -387,11 +387,12 @@ export class Transport {
       }
       // A proxy's 503 for its own refused credentials is one too: retrying will not help.
       const refused = error instanceof AuthError;
-      // Of the key or of a text: one row tells, which goes before all that waits.
+      // Of the key or of a text: one row tells, asked before all that waits at `background` priority.
       const unexplained = refused && status === 403 && endpoint && !fault.doubt && givesNoReason(text);
       if (unexplained || byFirewall(error)) {
         const first = { priority: "interactive", row: { since: since ?? Date.now() } } as const;
-        throw await this.firewall.judge(error, () => this.send(endpoint as string, oneRow, first), signal);
+        const askRow = () => this.send(endpoint as string, oneRow, first);
+        throw await this.firewall.judge(error, `${endpoint} ${oneRow}`, askRow, signal);
       }
       if (refused) {
         reportAuthError(this.options.hooks?.onAuthError, { path: sent.path, error, expiresAt: null });
