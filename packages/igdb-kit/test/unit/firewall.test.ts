@@ -645,6 +645,7 @@ describe("queries sent together, one of them refused by the firewall", () => {
     expect(performance.now() - start).toBeLessThan(1_000);
     // A text that does not end is read too: the firewall refuses it before IGDB does.
     expect([isOdd('where name = "<svg>'), hasSign('where name = "AC/DC\\')]).toEqual([true, true]);
+    expect(isOdd('where name = "zelda\n<svg>"')).toBe(true);
   });
 
   test("is found in halves when nothing gives it away: one row for them all, then after the others", async () => {
