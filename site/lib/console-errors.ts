@@ -157,8 +157,8 @@ const REFUSALS = [QueryError, NotFoundError, PayloadTooLargeError, TierError];
 export function isOurs(e: unknown, { ours, typed, ownKey }: Failed) {
   if (/^(?:Abort|Timeout)Error$/.test((e as Error | undefined)?.name ?? "")) return false;
   if (!(e instanceof IGDBError)) return true;
-  // IGDB's 403 is about the query, unlike Twitch's: its firewall takes a typed "<svg>" for an attack.
-  if (e.status === 403 && e.endpoint) return ours && !typed;
+  // The 403 of IGDB is about the query, unlike Twitch's: its firewall takes a typed "<svg>" for an attack.
+  if (e instanceof AuthError && e.message.startsWith("Forbidden on ")) return ours && !typed;
   return e instanceof AuthError ? !ownKey : ours && REFUSALS.some((refusal) => e instanceof refusal);
 }
 

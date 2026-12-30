@@ -280,22 +280,19 @@ test("the docs' author is told of what is theirs to repair, and of nothing else"
     { ours: true, ownKey: true },
     { ours: true, typed: true, ownKey: false },
   ];
-  const firewall = { status: 403, endpoint: "companies" };
+  /** A 403, with the words of igdb-kit: they alone say whether it comes from Twitch or from IGDB. */
+  const forbidden = (message: string) => new AuthError(message, { status: 403, endpoint: "companies" });
   const past = (name: string) => AbortSignal.abort(new DOMException("too long", name)).reason;
   const table: [unknown[], told: boolean[]][] = [
     [
       [new TypeError("fetch failed"), new Error("x"), "Ada", undefined, null],
       [true, true, true, true],
     ],
-    // The 403 of Twitch, which names no endpoint, then that of IGDB.
     [
-      [new AuthError("x"), new AuthError("x", { status: 403 })],
+      [new AuthError("x"), forbidden("Twitch refused the key (403, invalid client secret).")],
       [true, true, false, true],
     ],
-    [
-      [new AuthError("x", firewall), new TierError("x", firewall)],
-      [false, true, true, false],
-    ],
+    [[forbidden("Forbidden on companies: Forbidden")], [false, true, true, false]],
     [
       [new QueryError("x"), new NotFoundError("x"), new PayloadTooLargeError("x"), new TierError("x")],
       [false, true, true, true],
