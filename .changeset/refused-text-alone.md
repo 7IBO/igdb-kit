@@ -6,6 +6,6 @@ A text that IGDB's firewall refuses, such as `<svg>`, now fails alone: the queri
 
 IGDB answers 403 to a query that holds a text such as `<svg>`, `onclick=` or `../`, which it takes for an attack. igdb-kit took this 403 for a refused key. It threw an `AuthError`, called `onAuthError`, and failed every query of the same request, those of other visitors included.
 
-After a 403 that gives no reason, igdb-kit now asks for one row of the endpoint. If the row comes, the key is fine: the query throws a `QueryError` whose `status` is 403 and whose message says why, and the others of its request are sent again without it. For ten seconds, the queries whose filter holds such a text then go apart, after all the others: someone who sends them by the hundred does not hold up the rest. If the row is refused too, the key is: the `AuthError` and `onAuthError` stay as they were.
+After a 403 that gives no reason, igdb-kit now asks for one row of the endpoint. If the row comes, the key is fine: the query throws a `QueryError` whose `status` is 403 and whose message says why, and the others of its request are sent again without it. For ten seconds, a query with a text that looks like one of these then goes alone, after all the others: someone who sends them by the hundred does not hold up the rest. If the row is refused too, the key is: the `AuthError` and `onAuthError` stay as they were.
 
 A page that goes through `igdbProxy()` gets the same `QueryError`. `searchAll()` sends the words of a text without these signs, except with `order: "igdb"`, which sends it as typed.

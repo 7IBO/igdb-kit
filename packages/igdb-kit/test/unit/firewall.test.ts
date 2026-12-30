@@ -10,9 +10,9 @@ import {
   NetworkError,
   type Priority,
   QueryError,
-  RateLimitError,
   type RequestLog,
 } from "../../src";
+import { givesNoReason } from "../../src/core/firewall";
 import { igdbProxy, type ProxyOptions } from "../../src/proxy";
 import { apicalypseError, type Call, fastPauses, mockFetch, noAnswer, testClient } from "./helpers";
 
@@ -22,6 +22,7 @@ const ATTACK = /<svg>|onclick=|\.\.\//;
 const forbidden = () => Response.json({ message: "Forbidden" }, { status: 403 });
 const said =
   'A firewall refuses this query: it takes texts such as "<svg>", "onclick=" or "../" for an attack';
+const untold = "IGDB gave no row to tell whether it refuses the key or the query";
 
 const pathOf = (url: string) => url.split(/\/v4\/|\/igdb\//)[1];
 const isRow = (body: string) => body === "limit 1;" || body === 'search "mario"; limit 1;';
@@ -67,6 +68,19 @@ function stopClock() {
   };
 }
 afterEach(() => clock?.mockRestore());
+
+/** A limiter that lets all through, and the priority that each request asked for. */
+function listening() {
+  const heard: Priority[] = [];
+  const limiter: Limiter = {
+    acquire: async ({ priority = "interactive" } = {}) => {
+      heard.push(priority);
+      return () => {};
+    },
+    reportRateLimited: () => {},
+  };
+  return { heard, limiter };
+}
 
 const thrownBy = (call: PromiseLike<unknown>): Promise<unknown> =>
   Promise.resolve(call).then(
@@ -129,7 +143,7 @@ describe("a text that IGDB's firewall refuses", () => {
       expect(sent(mock.calls)).toEqual(requests);
       expect(heard.map(({ path, status, attempt }) => [path, status, attempt])).toEqual([
         [path, 403, 1],
-        [path.replace("/count", "").replace("multiquery", "games"), 200, 2],
+        [path.replace("/count", "").replace("multiquery", "games"), 200, 1],
       ]);
       // The key is fine, and nothing was waited for.
       expect(alerts).toEqual([]);
@@ -140,6 +154,13 @@ describe("a text that IGDB's firewall refuses", () => {
     const mock = guarded();
     await thrownBy(setup(mock.fetch).igdb.games.search("<svg>").limit(5));
     expect(mock.calls[1]?.body).toBe('search "mario"; limit 1;');
+  });
+
+  test("the row goes first, even when its query is in no hurry: others wait for the same", async () => {
+    const { heard, limiter } = listening();
+    const { igdb } = setup(guarded().fetch, { limiter });
+    await thrownBy(named(igdb, "<svg>").execute({ priority: "background" }));
+    expect(heard).toEqual(["background", "interactive"]);
   });
 
   test("one row is asked for without any retry too, and once the caller has gone, nothing", async () => {
@@ -176,9 +197,35 @@ describe("a text that IGDB's firewall refuses", () => {
     for (const text of ["<svg>", "../"]) expect(await requests(text)).toEqual(["games"]);
     wait(1);
     expect(await requests("<svg>")).toEqual(["games", "row of games"]);
+    // A clock set back by an hour does not make them an hour.
+    wait(-3_600_000);
+    expect(await requests("<svg>")).toEqual(["games", "row of games"]);
+  });
+
+  test("one row tells all the queries refused meanwhile, each of them for as long as its caller waits", async () => {
+    let answerRow = () => {};
+    const asked = new Promise<void>((resolve) => {
+      answerRow = resolve;
+    });
+    const mock = guarded(() => asked.then(oneRow));
+    const { igdb } = setup(mock.fetch, { autoBatch: false });
+    const visit = new AbortController();
+    const texts = ["<svg>", "../", "onclick=1"];
+    const waiting = texts.map((text) => thrownBy(named(igdb, text)));
+    const gone = thrownBy(igdb.raw("games", 'where name = "<svg>";', { signal: visit.signal }));
+    await Bun.sleep(5);
+    visit.abort(new Error("the visitor left"));
+    expect(await gone).toMatchObject({ message: "the visitor left" });
+    answerRow();
+    for (const [i, error] of (await Promise.all(waiting)).entries()) {
+      expect(error).toBeInstanceOf(QueryError);
+      expect((error as QueryError).query).toContain(texts[i] as string);
+    }
+    expect(sent(mock.calls)).toEqual([...Array(4).fill("games"), "row of games"]);
   });
 
   test("a silent row is waited for no longer than five seconds without any retry", async () => {
+    const soon = AbortSignal.timeout.bind(AbortSignal);
     const timeout = spyOn(AbortSignal, "timeout");
     try {
       for (const [retryTimeoutMs, waited] of [
@@ -190,20 +237,29 @@ describe("a text that IGDB's firewall refuses", () => {
         // The query, then the row. The token asks for no time of its own here.
         expect(timeout.mock.calls.map(([ms]) => ms).slice(-2)).toEqual([45_000, waited as number]);
       }
+      timeout.mockImplementation(() => soon(1));
+      expect(
+        await thrownBy(named(setup(guarded(noAnswer).fetch, { retryTimeoutMs: 0 }).igdb, "<svg>")),
+      ).toMatchObject({ cause: { message: "Request to games timed out after 5000 ms" } });
     } finally {
       timeout.mockRestore();
     }
   });
 
   test("so it is when the row is refused with a reason: the key was read", async () => {
-    const mock = guarded(() => apicalypseError(403, "Forbidden", "Not available in your API tier"));
-    const { igdb, alerts } = setup(mock.fetch);
-    expect(await thrownBy(named(igdb, "<svg>"))).toMatchObject({
-      name: "QueryError",
-      message: `Forbidden on games: Forbidden. ${said}`,
-    });
-    expect(sent(mock.calls)).toEqual(["games", "row of games"]);
-    expect(alerts).toEqual([]);
+    for (const refusal of [
+      () => apicalypseError(403, "Forbidden", "Not available in your API tier"),
+      () => apicalypseError(404, "Not Found", "No such endpoint"),
+    ]) {
+      const mock = guarded(refusal);
+      const { igdb, alerts } = setup(mock.fetch);
+      expect(await thrownBy(named(igdb, "<svg>"))).toMatchObject({
+        name: "QueryError",
+        message: `Forbidden on games: Forbidden. ${said}`,
+      });
+      expect(sent(mock.calls)).toEqual(["games", "row of games"]);
+      expect(alerts).toEqual([]);
+    }
   });
 
   describe("while IGDB is hard to reach", () => {
@@ -230,57 +286,78 @@ describe("a text that IGDB's firewall refuses", () => {
       }
     });
 
-    test("is not known when no row comes: the error is the outage's", async () => {
-      for (const [outage, message] of [
-        [
-          () => apicalypseError(500, "Internal Server Error", "Unexpected Server Error"),
-          "IGDB server error 500 on games: Internal Server Error: Unexpected Server Error",
-        ],
-        [() => new Response("", { status: 503 }), "IGDB server error 503 on games: HTTP 503"],
-      ] as const) {
-        const mock = guarded(outage);
-        const { igdb, alerts } = setup(mock.fetch, { retryTimeoutMs: 2_000 });
-        const error = await thrownBy(igdb.games.where('name ~ *"<svg>"*').limit(5));
-        expect(error).toBeInstanceOf(NetworkError);
-        expect(error).toMatchObject({ message });
-        expect(alerts).toEqual([]);
-      }
-    });
-
-    test("nor when the row gets what tells nothing: an error that can be tried again, and no alert", async () => {
+    test("is not known when no row comes: an error that can be tried again says why, and no alert", async () => {
+      const outages: [() => Response | Promise<Response>, string, number | undefined][] = [
+        [() => apicalypseError(500, "Internal Server Error", "Unexpected Server Error"), "NetworkError", 500],
+        [() => new Response("", { status: 503 }), "NetworkError", 503],
+        [() => Promise.reject(new TypeError("fetch failed")), "NetworkError", undefined],
+        [() => apicalypseError(408, "Request Timeout"), "QueryTimeoutError", 408],
+        [() => apicalypseError(429, "Too Many Requests"), "RateLimitError", 429],
+        [() => new Response("<html>Sign in to this network</html>"), "IGDBError", 200],
+      ];
       for (const retryTimeoutMs of [0, 2_000])
-        for (const [answer, status] of [
-          [() => apicalypseError(408, "Request Timeout"), 408],
-          [() => Response.json({ hello: "world" }), 200],
-        ] as const) {
-          const mock = guarded(answer);
+        for (const [outage, name, status] of outages) {
+          const mock = guarded(outage);
           const { igdb, alerts } = setup(mock.fetch, { retryTimeoutMs });
-          const error = await thrownBy(named(igdb, "<svg>"));
+          const error = await thrownBy(igdb.games.where('name ~ *"<svg>"*').limit(5));
           expect(error).toBeInstanceOf(NetworkError);
           expect(error).toMatchObject({
-            status,
+            message: `Forbidden on games: Forbidden. ${untold}`,
+            status: 403,
             endpoint: "games",
             query: mock.calls[0]?.body,
-            message:
-              "Forbidden on games: Forbidden. IGDB then gave no row to tell whether it refuses the key " +
-              "or the query",
+            cause: { name, status },
           });
           expect(alerts).toEqual([]);
         }
+      const list = setup(guarded(() => Response.json({ hello: "world" })).fetch).igdb;
+      expect(await thrownBy(named(list, "<svg>"))).toMatchObject({ name: "NetworkError", status: 403 });
     });
 
-    test("nor when the key has no request left: that is what the error says", async () => {
-      const { igdb, alerts } = setup(guarded(() => apicalypseError(429, "Too Many Requests")).fetch, {
-        retryTimeoutMs: 2_000,
+    test("takes no longer than one failure of IGDB: the time spent before counts", async () => {
+      const wait = stopClock();
+      const answers = [() => new Response("", { status: 503 }), forbidden];
+      const mock = mockFetch(({ body }) => {
+        wait(1_000);
+        return isRow(body) ? new Response("", { status: 503 }) : (answers.shift() ?? forbidden)();
       });
-      expect(await thrownBy(named(igdb, "<svg>"))).toBeInstanceOf(RateLimitError);
-      expect(alerts).toEqual([]);
+      const { igdb } = setup(mock.fetch, { retryTimeoutMs: 3_000 });
+      expect(await thrownBy(named(igdb, "<svg>"))).toMatchObject({
+        message: expect.stringContaining(untold),
+      });
+      expect(sent(mock.calls)).toEqual(["games", "games", "row of games", "row of games"]);
+    });
+
+    const failing = () => apicalypseError(500, "Internal Server Error", "Unexpected Server Error");
+
+    test("a key refused meanwhile is known from the row asked after another failure", async () => {
+      const mock = mockFetch(({ body }) => (isRow(body) ? forbidden() : failing()));
+      const { igdb, alerts } = setup(mock.fetch, { retryTimeoutMs: 3_000 });
+      expect(await thrownBy(igdb.games.where("id = 1").limit(5))).toBeInstanceOf(AuthError);
+      expect(sent(mock.calls)).toEqual(["games", "games", "row of games"]);
+      expect(alerts).toHaveLength(1);
+    });
+
+    test("the row asked after another failure goes with the others, though its query waits apart", async () => {
+      const { heard, limiter } = listening();
+      const mock = mockFetch(({ body }) =>
+        isRow(body) ? oneRow() : ATTACK.test(body) ? forbidden() : failing(),
+      );
+      const { igdb } = setup(mock.fetch, { limiter, retryTimeoutMs: 3_000 });
+      await thrownBy(named(igdb, "<svg>"));
+      heard.length = mock.calls.length = 0;
+      await thrownBy(igdb.games.where('name ~ *"I <3 pixels"*').limit(5));
+      const how = sent(mock.calls).map((request, i) => `${request}, ${heard[i]}`);
+      expect([...new Set(how)]).toEqual(["games, background", "row of games, interactive"]);
     });
 
     test("waits no longer than usual for the row", async () => {
       const mock = guarded(noAnswer);
       const { igdb } = setup(mock.fetch, { attemptTimeoutMs: 20, retryTimeoutMs: 100 });
-      expect(await thrownBy(named(igdb, "<svg>"))).toMatchObject({ name: "NetworkError", timedOut: true });
+      expect(await thrownBy(named(igdb, "<svg>"))).toMatchObject({
+        name: "NetworkError",
+        cause: { timedOut: true, message: "Request to games timed out after 20 ms" },
+      });
     });
   });
 });
@@ -311,6 +388,7 @@ describe("a 403", () => {
       '{"message":"Your plan has ended"}',
       '{"message":"Forbidden","reason":"sign in"}',
       '["Forbidden"]',
+      "Forbidden: your plan has ended",
     ]) {
       const mock = refusing(body);
       const { igdb, alerts } = setup(mock.fetch);
@@ -320,6 +398,26 @@ describe("a 403", () => {
       expect(sent(mock.calls)).toEqual(["games"]);
       expect(alerts).toHaveLength(1);
     }
+  });
+
+  test("with one means that just after a firewall refused a text too", async () => {
+    const reason = () => new Response("Sign in to search", { status: 403 });
+    const mock = mockFetch(({ body }) =>
+      isRow(body) ? oneRow() : (ATTACK.test(body) ? forbidden : reason)(),
+    );
+    const { igdb, alerts } = setup(mock.fetch);
+    expect(await thrownBy(named(igdb, "<svg>"))).toBeInstanceOf(QueryError);
+    expect(await thrownBy(named(igdb, "zelda"))).toMatchObject({
+      name: "AuthError",
+      message: "Forbidden on games: Sign in to search",
+    });
+    expect(alerts).toHaveLength(1);
+  });
+
+  test("is read in no time, however long its body is", () => {
+    const start = performance.now();
+    expect(givesNoReason(`${" ".repeat(100_000)}Sign in to search`)).toBe(false);
+    expect(performance.now() - start).toBeLessThan(1_000);
   });
 
   test("tells what a 401 never needs: that one is of the key, even with no word of why", async () => {
@@ -345,8 +443,21 @@ describe("a key that IGDB refuses with a 403", () => {
       query: mock.calls[0]?.body,
     });
     expect(sent(mock.calls)).toEqual(["games", "row of games"]);
-    expect(alerts).toEqual([{ path: "games", error: error as AuthError, expiresAt: null }]);
+    expect(alerts).toEqual([{ path: "games", error: expect.any(AuthError), expiresAt: null }]);
+    expect(alerts[0]?.error).toMatchObject({ message: "Forbidden on games: Forbidden", query: "limit 1;" });
     expect(retries()).toBe(0);
+  });
+
+  test("fails all the queries refused meanwhile, with one alert", async () => {
+    const mock = mockFetch(forbidden);
+    const { igdb, alerts } = setup(mock.fetch, { autoBatch: false });
+    const errors = await Promise.all(["a", "b", "c"].map((text) => thrownBy(named(igdb, text))));
+    for (const error of errors) expect(error).toBeInstanceOf(AuthError);
+    expect(sent(mock.calls)).toEqual(["games", "games", "games", "row of games"]);
+    expect(alerts).toHaveLength(1);
+    // The next one asks again: the key can have been fixed.
+    expect(await thrownBy(named(igdb, "d"))).toBeInstanceOf(AuthError);
+    expect(sent(mock.calls.slice(4))).toEqual(["games", "row of games"]);
   });
 
   test("so is a token of one's own, for a query as for a text that the firewall refuses", async () => {
@@ -423,48 +534,58 @@ describe("queries sent together, one of them refused by the firewall", () => {
   });
 
   test("so do several, and a text that only looks like one is answered, alone", async () => {
-    const texts = ["<svg>", "a", "Fate/stay night", "../", "b", "onclick=x"];
+    const texts = ["<svg>", "a", "I <3 pixels", "../", "b", "onclick=x"];
     const { ends, requests, calls } = await visitors(texts);
-    expect(ends).toEqual([refused, "a", "Fate/stay night", refused, "b", refused]);
+    expect(ends).toEqual([refused, "a", "I <3 pixels", refused, "b", refused]);
     expect(requests).toEqual(["multiquery", "row of games", "multiquery", ...Array(4).fill("games")]);
     expect(blocksOf(calls[2])).toEqual(["a", "b"]);
   });
 
-  test("what looks like one is what every text it was seen to refuse holds, in a text of the query", async () => {
-    const odd = ["<svg", "onclick=1", "/etc/passwd", "..\\\\", "%3cscript", "%2E%2E", 'say \\"<b>\\"'];
-    const plain = ["zelda", "100%", "final%fantasy%10", "game 3", "a > b", 'say \\"hi'];
-    const filters = [...odd, ...plain].map((text) => `name = "${text}" & id != 3`);
+  test("what looks like one: nearly all that it was seen to refuse, and next to no name of a game", async () => {
+    // Each was sent to IGDB on 30 December 2026, which refused these…
+    const odd = [
+      ..."<script> </script> <svg <svg/onload onclick= style=x javascript:alert(1) $HOME /bin/sh".split(" "),
+      ..."%3cscript %253Csvg %u003cscript &lt;svg&gt; &#60;svg&#62; onclick&#61;".split(" "),
+      ..."../ ..\\\\ %2e%2e%2f ..%2f /etc/passwd http://127.0.0.1".split(" "),
+      ...["; ls -la", "| ls -la", "&& ls -la", "<!DOCTYPE x", 'say \\"<svg>\\"', `$${"{jndi:ldap:x}"}`],
+    ];
+    // …and accepted those, or the names that igdb-kit writes with "%".
+    const plain = [
+      ...["Fate/stay night", "AC/DC Live", ".hack//G.U.", "https://store.steampowered.com/app/1245620/"],
+      ...["Steins;Gate", "NieR:Automata", "D&D Online", "Ratchet & Clank - A Crack in Time", "$1 Ride"],
+      ...["Doom (2016)", "100% Orange Juice", "super%mario%3d%world", "final%fantasy%25th", "a > b"],
+      ...["What Remains of Edith Finch?", 'say \\"hi'],
+    ];
     const mock = guarded(oneRow, /sesame/);
     const { igdb } = setup(mock.fetch);
     const ask = (filter: string) => thrownBy(igdb.games.where(filter).limit(5));
     await ask('name = "sesame"');
-    for (const [i, filter] of filters.entries()) {
+    for (const text of [...odd, ...plain]) {
       mock.calls.length = 0;
-      await Promise.all([ask(filter), ask("id = 1"), ask("id = 2")]);
-      const apart = i < odd.length || filter.includes("\\");
-      expect([filter, sent(mock.calls)]).toEqual([filter, apart ? ["multiquery", "games"] : ["multiquery"]]);
+      await Promise.all([ask(`name = "${text}" & id != 3`), ask("id = 1"), ask("id = 2")]);
+      const apart = odd.includes(text) || text.includes("\\");
+      expect([text, sent(mock.calls)]).toEqual([text, apart ? ["multiquery", "games"] : ["multiquery"]]);
     }
   });
 
-  test("is found in halves when nothing gives it away: one row for them all", async () => {
-    const { ends, requests } = await visitors(["sesame", "a", "b", "c"], guarded(oneRow, /sesame/));
-    expect(ends).toEqual([refused, "a", "b", "c"]);
-    expect(requests).toEqual(["multiquery", "row of games", "multiquery", "multiquery", "games", "games"]);
+  test("is found in halves when nothing gives it away: one row for them all, then after the others", async () => {
+    const { heard, limiter } = listening();
+    const mock = guarded(oneRow, /sesame/);
+    const { igdb } = setup(mock.fetch, { limiter });
+    const ends = await Promise.all(["sesame", "a", "b", "c"].map((text) => thrownBy(named(igdb, text))));
+    expect(ends).toEqual([expect.any(QueryError), "nothing", "nothing", "nothing"]);
+    expect(sent(mock.calls).map((request, i) => `${request}, ${heard[i]}`)).toEqual([
+      ...["multiquery, interactive", "row of games, interactive"],
+      ...["multiquery, background", "multiquery, background", "games, background", "games, background"],
+    ]);
     // And when another looks like it.
-    const both = await visitors(["Fate/stay night", "sesame", "a"], guarded(oneRow, /sesame/));
-    expect(both.ends).toEqual(["Fate/stay night", refused, "a"]);
+    const both = await visitors(["I <3 pixels", "sesame", "a"], guarded(oneRow, /sesame/));
+    expect(both.ends).toEqual(["I <3 pixels", refused, "a"]);
   });
 
   test("for ten seconds more, what looks like one goes apart from the start, after the others", async () => {
     const wait = stopClock();
-    const heard: Priority[] = [];
-    const limiter: Limiter = {
-      acquire: async ({ priority = "interactive" } = {}) => {
-        heard.push(priority);
-        return () => {};
-      },
-      reportRateLimited: () => {},
-    };
+    const { heard, limiter } = listening();
     const mock = guarded();
     const { igdb } = setup(mock.fetch, { limiter });
     const moment = async (texts: string[]) => {
@@ -475,7 +596,7 @@ describe("queries sent together, one of them refused by the firewall", () => {
     const first = ["multiquery, interactive", "row of games, interactive", "multiquery, interactive"];
     expect(await moment(["<svg>", "a", "b"])).toEqual([...first, "games, background"]);
     wait(9_999);
-    expect(await moment(["Fate/stay night", "c", "../"])).toEqual([
+    expect(await moment(["I <3 pixels", "c", "../"])).toEqual([
       "games, interactive",
       "games, background",
       "games, background",
@@ -488,11 +609,38 @@ describe("queries sent together, one of them refused by the firewall", () => {
       "row of games, interactive",
     ]);
     wait(10_000);
-    expect(await moment(["f", "Fate/zero"])).toEqual(["multiquery, interactive"]);
+    expect(await moment(["f", "1 < 2"])).toEqual(["multiquery, interactive"]);
     expect(await moment(["<svg>", "g", "h"])).toEqual([...first, "games, background"]);
   });
 
+  test("so does what never goes with others: a search, a count, a text of one's own, a page", async () => {
+    const { heard, limiter } = listening();
+    const mock = guarded();
+    const { igdb } = setup(mock.fetch, { limiter });
+    const proxy = igdbProxy({ igdb });
+    const page = createIGDB({
+      proxyUrl: "https://app.example/api/igdb",
+      fetch: ((input: string, init?: RequestInit) => proxy(new Request(input, init))) as typeof fetch,
+    });
+    const kinds: ((text: string) => PromiseLike<unknown>)[] = [
+      (text) => igdb.games.search(text).limit(5),
+      (text) => named(igdb, text).withCount(),
+      (text) => igdb.games.where((g) => g.name.contains(text)).count(),
+      (text) => igdb.raw("games", `where name = "${text}";`),
+      (text) => named(igdb, text).execute({ batch: false }),
+      (text) => named(page, text),
+    ];
+    await thrownBy(named(igdb, "<svg>"));
+    for (const [i, kind] of kinds.entries()) {
+      heard.length = 0;
+      await kind(`I <3 pixels ${i}`);
+      await kind(`zelda ${i}`);
+      expect([i, ...heard]).toEqual([i, "background", "interactive"]);
+    }
+  });
+
   test("so is another fault of one of them, found on the way", async () => {
+    const { heard, limiter } = listening();
     const { igdb } = setup(
       mockFetch((call) => {
         if (isRow(call.body)) return oneRow();
@@ -500,6 +648,7 @@ describe("queries sent together, one of them refused by the firewall", () => {
         if (call.body.includes("naem")) return apicalypseError(400, "Syntax Error", "Invalid field naem");
         return Response.json([{ id: 7 }]);
       }).fetch,
+      { limiter },
     );
     const ends = await Promise.all(
       ['name = "<svg>"', "naem = 1", "id = 7", "id = 8"].map((filter) =>
@@ -512,6 +661,8 @@ describe("queries sent together, one of them refused by the firewall", () => {
       "nothing",
       "nothing",
     ]);
+    // The halves cut for that one keep their place.
+    expect(heard.filter((priority) => priority === "background")).toHaveLength(1);
   });
 });
 
@@ -623,6 +774,29 @@ describe("through a proxy", () => {
     expect(sent(calls)).toEqual(["multiquery", "multiquery", "games"]);
     expect(sent(mock.calls)).toEqual(["multiquery", "row of games", "multiquery", "games"]);
     expect(alerts).toEqual([]);
+    // It remembers the refusal too.
+    calls.length = 0;
+    await Promise.all(["I <3 pixels", "d", "e"].map((text) => named(igdb, text)));
+    expect(sent(calls)).toEqual(["multiquery", "games"]);
+  });
+
+  test("another refusal that names a firewall is not this one: a batch fails at once", async () => {
+    const refusal = [{ title: "Forbidden", status: 403, cause: "Our firewall refuses this visitor" }];
+    const { igdb, calls } = page(() => Response.json(refusal, { status: 403 }));
+    const ends = await Promise.all(["<svg>", "a"].map((text) => thrownBy(named(igdb, text))));
+    for (const end of ends) expect(end).toMatchObject({ name: "QueryError", status: 403 });
+    expect(sent(calls)).toEqual(["multiquery"]);
+  });
+
+  test("igdbProxy says too that no row came to tell, and the page does not ask for one", async () => {
+    const mock = guarded(() => new Response("", { status: 503 }));
+    const server = setup(mock.fetch, { retryTimeoutMs: 0 });
+    const { igdb, calls, answers } = page(igdbProxy({ igdb: server.igdb }));
+    const error = await thrownBy(named(igdb, "<svg>"));
+    expect(error).toBeInstanceOf(NetworkError);
+    expect((error as Error).message).toContain(untold);
+    expect(answers.map(({ status }) => status)).toEqual([503]);
+    expect(sent(calls)).toEqual(["games"]);
   });
 
   test("a visitor that authorize() refuses is no attack: a batch fails at once", async () => {

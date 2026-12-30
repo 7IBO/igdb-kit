@@ -1,5 +1,6 @@
 import { IGDBError, type NetworkError, PayloadTooLargeError, QueryError, TierError } from "../core/errors";
-import { AFTER_A_REFUSAL_MS, byFirewall, type HalvablePage, PageTimeoutError } from "../core/fault";
+import { type HalvablePage, PageTimeoutError } from "../core/fault";
+import { byFirewall, type Firewall, isOdd } from "../core/firewall";
 import type { Priority } from "../core/limiter";
 import type { SendOptions } from "../core/transport";
 import { chunk, isAnswer, LIMIT_REFUSED, MULTIQUERY_REFUSED, TOO_LONG } from "../core/util";
@@ -37,12 +38,6 @@ const TIMEOUT_HALVING_SIZE = 100;
  * left alone is judged as any other.
  */
 const CUT_AFTER = 3;
-
-/** What every text that the firewall was seen to refuse holds: `<`, `=`, `/`, `\`, or one written `%3c`. */
-const ODD = /[<=/\\]|%(?:3[cd]|2[ef]|5c)/i;
-
-/** Whether the firewall could refuse this query. A guess, that decides which queries go together only. */
-const isOdd = (entry: Entry) => entry.request.body.match(/"[^"]*"/g)?.some((text) => ODD.test(text));
 
 export interface BatcherOptions {
   /**
@@ -224,12 +219,11 @@ export class Batcher {
   /** Queries about to join the batch, and the windows it has waited for them. */
   private held = 0;
   private waited = 0;
-  /** Until when the odd queries go apart. */
-  private apartUntil = 0;
 
   constructor(
     private readonly transport: Send,
     options: BatcherOptions = {},
+    private readonly firewall?: Firewall,
   ) {
     this.autoBatch = options.autoBatch ?? true;
     this.windowMs = options.batchWindowMs ?? 2;
@@ -269,14 +263,13 @@ export class Batcher {
     });
   }
 
-  /** Sends a body, and learns from a refusal how many rows are accepted at once, or what goes apart. */
+  /** Sends a body, and learns from a refusal how many rows are accepted at once. */
   private async send(...sent: Parameters<Send>): Promise<RawResponse> {
     try {
       return await this.transport(...sent);
     } catch (error) {
       const accepted = limitRefused(error);
       if (accepted !== undefined) this.maxRows = Math.max(1, accepted);
-      if (byFirewall(error)) this.apartUntil = Date.now() + AFTER_A_REFUSAL_MS;
       throw error;
     }
   }
@@ -419,23 +412,19 @@ export class Batcher {
     this.sendAll(entries);
   }
 
-  private sendAll(entries: Entry[]): void {
-    const refused = Date.now() < this.apartUntil;
-    const apart = (entry: Entry) => refused && isOdd(entry);
+  /** `alone`: which of these go alone. */
+  private sendAll(entries: Entry[], alone = (body: string) => this.firewall?.apart(body)): void {
+    const apart = new Set(entries.filter((entry) => alone(entry.request.body)));
     let groups: Entry[][];
     try {
-      groups = this.group(this.joinByIds(entries.filter((entry) => !apart(entry))));
+      groups = this.group(this.joinByIds(entries.filter((entry) => !apart.has(entry))));
     } catch (error) {
       // A timer calls this: what it threw would stop the process and leave the queries pending.
       for (const entry of entries) fail(entry, error);
       return;
     }
     for (const group of groups) this.start(group);
-    // Each alone, once the queries of others have gone.
-    for (const entry of entries.filter(apart)) {
-      entry.priority = "background";
-      this.start([entry]);
-    }
+    for (const entry of apart) this.start([entry]);
   }
 
   private start(group: Entry[]): void {
@@ -636,16 +625,14 @@ export class Batcher {
         await this.sendGroup(this.withinMaxRows(group, error), failing);
         return;
       }
-      const forbidden = byFirewall(error);
-      if (forbidden && group.some(isOdd)) {
-        this.sendAll(group);
+      if (byFirewall(error) && group.some((entry) => isOdd(entry.request.body))) {
+        this.sendAll(group, isOdd);
         return;
       }
       const splittable =
-        forbidden ||
         error instanceof PayloadTooLargeError ||
         error instanceof TierError ||
-        (error instanceof QueryError && (error.status === 400 || error.status === 500));
+        (error instanceof QueryError && (error.status === 400 || error.status === 500 || byFirewall(error)));
       if (!splittable) {
         for (const entry of group) fail(entry, error);
         return;
@@ -654,6 +641,8 @@ export class Batcher {
       const middle = Math.ceil(group.length / 2);
       const halves = [group.slice(0, middle), group.slice(middle)];
       failing ||= error.status === 500;
+      // Someone may send by the hundred a text that nothing gives away: the queries of others go first.
+      if (byFirewall(error)) for (const entry of group) entry.priority = "background";
       await Promise.all(halves.map((half) => this.sendGroup(half, failing)));
       return;
     }

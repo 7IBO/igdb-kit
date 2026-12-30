@@ -8,7 +8,8 @@ import {
   NetworkError,
   RateLimitError,
 } from "./errors";
-import { Fault, type FaultOptions, givesNoReason, type KeyState } from "./fault";
+import { Fault, type FaultOptions } from "./fault";
+import { byFirewall, Firewall, givesNoReason } from "./firewall";
 import type { Limiter } from "./limiter";
 import { backoffDelay, PROXY_GAVE_UP, PROXY_TIMED_OUT, quoted, sleep } from "./util";
 
@@ -135,7 +136,10 @@ export interface TransportOptions {
 }
 
 /** @internal */
-export interface SendOptions extends ExecuteOptions, FaultOptions {}
+export interface SendOptions extends ExecuteOptions, FaultOptions {
+  /** It is one row, asked to tell whose fault a failure is, for a request that has failed since then. */
+  row?: { since: number } | undefined;
+}
 
 /** @internal What IGDB answers at once whenever it is up. */
 export const ONE_ROW = "limit 1;";
@@ -160,7 +164,7 @@ const RETRYABLE = new Set([429, 500, 502, 503, 504]);
 export class Transport {
   private readonly fetchFn: Fetch;
   private readonly baseUrl: string;
-  private readonly key: KeyState = { worksUntil: 0 };
+  readonly firewall = new Firewall();
 
   constructor(private readonly options: TransportOptions) {
     this.fetchFn = options.fetch ?? globalThis.fetch;
@@ -212,16 +216,17 @@ export class Transport {
     { body, contentType }: { body?: string | undefined; contentType?: string | undefined },
     options: SendOptions = {},
   ): Promise<RawResponse> {
-    const { signal, priority, page } = options;
+    const { signal, priority, page, row } = options;
     // Called on its own: a browser and Cloudflare Workers refuse a `fetch` called as another object's method.
     const { fetchFn } = this;
     const budget = this.options.retryTimeoutMs ?? 30_000;
     const timeoutMs = this.options.attemptTimeoutMs ?? ATTEMPT_TIMEOUT_MS;
-    const endpoint = page?.endpoint ?? (contentType === "text/plain" ? endpointOf(path, body) : undefined);
+    const endpoint =
+      page?.endpoint ?? (contentType === "text/plain" && !row ? endpointOf(path, body) : undefined);
     const oneRow = /\bsearch\s+"/.test(body ?? "") ? ONE_FOUND : ONE_ROW;
-    const fault = new Fault(path, budget, endpoint ? options : { proven: true }, this.key);
+    const fault = new Fault(path, budget, endpoint ? options : { proven: true });
     // Set at the first failure, and pushed back by the time retries wait for a token and a slot.
-    let since: number | undefined;
+    let since = row?.since;
     const spent = () => {
       since ??= Date.now();
       return Date.now() - since;
@@ -282,18 +287,20 @@ export class Transport {
       let headers: Headers;
       let token: string | undefined;
       let timeout: AbortSignal | undefined;
+      let waitMs = timeoutMs;
       try {
         // Before taking a request slot, which a slow token request would hold.
         token = await this.options.tokens?.getToken(signal).catch((error: unknown) => {
           throw forRequest(error, path, body);
         });
-        // Behind the texts refused by the hundred, the row that tells whose fault it is would never come.
-        const first = fault.doubt?.status === 403;
-        release = await this.options.limiter.acquire({ signal, priority: first ? "interactive" : priority });
+        release = await this.options.limiter.acquire({
+          signal,
+          priority: this.firewall.apart(sent.body) ? "background" : priority,
+        });
         started = Date.now();
         if (since !== undefined) since += started - queued;
-        const late = fault.doubt !== undefined && spent() >= budget;
-        timeout = AbortSignal.timeout(late ? Math.min(ONE_ROW_MS, timeoutMs) : timeoutMs);
+        if ((row || fault.doubt) && spent() >= budget) waitMs = Math.min(ONE_ROW_MS, timeoutMs);
+        timeout = AbortSignal.timeout(waitMs);
         const res = await fetchFn(`${this.baseUrl}/${sent.path}`, {
           method,
           headers: {
@@ -327,7 +334,7 @@ export class Transport {
           throw new IGDBError(this.addressRefused(), { endpoint: path, query: body, cause: error });
         const failure = new NetworkError(
           timedOut
-            ? `Request to ${path} timed out after ${timeoutMs} ms`
+            ? `Request to ${path} timed out after ${waitMs} ms`
             : `Request to ${path} failed: ${errorMessage(error)}`,
           { cause: error, endpoint: path, query: body, timedOut },
         );
@@ -379,9 +386,14 @@ export class Transport {
         this.options.hooks?.onRateLimited?.({ path: sent.path });
       }
       // A proxy's 503 for its own refused credentials is one too: retrying will not help.
-      if (error instanceof AuthError) {
-        // A firewall answers so to a text that it takes for an attack: one row tells, asked at once.
-        if (status === 403 && endpoint && givesNoReason(text) && fault.forbidden(error)) continue;
+      const refused = error instanceof AuthError;
+      // Of the key or of a text: one row tells, which goes before all that waits.
+      const unexplained = refused && status === 403 && endpoint && !fault.doubt && givesNoReason(text);
+      if (unexplained || byFirewall(error)) {
+        const first = { priority: "interactive", row: { since: since ?? Date.now() } } as const;
+        throw await this.firewall.judge(error, () => this.send(endpoint as string, oneRow, first), signal);
+      }
+      if (refused) {
         reportAuthError(this.options.hooks?.onAuthError, { path: sent.path, error, expiresAt: null });
         throw error;
       }
@@ -392,7 +404,7 @@ export class Transport {
           fault.answered();
           continue;
         }
-      } else if (!RETRYABLE.has(status)) throw error;
+      } else if (!RETRYABLE.has(status) && !(row && status === 408)) throw error;
       // A proxy that has given up retrying has waited for as long as its own client does.
       const over = [PROXY_GAVE_UP, PROXY_TIMED_OUT].some((said) => text.includes(`"error":"${said}"`));
       if (!(await retry(attempt, error, { over }))) {
@@ -403,7 +415,8 @@ export class Transport {
               query: body,
               cause: error,
             })
-          : fault.undecided(error, doubt);
+          : // Of one row, a 408 would tell the caller that the query is too slow.
+            fault.undecided(doubt && !(error instanceof NetworkError) ? doubt : error);
       }
     }
   }

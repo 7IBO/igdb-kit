@@ -343,11 +343,15 @@ export function makeClient(
     load<K extends keyof Parts>(name: K, wait: Wait): Promise<Parts[K]>;
   },
 ): IGDBClient {
-  const batcher = new Batcher((path, body, sendOptions) => transport.send(path, body, sendOptions), {
-    ...options,
-    // igdbProxy refuses bodies above its maxBodyBytes, 16,384 by default.
-    maxBodyBytes: options.maxBodyBytes ?? (options.proxyUrl === undefined ? MAX_BODY_BYTES : 16_384),
-  });
+  const batcher = new Batcher(
+    (path, body, sendOptions) => transport.send(path, body, sendOptions),
+    {
+      ...options,
+      // igdbProxy refuses bodies above its maxBodyBytes, 16,384 by default.
+      maxBodyBytes: options.maxBodyBytes ?? (options.proxyUrl === undefined ? MAX_BODY_BYTES : 16_384),
+    },
+    transport.firewall,
+  );
   const pageBytes = options.maxBatchBytes ?? 4_000_000;
   let cache = options.cache;
   const cached = async (

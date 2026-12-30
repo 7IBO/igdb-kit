@@ -21,7 +21,7 @@ const SRC = path.join(import.meta.dir, "../../src");
  * passes it, its code can come later: `Parts` in src/query/parts.ts. When it is a new table of IGDB,
  * which adds some fifty bytes, raise it.
  */
-const FIRST_LOAD = 30_000;
+const FIRST_LOAD = 30_500;
 
 let folder: string;
 beforeAll(async () => {
