@@ -129,7 +129,9 @@ test("the privacy page says what leaves of an error, and who gets it", async () 
     .split("\n")
     .find((line) => line.startsWith("| When a request fails because of these docs:"));
   for (const words of Object.values(SAID)) expect(row).toContain(words);
-  expect(page).toContain("in the host's logs, with the errors of our server");
+  expect(page).toContain(
+    "in the host's logs, with the errors of our server. An address or an error can hold the name you look up",
+  );
   const [who = ""] = page.split("## Who else receives it\n")[1]?.split("\n## ") ?? [];
   for (const words of RECEIVE) expect(who).toContain(words);
 });
