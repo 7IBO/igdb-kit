@@ -240,6 +240,36 @@ describe("a text that IGDB's firewall refuses", () => {
     }
   });
 
+  test("the row is waited for longer after no answer alone, and never far past the budget", async () => {
+    const pass = stopClock();
+    const [soon, later] = [AbortSignal.timeout.bind(AbortSignal), globalThis.setTimeout];
+    const timeout = spyOn(AbortSignal, "timeout").mockImplementation(() => soon(1));
+    const atOnce = (run: () => void) => later(run, 0);
+    const pause = spyOn(globalThis, "setTimeout").mockImplementation(atOnce as typeof later);
+    const down = () => new Response("", { status: 503 });
+    const silent = (call: Call) => {
+      pass(Number(timeout.mock.lastCall?.[0]));
+      return noAnswer(call);
+    };
+    /** How long each try of the row was waited for, when it gets these answers, then none. */
+    const waits = async (retryTimeoutMs: number, ...answers: (() => Response)[]) => {
+      timeout.mockClear();
+      const { igdb } = setup(guarded((call) => (answers.shift() ?? silent)(call)).fetch, { retryTimeoutMs });
+      expect(await thrownBy(named(igdb, "<svg>"))).toBeInstanceOf(NetworkError);
+      const [, , ...row] = timeout.mock.calls.map(([ms]) => ms); // After the token and the query.
+      return row;
+    };
+    try {
+      expect(await waits(30_000)).toEqual([5_000, 10_000, 20_000]);
+      expect(await waits(30_000, down, down)).toEqual([5_000, 5_000, 5_000, 10_000, 20_000]);
+      expect(await waits(17_000)).toEqual([5_000, 10_000, 7_000]);
+      expect(await waits(2_000)).toEqual([5_000]);
+    } finally {
+      timeout.mockRestore();
+      pause.mockRestore();
+    }
+  });
+
   describe("while IGDB is hard to reach", () => {
     fastPauses();
 

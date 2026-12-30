@@ -28,8 +28,8 @@ const ODD =
   /[<=]|\\(?!")|\.\.\/|\/(?:etc|bin)\/|:\/\/\d|&(?:#|\w+;)|%(?:25)?(?:3c|2[ef]|5c)|%u00|\bon\w+%3d|javascript:|\$(?:\{|home|path|pwd)|[;&|]\s*\w+ -\w|java\.|classloader/i;
 
 /**
- * What a refused text that `ODD` does not know should still hold: a sign that plain words do not. `%` is
- * none, since igdb-kit writes it between words.
+ * What a refused text that `ODD` does not know should still hold: a sign that plain words do not. `%` does
+ * not count, since igdb-kit writes it between words.
  */
 const SIGN = /[^\p{L}\p{M}\p{N}\s"'!?,%_\\-]/u;
 

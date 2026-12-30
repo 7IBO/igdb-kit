@@ -151,8 +151,8 @@ export const ONE_FOUND = 'search "mario"; limit 1;';
 export const ATTEMPT_TIMEOUT_MS = 45_000;
 
 /**
- * How long one row is waited for once the retry budget is spent. After a 403, its first try waits as long,
- * and each of the next ones twice as long as the one before: IGDB may only be slow.
+ * How long one row is waited for after a 403, or once the retry budget is spent. After a 403, each try that
+ * gets no answer doubles it, since IGDB may only be slow, up to this long past the budget.
  */
 const ONE_ROW_MS = 5_000;
 
@@ -236,6 +236,7 @@ export class Transport {
     };
     let renewedToken = false;
     let pauses = 0;
+    let rowMs = ONE_ROW_MS;
 
     /**
      * Waits before trying again after this failure, of IGDB or of Twitch. `false` when it is time to
@@ -303,7 +304,7 @@ export class Transport {
         started = Date.now();
         if (since !== undefined) since += started - queued;
         if (row || (fault.doubt && spent() >= budget))
-          waitMs = Math.min(row ? ONE_ROW_MS * 2 ** attempt : ONE_ROW_MS, timeoutMs);
+          waitMs = Math.min(Math.max(ONE_ROW_MS, Math.min(rowMs, budget + ONE_ROW_MS - spent())), timeoutMs);
         timeout = AbortSignal.timeout(waitMs);
         const res = await fetchFn(`${this.baseUrl}/${sent.path}`, {
           method,
@@ -334,6 +335,7 @@ export class Transport {
           continue;
         }
         const timedOut = timeout?.aborted === true;
+        if (timedOut) rowMs *= 2;
         if (!timedOut && !this.options.fetch && !isAddress(this.baseUrl))
           throw new IGDBError(this.addressRefused(), { endpoint: path, query: body, cause: error });
         const failure = new NetworkError(
