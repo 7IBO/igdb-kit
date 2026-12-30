@@ -38,10 +38,10 @@ export function answered(e: Exchange) {
 }
 
 /**
- * The request whose answer IGDB's view opens on: the last. When the run ended in an error, the last one IGDB
- * refused, since igdb-kit may then have asked for one row, to see whether the key still works.
+ * The request whose answer IGDB's view opens on: the last. When the run ended in an error of IGDB's, the last
+ * one that got its `status`, since igdb-kit may then have asked for one row, to see whether the key works.
  */
-export function opensOn(sent: readonly Exchange[], failed: boolean): number {
-  const refused = failed ? sent.map((e) => e.status >= 400).lastIndexOf(true) : -1;
+export function opensOn(sent: readonly Exchange[], status: number | undefined): number {
+  const refused = sent.map((e) => e.status as number | undefined).lastIndexOf(status);
   return refused < 0 ? sent.length - 1 : refused;
 }
