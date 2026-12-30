@@ -6,6 +6,8 @@
 // `bun scripts/release-notes.ts [commit]` prints the notes of the newest version of a commit: by default
 // the one that the "Version packages" pull request holds on GitHub, to read before it is merged.
 import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { BROUGHT } from "../site/lib/releases";
 
 /**
@@ -133,16 +135,34 @@ export interface Release {
   body: string;
 }
 
-/** The releases of a package, oldest first, from its package.json and its changelog. */
-export function releasesOf(manifest: string, changelog: string): Release[] {
-  const { name, homepage } = JSON.parse(manifest) as { name: string; homepage: string };
-  return sections(changelog)
+/** Reads a file of a package, or gives nothing when it does not exist. */
+export type Read = (file: string) => string | undefined;
+
+/** Reads the files of the package in this folder. */
+export const from =
+  (dir: string): Read =>
+  (file) =>
+    existsSync(join(dir, file)) ? readFileSync(join(dir, file), "utf8") : undefined;
+
+/**
+ * The releases of a package, oldest first, from its package.json and its changelog. A version whose text is
+ * in `releases/<version>.md` was written by hand, and says that.
+ */
+export function releasesOf(read: Read): Release[] {
+  const needed = (file: string) => {
+    const text = read(file);
+    if (text === undefined) throw new Error(`No ${file} to make the releases from`);
+    return text;
+  };
+  const { name, homepage } = JSON.parse(needed("package.json")) as { name: string; homepage: string };
+  return sections(needed("CHANGELOG.md"))
     .sort((a, b) => compareVersions(a.version, b.version))
     .map((section) => {
       const { version, notes } = section;
       const title = `${name} ${version}`;
-      const body = compareVersions(version, SINCE) >= 0 ? releaseNotes(section, homepage) : notes || title;
-      return { version, tag: `${name}@${version}`, title, body };
+      const byHand = read(`releases/${version}.md`);
+      const made = compareVersions(version, SINCE) >= 0 ? releaseNotes(section, homepage) : notes || title;
+      return { version, tag: `${name}@${version}`, title, body: byHand ? lf(byHand).trim() : made };
     });
 }
 
@@ -161,8 +181,11 @@ if (import.meta.main) {
     }
     commit = "FETCH_HEAD";
   }
-  const read = (file: string) => git("show", `${commit}:packages/igdb-kit/${file}`);
-  const newest = releasesOf(read("package.json"), read("CHANGELOG.md")).at(-1);
+  const files = git("ls-tree", "-r", "--name-only", commit, "packages/igdb-kit").split("\n");
+  const newest = releasesOf((file) => {
+    const path = `packages/igdb-kit/${file}`;
+    return files.includes(path) ? git("show", `${commit}:${path}`) : undefined;
+  }).at(-1);
   if (!newest) throw new Error(`No version in the changelog of ${commit}`);
   // Beside the notes, not among them: a file takes them alone.
   console.error(`${newest.title}, as of ${git("log", "-1", "--format=%h, %cd", commit)}`);

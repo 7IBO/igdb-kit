@@ -209,6 +209,19 @@ test.skipIf(process.platform === "win32")("no release is made of a version that 
   });
 });
 
+test.skipIf(process.platform === "win32")("a text written by hand is the one published", () => {
+  const repo = repository("0.1.0");
+  const texts = join(repo.root, "packages/igdb-kit/releases");
+  mkdirSync(texts);
+  writeFileSync(join(texts, "0.1.0.md"), "By hand.\n");
+  expect(sync(repo, { npm: "" })).toEqual({
+    asked: ["release edit igdb-kit@0.1.0 --repo 7IBO/igdb-kit --notes-file -", "By hand."],
+    said: ["Updating the notes of igdb-kit@0.1.0"],
+    exitCode: 0,
+  });
+  expect(sync(repo, { npm: "", notes: "By hand." }).asked).toEqual([]);
+});
+
 test.skipIf(process.platform === "win32")("only a version newer than each release becomes the latest", () => {
   const repo = repository("0.1.0", "0.2.0", "0.3.0-next.0");
   const { asked } = sync(repo, { npm: "0.1.0:200 0.3.0-next.0:200", known: "0.2.0" });
