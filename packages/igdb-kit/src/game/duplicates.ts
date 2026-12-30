@@ -175,8 +175,9 @@ interface Prepared<G> {
  * ```
  *
  * No request: pass the games read with `duplicateFields()`. Duplicates lie far apart in IGDB, so
- * read the whole catalogue with `sync()`. Checked by hand, nine pairs in ten were one game at 0.85
- * or more, and eight in ten between 0.7 and 0.85.
+ * read the whole catalogue with `sync()`. Of 80 pairs at 0.85 or more checked by hand, 65 were one
+ * game, 7 two games and 8 doubtful; of 60 between 0.7 and 0.85, 43, 12 and 5. A game and its sequel
+ * can pair when one page sells both.
  *
  * Every full game, about 650 pages of 500:
  *
