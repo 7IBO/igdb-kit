@@ -1,14 +1,14 @@
 // Keeps one GitHub release per version of each package in sync with its CHANGELOG.md: the release is
 // tagged `<name>@<version>` on the commit that set that version in package.json, and its notes are
-// made from the version's changelog section (release-notes.ts). Missing releases are created (oldest
-// first, so the newest stays "Latest") and edited notes are updated. Run by release.yml on each push to
-// main, once the publish job is done; needs GH_TOKEN and the full git history. `--dry-run` reads the
-// releases and prints what it would do, without changing any. A release that fails does not stop the
-// others.
+// made from the version's changelog section, unless they were written by hand (release-notes.ts).
+// Missing releases are created (oldest first, so the newest stays "Latest") and edited notes are
+// updated. Run by release.yml on each push to main, once the publish job is done; needs GH_TOKEN and
+// the full git history. `--dry-run` reads the releases and prints what it would do, without changing
+// any. A release that fails does not stop the others.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { lf, releasesOf } from "./release-notes";
+import { lf, releasesOf, writtenIn } from "./release-notes";
 
 const dryRun = process.argv.includes("--dry-run");
 const repo = process.env.GITHUB_REPOSITORY ?? "7IBO/igdb-kit";
@@ -81,7 +81,7 @@ for (const entry of readdirSync("packages")) {
   if (!existsSync(changelogPath)) continue;
   const manifest = readFileSync(join(dir, "package.json"), "utf8");
   if (JSON.parse(manifest).private) continue;
-  const releases = releasesOf(manifest, readFileSync(changelogPath, "utf8"));
+  const releases = releasesOf(manifest, readFileSync(changelogPath, "utf8"), writtenIn(dir));
   const latest = releases.filter((r) => !r.version.includes("-")).at(-1)?.version;
 
   for (const { version, tag, title, body } of releases) {

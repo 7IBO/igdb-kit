@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { GROUPS, lf, releaseNotes, releasesOf, type Section, sections } from "./release-notes";
+import { GROUPS, lf, releaseNotes, releasesOf, type Section, sections, writtenIn } from "./release-notes";
 
 const root = join(import.meta.dir, "..");
 const read = (path: string) => lf(readFileSync(join(root, path), "utf8"));
@@ -137,13 +137,14 @@ test("one change that breaks code is said as one, and one of types is left to th
 test("the releases already out keep their text, and the next ones have this form", () => {
   const manifest = JSON.stringify({ name: "igdb-kit", homepage: docs });
   const changelog = read("packages/igdb-kit/CHANGELOG.md");
-  const out = releasesOf(manifest, changelog);
+  const out = releasesOf(manifest, changelog, writtenIn(join(root, "packages/igdb-kit")));
   const known = out.findIndex(({ version }) => version === "0.14.1");
   expect(known).toBeGreaterThan(-1);
   const notes = new Map(sections(changelog).map((section) => [section.version, section.notes]));
   for (const { version, tag, title, body } of out.slice(0, known + 1)) {
     expect([tag, title]).toEqual([`igdb-kit@${version}`, `igdb-kit ${version}`]);
-    expect(body).toBe(notes.get(version) || title);
+    const byHand = version === "0.14.0" && read("packages/igdb-kit/releases/0.14.0.md").trim();
+    expect(body).toBe(byHand || notes.get(version) || title);
   }
 
   const next = "### Patch Changes\n\n- 7c6b5a4: A fix.\n  \n  Its details.";

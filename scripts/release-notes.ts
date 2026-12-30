@@ -6,6 +6,8 @@
 // `bun scripts/release-notes.ts [commit]` prints the notes of the newest version of a commit: by default
 // the one that the "Version packages" pull request holds on GitHub, to read before it is merged.
 import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { BROUGHT } from "../site/lib/releases";
 
 /**
@@ -133,16 +135,29 @@ export interface Release {
   body: string;
 }
 
-/** The releases of a package, oldest first, from its package.json and its changelog. */
-export function releasesOf(manifest: string, changelog: string): Release[] {
+/** The text of a version written by hand, in `releases/<version>.md` of its package. */
+export const writtenIn = (dir: string) => (version: string) => {
+  const file = join(dir, "releases", `${version}.md`);
+  return existsSync(file) ? lf(readFileSync(file, "utf8")).trim() : undefined;
+};
+
+/**
+ * The releases of a package, oldest first, from its package.json and its changelog. A text that `written`
+ * gives for a version replaces what the changelog would say of it.
+ */
+export function releasesOf(
+  manifest: string,
+  changelog: string,
+  written: (version: string) => string | undefined = () => undefined,
+): Release[] {
   const { name, homepage } = JSON.parse(manifest) as { name: string; homepage: string };
   return sections(changelog)
     .sort((a, b) => compareVersions(a.version, b.version))
     .map((section) => {
       const { version, notes } = section;
       const title = `${name} ${version}`;
-      const body = compareVersions(version, SINCE) >= 0 ? releaseNotes(section, homepage) : notes || title;
-      return { version, tag: `${name}@${version}`, title, body };
+      const made = compareVersions(version, SINCE) >= 0 ? releaseNotes(section, homepage) : notes || title;
+      return { version, tag: `${name}@${version}`, title, body: written(version) ?? made };
     });
 }
 
