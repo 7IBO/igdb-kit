@@ -56,7 +56,10 @@ which read the guides, the README, the changesets and the comments too.
   `llms.txt` and in a group of the menu (`site/lib/guides.ts`).
 - **The privacy page stays true** (`site/texts/privacy.md`): a change to
   what the docs keep about a visitor, or to who receives it, changes it
-  in the same pull request. A legal text waits for Thibault's written word.
+  in the same pull request. A legal text goes out once two independent
+  reviews are answered, one against the code and one as a visitor and
+  against the law's own texts; Thibault is then shown what changed (his
+  rule of 29/12).
 - **The docs are not a business** (`site/texts/legal.md`). The notice
   leaves out its publisher's postal address, which French law allows to a
   site published on a non-professional basis whose host holds its
