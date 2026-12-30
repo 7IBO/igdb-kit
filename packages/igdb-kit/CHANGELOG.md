@@ -1,5 +1,18 @@
 # igdb-kit
 
+## 0.14.1
+
+### Patch Changes
+
+- 5645fc4: `duplicateCandidates()` no longer pairs games by a store page that three or more of them share under different names.
+  
+  Such a page is most often a collection: several old games sold as one on Steam, or the stories of one phone app. Each pair of its games scored up to 1. Its id now counts only for two games that also share a name. On the whole of IGDB, 373 of the 1,101 pairs at 0.85 or more came from such pages. Of the 728 left at that score, 80 were checked by hand: 65 are one game entered twice, 7 are two different games and 8 are doubtful. A game and its sequel can still pair when only those two share a page: Wing Commander and Wing Commander II, sold together on GOG, score 0.9. Look at a pair before you merge it.
+- 5645fc4: A part of IGDB that is down no longer makes igdb-kit refuse a query built with its methods.
+  
+  When IGDB fails on a query and answers others, the query can be wrong, or a part of IGDB can be down. igdb-kit took it for wrong within 20 seconds, even with `retryTimeoutMs: 300_000`: a nightly copy stopped where it was meant to wait. The methods of a field refuse what IGDB cannot read, so their queries are now sent again for the whole of `retryTimeoutMs`, then end in a `NetworkError`. They now also refuse a number above 2,147,483,647 in `tags` or `countries`.
+  
+  A filter written as a text in `where()`, a `raw()` query, and every query that a page sends through `igdbProxy()` can be wrong all the same: the proxy receives a text, whatever wrote it. They are refused once IGDB has failed on them six times in a row, for a third of `retryTimeoutMs`, 30 seconds at most. By default that takes 10 to 20 seconds, where it could take 4.
+
 ## 0.14.0
 
 ### Minor Changes
