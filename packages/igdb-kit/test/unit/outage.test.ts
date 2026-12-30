@@ -317,7 +317,7 @@ describe("when IGDB fails on a query with a 500 of its own", () => {
       const never = mockFetch((call) => (isProbe(call) ? oneRow() : failed()));
       await expect(wrong(client(never)).execute()).rejects.toBeInstanceOf(QueryError);
       expect(pauses.map(Math.round)).toEqual([412, 724, 1_348, 2_596, 5_092]);
-      // Its search alone is down for a while.
+      // A part of IGDB is down for a while, and still gives one row.
       const back = inTurn(failed, failed, oneRow, failed, oneRow, failed, oneRow, failed, oneRow, found);
       expect(await wrong(client(back))).toEqual([{ id: 7, name: "Found" }]);
     } finally {

@@ -4,7 +4,7 @@ import { DOWN_OR_WRONG, failsAlone } from "./util";
 
 /**
  * How many times in a row IGDB must fail on a query before the query is at fault. It must fail for a
- * third of the retry budget too: a part of IGDB, such as its search, can be down for a while. By
+ * third of the retry budget too: a part of IGDB can be down for a while and still give one row. By
  * default that makes ten seconds, about what the six take.
  */
 const REFUSED_AFTER = 6;
