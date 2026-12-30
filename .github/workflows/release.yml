@@ -132,7 +132,7 @@ jobs:
   # sync-releases.ts reads the changelogs of the pushed commit and creates the missing releases, so it
   # runs after a publish and on any push where nothing failed: missing releases appear without a new
   # version, once npm serves theirs. A job cut by its time limit is "cancelled" here, not "failure":
-  # each result is named.
+  # each result is named, so that nothing follows a publication that did not end.
   github-releases:
     needs: [version, pack, publish]
     if: >-
@@ -154,4 +154,4 @@ jobs:
         run: bun scripts/sync-releases.ts
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PUBLISHED: ${{ needs.publish.result == 'success' }} # npm then takes minutes to serve it
+          PUBLISHED: ${{ needs.publish.result == 'success' && format('igdb-kit@{0}', needs.pack.outputs.version) || '' }}
