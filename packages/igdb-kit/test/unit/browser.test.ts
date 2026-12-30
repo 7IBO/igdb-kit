@@ -304,6 +304,48 @@ describe("The code of a method, downloaded at its first call", () => {
       expect(body.match(/popularity_type = \d+/g)).toEqual(["popularity_type = 1", "popularity_type = 3"]);
   });
 
+  describe("of the webhooks", () => {
+    const webhook = { id: 7, url: "https://x.test/h", sub_category: 0, created_at: 1, updated_at: 2 };
+    const options = { url: "https://x.test/h", secret: "s" };
+    const calls: Record<keyof kit.Webhooks, (webhooks: kit.Webhooks) => Promise<unknown>> = {
+      register: (webhooks) => webhooks.register("games", { ...options, operation: "create" }),
+      ensure: (webhooks) => webhooks.ensure({ ...options, endpoints: ["games", "covers"] }),
+      list: (webhooks) => webhooks.list(),
+      get: (webhooks) => webhooks.get(7),
+      delete: (webhooks) => webhooks.delete(7),
+      test: (webhooks) => webhooks.test("games", 7, 1942),
+    };
+
+    test("each method sends and gives what igdb-kit's does", async () => {
+      const [ofPage, whole] = [
+        mockFetch(() => Response.json([webhook])),
+        mockFetch(() => Response.json([webhook])),
+      ];
+      const { igdb } = await newPage("webhooks", async () => {}, { fetch: ofPage.fetch });
+      const { fetch } = whole;
+      const other = kit.createIGDB({ proxyUrl: "https://app.test/igdb", fetch, limiter: new LocalLimiter() });
+      expect(other.webhooks).toBeInstanceOf(kit.Webhooks);
+      for (const call of Object.values(calls))
+        expect(await call(igdb.webhooks)).toEqual(await call(other.webhooks));
+      const sent = ({ calls }: typeof whole) =>
+        calls.map(({ url, body, headers }) => ({ url, body, headers }));
+      expect(sent(ofPage)).toEqual(sent(whole));
+      expect(whole.calls).toHaveLength(11);
+    });
+
+    test("comes at the first call, which sends what it was given then", async () => {
+      const { igdb, calls } = await newPage("webhooks-late", onItsWay);
+      const endpoints: ("games" | "covers")[] = ["games"];
+      const registered = igdb.webhooks.ensure({ ...options, endpoints, operations: ["create"] });
+      endpoints.push("covers");
+      await until(() => asked.length > 0);
+      expect(calls).toEqual([]);
+      arrives();
+      await expect(registered).rejects.toThrow("IGDB returned no webhook");
+      expect(calls.map((call) => call.url)).toEqual(["https://app.test/igdb/games/webhooks"]);
+    });
+  });
+
   test("it is waited for no longer than an answer", async () => {
     const { igdb } = await newPage("late", onItsWay, { attemptTimeoutMs: 30 });
     expect(await thrownBy(igdb.games.removed([1]).execute())).toMatchObject({ name: "NetworkError" });

@@ -100,6 +100,10 @@ export const failsAlone = (details: readonly { title: string; cause?: string }[]
 /** What is added to such a 500 when the time to try again ends before anyone can tell. */
 export const DOWN_OR_WRONG = `IGDB is down, or the query holds a value it cannot read: ${UNREADABLE}`;
 
+/** What a query is refused for when it gets a 403 that gives no reason, and one row does not. */
+export const FIREWALL =
+  'A firewall refuses this query: it takes texts such as "<svg>", "onclick=" or "../" for an attack';
+
 /** A text as an error quotes it: its first 100 letters. */
 export const quoted = (text: string): string =>
   JSON.stringify(text.length > 100 ? `${text.slice(0, 100)}…` : text);

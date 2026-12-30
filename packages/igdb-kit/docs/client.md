@@ -71,7 +71,7 @@ Too many requests, a failure of IGDB's servers or of the network: igdb-kit sends
 
 | Error | When |
 |---|---|
-| `QueryError` | The query is wrong: a `limit` above 500, a field that does not exist, a filter written as a text that IGDB fails on each time |
+| `QueryError` | The query is wrong: a `limit` above 500, a field that does not exist, a filter written as a text that IGDB fails on each time. Or IGDB's firewall refuses it |
 | `NotFoundError` | `findByIdOrThrow()` found nothing, or no row has the name given to `named()`: `suggestions` lists the closest |
 | `AuthError` | Your key is missing, or Twitch or IGDB refuses it |
 | `TierError` | Your key does not open this endpoint |
@@ -79,6 +79,8 @@ Too many requests, a failure of IGDB's servers or of the network: igdb-kit sends
 | `PayloadTooLargeError` | The answer would pass 10 MB: `suggestedLimit` gives a `limit` that fits |
 | `RateLimitError` | IGDB still answers 429 after 30 seconds |
 | `NetworkError` | IGDB or Twitch still fails after 30 seconds, or a page could not download the rest of [`igdb-kit/browser`](production.md#from-the-browser) |
+
+IGDB's firewall takes a text such as `<svg>`, `onclick=` or `../` for an attack. When a visitor types one, the query throws a `QueryError` whose `status` is 403: show no result. The queries sent with it are answered. [`searchAll()`](finding-games.md#a-search-box) is never refused: it sends the words only.
 
 To give up sooner, pass a signal. The query then rejects with the signal's own error, here a `TimeoutError`:
 

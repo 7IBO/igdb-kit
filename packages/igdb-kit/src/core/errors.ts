@@ -54,7 +54,8 @@ export class IGDBError extends Error {
 
 /**
  * The query was rejected: invalid field, syntax error, `limit` above 500, too many multiquery blocks.
- * Also a filter written as a text that IGDB fails on each time with a 500 while it answers others.
+ * Also a filter written as a text that IGDB fails on each time with a 500 while it answers others, and
+ * a text that its firewall takes for an attack, such as `"<svg>"`.
  */
 export class QueryError extends IGDBError {
   override name = "QueryError";
@@ -169,7 +170,9 @@ function toDetail(entry: unknown): ApicalypseErrorDetail[] {
 /**
  * Turns an IGDB error response into a typed error. IGDB uses two shapes: an array of
  * `{ title, status, cause }` for Apicalypse errors, and `{ message }` from the API gateway (401, 429).
- * The status alone is not enough: a `limit` above 500 is a 403 that has nothing to do with auth.
+ * The status alone is not enough: a `limit` above 500 is a 403 that has nothing to do with auth. One
+ * without a reason is an `AuthError` here, but IGDB's firewall answers the same to a text that it takes
+ * for an attack: the client asks for one row to tell them apart.
  *
  * ```ts
  * errorFromResponse(429, '{"message":"Too Many Requests"}') instanceof

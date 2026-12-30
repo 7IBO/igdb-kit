@@ -1,0 +1,11 @@
+---
+"igdb-kit": patch
+---
+
+A text that IGDB's firewall refuses, such as `<svg>`, now fails alone: the queries sent with it are answered.
+
+IGDB answers 403 to a query that holds a text such as `<svg>`, `onclick=` or `../`, which it takes for an attack. igdb-kit took this 403 for a refused key. It threw an `AuthError`, called `onAuthError`, and failed every query of the same request, those of other visitors included.
+
+After a 403 that gives no reason, igdb-kit now asks for one row of the endpoint. If the row comes, the key is fine: the query throws a `QueryError` whose `status` is 403 and whose message says why, and the others of its request are sent again without it. If the row is refused too, the key is: the `AuthError` and `onAuthError` stay as they were.
+
+A page that goes through `igdbProxy()` gets the same `QueryError`. `searchAll()` was never refused so: it sends the words of a text only.

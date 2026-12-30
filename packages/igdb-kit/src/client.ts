@@ -38,7 +38,7 @@ import type { SearchAll, SearchAllOptions } from "./query/search-all";
 import { asAsked } from "./query/shape";
 import { Task } from "./query/task";
 import type { FieldPath, SelectResult } from "./query/types";
-import { Webhooks } from "./webhooks/api";
+import type { WebhookRequest, Webhooks } from "./webhooks/api";
 
 /** The functions of the `hooks` option. */
 export type ClientHooks = TransportHooks & {
@@ -443,7 +443,7 @@ export function makeClient(
       later(runner, "searchAll", [term, searchOptions], ({ searchAll }, execute, term, options) =>
         searchAll(client as unknown as IGDBClient, runner, term, options, execute),
       ),
-    webhooks: new Webhooks(async (method, path, body, requestOptions) => {
+    webhooks: webhooksOf(runner, async (method, path, body, requestOptions) => {
       await transport.answered();
       return transport.request(
         method,
@@ -499,6 +499,29 @@ export function makeClient(
           : new GameLinkedQuery(runner, endpoint as never);
   }
   return client as IGDBClient;
+}
+
+/** The webhooks API. A page, which seldom has a proxy for it, gets its code at the first call. */
+function webhooksOf(runner: QueryRunner, request: WebhookRequest): Webhooks {
+  const here = runner.part("webhooks");
+  if (here) return new here.Webhooks(request);
+  type Methods = Record<keyof Webhooks, (...args: unknown[]) => Promise<unknown>>;
+  const method =
+    (name: keyof Webhooks) =>
+    (...args: unknown[]) =>
+      later(runner, "webhooks", args, ({ Webhooks }, _, ...args) => {
+        const webhooks: unknown = new Webhooks(request);
+        return (webhooks as Methods)[name](...args);
+      }).execute();
+  const methods: Methods = {
+    register: method("register"),
+    ensure: method("ensure"),
+    list: method("list"),
+    get: method("get"),
+    delete: method("delete"),
+    test: method("test"),
+  };
+  return methods as unknown as Webhooks;
 }
 
 /** @internal */

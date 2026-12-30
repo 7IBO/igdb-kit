@@ -1,6 +1,6 @@
 import type { EndpointName } from "../generated/schema";
 import { type IGDBError, NetworkError, QueryError } from "./errors";
-import { DOWN_OR_WRONG, failsAlone } from "./util";
+import { DOWN_OR_WRONG, FIREWALL, failsAlone } from "./util";
 
 /**
  * How many times in a row IGDB must fail on a query before the query is at fault. It must fail for a
@@ -48,7 +48,8 @@ export interface FaultOptions {
 }
 
 /**
- * @internal Whose fault it is when IGDB fails on a request: its own, the query's or the page's.
+ * @internal Whose fault it is when IGDB fails on a request: its own, the query's or the page's. And
+ * when it forbids one: the key's or the query's.
  *
  * A query with a value that IGDB cannot read, such as a text in a list of numbers, gets the same 500
  * as any query while a part of IGDB is down, and a page too long to build times out like all of them
@@ -57,11 +58,15 @@ export interface FaultOptions {
  * then on, a 500 is no longer held against the query. A multiquery only starts its count again: one of
  * its queries can be at fault all the same, and to cut it refuses none.
  *
- * Only a query written as a text is judged: the methods of a field refuse what IGDB cannot read.
+ * Only a query written as a text is judged so: the methods of a field refuse what IGDB cannot read.
+ *
+ * A 403 without a reason comes from what stands in front of IGDB, for a key that it refuses or for a
+ * text that it takes for an attack. One row tells there too, whatever the query: any can hold what a
+ * visitor typed.
  */
 export class Fault {
   /** The failure that can be the request's own, while the next try asks for one row. */
-  doubt: NetworkError | undefined;
+  doubt: IGDBError | undefined;
   /** How many times in a row IGDB has failed on the query with a 500 of its own, and since when. */
   private failures = 0;
   private since = 0;
@@ -84,7 +89,8 @@ export class Fault {
     if (this.doubt) {
       // Once IGDB is back, the page will be as long to build: one row is asked for until then.
       if (this.tooLong(this.doubt)) return false;
-      this.doubt = undefined;
+      // The same for a query that was forbidden.
+      if (this.doubt.status !== 403) this.doubt = undefined;
       this.down = true;
       this.failures = 0;
       return false;
@@ -110,12 +116,28 @@ export class Fault {
     return false;
   }
 
-  /** IGDB answered one row: the query can be sent again. Throws when a page was too long to build. */
+  /**
+   * The request got a 403 without a reason. True when one row is to be asked for, false when it was
+   * that row: the key is refused. Throws for half of a multiquery, after which one row has come.
+   */
+  forbidden(refusal: IGDBError): boolean {
+    if (this.doubt) return false;
+    this.doubt = refusal;
+    if (this.options.refusedAfter === 1) this.answered();
+    return true;
+  }
+
+  /**
+   * IGDB answered one row: the query can be sent again. Throws when it is a page too long to build, or
+   * when it was forbidden.
+   */
   answered(): void {
     const { doubt } = this;
     this.doubt = undefined;
     this.down = false;
-    if (doubt && this.tooLong(doubt)) throw new PageTimeoutError(doubt);
+    if (!doubt) return;
+    if (this.tooLong(doubt)) throw new PageTimeoutError(doubt);
+    if (doubt.status === 403) throw new QueryError(`${doubt.message}. ${FIREWALL}`, doubt);
   }
 
   /** What to throw when no time is left: the failure, with both causes when nobody can tell yet. */

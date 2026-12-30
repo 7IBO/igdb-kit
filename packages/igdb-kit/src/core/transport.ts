@@ -37,8 +37,8 @@ export interface TransportHooks {
    * metrics. Called once per try, `attempt` counting them from 1. `status` is 0 when no answer came,
    * and `blocks` is the number of queries in a multiquery. When IGDB fails twice (500) on a multiquery
    * or on a filter written as a text, or takes too long for a page of igdb-kit's own, the next try
-   * asks for one row of its endpoint, to tell a fault of the query from an IGDB that is down. An error
-   * thrown here is ignored.
+   * asks for one row of its endpoint, to tell a fault of the query from an IGDB that is down. After a
+   * 403 without a reason too, to tell it from a refused key. An error thrown here is ignored.
    */
   onRequest?: (info: RequestLog) => void;
   /**
@@ -52,8 +52,8 @@ export interface TransportHooks {
   onRateLimited?: (info: { path: string }) => void;
   /**
    * The credentials were refused, which no retry fixes: the one to alert on. Twitch refused the
-   * client id or secret, or IGDB answered 401, or 403 for another reason than the tier or the query
-   * (a token refused after its renewal, a fixed `accessToken`, a proxy's own credentials).
+   * client id or secret, or IGDB answered 401, or 403 to one row too (a token refused after its
+   * renewal, a fixed `accessToken`, a proxy's own credentials).
    * `expiresAt` says when requests start to fail, as long as the token in use still works, and is
    * `null` when they fail now. Called once per token request Twitch refuses, in each process, and
    * once per request IGDB refuses, until the credentials are fixed: group the alerts. Through a
@@ -376,6 +376,8 @@ export class Transport {
       }
       // A proxy's 503 for its own refused credentials is one too: retrying will not help.
       if (error instanceof AuthError) {
+        // A firewall answers so to a text that it takes for an attack: one row tells, asked at once.
+        if (status === 403 && endpoint && fault.forbidden(error)) continue;
         reportAuthError(this.options.hooks?.onAuthError, { path: sent.path, error, expiresAt: null });
         throw error;
       }

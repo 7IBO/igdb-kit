@@ -17,6 +17,7 @@ const files: { [K in keyof Parts]: PartFile<Parts[K]> } = {
   removed: new PartFile(() => import("./query/removed")),
   searchAll: new PartFile(() => import("./query/search-all")),
   sync: new PartFile(() => import("./query/sync")),
+  webhooks: new PartFile(() => import("./webhooks/api")),
 };
 
 /**

@@ -2,6 +2,7 @@ import { type Forward, forwardKey, type IGDBClient } from "../client";
 import { AuthError, IGDBError, NetworkError, QueueFullError, RateLimitError } from "../core/errors";
 import {
   DOWN_OR_WRONG,
+  FIREWALL,
   isAnswer,
   MULTIQUERY_REFUSED,
   PROXY_AUTH_ERROR,
@@ -255,6 +256,7 @@ function errorResponse(error: unknown, cors: Record<string, string> | undefined)
   }
   const said = `The proxy got a ${status} that is not an answer of IGDB's`;
   if (status < 400) return unavailable(said, PROXY_GAVE_UP);
+  if (message.endsWith(FIREWALL)) return answer(status, [{ title: "Forbidden", status, cause: FIREWALL }]);
   // IGDB fails with a 500 on a query it cannot read: refused like any other.
   if (details.length > 0) return answer(status === 500 ? 400 : status, details);
   return answer(status, { message: said });

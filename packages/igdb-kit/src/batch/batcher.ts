@@ -2,7 +2,7 @@ import { IGDBError, type NetworkError, PayloadTooLargeError, QueryError, TierErr
 import { type HalvablePage, PageTimeoutError } from "../core/fault";
 import type { Priority } from "../core/limiter";
 import type { SendOptions } from "../core/transport";
-import { chunk, isAnswer, LIMIT_REFUSED, MULTIQUERY_REFUSED, TOO_LONG } from "../core/util";
+import { chunk, FIREWALL, isAnswer, LIMIT_REFUSED, MULTIQUERY_REFUSED, TOO_LONG } from "../core/util";
 import type { EndpointName } from "../generated/schema";
 import {
   type ExecuteOptions,
@@ -189,11 +189,11 @@ export class SizeEstimator {
  *
  * IGDB fails a whole multiquery when one block is invalid (400, without naming it), when it cannot
  * run one (500) and when the response exceeds 10 MB (413). These, and a 403 for a block outside the
- * API tier, are handled by splitting the batch in two and retrying each half, so only the faulty
- * query rejects. When pages of igdb-kit's own make it too long to build, they fail, for their
- * callers to read them in halves, and the other blocks are sent again. Queries using `search` are
- * always sent alone: one search block makes IGDB return an empty multiquery. Behind a proxy that
- * refuses multiqueries, every query is sent alone.
+ * API tier or for a text that a firewall refuses, are handled by splitting the batch in two and
+ * retrying each half, so only the faulty query rejects. When pages of igdb-kit's own make it too long
+ * to build, they fail, for their callers to read them in halves, and the other blocks are sent again.
+ * Queries using `search` are always sent alone: one search block makes IGDB return an empty multiquery.
+ * Behind a proxy that refuses multiqueries, every query is sent alone.
  *
  * Queries for rows by id that differ by their ids alone become one, whose rows are handed back to
  * each: 60 `findById()` are one block, not 60.
@@ -577,7 +577,7 @@ export class Batcher {
     return groups;
   }
 
-  /** `failing`: these queries are half of a multiquery that IGDB has failed on each time. */
+  /** `failing`: these queries are half of a multiquery that IGDB fails on, or forbids, each time. */
   private async sendGroup(entries: Entry[], failing = false): Promise<void> {
     // Queries every caller has aborted are not sent.
     const group = entries.filter((entry) => !entry.signal.aborted);
@@ -620,7 +620,9 @@ export class Batcher {
         await this.sendGroup(this.withinMaxRows(group, error), failing);
         return;
       }
+      const forbidden = error instanceof QueryError && error.message.endsWith(FIREWALL);
       const splittable =
+        forbidden ||
         error instanceof PayloadTooLargeError ||
         error instanceof TierError ||
         (error instanceof QueryError && (error.status === 400 || error.status === 500));
@@ -628,10 +630,11 @@ export class Batcher {
         for (const entry of group) fail(entry, error);
         return;
       }
-      // Isolate the faulty block (400, 500, 403 outside the tier) or shrink the response (413): retry each half.
+      // Isolate the faulty block (400, 403, 500) or shrink the response (413): retry each half.
       const middle = Math.ceil(group.length / 2);
       const halves = [group.slice(0, middle), group.slice(middle)];
-      await Promise.all(halves.map((half) => this.sendGroup(half, failing || error.status === 500)));
+      failing ||= forbidden || error.status === 500;
+      await Promise.all(halves.map((half) => this.sendGroup(half, failing)));
       return;
     }
 

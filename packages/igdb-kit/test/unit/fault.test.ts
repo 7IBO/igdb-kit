@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { NetworkError, QueryError, RateLimitError } from "../../src";
+import { AuthError, NetworkError, QueryError, RateLimitError } from "../../src";
 import { Fault, type FaultOptions, PageTimeoutError } from "../../src/core/fault";
 
 const own = new NetworkError(
@@ -16,7 +16,8 @@ const failures = {
   gateway: new NetworkError("IGDB server error 500 on games: Internal server error", { status: 500 }),
   slow: new NetworkError("IGDB server error 504 on games: Endpoint request timed out", { status: 504 }),
 };
-type Outcome = keyof typeof failures | "answered";
+const refusal = new AuthError("Forbidden on games: Forbidden", { status: 403 });
+type Outcome = keyof typeof failures | "forbidden" | "answered";
 /** What IGDB does with a try: the query, or one row, the `i`th of the request. */
 type Igdb = (row: boolean, i: number) => Outcome;
 
@@ -34,7 +35,9 @@ function play(igdb: Igdb, options: FaultOptions = {}, { budget, every } = USUAL)
       const outcome = igdb(row, i);
       tries.push(row ? "row" : "query");
       outcomes.push(outcome);
-      if (outcome !== "answered") fault.failed(failures[outcome], i * every);
+      if (outcome === "forbidden") {
+        if (!fault.forbidden(refusal)) throw refusal;
+      } else if (outcome !== "answered") fault.failed(failures[outcome], i * every);
       else if (row) fault.answered();
       else break;
     }
@@ -196,5 +199,69 @@ describe("whose fault a 500 of IGDB's is", () => {
       if (end) refusals[after]++;
     }
     for (const count of Object.values(refusals)) expect(count).toBeGreaterThan(100);
+  });
+});
+
+describe("whose fault a 403 without a reason is", () => {
+  /** A query that a firewall refuses, one row being answered. */
+  const refused: Igdb = (row) => (row ? "answered" : "forbidden");
+  const said =
+    'Forbidden on games: Forbidden. A firewall refuses this query: it takes texts such as "<svg>", ' +
+    '"onclick=" or "../" for an attack';
+
+  test("the query's once one row is answered, whatever the query", () => {
+    for (const options of [{}, { proven: true }, { page }, { refusedAfter: 3 }]) {
+      const { tries, end, fault } = play(refused, options);
+      expect(tries).toEqual(["query", "row"]);
+      expect(end).toBeInstanceOf(QueryError);
+      expect(end).toMatchObject({ status: 403, message: said, details: [] });
+      expect(fault.doubt).toBeUndefined();
+    }
+  });
+
+  test("the key's once one row is forbidden too", () => {
+    for (const options of [{}, { proven: true }, { page }, { refusedAfter: 3 }]) {
+      const { tries, end } = play(() => "forbidden", options);
+      expect(tries).toEqual(["query", "row"]);
+      expect(end).toBe(refusal);
+    }
+  });
+
+  test("the query's at once for half of a multiquery: one row has come for the whole", () => {
+    const { tries, end } = play(refused, { refusedAfter: 1 });
+    expect(tries).toEqual(["query"]);
+    expect(end).toMatchObject({ name: "QueryError", message: said });
+  });
+
+  test("nobody's while IGDB fails on the row: it is asked for until it comes, and the outage is IGDB's", () => {
+    for (const row of ["own", "down", "gateway", "slow"] as const)
+      for (const options of [{}, { page }, { refusedAfter: 3 }]) {
+        const back = play((isRow, i) => (isRow && i < 9 ? row : refused(isRow, i)), options);
+        expect(back.tries).toEqual(["query", ...Array.from({ length: 9 }, () => "row" as const)]);
+        expect(back.end).toMatchObject({ name: "QueryError", message: said });
+        const never = play((isRow) => (isRow ? row : "forbidden"), options);
+        expect(never.end).toBeUndefined();
+        expect(never.fault.undecided(failures[row])).toBe(failures[row]);
+      }
+  });
+
+  test("the query's too when it comes after failures of IGDB", () => {
+    for (const before of ["own", "down", "gateway", "slow"] as const) {
+      const { tries, end } = play((row, i) => (row ? "answered" : i < 4 ? before : "forbidden"));
+      expect(tries.slice(-2)).toEqual(["query", "row"]);
+      expect(end).toMatchObject({ name: "QueryError", message: said });
+    }
+  });
+
+  test("the key's when it is the row asked for after a failure", () => {
+    for (const [options, before] of [
+      [{}, "own"],
+      [{ refusedAfter: 3 }, "own"],
+      [{ page }, "slow"],
+    ] as const) {
+      const { tries, end } = play((row) => (row ? "forbidden" : before), options);
+      expect(tries.at(-1)).toBe("row");
+      expect(end).toBe(refusal);
+    }
   });
 });
