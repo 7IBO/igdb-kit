@@ -13,7 +13,7 @@ Thibault Fayard, a private individual in France, who publishes these docs ([Lega
 | What | What for | Legal basis | How long |
 |---|---|---|---|
 | Your IP address, your browser and the addresses it asks for, in the host's logs, with the errors of our server. An address or an error can hold the name you look up, or the query shown on the page | Send you the pages, find what fails, stop abuse | Our legitimate interest: docs that work | 30 days at most |
-| When a request fails because of these docs: the kind of error, its message reduced to known technical words, the files of our code involved, the version of these docs, the kind of request (such as `/api/names`, without the rest of its address, or the name of the example that ran) and the time. No IP address, no address of a page and no key | Repair these docs | Our legitimate interest: docs that work | 30 days, then a summary until a year after the error last happened. What a work ticket says of it is kept as long as the ticket |
+| When a request fails because of these docs: the kind of error, its message reduced to known technical words, the files of code involved, the version of these docs, the kind of request (such as `/api/names`, without the rest of its address, or the name of the example that ran) and the time. No IP address, no address of a page and no key | Repair these docs | Our legitimate interest: docs that work | 30 days, then a summary until a year after the error last happened. What a ticket says of it is kept as long as the ticket |
 | A hash of your IP address | Count your runs of Try it, the checks of your key and the names looked up for you, so that nobody uses up the docs key or the server's time | Our legitimate interest: docs that keep answering every visitor | In the server's memory only, until ten minutes after the last of these requests. The next one that reaches this server, from anyone, then erases it, and so does a restart |
 | Your own Twitch key, if you enter one | Run your queries with it | Our legitimate interest: answer the queries you run | In your browser, until you close the tab. In the server's memory, a hash of the key, the token Twitch gives for it and the last queries it ran with their answers, until the server restarts at the latest |
 | Your e-mail, if you write to us | Answer you | Our legitimate interest: answer whoever writes. For a request about your rights, a legal obligation | While we answer, then one year |
@@ -40,7 +40,7 @@ Vercel and Google take part in the EU-US Data Privacy Framework, which the Europ
 
 ## Your rights
 
-You can access your data, correct it, erase it and restrict its use. An error that we keep does not say whose request it was: to find one, tell us when it happened.
+You can access your data, correct it, erase it and restrict its use. What our administration tools keep of an error does not say whose request it was: to find it, tell us when it happened.
 
 Right to object: you can object at any time, on grounds relating to your situation, to processing based on our legitimate interest.
 

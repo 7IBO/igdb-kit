@@ -171,8 +171,11 @@ test("a stack keeps the lines that name a file, and none that the message wrote"
   e.stack = `Error: ${e.message}\n${`    at f (/var/task/${"a".repeat(400)}.js:1:1)\n`.repeat(30)}`;
   expect(reportOf(e, somewhere()).stack).toHaveLength(8_000);
   // Once the message has changed, nothing tells its lines from those of the stack.
-  e.message = "x";
-  expect(reportOf(e, somewhere()).stack).toBe("");
+  for (const now of ["x", "", "type", "at ada", e.message.slice(1)]) {
+    e.message = now;
+    expect([now, reportOf(e, somewhere()).stack]).toEqual([now, ""]);
+  }
+  expect(reportOf(new Error(), somewhere()).stack).toMatch(/^\s+at .*console-errors\.test\.ts:\d+:\d+/);
 });
 
 test("an error that nothing caught leaves with the pattern of its address, never the address", async () => {
@@ -292,7 +295,8 @@ test("the docs' author is told of what is theirs to repair, and of nothing else"
       [new AuthError("x"), forbidden("Twitch refused the key (403, invalid client secret).")],
       [true, true, false, true],
     ],
-    [[forbidden("Forbidden on companies: Forbidden")], [false, true, true, false]],
+    // On a visitor's key, this one can also be that key closed.
+    [[forbidden("Forbidden on companies: Forbidden")], [false, true, false, false]],
     [
       [new QueryError("x"), new NotFoundError("x"), new PayloadTooLargeError("x"), new TierError("x")],
       [false, true, true, true],

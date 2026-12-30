@@ -59,8 +59,8 @@ which read the guides, the README, the changesets and the comments too.
   in the same pull request. A legal text goes out without Thibault's word
   once two independent reviews are answered, one against the code, one as
   a visitor and against the law's own texts; he is then shown what
-  changed, and where (his rule of 29/12). Money, a freeze and the full
-  notice below still wait for that word.
+  changed, and where (his rule of 29/12). Money and the full notice below
+  still wait for that word, and so does any legal text during a freeze.
 - **The docs are not a business** (`site/texts/legal.md`). The notice
   leaves out its publisher's postal address, which French law allows to a
   site published on a non-professional basis whose host holds its

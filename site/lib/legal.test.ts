@@ -98,7 +98,7 @@ test("the docs link to the sites of the list, and to no other", async () => {
 const SAID = {
   name: "the kind of error",
   message: "its message reduced to known technical words",
-  stack: "the files of our code involved",
+  stack: "the files of code involved",
   version: "the version of these docs",
   route: "the kind of request",
   method: "the kind of request",
@@ -107,6 +107,18 @@ const SAID = {
 };
 /** The same on every report. */
 const CONSTANT = { source: "server", environment: "production" };
+
+/** Who receives what the docs keep, and the alert of an error, which goes to no company named here. */
+const RECEIVE = [
+  "\n- Vercel Inc. (United States) hosts the docs and our administration tools, which receive the errors of our server.",
+  "\n- Neon, LLC",
+  "\n- Linear Orbit, Inc.",
+  "\n- Anthropic Ireland, Limited (Ireland) and Anthropic, PBC",
+  "\n- Twitch Interactive, Inc.",
+  "\n- Spaceship, Inc.",
+  "\n- Google Ireland Limited (Ireland) and Google LLC",
+  "\nA new error also sends an alert to our phone, through a service that gets the kind of error and the kind of request, and nothing about you.",
+];
 
 test("the privacy page says what leaves of an error, and who gets it", async () => {
   const page = await Bun.file(path.join(root, "site/texts/privacy.md")).text();
@@ -117,9 +129,9 @@ test("the privacy page says what leaves of an error, and who gets it", async () 
     .split("\n")
     .find((line) => line.startsWith("| When a request fails because of these docs:"));
   for (const words of Object.values(SAID)) expect(row).toContain(words);
-  const [, who = ""] = page.split("## Who else receives it\n");
-  for (const name of ["Vercel Inc.", "Neon, LLC", "Linear Orbit, Inc.", "Anthropic Ireland, Limited"])
-    expect(who.split("\n## ")[0]).toContain(`\n- ${name}`);
+  expect(page).toContain("in the host's logs, with the errors of our server");
+  const [who = ""] = page.split("## Who else receives it\n")[1]?.split("\n## ") ?? [];
+  for (const words of RECEIVE) expect(who).toContain(words);
 });
 
 test("nothing asks for money", async () => {

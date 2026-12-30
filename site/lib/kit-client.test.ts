@@ -333,6 +333,9 @@ test("a key badly pasted is refused in the words of one that Twitch refuses, and
   const no = runClient(asked("192.0.2.31", pasted)) as Response;
   expect([no.status, await why(no), tokens]).toEqual([401, KEY_REFUSED, 0]);
   expect(await check(key("mine"))).toEqual([200, { ok: true }]);
+  // IGDB can close a key that Twitch still takes.
+  status = 403;
+  expect(await check(key("closed"))).toEqual([401, { ok: false, message: KEY_REFUSED }]);
   refused = true;
   expect(await check(key("not mine"))).toEqual([401, { ok: false, message: KEY_REFUSED }]);
   // Any other refusal gives its reason to the form too.

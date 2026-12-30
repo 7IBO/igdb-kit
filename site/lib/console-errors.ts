@@ -61,11 +61,13 @@ const FRAME =
 
 /**
  * The lines of a stack that name a file. Those before them repeat the message, whose own lines can look
- * the same: none is kept when the message was changed since, for nothing then tells them apart.
+ * the same: none is kept when the stack does not begin with the message as it is now, for nothing then
+ * tells them apart.
  */
 function framesOf({ stack = "", message }: Error) {
-  const at = stack.indexOf(message);
-  const lines = at < 0 ? [] : stack.slice(at + message.length).split("\n");
+  const [name = ""] = stack.split(/[:\n]/, 1);
+  const head = `${message ? `${name}: ${message}` : name}\n`;
+  const lines = stack.startsWith(head) ? stack.slice(head.length).split("\n") : [];
   return lines.filter((line) => FRAME.test(line)).slice(0, 30);
 }
 
@@ -157,9 +159,9 @@ const REFUSALS = [QueryError, NotFoundError, PayloadTooLargeError, TierError];
 export function isOurs(e: unknown, { ours, typed, ownKey }: Failed) {
   if (/^(?:Abort|Timeout)Error$/.test((e as Error | undefined)?.name ?? "")) return false;
   if (!(e instanceof IGDBError)) return true;
+  if (!(e instanceof AuthError)) return ours && REFUSALS.some((refusal) => e instanceof refusal);
   // The 403 of IGDB is about the query, unlike Twitch's: its firewall takes a typed "<svg>" for an attack.
-  if (e instanceof AuthError && e.message.startsWith("Forbidden on ")) return ours && !typed;
-  return e instanceof AuthError ? !ownKey : ours && REFUSALS.some((refusal) => e instanceof refusal);
+  return !ownKey && (!e.message.startsWith("Forbidden on ") || (ours && !typed));
 }
 
 /** Tells the docs' author of a failure that a route caught, when it is theirs to repair. */
