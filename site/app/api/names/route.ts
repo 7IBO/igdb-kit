@@ -9,7 +9,7 @@ import { kitQuery } from "@/lib/kit-run";
 import { mainField, mainFields } from "@/lib/links";
 import { closest, inSlugs, MOST_NAMES, type Named, SEARCHED, typedFirst } from "@/lib/names";
 import { allEndpoints, fieldOf, NAMED_TABLES } from "@/lib/schema";
-import { or } from "../../../../packages/igdb-kit/src/index.ts";
+import { or, QueryError } from "../../../../packages/igdb-kit/src/index.ts";
 
 /** As many as the card of an id shows. */
 const MOST_IDS = 30;
@@ -19,6 +19,12 @@ const isId = (x: string) => /^\d+$/.test(x) && Number(x) < 2 ** 31;
 const READ = 500;
 /** Names hardly change: one visitor's answer serves the next ones for a day, with no request to IGDB. */
 const KEEP = { "cache-control": "public, max-age=3600, s-maxage=86400" };
+
+/** No name is read with a text that IGDB's firewall takes for an attack, such as "<svg>". */
+const none = (e: unknown) => {
+  if (e instanceof QueryError && e.status === 403) return [];
+  throw e;
+};
 
 const at = (row: unknown, path: string): unknown =>
   path.split(".").reduce<unknown>((v, k) => (v as Record<string, unknown> | undefined)?.[k], row);
@@ -81,7 +87,7 @@ export async function GET(request: Request) {
             .where((g) => g.name.contains(like))
             .sort("total_rating_count", "desc")
             .limit(READ);
-    const others = hits.length < MOST_NAMES ? await holding() : [];
+    const others = hits.length < MOST_NAMES ? await holding().catch(none) : [];
     const rows = new Map(
       [...hits, ...closest(named(others), like)].map(({ id, name }) => [id, { id, name }]),
     );
@@ -96,7 +102,7 @@ export async function GET(request: Request) {
         .where((r) => or(r.name[op](like), ...(slug ? [r.slug[op](slug)] : [])))
         .limit(READ);
     // Those that start with it are few, and come whole.
-    const rows = (await Promise.all([find("startsWith"), find("contains")])).flat();
+    const rows = (await Promise.all([find("startsWith"), find("contains")]).catch(none)).flat();
     const once = new Map(rows.map((r) => [r.id, r]));
     return closest(named([...once.values()]), like).slice(0, MOST_NAMES);
   };
@@ -106,7 +112,7 @@ export async function GET(request: Request) {
       const rows = await (!like ? byId() : kind ? searched(kind) : held());
       return Response.json(rows, { headers: KEEP });
     } catch (e) {
-      const failed = { ours: true, typed: Boolean(like), ownKey: Boolean(ownKey(request)) };
+      const failed = { ours: true, ownKey: Boolean(ownKey(request)) };
       await report(e, { route: "/api/names", method: "GET" }, failed);
       return refuse(502, "Not read", "IGDB did not answer.");
     }

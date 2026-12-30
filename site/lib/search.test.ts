@@ -192,6 +192,7 @@ test("the questions of someone who arrives have their answer first", () => {
     ["does it work with deno", "Getting started"],
     ["400", "QueryError"],
     ["403", "QueryError"],
+    ["firewall", "QueryError"],
     ["rate limit", "What IGDB allows"],
     ["returns an empty array", "Limits and errors"],
     ["store all the games", "Local copy"],

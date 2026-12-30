@@ -273,41 +273,33 @@ test("an error leaves once a minute, and ten of them at most", async () => {
 });
 
 test("the docs' author is told of what is theirs to repair, and of nothing else", () => {
-  /**
-   * A visitor's query on the docs key, then one that the docs wrote, on the docs key and on the visitor's,
-   * and one that they wrote around a text of the visitor's.
-   */
+  /** A visitor's query on the docs key, then one that the docs wrote, on the docs key and on the visitor's. */
   const runs = [
     { ours: false, ownKey: false },
     { ours: true, ownKey: false },
     { ours: true, ownKey: true },
-    { ours: true, typed: true, ownKey: false },
   ];
-  /** A 403, with the words of igdb-kit: they alone say whether it comes from Twitch or from IGDB. */
-  const forbidden = (message: string) => new AuthError(message, { status: 403, endpoint: "companies" });
   const past = (name: string) => AbortSignal.abort(new DOMException("too long", name)).reason;
   const table: [unknown[], told: boolean[]][] = [
     [
       [new TypeError("fetch failed"), new Error("x"), "Ada", undefined, null],
-      [true, true, true, true],
+      [true, true, true],
     ],
     [
-      [new AuthError("x"), forbidden("Twitch refused the key (403, invalid client secret).")],
-      [true, true, false, true],
+      [new AuthError("x"), new AuthError("Forbidden on companies: Forbidden", { status: 403 })],
+      [true, true, false],
     ],
-    // On a visitor's key, this one can also be that key closed.
-    [[forbidden("Forbidden on companies: Forbidden")], [false, true, false, false]],
     [
       [new QueryError("x"), new NotFoundError("x"), new PayloadTooLargeError("x"), new TierError("x")],
-      [false, true, true, true],
+      [false, true, true],
     ],
     [
       [new NetworkError("x"), new RateLimitError("x"), new QueryTimeoutError("x"), new QueueFullError("x")],
-      [false, false, false, false],
+      [false, false, false],
     ],
     [
       [new IGDBError("a page of HTML"), past("TimeoutError"), past("AbortError")],
-      [false, false, false, false],
+      [false, false, false],
     ],
   ];
   for (const [thrown, told] of table)
@@ -357,10 +349,6 @@ test("the report of a name looked up and of a key checked holds neither", async 
     Response.json([...query.matchAll(/query \w+ "(\w+)"/g)].map(([, name]) => ({ name, result: [null] })));
   const url = "https://docs.test/api/names?endpoint=companies&like=tomb+raider";
   expect((await readNames(new Request(url, { headers: typed }))).status).toBe(502);
-  // IGDB's firewall takes such a text for an attack: nobody has anything to repair.
-  igdb = () => Response.json({ message: "Forbidden" }, { status: 403 });
-  const svg = new Request(`${url}+%3Csvg%3E`, { headers: typed });
-  expect((await readNames(svg)).status).toBe(502);
   igdb = () => Response.json([{ title: "Lovelace", cause: "tomb raider" }], { status: 400 });
   const check = new Request("https://docs.test/api/key", { method: "POST", headers: own });
   expect((await checkKey(check)).status).toBe(502);

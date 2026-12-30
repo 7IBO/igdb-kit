@@ -204,7 +204,7 @@ export const SAID: [typed: string[], titles: string[]][] = [
     ["AuthError", "Limits and errors"],
   ],
   [
-    ["403", "forbidden"],
+    ["403", "forbidden", "firewall"],
     ["QueryError", "TierError", "Limits and errors"],
   ],
   [["404"], ["NotFoundError"]],

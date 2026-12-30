@@ -146,8 +146,8 @@ export async function sendError(thrown: unknown, where: Where, caught = false) {
   }
 }
 
-/** A run that failed: whether the docs wrote its query, around a text `typed` by a visitor, on whose key. */
-export type Failed = { ours: boolean; typed?: boolean; ownKey: boolean };
+/** A run that failed: whether the docs wrote its query, and on whose key. */
+export type Failed = { ours: boolean; ownKey: boolean };
 
 const REFUSALS = [QueryError, NotFoundError, PayloadTooLargeError, TierError];
 
@@ -156,12 +156,11 @@ const REFUSALS = [QueryError, NotFoundError, PayloadTooLargeError, TierError];
  * IGDB refuses to every visitor. A visitor's own query or key refused is the answer they get, and so are
  * IGDB down and a run past its time.
  */
-export function isOurs(e: unknown, { ours, typed, ownKey }: Failed) {
+export function isOurs(e: unknown, { ours, ownKey }: Failed) {
   if (/^(?:Abort|Timeout)Error$/.test((e as Error | undefined)?.name ?? "")) return false;
   if (!(e instanceof IGDBError)) return true;
-  if (!(e instanceof AuthError)) return ours && REFUSALS.some((refusal) => e instanceof refusal);
-  // The 403 of IGDB is about the query, unlike Twitch's: its firewall takes a typed "<svg>" for an attack.
-  return !ownKey && (!e.message.startsWith("Forbidden on ") || (ours && !typed));
+  if (e instanceof AuthError) return !ownKey;
+  return ours && REFUSALS.some((refusal) => e instanceof refusal);
 }
 
 /** Tells the docs' author of a failure that a route caught, when it is theirs to repair. */

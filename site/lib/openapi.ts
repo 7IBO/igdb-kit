@@ -238,7 +238,9 @@ export async function openapi(): Promise<Json> {
           },
         },
         NotSignedIn: refused("The token or the Client-ID is missing, wrong or out of date."),
-        NotOpen: refused("The limit is above 500, or the key does not open this endpoint."),
+        NotOpen: refused(
+          "The limit is above 500, the key does not open this endpoint, or a firewall takes a text of the query for an attack.",
+        ),
         TooLarge: refused("The answer is above 10 MB: ask for fewer rows, or fewer fields."),
         TooMany: refused("More than 4 requests in a second: wait one, then send it again."),
       },

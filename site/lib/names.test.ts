@@ -199,6 +199,32 @@ test("the docs server asks IGDB for names and addresses", async () => {
   expect(snap.asked).not.toContain("slug ~");
 });
 
+test("a text that IGDB's firewall takes for an attack is in no name", async () => {
+  /** IGDB, whose firewall refuses a query that holds a tag. */
+  const guarded = (tables: Parameters<typeof relationalFake>[0]) => {
+    const igdb = relationalFake(tables);
+    const fetch = (async (url: string, init?: RequestInit) =>
+      /<\w+>/.test(`${init?.body}`)
+        ? Response.json({ message: "Forbidden" }, { status: 403 })
+        : igdb.fetch(url, init)) as typeof igdb.fetch;
+    return { ...igdb, fetch };
+  };
+  const none = await names("endpoint=companies&like=<svg>", guarded({ companies }));
+  expect([none.status, none.rows]).toEqual([200, []]);
+  // The search by words sends no tag.
+  const games = [{ id: 312687, name: "SVG-001 Puzzle", slug: "svg-001-puzzle" }];
+  const found = await names("endpoint=games&like=<svg>", guarded({ games }));
+  expect([found.status, idsOf(found.rows)]).toEqual([200, [312687]]);
+  // A key that IGDB refuses for every row, or a query of the docs that is wrong, says nothing of the names.
+  for (const refuse of [
+    () => Response.json({ message: "Forbidden" }, { status: 403 }),
+    () => apicalypseError(400, "Syntax Error"),
+  ]) {
+    const refused = await names("endpoint=companies&like=nintendo", mockFetch(refuse));
+    expect(refused.status).toBe(502);
+  }
+});
+
 test("the docs server sends the closest names of all those IGDB has", async () => {
   const many = Array.from({ length: 300 }, (_, i) => ({
     id: i + 1,
