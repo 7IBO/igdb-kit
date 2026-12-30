@@ -167,4 +167,4 @@ The types are generated from `igdbapi.proto`, which IGDB publishes for generatin
 
 ## Changelog
 
-What changed in each version is in the [changelog](https://igdb-kit.7ibo.dev/changelog), also published as [GitHub releases](https://github.com/7IBO/igdb-kit/releases). To work on igdb-kit itself, see [CONTRIBUTING.md](https://github.com/7IBO/igdb-kit/blob/main/CONTRIBUTING.md).
+What changed in each version is in the [changelog](https://igdb-kit.7ibo.dev/changelog), and in short in the [GitHub releases](https://github.com/7IBO/igdb-kit/releases). To work on igdb-kit itself, see [CONTRIBUTING.md](https://github.com/7IBO/igdb-kit/blob/main/CONTRIBUTING.md).

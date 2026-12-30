@@ -1,9 +1,10 @@
 // What the GitHub release of a version says: first what can ask a reader to change their code, by the
 // way it shows, then what is new and what is fixed, each on the sentence its changeset opens on. All of
-// it comes from the version's section of CHANGELOG.md, which keeps the details.
+// it comes from the version's section of CHANGELOG.md, which keeps the details. The release job installs
+// nothing: what this file reads imports no package.
 //
 // `bun scripts/release-notes.ts [commit]` prints the notes of the newest version of a commit: by default
-// the one that the "Version packages" pull request prepares, to read before it is merged.
+// the one that the "Version packages" pull request holds on GitHub, to read before it is merged.
 import { execFileSync } from "node:child_process";
 import { BROUGHT } from "../site/lib/releases";
 
@@ -66,7 +67,10 @@ function changes(notes: string): { kind: string; text: string }[] {
   );
 }
 
-/** The items of the lists under a line that holds this title alone, each with the lines that belong to it. */
+/**
+ * The items of the lists under a line that holds this title alone, each with the lines indented under it.
+ * A line at the margin ends the list: release-notes.test.ts refuses a changeset that holds one there.
+ */
 export function listUnder(title: string, change: string): string[] {
   const items: string[] = [];
   let inside = false;
@@ -76,7 +80,7 @@ export function listUnder(title: string, change: string): string[] {
       blank += "\n";
       continue;
     }
-    if (line === `${title}:`) inside = true;
+    if (line.trimEnd() === `${title}:`) inside = true;
     else if (inside && line.startsWith("- ")) items.push(line);
     else if (inside && line.startsWith("  ")) items.push(`${items.pop() ?? ""}${blank}\n${line}`);
     else inside = false;
@@ -88,12 +92,14 @@ export function listUnder(title: string, change: string): string[] {
 const COUNTS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
 const count = (n: number) => COUNTS[n] ?? String(n);
 
-/** What the reader has to check, in a sentence or two. */
-function toCheck(all: number, silent: number): string {
+/** What the reader has to do, out of so many changes, so many with no error, so many in types only. */
+function toDo(all: number, silent: number, typed: number): string {
   const many = count(all).replace(/^./, (letter) => letter.toUpperCase());
+  const changes = `${many} change${all > 1 ? "s" : ""} can ask you to change your code`;
+  if (typed === all) return `${changes}, in types only: your type check shows where.`;
   const quiet = silent ? `, ${silent < all ? `${count(silent)} of them ` : ""}with no error` : "";
   const where = all > 1 ? "each call below, in this order" : "the call below";
-  return `${many} change${all > 1 ? "s" : ""} can ask you to change your code${quiet}. Search your code for ${where}.`;
+  return `${changes}${quiet}. Once upgraded, run your type check, then search your code for ${where}.`;
 }
 
 /** The notes of a version, `homepage` being the address of the docs. */
@@ -104,15 +110,16 @@ export function releaseNotes({ version, notes }: Section, homepage: string): str
 
   const groups = Object.entries(GROUPS).map(([title, shown]) => ({ shown, items: under(title) }));
   const breaking = groups.reduce((sum, { items }) => sum + items.length, 0);
+  const [silent = 0, , , typed = 0] = groups.map(({ items }) => items.length);
 
   const list = (title: string, items: string[]) => (items.length ? [title, items.join("\n")] : []);
   const brought = version.endsWith(".0") && BROUGHT[version.slice(0, -2)];
   return [
     ...(brought ? [`${brought}.`] : []),
-    ...(breaking ? [toCheck(breaking, groups[0]?.items.length ?? 0), "## Breaking changes"] : []),
+    ...(breaking ? [toDo(breaking, silent, typed), "## Breaking changes"] : []),
     ...groups.flatMap(({ shown, items }) => list(`### ${shown}`, items)),
     ...list("## Deprecated", under("Deprecated")),
-    ...list("## New", [...said("Major"), ...said("Minor")]),
+    ...list("## New and changed", [...said("Major"), ...said("Minor")]),
     ...list("## Fixes and small changes", said("Patch")),
     `Every detail: [changelog](${homepage}/changelog#v${version}).`,
   ].join("\n\n");
@@ -125,10 +132,25 @@ export function notesOf(section: Section, name: string, homepage: string): strin
 }
 
 if (import.meta.main) {
-  const commit = process.argv[2] ?? "origin/changeset-release/main";
-  const read = (file: string) =>
-    execFileSync("git", ["show", `${commit}:packages/igdb-kit/${file}`], { encoding: "utf8" });
+  const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" });
+  let commit = process.argv[2];
+  if (!commit) {
+    // As GitHub has it now: a copy of the branch stays here once its pull request is merged.
+    try {
+      git("fetch", "--quiet", "origin", "changeset-release/main");
+    } catch {
+      console.error(
+        'No "Version packages" pull request could be read: none is open, or GitHub did not answer.',
+      );
+      process.exit(1);
+    }
+    commit = "FETCH_HEAD";
+  }
+  const read = (file: string) => git("show", `${commit}:packages/igdb-kit/${file}`);
   const [newest] = sections(read("CHANGELOG.md"));
   if (!newest) throw new Error(`No version in the changelog of ${commit}`);
-  console.log(releaseNotes(newest, JSON.parse(read("package.json")).homepage));
+  const { name, homepage } = JSON.parse(read("package.json"));
+  // Beside the notes, not among them: a file takes them alone.
+  console.error(`${name} ${newest.version}, as of ${git("log", "-1", "--format=%h, %cd", commit)}`);
+  console.log(notesOf(newest, name, homepage));
 }

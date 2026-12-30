@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { GROUPS, lf, listUnder, notesOf, releaseNotes, type Section, sections } from "./release-notes";
+import { dirname, join } from "node:path";
+import { GROUPS, lf, notesOf, releaseNotes, type Section, sections } from "./release-notes";
 
 const root = join(import.meta.dir, "..");
 const read = (path: string) => lf(readFileSync(join(root, path), "utf8"));
@@ -10,6 +10,14 @@ const docs = "https://docs.example";
 const LOG = `# igdb-kit
 
 ## 0.14.0
+
+### Major Changes
+
+- 3c4d5e6: \`byGame()\` is gone.
+  
+  Breaking changes, it throws:
+  
+  - \`byGame()\`: it throws a \`TypeError\`. Write \`where()\`.
 
 ### Minor Changes
 
@@ -30,16 +38,18 @@ const LOG = `# igdb-kit
     \`\`\`
   - \`cache()\` on a ranking: it now keeps the ranking too.
   
-  Each has its details above.
+  Breaking changes, another error:
+  
+  - \`limit(NaN)\`: it now fails at the \`await\`. Before, it failed as you wrote it.
   
   Deprecated:
   
-  - \`maxRows\` does nothing: remove it.
+  - \`maxRows\`: it does nothing. Remove it.
 - 5d6e7f8: The types refuse an enum of another table.
   
   Breaking changes, in types only:
   
-  - \`g.platforms.any(Genre.Shooter)\` no longer compiles: write \`g.genres\`.
+  - \`g.platforms.any(Genre.Shooter)\`: it no longer compiles. Write \`g.genres\`.
 
 ### Patch Changes
 
@@ -59,7 +69,7 @@ test("a release opens on what can break, what gives no error first, then on what
   const [newest] = sections(LOG) as [Section];
   expect(releaseNotes(newest, docs)).toBe(`Better search, fewer requests.
 
-Four changes can ask you to change your code, two of them with no error. Search your code for each call below, in this order.
+Six changes can ask you to change your code, two of them with no error. Once upgraded, run your type check, then search your code for each call below, in this order.
 
 ## Breaking changes
 
@@ -72,20 +82,26 @@ Four changes can ask you to change your code, two of them with no error. Search 
   \`\`\`
 - \`cache()\` on a ranking: it now keeps the ranking too.
 
+### The error changes
+
+- \`limit(NaN)\`: it now fails at the \`await\`. Before, it failed as you wrote it.
+
 ### Now throws an error
 
+- \`byGame()\`: it throws a \`TypeError\`. Write \`where()\`.
 - \`search(undefined)\`: remove the call when there is no text.
 
 ### TypeScript only
 
-- \`g.platforms.any(Genre.Shooter)\` no longer compiles: write \`g.genres\`.
+- \`g.platforms.any(Genre.Shooter)\`: it no longer compiles. Write \`g.genres\`.
 
 ## Deprecated
 
-- \`maxRows\` does nothing: remove it.
+- \`maxRows\`: it does nothing. Remove it.
 
-## New
+## New and changed
 
+- \`byGame()\` is gone.
 - \`match()\` takes a title alone.
 - The types refuse an enum of another table.
 
@@ -104,42 +120,102 @@ test("a release of fixes alone says them, and where the details are", () => {
   );
 });
 
-test("one change that breaks code is said as one", () => {
-  const notes =
-    "### Minor Changes\n\n- 1a2b3c4: A change.\n  \n  Breaking changes, no error:\n  \n  - `a()`: it changes.";
-  expect(releaseNotes({ version: "1.2.0", notes }, docs)).toStartWith(
-    "One change can ask you to change your code, with no error. Search your code for the call below.\n\n## Breaking changes\n\n### Results change, with no error\n\n- `a()`: it changes.\n\n## New",
+test("one change that breaks code is said as one, and one of types is left to the type check", () => {
+  // The space after the colon is one that an editor leaves.
+  const notes = (title: string) =>
+    `### Minor Changes\n\n- 1a2b3c4: A change.\n  \n  ${title}: \n  \n  - \`a()\`: it changes.`;
+  const opening = (title: string) =>
+    releaseNotes({ version: "1.2.0", notes: notes(title) }, docs).split("\n")[0];
+  expect(opening("Breaking changes, no error")).toBe(
+    "One change can ask you to change your code, with no error. Once upgraded, run your type check, then search your code for the call below.",
+  );
+  expect(opening("Breaking changes, in types only")).toBe(
+    "One change can ask you to change your code, in types only: your type check shows where.",
   );
 });
 
-test("the releases already out keep their text", () => {
+test("the releases already out keep their text, and the next ones have this form", () => {
   const out = sections(read("packages/igdb-kit/CHANGELOG.md"));
   const known = out.findIndex((section) => section.version === "0.14.1");
   expect(known).toBeGreaterThan(-1);
   for (const section of out.slice(known)) expect(notesOf(section, "igdb-kit", docs)).toBe(section.notes);
+  for (const version of ["0.14.2", "0.15.0", "1.0.0"]) {
+    const next = { version, notes: "### Patch Changes\n\n- 7c6b5a4: A fix.\n  \n  Its details." };
+    expect(notesOf(next, "igdb-kit", docs)).toBe(releaseNotes(next, docs));
+  }
 });
 
-/** The lines of a changeset about code to change that its release would lose, or that a fix cannot bring. */
+test("the release job installs nothing, and the notes need nothing installed", () => {
+  const seen = new Set<string>();
+  const walk = (file: string) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    for (const { path } of new Bun.Transpiler({ loader: "ts" }).scanImports(read(file)))
+      if (path.startsWith(".")) walk(`${join(dirname(file), path)}.ts`);
+      else expect(`${file}: ${path}`).toStartWith(`${file}: node:`);
+  };
+  walk("scripts/sync-releases.ts");
+  expect([...seen]).toContain("site/lib/releases.ts");
+});
+
+const LABELS = [...Object.keys(GROUPS), "Deprecated"].map((title) => `${title}:`);
+
+/** The lines of a changeset that its release would lose, or whose place in it would be wrong. */
 function unclear(changeset: string): string[] {
-  const titles = [...Object.keys(GROUPS), "Deprecated"].filter((title) => listUnder(title, changeset).length);
-  const sorted = /^"igdb-kit": patch$/m.test(changeset) ? [] : titles.map((title) => `${title}:`);
-  return changeset
-    .split("\n")
-    .filter((line) => /\bbreaking\b|^deprecated\b/i.test(line) && !sorted.includes(line));
+  const lines = changeset.split("\n").map((line) => line.trimEnd());
+  const start = lines.findIndex((line) => LABELS.includes(line));
+  if (start === -1)
+    return lines.filter((line) =>
+      /(?<!\bnot a |\bnon-)\bbreaking\b|\bdeprecated\b|^\W*behaviou?r changes?\b/i.test(line),
+    );
+  const lists = lines.slice(start);
+  return [
+    // A fix asks for no change of code.
+    ...lines.filter((line) => /^["']?igdb-kit["']?: *["']?patch\b/.test(line)),
+    ...lines.slice(0, start).filter((line) => /^\W*(breaking|deprecated|behaviou?r changes?)\b/i.test(line)),
+    // A label has items under it, and nothing but items and what is indented under them comes after.
+    ...lists.filter(
+      (line, i) =>
+        LABELS.includes(line) &&
+        !lists
+          .slice(i + 1)
+          .find(Boolean)
+          ?.startsWith("- "),
+    ),
+    ...lists.filter((line) => line && !LABELS.includes(line) && !/^- `|^ {2,}\S/.test(line)),
+  ];
 }
 
-test("a changeset says how each change that breaks code shows, and asks for more than a fix", () => {
-  const changeset = (kind: string, said: string) => `---\n"igdb-kit": ${kind}\n---\n\nA change.\n\n${said}\n`;
-  expect(unclear(changeset("minor", "Breaking changes, no error:\n\n- `a()`: it changes."))).toEqual([]);
-  expect(unclear(changeset("minor", "Deprecated:\n\n- `a()`: write `b()`."))).toEqual([]);
-  for (const wrong of [
-    changeset("patch", "Breaking changes, no error:\n\n- `a()`: it changes."),
-    changeset("minor", "Breaking changes:\n\n- `a()`: it changes."),
-    changeset("minor", "Breaking changes, no error: `a()` changes."),
-    changeset("minor", "Breaking changes, no error:\n\n`a()` changes."),
-    changeset("minor", "Deprecated: `a()`."),
+test("a changeset that asks for a change of code ends on lists that its release keeps whole", () => {
+  const changeset = (said: string, kind = '"igdb-kit": minor') =>
+    `---\n${kind}\n---\n\nA change.\n\n${said}\n`;
+  const list = "Breaking changes, no error:\n\n- `a()`: it changes.";
+  for (const right of [
+    list,
+    `${list}\n- \`b()\`: it changes. Write:\n\n  \`\`\`ts\n  c();\n\n  d();\n  \`\`\`\n  \n  - one\n\nDeprecated:\n\n- \`e()\`: write \`f()\`.`,
+    `The deprecated \`a()\` is gone, a breaking change.\n\n${list}`,
+    "This is not a breaking change. A non-breaking space is kept.",
   ])
-    expect(unclear(wrong)).toHaveLength(1);
+    expect(unclear(changeset(right))).toEqual([]);
+  for (const wrong of [
+    "Breaking changes:\n\n- `a()`: it changes.",
+    "Breaking changes, no error: `a()` changes.",
+    "Breaking changes, no error:\n\n`a()` changes.",
+    "Breaking: `a()` changes.",
+    "Behavior change: `a()` changes.",
+    "Deprecated: `a()`.",
+    "`a()` is deprecated.",
+    `Breaking changes:\n\n${list}`,
+    `${list}\nIt wraps.\n- \`b()\`: it changes.`,
+    `${list}\n\nAnother error:\n\n- \`b()\`: it changes.`,
+    `${list}\n* \`b()\`: it changes.`,
+    `${list}\n- After \`b()\`, it changes.`,
+    `${list}\n\nEach has its details above.`,
+    `${list}\n\nDeprecated:`,
+  ])
+    expect(unclear(changeset(wrong))).not.toEqual([]);
+  for (const kind of ['"igdb-kit": patch', "'igdb-kit': patch", 'igdb-kit: "patch"'])
+    expect(unclear(changeset(list, kind))).toEqual([kind]);
 
   const waiting = readdirSync(join(root, ".changeset")).filter((f) => f.endsWith(".md") && f !== "README.md");
   expect(waiting.flatMap((file) => unclear(read(`.changeset/${file}`)))).toEqual([]);
