@@ -1,6 +1,6 @@
 // Runs against the real IGDB API. Skipped unless TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET are set.
 // Uses about 105 requests. The webhook test registers webhooks on example.com and removes them.
-import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   AgeRatingCategory,
   AgeRatingOrganization,
@@ -70,6 +70,7 @@ import { fr } from "../../src/i18n/fr";
 import { ja } from "../../src/i18n/ja";
 import { igdbProxy } from "../../src/proxy";
 import { webhookRouter } from "../../src/webhooks";
+import { measured } from "./measures";
 
 // A test sends several requests, each of which IGDB can take seconds to answer when loaded: 5 s, the
 // default, failed tests that pass in 2.
@@ -102,6 +103,8 @@ function countingClient() {
 }
 
 describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
+  beforeAll(() => measured(igdb), 180_000);
+
   test("select with expansions returns the inferred shape", async () => {
     const game = await igdb.games.select("name", "cover.image_id", "platforms.name", "genres").findById(1942);
     expect(game?.name).toBe("The Witcher 3: Wild Hunt");

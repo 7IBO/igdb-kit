@@ -1,16 +1,15 @@
 // The MCP server's tools against the real IGDB API, as an assistant calls them. Skipped unless
 // TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET are set. Uses about 15 requests.
-import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { createIGDB } from "../../src";
 import { createMcpServer } from "../../src/mcp";
+import { measured } from "./measures";
 
 setDefaultTimeout(60_000);
 
 const { TWITCH_CLIENT_ID: clientId, TWITCH_CLIENT_SECRET: clientSecret } = process.env;
-const mcp =
-  clientId && clientSecret
-    ? createMcpServer(createIGDB({ clientId, clientSecret }), { version: "test" })
-    : undefined;
+const igdb = clientId && clientSecret ? createIGDB({ clientId, clientSecret }) : undefined;
+const mcp = igdb && createMcpServer(igdb, { version: "test" });
 
 async function call(name: string, args: Record<string, unknown> = {}) {
   const answer = (await mcp?.handle({
@@ -26,6 +25,8 @@ async function call(name: string, args: Record<string, unknown> = {}) {
 }
 
 describe.skipIf(!mcp)("MCP tools on the real IGDB API", () => {
+  beforeAll(async () => igdb && measured(igdb), 180_000);
+
   test("search_games then get_game", async () => {
     const hits = await call("search_games", { query: "The Witcher 3", limit: 3 });
     expect(hits[0]).toMatchObject({ id: 1942, slug: "the-witcher-3-wild-hunt" });

@@ -226,9 +226,9 @@
     "prepublishOnly": "bun run build"
   },
   "devDependencies": {
-    "ioredis": "6.1.1",
+    "ioredis": "6.2.0",
     "redis": "6.4.0",
-    "tsdown": "0.23.9"
+    "tsdown": "0.23.11"
   },
   "repository": {
     "type": "git",
