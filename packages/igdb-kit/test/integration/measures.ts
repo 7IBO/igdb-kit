@@ -1,28 +1,24 @@
-import { type createIGDB, PopularityType } from "../../src";
+import type { createIGDB, PopularityTypeId } from "../../src";
 
-const { IGDBVisits, IGDBWantToPlay, IGDBPlaying, Steam24hrPeakPlayers } = PopularityType;
-const { SteamGlobalTopSellers, SteamMostWishlistedUpcoming } = PopularityType;
-const READ = [
-  IGDBVisits,
-  IGDBWantToPlay,
-  IGDBPlaying,
-  Steam24hrPeakPlayers,
-  SteamGlobalTopSellers,
-  SteamMostWishlistedUpcoming,
-];
+const LONGEST = 120_000;
 
 /**
- * Waits until IGDB shows rows for every popularity measure that the tests read. It writes each one again
- * once a day, and Visits has no row at all for a minute meanwhile: the tests would then find empty lists.
+ * Waits until IGDB has rows for these popularity measures. Once a day it calculates each one again, and
+ * some are empty for a minute meanwhile: a test that reads one would find no game.
  */
-export async function measured(igdb: ReturnType<typeof createIGDB>): Promise<void> {
-  for (let tries = 0; ; tries++) {
+export async function measured(
+  igdb: ReturnType<typeof createIGDB>,
+  ...types: PopularityTypeId[]
+): Promise<void> {
+  const start = Date.now();
+  for (;;) {
     const counts = await Promise.all(
-      READ.map((type) => igdb.popularity_primitives.where((p) => p.popularity_type.eq(type)).count()),
+      types.map((type) => igdb.popularity_primitives.where((p) => p.popularity_type.eq(type)).count()),
     );
-    const empty = READ.filter((_, i) => counts[i] === 0);
+    const empty = types.filter((_, i) => counts[i] === 0);
     if (!empty.length) return;
-    if (tries === 24) throw new Error(`IGDB shows no row for these popularity types: ${empty.join(", ")}`);
+    if (Date.now() - start > LONGEST)
+      throw new Error(`IGDB shows no row for these popularity types: ${empty.join(", ")}`);
     await Bun.sleep(5000);
   }
 }

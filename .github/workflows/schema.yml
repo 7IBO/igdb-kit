@@ -54,10 +54,12 @@ jobs:
         run: |
           set -o pipefail
           bun run test 2>&1 | tee "$RUNNER_TEMP/unit.log"
-      # Field-by-field check against the live API. Its exit code says whether it found problems.
+      # Field-by-field check against the live API. Its exit code says whether it found problems. It
+      # takes about four minutes: past its own limit, the PR still opens and says it did not end.
       - name: Schema audit
         id: audit
         continue-on-error: true
+        timeout-minutes: 15
         working-directory: packages/igdb-kit
         run: bun run --silent audit > "$RUNNER_TEMP/audit.md"
         env:

@@ -1,7 +1,7 @@
 // The MCP server's tools against the real IGDB API, as an assistant calls them. Skipped unless
 // TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET are set. Uses about 15 requests.
-import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { createIGDB } from "../../src";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { createIGDB, PopularityType } from "../../src";
 import { createMcpServer } from "../../src/mcp";
 import { measured } from "./measures";
 
@@ -25,8 +25,6 @@ async function call(name: string, args: Record<string, unknown> = {}) {
 }
 
 describe.skipIf(!mcp)("MCP tools on the real IGDB API", () => {
-  beforeAll(async () => igdb && measured(igdb), 180_000);
-
   test("search_games then get_game", async () => {
     const hits = await call("search_games", { query: "The Witcher 3", limit: 3 });
     expect(hits[0]).toMatchObject({ id: 1942, slug: "the-witcher-3-wild-hunt" });
@@ -37,13 +35,17 @@ describe.skipIf(!mcp)("MCP tools on the real IGDB API", () => {
     expect(game.time_to_beat?.normally).toBeGreaterThan(0);
   });
 
-  test("upcoming_releases, popular_games, query and describe_endpoint", async () => {
-    const releases = await call("upcoming_releases", { from: "2025-10-01", days: 31, limit: 5 });
-    expect(releases.length).toBe(5);
-    expect(releases[0].release.human).toBeString();
+  test("popular_games", async () => {
+    if (igdb) await measured(igdb, PopularityType.IGDBVisits);
     const popular = await call("popular_games", { metric: "IGDBVisits", limit: 3 });
     expect(popular.length).toBe(3);
     expect(popular[0].game.name).toBeString();
+  }, 180_000);
+
+  test("upcoming_releases, query and describe_endpoint", async () => {
+    const releases = await call("upcoming_releases", { from: "2025-10-01", days: 31, limit: 5 });
+    expect(releases.length).toBe(5);
+    expect(releases[0].release.human).toBeString();
     const rows = await call("query", { endpoint: "platforms", body: "fields name; where id = 167;" });
     expect(rows).toMatchObject({ total: 1, rows: [{ id: 167 }] });
     const schema = await call("describe_endpoint", { endpoint: "release_dates" });

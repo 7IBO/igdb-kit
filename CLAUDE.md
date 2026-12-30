@@ -42,11 +42,12 @@ which read the guides, the README, the changesets and the comments too.
   are enough), the release is rehearsed in a worktree (`changeset
   version`, the build, `bun run check` on the docs), its GitHub release
   is read (`bun scripts/release-notes.ts` prints it), and CI is green on
-  the pull request's last commit. The docs go online right after
-  ([CONTRIBUTING.md](CONTRIBUTING.md), Deploying it), and he is told what
-  went out. Merging anything else publishes nothing. `release.yml` runs
-  the whole CI on main first and publishes only when it is green; the npm
-  credential lives in a job that runs no repository code.
+  the pull request's last commit. The docs go online once npm serves the
+  version ([CONTRIBUTING.md](CONTRIBUTING.md), Deploying it), and he is
+  told what went out. Merging anything else publishes nothing.
+  `release.yml` runs the whole CI on main first and publishes only when
+  it is green; the npm credential lives in a job that runs no repository
+  code.
 - **Versions are grouped**: the « Version packages » pull request
   gathers every pending changeset, so it is merged when a set of changes
   is worth a release, not after each pull request, except for an urgent

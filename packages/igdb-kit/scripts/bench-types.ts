@@ -75,7 +75,7 @@ const header = `import { createIGDB } from "../src";\nconst igdb = createIGDB({ 
 const compilers = {
   "5.9": join(root, "../../node_modules/typescript-5.9/bin/tsc"),
   "6.0": join(root, "../../node_modules/typescript-6.0/bin/tsc"),
-  "7.0": join(root, "../../node_modules/typescript/bin/tsc"),
+  "7.1": join(root, "../../node_modules/typescript/bin/tsc"),
 };
 
 function measure(tsc: string, file: string) {

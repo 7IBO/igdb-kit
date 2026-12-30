@@ -103,8 +103,6 @@ function countingClient() {
 }
 
 describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
-  beforeAll(() => measured(igdb), 180_000);
-
   test("select with expansions returns the inferred shape", async () => {
     const game = await igdb.games.select("name", "cover.image_id", "platforms.name", "genres").findById(1942);
     expect(game?.name).toBe("The Witcher 3: Wild Hunt");
@@ -258,71 +256,133 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
       expect(toDate(r.date ?? 0).getTime()).toBeGreaterThanOrEqual(now.getTime() - 1000);
   });
 
-  test("popular() returns games by PopScore, filtered by the query and paged by its limit and offset", async () => {
-    const main = igdb.games.select("name", "game_type").where((g) => g.game_type.eq(GameType.MainGame));
-    const top = await main.limit(10).popular(PopularityType.IGDBPlaying);
-    expect(top).toHaveLength(10);
-    expect(top.every((t) => t.game.game_type === GameType.MainGame && typeof t.game.name === "string")).toBe(
-      true,
+  describe("popularity", () => {
+    const { IGDBVisits, IGDBWantToPlay, IGDBPlaying, SteamMostWishlistedUpcoming } = PopularityType;
+    beforeAll(
+      () => measured(igdb, IGDBVisits, IGDBWantToPlay, IGDBPlaying, SteamMostWishlistedUpcoming),
+      180_000,
     );
-    const values = top.map((t) => t.value);
-    expect(values).toEqual([...values].sort((a, b) => b - a));
-    const second = await main.limit(5).offset(5).popular(PopularityType.IGDBPlaying);
-    expect(second.map((t) => t.game.id)).toEqual(top.slice(5).map((t) => t.game.id));
-  });
 
-  test("weightedPopular() mixes types scaled to 0..1, with null for a missing row", async () => {
-    const top = await igdb.games
-      .select("name")
-      .where((g) => g.game_type.eq(GameType.MainGame))
-      .limit(20)
-      .weightedPopular({ [PopularityType.IGDBWantToPlay]: 0.5, [PopularityType.Steam24hrPeakPlayers]: 0.5 });
-    expect(top).toHaveLength(20);
-    const scores = top.map((t) => t.score);
-    expect(scores).toEqual([...scores].sort((a, b) => b - a));
-    expect(scores.every((s) => s > 0 && s <= 1)).toBe(true);
-    for (const { values } of top) {
-      expect(Object.keys(values).sort()).toEqual(["2", "5"]);
-      expect(Object.values(values).every((v) => v === null || v >= 0)).toBe(true);
-    }
-    // Many popular games are not on Steam: no row, which is not a measured 0.
-    expect(top.some((t) => t.values[PopularityType.Steam24hrPeakPlayers] === null)).toBe(true);
-  });
+    test("popular() returns games by PopScore, filtered by the query and paged by its limit and offset", async () => {
+      const main = igdb.games.select("name", "game_type").where((g) => g.game_type.eq(GameType.MainGame));
+      const top = await main.limit(10).popular(PopularityType.IGDBPlaying);
+      expect(top).toHaveLength(10);
+      expect(
+        top.every((t) => t.game.game_type === GameType.MainGame && typeof t.game.name === "string"),
+      ).toBe(true);
+      const values = top.map((t) => t.value);
+      expect(values).toEqual([...values].sort((a, b) => b - a));
+      const second = await main.limit(5).offset(5).popular(PopularityType.IGDBPlaying);
+      expect(second.map((t) => t.game.id)).toEqual(top.slice(5).map((t) => t.game.id));
+    });
 
-  test("popular() reads the rows of the few games a where matches: the exact top", async () => {
-    const counting = countingClient();
-    // Games released only on Switch 2: about 120, rare among the most visited.
-    const only = (client: typeof igdb) =>
-      client.games.where((g) => g.platforms.exactly(Platform.NintendoSwitch2));
-    const top = await only(counting.igdb).limit(20).popular(PopularityType.IGDBVisits);
-    expect(top).toHaveLength(20);
-    expect(counting.requests).toBeLessThanOrEqual(5);
-    // The same values from every row of those games.
-    const ids: number[] = [];
-    for await (const game of only(igdb).iterate()) ids.push(game.id);
-    const chunks = Array.from({ length: Math.ceil(ids.length / 500) }, (_, i) =>
-      ids.slice(i * 500, i * 500 + 500),
-    );
-    const rows = await Promise.all(
-      chunks.map((chunk) =>
-        igdb.popularity_primitives
-          .select("value")
-          .where(`popularity_type = ${PopularityType.IGDBVisits} & game_id = (${chunk.join(",")})`)
-          .limit(500),
-      ),
-    );
-    const values = rows.flat().map((r) => r.value ?? 0);
-    expect(top.map((t) => t.value)).toEqual(values.sort((a, b) => b - a).slice(0, 20));
-  });
+    test("weightedPopular() mixes types scaled to 0..1, with null for a missing row", async () => {
+      const top = await igdb.games
+        .select("name")
+        .where((g) => g.game_type.eq(GameType.MainGame))
+        .limit(20)
+        .weightedPopular({
+          [PopularityType.IGDBWantToPlay]: 0.5,
+          [PopularityType.Steam24hrPeakPlayers]: 0.5,
+        });
+      expect(top).toHaveLength(20);
+      const scores = top.map((t) => t.score);
+      expect(scores).toEqual([...scores].sort((a, b) => b - a));
+      expect(scores.every((s) => s > 0 && s <= 1)).toBe(true);
+      for (const { values } of top) {
+        expect(Object.keys(values).sort()).toEqual(["2", "5"]);
+        expect(Object.values(values).every((v) => v === null || v >= 0)).toBe(true);
+      }
+      // Many popular games are not on Steam: no row, which is not a measured 0.
+      expect(top.some((t) => t.values[PopularityType.Steam24hrPeakPlayers] === null)).toBe(true);
+    });
 
-  test("popularitySnapshot() without limit reads every row of a type", async () => {
-    const type = PopularityType.SteamMostWishlistedUpcoming;
-    const total = await igdb.popularity_primitives.where((p) => p.popularity_type.eq(type)).count();
-    const pages = [];
-    for await (const rows of igdb.popularitySnapshot({ types: type })) pages.push(rows);
-    expect(pages).toHaveLength(1);
-    expect(new Set(pages[0]?.map((r) => r.game_id)).size).toBe(total);
-    expect(pages[0]?.[0]?.rank).toBe(1);
+    test("popular() reads the rows of the few games a where matches: the exact top", async () => {
+      const counting = countingClient();
+      // Games released only on Switch 2: about 120, rare among the most visited.
+      const only = (client: typeof igdb) =>
+        client.games.where((g) => g.platforms.exactly(Platform.NintendoSwitch2));
+      const top = await only(counting.igdb).limit(20).popular(PopularityType.IGDBVisits);
+      expect(top).toHaveLength(20);
+      expect(counting.requests).toBeLessThanOrEqual(5);
+      // The same values from every row of those games.
+      const ids: number[] = [];
+      for await (const game of only(igdb).iterate()) ids.push(game.id);
+      const chunks = Array.from({ length: Math.ceil(ids.length / 500) }, (_, i) =>
+        ids.slice(i * 500, i * 500 + 500),
+      );
+      const rows = await Promise.all(
+        chunks.map((chunk) =>
+          igdb.popularity_primitives
+            .select("value")
+            .where(`popularity_type = ${PopularityType.IGDBVisits} & game_id = (${chunk.join(",")})`)
+            .limit(500),
+        ),
+      );
+      const values = rows.flat().map((r) => r.value ?? 0);
+      expect(top.map((t) => t.value)).toEqual(values.sort((a, b) => b - a).slice(0, 20));
+    });
+
+    test("popularitySnapshot() without limit reads every row of a type", async () => {
+      const type = PopularityType.SteamMostWishlistedUpcoming;
+      const total = await igdb.popularity_primitives.where((p) => p.popularity_type.eq(type)).count();
+      const pages = [];
+      for await (const rows of igdb.popularitySnapshot({ types: type })) pages.push(rows);
+      expect(pages).toHaveLength(1);
+      expect(new Set(pages[0]?.map((r) => r.game_id)).size).toBe(total);
+      expect(pages[0]?.[0]?.rank).toBe(1);
+    });
+
+    test("rankChanges() compares two snapshots read from the API", async () => {
+      const read = async (limit: number) => {
+        const rows = [];
+        for await (const page of igdb.popularitySnapshot({ types: PopularityType.IGDBVisits, limit }))
+          rows.push(...page);
+        return rows;
+      };
+      const [top, wider] = await Promise.all([read(20), read(40)]);
+      const moves = rankChanges(top, wider);
+      // The same computation, read twice: the games of the top 20 stay, the others enter the stored
+      // top. A tie running past the 40th place can leave a game of the shorter read out of the longer.
+      const inTop = new Set(top.map((r) => r.game_id));
+      for (const move of moves) {
+        const expected = !inTop.has(move.game_id) ? "entered" : move.after ? "same" : "left";
+        expect(move.status).toBe(expected);
+        if (expected === "same") expect(move.change).toBe(0);
+      }
+      expect(moves.filter((m) => m.after).map((m) => m.after?.rank)).toEqual(wider.map((r) => r.rank));
+      expect(moves.filter((m) => m.status === "same" || m.status === "left")).toHaveLength(top.length);
+    });
+
+    test("popularitySnapshot() returns ranked rows with their calculation time; IGDB keeps no history", async () => {
+      const types = [PopularityType.IGDBPlaying, PopularityType.SteamGlobalTopSellers];
+      const pages = [];
+      for await (const rows of igdb.popularitySnapshot({ types, limit: 10 })) pages.push(rows);
+      // A type IGDB answers with no rows is left out: Steam's had none around 10:00 UTC on 2026-10-11
+      // and 2026-10-12, though its rows are updated in place. The others come in the order asked.
+      const got = pages.map((rows) => rows[0]?.popularity_type);
+      expect(got[0]).toBe(PopularityType.IGDBPlaying);
+      expect(got).toEqual(types.filter((type) => got.includes(type)));
+      const sources = new Map<number, number>([
+        [PopularityType.IGDBPlaying, 121],
+        [PopularityType.SteamGlobalTopSellers, 1],
+      ]);
+      for (const rows of pages)
+        expect(rows[0]?.external_popularity_source).toBe(sources.get(rows[0]?.popularity_type ?? 0));
+      for (const rows of pages) {
+        expect(rows.map((r) => r.rank)[0]).toBe(1);
+        // Each type is recomputed in one batch, these two every day: a week is allowed. Steam's players
+        // and reviews are not among them: IGDB leaves those as they are for weeks.
+        const at = new Set(rows.map((r) => r.calculated_at));
+        expect(at.size).toBe(1);
+        expect(Date.now() / 1000 - ([...at][0] ?? 0)).toBeLessThan(7 * 86_400);
+      }
+      const rows = await igdb.popularity_primitives
+        .select("popularity_type")
+        .where((p) => p.game_id.eq(1942))
+        .limit(50);
+      expect(rows.length).toBe(new Set(rows.map((r) => r.popularity_type)).size);
+    });
   });
 
   test("artworkType() converts artwork_type as IGDB does, where image_type is missing", async () => {
@@ -376,57 +436,6 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
     expect(rows.some((c) => c.image_type !== ImageType.MainCover)).toBe(true);
     expect(bestImage({ id: coverGame, cover: undefined }, { covers: rows })?.source).toBe("cover");
     expect(bestLogo(logos.get(logoGame) ?? [])).toMatchObject({ type: ImageType.GameLogoColor });
-  });
-
-  test("rankChanges() compares two snapshots read from the API", async () => {
-    const read = async (limit: number) => {
-      const rows = [];
-      for await (const page of igdb.popularitySnapshot({ types: PopularityType.IGDBVisits, limit }))
-        rows.push(...page);
-      return rows;
-    };
-    const [top, wider] = await Promise.all([read(20), read(40)]);
-    const moves = rankChanges(top, wider);
-    // The same computation, read twice: the games of the top 20 stay, the others enter the stored
-    // top. A tie running past the 40th place can leave a game of the shorter read out of the longer.
-    const inTop = new Set(top.map((r) => r.game_id));
-    for (const move of moves) {
-      const expected = !inTop.has(move.game_id) ? "entered" : move.after ? "same" : "left";
-      expect(move.status).toBe(expected);
-      if (expected === "same") expect(move.change).toBe(0);
-    }
-    expect(moves.filter((m) => m.after).map((m) => m.after?.rank)).toEqual(wider.map((r) => r.rank));
-    expect(moves.filter((m) => m.status === "same" || m.status === "left")).toHaveLength(top.length);
-  });
-
-  test("popularitySnapshot() returns ranked rows with their calculation time; IGDB keeps no history", async () => {
-    const types = [PopularityType.IGDBPlaying, PopularityType.SteamGlobalTopSellers];
-    const pages = [];
-    for await (const rows of igdb.popularitySnapshot({ types, limit: 10 })) pages.push(rows);
-    // A type IGDB answers with no rows is left out: Steam's had none around 10:00 UTC on 2026-10-11
-    // and 2026-10-12, though its rows are updated in place. The others come in the order asked.
-    const got = pages.map((rows) => rows[0]?.popularity_type);
-    expect(got[0]).toBe(PopularityType.IGDBPlaying);
-    expect(got).toEqual(types.filter((type) => got.includes(type)));
-    const sources = new Map<number, number>([
-      [PopularityType.IGDBPlaying, 121],
-      [PopularityType.SteamGlobalTopSellers, 1],
-    ]);
-    for (const rows of pages)
-      expect(rows[0]?.external_popularity_source).toBe(sources.get(rows[0]?.popularity_type ?? 0));
-    for (const rows of pages) {
-      expect(rows.map((r) => r.rank)[0]).toBe(1);
-      // Each type is recomputed in one batch, these two every day: a week is allowed. Steam's players
-      // and reviews are not among them: IGDB leaves those as they are for weeks.
-      const at = new Set(rows.map((r) => r.calculated_at));
-      expect(at.size).toBe(1);
-      expect(Date.now() / 1000 - ([...at][0] ?? 0)).toBeLessThan(7 * 86_400);
-    }
-    const rows = await igdb.popularity_primitives
-      .select("popularity_type")
-      .where((p) => p.game_id.eq(1942))
-      .limit(50);
-    expect(rows.length).toBe(new Set(rows.map((r) => r.popularity_type)).size);
   });
 
   test("releases() in a past window: exact days and months, one entry per game", async () => {

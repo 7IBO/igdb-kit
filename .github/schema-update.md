@@ -16,10 +16,10 @@ with the article's text, since Medium blocks the sessions: an article alone open
 ## 1. Is there anything to do?
 
 - First, this Monday's run of the "Schema update" workflow must have ended. Not started or still
-  running: check again an hour later, three times at most, then report it. Red: read its log and
-  report the cause (an expired Twitch secret, IGDB down, the API docs or the blog feed unreadable,
-  GitHub refusing an issue), then go on with what it opened. Never set a secret, change a setting or
-  start the workflow by hand.
+  running: check again an hour later, three times at most, then report it. Red, or cancelled (a job
+  past its time limit): read its log and report the cause (an expired Twitch secret, IGDB down, the
+  API docs or the blog feed unreadable, GitHub refusing an issue), then go on with what it opened.
+  Never set a secret, change a setting or start the workflow by hand.
 - Then the open `igdb-blog` issues, each a new article (`gh api
   'repos/7IBO/igdb-kit/issues?labels=igdb-blog&state=open' --jq '.[] | {number, title}'`; `gh issue`
   needs GraphQL, which a cloud session refuses). Read each one as the last row of section 2 says,
