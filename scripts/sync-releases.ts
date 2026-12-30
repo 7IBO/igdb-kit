@@ -8,7 +8,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { compareVersions, lf, notesOf, sections } from "./release-notes";
+import { lf, releasesOf } from "./release-notes";
 
 const dryRun = process.argv.includes("--dry-run");
 const repo = process.env.GITHUB_REPOSITORY ?? "7IBO/igdb-kit";
@@ -79,17 +79,12 @@ for (const entry of readdirSync("packages")) {
   const dir = join("packages", entry);
   const changelogPath = join(dir, "CHANGELOG.md");
   if (!existsSync(changelogPath)) continue;
-  const { name, homepage, private: isPrivate } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
-  if (isPrivate) continue;
-  const versions = sections(readFileSync(changelogPath, "utf8")).sort((a, b) =>
-    compareVersions(a.version, b.version),
-  );
-  const latest = versions.filter((v) => !v.version.includes("-")).at(-1)?.version;
+  const manifest = readFileSync(join(dir, "package.json"), "utf8");
+  if (JSON.parse(manifest).private) continue;
+  const releases = releasesOf(manifest, readFileSync(changelogPath, "utf8"));
+  const latest = releases.filter((r) => !r.version.includes("-")).at(-1)?.version;
 
-  for (const section of versions) {
-    const { version } = section;
-    const tag = `${name}@${version}`;
-    const body = notesOf(section, name, homepage);
+  for (const { version, tag, title, body } of releases) {
     const current = existing.get(tag);
     if (current !== undefined) {
       if (current.trim() === body) continue;
@@ -117,7 +112,7 @@ for (const entry of readdirSync("packages")) {
         "--target",
         commit,
         "--title",
-        `${name} ${version}`,
+        title,
         "--notes-file",
         "-",
         ...(version.includes("-") ? ["--prerelease"] : []),

@@ -125,10 +125,25 @@ export function releaseNotes({ version, notes }: Section, homepage: string): str
   ].join("\n\n");
 }
 
-/** What the release of a version says on GitHub. */
-export function notesOf(section: Section, name: string, homepage: string): string {
-  if (compareVersions(section.version, SINCE) >= 0) return releaseNotes(section, homepage);
-  return section.notes || `${name} ${section.version}`;
+export interface Release {
+  version: string;
+  tag: string;
+  title: string;
+  /** What it says on GitHub. */
+  body: string;
+}
+
+/** The releases of a package, oldest first, from its package.json and its changelog. */
+export function releasesOf(manifest: string, changelog: string): Release[] {
+  const { name, homepage } = JSON.parse(manifest) as { name: string; homepage: string };
+  return sections(changelog)
+    .sort((a, b) => compareVersions(a.version, b.version))
+    .map((section) => {
+      const { version, notes } = section;
+      const title = `${name} ${version}`;
+      const body = compareVersions(version, SINCE) >= 0 ? releaseNotes(section, homepage) : notes || title;
+      return { version, tag: `${name}@${version}`, title, body };
+    });
 }
 
 if (import.meta.main) {
@@ -147,10 +162,9 @@ if (import.meta.main) {
     commit = "FETCH_HEAD";
   }
   const read = (file: string) => git("show", `${commit}:packages/igdb-kit/${file}`);
-  const [newest] = sections(read("CHANGELOG.md"));
+  const newest = releasesOf(read("package.json"), read("CHANGELOG.md")).at(-1);
   if (!newest) throw new Error(`No version in the changelog of ${commit}`);
-  const { name, homepage } = JSON.parse(read("package.json"));
   // Beside the notes, not among them: a file takes them alone.
-  console.error(`${name} ${newest.version}, as of ${git("log", "-1", "--format=%h, %cd", commit)}`);
-  console.log(notesOf(newest, name, homepage));
+  console.error(`${newest.title}, as of ${git("log", "-1", "--format=%h, %cd", commit)}`);
+  console.log(newest.body);
 }

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { GROUPS, lf, notesOf, releaseNotes, type Section, sections } from "./release-notes";
+import { GROUPS, lf, releaseNotes, releasesOf, type Section, sections } from "./release-notes";
 
 const root = join(import.meta.dir, "..");
 const read = (path: string) => lf(readFileSync(join(root, path), "utf8"));
@@ -135,14 +135,23 @@ test("one change that breaks code is said as one, and one of types is left to th
 });
 
 test("the releases already out keep their text, and the next ones have this form", () => {
-  const out = sections(read("packages/igdb-kit/CHANGELOG.md"));
-  const known = out.findIndex((section) => section.version === "0.14.1");
+  const manifest = JSON.stringify({ name: "igdb-kit", homepage: docs });
+  const changelog = read("packages/igdb-kit/CHANGELOG.md");
+  const out = releasesOf(manifest, changelog);
+  const known = out.findIndex(({ version }) => version === "0.14.1");
   expect(known).toBeGreaterThan(-1);
-  for (const section of out.slice(known)) expect(notesOf(section, "igdb-kit", docs)).toBe(section.notes);
-  for (const version of ["0.14.2", "0.15.0", "1.0.0"]) {
-    const next = { version, notes: "### Patch Changes\n\n- 7c6b5a4: A fix.\n  \n  Its details." };
-    expect(notesOf(next, "igdb-kit", docs)).toBe(releaseNotes(next, docs));
+  const notes = new Map(sections(changelog).map((section) => [section.version, section.notes]));
+  for (const { version, tag, title, body } of out.slice(0, known + 1)) {
+    expect([tag, title]).toEqual([`igdb-kit@${version}`, `igdb-kit ${version}`]);
+    expect(body).toBe(notes.get(version) || title);
   }
+
+  const next = "### Patch Changes\n\n- 7c6b5a4: A fix.\n  \n  Its details.";
+  const versions = ["0.14.2", "0.15.0", "1.0.0"];
+  const later = releasesOf(manifest, versions.map((version) => `## ${version}\n\n${next}\n`).join("\n"));
+  expect(later.map(({ body }) => body)).toEqual(
+    versions.map((version) => releaseNotes({ version, notes: next }, docs)),
+  );
 });
 
 test("the release job installs nothing, and the notes need nothing installed", () => {
@@ -159,21 +168,30 @@ test("the release job installs nothing, and the notes need nothing installed", (
 });
 
 const LABELS = [...Object.keys(GROUPS), "Deprecated"].map((title) => `${title}:`);
+/** A line that announces a list as an older changeset did, or by its title in a release. */
+const ANNOUNCES = new RegExp(
+  `^\\W*(?:breaking|deprecated|behaviou?r changes?)\\b|^\\W*(?:another error|${Object.values(GROUPS).join("|")})\\W*$`,
+  "i",
+);
 
 /** The lines of a changeset that its release would lose, or whose place in it would be wrong. */
 function unclear(changeset: string): string[] {
   const lines = changeset.split("\n").map((line) => line.trimEnd());
   const start = lines.findIndex((line) => LABELS.includes(line));
   if (start === -1)
-    return lines.filter((line) =>
-      /(?<!\bnot a |\bnon-)\bbreaking\b|\bdeprecated\b|^\W*behaviou?r changes?\b/i.test(line),
+    return lines.filter(
+      (line) =>
+        ANNOUNCES.test(line) ||
+        /(?<!\bnot a |\bno |\bnon-)\bbreaking change|\b(?:is|are) (?:now )?deprecated\b/i.test(line),
     );
   const lists = lines.slice(start);
   return [
     // A fix asks for no change of code.
     ...lines.filter((line) => /^["']?igdb-kit["']?: *["']?patch\b/.test(line)),
-    ...lines.slice(0, start).filter((line) => /^\W*(breaking|deprecated|behaviou?r changes?)\b/i.test(line)),
-    // A label has items under it, and nothing but items and what is indented under them comes after.
+    ...lines.slice(0, start).filter((line) => ANNOUNCES.test(line)),
+    // A label starts at the margin: indented, it is a line of the item above.
+    ...lists.filter((line) => LABELS.includes(line.trim()) && !LABELS.includes(line)),
+    // It has items under it, and nothing but items and what is indented under them comes after.
     ...lists.filter(
       (line, i) =>
         LABELS.includes(line) &&
@@ -182,7 +200,7 @@ function unclear(changeset: string): string[] {
           .find(Boolean)
           ?.startsWith("- "),
     ),
-    ...lists.filter((line) => line && !LABELS.includes(line) && !/^- `|^ {2,}\S/.test(line)),
+    ...lists.filter((line) => line && !LABELS.includes(line) && !/^- `|^ {2}/.test(line)),
   ];
 }
 
@@ -194,7 +212,9 @@ test("a changeset that asks for a change of code ends on lists that its release 
     list,
     `${list}\n- \`b()\`: it changes. Write:\n\n  \`\`\`ts\n  c();\n\n  d();\n  \`\`\`\n  \n  - one\n\nDeprecated:\n\n- \`e()\`: write \`f()\`.`,
     `The deprecated \`a()\` is gone, a breaking change.\n\n${list}`,
-    "This is not a breaking change. A non-breaking space is kept.",
+    `${list}\n\n  \`\`\`ts\n  \tb();\n  \`\`\``,
+    "This is not a breaking change: there is no breaking change. It works without breaking the order.",
+    "The fields that IGDB calls deprecated are read again.",
   ])
     expect(unclear(changeset(right))).toEqual([]);
   for (const wrong of [
@@ -208,6 +228,11 @@ test("a changeset that asks for a change of code ends on lists that its release 
     `Breaking changes:\n\n${list}`,
     `${list}\nIt wraps.\n- \`b()\`: it changes.`,
     `${list}\n\nAnother error:\n\n- \`b()\`: it changes.`,
+    `${list}\n\n  Breaking changes, it throws:\n\n- \`b()\`: it throws.`,
+    `${list}\n\n  Deprecated:\n\n- \`b()\`: write \`a()\`.`,
+    `Now throws an error:\n\n- \`b()\`: it throws.\n\n${list}`,
+    "Results change, with no error:\n\n- `a()`: it changes.",
+    "### TypeScript only\n\n- `a()`: it changes.",
     `${list}\n* \`b()\`: it changes.`,
     `${list}\n- After \`b()\`, it changes.`,
     `${list}\n\nEach has its details above.`,
@@ -218,5 +243,8 @@ test("a changeset that asks for a change of code ends on lists that its release 
     expect(unclear(changeset(list, kind))).toEqual([kind]);
 
   const waiting = readdirSync(join(root, ".changeset")).filter((f) => f.endsWith(".md") && f !== "README.md");
-  expect(waiting.flatMap((file) => unclear(read(`.changeset/${file}`)))).toEqual([]);
+  expect(
+    waiting.flatMap((file) => unclear(read(`.changeset/${file}`))),
+    "A release would lose these lines or misplace them: CONTRIBUTING.md says how to write a changeset",
+  ).toEqual([]);
 });
