@@ -56,6 +56,9 @@ const LINKED = [
   "www.youtube.com",
 ];
 
+/** What the docs' server calls and no page shows, in the one file that may name it: a tool that its author alone opens. */
+const CALLED: Record<string, string> = { "console.7ibo.dev": "site/lib/console-errors.ts" };
+
 /** What the docs and npm show: the texts, the changes to come, the comments of the functions, the site. */
 const SHOWN = [
   "packages/igdb-kit/*.{md,txt,json}",
@@ -79,6 +82,7 @@ test("the docs link to the sites of the list, and to no other", async () => {
       if (/\.(test|gen)\.tsx?$/.test(file)) continue;
       const text = await Bun.file(path.join(root, file)).text();
       for (const [link, host = "", page = "", rest = ""] of text.matchAll(LINK)) {
+        if (CALLED[host] === file) continue;
         found.add(SHARED.includes(host) ? `${host}${page}`.replace(/\.git$/, "") : host);
         if (/[?&](ref|via|aff\w*|utm_\w+)=/i.test(rest)) paid.push(`${file}: ${link}`);
       }

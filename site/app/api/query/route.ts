@@ -34,16 +34,13 @@ export async function POST(request: Request) {
   if (!allEndpoints.includes(state.endpoint))
     return refuse(400, "Unknown endpoint", "The query names no endpoint of igdb-kit.");
   const field = (n: string) => fieldOf(state.endpoint, n);
-  return answer(
-    request,
-    (igdb) => kitQuery(igdb, state, field),
+  return answer(request, (igdb) => kitQuery(igdb, state, field), {
+    route: "/api/query",
     // As a developer would write it by hand. IGDB's own refusal is among
     // what was sent, written by the client's fetch.
-    {
-      refused: async (igdb) => {
-        const path = state.returns === "count" ? `${state.endpoint}/count` : state.endpoint;
-        await igdb.raw(path, apicalypse(state, field).replace(/\n/g, " ")).catch(() => {});
-      },
+    refused: async (igdb) => {
+      const path = state.returns === "count" ? `${state.endpoint}/count` : state.endpoint;
+      await igdb.raw(path, apicalypse(state, field).replace(/\n/g, " ")).catch(() => {});
     },
-  );
+  });
 }

@@ -11,6 +11,7 @@ import {
   type RequestLog,
   type TokenStore,
 } from "../../packages/igdb-kit/src/index.ts";
+import { isAnswer, report } from "./console-errors";
 import { capturingFetch, type Exchange, ExchangeMemo, replayingCache, trim } from "./exchanges";
 import { fromElsewhere, MOST, visitorOf, waitOf } from "./visitors";
 
@@ -231,23 +232,28 @@ async function once(example: string, ask: () => Promise<Response>) {
 
 /**
  * One Try it: what the run returns, with the requests igdb-kit made for it
- * and what IGDB answered, or its error. The run of an `example` starts from
- * an empty cache, so that its requests are those its code costs. `inOrder`
- * sets the requests as the page shows them. `refused` is called when igdb-kit
- * threw before it sent anything.
+ * and what IGDB answered, or its error. `route` is the pattern of the address
+ * asked, for the report of an error, and `ours` says that the docs wrote the
+ * query. The run of an `example` starts from an empty cache, so that its
+ * requests are those its code costs. `inOrder` sets the requests as the page
+ * shows them. `refused` is called when igdb-kit threw before it sent anything.
  */
 export async function answer(
   request: Request,
   run: (igdb: IGDBClient) => Promise<unknown>,
   {
+    route,
+    ours = false,
     example,
     inOrder = (sent) => sent,
     refused,
   }: {
+    route: string;
+    ours?: boolean;
     example?: string;
     inOrder?: (sent: Exchange[]) => Exchange[];
     refused?: (igdb: IGDBClient) => Promise<void>;
-  } = {},
+  },
 ): Promise<Response> {
   const log: RequestLog[] = [];
   const sent: Exchange[] = [];
@@ -269,8 +275,15 @@ export async function answer(
         const name = (e as { name?: string } | null)?.name;
         if (name === "QueueFullError")
           return refuse(503, "Busy", "Many queries are waiting for their turn. Try again in a moment.");
-        // Seen by nobody else: the page offers each visitor to use their own key.
-        if (name === "AuthError" && onDocsKey) console.error("Twitch refuses the docs key.");
+        // Nobody would tell it: the page offers each visitor to use their own key.
+        const lost = name === "AuthError" && onDocsKey;
+        // An example that IGDB refuses is broken for every visitor.
+        const broken = ours && (name === "QueryError" || name === "NotFoundError");
+        if (lost || broken || !isAnswer(e))
+          await report(lost ? new Error("Twitch refuses the docs key.") : e, {
+            route,
+            method: request.method,
+          });
         const before = refused ? sent.length === 0 : undefined;
         if (before) await refused?.(igdb);
         return kitError(e, log, trim(inOrder(sent), null), before);

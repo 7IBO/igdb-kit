@@ -1,6 +1,7 @@
 // The docs server's clients. The docs key is shared by every visitor: what
 // one of them does must not take it from the others.
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
+import type { IGDBClient } from "../../packages/igdb-kit/src/index.ts";
 import { GET as health } from "../app/api/health/route";
 import { GET as readNames } from "../app/api/names/route";
 import { POST } from "../app/api/query/route";
@@ -93,7 +94,9 @@ test("a run behind too many others is told at once", async () => {
   const said: Response[] = [];
   const run = (igdb: Exclude<ReturnType<typeof runClient>, Response>) => Promise.resolve(read(igdb));
   for (let i = 0; i < 40; i++)
-    Promise.resolve(answer(asked("192.0.2.4", key("busy")), run)).then((r) => said.push(r));
+    Promise.resolve(answer(asked("192.0.2.4", key("busy")), run, { route: "/api/query" })).then((r) =>
+      said.push(r),
+    );
   await Bun.sleep(100);
   // Four leave in the first second, 32 wait.
   expect(said.map((r) => r.status)).toEqual([503, 503, 503, 503]);
@@ -118,9 +121,11 @@ test("the runs of a visitor are counted, and the refusal says when to come back"
 
 test("another website's request runs nothing", async () => {
   let ran = false;
-  const no = await answer(asked("192.0.2.6", { "sec-fetch-site": "cross-site" }), async () => {
+  const run = async () => {
     ran = true;
-  });
+  };
+  const elsewhere = asked("192.0.2.6", { "sec-fetch-site": "cross-site" });
+  const no = await answer(elsewhere, run, { route: "/api/query" });
   expect([no.status, ran, tokens]).toEqual([403, false, 0]);
 });
 
@@ -182,9 +187,12 @@ test("an example is asked again five minutes later", async () => {
   clock.mockRestore();
 });
 
-test("an example that failed is asked again", async () => {
+test("an example that failed is asked again, and the docs' author is told", async () => {
+  const log = spyOn(console, "error").mockImplementation(() => {});
   status = 400;
   expect(await press("fn-Query.limit")).toHaveProperty("error");
+  expect(log).toHaveBeenCalledTimes(1);
+  log.mockRestore();
   status = 200;
   expect(await press("fn-Query.limit")).toHaveProperty("data");
 });
@@ -216,10 +224,10 @@ test("the requests of a run stand in the order of the code over them", async () 
 });
 
 test("a query too long, or that names too many values, is refused before it runs", async () => {
-  const query = (values: string[]) => ({
+  const query = (values: string[], field = "genres") => ({
     state: {
       ...{ endpoint: "games", select: ["name"], sort: null, limit: 1, offset: 0, returns: "list" },
-      where: [{ id: 1, field: "genres", op: "named", values }],
+      where: [{ id: 1, field, op: "named", values }],
     },
   });
   const send = (body: unknown) =>
@@ -232,6 +240,32 @@ test("a query too long, or that names too many values, is refused before it runs
   const long = await send(query(["x".repeat(64_000)]));
   expect([long.status, tokens]).toEqual([400, 0]);
   expect((await send("no query")).status).toBe(400);
+  // An operator that the field has not: the query is wrong, not the docs.
+  const odd = await send(query(["Metroid"], "name"));
+  expect([odd.status, await odd.json()]).toMatchObject([200, { error: { name: "QueryError" } }]);
+});
+
+test("the docs' author is told of their key refused, an example refused and a bug, not of a visitor's query", async () => {
+  const log = spyOn(console, "error").mockImplementation(() => {});
+  const one = (igdb: IGDBClient) => igdb.games.select("name").limit(1).offset(page++).execute();
+  /** The first line of what one run wrote, and its status. */
+  const told = async (run = one, headers = {}, ours = false) => {
+    log.mockClear();
+    const { status } = await answer(asked("192.0.2.30", headers), run, { route: "/api/query", ours });
+    return [status, ...log.mock.calls.map(([line]: unknown[]) => String(line).split("\n")[0])];
+  };
+  const bug = async () => {
+    throw new TypeError("Ada is not iterable");
+  };
+  expect(await told(bug)).toEqual([502, "POST /api/query: TypeError: … is not iterable"]);
+  // A query that IGDB refuses, a visitor's then an example of the docs, and a key that Twitch does.
+  status = 400;
+  expect(await told()).toEqual([200]);
+  expect(await told(one, {}, true)).toEqual([200, expect.stringMatching(/^POST \/api\/query: QueryError: /)]);
+  [status, refused] = [401, true];
+  expect(await told(one, key("refused"))).toEqual([502]);
+  expect(await told()).toEqual([502, "POST /api/query: Error: Twitch refuses the docs key."]);
+  log.mockRestore();
 });
 
 test("a probe is told that Twitch refuses the docs key, the commit online, and nothing else", async () => {

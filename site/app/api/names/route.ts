@@ -2,6 +2,7 @@
 // hold a text being typed. Kept apart from the runs of Try it, so that
 // reading an answer never uses up the visitor's own runs.
 
+import { isAnswer, report } from "@/lib/console-errors";
 import { sizeIn } from "@/lib/images";
 import { inTime, refuse, runClient } from "@/lib/kit-client";
 import { kitQuery } from "@/lib/kit-run";
@@ -102,7 +103,8 @@ export async function GET(request: Request) {
       const kind = SEARCHED.get(endpoint);
       const rows = await (!like ? byId() : kind ? searched(kind) : held());
       return Response.json(rows, { headers: KEEP });
-    } catch {
+    } catch (e) {
+      if (!isAnswer(e)) await report(e, { route: "/api/names", method: "GET" });
       return refuse(502, "Not read", "IGDB did not answer.");
     }
   });

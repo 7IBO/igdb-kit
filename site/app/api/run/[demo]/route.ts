@@ -10,6 +10,8 @@ import { answer, refuse } from "@/lib/kit-client";
 import { plain } from "@/lib/plain";
 import { asShown, CACHED } from "@/lib/ways";
 
+const OURS = { route: "/api/run/[demo]", ours: true };
+
 export async function POST(request: Request, { params }: { params: Promise<{ demo: string }> }) {
   const { demo } = await params;
   const inOrder = (sent: Exchange[]) => asShown(demo, sent);
@@ -26,7 +28,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ dem
             return Response.json(data, total === null ? {} : { headers: { "x-count": `${total}` } });
           }),
         ),
-      { example: `${demo}?by=hand`, inOrder },
+      { ...OURS, example: `${demo}?by=hand`, inOrder },
     );
   const name = demo.slice(3);
   const run = demo.startsWith("fn-")
@@ -37,6 +39,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ dem
   return answer(
     request,
     async (igdb) => plain(await run(igdb)),
-    CACHED.includes(demo) ? {} : { example: demo, inOrder },
+    CACHED.includes(demo) ? OURS : { ...OURS, example: demo, inOrder },
   );
 }

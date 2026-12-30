@@ -67,7 +67,9 @@ which read the guides, the README, the changesets and the comments too.
   (postal address, phone, registration number) goes in first, on
   Thibault's written word. A new host is given the details before the docs
   move, and the two legal pages name it. `site/lib/legal.test.ts` holds
-  the list of the sites the docs link to.
+  the list of the sites the docs link to. The console that receives the
+  docs' errors is no such product: a private tool, named in the server's
+  code alone.
 - **No secret in the repository**: the Twitch credentials are GitHub
   secrets (`TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`), npm publishes
   through trusted publishing with no token.

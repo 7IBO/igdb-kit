@@ -1,5 +1,6 @@
 // Checks a visitor's own key before Try it uses it: one count of platforms,
 // the smallest request IGDB answers, so a wrong ID or secret is said at once.
+import { isAnswer, report } from "@/lib/console-errors";
 import { runClient } from "@/lib/kit-client";
 
 export async function POST(request: Request) {
@@ -11,6 +12,7 @@ export async function POST(request: Request) {
     await client.raw("platforms/count", "");
     return Response.json({ ok: true });
   } catch (e) {
+    if (!isAnswer(e)) await report(e, { route: "/api/key", method: "POST" });
     const name = (e as { name?: string }).name;
     return Response.json(
       {
