@@ -1,5 +1,5 @@
 // igdb-kit's source as TypeScript reads it, its comments included. TypeScript 7
-// has no compiler API, hence the 5.9 beside it.
+// has another compiler API, so this one is the 5.9's.
 import { fileURLToPath } from "node:url";
 import ts from "typescript-5.9";
 

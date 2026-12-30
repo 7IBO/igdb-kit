@@ -3,7 +3,7 @@
 // so the answer is what the library returns, and its Apicalypse is the
 // library's own (toRequest), for the tabs that show the raw API.
 import type { IGDBClient } from "../../packages/igdb-kit/src/index.ts";
-import { and } from "../../packages/igdb-kit/src/index.ts";
+import { and, QueryError } from "../../packages/igdb-kit/src/index.ts";
 import { filled, noValue } from "./ops";
 import { type FieldInfo, type QueryState, sortOf } from "./query";
 
@@ -34,7 +34,8 @@ export function kitQuery(igdb: IGDBClient, s: QueryState, field: (n: string) => 
         // of a field, reached through its links: involved_companies.company.
         if (f?.type === "kit") return g[c.field](...values);
         const filter = c.field.split(".").reduce((x: AnyQuery, part) => x?.[part], g);
-        if (!filter?.[c.op]) throw new Error(`igdb-kit has no ${c.op}() on ${c.field}`);
+        // An address typed by hand: the form offers only what the field has.
+        if (!filter?.[c.op]) throw new QueryError(`igdb-kit has no ${c.op}() on ${c.field}`);
         return filter[c.op](...values);
       });
       return built.length === 1 ? built[0] : and(...(built as Parameters<typeof and>));

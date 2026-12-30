@@ -70,10 +70,7 @@ export type LabelTable = keyof LabelIds;
 
 /** An endpoint {@link createLabels} also has descriptions for. */
 export type DescribedTable =
-  | "release_date_statuses"
-  | "collection_types"
-  | "collection_membership_types"
-  | "collection_relation_types";
+  "release_date_statuses" | "collection_types" | "collection_membership_types" | "collection_relation_types";
 
 type Texts<T extends LabelTable> = { readonly [Id in LabelIds[T]]?: string };
 

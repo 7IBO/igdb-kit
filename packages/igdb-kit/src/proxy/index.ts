@@ -1,5 +1,6 @@
 import { type Forward, forwardKey, type IGDBClient } from "../client";
 import { AuthError, IGDBError, NetworkError, QueueFullError, RateLimitError } from "../core/errors";
+import { byFirewall, FIREWALL, KEY_OR_QUERY } from "../core/firewall";
 import {
   DOWN_OR_WRONG,
   isAnswer,
@@ -249,12 +250,13 @@ function errorResponse(error: unknown, cors: Record<string, string> | undefined)
   if (error instanceof NetworkError && error.timedOut)
     return unavailable("IGDB did not answer the proxy in time", PROXY_TIMED_OUT);
   if (error instanceof NetworkError || status === undefined) {
-    const known = [TOO_LONG, DOWN_OR_WRONG].find((said) => message.endsWith(said));
+    const known = [TOO_LONG, DOWN_OR_WRONG, KEY_OR_QUERY].find((said) => message.endsWith(said));
     const failing = details.length > 0 ? "IGDB is down" : "The proxy could not reach IGDB";
     return unavailable(known ?? failing, PROXY_GAVE_UP);
   }
   const said = `The proxy got a ${status} that is not an answer of IGDB's`;
   if (status < 400) return unavailable(said, PROXY_GAVE_UP);
+  if (byFirewall(error)) return answer(status, [{ title: "Forbidden", status, cause: FIREWALL }]);
   // IGDB fails with a 500 on a query it cannot read: refused like any other.
   if (details.length > 0) return answer(status === 500 ? 400 : status, details);
   return answer(status, { message: said });

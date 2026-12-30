@@ -4,7 +4,7 @@ import { memoryCache } from "../../packages/igdb-kit/src/index.ts";
 import { type Exchange, ExchangeMemo, replayingCache, trim } from "./exchanges";
 import { checkState } from "./query";
 import { fill, SAME_ROWS } from "./same-rows";
-import { answered, kb, requests } from "./summary";
+import { answered, kb, opensOn, requests } from "./summary";
 
 const call = (cached: boolean) => ({ cached });
 
@@ -42,6 +42,23 @@ test("a request's answer is said once: the total only when IGDB holds more", () 
   expect(answered({ ...e, grouped: true })).toEqual(["2 rows", "in the multiquery"]);
   expect(answered({ ...exchange({ count: 442 }), path: "games/count" })).toEqual(["count 442", "10 ms"]);
   expect(answered({ ...exchange(null), status: 403 })).toEqual(["403", "10 ms"]);
+});
+
+test("IGDB's view opens on the last request, or on the one IGDB refused when the run ended so", () => {
+  const [row, refused] = [exchange([{ id: 1 }]), { ...exchange({ message: "Forbidden" }), status: 403 }];
+  const forbidden = { status: 403, before: false };
+  expect(opensOn([row, row])).toBe(1);
+  // igdb-kit then asked for one row: the key works.
+  expect(opensOn([refused, row], forbidden)).toBe(0);
+  expect(opensOn([row, refused, refused, row], forbidden)).toBe(2);
+  // The row itself got another failure.
+  expect(opensOn([refused, { ...refused, status: 503 }], forbidden)).toBe(0);
+  // A request that failed was sent again. No game has the name asked for: such an error holds no status.
+  expect(opensOn([{ ...refused, status: 429 }, row], { before: false })).toBe(1);
+  // igdb-kit refuses a text in place of a number itself, with no status: IGDB is then sent the same query.
+  expect(opensOn([refused, row], { before: true })).toBe(0);
+  expect(opensOn([row], { before: true })).toBe(0);
+  expect(opensOn([])).toBe(-1);
 });
 
 const rows = (n: number) => Array.from({ length: n }, (_, id) => ({ id }));
@@ -85,7 +102,10 @@ test("only a query the builder writes is read", () => {
     { ...ok, select: "name" },
     { ...ok, limit: -1 },
     { ...ok, returns: "all" },
+    { ...ok, returns: ["list"] },
     { ...ok, where: [{ field: "name", op: "drop", values: [] }] },
+    { ...ok, where: [{ field: "name", op: ["eq"], values: [] }] },
+    { ...ok, where: [{ field: "name", op: { toString: 1 }, values: [] }] },
     { ...ok, where: [{ field: "name", op: "eq", values: [{}] }] },
   ])
     expect(checkState(bad)).toBeNull();

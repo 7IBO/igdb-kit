@@ -99,12 +99,33 @@ The header offers them once the next version is out; until then their pages have
 
 On Vercel (project `igdb-kit`, root directory `site`, settings in `site/vercel.json`), a push deploys nothing: a deployment is started by hand, on a chosen commit. The build needs both installs, the repository's and `site/`'s.
 
-The site describes the version of the package on npm, so it goes out with it: once "Version packages" is merged and published, deploy `main`. Between two versions, a change of `site/` alone goes out only while `.changeset` is empty: past that, `main` describes what npm does not have yet. A fix that cannot wait, to a legal page or to `OPEN`, then goes out from a branch cut at the commit deployed last. The README of `main` leads to a new guide before the docs have it: that link answers 404 until the version goes out.
+The site describes the version of the package on npm, so it goes out with it: once "Version packages" is merged, wait until `npm view igdb-kit version` gives the new version, one to five minutes after the `publish` job of the Release workflow, then deploy `main`. The build reads the date of each version on npm, and shows none for one that it does not find: open `/changelog` afterwards, and deploy again if the new version has no date. Between two versions, a change of `site/` alone goes out only while `.changeset` is empty: past that, `main` describes what npm does not have yet. A fix that cannot wait, to a legal page or to `OPEN`, then goes out from a branch cut at the commit deployed last. The README of `main` leads to a new guide before the docs have it: that link answers 404 until the version goes out.
+
+A run of that workflow writes "Version packages" again from its own commit. So merge that pull request only once the run of `main`'s last commit has ended: a changeset that it does not hold would keep its version from npm.
+
+When the run of a merged "Version packages" fails, start its failed jobs again before the next version comes out: after that, npm refuses the older one. If `publish` answers that npm has the version already, the next run on `main` makes the GitHub release. Start the jobs of another commit again only while it is the last of `main`.
 
 `GET /api/health` answers 503 when Twitch refuses the docs key, or when there is none: every page still opens then, and Try it answers only those who enter their own. It is what a probe reads. It says the commit online too. It answers 200 while IGDB or Twitch is down. An instance of the server asks again after five minutes, or thirty seconds after a refusal: a probe waits for a second refusal, a minute later, before it says so.
 
+An error of the docs' server goes to a private console, from the docs online only (`site/lib/console-errors.ts`): one that nothing caught (`site/instrumentation.ts`), and one that a route caught when the docs have something to repair (`isOurs`), which is a bug, the docs key refused, or a query of the docs that IGDB refuses. A visitor's own query or key refused, IGDB down and a run past its time are told to the visitor alone. A message leaves with the words of `WORDS`, since any other could be a visitor's: where a "…" hides too much, add the words that the engine writes.
+
+A line of its stack names a file of the build. Build the commit that its `version` gives, then ask the map beside that file for the source, with the line and the column that follow the file's name. In the answer, `originalLine` counts from 0:
+
+```bash
+node -e 'const [file, line, column] = process.argv.slice(1); const map = JSON.parse(fs.readFileSync(`${file}.map`, "utf8")); console.log(new (require("module").SourceMap)(map).findEntry(line - 1, column - 1))' <file> <line> <column>
+```
+
+An error that did not arrive leaves a line in the project's logs, in Vercel. "The console refused the error: 401" says that the console does not take this project's word, and "'x-vercel-oidc-token' header is missing" that Vercel gives the project none ("Secure backend access with OIDC federation", under Security in its settings). "The operation was aborted due to timeout" is a console that is slow or down. "No ping: these docs are not the ones at …" says that the project's production address (`VERCEL_PROJECT_PRODUCTION_URL`) is not the docs': no error leaves then either, and only the ping tells it.
+
+`site/vercel.json` runs two jobs, in UTC. A schedule starts their function itself, which has no public address: nobody else can call it, and it needs no secret. `vercel schedules invoke <name>`, or the project's page in Vercel, runs one by hand. Their runs are in the project's logs, under `/jobs/console`, and one that answers 502 is one that the console did not take. `console-test` answers 500, as it should. The same error leaves once a minute, and ten of them a minute at most: the console can count fewer than the log.
+
+| Job | Runs | Does |
+|---|---|---|
+| `console-ping` | every day at 10:23 | tells the console that an error of the docs would reach it: after a day without it, the console says so |
+| `console-test` | on 30 December at 10:40 | throws an error on purpose, which must then be in the console |
+
 The way back:
 
-- A page or Try it is broken: roll back to the previous deployment in Vercel. Nothing is built, it takes a few seconds. The fixed deployment is then promoted by hand, or the domain stays on the old one.
+- A page or Try it is broken: roll back to the previous deployment in Vercel. Nothing is built, it takes a few seconds. The fixed deployment is then promoted by hand, or the domain stays on the old one. The jobs and the legal pages of that older deployment come back with it: a privacy page older than 30 December 2026 does not say the errors that the console keeps meanwhile.
 - The docs must close: in Vercel, Deployment Protection goes from all but the custom domains to all deployments. To have search engines drop the pages as well, deploy with `OPEN` at `false` (`site/lib/site.ts`) first, and close once they have read it. The README, on npm and on GitHub, links to the docs, and each release since 0.14.2 sends there for its details: once they are closed, these links end on Vercel's sign-in page.
 - A version on npm stays: a fix is the next version. Until it is there, `npm dist-tag add igdb-kit@<the one before> latest` gives new installs the version before, and `npm deprecate igdb-kit@<this one> "<why>"` warns whoever installs it. Both take the npm account of the owner.

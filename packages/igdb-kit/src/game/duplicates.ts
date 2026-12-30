@@ -8,12 +8,7 @@ import { parseStoreUrl } from "./stores";
 
 /** Fields that {@link duplicateCandidates} needs. */
 export type DuplicateFields =
-  | "name"
-  | "game_type"
-  | "version_parent"
-  | "parent_game"
-  | "first_release_date"
-  | "platforms";
+  "name" | "game_type" | "version_parent" | "parent_game" | "first_release_date" | "platforms";
 
 /** Fields that {@link duplicateCandidates} also reads when they are selected. */
 export type DuplicateExtraFields =
@@ -73,13 +68,7 @@ export interface DuplicateInput {
 
 /** Why two games may be one: what they share. */
 export type DuplicateReason =
-  | "name"
-  | "name_without_edition"
-  | "alternative_name"
-  | "store_id"
-  | "year"
-  | "platforms"
-  | "developer";
+  "name" | "name_without_edition" | "alternative_name" | "store_id" | "year" | "platforms" | "developer";
 
 /**
  * What weakens a pair: release years two or more apart, developers with none in common, products

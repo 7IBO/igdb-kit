@@ -1,12 +1,14 @@
 // The docs server's clients. The docs key is shared by every visitor: what
 // one of them does must not take it from the others.
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
+import type { IGDBClient } from "../../packages/igdb-kit/src/index.ts";
 import { GET as health } from "../app/api/health/route";
+import { POST as checkKey } from "../app/api/key/route";
 import { GET as readNames } from "../app/api/names/route";
 import { POST } from "../app/api/query/route";
 import { POST as runExample } from "../app/api/run/[demo]/route";
 import { pretend } from "../scripts/hand-run.ts";
-import { answer, CHECKED_MS, docsKeyTaken, REFUSED_MS, runClient } from "./kit-client";
+import { answer, CHECKED_MS, docsKeyTaken, KEY_REFUSED, REFUSED_MS, runClient } from "./kit-client";
 import { CACHED, KEPT } from "./ways";
 
 const env = { ...process.env };
@@ -25,7 +27,7 @@ beforeEach(() => {
   const fake = async (url: string | URL | Request, init?: RequestInit) => {
     if (String(url).includes("twitch")) {
       tokens++;
-      if (refused) return Response.json({ message: "invalid client secret" }, { status: 403 });
+      if (refused) return Response.json({ status: 403, message: "invalid client secret" }, { status: 403 });
       return Response.json({ access_token: "token", expires_in: 5_000_000, token_type: "bearer" });
     }
     await new Promise((done, stop) => {
@@ -62,10 +64,12 @@ const read = (c: ReturnType<typeof runClient>) => {
 
 test("a key typed in the page never pushes the docs key out", async () => {
   await read(runClient(asked("192.0.2.1")));
+  // Another file of tests can have asked for the token of the docs key before this one.
+  tokens = 0;
   await Promise.all(Array.from({ length: 60 }, (_, n) => read(runClient(asked("192.0.2.2", key(n))))));
-  expect(tokens).toBe(61);
+  expect(tokens).toBe(60);
   await read(runClient(asked("192.0.2.1")));
-  expect(tokens).toBe(61);
+  expect(tokens).toBe(60);
 });
 
 test("Next.js is told to keep nothing of a key: neither its token nor its answers", async () => {
@@ -93,7 +97,9 @@ test("a run behind too many others is told at once", async () => {
   const said: Response[] = [];
   const run = (igdb: Exclude<ReturnType<typeof runClient>, Response>) => Promise.resolve(read(igdb));
   for (let i = 0; i < 40; i++)
-    Promise.resolve(answer(asked("192.0.2.4", key("busy")), run)).then((r) => said.push(r));
+    Promise.resolve(answer(asked("192.0.2.4", key("busy")), run, { route: "/api/query" })).then((r) =>
+      said.push(r),
+    );
   await Bun.sleep(100);
   // Four leave in the first second, 32 wait.
   expect(said.map((r) => r.status)).toEqual([503, 503, 503, 503]);
@@ -111,16 +117,30 @@ test("the runs of a visitor are counted, and the refusal says when to come back"
   );
   expect(runClient(asked(ip, key("own")))).not.toBeInstanceOf(Response);
   // The names of an answer are read all the same.
-  const headers = { "x-forwarded-for": ip };
-  const names = new Request("https://docs.test/api/names?endpoint=companies&ids=1", { headers });
-  expect((await readNames(names)).status).toBe(200);
+  expect((await names("endpoint=companies&ids=1", ip)).status).toBe(200);
+});
+
+/** Asks what rows are called. */
+const names = (query: string, ip = "192.0.2.10", headers = {}) =>
+  readNames(
+    new Request(`https://docs.test/api/names?${query}`, { headers: { "x-forwarded-for": ip, ...headers } }),
+  );
+
+test("an id that no row can have is never asked of IGDB, which fails on it", async () => {
+  expect((await names("endpoint=companies&ids=2147483648")).status).toBe(400);
+  expect(toIgdb()).toBe(0);
+  expect((await names("endpoint=companies&ids=7,99999999999")).status).toBe(200);
+  const [, init] = network.mock.calls.at(-1) as [string, RequestInit];
+  expect(init.body).toContain("where id = (7);");
 });
 
 test("another website's request runs nothing", async () => {
   let ran = false;
-  const no = await answer(asked("192.0.2.6", { "sec-fetch-site": "cross-site" }), async () => {
+  const run = async () => {
     ran = true;
-  });
+  };
+  const elsewhere = asked("192.0.2.6", { "sec-fetch-site": "cross-site" });
+  const no = await answer(elsewhere, run, { route: "/api/query" });
   expect([no.status, ran, tokens]).toEqual([403, false, 0]);
 });
 
@@ -182,9 +202,18 @@ test("an example is asked again five minutes later", async () => {
   clock.mockRestore();
 });
 
-test("an example that failed is asked again", async () => {
+test("an example that failed is asked again, and the docs' author is told which one", async () => {
+  const log = spyOn(console, "error").mockImplementation(() => {});
   status = 400;
   expect(await press("fn-Query.limit")).toHaveProperty("error");
+  expect(await press("fn-Query.withCount", key("by hand"), "?by=hand")).toHaveProperty("error");
+  expect(await press(CACHED[0] as string, key("cached"))).toHaveProperty("error");
+  expect(log.mock.calls.map(([line]: unknown[]) => String(line).split(": ")[0])).toEqual([
+    "POST /api/run/fn-Query.limit",
+    "POST /api/run/fn-Query.withCount?by=hand",
+    `POST /api/run/${CACHED[0]}`,
+  ]);
+  log.mockRestore();
   status = 200;
   expect(await press("fn-Query.limit")).toHaveProperty("data");
 });
@@ -215,15 +244,38 @@ test("the requests of a run stand in the order of the code over them", async () 
   }
 });
 
+/** A query of the form, on what `named()` takes, and its run. */
+const query = (values: string[], field = "genres", op = "named") => ({
+  state: {
+    ...{ endpoint: "games", select: ["name"], sort: null, limit: 1, offset: 0, returns: "list" },
+    where: [{ id: 1, field, op, values }],
+  },
+});
+const send = (body: unknown) =>
+  POST(new Request("https://docs.test/api/query", { method: "POST", body: JSON.stringify(body) }));
+
+test("a query of a visitor that IGDB refuses is their answer, and nobody else is told", async () => {
+  const log = spyOn(console, "error").mockImplementation(() => {});
+  status = 400;
+  const no = await send(query(["7"], "genres", "any"));
+  expect([no.status, await no.json()]).toMatchObject([200, { error: { name: "QueryError", status: 400 } }]);
+  // IGDB's firewall refuses it with the 403 of a refused key: the page would say that the docs key is lost.
+  status = 200;
+  const answers = network.getMockImplementation() as typeof fetch;
+  network.mockImplementation((async (url: string, init?: RequestInit) =>
+    `${init?.body}`.includes("<svg>")
+      ? Response.json({ message: "Forbidden" }, { status: 403 })
+      : answers(url, init)) as typeof fetch);
+  const attack = await send(query(["<svg>"], "name", "contains"));
+  expect([attack.status, await attack.json()]).toMatchObject([
+    200,
+    { error: { name: "QueryError", status: 403, query: true, message: expect.stringMatching(/firewall/) } },
+  ]);
+  expect(log.mock.calls).toEqual([]);
+  log.mockRestore();
+});
+
 test("a query too long, or that names too many values, is refused before it runs", async () => {
-  const query = (values: string[]) => ({
-    state: {
-      ...{ endpoint: "games", select: ["name"], sort: null, limit: 1, offset: 0, returns: "list" },
-      where: [{ id: 1, field: "genres", op: "named", values }],
-    },
-  });
-  const send = (body: unknown) =>
-    POST(new Request("https://docs.test/api/query", { method: "POST", body: JSON.stringify(body) }));
   const many = await send(query(Array.from({ length: 21 }, (_, i) => `genre ${i}`)));
   expect([many.status, await why(many)]).toEqual([
     400,
@@ -232,6 +284,83 @@ test("a query too long, or that names too many values, is refused before it runs
   const long = await send(query(["x".repeat(64_000)]));
   expect([long.status, tokens]).toEqual([400, 0]);
   expect((await send("no query")).status).toBe(400);
+  // What every object holds is no endpoint, and what reads as an operator is not always one.
+  const { state } = query(["Metroid"]);
+  for (const endpoint of ["constructor", "__proto__", "toString"])
+    expect([endpoint, (await send({ state: { ...state, endpoint } })).status]).toEqual([endpoint, 400]);
+  for (const op of [["named"], { toString: 1 }, null])
+    expect([op, (await send({ state: { ...state, where: [{ ...state.where[0], op }] } })).status]).toEqual([
+      op,
+      400,
+    ]);
+  // An operator that the field has not: the query is wrong, not the docs.
+  const odd = await send(query(["Metroid"], "name"));
+  expect([odd.status, await odd.json()]).toMatchObject([200, { error: { name: "QueryError" } }]);
+});
+
+test("the docs' author is told of their key refused, an example refused and a bug, not of a visitor's query", async () => {
+  const log = spyOn(console, "error").mockImplementation(() => {});
+  const one = (igdb: IGDBClient) => igdb.games.select("name").limit(1).offset(page++).execute();
+  /** The first line of what one run wrote, and its status. */
+  const told = async (run = one, headers = {}, ours = false) => {
+    log.mockClear();
+    const { status } = await answer(asked("192.0.2.30", headers), run, { route: "/api/query", ours });
+    return [status, ...log.mock.calls.map(([line]: unknown[]) => String(line).split("\n")[0])];
+  };
+  const bug = async () => {
+    throw new TypeError("Ada is not iterable");
+  };
+  expect(await told(bug)).toEqual([502, "POST /api/query: TypeError: … is not iterable"]);
+  // A query that IGDB refuses, a visitor's then an example of the docs, and a key that Twitch does.
+  status = 400;
+  expect(await told()).toEqual([200]);
+  expect(await told(one, {}, true)).toEqual([200, expect.stringMatching(/^POST \/api\/query: QueryError: /)]);
+  // The docs write the query that looks a name up, on a visitor's key too.
+  log.mockClear();
+  expect((await names("endpoint=companies&ids=9", "192.0.2.33", key("theirs"))).status).toBe(502);
+  expect(log.mock.calls).toEqual([[expect.stringMatching(/^GET \/api\/names: QueryError: /)]]);
+  [status, refused] = [401, true];
+  expect(await told(one, key("refused"))).toEqual([502]);
+  const lost = "AuthError: Twitch refused the key (403, invalid client …";
+  expect(await told()).toEqual([502, expect.stringContaining(`POST /api/query: ${lost}`)]);
+  log.mockClear();
+  const eighth = "endpoint=companies&ids=8";
+  expect((await names(eighth, "192.0.2.32", key("refused"))).status).toBe(502);
+  expect(log.mock.calls).toEqual([]);
+  expect((await names(eighth)).status).toBe(502);
+  expect(log.mock.calls).toEqual([[expect.stringContaining(`GET /api/names: ${lost}`)]]);
+  log.mockRestore();
+});
+
+test("a key badly pasted is refused in the words of one that Twitch refuses, and nobody else is told", async () => {
+  const log = spyOn(console, "error").mockImplementation(() => {});
+  /** What the form of the key reads. */
+  const check = async (headers: Record<string, string>) => {
+    const res = await checkKey(asked("192.0.2.31", headers));
+    return [res.status, await res.json()];
+  };
+  // A tab, which no key holds: igdb-kit sends nothing.
+  const pasted = { "x-igdb-client-id": "id\tid", "x-igdb-client-secret": "secret" };
+  expect(await check(pasted)).toEqual([401, { ok: false, message: KEY_REFUSED }]);
+  const no = runClient(asked("192.0.2.31", pasted)) as Response;
+  expect([no.status, await why(no), tokens]).toEqual([401, KEY_REFUSED, 0]);
+  expect(await check(key("mine"))).toEqual([200, { ok: true }]);
+  // IGDB can close a key that Twitch still takes.
+  status = 403;
+  expect(await check(key("closed"))).toEqual([401, { ok: false, message: KEY_REFUSED }]);
+  refused = true;
+  expect(await check(key("not mine"))).toEqual([401, { ok: false, message: KEY_REFUSED }]);
+  // Any other refusal gives its reason to the form too.
+  const elsewhere = await check({ ...key("mine"), "sec-fetch-site": "cross-site" });
+  expect(elsewhere).toEqual([
+    403,
+    { ok: false, message: "Queries run here from the pages of these docs only." },
+  ]);
+  expect(log.mock.calls).toEqual([]);
+  // In the docs key it is their author's fault: Next.js gets the error, and tells it.
+  process.env.CLIENT_ID = "docs\tid";
+  expect(() => runClient(asked("192.0.2.31"))).toThrow("clientId");
+  log.mockRestore();
 });
 
 test("a probe is told that Twitch refuses the docs key, the commit online, and nothing else", async () => {

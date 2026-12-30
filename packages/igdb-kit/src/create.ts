@@ -21,6 +21,7 @@ import { releases } from "./query/releases";
 import { removedRows } from "./query/removed";
 import { searchAll } from "./query/search-all";
 import { pagesByIds, pagesOfMatches } from "./query/sync";
+import { Webhooks } from "./webhooks/api";
 
 const parts: Parts = {
   byGame: { findBy, findByGames },
@@ -34,6 +35,7 @@ const parts: Parts = {
   removed: { removedRows },
   searchAll: { searchAll },
   sync: { pagesByIds, pagesOfMatches },
+  webhooks: { Webhooks },
 };
 
 /**

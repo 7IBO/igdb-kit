@@ -42,11 +42,12 @@ which read the guides, the README, the changesets and the comments too.
   are enough), the release is rehearsed in a worktree (`changeset
   version`, the build, `bun run check` on the docs), its GitHub release
   is read (`bun scripts/release-notes.ts` prints it), and CI is green on
-  the pull request's last commit. The docs go online right after
-  ([CONTRIBUTING.md](CONTRIBUTING.md), Deploying it), and he is told what
-  went out. Merging anything else publishes nothing. `release.yml` runs
-  the whole CI on main first and publishes only when it is green; the npm
-  credential lives in a job that runs no repository code.
+  the pull request's last commit. The docs go online once npm serves the
+  version ([CONTRIBUTING.md](CONTRIBUTING.md), Deploying it), and he is
+  told what went out. Merging anything else publishes nothing.
+  `release.yml` runs the whole CI on main first and publishes only when
+  it is green; the npm credential lives in a job that runs no repository
+  code.
 - **Versions are grouped**: the « Version packages » pull request
   gathers every pending changeset, so it is merged when a set of changes
   is worth a release, not after each pull request, except for an urgent
@@ -55,7 +56,11 @@ which read the guides, the README, the changesets and the comments too.
   `llms.txt` and in a group of the menu (`site/lib/guides.ts`).
 - **The privacy page stays true** (`site/texts/privacy.md`): a change to
   what the docs keep about a visitor, or to who receives it, changes it
-  in the same pull request. A legal text waits for Thibault's written word.
+  in the same pull request. A legal text goes out without Thibault's word
+  once two independent reviews are answered, one against the code, one as
+  a visitor and against the law's own texts; he is then shown what
+  changed, and where (his rule of 29/12). Money and the full notice below
+  still wait for that word, and so does any legal text during a freeze.
 - **The docs are not a business** (`site/texts/legal.md`). The notice
   leaves out its publisher's postal address, which French law allows to a
   site published on a non-professional basis whose host holds its
@@ -66,7 +71,9 @@ which read the guides, the README, the changesets and the comments too.
   (postal address, phone, registration number) goes in first, on
   Thibault's written word. A new host is given the details before the docs
   move, and the two legal pages name it. `site/lib/legal.test.ts` holds
-  the list of the sites the docs link to.
+  the list of the sites the docs link to. The console that receives the
+  docs' errors is no such product: a private tool, named in the server's
+  code alone (settled on 30/12, Thibault can reopen it).
 - **No secret in the repository**: the Twitch credentials are GitHub
   secrets (`TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`), npm publishes
   through trusted publishing with no token.

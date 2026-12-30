@@ -13,8 +13,7 @@ export type CompanyFields =
 
 /** The role flags, and these fields of each company. */
 type CompanyPaths<F extends string> =
-  | Exclude<CompanyFields, "involved_companies.company">
-  | `involved_companies.company.${F}`;
+  Exclude<CompanyFields, "involved_companies.company"> | `involved_companies.company.${F}`;
 
 /**
  * The fields {@link companies} reads, to spread into `select()`: the roles and the name of each

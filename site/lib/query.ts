@@ -94,6 +94,8 @@ export function checkState(x: unknown): QueryState | null {
   const s = plainValues(x) as Partial<QueryState> | null;
   const text = (v: unknown, max: number): v is string => typeof v === "string" && v.length <= max;
   const whole = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
+  /** A name that the object has of its own: "constructor" is in every object, ["eq"] reads as "eq". */
+  const among = (of: object, v: unknown) => typeof v === "string" && Object.hasOwn(of, v);
   if (!s || typeof s !== "object" || !text(s.endpoint, 60)) return null;
   if (!Array.isArray(s.select) || s.select.length > 100 || !s.select.every((f) => text(f, 200))) return null;
   if (!Array.isArray(s.where) || s.where.length > 30) return null;
@@ -101,7 +103,7 @@ export function checkState(x: unknown): QueryState | null {
     if (
       !c ||
       !text(c.field, 100) ||
-      !Object.hasOwn(OP_LABEL, String(c.op)) ||
+      !among(OP_LABEL, c.op) ||
       !Array.isArray(c.values) ||
       c.values.length > 500 ||
       !c.values.every((v) => text(v, LONGEST))
@@ -109,10 +111,10 @@ export function checkState(x: unknown): QueryState | null {
       return null;
   if (s.sort != null && !(text(s.sort.field, 100) && ["asc", "desc"].includes(s.sort.dir))) return null;
   if (!whole(s.limit) || !whole(s.offset)) return null;
-  if (!["list", "first", "count", "total"].includes(String(s.returns))) return null;
+  if (!["list", "first", "count", "total"].includes(s.returns as string)) return null;
   if (s.search !== undefined && !text(s.search, 200)) return null;
   // igdb-kit's own filters have one operator each, whatever the link says.
-  const kit = KIT_FILTERS[s.endpoint] ?? [];
+  const kit = (among(KIT_FILTERS, s.endpoint) && KIT_FILTERS[s.endpoint]) || [];
   const where = s.where.map((c) => {
     const f = kit.find((k) => k.name === c.field);
     return f ? { ...c, op: opsFor(f)[0] ?? c.op } : c;

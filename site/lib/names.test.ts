@@ -199,6 +199,33 @@ test("the docs server asks IGDB for names and addresses", async () => {
   expect(snap.asked).not.toContain("slug ~");
 });
 
+test("a text that IGDB's firewall takes for an attack is in no name", async () => {
+  const forbidden = () => Response.json({ message: "Forbidden" }, { status: 403 });
+  /** IGDB, which refuses a query that holds this: a tag, for its firewall. */
+  const guarded = (tables: Parameters<typeof relationalFake>[0], held = /<\w+>/, refusal = forbidden) => {
+    const igdb = relationalFake(tables);
+    const fetch = (async (url: string, init?: RequestInit) =>
+      held.test(`${init?.body}`) ? refusal() : igdb.fetch(url, init)) as typeof igdb.fetch;
+    return { ...igdb, fetch };
+  };
+  const none = await names("endpoint=companies&like=<svg>", guarded({ companies }));
+  expect([none.status, none.rows]).toEqual([200, []]);
+  // The search by words sends no tag.
+  const games = [{ id: 312687, name: "SVG-001 Puzzle", slug: "svg-001-puzzle" }];
+  const found = await names("endpoint=games&like=<svg>", guarded({ games }));
+  expect([found.status, idsOf(found.rows)]).toEqual([200, [312687]]);
+  // A key that IGDB refuses for every row, or a query of the docs that is wrong, says nothing of the names.
+  const wrong = () => apicalypseError(400, "Syntax Error");
+  // The names that hold a text are read after igdb-kit's own search.
+  const holding = guarded({ games }, /^fields name; where name ~/, wrong);
+  for (const refused of [
+    await names("endpoint=companies&like=nintendo", mockFetch(forbidden)),
+    await names("endpoint=companies&like=nintendo", mockFetch(wrong)),
+    await names("endpoint=games&like=puzzle", holding),
+  ])
+    expect(refused.status).toBe(502);
+});
+
 test("the docs server sends the closest names of all those IGDB has", async () => {
   const many = Array.from({ length: 300 }, (_, i) => ({
     id: i + 1,

@@ -120,8 +120,7 @@ const IMAGE_TYPE_OF_ARTWORK_TYPE: Record<number, number> = {
  * type too, so code that spreads `bestImageFields()` keeps compiling.
  */
 export type ArtworkTypeFields =
-  | "image_type"
-  | (KeptDeprecated extends { Artwork: infer F extends string } ? F & "artwork_type" : never);
+  "image_type" | (KeptDeprecated extends { Artwork: infer F extends string } ? F & "artwork_type" : never);
 
 interface ArtworkTypeInput {
   image_type?: Ref | undefined;

@@ -110,8 +110,7 @@ const some = { [Platform.PlayStation4]: "PS4", [Platform.PlayStation5]: "PS5" };
 expectType<Equal<(typeof some)[typeof Platform.PlayStation5], string>>();
 const every = { [GameStatus.Released]: "out" } satisfies Partial<Record<number, string>>;
 type Row =
-  | { type: typeof Platform.PlayStation4; a: string }
-  | { type: typeof Platform.PlayStation5; b: number };
+  { type: typeof Platform.PlayStation4; a: string } | { type: typeof Platform.PlayStation5; b: number };
 const told = (row: Row) => (row.type === Platform.PlayStation4 ? row.a : row.b);
 const region = (id: typeof ReleaseDateRegion.Europe | typeof ReleaseDateRegion.Japan): string => {
   switch (id) {

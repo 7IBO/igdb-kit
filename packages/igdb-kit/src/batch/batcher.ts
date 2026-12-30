@@ -1,5 +1,6 @@
 import { IGDBError, type NetworkError, PayloadTooLargeError, QueryError, TierError } from "../core/errors";
 import { type HalvablePage, PageTimeoutError } from "../core/fault";
+import { byFirewall, type Firewall, hasSign, isOdd } from "../core/firewall";
 import type { Priority } from "../core/limiter";
 import type { SendOptions } from "../core/transport";
 import { chunk, isAnswer, LIMIT_REFUSED, MULTIQUERY_REFUSED, TOO_LONG } from "../core/util";
@@ -189,11 +190,12 @@ export class SizeEstimator {
  *
  * IGDB fails a whole multiquery when one block is invalid (400, without naming it), when it cannot
  * run one (500) and when the response exceeds 10 MB (413). These, and a 403 for a block outside the
- * API tier, are handled by splitting the batch in two and retrying each half, so only the faulty
- * query rejects. When pages of igdb-kit's own make it too long to build, they fail, for their
- * callers to read them in halves, and the other blocks are sent again. Queries using `search` are
- * always sent alone: one search block makes IGDB return an empty multiquery. Behind a proxy that
- * refuses multiqueries, every query is sent alone.
+ * API tier, are handled by splitting the batch in two and retrying each half, so only the faulty query
+ * rejects. A text that a firewall refuses (403) is looked for only in the queries that could hold it.
+ * When pages of igdb-kit's own make it too long to build, they fail, for their callers to read them in
+ * halves, and the other blocks are sent again.
+ * Queries using `search` are always sent alone: one search block makes IGDB return an empty multiquery.
+ * Behind a proxy that refuses multiqueries, every query is sent alone.
  *
  * Queries for rows by id that differ by their ids alone become one, whose rows are handed back to
  * each: 60 `findById()` are one block, not 60.
@@ -222,6 +224,7 @@ export class Batcher {
   constructor(
     private readonly transport: Send,
     options: BatcherOptions = {},
+    private readonly firewall?: Firewall,
   ) {
     this.autoBatch = options.autoBatch ?? true;
     this.windowMs = options.batchWindowMs ?? 2;
@@ -410,16 +413,19 @@ export class Batcher {
     this.sendAll(entries);
   }
 
-  private sendAll(entries: Entry[]): void {
+  /** `alone`: which of these go alone. */
+  private sendAll(entries: Entry[], alone = (body: string) => this.firewall?.apart(body)): void {
+    const apart = new Set(entries.filter((entry) => alone(entry.request.body)));
     let groups: Entry[][];
     try {
-      groups = this.group(this.joinByIds(entries));
+      groups = this.group(this.joinByIds(entries.filter((entry) => !apart.has(entry))));
     } catch (error) {
       // A timer calls this: what it threw would stop the process and leave the queries pending.
       for (const entry of entries) fail(entry, error);
       return;
     }
     for (const group of groups) this.start(group);
+    for (const entry of apart) this.start([entry]);
   }
 
   private start(group: Entry[]): void {
@@ -577,7 +583,7 @@ export class Batcher {
     return groups;
   }
 
-  /** `failing`: these queries are half of a multiquery that IGDB has failed on each time. */
+  /** `failing`: these queries are half of a multiquery that IGDB fails on each time. */
   private async sendGroup(entries: Entry[], failing = false): Promise<void> {
     // Queries every caller has aborted are not sent.
     const group = entries.filter((entry) => !entry.signal.aborted);
@@ -620,18 +626,35 @@ export class Batcher {
         await this.sendGroup(this.withinMaxRows(group, error), failing);
         return;
       }
+      if (byFirewall(error) && group.some(({ request }) => isOdd(request.body))) {
+        this.sendAll(group, isOdd);
+        return;
+      }
       const splittable =
         error instanceof PayloadTooLargeError ||
         error instanceof TierError ||
-        (error instanceof QueryError && (error.status === 400 || error.status === 500));
+        (error instanceof QueryError && (error.status === 400 || error.status === 500 || byFirewall(error)));
       if (!splittable) {
         for (const entry of group) fail(entry, error);
         return;
       }
-      // Isolate the faulty block (400, 500, 403 outside the tier) or shrink the response (413): retry each half.
-      const middle = Math.ceil(group.length / 2);
-      const halves = [group.slice(0, middle), group.slice(middle)];
-      await Promise.all(halves.map((half) => this.sendGroup(half, failing || error.status === 500)));
+      failing ||= error.status === 500;
+      let faulty = group;
+      let others: Entry[] = [];
+      if (byFirewall(error)) {
+        // No text here looks like an attack, but the refused one should hold a sign: the queries without
+        // any go again at once. The rest goes after everyone's: such texts may come by the hundred.
+        const signed = group.filter(({ request }) => hasSign(request.body));
+        if (signed.length > 0) {
+          faulty = signed;
+          others = group.filter((entry) => !signed.includes(entry));
+        }
+        for (const entry of faulty) entry.priority = "background";
+      }
+      // Isolate the faulty block (400, 403, 500) or shrink the response (413): retry each half.
+      const middle = Math.ceil(faulty.length / 2);
+      const parts = [others, faulty.slice(0, middle), faulty.slice(middle)];
+      await Promise.all(parts.map((part) => this.sendGroup(part, failing)));
       return;
     }
 

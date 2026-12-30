@@ -29,6 +29,7 @@ jobs:
     name: Lint, typecheck, unit tests, build
     if: github.event_name != 'schedule' || inputs.ref != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -58,6 +59,7 @@ jobs:
     name: Redis adapters
     if: github.event_name != 'schedule' || inputs.ref != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     services:
       redis:
         image: redis:7
@@ -79,10 +81,11 @@ jobs:
     name: Type tests on TypeScript ${{ matrix.ts }}
     if: github.event_name != 'schedule' || inputs.ref != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        ts: ["5.9", "6.0", "7.0"]
+        ts: ["5.9", "6.0", "7.1"]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -95,15 +98,17 @@ jobs:
         working-directory: packages/igdb-kit
         run: |
           case "${{ matrix.ts }}" in
-            7.0) TSC=../../node_modules/typescript/bin/tsc ;;
+            7.1) TSC=../../node_modules/typescript/bin/tsc ;;
             *) TSC=../../node_modules/typescript-${{ matrix.ts }}/bin/tsc ;;
           esac
+          $TSC --version | grep -F "Version ${{ matrix.ts }}."
           $TSC --noEmit -p test/types
 
   node:
     name: Built package on Node ${{ matrix.node }}
     if: github.event_name != 'schedule' || inputs.ref != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -175,6 +180,7 @@ jobs:
   integration:
     name: Integration tests (real IGDB API)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # Needs TWITCH_CLIENT_ID / TWITCH_CLIENT_SECRET repository secrets; forks do not get them.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     env:
@@ -198,6 +204,7 @@ jobs:
     if: always() && (github.event_name != 'schedule' || inputs.ref != '')
     needs: [check, redis, types, node, site, integration]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - env:
           RESULTS: ${{ join(needs.*.result, ' ') }}

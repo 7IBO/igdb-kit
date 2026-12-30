@@ -1,5 +1,6 @@
 import type { findBy, findByGames } from "../links/by-game";
 import type { expand } from "../links/expand";
+import type { Webhooks } from "../webhooks/api";
 import type { findByExternalIds } from "./external";
 import type { idsNamed, namesToIds, resolveLookups } from "./lookups";
 import type { matchGames } from "./match";
@@ -40,6 +41,7 @@ export interface Parts {
   removed: { removedRows: typeof removedRows };
   searchAll: { searchAll: typeof searchAll };
   sync: { pagesByIds: typeof pagesByIds; pagesOfMatches: typeof pagesOfMatches };
+  webhooks: { Webhooks: typeof Webhooks };
 }
 
 /**

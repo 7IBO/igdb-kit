@@ -9,6 +9,7 @@ import {
   RateLimitError,
 } from "./errors";
 import { Fault, type FaultOptions } from "./fault";
+import { byFirewall, Firewall, givesNoReason } from "./firewall";
 import type { Limiter } from "./limiter";
 import { backoffDelay, PROXY_GAVE_UP, PROXY_TIMED_OUT, quoted, sleep } from "./util";
 
@@ -37,8 +38,9 @@ export interface TransportHooks {
    * metrics. Called once per try, `attempt` counting them from 1. `status` is 0 when no answer came,
    * and `blocks` is the number of queries in a multiquery. When IGDB fails twice (500) on a multiquery
    * or on a filter written as a text, or takes too long for a page of igdb-kit's own, the next try
-   * asks for one row of its endpoint, to tell a fault of the query from an IGDB that is down. An error
-   * thrown here is ignored.
+   * asks for one row of its endpoint, to tell a fault of the query from an IGDB that is down. After a
+   * 403 without a reason too, to tell it from a refused key; then no more for ten seconds, if the key
+   * works. An error thrown here is ignored.
    */
   onRequest?: (info: RequestLog) => void;
   /**
@@ -52,11 +54,11 @@ export interface TransportHooks {
   onRateLimited?: (info: { path: string }) => void;
   /**
    * The credentials were refused, which no retry fixes: the one to alert on. Twitch refused the
-   * client id or secret, or IGDB answered 401, or 403 for another reason than the tier or the query
-   * (a token refused after its renewal, a fixed `accessToken`, a proxy's own credentials).
+   * client id or secret, or IGDB answered 401 or 403 (a token refused after its renewal, a fixed
+   * `accessToken`, a proxy's own credentials). A text that IGDB's firewall refuses does not call it.
    * `expiresAt` says when requests start to fail, as long as the token in use still works, and is
-   * `null` when they fail now. Called once per token request Twitch refuses, in each process, and
-   * once per request IGDB refuses, until the credentials are fixed: group the alerts. Through a
+   * `null` when they fail now. Called once per token request Twitch refuses, in each process, and at
+   * most once per request IGDB refuses, until the credentials are fixed: group the alerts. Through a
    * proxy, alert from the server, since each visitor's browser hears it too. What it throws or
    * rejects is ignored.
    */
@@ -134,7 +136,10 @@ export interface TransportOptions {
 }
 
 /** @internal */
-export interface SendOptions extends ExecuteOptions, FaultOptions {}
+export interface SendOptions extends ExecuteOptions, FaultOptions {
+  /** It is one row, asked to tell whose fault a failure is, for a request that has failed since then. */
+  row?: { since: number } | undefined;
+}
 
 /** @internal What IGDB answers at once whenever it is up. */
 export const ONE_ROW = "limit 1;";
@@ -145,7 +150,10 @@ export const ONE_FOUND = 'search "mario"; limit 1;';
 /** @internal The default of `attemptTimeoutMs`. */
 export const ATTEMPT_TIMEOUT_MS = 45_000;
 
-/** How long one row is waited for once the retry budget is spent. */
+/**
+ * How long one row is waited for after a 403, or once the retry budget is spent. After a 403, each try that
+ * gets no answer doubles it, since IGDB may only be slow, up to this long past the budget.
+ */
 const ONE_ROW_MS = 5_000;
 
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
@@ -159,6 +167,7 @@ const RETRYABLE = new Set([429, 500, 502, 503, 504]);
 export class Transport {
   private readonly fetchFn: Fetch;
   private readonly baseUrl: string;
+  readonly firewall = new Firewall();
 
   constructor(private readonly options: TransportOptions) {
     this.fetchFn = options.fetch ?? globalThis.fetch;
@@ -210,22 +219,24 @@ export class Transport {
     { body, contentType }: { body?: string | undefined; contentType?: string | undefined },
     options: SendOptions = {},
   ): Promise<RawResponse> {
-    const { signal, priority, page } = options;
+    const { signal, priority, page, row } = options;
     // Called on its own: a browser and Cloudflare Workers refuse a `fetch` called as another object's method.
     const { fetchFn } = this;
     const budget = this.options.retryTimeoutMs ?? 30_000;
     const timeoutMs = this.options.attemptTimeoutMs ?? ATTEMPT_TIMEOUT_MS;
-    const endpoint = page?.endpoint ?? (contentType === "text/plain" ? endpointOf(path, body) : undefined);
+    const endpoint =
+      page?.endpoint ?? (contentType === "text/plain" && !row ? endpointOf(path, body) : undefined);
     const oneRow = /\bsearch\s+"/.test(body ?? "") ? ONE_FOUND : ONE_ROW;
     const fault = new Fault(path, budget, endpoint ? options : { proven: true });
     // Set at the first failure, and pushed back by the time retries wait for a token and a slot.
-    let since: number | undefined;
+    let since = row?.since;
     const spent = () => {
       since ??= Date.now();
       return Date.now() - since;
     };
     let renewedToken = false;
     let pauses = 0;
+    let rowMs = ONE_ROW_MS;
 
     /**
      * Waits before trying again after this failure, of IGDB or of Twitch. `false` when it is time to
@@ -280,16 +291,21 @@ export class Transport {
       let headers: Headers;
       let token: string | undefined;
       let timeout: AbortSignal | undefined;
+      let waitMs = timeoutMs;
       try {
         // Before taking a request slot, which a slow token request would hold.
         token = await this.options.tokens?.getToken(signal).catch((error: unknown) => {
           throw forRequest(error, path, body);
         });
-        release = await this.options.limiter.acquire({ signal, priority });
+        release = await this.options.limiter.acquire({
+          signal,
+          priority: this.firewall.apart(sent.body) ? "background" : priority,
+        });
         started = Date.now();
         if (since !== undefined) since += started - queued;
-        const late = fault.doubt !== undefined && spent() > budget;
-        timeout = AbortSignal.timeout(late ? Math.min(ONE_ROW_MS, timeoutMs) : timeoutMs);
+        if (row || (fault.doubt && spent() >= budget))
+          waitMs = Math.min(Math.max(ONE_ROW_MS, Math.min(rowMs, budget + ONE_ROW_MS - spent())), timeoutMs);
+        timeout = AbortSignal.timeout(waitMs);
         const res = await fetchFn(`${this.baseUrl}/${sent.path}`, {
           method,
           headers: {
@@ -319,11 +335,12 @@ export class Transport {
           continue;
         }
         const timedOut = timeout?.aborted === true;
+        if (timedOut) rowMs *= 2;
         if (!timedOut && !this.options.fetch && !isAddress(this.baseUrl))
           throw new IGDBError(this.addressRefused(), { endpoint: path, query: body, cause: error });
         const failure = new NetworkError(
           timedOut
-            ? `Request to ${path} timed out after ${timeoutMs} ms`
+            ? `Request to ${path} timed out after ${waitMs} ms`
             : `Request to ${path} failed: ${errorMessage(error)}`,
           { cause: error, endpoint: path, query: body, timedOut },
         );
@@ -375,7 +392,15 @@ export class Transport {
         this.options.hooks?.onRateLimited?.({ path: sent.path });
       }
       // A proxy's 503 for its own refused credentials is one too: retrying will not help.
-      if (error instanceof AuthError) {
+      const refused = error instanceof AuthError;
+      // Of the key or of a text: one row tells, asked before all that waits at `background` priority.
+      const unexplained = refused && status === 403 && endpoint && !fault.doubt && givesNoReason(text);
+      if (unexplained || byFirewall(error)) {
+        const first = { priority: "interactive", row: { since: since ?? Date.now() } } as const;
+        const askRow = () => this.send(endpoint as string, oneRow, first);
+        throw await this.firewall.judge(error, `${endpoint} ${oneRow}`, askRow, signal);
+      }
+      if (refused) {
         reportAuthError(this.options.hooks?.onAuthError, { path: sent.path, error, expiresAt: null });
         throw error;
       }
@@ -386,7 +411,7 @@ export class Transport {
           fault.answered();
           continue;
         }
-      } else if (!RETRYABLE.has(status)) throw error;
+      } else if (!RETRYABLE.has(status) && !(row && status === 408)) throw error;
       // A proxy that has given up retrying has waited for as long as its own client does.
       const over = [PROXY_GAVE_UP, PROXY_TIMED_OUT].some((said) => text.includes(`"error":"${said}"`));
       if (!(await retry(attempt, error, { over }))) {
