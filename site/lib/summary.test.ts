@@ -46,15 +46,19 @@ test("a request's answer is said once: the total only when IGDB holds more", () 
 
 test("IGDB's view opens on the last request, or on the one IGDB refused when the run ended so", () => {
   const [row, refused] = [exchange([{ id: 1 }]), { ...exchange({ message: "Forbidden" }), status: 403 }];
-  expect(opensOn([row, row], undefined)).toBe(1);
+  const forbidden = { status: 403, before: false };
+  expect(opensOn([row, row])).toBe(1);
   // igdb-kit then asked for one row: the key works.
-  expect(opensOn([refused, row], 403)).toBe(0);
-  expect(opensOn([row, refused, refused, row], 403)).toBe(2);
+  expect(opensOn([refused, row], forbidden)).toBe(0);
+  expect(opensOn([row, refused, refused, row], forbidden)).toBe(2);
   // The row itself got another failure.
-  expect(opensOn([refused, { ...refused, status: 503 }], 403)).toBe(0);
+  expect(opensOn([refused, { ...refused, status: 503 }], forbidden)).toBe(0);
   // A request that failed was sent again. No game has the name asked for: such an error holds no status.
-  expect(opensOn([{ ...refused, status: 429 }, row], undefined)).toBe(1);
-  expect(opensOn([], undefined)).toBe(-1);
+  expect(opensOn([{ ...refused, status: 429 }, row], { before: false })).toBe(1);
+  // igdb-kit refuses a text in place of a number itself, with no status: IGDB is then sent the same query.
+  expect(opensOn([refused, row], { before: true })).toBe(0);
+  expect(opensOn([row], { before: true })).toBe(0);
+  expect(opensOn([])).toBe(-1);
 });
 
 const rows = (n: number) => Array.from({ length: n }, (_, id) => ({ id }));

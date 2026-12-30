@@ -1,5 +1,6 @@
 // The words of an answer's foot, the same on the reference pages and in the
 // guides, for igdb-kit's answer and for IGDB's.
+import type { KitError } from "./answer";
 import type { Exchange } from "./exchanges";
 
 export const count = (n: number) => n.toLocaleString("en-US");
@@ -39,9 +40,11 @@ export function answered(e: Exchange) {
 
 /**
  * The request whose answer IGDB's view opens on: the last. When the run ended in an error of IGDB's, the last
- * one that got its `status`, since igdb-kit may then have asked for one row, to see whether the key works.
+ * one that got its `status`, since igdb-kit may then have asked for one row, to see whether the key works. When
+ * igdb-kit had refused the query itself, `before` it was sent, the last one that failed, for the same reason.
  */
-export function opensOn(sent: readonly Exchange[], status: number | undefined): number {
-  const refused = sent.map((e) => e.status as number | undefined).lastIndexOf(status);
-  return refused < 0 ? sent.length - 1 : refused;
+export function opensOn(sent: readonly Exchange[], error?: Pick<KitError, "status" | "before">): number {
+  const failed = sent.map(({ status }) => (error?.before ? status >= 400 : status === error?.status));
+  const at = failed.lastIndexOf(true);
+  return at < 0 ? sent.length - 1 : at;
 }

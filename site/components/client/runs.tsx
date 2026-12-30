@@ -67,11 +67,7 @@ function Out({ a, of, way }: { a: Answer; of?: string; way?: string }) {
       {el}
       {listed ? (
         // The one that says how it ended first, under the names of them all.
-        <SentList
-          sent={a.sent}
-          open={open ?? opensOn(a.sent, a.error?.status)}
-          onOpen={(i) => setOpen(i ?? -1)}
-        />
+        <SentList sent={a.sent} open={open ?? opensOn(a.sent, a.error)} onOpen={(i) => setOpen(i ?? -1)} />
       ) : a.error && !alone ? (
         <div className="px-4 py-3 text-destructive">{wrong(a)}</div>
       ) : (
