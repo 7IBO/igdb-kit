@@ -28,8 +28,7 @@ export type { PlainNumber };
 
 /** The id of a row of `E`: a constant of its table, or any number. */
 export type IdOf<E> =
-  | PlainNumber
-  | (E extends { readonly [constantsKey]?: infer C extends number } ? C : number);
+  PlainNumber | (E extends { readonly [constantsKey]?: infer C extends number } ? C : number);
 
 /** One id or several, for an option; `X` is what a list also takes. */
 export type IdsOf<E, X = never> = IdOf<E> | readonly (IdOf<E> | X)[];

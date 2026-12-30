@@ -82,7 +82,7 @@ igdb-kit stops nine of the thirteen this way, and JavaScript a tenth: `igdb.game
 | An id of an enum | `PlatformId`, `GenreId`…: a function that takes a `PlatformId` refuses `Genre.Shooter` |
 | The client | `IGDBClient` |
 
-They are tested on TypeScript 5.9, 6.0 and 7.0. Keep `strict` on: without it, TypeScript says nothing of a value that can be missing.
+They are tested on TypeScript 5.9, 6.0 and 7.1. Keep `strict` on: without it, TypeScript says nothing of a value that can be missing.
 
 ## Next
 

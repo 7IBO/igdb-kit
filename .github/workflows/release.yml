@@ -28,6 +28,7 @@ jobs:
   version:
     needs: ci
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     concurrency: release-version
     outputs:
       pending: ${{ steps.changesets.outputs.hasChangesets }}
@@ -67,6 +68,7 @@ jobs:
     needs: version
     if: needs.version.outputs.pending == 'false'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     outputs:
@@ -110,6 +112,7 @@ jobs:
     needs: pack
     if: needs.pack.outputs.published == 'false'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     concurrency: release-publish
     permissions:
       id-token: write
@@ -128,13 +131,16 @@ jobs:
   # changesets/action only creates releases from "New tag:" lines, which changeset 3 no longer prints.
   # sync-releases.ts reads the changelogs of the pushed commit and creates the missing releases, so it
   # runs after a publish and on any push where nothing failed: missing releases appear without a new
-  # version.
+  # version. A job cut by its time limit is "cancelled" here, not "failure": each result is named, or
+  # the release of a version that npm does not have would be announced.
   github-releases:
     needs: [version, pack, publish]
     if: >-
-      !cancelled() && needs.version.result == 'success' && needs.pack.result != 'failure'
+      !cancelled() && needs.version.result == 'success'
+      && (needs.pack.result == 'success' || needs.pack.result == 'skipped')
       && (needs.publish.result == 'success' || needs.publish.result == 'skipped')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:

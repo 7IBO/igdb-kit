@@ -155,7 +155,7 @@ On the web at [igdb-kit.7ibo.dev](https://igdb-kit.7ibo.dev), for the version on
 
 ## Compatibility
 
-Node.js 20 or later, Bun and Cloudflare Workers; browsers through `igdb-kit/proxy`, from Chrome 116, Firefox 124 and Safari 17.4. ESM and CommonJS. Types are tested on TypeScript 5.9, 6.0 and 7.0.
+Node.js 20 or later, Bun and Cloudflare Workers; browsers through `igdb-kit/proxy`, from Chrome 116, Firefox 124 and Safari 17.4. ESM and CommonJS. Types are tested on TypeScript 5.9, 6.0 and 7.1.
 
 ## IGDB's terms
 

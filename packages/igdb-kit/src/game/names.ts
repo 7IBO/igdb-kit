@@ -14,9 +14,7 @@ import { type ItemOf, idOf, type Requires, type RequiresIfSelected } from "./sel
 export type LocalizationFields = "game_localizations.name" | "game_localizations.region";
 /** Fields that {@link localizedCover} reads. */
 export type LocalizedCoverFields =
-  | "cover.image_id"
-  | "game_localizations.region"
-  | "game_localizations.cover.image_id";
+  "cover.image_id" | "game_localizations.region" | "game_localizations.cover.image_id";
 export type { AlternativeNameFields };
 
 /**

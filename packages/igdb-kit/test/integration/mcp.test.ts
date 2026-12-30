@@ -3,14 +3,13 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { createIGDB } from "../../src";
 import { createMcpServer } from "../../src/mcp";
+import { measured } from "./measures";
 
 setDefaultTimeout(60_000);
 
 const { TWITCH_CLIENT_ID: clientId, TWITCH_CLIENT_SECRET: clientSecret } = process.env;
-const mcp =
-  clientId && clientSecret
-    ? createMcpServer(createIGDB({ clientId, clientSecret }), { version: "test" })
-    : undefined;
+const igdb = clientId && clientSecret ? createIGDB({ clientId, clientSecret }) : undefined;
+const mcp = igdb && createMcpServer(igdb, { version: "test" });
 
 async function call(name: string, args: Record<string, unknown> = {}) {
   const answer = (await mcp?.handle({
@@ -36,13 +35,17 @@ describe.skipIf(!mcp)("MCP tools on the real IGDB API", () => {
     expect(game.time_to_beat?.normally).toBeGreaterThan(0);
   });
 
-  test("upcoming_releases, popular_games, query and describe_endpoint", async () => {
-    const releases = await call("upcoming_releases", { from: "2025-10-01", days: 31, limit: 5 });
-    expect(releases.length).toBe(5);
-    expect(releases[0].release.human).toBeString();
+  test("popular_games", async () => {
+    if (igdb) await measured(igdb, "IGDBVisits");
     const popular = await call("popular_games", { metric: "IGDBVisits", limit: 3 });
     expect(popular.length).toBe(3);
     expect(popular[0].game.name).toBeString();
+  }, 180_000);
+
+  test("upcoming_releases, query and describe_endpoint", async () => {
+    const releases = await call("upcoming_releases", { from: "2025-10-01", days: 31, limit: 5 });
+    expect(releases.length).toBe(5);
+    expect(releases[0].release.human).toBeString();
     const rows = await call("query", { endpoint: "platforms", body: "fields name; where id = 167;" });
     expect(rows).toMatchObject({ total: 1, rows: [{ id: 167 }] });
     const schema = await call("describe_endpoint", { endpoint: "release_dates" });
