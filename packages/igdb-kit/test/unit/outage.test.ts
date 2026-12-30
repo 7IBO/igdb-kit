@@ -177,6 +177,29 @@ describe("when IGDB is up but too slow for a page", () => {
     clock.mockRestore();
   });
 
+  test("a page that times out long past the budget leaves one row its 5 seconds", async () => {
+    let now = Date.now();
+    const clock = spyOn(Date, "now").mockImplementation(() => now);
+    const soon = AbortSignal.timeout.bind(AbortSignal);
+    const timeout = spyOn(AbortSignal, "timeout").mockImplementation(() => soon(1));
+    let tries = 0;
+    const mock = games((call) => {
+      if (tries++ === 0) return new Response("", { status: 503 });
+      now += 45_000;
+      return noAnswer(call);
+    });
+    try {
+      const igdb = testClient(mock.fetch, { retryTimeoutMs: 30_000 });
+      expect(await igdb.games.findByIds(range(1, 200))).toHaveLength(200);
+      // The token, the page twice, one row, then the page in halves.
+      const waits = timeout.mock.calls.map(([ms]) => ms);
+      expect(waits).toEqual([10_000, 45_000, 45_000, 5_000, 45_000, 45_000]);
+    } finally {
+      timeout.mockRestore();
+      clock.mockRestore();
+    }
+  });
+
   test("the request for one row is reported as such", async () => {
     const requests: RequestLog[] = [];
     const mock = games(endpointTimedOut);

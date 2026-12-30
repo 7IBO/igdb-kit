@@ -247,12 +247,13 @@ describe("a text that IGDB's firewall refuses", () => {
     const atOnce = (run: () => void) => later(run, 0);
     const pause = spyOn(globalThis, "setTimeout").mockImplementation(atOnce as typeof later);
     const down = () => new Response("", { status: 503 });
+    const lost = () => Promise.reject<Response>(new Error("connection reset"));
     const silent = (call: Call) => {
       pass(Number(timeout.mock.lastCall?.[0]));
       return noAnswer(call);
     };
     /** How long each try of the row was waited for, when it gets these answers, then none. */
-    const waits = async (retryTimeoutMs: number, ...answers: (() => Response)[]) => {
+    const waits = async (retryTimeoutMs: number, ...answers: (() => Response | Promise<Response>)[]) => {
       timeout.mockClear();
       const { igdb } = setup(guarded((call) => (answers.shift() ?? silent)(call)).fetch, { retryTimeoutMs });
       expect(await thrownBy(named(igdb, "<svg>"))).toBeInstanceOf(NetworkError);
@@ -261,7 +262,7 @@ describe("a text that IGDB's firewall refuses", () => {
     };
     try {
       expect(await waits(30_000)).toEqual([5_000, 10_000, 20_000]);
-      expect(await waits(30_000, down, down)).toEqual([5_000, 5_000, 5_000, 10_000, 20_000]);
+      expect(await waits(30_000, down, lost)).toEqual([5_000, 5_000, 5_000, 10_000, 20_000]);
       expect(await waits(17_000)).toEqual([5_000, 10_000, 7_000]);
       expect(await waits(2_000)).toEqual([5_000]);
     } finally {
