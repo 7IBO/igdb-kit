@@ -8,7 +8,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { lf, releasesOf, writtenIn } from "./release-notes";
+import { from, lf, releasesOf } from "./release-notes";
 
 const dryRun = process.argv.includes("--dry-run");
 const repo = process.env.GITHUB_REPOSITORY ?? "7IBO/igdb-kit";
@@ -77,11 +77,9 @@ const existing = new Map<string, string>();
 
 for (const entry of readdirSync("packages")) {
   const dir = join("packages", entry);
-  const changelogPath = join(dir, "CHANGELOG.md");
-  if (!existsSync(changelogPath)) continue;
-  const manifest = readFileSync(join(dir, "package.json"), "utf8");
-  if (JSON.parse(manifest).private) continue;
-  const releases = releasesOf(manifest, readFileSync(changelogPath, "utf8"), writtenIn(dir));
+  if (!existsSync(join(dir, "CHANGELOG.md"))) continue;
+  if (JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).private) continue;
+  const releases = releasesOf(from(dir));
   const latest = releases.filter((r) => !r.version.includes("-")).at(-1)?.version;
 
   for (const { version, tag, title, body } of releases) {
