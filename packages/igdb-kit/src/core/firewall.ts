@@ -27,7 +27,10 @@ const recent = (at: number) => Math.abs(Date.now() - at) < REMEMBERED_MS;
 const ODD =
   /[<=]|\\(?!")|\.\.\/|\/(?:etc|bin)\/|:\/\/\d|&(?:#|\w+;)|%(?:25)?(?:3c|2[ef]|5c)|%u00|\bon\w+%3d|javascript:|\$(?:\{|home|path|pwd)|[;&|]\s*\w+ -\w|java\.|classloader/i;
 
-/** What any other would hold at least: a sign that words do not. igdb-kit itself writes `%` between them. */
+/**
+ * What a refused text that `ODD` does not know should still hold: a sign that plain words do not. `%` is
+ * none, since igdb-kit writes it between words.
+ */
 const SIGN = /[^\p{L}\p{M}\p{N}\s"'!?,%_\\-]/u;
 
 /** Whether one of the texts of a query, read with its escapes, holds this. */

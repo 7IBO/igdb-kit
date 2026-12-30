@@ -642,8 +642,8 @@ export class Batcher {
       let faulty = group;
       let others: Entry[] = [];
       if (byFirewall(error)) {
-        // Of a text that nothing gives away, a sign is all that is known: the queries without any go again
-        // together. The rest goes after everyone's, since someone may send such a text by the hundred.
+        // No text here looks like an attack, but the refused one should hold a sign: the queries without
+        // any go again at once. The rest goes after everyone's: such texts may come by the hundred.
         const signed = group.filter(({ request }) => hasSign(request.body));
         if (signed.length > 0) {
           faulty = signed;

@@ -243,9 +243,9 @@ describe("a text that IGDB's firewall refuses", () => {
   describe("while IGDB is hard to reach", () => {
     fastPauses();
 
-    test("a row with no answer is asked for again after five seconds: the others wait for it too", async () => {
+    test("a row with no answer is asked for again, for twice as long: the others wait for it too", async () => {
       const soon = AbortSignal.timeout.bind(AbortSignal);
-      const timeout = spyOn(AbortSignal, "timeout").mockImplementation((ms) => soon(ms === 5_000 ? 1 : ms));
+      const timeout = spyOn(AbortSignal, "timeout").mockImplementation((ms) => soon(ms < 20_000 ? 1 : ms));
       try {
         const rows = [noAnswer, noAnswer];
         const mock = guarded((call) => (rows.shift() ?? oneRow)(call));
@@ -257,6 +257,9 @@ describe("a text that IGDB's firewall refuses", () => {
           ...Array(3).fill("row of games"),
           ...["multiquery", "games"],
         ]);
+        // The token's, then the row's.
+        const waits = timeout.mock.calls.map(([ms]) => ms).filter((ms) => ms < 45_000);
+        expect(waits).toEqual([10_000, 5_000, 10_000, 20_000]);
         const once = setup(guarded(noAnswer).fetch, { retryTimeoutMs: 0 }).igdb;
         expect(await thrownBy(named(once, "<svg>"))).toMatchObject({
           name: "NetworkError",

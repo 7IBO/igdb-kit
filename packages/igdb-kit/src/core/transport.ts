@@ -150,7 +150,10 @@ export const ONE_FOUND = 'search "mario"; limit 1;';
 /** @internal The default of `attemptTimeoutMs`. */
 export const ATTEMPT_TIMEOUT_MS = 45_000;
 
-/** How long one row is waited for: at each try after a 403, else once the retry budget is spent. */
+/**
+ * How long one row is waited for once the retry budget is spent. After a 403, its first try waits as long,
+ * and each of the next ones twice as long as the one before: IGDB may only be slow.
+ */
 const ONE_ROW_MS = 5_000;
 
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
@@ -299,7 +302,8 @@ export class Transport {
         });
         started = Date.now();
         if (since !== undefined) since += started - queued;
-        if (row || (fault.doubt && spent() >= budget)) waitMs = Math.min(ONE_ROW_MS, timeoutMs);
+        if (row || (fault.doubt && spent() >= budget))
+          waitMs = Math.min(row ? ONE_ROW_MS * 2 ** attempt : ONE_ROW_MS, timeoutMs);
         timeout = AbortSignal.timeout(waitMs);
         const res = await fetchFn(`${this.baseUrl}/${sent.path}`, {
           method,
