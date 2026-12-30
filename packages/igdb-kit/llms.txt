@@ -46,6 +46,10 @@ const games = await igdb.games
 - Titles, genres and dates in the visitor's language: `localizedName(game, "ja-JP")`, `label("genres", Genre.Adventure, "fr")`. [Languages](docs/languages.md)
 - A copy of IGDB in a database: `for await (const page of igdb.games.select("name").sync())`. [Local copy](docs/local-copy.md)
 
+## Moving to a newer version
+
+Install it, then read its [CHANGELOG](CHANGELOG.md) from the version you leave up to the new one. Every call that may have to change is in a list, under a line that starts with "Breaking changes": search the code for each of them, those said to give no error first, since no type check shows them. Then run the type check and the tests. Before 1.0, such changes come in a minor version, never in a patch.
+
 ## Guides
 
 - [Getting started](docs/getting-started.md): install, the first query and its answer, where to go next

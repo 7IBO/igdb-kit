@@ -1,0 +1,134 @@
+// What the GitHub release of a version says: first what can ask a reader to change their code, by the
+// way it shows, then what is new and what is fixed, each on the sentence its changeset opens on. All of
+// it comes from the version's section of CHANGELOG.md, which keeps the details.
+//
+// `bun scripts/release-notes.ts [commit]` prints the notes of the newest version of a commit: by default
+// the one that the "Version packages" pull request prepares, to read before it is merged.
+import { execFileSync } from "node:child_process";
+import { BROUGHT } from "../site/lib/releases";
+
+/**
+ * The lists of a changeset that ask for a change of code, in the order of a release, and their title
+ * there. What gives no error comes first: nothing else tells the reader about it. CONTRIBUTING.md says
+ * how to write them.
+ */
+export const GROUPS: Record<string, string> = {
+  "Breaking changes, no error": "Results change, with no error",
+  "Breaking changes, another error": "The error changes",
+  "Breaking changes, it throws": "Now throws an error",
+  "Breaking changes, in types only": "TypeScript only",
+};
+
+/** The first version with these notes: the ones before keep those they went out with. */
+const SINCE = "0.14.2";
+
+export interface Section {
+  version: string;
+  /** The section of the changelog under the version's title. */
+  notes: string;
+}
+
+/** Line ends as GitHub stores them: a Windows checkout's CRLF would otherwise rewrite every release. */
+export const lf = (text: string) => text.replace(/\r\n?/g, "\n");
+
+/** The `## <version>` sections of a changesets changelog, with their notes. */
+export function sections(changelog: string): Section[] {
+  return lf(changelog)
+    .split(/^## /m)
+    .slice(1)
+    .flatMap((part) => {
+      const newline = part.indexOf("\n");
+      const version = (newline === -1 ? part : part.slice(0, newline)).trim();
+      if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version)) return [];
+      return [{ version, notes: newline === -1 ? "" : part.slice(newline + 1).trim() }];
+    });
+}
+
+const parts = (version: string) => version.split(/[.-]/).map((p) => (/^\d+$/.test(p) ? Number(p) : p));
+export function compareVersions(a: string, b: string): number {
+  const [x, y] = [parts(a), parts(b)];
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return (x[i] as number) - (y[i] as number);
+  // A prerelease comes before its release.
+  if (x.length !== y.length) return x.length > 3 ? -1 : 1;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** The changes of a section by kind, each as its changeset wrote it. */
+function changes(notes: string): { kind: string; text: string }[] {
+  const [, ...blocks] = notes.split(/^### (Major|Minor|Patch) Changes$/m);
+  return blocks.flatMap((block, i) =>
+    i % 2 === 0
+      ? []
+      : block
+          .split(/^- (?:[0-9a-f]{7,}: )?/m)
+          .slice(1)
+          .map((text) => ({ kind: blocks[i - 1] ?? "", text: text.replace(/^ {2}/gm, "").trim() })),
+  );
+}
+
+/** The items of the lists under a line that holds this title alone, each with the lines that belong to it. */
+export function listUnder(title: string, change: string): string[] {
+  const items: string[] = [];
+  let inside = false;
+  let blank = "";
+  for (const line of change.split("\n")) {
+    if (!line.trim()) {
+      blank += "\n";
+      continue;
+    }
+    if (line === `${title}:`) inside = true;
+    else if (inside && line.startsWith("- ")) items.push(line);
+    else if (inside && line.startsWith("  ")) items.push(`${items.pop() ?? ""}${blank}\n${line}`);
+    else inside = false;
+    blank = "";
+  }
+  return items;
+}
+
+const COUNTS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+const count = (n: number) => COUNTS[n] ?? String(n);
+
+/** What the reader has to check, in a sentence or two. */
+function toCheck(all: number, silent: number): string {
+  const many = count(all).replace(/^./, (letter) => letter.toUpperCase());
+  const quiet = silent ? `, ${silent < all ? `${count(silent)} of them ` : ""}with no error` : "";
+  const where = all > 1 ? "each call below, in this order" : "the call below";
+  return `${many} change${all > 1 ? "s" : ""} can ask you to change your code${quiet}. Search your code for ${where}.`;
+}
+
+/** The notes of a version, `homepage` being the address of the docs. */
+export function releaseNotes({ version, notes }: Section, homepage: string): string {
+  const all = changes(notes);
+  const under = (title: string) => all.flatMap(({ text }) => listUnder(title, text));
+  const said = (kind: string) => all.filter((c) => c.kind === kind).map((c) => `- ${c.text.split("\n")[0]}`);
+
+  const groups = Object.entries(GROUPS).map(([title, shown]) => ({ shown, items: under(title) }));
+  const breaking = groups.reduce((sum, { items }) => sum + items.length, 0);
+
+  const list = (title: string, items: string[]) => (items.length ? [title, items.join("\n")] : []);
+  const brought = version.endsWith(".0") && BROUGHT[version.slice(0, -2)];
+  return [
+    ...(brought ? [`${brought}.`] : []),
+    ...(breaking ? [toCheck(breaking, groups[0]?.items.length ?? 0), "## Breaking changes"] : []),
+    ...groups.flatMap(({ shown, items }) => list(`### ${shown}`, items)),
+    ...list("## Deprecated", under("Deprecated")),
+    ...list("## New", [...said("Major"), ...said("Minor")]),
+    ...list("## Fixes and small changes", said("Patch")),
+    `Every detail: [changelog](${homepage}/changelog#v${version}).`,
+  ].join("\n\n");
+}
+
+/** What the release of a version says on GitHub. */
+export function notesOf(section: Section, name: string, homepage: string): string {
+  if (compareVersions(section.version, SINCE) >= 0) return releaseNotes(section, homepage);
+  return section.notes || `${name} ${section.version}`;
+}
+
+if (import.meta.main) {
+  const commit = process.argv[2] ?? "origin/changeset-release/main";
+  const read = (file: string) =>
+    execFileSync("git", ["show", `${commit}:packages/igdb-kit/${file}`], { encoding: "utf8" });
+  const [newest] = sections(read("CHANGELOG.md"));
+  if (!newest) throw new Error(`No version in the changelog of ${commit}`);
+  console.log(releaseNotes(newest, JSON.parse(read("package.json")).homepage));
+}

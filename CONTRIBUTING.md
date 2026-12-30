@@ -20,7 +20,19 @@ A function's comment is its documentation: its first sentence is its line in `fu
 
 A method that sends several requests keeps its code in a file of its own, named in `Parts` and run by `later()` (`packages/igdb-kit/src/query/parts.ts`): `igdb-kit` holds them all, and `igdb-kit/browser` downloads one at its first call. What a page starts with has a limit, in `test/unit/browser.test.ts`.
 
-A change that users will notice comes with a changeset (`bunx changeset`), which writes its line in the changelog and sets the next version. It opens on one sentence of about 20 words that says what changes for the reader, with no link nor bold in it, then an empty line, then the details, with a "Breaking changes:" list when code has to change. The docs site and the GitHub releases show the sentence first; a test checks it. The first `minor` changeset after a release also adds what the version brings, in two to five words, to `BROUGHT` in `site/lib/releases.ts`: the changelog's menu shows it, and the site's tests ask for it. It also [keeps the docs](#keeping-a-versions-docs) of the version it makes way for.
+A change that users will notice comes with a changeset (`bunx changeset`), which writes its line in the changelog and sets the next version. It opens on one sentence of about 20 words that says what changes for the reader, with no link nor bold in it, then an empty line, then the details. The docs site and the GitHub releases show the sentence first; a test checks it. The first `minor` changeset after a release also adds what the version brings, in two to five words, to `BROUGHT` in `site/lib/releases.ts`: the changelog's menu shows it, and the site's tests ask for it. It also [keeps the docs](#keeping-a-versions-docs) of the version it makes way for.
+
+When code has to change, the details hold a list under the line that says how the change shows, alone on its line:
+
+| Line | What the reader sees |
+|---|---|
+| `Breaking changes, no error:` | another answer, and nothing that says so |
+| `Breaking changes, another error:` | an error where there was one already, of another class or with another message |
+| `Breaking changes, it throws:` | an error where the call worked |
+| `Breaking changes, in types only:` | TypeScript refuses code that would run as before |
+| `Deprecated:` | nothing yet: the call works for one more minor version |
+
+An item starts with the call, as one would search code for it, then says in whole sentences what it does now, what it did before, and what to write instead: "`cache()` on a ranking: it now keeps the ranking too. Before, it asked for the ranking each time. To ask for both each time, leave `cache()` out." A limit of what to write goes in the same item. An item stands on its own, and no changeset sums up the others: a version's GitHub release gathers these lists from all its changesets, in this order, before what is new and what is fixed (`scripts/release-notes.ts`). `bun scripts/release-notes.ts` prints the release that "Version packages" prepares: read it before the merge.
 
 The weekly "Update IGDB schema" pull request is finished the same day by following [`.github/schema-update.md`](.github/schema-update.md).
 

@@ -12,7 +12,7 @@ const day = new Intl.DateTimeFormat("en-GB", {
 });
 
 /** What a changeset writes over the changes that break code: under 1.0 they come in a minor version. */
-const BREAKS = /\bBreaking(?: changes?)?(?:, in types only)?:/;
+export const BREAKS = /\bBreaking(?: changes?)?(?:, [a-z ]+)?:/;
 
 /** The package's changelog, its versions dated and the ones that break code known. */
 async function read() {
