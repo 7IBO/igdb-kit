@@ -56,10 +56,11 @@ which read the guides, the README, the changesets and the comments too.
   `llms.txt` and in a group of the menu (`site/lib/guides.ts`).
 - **The privacy page stays true** (`site/texts/privacy.md`): a change to
   what the docs keep about a visitor, or to who receives it, changes it
-  in the same pull request. A legal text goes out once two independent
-  reviews are answered, one against the code and one as a visitor and
-  against the law's own texts; Thibault is then shown what changed (his
-  rule of 29/12).
+  in the same pull request. A legal text goes out without Thibault's word
+  once two independent reviews are answered, one against the code, one as
+  a visitor and against the law's own texts; he is then shown what
+  changed, and where (his rule of 29/12). Money, a freeze and the full
+  notice below still wait for that word.
 - **The docs are not a business** (`site/texts/legal.md`). The notice
   leaves out its publisher's postal address, which French law allows to a
   site published on a non-professional basis whose host holds its
@@ -72,7 +73,7 @@ which read the guides, the README, the changesets and the comments too.
   move, and the two legal pages name it. `site/lib/legal.test.ts` holds
   the list of the sites the docs link to. The console that receives the
   docs' errors is no such product: a private tool, named in the server's
-  code alone.
+  code alone (settled on 30/12, Thibault can reopen it).
 - **No secret in the repository**: the Twitch credentials are GitHub
   secrets (`TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`), npm publishes
   through trusted publishing with no token.

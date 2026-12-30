@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { reportOf } from "./console-errors";
 
 const root = path.join(import.meta.dir, "../..");
 
@@ -91,6 +92,34 @@ test("the docs link to the sites of the list, and to no other", async () => {
     }
   expect([...found].sort()).toEqual(LINKED);
   expect(paid).toEqual([]);
+});
+
+/** The words of the privacy page for each thing that leaves of an error. */
+const SAID = {
+  name: "the kind of error",
+  message: "its message reduced to known technical words",
+  stack: "the files of our code involved",
+  version: "the version of these docs",
+  route: "the kind of request",
+  method: "the kind of request",
+  path: "the name of the example that ran",
+  at: "the time",
+};
+/** The same on every report. */
+const CONSTANT = { source: "server", environment: "production" };
+
+test("the privacy page says what leaves of an error, and who gets it", async () => {
+  const page = await Bun.file(path.join(root, "site/texts/privacy.md")).text();
+  const sent = reportOf(new Error("x"), { route: "/api/run/[demo]", method: "POST", path: "/api/run/first" });
+  expect(sent).toMatchObject(CONSTANT);
+  expect(Object.keys(sent).sort()).toEqual(Object.keys({ ...SAID, ...CONSTANT }).sort());
+  const row = page
+    .split("\n")
+    .find((line) => line.startsWith("| When a request fails because of these docs:"));
+  for (const words of Object.values(SAID)) expect(row).toContain(words);
+  const [, who = ""] = page.split("## Who else receives it\n");
+  for (const name of ["Vercel Inc.", "Neon, LLC", "Linear Orbit, Inc.", "Anthropic Ireland, Limited"])
+    expect(who.split("\n## ")[0]).toContain(`\n- ${name}`);
 });
 
 test("nothing asks for money", async () => {

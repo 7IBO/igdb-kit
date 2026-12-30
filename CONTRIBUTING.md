@@ -103,17 +103,25 @@ The site describes the version of the package on npm, so it goes out with it: on
 
 `GET /api/health` answers 503 when Twitch refuses the docs key, or when there is none: every page still opens then, and Try it answers only those who enter their own. It is what a probe reads. It says the commit online too. It answers 200 while IGDB or Twitch is down. An instance of the server asks again after five minutes, or thirty seconds after a refusal: a probe waits for a second refusal, a minute later, before it says so.
 
-An error of the docs' server goes to the private console where their author reads the errors of their apps, from the docs online only (`site/lib/console-errors.ts`): one that nothing caught (`site/instrumentation.ts`), one that a route caught and that is no answer of IGDB, the docs key refused by Twitch, an example that IGDB refuses. Its message leaves with the words of `WORDS` alone, since any other could be a visitor's: where a "…" hides too much, add the words that the engine writes. A line of its stack names a file of the build: build the commit that its `version` gives, and the `.map` beside that file leads to the source.
+An error of the docs' server goes to a private console that its author alone opens, from the docs online only (`site/lib/console-errors.ts`): one that nothing caught (`site/instrumentation.ts`), and one that a route caught when the docs have something to repair (`isOurs`), which is a bug, the docs key refused, or a query of the docs that IGDB refuses. A visitor's own query, text or key refused, IGDB down and a run past its time are told to the visitor alone. A message leaves with the words of `WORDS`, since any other could be a visitor's: where a "…" hides too much, add the words that the engine writes.
 
-`site/vercel.json` runs two jobs, in UTC. Their function has no public address: `vercel schedules invoke <name>`, or the project's page in Vercel, runs one by hand. Their runs are in the project's logs, under `/jobs/console`.
+A line of its stack names a file of the build. Build the commit that its `version` gives, then ask the map beside that file for the source, with the line and the column that follow the file's name. In the answer, `originalLine` counts from 0:
+
+```bash
+node -e 'const [file, line, column] = process.argv.slice(1); const map = JSON.parse(fs.readFileSync(`${file}.map`, "utf8")); console.log(new (require("module").SourceMap)(map).findEntry(line - 1, column - 1))' <file> <line> <column>
+```
+
+An error that did not arrive leaves a line in the project's logs, in Vercel. "The console refused the error: 401" says that the console does not take this project's word, and "'x-vercel-oidc-token' header is missing" that Vercel gives the project none ("Secure backend access with OIDC federation", under Security in its settings). "The operation was aborted due to timeout" is a console that is slow or down.
+
+`site/vercel.json` runs two jobs, in UTC. A schedule starts their function itself, which has no public address: nobody else can call it, and it needs no secret. `vercel schedules invoke <name>`, or the project's page in Vercel, runs one by hand. Their runs are in the project's logs, under `/jobs/console`, and one that answers 502 is one that the console did not take.
 
 | Job | Runs | Does |
 |---|---|---|
-| `console-ping` | every day at 05:23 | tells the console that an error of the docs would reach it: after a day without it, the console says so |
-| `console-test` | on 31 December at 09:40 | throws an error on purpose, which must then be in the console |
+| `console-ping` | every day at 10:23 | tells the console that an error of the docs would reach it: after a day without it, the console says so |
+| `console-test` | on 30 December at 10:40 | throws an error on purpose, which must then be in the console |
 
 The way back:
 
-- A page or Try it is broken: roll back to the previous deployment in Vercel. Nothing is built, it takes a few seconds. The fixed deployment is then promoted by hand, or the domain stays on the old one.
+- A page or Try it is broken: roll back to the previous deployment in Vercel. Nothing is built, it takes a few seconds. The fixed deployment is then promoted by hand, or the domain stays on the old one. The jobs and the legal pages of that older deployment come back with it.
 - The docs must close: in Vercel, Deployment Protection goes from all but the custom domains to all deployments. To have search engines drop the pages as well, deploy with `OPEN` at `false` (`site/lib/site.ts`) first, and close once they have read it. The README, on npm and on GitHub, links to the docs, and each release since 0.14.2 sends there for its details: once they are closed, these links end on Vercel's sign-in page.
 - A version on npm stays: a fix is the next version. Until it is there, `npm dist-tag add igdb-kit@<the one before> latest` gives new installs the version before, and `npm deprecate igdb-kit@<this one> "<why>"` warns whoever installs it. Both take the npm account of the owner.

@@ -13,7 +13,7 @@
     }
   },
   "schedules": {
-    "console-ping": { "schedule": "23 5 * * *", "timezone": "UTC", "function": "jobs/console" },
-    "console-test": { "schedule": "40 9 31 12 *", "timezone": "UTC", "function": "jobs/console" }
+    "console-ping": { "schedule": "23 10 * * *", "timezone": "UTC", "function": "jobs/console" },
+    "console-test": { "schedule": "40 10 30 12 *", "timezone": "UTC", "function": "jobs/console" }
   }
 }

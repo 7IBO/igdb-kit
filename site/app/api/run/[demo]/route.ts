@@ -10,13 +10,14 @@ import { answer, refuse } from "@/lib/kit-client";
 import { plain } from "@/lib/plain";
 import { asShown, CACHED } from "@/lib/ways";
 
-const OURS = { route: "/api/run/[demo]", ours: true };
-
 export async function POST(request: Request, { params }: { params: Promise<{ demo: string }> }) {
   const { demo } = await params;
   const inOrder = (sent: Exchange[]) => asShown(demo, sent);
+  /** The run of a name found among the docs' own, the only ones that a report of an error may hold. */
+  const ours = (example: string) => ({ route: "/api/run/[demo]", path: `/api/run/${example}`, ours: true });
   const hand = Object.hasOwn(HANDS, demo) ? HANDS[demo] : undefined;
-  if (hand && new URL(request.url).searchParams.get("by") === "hand")
+  if (hand && new URL(request.url).searchParams.get("by") === "hand") {
+    const example = `${demo}?by=hand`;
     // The key's own client sends its requests, in its queue: the token the code reads is not there.
     return answer(
       request,
@@ -28,8 +29,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ dem
             return Response.json(data, total === null ? {} : { headers: { "x-count": `${total}` } });
           }),
         ),
-      { ...OURS, example: `${demo}?by=hand`, inOrder },
+      { ...ours(example), example, inOrder },
     );
+  }
   const name = demo.slice(3);
   const run = demo.startsWith("fn-")
     ? Object.hasOwn(EXAMPLES, name) && EXAMPLES[name]?.run
@@ -39,6 +41,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ dem
   return answer(
     request,
     async (igdb) => plain(await run(igdb)),
-    CACHED.includes(demo) ? OURS : { ...OURS, example: demo, inOrder },
+    CACHED.includes(demo) ? ours(demo) : { ...ours(demo), example: demo, inOrder },
   );
 }
