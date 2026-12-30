@@ -1,4 +1,4 @@
-import type { createIGDB, PopularityTypeId } from "../../src";
+import { type createIGDB, PopularityType } from "../../src";
 
 const LONGEST = 120_000;
 
@@ -8,17 +8,19 @@ const LONGEST = 120_000;
  */
 export async function measured(
   igdb: ReturnType<typeof createIGDB>,
-  ...types: PopularityTypeId[]
+  ...measures: (keyof typeof PopularityType)[]
 ): Promise<void> {
   const start = Date.now();
   for (;;) {
     const counts = await Promise.all(
-      types.map((type) => igdb.popularity_primitives.where((p) => p.popularity_type.eq(type)).count()),
+      measures.map((name) =>
+        igdb.popularity_primitives.where((p) => p.popularity_type.eq(PopularityType[name])).count(),
+      ),
     );
-    const empty = types.filter((_, i) => counts[i] === 0);
+    const empty = measures.filter((_, i) => counts[i] === 0);
     if (!empty.length) return;
     if (Date.now() - start > LONGEST)
-      throw new Error(`IGDB shows no row for these popularity types: ${empty.join(", ")}`);
+      throw new Error(`IGDB has had no row for two minutes in: ${empty.join(", ")}`);
     await Bun.sleep(5000);
   }
 }

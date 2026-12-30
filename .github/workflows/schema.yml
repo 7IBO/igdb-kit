@@ -83,6 +83,7 @@ jobs:
         # A summary that cannot be computed must not stop the pull request: it says so instead.
         run: |
           if [ "$AUDIT" = failure ] && [ ! -s "$RUNNER_TEMP/audit.md" ]; then export AUDIT=crashed; fi
+          echo "audit=$AUDIT" >> "$GITHUB_OUTPUT"
           BLOG=$(grep -c '^- ' "$RUNNER_TEMP/blog.md" || true)
           export BLOG
           title=$(bun run --silent schema-changes --title) || title="Update IGDB schema (to fix)"
@@ -115,8 +116,10 @@ jobs:
           body-path: audit.md
           author: Thibault <71017357+7IBO@users.noreply.github.com>
           add-paths: packages/igdb-kit
-      - name: Fail when the unit tests failed, the docs could not be read, or the blog step failed
-        if: steps.unit.outcome == 'failure' || steps.blog.outcome == 'failure' || steps.docs.outcome == 'failure'
+      - name: Fail when the unit tests failed, the docs could not be read, the blog step failed, or the audit did not end
+        if: >-
+          steps.unit.outcome == 'failure' || steps.blog.outcome == 'failure' || steps.docs.outcome == 'failure'
+          || steps.body.outputs.audit == 'crashed'
         run: exit 1
 
   # The PR's own CI waits for an approval: check it here, as the `ci` check main requires.

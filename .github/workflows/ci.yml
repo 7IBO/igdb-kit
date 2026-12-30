@@ -101,6 +101,7 @@ jobs:
             7.1) TSC=../../node_modules/typescript/bin/tsc ;;
             *) TSC=../../node_modules/typescript-${{ matrix.ts }}/bin/tsc ;;
           esac
+          $TSC --version | grep -F "Version ${{ matrix.ts }}."
           $TSC --noEmit -p test/types
 
   node:

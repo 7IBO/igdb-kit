@@ -257,9 +257,8 @@ describe.skipIf(!clientId || !clientSecret)("real IGDB API", () => {
   });
 
   describe("popularity", () => {
-    const { IGDBVisits, IGDBWantToPlay, IGDBPlaying, SteamMostWishlistedUpcoming } = PopularityType;
     beforeAll(
-      () => measured(igdb, IGDBVisits, IGDBWantToPlay, IGDBPlaying, SteamMostWishlistedUpcoming),
+      () => measured(igdb, "IGDBVisits", "IGDBWantToPlay", "IGDBPlaying", "SteamMostWishlistedUpcoming"),
       180_000,
     );
 

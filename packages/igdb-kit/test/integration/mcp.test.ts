@@ -1,7 +1,7 @@
 // The MCP server's tools against the real IGDB API, as an assistant calls them. Skipped unless
 // TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET are set. Uses about 15 requests.
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { createIGDB, PopularityType } from "../../src";
+import { createIGDB } from "../../src";
 import { createMcpServer } from "../../src/mcp";
 import { measured } from "./measures";
 
@@ -36,7 +36,7 @@ describe.skipIf(!mcp)("MCP tools on the real IGDB API", () => {
   });
 
   test("popular_games", async () => {
-    if (igdb) await measured(igdb, PopularityType.IGDBVisits);
+    if (igdb) await measured(igdb, "IGDBVisits");
     const popular = await call("popular_games", { metric: "IGDBVisits", limit: 3 });
     expect(popular.length).toBe(3);
     expect(popular[0].game.name).toBeString();

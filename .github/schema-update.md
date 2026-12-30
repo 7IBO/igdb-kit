@@ -18,8 +18,8 @@ with the article's text, since Medium blocks the sessions: an article alone open
 - First, this Monday's run of the "Schema update" workflow must have ended. Not started or still
   running: check again an hour later, three times at most, then report it. Red, or cancelled (a job
   past its time limit): read its log and report the cause (an expired Twitch secret, IGDB down, the
-  API docs or the blog feed unreadable, GitHub refusing an issue), then go on with what it opened.
-  Never set a secret, change a setting or start the workflow by hand.
+  API docs or the blog feed unreadable, an audit that did not end, GitHub refusing an issue), then go
+  on with what it opened. Never set a secret, change a setting or start the workflow by hand.
 - Then the open `igdb-blog` issues, each a new article (`gh api
   'repos/7IBO/igdb-kit/issues?labels=igdb-blog&state=open' --jq '.[] | {number, title}'`; `gh issue`
   needs GraphQL, which a cloud session refuses). Read each one as the last row of section 2 says,
@@ -54,8 +54,9 @@ with the article's text, since Medium blocks the sessions: an article alone open
 | A new article on IGDB's blog (an `igdb-blog` issue) | Read its text in the issue. An API change it announces becomes a Linear issue, with its date and the issue's link; one that is live now is handled in the schema's pull request, or, when none is open, in a pull request on that Linear issue's `gitBranchName`, titled `type(scope): … (THI-NN)`. Then close the issue. |
 
 The audit needs Twitch credentials: `TWITCH_CLIENT_ID=… TWITCH_CLIENT_SECRET=… bun run --filter igdb-kit audit`.
-It uses the Twitch quota CI's integration tests share: run it before pushing, never while CI runs. If
-the session has no working credentials, rely on the report in the pull request's body and say so.
+It uses the Twitch quota CI's integration tests share: run it before pushing, never while CI runs. Run
+it too when the body says that the audit did not run to its end. If the session has no working
+credentials, rely on the report in the pull request's body and say so.
 
 ## 3. Fix, test, review
 

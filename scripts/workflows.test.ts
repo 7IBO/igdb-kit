@@ -20,7 +20,7 @@ test("every job of a workflow has a time limit", () => {
   expect(unlimited).toEqual([]);
 });
 
-test("CI and the docs name the TypeScript that package.json installs", () => {
+test("CI, the docs and the benchmark name the TypeScript that package.json installs", () => {
   const installed: string = JSON.parse(read("package.json")).devDependencies.typescript;
   const version = installed.split(".").slice(0, 2).join(".");
   const tested = jobs("ci.yml").flatMap(([, job]) => job.strategy?.matrix.ts ?? []);
@@ -30,4 +30,7 @@ test("CI and the docs name the TypeScript that package.json installs", () => {
     (f) => !read(f).includes(named),
   );
   expect(others).toEqual([]);
+  expect(read("packages/igdb-kit/scripts/bench-types.ts").match(/"[\d.]+"(?=: join)/g)).toEqual(
+    tested.map((v) => `"${v}"`),
+  );
 });
